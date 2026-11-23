@@ -1,0 +1,73 @@
+{
+  "$comment": "Which session takes each capture of scripts/captures.json in the documentation repository, and why a capture the suite does not take is skipped. A session is one VS Code per theme on one export of the showcase mod: ref is the documentation repository's ref, remove deletes files of the export before it opens, dropColumn takes a language column out of a text file. A capture is a session's name, or { skip } with the reason it is not taken. run.mjs fails when this list and captures.json differ.",
+  "sessions": {
+    "start": { "ref": "showcase-start" },
+    "start-no-project": {
+      "ref": "showcase-start",
+      "remove": ["StevesEwokMod.pgproj"]
+    },
+    "finished": { "ref": "HEAD" },
+    "finished-lua": {
+      "ref": "HEAD",
+      "why": "Opening Story_Endor_Bigger.lua reports the game's PGStateMachine and PGStoryMode as not found, and those errors stay after the file closes; the Lua captures get a window of their own so no other frame shows them."
+    },
+    "finished-no-german": {
+      "ref": "HEAD",
+      "dropColumn": {
+        "file": "Data/Text/MasterTextFile.csv",
+        "column": "GERMAN"
+      }
+    }
+  },
+  "captures": {
+    "overview/hero": "finished",
+    "setup/project-offer": "start-no-project",
+    "xml/completion": "start",
+    "xml/hover": "start",
+    "xml/definition": "finished",
+    "xml/effective-object": "start",
+    "xml/code-lens": "finished",
+    "xml/rename": "finished",
+    "xml/fix-all": "finished",
+    "lua/completion": "finished-lua",
+    "lua/state-machine": {
+      "skip": "the hover says unknown until the baseline declares the game's Lua scripts: issue 471, milestone 0.7.0"
+    },
+    "lua/analyzer-hover": {
+      "skip": "the hover says unknown until the baseline declares the game's Lua scripts: issue 471, milestone 0.7.0"
+    },
+    "lua-debugger/breakpoint": {
+      "skip": "maintainer only: the stop needs the game's debug build and a played battle"
+    },
+    "lua-debugger/console": {
+      "skip": "maintainer only: evaluates in the stop of lua-debugger/breakpoint"
+    },
+    "suppressions/quick-fix": {
+      "skip": "open question in its brief: the diagnostic is chosen when the Suppressions tutorial is written"
+    },
+    "story/campaign-view": "finished",
+    "story/graph": "finished",
+    "story/event": "finished",
+    "story/simulation": "finished",
+    "story/edit-mode": "finished",
+    "story/colour-key": "finished",
+    "model-preview/model-lens": "finished",
+    "model-preview/animation-lens": "finished",
+    "model-preview/assembled": {
+      "skip": "a variant of a unit of the game has no model until the baseline carries the game's values: issue 480, milestone 0.7.0"
+    },
+    "model-preview/gameplay": {
+      "skip": "a variant of a unit of the game has no model until the baseline carries the game's values: issue 480, milestone 0.7.0"
+    },
+    "model-preview/particles": "finished",
+    "encyclopedia/rebel": "finished",
+    "encyclopedia/empire": "finished",
+    "mod-browser/schema": "finished",
+    "mod-browser/list": "finished",
+    "mod-browser/entry": "finished",
+    "localisation/grid": "finished",
+    "localisation/fill": "finished-no-german",
+    "localisation/credits": "finished",
+    "troubleshooting/output": "finished"
+  }
+}
