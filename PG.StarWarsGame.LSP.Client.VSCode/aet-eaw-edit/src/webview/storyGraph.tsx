@@ -11,7 +11,7 @@
 // Property edits are reflected instantly by an optimistic dto patch; structural gestures
 // (create/delete/rename/edges) instead ask the server for a preview graph built from the composed
 // working copy (aet/previewStoryGraph - the server does the graph build, the client never
-// re-implements it). Staged edits are re-applied after each graph rebuild (reapplyStagedCommands) so
+// re-implements it). Staged edits are re-applied after each graph rebuild (EditorSession.reapplyStaged) so
 // a reconcile never reverts them.
 
 import "./shared/l10nSetup";
@@ -56,32 +56,35 @@ import {
     ProblemsPanel,
 } from "./shared/ProblemsPanel";
 import { filterProblems, resolveProblemJump } from "./shared/problemFilter";
-import { ARRANGE_OPTIONS } from "./storyGraph/arrangeOptions";
-import {
-    type Adjacent,
-    FIRE_CAUSES,
-    groupByTick,
-    isFlowStep,
-    isLifecycleStep,
-    resolvePath,
-} from "./simPlayback";
 import { GraphFilterPlate } from "./storyGraph/GraphFilterPlate";
-import {
-    canvasEdgeStyle,
-    type CanvasEdgeStyle,
-    MUTED_EDGE_TOKEN,
-} from "./storyGraph/canvasEdgeStyle";
 import { branchKey, type BranchKeyEntry } from "./storyGraph/colourKey";
 import { ColourKeyFlyout } from "./storyGraph/ColourKeyFlyout";
-import { eventIcon } from "./storyGraph/eventIcons";
-import { FrameNotifier } from "./storyGraph/frameNotifier";
 import {
-    canReuseStoredLayout,
-    layoutEntryKey,
-    newEventLayoutKey,
-    nodeLayoutKey,
-} from "./storyGraph/layoutReuse";
-import { createLabelSizer, LINE_RATIO, wrapLabel } from "./storyGraph/lodLabel";
+    StoryEditorBus,
+    type StoryEditorHandlers,
+} from "./storyGraph/editor/bus";
+import {
+    type EditorMode,
+    EditorSession,
+    type NodeSection,
+} from "./storyGraph/editor/session";
+import {
+    EditorSessionProvider,
+    useEditorSession,
+} from "./storyGraph/editor/sessionContext";
+import { baseName } from "./storyGraph/baseName";
+import { sendCommand } from "./storyGraph/editor/commands";
+import { createEditor } from "./storyGraph/editor/createEditor";
+import { type EditorHandle, type Session } from "./storyGraph/editor/handle";
+import { post } from "./storyGraph/editor/host";
+import {
+    EVENT_HEADER_H,
+    EVENT_ROW_H,
+    StoryConnection,
+    StoryNode,
+    type Schemes,
+} from "./storyGraph/editor/node";
+import { eventIcon } from "./storyGraph/eventIcons";
 import { facetList } from "./storyGraph/facets";
 import { PathFilterMenu } from "./storyGraph/PathFilterMenu";
 import { noteBadge, type StoryNote } from "./storyGraph/typeNotes";
@@ -98,54 +101,21 @@ import {
 } from "./storyGraph/typeNames";
 import { type PathDirection } from "./storyGraph/pathDirection";
 import {
-    arrangePositions,
-    battleOrderConnections,
-} from "./storyGraph/modelArrange";
-import { battleOrderEdges, boxNodeSize } from "./storyGraph/battleOrder";
-import { lodShape } from "./storyGraph/lodShape";
-import {
-    needsFullMountForLayout,
-    shouldShowOverview,
-    shouldWindow,
-} from "./storyGraph/lodPolicy";
-import { Extent, fitZoom } from "./storyGraph/viewportFit";
-import {
     CANVAS_ZOOM_MAX,
     CANVAS_ZOOM_MIN,
     stepZoom,
-    zoomAboutCentre,
 } from "./storyGraph/canvasZoom";
 import { ZoomSlider } from "./shared/ZoomSlider";
 import { booleanParamLabel, paramLabel } from "./storyGraph/paramLabels";
 import { paramRowSpecs } from "./storyGraph/paramRows";
-import { StagedRenames } from "./storyGraph/stagedRenames";
 import {
     editModeBlockedBy,
     readOnlyMessage,
-    readOnlyOwnerOf,
-    readOnlyThreadIndex,
 } from "./storyGraph/dependencyEdit";
-import { optimisticEdit, PREVIEW_KINDS, STAGED_KINDS } from "./staging";
 import { GRAPH_FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
 import { worstSeverity } from "./loc/validateState";
 import { createRoot } from "react-dom/client";
-import { ClassicPreset, GetSchemes, NodeEditor } from "rete";
-import { AreaExtensions, AreaPlugin } from "rete-area-plugin";
-import {
-    AutoArrangePlugin,
-    Presets as ArrangePresets,
-} from "rete-auto-arrange-plugin";
-import {
-    ConnectionPlugin,
-    Presets as ConnectionPresets,
-} from "rete-connection-plugin";
-import {
-    Drag,
-    Presets,
-    ReactArea2D,
-    ReactPlugin,
-    RenderEmit,
-} from "rete-react-plugin";
+import { Drag, Presets, RenderEmit } from "rete-react-plugin";
 import styled, { createGlobalStyle } from "styled-components";
 
 import {
@@ -155,8 +125,6 @@ import {
     StoryLayoutEntryDto,
     StoryParamOptionDto,
     StoryParamSchemaDto,
-    StorySimBattleDto,
-    StorySimNodeStateDto,
     StorySimStateDto,
     StorySimStepDto,
 } from "../protocol";
@@ -167,7 +135,6 @@ import {
     hangingDecision,
     paceIntervalMs,
     parsePace,
-    portalPickAction,
     selectionAnswered,
     shouldResumeAfterAnswer,
     type SimPace,
@@ -184,29 +151,20 @@ import {
 } from "./storyGraph/SimDock";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { createRequester } from "./shared/hostRequest";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { transport, vscodeApi } from "./shared/vscodeApi";
 import { PageToolbar } from "./shared/PageToolbar";
 import { requestDiscard } from "./shared/discardRequest";
-import type {
-    StoryGraphToHost,
-    StoryGraphToWebview,
-} from "../protocol/panels/storyGraph";
+import type { StoryGraphToWebview } from "../protocol/panels/storyGraph";
 import { Button, IconButton } from "./shared/Button";
 import { DockSection } from "./shared/DockSection";
-import { colourResolver } from "./shared/resolveColour";
 import { SeverityTag } from "./shared/SeverityTag";
 import { tokensRootCss } from "./shared/tokens";
 import {
-    type BranchColour,
     branchColours,
     EDGE_KINDS,
-    JUNCTION_TOKEN,
-    laneToken,
     LIFECYCLE_TOKENS,
-    UNKNOWN_LIFECYCLE_TOKEN,
 } from "./storyGraph/palette";
 
-const post = poster<StoryGraphToHost>();
 const request = createRequester(transport);
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
@@ -241,14 +199,12 @@ function sendSim(method: string, args?: Record<string, unknown>): void {
     post({ type: "sim", method, args });
 }
 
-/**
- * The seq after the last trace step this panel has played. Every state-returning sim request
- * carries it, so the response holds only the steps still to play; a stop or a rewind resets it.
- */
-let simLastSeq = 0;
-
-function simRequest(method: string, args?: Record<string, unknown>): void {
-    sendSim(method, { sinceSeq: simLastSeq, ...(args ?? {}) });
+function simRequest(
+    session: Session,
+    method: string,
+    args?: Record<string, unknown>,
+): void {
+    sendSim(method, { sinceSeq: session.simLastSeq, ...(args ?? {}) });
 }
 
 // The pace and the lenses are per-viewer conveniences, so they live in storage rather than in the
@@ -320,13 +276,6 @@ function writeLenses(lenses: SimLenses): void {
     }
 }
 
-/**
- * The app's hook for a node picked on the canvas while simulating. Node views render through
- * rete's portal pipeline, where App state is out of reach, so the pipe reaches the app the way
- * `currentMode` does.
- */
-let onSimNodePicked: ((nodeId: string) => void) | null = null;
-
 function prefersReducedMotion(): boolean {
     return (
         typeof window !== "undefined" &&
@@ -363,97 +312,18 @@ const EMPTY_FILTERS: FilterState = {
     plotState: "",
 };
 
-/** Event/reward type name → what the schema says about it - set once, read during render. */
-const typeNotes = new Map<string, StoryNote[]>();
-
-/** Event/reward type name → its param schema - set once from the 'schema' message; read by node bodies. */
-const eventTypeParams = new Map<string, StoryParamSchemaDto[]>();
-const rewardTypeParams = new Map<string, StoryParamSchemaDto[]>();
-
-const EVENT_NODE_WIDTH = 280;
-const EVENT_ROW_H = 22;
-const EVENT_HEADER_H = 30;
-// Slack added to the measured row height: the header's margin-bottom plus each section head's
-// margin-top plus the body's own top/bottom padding aren't counted row-by-row, so without enough
-// here the last field sits right on (and just barely clips against) the bottom border.
-const EVENT_BODY_PAD = 26;
-
 /** Above this node count, Event nodes start with Trigger/Reward collapsed (perf on big campaigns). */
 const LARGE_GRAPH_NODE_COUNT = 60;
 
-/**
- * How many frames to wait for the container to be laid out before giving up on measuring it.
- * ~1s at 60fps: long enough for a webview that is still settling, short enough that a genuinely
- * zero-sized panel does not hang the first render.
- */
-const MEASURE_FRAME_BUDGET = 60;
-
-type NodeSection = "general" | "trigger" | "reward";
-
-/**
- * Per-node collapse state of the General/Trigger/Reward sections - module scope (not React
- * state) because `estimateEventNodeHeight` must read it when the node is (re)measured, and the
- * node views render through rete's portal pipeline where App state isn't reachable. Never
- * pruned: ids are stable per campaign and the value is three booleans.
- */
-const collapsedSections = new Map<string, Record<NodeSection, boolean>>();
-
-function isSectionCollapsed(nodeId: string, section: NodeSection): boolean {
-    return collapsedSections.get(nodeId)?.[section] ?? false;
-}
-
-function toggleSection(nodeId: string, section: NodeSection): void {
-    const state = collapsedSections.get(nodeId) ?? {
-        general: false,
-        trigger: false,
-        reward: false,
-    };
-    state[section] = !state[section];
-    collapsedSections.set(nodeId, state);
-    editorHandleRef?.refreshNode(nodeId); // re-measure + re-render just this node
-}
-
-/**
- * Diagnostics per node id, from the Validate action: the server's aet/validateEditBatch,
- * relayed in the extension's 'diagnostics' message - module scope for the same portal-rendering
- * reason as the maps above.
- */
-const nodeDiagnostics = new Map<string, StoryDiagnosticDto[]>();
-
-/**
- * `{threadUri}|{name}` keys for events just created via drag/drop whose node should open its
- * rename box the moment it mounts - so naming a new event is one continuous gesture (drop → type),
- * as it was in the old create dialog. Consumed once, on first mount of the matching node.
- */
-const pendingAutoRename = new Set<string>();
+/** An event's key in the session's `pendingAutoRename`. */
 const autoRenameKey = (
     threadUri: string | null | undefined,
     name: string,
 ): string => `${threadUri ?? ""}|${name}`;
 
-/**
- * In-progress rename drafts, keyed by node id - module scope (like `collapsedSections`) so an
- * open rename and its typed text SURVIVE a re-mount of the node's React view. A graph refresh
- * (storyGraphChanged) rebuilds node views through rete's portal; a controlled input's local state
- * is lost on re-mount, which reset the field to the old name and dropped the rename entirely.
- * Presence of a key = that node is being renamed; the value is the current draft text.
- */
-const renameDrafts = new Map<string, string>();
-
-/**
- * The branch colour assignment every branch-coloured thing reads: the node glow, the Requires edge
- * stroke, the overview rect and the colour key.
- *
- * Built from the campaign's branch list (`branchColours`), and replaced only when that list changes -
- * which a filter never does. The graph message sets it before the graph is applied, so a build reads
- * the new assignment; a patch that keeps nodes alive also calls `repaintBranchColours`.
- */
-let branchColourOf: BranchColour = branchColours([]);
-let branchColourList: readonly string[] = [];
-
 /** Themed chart colour for a branch - shared by the node glow and the edge glow. */
-function branchColor(branch: string): string {
-    return `var(${branchColourOf(branch)})`;
+function branchColor(session: Session, branch: string): string {
+    return `var(${session.branchColourOf(branch)})`;
 }
 
 /**
@@ -464,13 +334,14 @@ function branchColor(branch: string): string {
  * replaces. `color-mix` derives the translucent tints from the theme's chart colour.
  */
 function branchGlowStyle(
+    session: Session,
     branch: string | null,
     withBorder: boolean,
 ): CSSProperties | undefined {
     if (!branch) {
         return undefined;
     }
-    const c = branchColor(branch);
+    const c = branchColor(session, branch);
     const tint = `color-mix(in srgb, ${c} 14%, transparent)`;
     const style: CSSProperties = {
         background: `linear-gradient(${tint}, ${tint}), var(--colour-panel)`,
@@ -480,29 +351,6 @@ function branchGlowStyle(
         style.borderColor = `color-mix(in srgb, ${c} 75%, transparent)`;
     }
     return style;
-}
-
-/** Row count → pixel height for an Event node body - kept in lockstep with what EventNodeView renders. */
-function estimateEventNodeHeight(dto: StoryGraphNodeDto): number {
-    // Expanded General = branch/perpetual/dialog; expanded Trigger/Reward = type chip row + params.
-    const generalRows = isSectionCollapsed(dto.id, "general") ? 0 : 3;
-    const eventRows = isSectionCollapsed(dto.id, "trigger")
-        ? 0
-        : 1 +
-          paramRowSpecs(
-              dto.eventParams,
-              eventTypeParams.get(dto.eventType ?? "") ?? [],
-          ).length;
-    const rewardRows = isSectionCollapsed(dto.id, "reward")
-        ? 0
-        : 1 +
-          paramRowSpecs(
-              dto.rewardParams,
-              rewardTypeParams.get(dto.rewardType ?? "") ?? [],
-          ).length;
-    // three section heads + their expanded contents.
-    const rows = 3 + generalRows + eventRows + rewardRows;
-    return EVENT_HEADER_H + EVENT_BODY_PAD + rows * EVENT_ROW_H;
 }
 
 /**
@@ -536,3162 +384,6 @@ interface CreateRequest extends PaletteDrag {
 }
 
 const PALETTE_DRAG_MIME = "application/x-story-palette";
-
-function baseName(uri: string | null | undefined): string {
-    if (!uri) {
-        return "";
-    }
-    const idx = uri.lastIndexOf("/");
-    return idx < 0 ? uri : uri.slice(idx + 1);
-}
-
-/**
- * Routes a mutation. In Edit mode a staged kind is applied optimistically to the local graph and
- * queued (flushed to the server only on Save - see `stageCommand`); everything else posts straight
- * to the extension (which owns confirmation dialogs and error toasts). View/Simulate never mutate.
- */
-function sendCommand(payload: Record<string, unknown>, confirm?: string): void {
-    // A thread that comes in through a referenced project is read-only here. The controls for one
-    // are disabled, so this only catches the gestures that have no control to disable - a wire
-    // dragged onto a node, a type dropped on one - and it catches them before anything is staged.
-    const owner = threadReadOnlyOwner(
-        payload.threadUri as string | null | undefined,
-    );
-    if (owner) {
-        reportStatus(readOnlyMessage(owner));
-        return;
-    }
-    if (currentMode === "edit" && STAGED_KINDS.has(payload.kind as string)) {
-        if (confirm) {
-            // Destructive gesture: the extension owns the modal and the persisted "don't ask again"
-            // preference, and replies with `confirmStageResult` telling us whether to stage.
-            post({ type: "confirmStage", payload, confirm });
-        } else {
-            stageCommand(payload);
-        }
-        return;
-    }
-    post({ type: "command", payload, confirm });
-}
-
-// ── Rete setup ───────────────────────────────────────────────────────────────────────────────────
-
-const flowSocket = new ClassicPreset.Socket("flow");
-
-class StoryNode extends ClassicPreset.Node {
-    width = 0;
-    height = 0;
-    dto: StoryGraphNodeDto;
-    /** Branch name this node belongs to, for the sankey glow - null when unbranched. */
-    branchGlow: string | null = null;
-    /** Simulation overlay: how often this event fired since Start; 0 hides the badge. */
-    simFireCount = 0;
-    /** Simulation overlay: an armed clock or flag gate's label and 0..1 progress; null hides the meter. */
-    simGate: { label: string; progress: number | null } | null = null;
-    /** Simulation overlay: the clock halts after this event fires. */
-    simBreakpoint = false;
-    /** A tactical stub's battle as the galactic simulation sees it; null outside Simulation. */
-    simBattle: { status: string; tick: number } | null = null;
-
-    constructor(
-        dto: StoryGraphNodeDto,
-        hasInputs: boolean,
-        hasOutputs: boolean,
-    ) {
-        super(dto.label);
-        // ClassicPreset.Node otherwise self-assigns a random UID here, unrelated to the server's
-        // dto id - patch()'s whole reconciliation (editor.getNode(dto.id), connection endpoint
-        // matching, incoming.has(node.id)) depends on rete's node identity being the dto id.
-        this.id = dto.id;
-        this.dto = dto;
-        // Event nodes always expose sockets so prereq edges can be drawn to/from them.
-        // multipleConnections must be explicit: ClassicPreset.Input defaults it to false (Output
-        // defaults to true), so rete-connection-plugin's syncConnections() silently evicts any
-        // existing prereq edge into this socket the moment a second one is dropped on it - the
-        // AND/OR junction never gets a chance to materialise; the prior source just vanishes.
-        if (hasInputs || dto.kind === "Event") {
-            this.addInput(
-                "in",
-                new ClassicPreset.Input(flowSocket, undefined, true),
-            );
-        }
-        if (hasOutputs || dto.kind === "Event") {
-            this.addOutput("out", new ClassicPreset.Output(flowSocket));
-        }
-        this.applyDto(dto);
-    }
-
-    /** Refreshes label/size/state from a newer server dto - the in-place update path. */
-    applyDto(dto: StoryGraphNodeDto): void {
-        this.dto = dto;
-        this.label = dto.label;
-        // Events carry their own branch; junctions are stamped separately (owner-inherited).
-        if (dto.kind === "Event") {
-            this.branchGlow = dto.branch ?? null;
-        }
-        if (
-            dto.kind === "AndJunction" ||
-            dto.kind === "OrJunction" ||
-            dto.kind === "StagingAnd" ||
-            dto.kind === "StagingOr"
-        ) {
-            this.width = 48;
-            this.height = 48;
-        } else if (dto.kind === "Event") {
-            this.width = EVENT_NODE_WIDTH;
-            this.height = estimateEventNodeHeight(dto);
-        } else {
-            const box = boxNodeSize(dto);
-            this.width = box.w;
-            this.height = box.h;
-        }
-    }
-}
-
-class StoryConnection extends ClassicPreset.Connection<StoryNode, StoryNode> {
-    /**
-     * Simulation overlay: 'active' while a step is flowing along this edge, 'spent' once it has,
-     * so the path the story took stays readable after the animation.
-     */
-    flow: "idle" | "active" | "spent" = "idle";
-
-    /** <param name="branch">Branch this prereq edge feeds - drives the sankey-style glow.</param> */
-    constructor(
-        source: StoryNode,
-        target: StoryNode,
-        public readonly kind: string,
-        public readonly branch: string | null = null,
-    ) {
-        super(source, "out", target, "in");
-    }
-}
-
-type Schemes = GetSchemes<StoryNode, StoryConnection>;
-type AreaExtra = ReactArea2D<Schemes>;
-
-interface EditorHandle {
-    /**
-     * Applies a server graph. `full` clears and auto-arranges (first load, filter changes);
-     * otherwise the graph is patched in place - the viewport and node positions stay put.
-     */
-    setGraph(
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-        full: boolean,
-    ): Promise<void>;
-
-    /** Overrides node lifecycles from the simulation (null restores the static analysis view). */
-    applyLifecycles(byNodeId: ReadonlyMap<string, string> | null): void;
-
-    /** Paints the fire-count badges from the simulation state (null clears them). */
-    applyFireCounts(byNodeId: ReadonlyMap<string, number> | null): void;
-
-    /** Paints the gate meters and breakpoint marks from the simulation state (null clears them). */
-    applySimMarks(
-        byNodeId: ReadonlyMap<string, StorySimNodeStateDto> | null,
-        breakpoints: ReadonlySet<string>,
-    ): void;
-
-    /** The galactic session's battle statuses onto the tactical stubs; null takes them off. */
-    applyBattles(battles: readonly StorySimBattleDto[] | null): void;
-
-    /** Recomputes the paths taken from the whole trace, without animating - for a graph rebuilt under a running simulation. */
-    applyFlow(steps: readonly StorySimStepDto[]): void;
-
-    /** The canvas lenses the overview has to honour as well as the mounted nodes. */
-    setSimLenses(lenses: SimLenses): void;
-
-    /**
-     * Plays a trace delta tick by tick: the edge from a step's source to its node flows for
-     * `tickMs`, then the node takes the step's lifecycle and the edge stays tinted. Zero ms
-     * applies everything at once (a fresh start, a rewind, reduced motion).
-     */
-    playSimSteps(
-        steps: readonly StorySimStepDto[],
-        tickMs: number,
-    ): Promise<void>;
-
-    /** Clears every flow tint and fire badge (simulation stopped or rewound). */
-    resetSimVisuals(): void;
-
-    fit(): void;
-
-    /**
-     * Recomputes the automatic layout for the current graph, discarding manual positions - the
-     * new positions are persisted, so the arrangement survives re-renders and reopening.
-     */
-    autoArrange(): Promise<void>;
-
-    /** Converts a browser client point (e.g. a drop event) to graph coordinates. */
-    toGraphPosition(clientX: number, clientY: number): { x: number; y: number };
-
-    /**
-     * Remembers where a not-yet-created event should land once the server confirms it - used by
-     * palette drag-and-drop, where the drop position is known well before the event exists.
-     */
-    presetPosition(
-        threadUri: string,
-        eventName: string,
-        position: { x: number; y: number },
-    ): void;
-
-    /**
-     * Carries a renamed node's current position to its new name, so the renamed event (which gets a
-     * new node id derived from its name) reappears exactly where it was instead of being re-placed
-     * beside a neighbour. No-op if the old node isn't currently laid out.
-     */
-    carryPosition(
-        oldNodeId: string,
-        threadUri: string | null | undefined,
-        newName: string,
-    ): void;
-
-    /**
-     * Resolves an Event node's identity and current types from its id - used by the
-     * drag-a-type-onto-a-node gesture, which only has a `data-node-id` DOM attribute to go on,
-     * not a rete node reference. Null for an unknown id or a non-Event (virtual) node.
-     */
-    getEventNode(nodeId: string): {
-        threadUri: string | null;
-        eventName: string;
-        eventType: string | null;
-        rewardType: string | null;
-    } | null;
-
-    /** Brings one node into view and flashes it - the problems list's jump-to. */
-    centerNode(nodeId: string): void;
-
-    /**
-     * The thread file a new event dropped at `position` should belong to: the nearest existing
-     * event node's thread, else the first thread. Null only when the campaign has no thread.
-     */
-    nearestEventThread(
-        position: { x: number; y: number },
-        threads: string[],
-    ): string | null;
-
-    /** Every current event node label - used to pick a unique default name for a new event. */
-    eventLabels(): string[];
-
-    /** The current viewport centre in graph coordinates - where a toolbar-created node lands. */
-    viewportCentre(): { x: number; y: number };
-
-    /** Node rects + the current viewport rect, all in graph coordinates, for the dock minimap. */
-    getMinimap(): {
-        nodes: { x: number; y: number; w: number; h: number }[];
-        viewport: { x: number; y: number; w: number; h: number };
-    };
-
-    /** Pans the viewport so (graphX, graphY) sits at the centre - the minimap's click-to-navigate. */
-    panTo(graphX: number, graphY: number): void;
-
-    /** The canvas's zoom, as a factor: 1 is 100%. */
-    zoomLevel(): number;
-
-    /** Zooms the canvas to `zoom`, keeping the middle of the view where it is - the dock foot's zoom. */
-    zoomTo(zoom: number): void;
-
-    /** Whether the graph is in windowed/LOD mode (big graph): the LOD overview is drawn and only the
-     * visible window mounts into rete. The overview stays up at all zoom levels so edges (and off-
-     * window nodes) remain visible; real nodes overlay the window when zoomed in. */
-    isWindowed(): boolean;
-
-    /** Paints the LOD overview (all nodes as coloured rects + all edges as lines) into a screen-space
-     * canvas sized to the viewport, using the current pan/zoom transform. No-op clear when not
-     * windowed (a small graph is fully mounted, so the real nodes are the view). */
-    drawLodTo(canvas: HTMLCanvasElement): void;
-
-    /**
-     * Paints the simulation's flow - the edges the story has run along - onto a screen-space
-     * canvas, when rete is not drawing the edges itself (a windowed graph, or any graph zoomed out
-     * to the overview). `phase` is elapsed milliseconds and drives the marching dash. Returns
-     * whether any flow exists, so the caller knows whether to keep animating.
-     */
-    drawFlowTo(canvas: HTMLCanvasElement, phase: number): boolean;
-
-    /** Bounding boxes (graph coords) of Event nodes grouped by thread or chapter - the swimlanes. */
-    getGroupBounds(by: "thread" | "chapter"): {
-        key: string;
-        title: string;
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-    }[];
-
-    /** Paints the enabled swimlanes (thread solid, chapter dashed) into a screen-space canvas behind
-     * the nodes, using the current pan/zoom transform. */
-    drawSwimlanesTo(
-        canvas: HTMLCanvasElement,
-        showThread: boolean,
-        showChapter: boolean,
-    ): void;
-
-    /**
-     * Drops a local-only staging AND/OR-junction at the given position - no server round trip.
-     * The user wires Event outputs into its input to accumulate prereq sources, then drags its
-     * output onto a target Event to commit them: AND = all sources as one new AND-line, OR = one
-     * new prereq line per source (see the `connectioncreate` pipe).
-     */
-    createStagingJunction(
-        position: { x: number; y: number },
-        kind: "and" | "or",
-    ): void;
-
-    /** Discards an unattached staging junction (its own "×" button) - never sent to the server. */
-    discardStagingJunction(nodeId: string): void;
-
-    /**
-     * Re-renders every node's body - needed on top of `applyLifecycles`' targeted updates because
-     * switching Edit/View/Simulate mode changes an Event node's own layout (the blank "add a new
-     * param" row appears/disappears, inputs enable/disable), not just its lifecycle border.
-     */
-    refreshMode(): void;
-
-    /** Re-measures and re-renders one node - e.g. after its section collapse state changed. */
-    refreshNode(nodeId: string): void;
-
-    /**
-     * Optimistically updates one Event node's dto and re-renders it - the Edit-mode staging path,
-     * so a property change shows instantly without a server round trip. No-op for unknown ids.
-     */
-    patchEventNode(
-        nodeId: string,
-        update: (dto: StoryGraphNodeDto) => StoryGraphNodeDto,
-    ): void;
-
-    /**
-     * Repaints only the given nodes (no re-measure - diagnostics don't change height). Used by the
-     * diagnostics push so a validation refresh touches just the nodes whose markers changed,
-     * instead of re-rendering every node like `refreshMode`.
-     */
-    repaintNodes(nodeIds: Iterable<string>): void;
-
-    /**
-     * Repaints everything drawn in a branch colour, after the campaign's branch list changed and so
-     * moved branches to other slots. Nodes that stay alive through a patch would otherwise keep the
-     * colour they were rendered with. Walks the whole graph, so it is for that change only.
-     */
-    repaintBranchColours(): void;
-
-    destroy(): void;
-}
-
-/** Set by the React app before the editor exists; invoked from an Event node's path-filter menu - a
- * node body has no direct line to App's `setFilter`, so it goes through this bridge, the same
- * pattern `onGraphDesynced` already uses. */
-let onReachableFromRequested: (
-    nodeId: string,
-    direction: PathDirection,
-) => void = () => {
-    /* replaced by App */
-};
-
-/** The event the graph is filtered to and which way, so a node's menu can mark its own direction. */
-let currentReachable: { from: string; direction: PathDirection } = {
-    from: "",
-    direction: "Downstream",
-};
-
-/**
- * A portal pressed. On the galactic graph a battle's stand-in opens the battle's own panel; on a
- * battle graph a galactic event's stand-in reveals the galactic panel centred on that event. Both
- * are the extension's to do - a webview cannot open another - so they go out as messages, through
- * the same bridge pattern as the path filter because a node body cannot reach App.
- */
-let onOpenBattleRequested: (
-    battleKey: string,
-    label: string,
-    simulate: boolean,
-) => void = () => {
-    /* replaced by App */
-};
-let onRevealGalacticRequested: (galacticNodeId: string) => void = () => {
-    /* replaced by App */
-};
-
-/** A gesture locally changed the graph without a server command - re-fetch to reconcile. */
-let onGraphDesynced: () => void = () => {
-    /* replaced by App */
-};
-
-/** Notified (the minimap) when the viewport pans/zooms or a node moves. */
-const areaChanged = new FrameNotifier();
-const subscribeAreaChange = (cb: () => void): (() => void) =>
-    areaChanged.subscribe(cb);
-const scheduleAreaChanged = (): void => areaChanged.schedule();
-
-/**
- * Notified when node *geometry* changes (a node moved, or the graph was rebuilt) - deliberately
- * NOT on pan/zoom. The swimlane overlay lives inside rete's transformed content holder, so panning
- * moves it for free; recomputing its bounds per pan frame would walk every node for nothing.
- *
- * A second notifier rather than a second flag on the first: they fire on different events, and
- * that is the whole distinction being drawn here.
- */
-const geometryChanged = new FrameNotifier();
-const subscribeGeometryChange = (cb: () => void): (() => void) =>
-    geometryChanged.subscribe(cb);
-const scheduleGeometryChanged = (): void => geometryChanged.schedule();
-
-/** Set by App once the editor exists - VirtualNodeView's staging-junction discard button needs
- * to call straight into the editor (`discardStagingJunction`), not through a command round trip. */
-let editorHandleRef: EditorHandle | null = null;
-
-type EditorMode = "view" | "edit" | "simulate";
-
-/**
- * The App keeps this in sync with its `mode` state so the rete pipes below (created once,
- * outside React) can gate gestures on it without recreating the editor on every mode change.
- */
-let currentMode: EditorMode = "view";
-
-/**
- * Threads the current graph draws from a REFERENCED project, keyed to the project that owns them.
- *
- * Rebuilt from every graph push, beside the pipes rather than in React state for the same reason
- * `currentMode` is: the rete pipes are created once, outside React, and have to consult it.
- */
-let readOnlyThreads: ReadonlyMap<string, string> = new Map();
-
-/** The project blocking an edit to this thread, or null when the thread is this project's own. */
-function threadReadOnlyOwner(
-    threadUri: string | null | undefined,
-): string | null {
-    return readOnlyOwnerOf(readOnlyThreads, threadUri);
-}
-
-/**
- * Set by App so the gesture handlers below - which live outside React, beside the rete pipes - can
- * put a line in the status slot.
- */
-let reportStatus: (message: string) => void = () => {
-    /* until App mounts there is no status slot to write to */
-};
-
-// ── Edit-mode staging ──────────────────────────────────────────────────────────────────────────
-//
-// In Edit mode, gestures don't round-trip per change (the old behaviour - sluggish even on a
-// checkbox). Each staged command mutates the local graph immediately and is queued here; the whole
-// queue is flushed to aet/applyEditBatch on Save, or dry-run through aet/validateEditBatch on
-// Validate. The command payloads are exactly the server's command envelopes, so batching them needs
-// no client-side model logic.
-
-/** The queued command envelopes, in gesture order - flushed to the server only on Save. */
-const pendingCommands: Record<string, unknown>[] = [];
-
-/** App subscribes so the toolbar's Save/Validate buttons reflect the pending count. */
-let onPendingChanged: () => void = () => {
-    /* replaced by App */
-};
-
-/** Set by App: asks the extension for a preview graph over the current pending queue. */
-let requestPreview: () => void = () => {
-    /* replaced by App */
-};
-
-// See StagedRenames: a gesture reads the node's dto.label, which lags a staged rename until the
-// preview lands, so every staged command is retargeted through this to the event's latest name.
-const stagedRenames = new StagedRenames();
-
-/** Whether there are unsaved staged changes - drives the dirty-exit prompt and Save button. */
-function hasPendingChanges(): boolean {
-    return pendingCommands.length > 0;
-}
-
-function clearPendingCommands(): void {
-    pendingCommands.length = 0;
-    stagedRenames.clear();
-    onPendingChanged();
-}
-
-/** Applies a staged command to the local graph, queues it, and previews structural changes. */
-function stageCommand(payload: Record<string, unknown>): void {
-    // Retarget to the event's latest staged name (dto.label may still show a pre-rename name).
-    if (typeof payload.eventName === "string") {
-        const resolved = stagedRenames.resolve(payload.eventName);
-        if (resolved !== payload.eventName) {
-            payload = { ...payload, eventName: resolved };
-        }
-    }
-    if (payload.kind === "renameEvent" && typeof payload.newName === "string") {
-        stagedRenames.record(payload.eventName as string, payload.newName);
-    }
-
-    applyOptimistic(payload);
-    pendingCommands.push(payload);
-    onPendingChanged();
-
-    // Structural gestures have no cheap local representation - let the server rebuild the graph from
-    // the composed working copy (no disk write) and re-render from that.
-    if (PREVIEW_KINDS.has(payload.kind as string)) {
-        schedulePreview();
-    }
-}
-
-// Coalesce rapid structural gestures (e.g. a junction commit fires addPrereqGroup) into one preview.
-let previewTimer: ReturnType<typeof setTimeout> | null = null;
-
-function schedulePreview(): void {
-    if (previewTimer !== null) {
-        clearTimeout(previewTimer);
-    }
-    previewTimer = setTimeout(() => {
-        previewTimer = null;
-        requestPreview();
-    }, 40);
-}
-
-/**
- * Re-applies every staged command on top of a freshly (re)built graph. Staged commands aren't
- * committed, so any reconcile (a filter change, a preview, or a post-save push) would otherwise
- * revert the optimistic property edits. Replaying them is idempotent - the staged view survives
- * every rebuild until Save flushes the queue (and clears it, so a post-save rebuild shows committed
- * truth). Structural kinds are already baked into a preview graph, so their replay is a no-op.
- */
-function reapplyStagedCommands(): void {
-    for (const payload of pendingCommands) {
-        applyOptimistic(payload);
-    }
-}
-
-/** Reflects a staged command in the local graph so Edit mode feels instant. */
-function applyOptimistic(payload: Record<string, unknown>): void {
-    const handle = editorHandleRef;
-    if (!handle) {
-        return;
-    }
-    const edit = optimisticEdit(payload);
-    if (edit) {
-        handle.patchEventNode(edit.nodeId, edit.apply);
-    }
-}
-
-/** AND-junction node ids embed their owner event and group index: `{eventNodeId}#g{index}`. */
-const andJunctionId = /^(.*)#g(\d+)$/;
-
-// Below this zoom level a large graph shows the cheap LOD overview (LodOverview) instead of mounting
-// real rete nodes. Small graphs fit-to-screen at a higher zoom and never hit it, so they mount
-// normally. Zooming past it mounts the visible window as real nodes. Tuned so real nodes appear
-// while they're still ~90px wide on screen (EVENT_NODE_WIDTH 280 × 0.32); raise/lower to switch
-// later/earlier.
-const K_DETAIL = 0.32;
-// LOD stages: below K_LABEL the overview is coloured rects only; from K_LABEL up the event title is
-// drawn inside each rect (a cheap mid-detail stage, no rete mount); from K_DETAIL up the visible
-// window mounts as real interactive nodes.
-const K_LABEL = 0.12;
-
-/** Reference text and size for measuring the LOD label font's average character advance. */
-const LABEL_SAMPLE =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789";
-const LABEL_MEASURE_PX = 100;
-
-/** Inset between a node's rect and its label text, in screen pixels. */
-const LABEL_PAD = 4;
-
-// Overview colour for a node: events by lifecycle (matching the node border + colour key), junctions
-// a neutral - they have no lifecycle, and the overview tells them apart by SHAPE instead (see
-// lodShape), which is what the mounted view already does.
-function lodToken(dto: StoryGraphNodeDto): string {
-    if (dto.kind !== "Event") {
-        return JUNCTION_TOKEN;
-    }
-    return (
-        LIFECYCLE_TOKENS[dto.lifecycle as keyof typeof LIFECYCLE_TOKENS] ??
-        UNKNOWN_LIFECYCLE_TOKEN
-    );
-}
-
-/**
- * Overview colour for a node: its branch colour (matching the real node's glow) if it has a branch,
- * otherwise the lifecycle colour.
- *
- * A TOKEN, not a colour. It is stored on the model and resolved in the draw pass, so a theme switch
- * repaints the overview without the model being rebuilt - which is also why the hex mirror of the
- * branch palette this used to index is gone.
- */
-function overviewToken(dto: StoryGraphNodeDto, branch: string | null): string {
-    return branch ? branchColourOf(branch) : lodToken(dto);
-}
-
-async function createEditor(container: HTMLElement): Promise<EditorHandle> {
-    const editor = new NodeEditor<Schemes>();
-    const area = new AreaPlugin<Schemes, AreaExtra>(container);
-    const render = new ReactPlugin<Schemes, AreaExtra>({ createRoot });
-    const arrange = new AutoArrangePlugin<Schemes>();
-    const connection = new ConnectionPlugin<Schemes, AreaExtra>();
-
-    render.addPreset(
-        Presets.classic.setup({
-            customize: {
-                node: () => StoryNodeView,
-                connection: () => StoryConnectionView,
-                socket: () => StorySocketView,
-            },
-        }),
-    );
-    arrange.addPreset(ArrangePresets.classic.setup());
-    connection.addPreset(ConnectionPresets.classic.setup());
-
-    editor.use(area);
-    area.use(render);
-    area.use(arrange);
-    area.use(connection);
-
-    AreaExtensions.selectableNodes(area, AreaExtensions.selector(), {
-        accumulating: AreaExtensions.accumulateOnCtrl(),
-    });
-    AreaExtensions.simpleNodesOrder(area);
-
-    // Promote the transformed content to its own GPU layer so pan/zoom composites instead of
-    // repainting the whole node tree each frame - a cheap, large win on big campaigns.
-    (area.area.content.holder as HTMLElement).style.willChange = "transform";
-
-    // Swimlanes live INSIDE the transformed content holder, so rete's own pan/zoom transform moves
-    // them in the same compositor frame as the nodes. The earlier sibling-overlay version recomputed
-    // screen positions in JS one rAF later, which is exactly what made the lanes visibly trail the
-    // graph while dragging. Depth is handled by `.swimlane-layer`'s z-index, not by this position —
-    // rete re-orders the holder's children as the graph changes.
-
-    // Sankey-style branch glow: a node's own branch (events) or its owner event's (AND/OR
-    // junctions inherit it, so the coloured strand stays unbroken across them). Resolved from the
-    // dto set at build/patch time - see `stampBranchGlow` - and stamped onto `StoryNode.branchGlow`
-    // so the node/connection views paint it without any editor lookup on the hot render path.
-    const junctionOwnerId = (id: string): string | null =>
-        andJunctionId.exec(id)?.[1] ??
-        (id.endsWith("#or") ? id.slice(0, -"#or".length) : null);
-
-    const branchOfNodeId = (
-        id: string,
-        branchByEvent: Map<string, string>,
-    ): string | null => {
-        if (branchByEvent.has(id)) {
-            return branchByEvent.get(id)!;
-        }
-        const owner = junctionOwnerId(id);
-        return owner ? (branchByEvent.get(owner) ?? null) : null;
-    };
-
-    /** The branch a prereq edge belongs to (its target's, source as fallback) - the glow colour key. */
-    const edgeBranchFrom = (
-        fromId: string,
-        toId: string,
-        kind: string,
-        branchByEvent: Map<string, string>,
-    ): string | null => {
-        if (kind !== "Prereq") {
-            return null;
-        }
-        return (
-            branchOfNodeId(toId, branchByEvent) ??
-            branchOfNodeId(fromId, branchByEvent)
-        );
-    };
-
-    /** Event id → branch, for a whole incoming graph - one build, reused for every node and edge. */
-    const branchIndex = (nodes: StoryGraphNodeDto[]): Map<string, string> => {
-        const map = new Map<string, string>();
-        for (const dto of nodes) {
-            if (dto.kind === "Event" && dto.branch) {
-                map.set(dto.id, dto.branch);
-            }
-        }
-        return map;
-    };
-
-    /** Stamps `branchGlow` on every live node (junctions included) from the incoming branch index. */
-    const stampBranchGlow = (branchByEvent: Map<string, string>): void => {
-        for (const node of editor.getNodes()) {
-            const next = branchOfNodeId(node.id, branchByEvent);
-            if (next !== node.branchGlow) {
-                node.branchGlow = next;
-                void area.update("node", node.id);
-            }
-        }
-    };
-
-    let applyingServerGraph = false;
-    // Serializes setGraph calls: buildFull/patch mutate shared rete state step by step across many
-    // awaits, so two overlapping calls (e.g. a rapid pair of server pushes) interleave their
-    // mutations and corrupt the model - nodes misjudged as new, connections dropped, etc.
-    let graphQueue: Promise<unknown> = Promise.resolve();
-
-    /** Numbers `local:and:N` staging-junction ids - unique for this session, never sent to the server. */
-    let stagingCounter = 0;
-
-    /**
-     * rete's `editor.removeNode` only splices the node out of the node list - connections attached
-     * to it stay in the editor and render as edges pointing at nothing (and `patch()` deliberately
-     * never reconciles `local:` connections away). Every staging-node removal must go through here.
-     */
-    const removeNodeWithConnections = async (id: string): Promise<void> => {
-        for (const connection of [...editor.getConnections()]) {
-            if (connection.source === id || connection.target === id) {
-                await editor.removeConnection(connection.id);
-            }
-        }
-        await editor.removeNode(id);
-    };
-
-    /**
-     * Re-applies a node's dto and pushes the recomputed size into the area. The size MUST go
-     * through `area.resize`: auto-arrange stamped every node element with an INLINE width/height
-     * style (AreaPlugin's node view does that on resize), and inline styles beat the styled
-     * component's `$w`/`$h` classes - `applyDto` alone updates the node object while the DOM
-     * keeps the stale size. `area.resize` also re-anchors the node's connections.
-     */
-    const remeasure = async (
-        node: StoryNode,
-        dto?: StoryGraphNodeDto,
-    ): Promise<void> => {
-        node.applyDto(dto ?? node.dto);
-        await area.resize(node.id, node.width, node.height);
-        await area.update("node", node.id);
-    };
-
-    // Where a server-synthesized AND/OR junction should land, keyed by its owner Event node id —
-    // set when a staging junction is committed (the junction should appear where the user had
-    // placed the staging node, not at placeNewNode's centroid), consumed by patch(). Kind-matched:
-    // one commit can materialise BOTH junction kinds at once (a multi-token group added to an
-    // event with one existing prereq line creates its AND junction and the OR junction) and only
-    // the kind the user actually placed should inherit the staging spot.
-    const pendingJunctionPositions = new Map<
-        string,
-        { kind: string; x: number; y: number }
-    >();
-
-    /** The event a junction belongs to (AND junctions embed their owner in the id). */
-    const junctionOwner = (
-        junction: StoryNode,
-    ): { owner: StoryNode; groupIndex: number } | null => {
-        const match = andJunctionId.exec(junction.id);
-        const owner = match ? editor.getNode(match[1]) : undefined;
-        return owner?.dto.kind === "Event" && owner.dto.threadUri
-            ? { owner, groupIndex: Number(match![2]) }
-            : null;
-    };
-
-    /** The Event labels currently wired into a staging AND-junction's input, in connection order. */
-    const stagingSources = (junctionId: string): string[] =>
-        editor
-            .getConnections()
-            .filter((c) => c.target === junctionId)
-            .map((c) => editor.getNode(c.source)?.dto.label)
-            .filter((label): label is string => Boolean(label));
-
-    // Edge gestures. Creating: event→event becomes a new OR-line prereq, event→AND-junction joins
-    // that AND-line, event→staging-junction (a local-only AND/OR node the user dropped from the
-    // palette) just wires up locally with no server command yet, staging-junction→event is the
-    // commit gesture (AND: every accumulated source becomes one new AND-line via addPrereqGroup;
-    // OR: one new prereq line per source via addPrereqAlternatives - atomically either way, then
-    // the staging node is discarded and the real server-synthesized junction arrives with the
-    // next graph push). Every case except the two
-    // local-only staging ones blocks local materialisation - the real edge arrives with the
-    // server's re-render. Removing (the connection plugin lets you pick an existing connection off
-    // a socket): prereq edges become removePrereq commands; a wire into a still-unattached staging
-    // node is removed locally with no server round trip (nothing was ever sent for it); anything
-    // else (control/flag/tactical edges are derived data, junction plumbing is structural) is not
-    // removable - the local removal is allowed to play out and a re-fetch restores it.
-    editor.addPipe((context) => {
-        if (context.type === "connectioncreate" && !applyingServerGraph) {
-            if (currentMode !== "edit") {
-                return undefined;
-            }
-            const source = editor.getNode(context.data.source);
-            const target = editor.getNode(context.data.target);
-            if (
-                source?.dto.kind === "Event" &&
-                (target?.dto.kind === "StagingAnd" ||
-                    target?.dto.kind === "StagingOr")
-            ) {
-                return context; // local bookkeeping only - nothing to send yet
-            }
-            if (
-                (source?.dto.kind === "StagingAnd" ||
-                    source?.dto.kind === "StagingOr") &&
-                target?.dto.kind === "Event" &&
-                target.dto.threadUri
-            ) {
-                const tokens = stagingSources(source.id);
-                if (tokens.length) {
-                    sendCommand({
-                        // AND: all tokens on one new prereq line; OR: one new line per token.
-                        kind:
-                            source.dto.kind === "StagingAnd"
-                                ? "addPrereqGroup"
-                                : "addPrereqAlternatives",
-                        threadUri: target.dto.threadUri,
-                        eventName: target.dto.label,
-                        tokens,
-                    });
-                    // The server-synthesized junction should appear where the staging node stood.
-                    const position = area.nodeViews.get(source.id)?.position;
-                    if (position) {
-                        pendingJunctionPositions.set(target.id, {
-                            kind:
-                                source.dto.kind === "StagingAnd"
-                                    ? "AndJunction"
-                                    : "OrJunction",
-                            x: position.x,
-                            y: position.y,
-                        });
-                    }
-                    // consumed - the real junction arrives via push
-                    void removeNodeWithConnections(source.id);
-                }
-                return undefined;
-            }
-            if (
-                source?.dto.kind === "Event" &&
-                target?.dto.kind === "Event" &&
-                target.dto.threadUri
-            ) {
-                sendCommand({
-                    kind: "addPrereq",
-                    threadUri: target.dto.threadUri,
-                    eventName: target.dto.label,
-                    token: source.dto.label,
-                });
-            } else if (
-                source?.dto.kind === "Event" &&
-                target?.dto.kind === "AndJunction"
-            ) {
-                const junction = junctionOwner(target);
-                if (junction) {
-                    sendCommand({
-                        kind: "addPrereq",
-                        threadUri: junction.owner.dto.threadUri,
-                        eventName: junction.owner.dto.label,
-                        groupIndex: junction.groupIndex,
-                        token: source.dto.label,
-                    });
-                }
-            }
-            return undefined; // never materialise gesture connections locally
-        }
-        if (context.type === "connectionremove" && !applyingServerGraph) {
-            if (currentMode !== "edit") {
-                return undefined;
-            } // freeze: block the local removal too
-            const removed = context.data as StoryConnection;
-            const source = editor.getNode(removed.source);
-            const target = editor.getNode(removed.target);
-            if (
-                target?.dto.kind === "StagingAnd" ||
-                target?.dto.kind === "StagingOr"
-            ) {
-                return context; // discarding one accumulated source - nothing was ever sent for it
-            }
-            // The prereq lives in the TARGET's file (or, through a junction, in its owner's), so
-            // that is the thread this gesture would write. When a referenced project owns it, the
-            // removal is blocked here rather than in sendCommand - a local removal that plays out
-            // would take the edge off the canvas until the next refresh put it back.
-            const writeTarget =
-                target?.dto.kind === "AndJunction"
-                    ? junctionOwner(target)?.owner
-                    : target;
-            const blockedBy = threadReadOnlyOwner(writeTarget?.dto.threadUri);
-            if (blockedBy) {
-                reportStatus(readOnlyMessage(blockedBy));
-                return undefined;
-            }
-            const isPrereq = (removed.kind ?? "Prereq") === "Prereq";
-            if (
-                isPrereq &&
-                source?.dto.kind === "Event" &&
-                target?.dto.kind === "Event" &&
-                target.dto.threadUri
-            ) {
-                sendCommand({
-                    kind: "removePrereq",
-                    threadUri: target.dto.threadUri,
-                    eventName: target.dto.label,
-                    token: source.dto.label,
-                });
-            } else if (
-                isPrereq &&
-                source?.dto.kind === "Event" &&
-                target?.dto.kind === "AndJunction"
-            ) {
-                const junction = junctionOwner(target);
-                if (junction) {
-                    sendCommand({
-                        kind: "removePrereq",
-                        threadUri: junction.owner.dto.threadUri,
-                        eventName: junction.owner.dto.label,
-                        groupIndex: junction.groupIndex,
-                        token: source.dto.label,
-                    });
-                } else {
-                    onGraphDesynced();
-                }
-            } else {
-                onGraphDesynced();
-            }
-            return context; // allow the local removal; the server round-trip reconciles
-        }
-        return context;
-    });
-
-    // GraphModel: authoritative geometry for EVERY node, independent of which nodes rete currently
-    // has mounted. Minimap, swimlanes and save-layout read this (not area.nodeViews) so they stay
-    // whole once node mounting is windowed. Synced by rebuildModel() after each full build/patch and
-    // upserted per node on drag (the 'nodetranslated' pipe below).
-    interface ModelNode {
-        dto: StoryGraphNodeDto;
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-        colorToken: string;
-    }
-
-    const graphModel = new Map<string, ModelNode>();
-
-    const rebuildModel = (): void => {
-        graphModel.clear();
-        for (const node of editor.getNodes()) {
-            const view = area.nodeViews.get(node.id);
-            graphModel.set(node.id, {
-                dto: node.dto,
-                w: node.width,
-                h: node.height,
-                x: view?.position.x ?? 0,
-                y: view?.position.y ?? 0,
-                colorToken: overviewToken(node.dto, node.branchGlow),
-            });
-        }
-    };
-
-    // Bounding boxes (graph coords) of Event nodes grouped by thread or chapter - the swimlanes.
-    // Reads the model, so it's complete even when only part of the graph is mounted.
-    const computeGroupBounds = (
-        by: "thread" | "chapter",
-    ): {
-        key: string;
-        title: string;
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-    }[] => {
-        const groups = new Map<
-            string,
-            {
-                title: string;
-                minX: number;
-                minY: number;
-                maxX: number;
-                maxY: number;
-            }
-        >();
-        for (const m of graphModel.values()) {
-            if (m.dto.kind !== "Event") {
-                continue;
-            }
-            let key: string;
-            let title: string;
-            if (by === "thread") {
-                if (!m.dto.threadUri) {
-                    continue;
-                }
-                key = m.dto.threadUri;
-                title = baseName(m.dto.threadUri);
-            } else {
-                if (typeof m.dto.storyChapter !== "number") {
-                    continue;
-                }
-                key = String(m.dto.storyChapter);
-                title = `Chapter ${m.dto.storyChapter}`;
-            }
-            const x0 = m.x,
-                y0 = m.y,
-                x1 = m.x + m.w,
-                y1 = m.y + m.h;
-            const g = groups.get(key);
-            if (g) {
-                g.minX = Math.min(g.minX, x0);
-                g.minY = Math.min(g.minY, y0);
-                g.maxX = Math.max(g.maxX, x1);
-                g.maxY = Math.max(g.maxY, y1);
-            } else {
-                groups.set(key, {
-                    title,
-                    minX: x0,
-                    minY: y0,
-                    maxX: x1,
-                    maxY: y1,
-                });
-            }
-        }
-        const pad = 24;
-        return [...groups.entries()].map(([key, g]) => ({
-            key,
-            title: g.title,
-            x: g.minX - pad,
-            y: g.minY - pad,
-            w: g.maxX - g.minX + pad * 2,
-            h: g.maxY - g.minY + pad * 2,
-        }));
-    };
-
-    const saveAllPositions = (): void => {
-        // Every node the panel showed, not only the events: a battle graph is a third portals,
-        // junctions and script states, and a saved arrangement that left them out re-placed them
-        // on every open. An event is named by thread and event, anything else by its id.
-        const entries: StoryLayoutEntryDto[] = [];
-        for (const m of graphModel.values()) {
-            if (m.dto.kind === "StagingAnd" || m.dto.kind === "StagingOr") {
-                continue; // client-only, gone once its output reaches an event
-            }
-            entries.push(
-                m.dto.kind === "Event"
-                    ? {
-                          threadUri: m.dto.threadUri ?? "",
-                          eventName: m.dto.label,
-                          x: m.x,
-                          y: m.y,
-                      }
-                    : {
-                          threadUri: "",
-                          eventName: "",
-                          nodeId: m.dto.id,
-                          x: m.x,
-                          y: m.y,
-                      },
-            );
-        }
-        if (entries.length) {
-            post({ type: "saveLayout", entries });
-        }
-    };
-
-    area.addPipe((context) => {
-        if (
-            context.type === "nodetranslate" &&
-            currentMode !== "edit" &&
-            !applyingServerGraph
-        ) {
-            return undefined; // freeze user-driven dragging outside Edit mode; auto-layout and
-            // stored-position restores (during setGraph) still go through
-        }
-        if (context.type === "nodedragged" && currentMode === "edit") {
-            saveAllPositions();
-        }
-        // In Simulation a pick opens the event's detail beside the dock - or, on a battle's
-        // portal, the battle's own decision: fight, auto-resolve, won or lost live there.
-        if (context.type === "nodepicked" && currentMode === "simulate") {
-            onSimNodePicked?.((context.data as { id: string }).id);
-        }
-        // In View a portal is a doorway: picking it goes through. Not in Edit, where a pick is the
-        // start of a drag and opening another panel under the pointer would steal the gesture.
-        if (
-            context.type === "nodepicked" &&
-            portalPickAction(currentMode) === "open"
-        ) {
-            const dto = editor.getNode(
-                (context.data as { id: string }).id,
-            )?.dto;
-            const battleKey = dto ? battleKeyOfNode(dto.id) : undefined;
-            if (dto?.kind === "TacticalPlot" && battleKey) {
-                onOpenBattleRequested(battleKey, dto.label, false);
-            } else if (dto?.kind === "GalacticPortal" && dto.portalTarget) {
-                onRevealGalacticRequested(dto.portalTarget);
-            }
-        }
-        // Keep the dock minimap in sync with pan/zoom and node moves (rAF-throttled).
-        if (
-            context.type === "translated" ||
-            context.type === "zoomed" ||
-            context.type === "nodetranslated"
-        ) {
-            scheduleAreaChanged();
-        }
-        // Zoom always reconciles - crossing K_DETAIL swaps between the overview and real nodes for
-        // every graph, however small. Panning only matters when windowed, where it changes which
-        // screenful is mounted; an unwindowed graph already has everything mounted.
-        if (
-            context.type === "zoomed" ||
-            (context.type === "translated" && windowed)
-        ) {
-            scheduleReconcile();
-        }
-        // Swimlane bounds only depend on where the nodes are, not on the viewport.
-        if (context.type === "nodetranslated") {
-            // Keep the model's position for this node current (drags, and build-time translates).
-            const id = (context.data as { id: string }).id;
-            const node = editor.getNode(id);
-            const view = area.nodeViews.get(id);
-            if (node && view) {
-                graphModel.set(id, {
-                    dto: node.dto,
-                    w: node.width,
-                    h: node.height,
-                    x: view.position.x,
-                    y: view.position.y,
-                    colorToken: overviewToken(node.dto, node.branchGlow),
-                });
-            }
-            scheduleGeometryChanged();
-        }
-        return context;
-    });
-
-    // Original (static analysis) lifecycles, so ending a simulation restores the pre-sim view.
-    const staticLifecycles = new Map<string, string | null | undefined>();
-
-    // Keyed on the thread's URI, not its base name: two threads can share a file name, and the
-    // server has to be able to re-derive this from the model - which it cannot do from a name the
-    // webview shortened.
-    const layoutKey = (dto: StoryGraphNodeDto): string =>
-        `${dto.threadUri ?? ""} ${dto.label}`.toLowerCase();
-
-    const connectionKey = (
-        fromId: string,
-        toId: string,
-        kind: string,
-    ): string => `${fromId}>${toId}|${kind}`;
-
-    // Palette drag-and-drop: the drop position is known before the event exists server-side, so
-    // it's stashed here (keyed the same way as `layout`) and consumed the moment the new node
-    // shows up in a patch.
-    const pendingDropPositions = new Map<string, { x: number; y: number }>();
-
-    const average = (
-        positions: { x: number; y: number }[],
-    ): { x: number; y: number } => ({
-        x: positions.reduce((sum, p) => sum + p.x, 0) / positions.length,
-        y: positions.reduce((sum, p) => sum + p.y, 0) / positions.length,
-    });
-
-    /**
-     * A sensible spot for a node the server introduced mid-session. Junctions (and any node with
-     * several relevant edges, e.g. an AND-junction with many prereq sources) are placed at the
-     * midpoint between the average position of their already-rendered sources and targets, rather
-     * than beside whichever single neighbour happened to be first in the edge list - otherwise the
-     * junction lands next to one arbitrary parent instead of between the events it actually joins.
-     */
-    const placeNewNode = (
-        dto: StoryGraphNodeDto,
-        edges: StoryGraphEdgeDto[],
-    ): { x: number; y: number } => {
-        const sources: { x: number; y: number }[] = [];
-        const targets: { x: number; y: number }[] = [];
-        for (const edge of edges) {
-            if (edge.toId === dto.id) {
-                const view = area.nodeViews.get(edge.fromId);
-                if (view) {
-                    sources.push(view.position);
-                }
-            } else if (edge.fromId === dto.id) {
-                const view = area.nodeViews.get(edge.toId);
-                if (view) {
-                    targets.push(view.position);
-                }
-            }
-        }
-        if (sources.length && targets.length) {
-            const s = average(sources);
-            const t = average(targets);
-            return { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 };
-        }
-        if (sources.length) {
-            const s = average(sources);
-            return { x: s.x + 220, y: s.y };
-        }
-        if (targets.length) {
-            const t = average(targets);
-            return { x: t.x - 220, y: t.y };
-        }
-        const { k, x, y } = area.area.transform;
-        const rect = container.getBoundingClientRect();
-        return { x: (rect.width / 2 - x) / k, y: (rect.height / 2 - y) / k };
-    };
-
-    // ── Level-of-detail (LOD) virtualization ──────────────────────────────────────────────────────
-    // A large graph is not mounted into rete on open; the cheap LodOverview (drawn from graphModel)
-    // stands in until the user zooms in past K_DETAIL, at which point the nodes mount.
-    let windowed = false; // big graph → LOD overview + viewport windowing (only visible nodes mount)
-    let lodActive = false; // currently showing the overview (zoomed out, k < K_DETAIL)
-    let lastEdges: StoryGraphEdgeDto[] = [];
-    // Which model nodes / edges are currently mounted into rete (the visible window). Only meaningful
-    // while `windowed`; the minimap always reads the full graphModel, not this.
-    const mountedIds = new Set<string>();
-    const mountedConnKeys = new Set<string>();
-    /**
-     * Simulation flow per edge, keyed like a mounted connection, for EVERY edge of the graph. The
-     * rete connections only exist for a small graph's mounted window; a large campaign mounts none
-     * and the LOD canvas draws its edges - so the flow has to live beside the model, not on the
-     * connection objects, or a real campaign never shows a path taken. Measured on Underworld
-     * (2492 nodes): zero flow edges before this existed.
-     */
-    const flowByEdge = new Map<
-        string,
-        { edge: StoryGraphEdgeDto; state: "active" | "spent" }
-    >();
-    /**
-     * The rest of the simulation's paint, likewise beside the model. The server owns the
-     * simulation; the view only paints its last state, and a node mounted after that state
-     * arrived (a zoom across the LOD threshold, a relayout, a filter) reads its paint from here
-     * rather than starting blank. Lifecycles need no map: they are written into the model's own
-     * dto objects, which the mounted nodes share.
-     */
-    const simFireCounts = new Map<string, number>();
-    const simMarks = new Map<string, StorySimNodeStateDto>();
-    // The galactic session's word on each battle, keyed by battle key: what a tactical stub shows.
-    const simBattles = new Map<string, StorySimBattleDto>();
-    let simBreakpoints: ReadonlySet<string> = new Set<string>();
-    let simRunning = false;
-    let lensActiveOnly = false;
-    const battleOf = (
-        nodeId: string,
-    ): { status: string; tick: number } | null => {
-        const key = battleKeyOfNode(nodeId);
-        const battle = key ? simBattles.get(key) : undefined;
-        return battle ? { status: battle.status, tick: battle.tick } : null;
-    };
-    const decorateFromSim = (node: StoryNode): void => {
-        node.simFireCount = simFireCounts.get(node.id) ?? 0;
-        const mark = simMarks.get(node.id);
-        node.simGate = mark?.gateLabel
-            ? { label: mark.gateLabel, progress: mark.gateProgress ?? null }
-            : null;
-        node.simBreakpoint = simBreakpoints.has(node.id);
-        node.simBattle =
-            node.dto.kind === "TacticalPlot" ? battleOf(node.id) : null;
-    };
-    const reached = (dto: StoryGraphNodeDto): boolean =>
-        dto.lifecycle === "Fired" || dto.lifecycle === "Armed";
-
-    // A node's rete size, computed without mounting it (mirrors StoryNode.applyDto).
-    const modelSizeFor = (dto: StoryGraphNodeDto): { w: number; h: number } => {
-        if (
-            dto.kind === "AndJunction" ||
-            dto.kind === "OrJunction" ||
-            dto.kind === "StagingAnd" ||
-            dto.kind === "StagingOr"
-        ) {
-            return { w: 48, h: 48 };
-        }
-        if (dto.kind === "Event") {
-            return { w: EVENT_NODE_WIDTH, h: estimateEventNodeHeight(dto) };
-        }
-        return boxNodeSize(dto);
-    };
-
-    // placeNewNode's midpoint logic, but reading positions from graphModel (nodes aren't mounted).
-    // Returns null when none of this node's neighbours are placed yet, so the caller can try again in
-    // a later pass instead of dumping it at (0,0).
-    const modelPlaceNode = (
-        dto: StoryGraphNodeDto,
-        edges: StoryGraphEdgeDto[],
-    ): { x: number; y: number } | null => {
-        const sources: { x: number; y: number }[] = [];
-        const targets: { x: number; y: number }[] = [];
-        for (const edge of edges) {
-            if (edge.toId === dto.id) {
-                const m = graphModel.get(edge.fromId);
-                if (m) {
-                    sources.push({ x: m.x, y: m.y });
-                }
-            } else if (edge.fromId === dto.id) {
-                const m = graphModel.get(edge.toId);
-                if (m) {
-                    targets.push({ x: m.x, y: m.y });
-                }
-            }
-        }
-        if (sources.length && targets.length) {
-            const s = average(sources);
-            const t = average(targets);
-            return { x: (s.x + t.x) / 2, y: (s.y + t.y) / 2 };
-        }
-        if (sources.length) {
-            const s = average(sources);
-            return { x: s.x + 220, y: s.y };
-        }
-        if (targets.length) {
-            const t = average(targets);
-            return { x: t.x - 220, y: t.y };
-        }
-        return null;
-    };
-
-    // Populate graphModel from stored positions without mounting anything. Returns false (→ slow
-    // elk path) when any event lacks a saved position (first-ever open of this campaign).
-    const buildModelFromLayout = (
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-    ): boolean => {
-        const stored = new Map(layout.map((e) => [layoutEntryKey(e), e]));
-        const events = nodes.filter((n) => n.kind === "Event");
-        if (
-            events.length === 0 ||
-            !canReuseStoredLayout(events.map(layoutKey), new Set(stored.keys()))
-        ) {
-            return false;
-        }
-        graphModel.clear();
-        const branchByEvent = branchIndex(nodes);
-        const colorFor = (dto: StoryGraphNodeDto): string =>
-            overviewToken(dto, branchOfNodeId(dto.id, branchByEvent));
-        for (const dto of nodes) {
-            // A node with no stored entry - added since the layout was written, or a junction from
-            // before junctions were saved - is left for the placement pass below rather than
-            // discarding everyone else's positions.
-            const e = stored.get(nodeLayoutKey(dto));
-            if (e === undefined) {
-                continue;
-            }
-            const { w, h } = modelSizeFor(dto);
-            graphModel.set(dto.id, {
-                dto,
-                x: e.x,
-                y: e.y,
-                w,
-                h,
-                colorToken: colorFor(dto),
-            });
-        }
-        // Everything still unplaced - junctions, and events added since the layout was saved - sits
-        // at the midpoint of its neighbours. Some connect only to OTHER unplaced nodes, so iterate
-        // until those chains resolve; anything left over (a cycle or an orphan) lands at the graph
-        // centre - never (0,0), which would stretch the minimap's extent and leave an empty region
-        // you can accidentally pan to.
-        const junctions = nodes.filter((n) => !graphModel.has(n.id));
-        for (let pass = 0; pass < 6; pass++) {
-            let changed = false;
-            for (const dto of junctions) {
-                if (graphModel.has(dto.id)) {
-                    continue;
-                }
-                const pos = modelPlaceNode(dto, edges);
-                if (pos) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: pos.x,
-                        y: pos.y,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                    changed = true;
-                }
-            }
-            if (!changed) {
-                break;
-            }
-        }
-        if (junctions.some((dto) => !graphModel.has(dto.id))) {
-            let cx = 0,
-                cy = 0,
-                n = 0;
-            for (const m of graphModel.values()) {
-                cx += m.x + m.w / 2;
-                cy += m.y + m.h / 2;
-                n += 1;
-            }
-            cx = n ? cx / n : 0;
-            cy = n ? cy / n : 0;
-            for (const dto of junctions) {
-                if (!graphModel.has(dto.id)) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: cx,
-                        y: cy,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                }
-            }
-        }
-        return true;
-    };
-
-    // Visible graph-coordinate rectangle, expanded by `margin` × its size so nodes just off-screen
-    // are already mounted before they scroll in.
-    const viewportRect = (
-        margin: number,
-    ): { minX: number; minY: number; maxX: number; maxY: number } => {
-        const { k, x, y } = area.area.transform;
-        const w = container.clientWidth,
-            h = container.clientHeight;
-        // An unmeasured container (or a zero zoom) would give a zero-area - or NaN - rectangle, and
-        // then nothing is "in window" and the graph mounts nothing at all. Cull nothing instead:
-        // mounting too much is a performance problem, mounting nothing looks like a broken editor.
-        if (!(w > 0) || !(h > 0) || !(k > 0)) {
-            return {
-                minX: -Infinity,
-                minY: -Infinity,
-                maxX: Infinity,
-                maxY: Infinity,
-            };
-        }
-        const minX = -x / k,
-            minY = -y / k,
-            maxX = (w - x) / k,
-            maxY = (h - y) / k;
-        const mx = (maxX - minX) * margin,
-            my = (maxY - minY) * margin;
-        return {
-            minX: minX - mx,
-            minY: minY - my,
-            maxX: maxX + mx,
-            maxY: maxY + my,
-        };
-    };
-
-    const inWindow = (
-        m: ModelNode,
-        r: { minX: number; minY: number; maxX: number; maxY: number },
-    ): boolean =>
-        m.x <= r.maxX &&
-        m.x + m.w >= r.minX &&
-        m.y <= r.maxY &&
-        m.y + m.h >= r.minY;
-
-    // Mount a set of model nodes into rete (+ any edge whose BOTH endpoints are now mounted). Runs
-    // under applyingServerGraph so the View-mode drag-freeze and the connection-staging pipe are
-    // bypassed - this is view culling, not user editing.
-    const mountNodes = async (ids: Iterable<string>): Promise<void> => {
-        const fresh = [...ids].filter(
-            (id) => !mountedIds.has(id) && graphModel.has(id),
-        );
-        if (fresh.length === 0) {
-            return;
-        }
-        const wasApplying = applyingServerGraph;
-        applyingServerGraph = true;
-        try {
-            const branches = branchIndex(
-                [...graphModel.values()].map((m) => m.dto),
-            );
-            const hasIn = new Set(lastEdges.map((e) => e.toId));
-            const hasOut = new Set(lastEdges.map((e) => e.fromId));
-            const created = fresh.map((id) => {
-                const m = graphModel.get(id)!;
-                const node = new StoryNode(
-                    m.dto,
-                    hasIn.has(id),
-                    hasOut.has(id),
-                );
-                node.branchGlow = branchOfNodeId(id, branches);
-                decorateFromSim(node);
-                mountedIds.add(id);
-                return node;
-            });
-            await Promise.all(created.map((n) => editor.addNode(n)));
-            await Promise.all(
-                created.map((n) =>
-                    area.translate(n.id, {
-                        x: graphModel.get(n.id)!.x,
-                        y: graphModel.get(n.id)!.y,
-                    }),
-                ),
-            );
-            // Real rete connections only for the small-graph full mount (windowed=false), where every
-            // endpoint is present. In windowed mode the LOD canvas draws ALL edges (socket-anchored
-            // beziers) consistently, so there's no per-window connection churn or mixed edge styles.
-            if (!windowed) {
-                const conns: StoryConnection[] = [];
-                for (const edge of lastEdges) {
-                    if (
-                        !mountedIds.has(edge.fromId) ||
-                        !mountedIds.has(edge.toId)
-                    ) {
-                        continue;
-                    }
-                    const key = connectionKey(
-                        edge.fromId,
-                        edge.toId,
-                        edge.kind,
-                    );
-                    if (mountedConnKeys.has(key)) {
-                        continue;
-                    }
-                    const s = editor.getNode(edge.fromId),
-                        t = editor.getNode(edge.toId);
-                    if (!s || !t) {
-                        continue;
-                    }
-                    mountedConnKeys.add(key);
-                    const conn = new StoryConnection(
-                        s,
-                        t,
-                        edge.kind,
-                        edgeBranchFrom(
-                            edge.fromId,
-                            edge.toId,
-                            edge.kind,
-                            branches,
-                        ),
-                    );
-                    // A connection mounted after the story ran along its edge still shows the path.
-                    conn.flow = flowByEdge.get(key)?.state ?? "idle";
-                    conns.push(conn);
-                }
-                await Promise.all(conns.map((c) => editor.addConnection(c)));
-            }
-        } finally {
-            applyingServerGraph = wasApplying;
-        }
-    };
-
-    const unmountNodes = async (ids: Iterable<string>): Promise<void> => {
-        const present = [...ids].filter((id) => mountedIds.has(id));
-        if (present.length === 0) {
-            return;
-        }
-        const wasApplying = applyingServerGraph;
-        applyingServerGraph = true;
-        try {
-            // Batched, deliberately - the mirror of mountNodes.
-            //
-            // This used to remove one node at a time, and each `await` let rete re-render before
-            // the next. Dropping a whole large campaign to the overview then played out node by
-            // node: parts of the graph turned into LOD rectangles while the rest were still real
-            // nodes, which is the stutter you see on a first open. Worse, the per-node version
-            // rescanned every connection and every edge for each node - O(nodes x edges) on the
-            // one path where both are largest.
-            const removing = new Set(present);
-
-            const doomed = editor
-                .getConnections()
-                .filter(
-                    (c) => removing.has(c.source) || removing.has(c.target),
-                );
-            await Promise.all(doomed.map((c) => editor.removeConnection(c.id)));
-
-            // One pass over the edges rather than one pass per node.
-            for (const edge of lastEdges) {
-                if (removing.has(edge.fromId) || removing.has(edge.toId)) {
-                    mountedConnKeys.delete(
-                        connectionKey(edge.fromId, edge.toId, edge.kind),
-                    );
-                }
-            }
-
-            await Promise.all(present.map((id) => editor.removeNode(id)));
-            for (const id of present) {
-                mountedIds.delete(id);
-            }
-        } finally {
-            applyingServerGraph = wasApplying;
-        }
-    };
-
-    const mountAllFromModel = async (): Promise<void> => {
-        await mountNodes(graphModel.keys());
-    };
-
-    // Reconcile the mounted set to the current viewport (windowed mode only): zoomed out past
-    // K_DETAIL → unmount everything and show the overview; zoomed in → mount just the visible
-    // screenful (+margin) and unmount what scrolled away. Coalesced via scheduleReconcile.
-    let reconciling = false;
-    let reconcilePending = false;
-    /**
-     * Brings the mounted set and the overview into line with the current zoom.
-     *
-     * Runs for EVERY graph, not just windowed ones. The overview is a zoom decision - below
-     * K_DETAIL a real node is an unreadable smudge whatever the graph's size - while `windowed`
-     * only decides whether the detailed view mounts the visible screenful or all of it.
-     */
-    const reconcileWindow = async (): Promise<void> => {
-        if (reconciling) {
-            reconcilePending = true;
-            return;
-        }
-        reconciling = true;
-        try {
-            do {
-                reconcilePending = false;
-                if (shouldShowOverview(area.area.transform.k, K_DETAIL)) {
-                    // Unmount even for a small graph: the overview canvas sits BEHIND the nodes, so
-                    // leaving them mounted would draw both, with shrunken real nodes on top of it.
-                    if (mountedIds.size > 0) {
-                        await unmountNodes([...mountedIds]);
-                    }
-                    // Toggle the overview on. It re-renders on geometryChange, so fire that ONLY on the
-                    // transition, never per frame - otherwise zooming rebuilds the whole SVG each frame.
-                    if (!lodActive) {
-                        lodActive = true;
-                        scheduleGeometryChanged();
-                    }
-                } else {
-                    if (lodActive) {
-                        lodActive = false;
-                        scheduleGeometryChanged();
-                    }
-                    const want = new Set<string>();
-                    if (windowed) {
-                        const r = viewportRect(0.5);
-                        for (const [id, m] of graphModel) {
-                            if (inWindow(m, r)) {
-                                want.add(id);
-                            }
-                        }
-                    } else {
-                        for (const id of graphModel.keys()) {
-                            want.add(id);
-                        }
-                    }
-                    await unmountNodes(
-                        [...mountedIds].filter((id) => !want.has(id)),
-                    );
-                    await mountNodes(
-                        [...want].filter((id) => !mountedIds.has(id)),
-                    );
-                }
-            } while (reconcilePending);
-        } finally {
-            reconciling = false;
-            scheduleAreaChanged(); // redraw the LOD canvas against the updated mounted set
-        }
-    };
-
-    let reconcileScheduled = false;
-    const scheduleReconcile = (): void => {
-        if (reconcileScheduled) {
-            return;
-        }
-        reconcileScheduled = true;
-        requestAnimationFrame(() => {
-            reconcileScheduled = false;
-            void reconcileWindow();
-        });
-    };
-
-    // Fit the viewport to the whole model (mirrors AreaExtensions.zoomAt, which needs mounted nodes).
-    /**
-     * Centres the model in the viewport at the zoom that fits it.
-     *
-     * Returns whether it actually fitted. False means the container had no measurable size, and
-     * the caller must NOT read `transform.k` to decide anything: an unmeasured container used to
-     * yield k = 0, which reads as "enormous graph" and sent the whole thing down the windowed
-     * branch, mounting nothing.
-     */
-    const fitModel = async (): Promise<boolean> => {
-        if (graphModel.size === 0) {
-            return false;
-        }
-        let minX = Infinity,
-            minY = Infinity,
-            maxX = -Infinity,
-            maxY = -Infinity;
-        for (const m of graphModel.values()) {
-            minX = Math.min(minX, m.x);
-            minY = Math.min(minY, m.y);
-            maxX = Math.max(maxX, m.x + m.w);
-            maxY = Math.max(maxY, m.y + m.h);
-        }
-        const cx = (minX + maxX) / 2,
-            cy = (minY + maxY) / 2;
-
-        const view = await measuredView();
-        if (view === null) {
-            return false;
-        }
-
-        const k = fitZoom(view, { width: maxX - minX, height: maxY - minY });
-        if (k === null) {
-            return false;
-        }
-
-        area.area.transform.x = view.width / 2 - cx * k;
-        area.area.transform.y = view.height / 2 - cy * k;
-        await area.area.zoom(k, 0, 0);
-        return true;
-    };
-
-    /**
-     * The container's size, waiting a few frames for layout if it has not happened yet.
-     *
-     * A webview that is still laying out reports 0x0, and the graph can be handed its data before
-     * that settles. Bounded rather than open-ended: if the panel really is zero-sized (hidden, or
-     * collapsed to nothing) we give up and let the caller fall back, instead of never rendering.
-     */
-    const measuredView = async (): Promise<Extent | null> => {
-        for (let frame = 0; frame < MEASURE_FRAME_BUDGET; frame++) {
-            const width = container.clientWidth,
-                height = container.clientHeight;
-            if (width > 0 && height > 0) {
-                return { width, height };
-            }
-            await new Promise<void>((resolve) =>
-                requestAnimationFrame(() => resolve()),
-            );
-        }
-        return null;
-    };
-
-    // Rebuild the model from a fresh server graph WITHOUT refitting: existing nodes keep their
-    // position, new nodes are placed (stored/drop position, else midpoint of neighbours). Used for a
-    // windowed update (preview / push) so editing a big graph never has to mount the whole thing.
-    const rebuildModelFromGraph = (
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-    ): void => {
-        const stored = new Map(layout.map((e) => [layoutEntryKey(e), e]));
-        const oldPos = new Map<string, { x: number; y: number }>();
-        for (const [id, m] of graphModel) {
-            oldPos.set(id, { x: m.x, y: m.y });
-        }
-        graphModel.clear();
-        const branchByEvent = branchIndex(nodes);
-        const colorFor = (dto: StoryGraphNodeDto): string =>
-            overviewToken(dto, branchOfNodeId(dto.id, branchByEvent));
-        const rest: StoryGraphNodeDto[] = [];
-        let placedFromDrop = false;
-        for (const dto of nodes) {
-            const old = oldPos.get(dto.id);
-            const key = nodeLayoutKey(dto);
-            const s = stored.get(key);
-            const drop =
-                dto.kind === "Event"
-                    ? pendingDropPositions.get(key)
-                    : undefined;
-            // A junction born from a staging-node commit lands where the staging node stood.
-            const owner =
-                dto.kind === "AndJunction"
-                    ? andJunctionId.exec(dto.id)?.[1]
-                    : dto.kind === "OrJunction" && dto.id.endsWith("#or")
-                      ? dto.id.slice(0, -"#or".length)
-                      : undefined;
-            const je = owner ? pendingJunctionPositions.get(owner) : undefined;
-            const jpos =
-                je?.kind === dto.kind ? { x: je.x, y: je.y } : undefined;
-            const pos = old ?? drop ?? jpos ?? (s ? { x: s.x, y: s.y } : null);
-            if (pos) {
-                graphModel.set(dto.id, {
-                    dto,
-                    x: pos.x,
-                    y: pos.y,
-                    ...modelSizeFor(dto),
-                    colorToken: colorFor(dto),
-                });
-                if (drop && key) {
-                    pendingDropPositions.delete(key);
-                    placedFromDrop = true;
-                }
-                if (jpos && owner) {
-                    pendingJunctionPositions.delete(owner);
-                }
-            } else {
-                rest.push(dto);
-            } // new node with no known spot - placed below from its neighbours
-        }
-        for (let pass = 0; pass < 6; pass++) {
-            let changed = false;
-            for (const dto of rest) {
-                if (graphModel.has(dto.id)) {
-                    continue;
-                }
-                const pos = modelPlaceNode(dto, edges);
-                if (pos) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: pos.x,
-                        y: pos.y,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                    changed = true;
-                }
-            }
-            if (!changed) {
-                break;
-            }
-        }
-        if (rest.some((dto) => !graphModel.has(dto.id))) {
-            let cx = 0,
-                cy = 0,
-                n = 0;
-            for (const m of graphModel.values()) {
-                cx += m.x + m.w / 2;
-                cy += m.y + m.h / 2;
-                n += 1;
-            }
-            cx = n ? cx / n : 0;
-            cy = n ? cy / n : 0;
-            for (const dto of rest) {
-                if (!graphModel.has(dto.id)) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: cx,
-                        y: cy,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                }
-            }
-        }
-        if (placedFromDrop) {
-            saveAllPositions();
-        } // persist the drop, like patch() does
-    };
-
-    const windowedUpdate = async (
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-    ): Promise<void> => {
-        rebuildModelFromGraph(nodes, edges, layout);
-        lastEdges = edges;
-        await reconcileWindow(); // mounts/unmounts to the viewport; drops nodes no longer in the model
-        reapplyStagedCommands(); // keep optimistic Edit-mode edits, exactly as patch() does
-        scheduleGeometryChanged();
-        scheduleAreaChanged();
-    };
-
-    const buildFull = async (
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-    ): Promise<void> => {
-        await editor.clear();
-        graphModel.clear();
-        mountedIds.clear();
-        mountedConnKeys.clear();
-        pendingJunctionPositions.clear();
-        lastEdges = edges;
-
-        if (buildModelFromLayout(nodes, edges, layout)) {
-            // Stored layout exists → no elk. Fit it, then let cost decide whether to window and
-            // zoom decide whether to draw the overview. A failed fit only means the viewport was
-            // never measured; `reconcileWindow` reads the zoom itself, so nothing here depends on
-            // a fabricated one.
-            await fitModel();
-            windowed = shouldWindow(graphModel.size);
-            await reconcileWindow();
-            if (!windowed && !lodActive) {
-                rebuildModel();
-            }
-            scheduleGeometryChanged();
-            scheduleAreaChanged();
-            return;
-        }
-
-        // First-ever open (no stored layout): lay the whole campaign out ON THE MODEL, then persist so
-        // every later open takes the fast path above.
-        //
-        // Nothing mounts to be measured. It used to: every node was added to the editor purely so elk
-        // could read the DOM, and unmounted again straight after. Measured on the shipped Underworld
-        // campaign (2860 nodes) that was about 18 s of a 28 s open (#131), and the sizes it produced
-        // were thrown away - `modelSizeFor` recomputes them on every later open anyway.
-        lodActive = false;
-        const branches = branchIndex(nodes);
-        const hasIn = new Set(edges.map((e) => e.toId));
-        const hasOut = new Set(edges.map((e) => e.fromId));
-
-        graphModel.clear();
-        for (const dto of nodes) {
-            const { w, h } = modelSizeFor(dto);
-            graphModel.set(dto.id, {
-                dto,
-                x: 0,
-                y: 0,
-                w,
-                h,
-                colorToken: overviewToken(
-                    dto,
-                    branchOfNodeId(dto.id, branches),
-                ),
-            });
-        }
-
-        // The sockets the mounted node would carry, so the elk graph is the one the plugin built when
-        // it was handed real nodes.
-        const positions = await arrangePositions(
-            nodes.map((dto) => {
-                const { w, h } = modelSizeFor(dto);
-                return {
-                    id: dto.id,
-                    width: w,
-                    height: h,
-                    hasIn: hasIn.has(dto.id),
-                    hasOut: hasOut.has(dto.id),
-                };
-            }),
-            edges.map((edge, index) => ({
-                id: `c${index}`,
-                source: edge.fromId,
-                target: edge.toId,
-            })),
-            // The battles' stand-ins in the order of play, whatever the flow alone would do.
-            battleOrderEdges(nodes, edges),
-        );
-
-        for (const [id, at] of positions) {
-            const m = graphModel.get(id);
-            if (m) {
-                m.x = at.x;
-                m.y = at.y;
-            }
-        }
-
-        saveAllPositions(); // persist so the next open takes the fast path
-        await fitModel();
-
-        // The same cost decision every later open makes.
-        windowed = shouldWindow(graphModel.size);
-        await reconcileWindow();
-        scheduleGeometryChanged();
-        scheduleAreaChanged();
-    };
-
-    /** Reconciles the live graph against the server's - no re-layout, viewport untouched. */
-    const patch = async (
-        nodes: StoryGraphNodeDto[],
-        edges: StoryGraphEdgeDto[],
-        layout: StoryLayoutEntryDto[],
-    ): Promise<void> => {
-        const incoming = new Map(nodes.map((d) => [d.id, d]));
-        const branches = branchIndex(nodes);
-        const hasIn = new Set(edges.map((e) => e.toId));
-        const hasOut = new Set(edges.map((e) => e.fromId));
-        const incomingConnections = new Set(
-            edges.map((e) => connectionKey(e.fromId, e.toId, e.kind)),
-        );
-
-        // Local-only staging junctions (dropped from the palette, not yet wired to a target event)
-        // are never known to the server - reconciliation must leave them and their wires alone
-        // rather than treating them as stale.
-        const isLocal = (id: string): boolean => id.startsWith("local:");
-
-        // 1. Stale connections go first (their endpoints may be about to disappear).
-        for (const connection of [...editor.getConnections()]) {
-            if (isLocal(connection.source) || isLocal(connection.target)) {
-                continue;
-            }
-            if (
-                !incomingConnections.has(
-                    connectionKey(
-                        connection.source,
-                        connection.target,
-                        connection.kind,
-                    ),
-                )
-            ) {
-                await editor.removeConnection(connection.id);
-            }
-        }
-
-        // 2. Stale nodes.
-        for (const node of [...editor.getNodes()]) {
-            if (isLocal(node.id)) {
-                continue;
-            }
-            if (!incoming.has(node.id)) {
-                await editor.removeNode(node.id);
-            }
-        }
-
-        // 3. Existing nodes update in place; nodes whose socket shape changed are rebuilt at
-        //    their current position; genuinely new nodes appear beside a neighbour.
-        const stored = new Map(layout.map((e) => [layoutEntryKey(e), e]));
-        let placedPending = false;
-        for (const dto of nodes) {
-            const needsIn = hasIn.has(dto.id) || dto.kind === "Event";
-            const needsOut = hasOut.has(dto.id) || dto.kind === "Event";
-            const existing = editor.getNode(dto.id);
-            if (existing) {
-                if (
-                    existing.hasInput("in") !== needsIn ||
-                    existing.hasOutput("out") !== needsOut
-                ) {
-                    const position = area.nodeViews.get(dto.id)?.position;
-                    await editor.removeNode(dto.id);
-                    const rebuilt = new StoryNode(dto, needsIn, needsOut);
-                    decorateFromSim(rebuilt);
-                    await editor.addNode(rebuilt);
-                    if (position) {
-                        await area.translate(rebuilt.id, position);
-                    }
-                } else {
-                    await remeasure(existing, dto);
-                }
-            } else {
-                const node = new StoryNode(dto, needsIn, needsOut);
-                node.branchGlow = branchOfNodeId(dto.id, branches);
-                decorateFromSim(node);
-                await editor.addNode(node);
-                const key = nodeLayoutKey(dto);
-                const pending =
-                    dto.kind === "Event"
-                        ? pendingDropPositions.get(key)
-                        : undefined;
-                if (pending) {
-                    pendingDropPositions.delete(key);
-                    placedPending = true;
-                }
-                // A junction born from a staging-node commit lands where the staging node stood.
-                const owner =
-                    dto.kind === "AndJunction"
-                        ? andJunctionId.exec(dto.id)?.[1]
-                        : dto.kind === "OrJunction" && dto.id.endsWith("#or")
-                          ? dto.id.slice(0, -"#or".length)
-                          : undefined;
-                const pendingEntry = owner
-                    ? pendingJunctionPositions.get(owner)
-                    : undefined;
-                const junctionPending =
-                    pendingEntry?.kind === dto.kind
-                        ? { x: pendingEntry.x, y: pendingEntry.y }
-                        : undefined;
-                if (junctionPending && owner) {
-                    pendingJunctionPositions.delete(owner);
-                }
-                const entry = stored.get(key);
-                await area.translate(
-                    node.id,
-                    pending ??
-                        junctionPending ??
-                        (entry
-                            ? { x: entry.x, y: entry.y }
-                            : placeNewNode(
-                                  dto,
-                                  edges.filter(
-                                      (e) =>
-                                          e.fromId === dto.id ||
-                                          e.toId === dto.id,
-                                  ),
-                              )),
-                );
-            }
-        }
-        if (placedPending) {
-            saveAllPositions();
-        }
-
-        // 4. New connections.
-        const present = new Set(
-            editor
-                .getConnections()
-                .map((c) => connectionKey(c.source, c.target, c.kind)),
-        );
-        for (const edge of edges) {
-            if (present.has(connectionKey(edge.fromId, edge.toId, edge.kind))) {
-                continue;
-            }
-            const source = editor.getNode(edge.fromId);
-            const target = editor.getNode(edge.toId);
-            if (source && target) {
-                await editor.addConnection(
-                    new StoryConnection(
-                        source,
-                        target,
-                        edge.kind,
-                        edgeBranchFrom(
-                            edge.fromId,
-                            edge.toId,
-                            edge.kind,
-                            branches,
-                        ),
-                    ),
-                );
-            }
-        }
-
-        // Junctions inherit their owner event's branch; an event's branch may have just changed,
-        // so re-stamp every junction glow (events already synced via applyDto).
-        stampBranchGlow(branches);
-        rebuildModel();
-    };
-
-    return {
-        setGraph(
-            nodes: StoryGraphNodeDto[],
-            edges: StoryGraphEdgeDto[],
-            layout: StoryLayoutEntryDto[],
-            full: boolean,
-        ): Promise<void> {
-            const run = async (): Promise<void> => {
-                staticLifecycles.clear();
-                for (const dto of nodes) {
-                    staticLifecycles.set(dto.id, dto.lifecycle);
-                }
-                readOnlyThreads = readOnlyThreadIndex(nodes);
-                applyingServerGraph = true;
-                try {
-                    // patch() reconciles the FULL server graph against the mounted nodes - it assumes
-                    // everything is mounted, so it must never run while windowed. A windowed update
-                    // rebuilds the model and reconciles the visible window instead (no refit).
-                    if (full || editor.getNodes().length === 0) {
-                        await buildFull(nodes, edges, layout);
-                    } else if (windowed) {
-                        await windowedUpdate(nodes, edges, layout);
-                    } else {
-                        await patch(nodes, edges, layout);
-                    }
-                } finally {
-                    applyingServerGraph = false;
-                    // Node *removals* emit no 'nodetranslated', so the pipe alone would leave a
-                    // lane for a thread whose last event just vanished.
-                    scheduleGeometryChanged();
-                }
-            };
-            // Chain onto the queue regardless of whether the previous run succeeded or threw, so
-            // one failed application doesn't wedge every graph update after it.
-            const result = graphQueue.then(run, run);
-            graphQueue = result.catch(() => undefined);
-            return result;
-        },
-        applyLifecycles(byNodeId: ReadonlyMap<string, string> | null): void {
-            // Into the MODEL first: every event's dto, mounted or not, so the overview colours from
-            // the same truth and a node mounted later carries it. The mounted nodes share these
-            // dto objects and only need repainting.
-            simRunning = byNodeId !== null;
-            const branches = branchIndex(
-                [...graphModel.values()].map((m) => m.dto),
-            );
-            const changed = new Set<string>();
-            for (const m of graphModel.values()) {
-                if (m.dto.kind !== "Event") {
-                    continue;
-                }
-                const next = byNodeId
-                    ? (byNodeId.get(m.dto.id) ?? m.dto.lifecycle)
-                    : staticLifecycles.get(m.dto.id);
-                if (next !== m.dto.lifecycle) {
-                    m.dto.lifecycle = next ?? null;
-                    m.colorToken = overviewToken(
-                        m.dto,
-                        branchOfNodeId(m.dto.id, branches),
-                    );
-                    changed.add(m.dto.id);
-                }
-            }
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "Event") {
-                    continue;
-                }
-                // A mounted node the model does not know yet (mid-patch) is written directly.
-                const next = byNodeId
-                    ? (byNodeId.get(node.id) ?? node.dto.lifecycle)
-                    : staticLifecycles.get(node.id);
-                if (next !== node.dto.lifecycle) {
-                    node.dto.lifecycle = next ?? null;
-                    changed.add(node.id);
-                }
-                if (changed.has(node.id)) {
-                    void area.update("node", node.id);
-                }
-            }
-            if (changed.size > 0 || !byNodeId) {
-                scheduleGeometryChanged();
-            }
-        },
-        applyFireCounts(byNodeId: ReadonlyMap<string, number> | null): void {
-            simFireCounts.clear();
-            if (byNodeId) {
-                for (const [id, count] of byNodeId) {
-                    if (count > 0) {
-                        simFireCounts.set(id, count);
-                    }
-                }
-            }
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "Event") {
-                    continue;
-                }
-                const next = simFireCounts.get(node.id) ?? 0;
-                if (next !== node.simFireCount) {
-                    node.simFireCount = next;
-                    void area.update("node", node.id);
-                }
-            }
-        },
-        applySimMarks(
-            byNodeId: ReadonlyMap<string, StorySimNodeStateDto> | null,
-            breakpoints: ReadonlySet<string>,
-        ): void {
-            simMarks.clear();
-            if (byNodeId) {
-                for (const [id, state] of byNodeId) {
-                    if (state.gateLabel) {
-                        simMarks.set(id, state);
-                    }
-                }
-            }
-            simBreakpoints = breakpoints;
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "Event") {
-                    continue;
-                }
-                const state = simMarks.get(node.id);
-                const gate = state?.gateLabel
-                    ? {
-                          label: state.gateLabel,
-                          progress: state.gateProgress ?? null,
-                      }
-                    : null;
-                const breakpoint = breakpoints.has(node.id);
-                const gateMoved =
-                    (gate?.label ?? null) !== (node.simGate?.label ?? null) ||
-                    (gate?.progress ?? null) !==
-                        (node.simGate?.progress ?? null);
-                if (gateMoved || breakpoint !== node.simBreakpoint) {
-                    node.simGate = gate;
-                    node.simBreakpoint = breakpoint;
-                    void area.update("node", node.id);
-                }
-            }
-        },
-        applyBattles(battles: readonly StorySimBattleDto[] | null): void {
-            simBattles.clear();
-            for (const battle of battles ?? []) {
-                simBattles.set(battle.key, battle);
-            }
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "TacticalPlot") {
-                    continue;
-                }
-                const next = battleOf(node.id);
-                if (
-                    (next?.status ?? null) !==
-                        (node.simBattle?.status ?? null) ||
-                    (next?.tick ?? 0) !== (node.simBattle?.tick ?? 0)
-                ) {
-                    node.simBattle = next;
-                    void area.update("node", node.id);
-                }
-            }
-        },
-        applyFlow(steps: readonly StorySimStepDto[]): void {
-            // The paths taken, recomputed from the server's whole trace: what playSimSteps builds
-            // up tick by tick, without the animation, for a graph that was rebuilt underneath.
-            flowByEdge.clear();
-            const adjacency = new Map<string, Adjacent[]>();
-            const edgeByKey = new Map<string, StoryGraphEdgeDto>();
-            for (const edge of lastEdges) {
-                const key = connectionKey(edge.fromId, edge.toId, edge.kind);
-                edgeByKey.set(key, edge);
-                const list = adjacency.get(edge.fromId) ?? [];
-                list.push({ to: edge.toId, connectionId: key });
-                adjacency.set(edge.fromId, list);
-            }
-            const passThrough = (id: string): boolean =>
-                (graphModel.get(id)?.dto ?? editor.getNode(id)?.dto)?.kind !==
-                "Event";
-            for (const step of steps) {
-                if (!isFlowStep(step)) {
-                    continue;
-                }
-                for (const key of resolvePath(
-                    step.sourceNodeId!,
-                    step.nodeId,
-                    adjacency,
-                    passThrough,
-                )) {
-                    const edge = edgeByKey.get(key);
-                    if (edge) {
-                        flowByEdge.set(key, { edge, state: "spent" });
-                    }
-                }
-            }
-            for (const conn of editor.getConnections()) {
-                const state =
-                    flowByEdge.get(
-                        connectionKey(conn.source, conn.target, conn.kind),
-                    )?.state ?? "idle";
-                if (conn.flow !== state) {
-                    conn.flow = state;
-                    void area.update("connection", conn.id);
-                }
-            }
-            scheduleGeometryChanged();
-        },
-        setSimLenses(lenses: SimLenses): void {
-            if (lensActiveOnly !== lenses.activeOnly) {
-                lensActiveOnly = lenses.activeOnly;
-                scheduleGeometryChanged();
-            }
-        },
-        async playSimSteps(
-            steps: readonly StorySimStepDto[],
-            tickMs: number,
-        ): Promise<void> {
-            // Adjacency over the MODEL's edges, not the mounted connections: a windowed graph
-            // mounts none, and the path the story took must exist whether or not it is on screen.
-            const adjacency = new Map<string, Adjacent[]>();
-            const edgeByKey = new Map<string, StoryGraphEdgeDto>();
-            for (const edge of lastEdges) {
-                const key = connectionKey(edge.fromId, edge.toId, edge.kind);
-                edgeByKey.set(key, edge);
-                const list = adjacency.get(edge.fromId) ?? [];
-                list.push({ to: edge.toId, connectionId: key });
-                adjacency.set(edge.fromId, list);
-            }
-            const connByKey = new Map<string, StoryConnection>();
-            for (const conn of editor.getConnections()) {
-                connByKey.set(
-                    connectionKey(conn.source, conn.target, conn.kind),
-                    conn,
-                );
-            }
-            const passThrough = (id: string): boolean =>
-                (graphModel.get(id)?.dto ?? editor.getNode(id)?.dto)?.kind !==
-                "Event";
-            const setFlow = (key: string, state: "active" | "spent"): void => {
-                const edge = edgeByKey.get(key);
-                if (!edge) {
-                    return;
-                }
-                flowByEdge.set(key, { edge, state });
-                const conn = connByKey.get(key);
-                if (conn && conn.flow !== state) {
-                    conn.flow = state;
-                    void area.update("connection", conn.id);
-                }
-            };
-            for (const group of groupByTick(steps)) {
-                const active: string[] = [];
-                for (const step of group) {
-                    if (!isFlowStep(step)) {
-                        continue;
-                    }
-                    for (const key of resolvePath(
-                        step.sourceNodeId!,
-                        step.nodeId,
-                        adjacency,
-                        passThrough,
-                    )) {
-                        if (flowByEdge.get(key)?.state === "active") {
-                            continue;
-                        }
-                        setFlow(key, "active");
-                        active.push(key);
-                    }
-                }
-                if (active.length > 0) {
-                    scheduleGeometryChanged(); // the flow canvas repaints on this
-                }
-                if (tickMs > 0 && active.length > 0) {
-                    await new Promise<void>((resolve) =>
-                        setTimeout(resolve, tickMs),
-                    );
-                }
-                for (const step of group) {
-                    const node = editor.getNode(step.nodeId);
-                    if (!node) {
-                        continue;
-                    }
-                    let dirty = false;
-                    if (
-                        isLifecycleStep(step) &&
-                        node.dto.lifecycle !== step.to
-                    ) {
-                        node.dto.lifecycle = step.to ?? null;
-                        dirty = true;
-                    }
-                    if (step.to === "Fired" && FIRE_CAUSES.has(step.cause)) {
-                        node.simFireCount += 1;
-                        dirty = true;
-                    }
-                    if (dirty) {
-                        void area.update("node", node.id);
-                    }
-                }
-                for (const key of active) {
-                    setFlow(key, "spent");
-                }
-                if (active.length > 0) {
-                    scheduleGeometryChanged();
-                }
-            }
-        },
-        resetSimVisuals(): void {
-            flowByEdge.clear();
-            simFireCounts.clear();
-            simMarks.clear();
-            simBreakpoints = new Set<string>();
-            simRunning = false;
-            scheduleGeometryChanged();
-            for (const conn of editor.getConnections()) {
-                if (conn.flow === "idle") {
-                    continue;
-                }
-                conn.flow = "idle";
-                void area.update("connection", conn.id);
-            }
-            for (const node of editor.getNodes()) {
-                if (
-                    node.simFireCount === 0 &&
-                    node.simGate === null &&
-                    !node.simBreakpoint
-                ) {
-                    continue;
-                }
-                node.simFireCount = 0;
-                node.simGate = null;
-                node.simBreakpoint = false;
-                void area.update("node", node.id);
-            }
-        },
-        drawFlowTo(canvas: HTMLCanvasElement, phase: number): boolean {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-                return false;
-            }
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
-            // Rete's own connections carry the flow while they are the ones drawing the edges; the
-            // canvas takes over exactly when the LOD overview does (same rule as drawLodTo).
-            if (flowByEdge.size === 0 || (!windowed && !lodActive)) {
-                return flowByEdge.size > 0;
-            }
-            const { k, x, y } = area.area.transform;
-            const bezier = k >= K_LABEL;
-            const colour = colourResolver(container);
-            ctx.strokeStyle = colour(LIFECYCLE_TOKENS.Fired);
-            ctx.lineCap = "round";
-            // Spent edges keep a slow march so the path taken stays alive; the active edge - the
-            // step in flight - runs fast and heavy, the same two speeds the SVG connections use.
-            for (const state of ["spent", "active"] as const) {
-                const isActive = state === "active";
-                ctx.lineWidth = isActive ? 3 : 2;
-                ctx.globalAlpha = isActive ? 1 : 0.85;
-                ctx.setLineDash(isActive ? [10, 4] : [6, 8]);
-                ctx.lineDashOffset =
-                    -(phase * (isActive ? 0.056 : 0.012)) % 1000;
-                ctx.beginPath();
-                let any = false;
-                for (const { edge, state: s } of flowByEdge.values()) {
-                    if (s !== state) {
-                        continue;
-                    }
-                    const a = graphModel.get(edge.fromId),
-                        b = graphModel.get(edge.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    const x1 = (a.x + a.w) * k + x,
-                        y1 = (a.y + a.h / 2) * k + y;
-                    const x2 = b.x * k + x,
-                        y2 = (b.y + b.h / 2) * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    }
-                    any = true;
-                    ctx.moveTo(x1, y1);
-                    if (bezier) {
-                        const dx = Math.max(20, Math.abs(x2 - x1) * 0.4);
-                        ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
-                    } else {
-                        ctx.lineTo(x2, y2);
-                    }
-                }
-                if (any) {
-                    ctx.stroke();
-                }
-            }
-            ctx.setLineDash([]);
-            ctx.globalAlpha = 1;
-            return true;
-        },
-        fit(): void {
-            // Fit the whole MODEL whenever the mounted set is not the whole graph - which is any
-            // windowed graph, and ALSO any graph at all while zoomed out past K_DETAIL, where
-            // reconcileWindow has unmounted everything to show the overview. Keying on `windowed`
-            // alone left `zoomAt` fitting an empty node list on a small graph, which fits nothing.
-            const mounted = editor.getNodes();
-
-            if (windowed || mounted.length === 0) {
-                void fitModel();
-            } else {
-                void AreaExtensions.zoomAt(area, mounted);
-            }
-        },
-        autoArrange(): Promise<void> {
-            const run = async (): Promise<void> => {
-                // nodetranslate is frozen outside Edit mode for USER gestures - the arrange
-                // plugin's translations must pass, same as during setGraph.
-                applyingServerGraph = true;
-                const wasWindowed = windowed;
-                // Keyed on the MOUNTED set, never on `windowed` - see needsFullMountForLayout.
-                // Zooming out past K_DETAIL unmounts every graph, small ones included, so this was
-                // also true of an unwindowed graph showing the overview: elk arranged an empty
-                // editor, rebuildModel read that same empty editor, and the model - which is what
-                // the overview, the minimap and the lanes all draw - was cleared. The graph
-                // vanished until the next full rebuild put it back.
-                const needsMount = needsFullMountForLayout(
-                    mountedIds.size,
-                    graphModel.size,
-                );
-                try {
-                    if (wasWindowed) {
-                        // A windowed mount deliberately carries NO rete connections - the LOD canvas
-                        // draws the edges instead - and elk lays out a graph, not a bag of boxes.
-                        // Dropping the window first is what makes the re-mount add them: mountNodes
-                        // skips ids it already holds, so a window that happened to cover the whole
-                        // graph would otherwise re-enter with nothing fresh, and elk would flow
-                        // sixty unconnected nodes into a grid and persist that as the layout.
-                        await unmountNodes([...mountedIds]);
-                        mountedConnKeys.clear();
-                        windowed = false;
-                        await mountAllFromModel();
-                    } else if (needsMount) {
-                        // elk lays out MOUNTED nodes + their connections, so mount the whole graph
-                        // first (windowed is already false here, so mountNodes adds them).
-                        await mountAllFromModel();
-                    }
-                    // Everything is mounted here, so the editor's connections are the whole
-                    // graph. The order of play rides along as connections nothing draws: the
-                    // plugin lays out what it is handed, not what the editor holds.
-                    const connections = editor.getConnections();
-                    const order = battleOrderConnections(
-                        battleOrderEdges(
-                            [...graphModel.values()].map((m) => m.dto),
-                            connections.map((c) => ({
-                                fromId: c.source,
-                                toId: c.target,
-                            })),
-                        ),
-                    );
-                    await arrange.layout({
-                        options: ARRANGE_OPTIONS,
-                        connections: [
-                            ...connections,
-                            ...(order as unknown as typeof connections),
-                        ],
-                    });
-                    rebuildModel(); // capture the recomputed layout into the model
-                    saveAllPositions(); // ...and persist it (replaces the saved one)
-                } finally {
-                    applyingServerGraph = false;
-                }
-                if (wasWindowed) {
-                    // Back to windowed: drop the full mount and re-window to the re-fit viewport.
-                    windowed = true;
-                    await unmountNodes([...mountedIds]);
-                    mountedConnKeys.clear();
-                    await fitModel();
-                    await reconcileWindow();
-                } else {
-                    await AreaExtensions.zoomAt(area, editor.getNodes());
-                    // A graph mounted only for the layout is still carrying whatever the zoom says
-                    // it should not: settle it here rather than waiting on the 'zoomed' pipe, so
-                    // the overview and the mounted nodes are never both up when this returns.
-                    if (needsMount) {
-                        await reconcileWindow();
-                    }
-                }
-            };
-            // Same serialization as setGraph - arranging mid-patch would interleave mutations.
-            const result = graphQueue.then(run, run);
-            graphQueue = result.catch(() => undefined);
-            return result;
-        },
-        toGraphPosition(
-            clientX: number,
-            clientY: number,
-        ): { x: number; y: number } {
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            return {
-                x: (clientX - rect.left - x) / k,
-                y: (clientY - rect.top - y) / k,
-            };
-        },
-        // Both of these RESERVE a position for a node that does not exist yet, and patch() consumes
-        // it by nodeLayoutKey. They keyed on the thread's BASE NAME while that key moved onto the
-        // full threadUri, so nothing ever matched: every reservation was dropped and the node
-        // landed wherever placeNewNode guessed. Nothing failed loudly, because the fallback is a
-        // perfectly good position - just not the one asked for. Same function on both sides now.
-        presetPosition(
-            threadUri: string,
-            eventName: string,
-            position: { x: number; y: number },
-        ): void {
-            pendingDropPositions.set(
-                newEventLayoutKey(threadUri, eventName),
-                position,
-            );
-        },
-        carryPosition(
-            oldNodeId: string,
-            threadUri: string | null | undefined,
-            newName: string,
-        ): void {
-            const view = area.nodeViews.get(oldNodeId);
-            if (!view) {
-                return;
-            }
-            pendingDropPositions.set(newEventLayoutKey(threadUri, newName), {
-                x: view.position.x,
-                y: view.position.y,
-            });
-        },
-        getEventNode(nodeId: string): {
-            threadUri: string | null;
-            eventName: string;
-            eventType: string | null;
-            rewardType: string | null;
-        } | null {
-            const node = editor.getNode(nodeId);
-            if (!node || node.dto.kind !== "Event") {
-                return null;
-            }
-            return {
-                threadUri: node.dto.threadUri ?? null,
-                eventName: node.dto.label,
-                eventType: node.dto.eventType ?? null,
-                rewardType: node.dto.rewardType ?? null,
-            };
-        },
-        centerNode(nodeId: string): void {
-            // Flash the node so it's findable in a large graph. Toggle a class on the node's DOM
-            // wrapper (a forced reflow restarts the animation if the same node is re-jumped); the
-            // keyframes' box-shadow transiently overrides the branch-glow inline box-shadow.
-            const flash = (): void => {
-                const element = area.nodeViews.get(nodeId)?.element as
-                    HTMLElement | undefined;
-                if (element) {
-                    element.classList.remove("story-flash");
-                    void element.offsetWidth;
-                    element.classList.add("story-flash");
-                    window.setTimeout(
-                        () => element.classList.remove("story-flash"),
-                        1600,
-                    );
-                }
-            };
-            // Keyed on whether the node is MOUNTED, never on whether the graph is windowed.
-            //
-            // `windowed` is a node-COUNT decision (see shouldWindow), while mounting is a ZOOM one:
-            // reconcileWindow unmounts everything below K_DETAIL for every graph size, small ones
-            // included, because the overview canvas sits behind the nodes. Unmounting calls
-            // editor.removeNode, so on any graph too small to be windowed - a filtered one, most
-            // often - getNode returned undefined while zoomed out and the jump silently did
-            // nothing. The model path below already handles a node that is not mounted, at any size.
-            const mounted = editor.getNode(nodeId);
-
-            if (mounted !== undefined && area.nodeViews.has(nodeId)) {
-                void AreaExtensions.zoomAt(area, [mounted]);
-                flash();
-                return;
-            }
-
-            // Not mounted. Centre the viewport on its model position at a zoom past K_DETAIL so the
-            // reconcile mounts it, then flash once it exists.
-            const m = graphModel.get(nodeId);
-            if (!m) {
-                return;
-            }
-            const cx = m.x + m.w / 2,
-                cy = m.y + m.h / 2;
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const k = Math.max(area.area.transform.k, K_DETAIL + 0.15);
-            area.area.transform.x = w / 2 - cx * k;
-            area.area.transform.y = h / 2 - cy * k;
-            void area.area
-                .zoom(k, 0, 0)
-                .then(() => reconcileWindow())
-                .then(() => flash());
-        },
-        nearestEventThread(
-            position: { x: number; y: number },
-            threads: string[],
-        ): string | null {
-            let best: string | null = null;
-            let bestDist = Infinity;
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "Event" || !node.dto.threadUri) {
-                    continue;
-                }
-                const view = area.nodeViews.get(node.id);
-                if (!view) {
-                    continue;
-                }
-                const dx = view.position.x + node.width / 2 - position.x;
-                const dy = view.position.y + node.height / 2 - position.y;
-                const dist = dx * dx + dy * dy;
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    best = node.dto.threadUri;
-                }
-            }
-            return best ?? threads[0] ?? null;
-        },
-        eventLabels(): string[] {
-            return editor
-                .getNodes()
-                .filter((n) => n.dto.kind === "Event")
-                .map((n) => n.dto.label);
-        },
-        viewportCentre(): { x: number; y: number } {
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            return {
-                x: (rect.width / 2 - x) / k,
-                y: (rect.height / 2 - y) / k,
-            };
-        },
-        getMinimap() {
-            const nodes = [...graphModel.values()].map((m) => ({
-                x: m.x,
-                y: m.y,
-                w: m.w,
-                h: m.h,
-            }));
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            // Visible canvas mapped back into graph coordinates (screen (0,0) → graph (-x/k, -y/k)).
-            const viewport = {
-                x: -x / k,
-                y: -y / k,
-                w: rect.width / k,
-                h: rect.height / k,
-            };
-            return { nodes, viewport };
-        },
-        panTo(graphX: number, graphY: number): void {
-            const { k } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            void area.area.translate(
-                rect.width / 2 - graphX * k,
-                rect.height / 2 - graphY * k,
-            );
-        },
-        zoomLevel(): number {
-            return area.area.transform.k;
-        },
-        zoomTo(zoom: number): void {
-            const rect = container.getBoundingClientRect();
-            const { ox, oy } = zoomAboutCentre(
-                area.area.transform,
-                { width: rect.width, height: rect.height },
-                zoom,
-            );
-            // The 'zoomed' pipe then reconciles the mounted window and tells the foot, as a wheel does.
-            void area.area.zoom(zoom, ox, oy);
-        },
-        isWindowed(): boolean {
-            return windowed;
-        },
-        drawLodTo(canvas: HTMLCanvasElement): void {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-                return;
-            }
-            // Once per frame, never per node: it reads the computed style, and the whole point of
-            // this overview is that a large campaign stays cheap to draw. Per frame rather than
-            // cached across frames is what lets a theme switch land without anything listening.
-            const colour = colourResolver(container);
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
-            // Two reasons to paint: a windowed graph always needs stand-ins for the nodes it has
-            // not mounted and the edges rete is not drawing, and ANY graph zoomed past K_DETAIL is
-            // showing the overview instead of real nodes. This used to test `windowed` alone, on
-            // the assumption that a small graph is always fully mounted - no longer true now that
-            // zooming out unmounts one, which left a blank canvas rather than an overview.
-            if (!windowed && !lodActive) {
-                return;
-            }
-            const { k, x, y } = area.area.transform;
-            // Edges: culled to the viewport, and cheap straight lines when zoomed out but socket-
-            // anchored beziers once zoomed in (where the curve actually reads). Both go output (right)
-            // → input (left) to match the left-to-right layout. Drawn for ALL edges (windowed mode
-            // mounts no rete connections), so connections are consistent regardless of what's on screen.
-            const bezier = k >= K_LABEL;
-            // Coloured as a mounted connection is - Requires in its branch's colour, other kinds in
-            // theirs (see canvasEdgeStyle) - and bucketed by style, so a frame is one stroke per
-            // distinct style rather than one per edge. No glow: that is what was too slow.
-            const branches = branchIndex(
-                [...graphModel.values()].map((m) => m.dto),
-            );
-            const buckets = new Map<
-                string,
-                { style: CanvasEdgeStyle; edges: StoryGraphEdgeDto[] }
-            >();
-            for (const e of lastEdges) {
-                const style = canvasEdgeStyle(
-                    e.kind,
-                    edgeBranchFrom(e.fromId, e.toId, e.kind, branches),
-                    branchColourOf,
-                );
-                const bucket = buckets.get(style.key);
-                if (bucket) {
-                    bucket.edges.push(e);
-                } else {
-                    buckets.set(style.key, { style, edges: [e] });
-                }
-            }
-            // The active-path lens: while a simulation runs, everything the story has not run
-            // along recedes and the flow canvas draws the paths taken over it.
-            const dimUnreached = simRunning && lensActiveOnly;
-            for (const { style, edges: bucketEdges } of buckets.values()) {
-                const plain = style.token === MUTED_EDGE_TOKEN;
-                ctx.globalAlpha = dimUnreached ? 0.15 : plain ? 0.4 : 0.85;
-                ctx.strokeStyle = colour(style.token);
-                ctx.lineWidth = plain ? 1 : 1.5;
-                ctx.setLineDash(style.dash as number[]);
-                ctx.beginPath();
-                for (const e of bucketEdges) {
-                    const a = graphModel.get(e.fromId),
-                        b = graphModel.get(e.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    const x1 = (a.x + a.w) * k + x,
-                        y1 = (a.y + a.h / 2) * k + y;
-                    const x2 = b.x * k + x,
-                        y2 = (b.y + b.h / 2) * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    } // fully off one side
-                    ctx.moveTo(x1, y1);
-                    if (bezier) {
-                        const dx = Math.max(20, Math.abs(x2 - x1) * 0.4);
-                        ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
-                    } else {
-                        ctx.lineTo(x2, y2);
-                    }
-                }
-                ctx.stroke();
-            }
-            ctx.setLineDash([]);
-            // Nodes: coloured rects; from K_LABEL up the event title is drawn inside too (mid stage).
-            // Off-screen nodes skipped. Font/colour set once, labels truncated (no per-node clip).
-            const showLabels = k >= K_LABEL;
-            let advancePerPx = 0;
-            let sizeFor:
-                | ((
-                      width: number,
-                      height: number,
-                  ) => { fontPx: number; maxLines: number })
-                | null = null;
-            let lastFontPx = 0;
-            // Resolved with the rest of the frame's colours rather than re-read here: it was the
-            // one canvas colour that already followed the theme, and now they all do.
-            const labelColor = colour("--colour-editor-ink");
-            if (showLabels) {
-                // Measure the font once per frame instead of assuming 0.55em per character. The
-                // guess is what made the truncation land in the wrong place, so most names were
-                // sliced down to their first few characters.
-                ctx.font = `${LABEL_MEASURE_PX}px sans-serif`;
-                advancePerPx =
-                    ctx.measureText(LABEL_SAMPLE).width /
-                    LABEL_SAMPLE.length /
-                    LABEL_MEASURE_PX;
-
-                // Sized so the graph's longest label fits - from the whole model, not just what is
-                // on screen, so the text does not resize while panning. The BOX, though, is each
-                // node's own: they differ by several hundred pixels (an event's height follows its
-                // param count), and one size for all of them either overflowed the short ones or
-                // truncated them. See createLabelSizer.
-                let longest = "";
-                for (const m of graphModel.values()) {
-                    if (m.dto.kind !== "Event") {
-                        continue;
-                    }
-                    if (m.dto.label.length > longest.length) {
-                        longest = m.dto.label;
-                    }
-                }
-                sizeFor = createLabelSizer(
-                    longest,
-                    advancePerPx,
-                    Math.min(13, Math.max(8, Math.round(k * 55))),
-                );
-                ctx.textBaseline = "middle";
-            }
-            for (const m of graphModel.values()) {
-                // A mounted node draws itself; its stand-in rect would only sit behind it. For most
-                // nodes that is merely wasted paint, but a junction's box is transparent (the
-                // diamond is its shape), so the rect showed through as a coloured square around it.
-                if (mountedIds.has(m.dto.id)) {
-                    continue;
-                }
-
-                const sx = m.x * k + x,
-                    sy = m.y * k + y,
-                    sw = m.w * k,
-                    sh = m.h * k;
-                if (sx + sw < 0 || sy + sh < 0 || sx > w || sy > h) {
-                    continue;
-                }
-                const color = colour(m.colorToken);
-                // Same dimming the mounted node gets from the lens class, so crossing the LOD
-                // threshold does not brighten what the detail view greys out.
-                const dim =
-                    dimUnreached && m.dto.kind === "Event" && !reached(m.dto)
-                        ? 0.25
-                        : 1;
-                // A junction keeps the silhouette it has when mounted - a circle for AND, a
-                // rotated square for OR - so structure stays readable zoomed out instead of
-                // becoming another rectangle. Rects keep the cheap path: fillRect/strokeRect are
-                // measurably faster than a path, and they are the overwhelming majority.
-                const shape = lodShape(m.dto.kind);
-                if (shape === "rect") {
-                    ctx.globalAlpha = 0.28 * dim;
-                    ctx.fillStyle = color;
-                    ctx.fillRect(sx, sy, sw, sh);
-                    ctx.globalAlpha = 0.9 * dim;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.5;
-                    ctx.strokeRect(sx, sy, sw, sh);
-                } else {
-                    const cx = sx + sw / 2,
-                        cy = sy + sh / 2;
-                    ctx.beginPath();
-                    if (shape === "circle") {
-                        ctx.ellipse(cx, cy, sw / 2, sh / 2, 0, 0, Math.PI * 2);
-                    } else {
-                        // The diamond is inset like the mounted node's inner square, so the two
-                        // read as the same figure rather than as two different sizes.
-                        const rx = sw * 0.35,
-                            ry = sh * 0.35;
-                        ctx.moveTo(cx, cy - ry);
-                        ctx.lineTo(cx + rx, cy);
-                        ctx.lineTo(cx, cy + ry);
-                        ctx.lineTo(cx - rx, cy);
-                        ctx.closePath();
-                    }
-                    ctx.globalAlpha = 0.28 * dim;
-                    ctx.fillStyle = color;
-                    ctx.fill();
-                    ctx.globalAlpha = 0.9 * dim;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
-                }
-                if (
-                    showLabels &&
-                    sizeFor !== null &&
-                    m.dto.kind === "Event" &&
-                    sw > 30
-                ) {
-                    ctx.globalAlpha = dim;
-                    ctx.fillStyle = labelColor;
-                    const { fontPx, maxLines } = sizeFor(
-                        Math.max(0, sw - LABEL_PAD * 2),
-                        Math.max(0, sh - LABEL_PAD * 2),
-                    );
-                    // Only when it actually changes: parsing the font shorthand per node is the
-                    // cost that made one size per frame attractive, and nodes of a size cluster.
-                    if (fontPx !== lastFontPx) {
-                        ctx.font = `${fontPx}px sans-serif`;
-                        lastFontPx = fontPx;
-                    }
-                    // Arithmetic from the measured advance rather than measureText per node -
-                    // hundreds of these are drawn per frame.
-                    const lines = wrapLabel(
-                        m.dto.label,
-                        sw - LABEL_PAD * 2,
-                        maxLines,
-                        (s) => s.length * advancePerPx * fontPx,
-                    );
-                    // Centre the block vertically, so a one-line label still sits mid-node.
-                    const step = fontPx * LINE_RATIO;
-                    let ly = sy + sh / 2 - ((lines.length - 1) * step) / 2;
-                    for (const line of lines) {
-                        ctx.fillText(line, sx + LABEL_PAD, ly);
-                        ly += step;
-                    }
-                }
-            }
-            ctx.globalAlpha = 1;
-        },
-        getGroupBounds(by: "thread" | "chapter") {
-            return computeGroupBounds(by);
-        },
-        drawSwimlanesTo(
-            canvas: HTMLCanvasElement,
-            showThread: boolean,
-            showChapter: boolean,
-        ): void {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-                return;
-            }
-            // One read for the frame, as in drawLodTo. There are far fewer lanes than nodes, but
-            // the resolver also memoises, so a lane repeating a hue costs nothing after the first.
-            const colour = colourResolver(container);
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
-            const { k, x, y } = area.area.transform;
-            const drawLanes = (
-                by: "thread" | "chapter",
-                dashed: boolean,
-            ): void => {
-                ctx.font = "bold 11px sans-serif";
-                ctx.textBaseline = "top";
-                for (const g of computeGroupBounds(by)) {
-                    const sx = g.x * k + x,
-                        sy = g.y * k + y,
-                        sw = g.w * k,
-                        sh = g.h * k;
-                    if (sx + sw < 0 || sy + sh < 0 || sx > w || sy > h) {
-                        continue;
-                    }
-                    const color = colour(laneToken(by + ":" + g.key));
-                    ctx.globalAlpha = 0.07;
-                    ctx.fillStyle = color;
-                    ctx.fillRect(sx, sy, sw, sh);
-                    ctx.globalAlpha = 0.9;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.5;
-                    ctx.setLineDash(dashed ? [8, 4] : []);
-                    ctx.strokeRect(sx, sy, sw, sh);
-                    ctx.setLineDash([]);
-                    ctx.globalAlpha = 0.85;
-                    ctx.fillStyle = color;
-                    ctx.textAlign = dashed ? "right" : "left"; // chapter labels on the right, thread on the left
-                    ctx.fillText(
-                        g.title,
-                        dashed ? sx + sw - 5 : sx + 6,
-                        sy + 4,
-                    );
-                }
-                ctx.textAlign = "left";
-            };
-            if (showThread) {
-                drawLanes("thread", false);
-            }
-            if (showChapter) {
-                drawLanes("chapter", true);
-            }
-            ctx.globalAlpha = 1;
-            ctx.setLineDash([]);
-        },
-        createStagingJunction(
-            position: { x: number; y: number },
-            kind: "and" | "or",
-        ): void {
-            stagingCounter += 1;
-            const dto: StoryGraphNodeDto = {
-                id: `local:${kind}:${stagingCounter}`,
-                kind: kind === "and" ? "StagingAnd" : "StagingOr",
-                label: kind === "and" ? l10n.t("AND") : l10n.t("OR"),
-                threadUri: null,
-                line: null,
-                eventType: null,
-                rewardType: null,
-                branch: null,
-                lifecycle: null,
-                reachable: true,
-            };
-            const node = new StoryNode(dto, true, true);
-            void editor
-                .addNode(node)
-                .then(() => area.translate(node.id, position));
-        },
-        discardStagingJunction(nodeId: string): void {
-            void removeNodeWithConnections(nodeId);
-        },
-        refreshMode(): void {
-            for (const node of editor.getNodes()) {
-                if (node.dto.kind !== "Event") {
-                    continue;
-                }
-                void remeasure(node); // recomputes height (readOnly changes row count)
-            }
-        },
-        refreshNode(nodeId: string): void {
-            const node = editor.getNode(nodeId);
-            if (!node) {
-                return;
-            }
-            void remeasure(node);
-        },
-        patchEventNode(
-            nodeId: string,
-            update: (dto: StoryGraphNodeDto) => StoryGraphNodeDto,
-        ): void {
-            const node = editor.getNode(nodeId);
-            let newDto: StoryGraphNodeDto | undefined;
-            if (node && node.dto.kind === "Event") {
-                newDto = update(node.dto);
-                node.applyDto(newDto);
-                void remeasure(node);
-            }
-            // Mirror into the model so an unmounted (windowed) node keeps the staged edit + overview
-            // colour, and re-mounts with it applied.
-            const m = graphModel.get(nodeId);
-            if (m && m.dto.kind === "Event") {
-                m.dto = newDto ?? update(m.dto);
-                m.colorToken = overviewToken(m.dto, m.dto.branch ?? null);
-            }
-        },
-        repaintNodes(nodeIds: Iterable<string>): void {
-            for (const id of nodeIds) {
-                if (editor.getNode(id)) {
-                    void area.update("node", id);
-                }
-            }
-        },
-        repaintBranchColours(): void {
-            const branches = branchIndex(
-                [...graphModel.values()].map((m) => m.dto),
-            );
-            for (const m of graphModel.values()) {
-                m.colorToken = overviewToken(
-                    m.dto,
-                    branchOfNodeId(m.dto.id, branches),
-                );
-            }
-            for (const node of editor.getNodes()) {
-                if (node.branchGlow) {
-                    void area.update("node", node.id);
-                }
-            }
-            for (const connection of editor.getConnections()) {
-                if (connection.branch) {
-                    void area.update("connection", connection.id);
-                }
-            }
-            // The overview reads colorToken in its draw pass.
-            scheduleAreaChanged();
-        },
-        destroy(): void {
-            area.destroy();
-        },
-    };
-}
 
 // ── Node / connection / socket components ────────────────────────────────────────────────────────
 
@@ -3922,6 +614,7 @@ function VirtualNodeView(props: {
     data: StoryNode;
     emit: RenderEmit<Schemes>;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const dto = props.data.dto;
     const input = props.data.inputs["in"];
     const output = props.data.outputs["out"];
@@ -3938,7 +631,7 @@ function VirtualNodeView(props: {
     // shape), so a background tint there would show as an odd square - its edges glow instead.
     const glow =
         dto.kind === "AndJunction"
-            ? branchGlowStyle(props.data.branchGlow, true)
+            ? branchGlowStyle(session, props.data.branchGlow, true)
             : undefined;
 
     return (
@@ -3957,13 +650,13 @@ function VirtualNodeView(props: {
             ) : null}
             <div className="title">{title}</div>
             {(dto.kind === "StagingAnd" || dto.kind === "StagingOr") &&
-            currentMode === "edit" ? (
+            session.mode === "edit" ? (
                 <Drag.NoDrag>
                     <button
                         className="discard"
                         title={l10n.t("Discard - nothing was saved")}
                         onClick={() =>
-                            editorHandleRef?.discardStagingJunction(dto.id)
+                            session.editor?.discardStagingJunction(dto.id)
                         }
                     >
                         <Icon name="close" size={10} />
@@ -3975,17 +668,18 @@ function VirtualNodeView(props: {
                     <button
                         className="jump"
                         title={
-                            currentMode === "simulate"
+                            session.mode === "simulate"
                                 ? l10n.t(
                                       "Open this battle's graph in Simulation",
                                   )
                                 : l10n.t("Open this battle's graph")
                         }
                         onClick={() =>
-                            onOpenBattleRequested(
+                            session.bus.emit(
+                                "openBattleRequested",
                                 battleKeyOfNode(dto.id)!,
                                 dto.label,
-                                currentMode === "simulate",
+                                session.mode === "simulate",
                             )
                         }
                     >
@@ -4022,7 +716,10 @@ function VirtualNodeView(props: {
                         className="jump back"
                         title={l10n.t("Open the campaign graph on this event")}
                         onClick={() =>
-                            onRevealGalacticRequested(dto.portalTarget!)
+                            session.bus.emit(
+                                "revealGalacticRequested",
+                                dto.portalTarget!,
+                            )
                         }
                     >
                         <Icon name="openParentGraph" size={10} />
@@ -4546,17 +1243,18 @@ function EventParamRows(props: {
     schema: StoryParamSchemaDto[];
     readOnly: boolean;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const rows = paramRowSpecs(props.params, props.schema);
     const label = props.kind === "event" ? "Param" : "Reward";
     const schemaByPosition = new Map(props.schema.map((s) => [s.position, s]));
-    const diagnostics = nodeDiagnostics.get(props.nodeId) ?? [];
+    const diagnostics = session.nodeDiagnostics.get(props.nodeId) ?? [];
     // The schema's label ("Planets", "Flash id"), else the first phrase of its description, else
     // "Param N". The description is the tooltip.
     const rowLabel = (position: number): string =>
         paramLabel(schemaByPosition.get(position), `${label} ${position + 1}`);
 
     const commit = (position: number, value: string): void => {
-        sendCommand({
+        sendCommand(session, {
             kind: "setParams",
             threadUri: props.threadUri,
             eventName: props.eventName,
@@ -4729,7 +1427,7 @@ function EventParamRows(props: {
 
 /**
  * Collapsible heading separating an Event node's Trigger and Reward sections. Collapse state is
- * per node id, module scope (see `collapsedSections`); a collapsed section shows its type name as
+ * per node id, on the session; a collapsed section shows its type name as
  * an inline summary so the node stays readable at a glance.
  */
 function SectionHead(props: {
@@ -4737,7 +1435,8 @@ function SectionHead(props: {
     section: NodeSection;
     summary: string | null;
 }): React.JSX.Element {
-    const collapsed = isSectionCollapsed(props.nodeId, props.section);
+    const session = useEditorSession<EditorHandle>();
+    const collapsed = session.isSectionCollapsed(props.nodeId, props.section);
     const label =
         props.section === "general"
             ? "General"
@@ -4760,7 +1459,9 @@ function SectionHead(props: {
                                   label.toLowerCase(),
                               )
                     }
-                    onClick={() => toggleSection(props.nodeId, props.section)}
+                    onClick={() =>
+                        session.toggleSection(props.nodeId, props.section)
+                    }
                 >
                     <Icon
                         name={collapsed ? "collapsed" : "expanded"}
@@ -4787,6 +1488,7 @@ function TypeRow(props: {
     eventName: string;
     readOnly: boolean;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const clearKind =
         props.kind === "trigger" ? "clearEventType" : "clearRewardType";
     return (
@@ -4834,6 +1536,7 @@ function TypeRow(props: {
                                 )}
                                 onClick={() =>
                                     sendCommand(
+                                        session,
                                         {
                                             kind: clearKind,
                                             threadUri: props.threadUri,
@@ -4871,16 +1574,17 @@ function EventNodeView(props: {
     data: StoryNode;
     emit: RenderEmit<Schemes>;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const dto = props.data.dto;
     const input = props.data.inputs["in"];
     const output = props.data.outputs["out"];
     // Edit mode is the first gate; owning the thread is the second. A thread drawn from a
     // referenced project stays visible - hiding it would hide half the graph - and reads like a
     // node in View mode, with the owner named on the mark beside its title.
-    const readOnly = currentMode !== "edit" || Boolean(dto.readOnlyOwner);
+    const readOnly = session.mode !== "edit" || Boolean(dto.readOnlyOwner);
     const badge = noteBadge(
-        typeNotes.get(dto.eventType ?? "") ??
-            typeNotes.get(dto.rewardType ?? ""),
+        session.typeNotes.get(dto.eventType ?? "") ??
+            session.typeNotes.get(dto.rewardType ?? ""),
     );
     const classes = [
         "lc-" + (dto.lifecycle ?? "Inactive"),
@@ -4895,7 +1599,7 @@ function EventNodeView(props: {
             selected={props.data.selected}
             $w={props.data.width}
             $h={props.data.height}
-            style={branchGlowStyle(props.data.branchGlow, false)}
+            style={branchGlowStyle(session, props.data.branchGlow, false)}
             data-testid="node"
             data-node-id={dto.id}
             data-branch={props.data.branchGlow ?? undefined}
@@ -4972,24 +1676,25 @@ function EventForm(props: {
     dto: StoryGraphNodeDto;
     readOnly: boolean;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const dto = props.dto;
     const readOnly = props.readOnly;
 
-    // Editing is SEEDED from the module-scoped draft so a re-mount (graph refresh rebuilding this
+    // Editing is SEEDED from the session's draft so a re-mount (graph refresh rebuilding this
     // node's view) restores the open rename box. The input itself is UNCONTROLLED and reads/writes
-    // the durable `renameDrafts` - a controlled `value` can be silently reverted by a re-render,
+    // the durable `session.renameDrafts` - a controlled `value` can be silently reverted by a re-render,
     // and the typed text must survive a re-mount too. `inputRef` also drives explicit focus.
     const [editingTitle, setEditingTitle] = useState(() =>
-        renameDrafts.has(dto.id),
+        session.renameDrafts.has(dto.id),
     );
     const inputRef = useRef<HTMLInputElement>(null);
 
     const openRename = (): void => {
-        renameDrafts.set(dto.id, dto.label);
+        session.renameDrafts.set(dto.id, dto.label);
         setEditingTitle(true);
     };
     const cancelRename = (): void => {
-        renameDrafts.delete(dto.id);
+        session.renameDrafts.delete(dto.id);
         setEditingTitle(false);
     };
     const commitTitle = (): void => {
@@ -4997,16 +1702,16 @@ function EventForm(props: {
         // to the durable draft - never to a possibly-stale React state.
         const next = (
             inputRef.current?.value ??
-            renameDrafts.get(dto.id) ??
+            session.renameDrafts.get(dto.id) ??
             dto.label
         ).trim();
-        renameDrafts.delete(dto.id);
+        session.renameDrafts.delete(dto.id);
         setEditingTitle(false);
         if (next && next !== dto.label) {
             // Renaming re-keys the node id (it's derived from the name), so carry its current spot
             // to the new name - otherwise the renamed node re-materialises beside a neighbour.
-            editorHandleRef?.carryPosition(dto.id, dto.threadUri, next);
-            sendCommand({
+            session.editor?.carryPosition(dto.id, dto.threadUri, next);
+            sendCommand(session, {
                 kind: "renameEvent",
                 eventName: dto.label,
                 newName: next,
@@ -5028,19 +1733,20 @@ function EventForm(props: {
         }
     }, [editingTitle, readOnly]);
 
-    // A just-created event opens its rename box on first mount (see `pendingAutoRename`), so the
+    // A just-created event opens its rename box on first mount (see `session.pendingAutoRename`), so the
     // drop-then-name gesture is continuous. Runs once; the key is consumed so a later re-mount
     // doesn't reopen it.
     useEffect(() => {
         const key = autoRenameKey(dto.threadUri, dto.label);
-        if (pendingAutoRename.has(key) && currentMode === "edit") {
-            pendingAutoRename.delete(key);
+        if (session.pendingAutoRename.has(key) && session.mode === "edit") {
+            session.pendingAutoRename.delete(key);
             openRename();
         }
     }, []);
 
-    const eventSchema = eventTypeParams.get(dto.eventType ?? "") ?? [];
-    const rewardSchema = rewardTypeParams.get(dto.rewardType ?? "") ?? [];
+    const eventSchema = session.eventTypeParams.get(dto.eventType ?? "") ?? [];
+    const rewardSchema =
+        session.rewardTypeParams.get(dto.rewardType ?? "") ?? [];
 
     return (
         <>
@@ -5053,10 +1759,14 @@ function EventForm(props: {
                                 className="title-edit"
                                 type="text"
                                 defaultValue={
-                                    renameDrafts.get(dto.id) ?? dto.label
+                                    session.renameDrafts.get(dto.id) ??
+                                    dto.label
                                 }
                                 onChange={(e) =>
-                                    renameDrafts.set(dto.id, e.target.value)
+                                    session.renameDrafts.set(
+                                        dto.id,
+                                        e.target.value,
+                                    )
                                 }
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") {
@@ -5130,31 +1840,31 @@ function EventForm(props: {
                         </button>
                     </Drag.NoDrag>
                 )}
-                {(nodeDiagnostics.get(dto.id)?.length ?? 0) > 0 ? (
+                {(session.nodeDiagnostics.get(dto.id)?.length ?? 0) > 0 ? (
                     <span
                         className={
                             "diag-badge " +
-                            (nodeDiagnostics
+                            (session.nodeDiagnostics
                                 .get(dto.id)!
                                 .some((d) => d.severity === "error")
                                 ? "diag-error"
                                 : "diag-warning")
                         }
-                        title={nodeDiagnostics
+                        title={session.nodeDiagnostics
                             .get(dto.id)!
                             .map((d) => d.message)
                             .join("\n")}
                     >
                         <SeverityMark
                             severity={
-                                nodeDiagnostics
+                                session.nodeDiagnostics
                                     .get(dto.id)!
                                     .some((d) => d.severity === "error")
                                     ? "error"
                                     : "warning"
                             }
                         />
-                        {nodeDiagnostics.get(dto.id)!.length}
+                        {session.nodeDiagnostics.get(dto.id)!.length}
                     </span>
                 ) : null}
                 <Drag.NoDrag>
@@ -5177,12 +1887,16 @@ function EventForm(props: {
                         follows. The header has no room for three buttons. */}
                     <PathFilterMenu
                         active={
-                            currentReachable.from === dto.id
-                                ? currentReachable.direction
+                            session.reachable.from === dto.id
+                                ? session.reachable.direction
                                 : undefined
                         }
                         onPick={(direction) =>
-                            onReachableFromRequested(dto.id, direction)
+                            session.bus.emit(
+                                "reachableFromRequested",
+                                dto.id,
+                                direction,
+                            )
                         }
                     />
                 </Drag.NoDrag>
@@ -5193,6 +1907,7 @@ function EventForm(props: {
                             title={l10n.t("Delete this event")}
                             onClick={() =>
                                 sendCommand(
+                                    session,
                                     {
                                         kind: "deleteEvent",
                                         threadUri: dto.threadUri,
@@ -5216,7 +1931,7 @@ function EventForm(props: {
                 section="general"
                 summary={dto.branch ?? null}
             />
-            {isSectionCollapsed(dto.id, "general") ? null : (
+            {session.isSectionCollapsed(dto.id, "general") ? null : (
                 <>
                     <div className="row">
                         <label>{l10n.t("Branch")}</label>
@@ -5225,7 +1940,7 @@ function EventForm(props: {
                                 value={dto.branch ?? ""}
                                 disabled={readOnly}
                                 onCommit={(v) =>
-                                    sendCommand({
+                                    sendCommand(session, {
                                         kind: "setBranch",
                                         threadUri: dto.threadUri,
                                         eventName: dto.label,
@@ -5243,7 +1958,7 @@ function EventForm(props: {
                                 checked={dto.perpetual ?? false}
                                 disabled={readOnly}
                                 onChange={(e) =>
-                                    sendCommand({
+                                    sendCommand(session, {
                                         kind: "setPerpetual",
                                         threadUri: dto.threadUri,
                                         eventName: dto.label,
@@ -5260,7 +1975,7 @@ function EventForm(props: {
                                 value={dto.storyDialog ?? ""}
                                 disabled={readOnly}
                                 onCommit={(v) =>
-                                    sendCommand({
+                                    sendCommand(session, {
                                         kind: "setDialog",
                                         threadUri: dto.threadUri,
                                         eventName: dto.label,
@@ -5278,7 +1993,7 @@ function EventForm(props: {
                 section="trigger"
                 summary={dto.eventType ?? null}
             />
-            {isSectionCollapsed(dto.id, "trigger") ? null : (
+            {session.isSectionCollapsed(dto.id, "trigger") ? null : (
                 <>
                     <TypeRow
                         kind="trigger"
@@ -5305,7 +2020,7 @@ function EventForm(props: {
                 section="reward"
                 summary={dto.rewardType ?? null}
             />
-            {isSectionCollapsed(dto.id, "reward") ? null : (
+            {session.isSectionCollapsed(dto.id, "reward") ? null : (
                 <>
                     <TypeRow
                         kind="reward"
@@ -5405,6 +2120,7 @@ const ConnSvg = styled.svg`
 function StoryConnectionView(props: {
     data: StoryConnection;
 }): React.JSX.Element | null {
+    const session = useEditorSession<EditorHandle>();
     const { path } = Presets.classic.useConnection();
     if (!path) {
         return null;
@@ -5413,9 +2129,9 @@ function StoryConnectionView(props: {
     // reads as one coloured strand even where it crosses other paths.
     // `?? null` matters: the connection plugin's transient drag pseudo-connection is a plain
     // ClassicPreset.Connection with no `branch` field (undefined) - coalesce it so the guard below
-    // doesn't call branchColor(undefined).
+    // doesn't call branchColor(session, undefined).
     const branch = props.data.branch ?? null;
-    const c = branch !== null ? branchColor(branch) : null;
+    const c = branch !== null ? branchColor(session, branch) : null;
     return (
         <ConnSvg
             className={
@@ -6731,9 +3447,6 @@ function App(): React.JSX.Element {
     const [status, setStatus] = useState<string | null>(
         l10n.t("Loading story graph..."),
     );
-    // The gesture handlers live outside React, beside the rete pipes, and a refused gesture has to
-    // reach this same slot. setStatus is stable, so one assignment covers the panel's life.
-    reportStatus = setStatus;
     // True while a full rebuild's auto-arrange is in flight, so the canvas stays covered instead
     // of flashing the pre-layout node stack (every node starts at the same spot) before it settles.
     const [layouting, setLayouting] = useState(false);
@@ -6872,47 +3585,29 @@ function App(): React.JSX.Element {
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
-        currentMode = mode;
+        session.mode = mode;
         editorRef.current?.refreshMode();
     }, [mode]);
 
-    useEffect(() => {
-        onPendingChanged = () => {
-            setPendingCount(pendingCommands.length);
-            setValidated(false); // the staged set changed → the last validation is stale
-            // Mirror the queue to the extension so it can offer to save if the tab is closed while
-            // dirty (a disposed webview can't prompt - the panel owns that).
-            post({
-                type: "pendingSync",
-                commands: [...pendingCommands],
-            });
-        };
-        return () => {
-            onPendingChanged = () => {
-                /* detached on unmount */
-            };
-        };
-    }, []);
-
     const saveEdits = useCallback(() => {
-        if (!hasPendingChanges()) {
+        if (!session.hasPendingChanges()) {
             return;
         }
         setSaving(true);
         post({
             type: "saveBatch",
-            commands: [...pendingCommands],
+            commands: [...session.pendingCommands],
         });
     }, []);
 
     // Drops what is staged and stays in Edit: the graph is read again, which shows what is saved.
     const discardEdits = useCallback(() => {
-        void requestDiscard(transport, pendingCommands.length).then(
+        void requestDiscard(transport, session.pendingCommands.length).then(
             (confirmed) => {
                 if (!confirmed) {
                     return;
                 }
-                clearPendingCommands();
+                session.clearPending();
                 post({ type: "fetch", filters: filtersRef.current });
             },
         );
@@ -6921,7 +3616,7 @@ function App(): React.JSX.Element {
     const validateEdits = useCallback(() => {
         post({
             type: "validateBatch",
-            commands: [...pendingCommands],
+            commands: [...session.pendingCommands],
         });
     }, []);
 
@@ -6934,7 +3629,7 @@ function App(): React.JSX.Element {
         if (next === "simulate") {
             setShowTrace(true); // re-show the trace each time simulation is entered
             if (!simRef.current?.running) {
-                simLastSeq = 0;
+                session.simLastSeq = 0;
                 sendSim("start");
             }
         } else if (simRef.current?.running) {
@@ -6960,7 +3655,11 @@ function App(): React.JSX.Element {
             }
             // Leaving Edit with unsaved staged changes → ask (the panel shows the modal and replies with
             // 'dirtyExitChoice'); the switch happens then. Simulate/View therefore run on committed text.
-            if (mode === "edit" && next !== "edit" && hasPendingChanges()) {
+            if (
+                mode === "edit" &&
+                next !== "edit" &&
+                session.hasPendingChanges()
+            ) {
                 post({ type: "confirmDirtyExit", next });
                 return;
             }
@@ -7006,7 +3705,7 @@ function App(): React.JSX.Element {
             }
             // The landing thread is picked by proximity, so a drop near a referenced project's events
             // lands in a file this workspace cannot write. Say so here rather than at Save.
-            const owner = threadReadOnlyOwner(thread);
+            const owner = session.threadReadOnlyOwner(thread);
             if (owner) {
                 setStatus(
                     l10n.t(
@@ -7023,8 +3722,8 @@ function App(): React.JSX.Element {
             }
             handle.presetPosition(thread, name, position);
             // Open the new node's rename box as soon as it materialises - drop then type the name.
-            pendingAutoRename.add(autoRenameKey(thread, name));
-            sendCommand({
+            session.pendingAutoRename.add(autoRenameKey(thread, name));
+            sendCommand(session, {
                 kind: "createEvent",
                 threadUri: thread,
                 newName: name,
@@ -7059,7 +3758,7 @@ function App(): React.JSX.Element {
             if (drag.category === "reward") {
                 // Dropped on blank canvas or a virtual node it's a no-op, not a create form.
                 if (target && drag.type && !target.rewardType) {
-                    sendCommand({
+                    sendCommand(session, {
                         kind: "setRewardType",
                         threadUri: target.threadUri,
                         eventName: target.eventName,
@@ -7075,7 +3774,7 @@ function App(): React.JSX.Element {
                     !target.eventType &&
                     !TACTICAL_EVENT_TYPES.has(drag.type)
                 ) {
-                    sendCommand({
+                    sendCommand(session, {
                         kind: "setEventType",
                         threadUri: target.threadUri,
                         eventName: target.eventName,
@@ -7156,7 +3855,7 @@ function App(): React.JSX.Element {
             }
             const handle = editorRef.current;
             if (!state?.running) {
-                simLastSeq = 0;
+                session.simLastSeq = 0;
                 setPlayingBoth(false);
                 setSimSteps([]);
                 simStepsRef.current = [];
@@ -7238,7 +3937,7 @@ function App(): React.JSX.Element {
             }
             answeredRef.current = false;
             if (!handle) {
-                simLastSeq = state.totalSteps;
+                session.simLastSeq = state.totalSteps;
                 return;
             }
             // The battles' standing is the galactic session's word, whole every time.
@@ -7255,13 +3954,13 @@ function App(): React.JSX.Element {
             }
             // A rewind (seek, restart) hands back the trace from the top: repaint from nothing.
             const rewind =
-                state.totalSteps < simLastSeq ||
-                state.steps.some((s) => s.seq < simLastSeq);
-            const fresh = simLastSeq === 0;
+                state.totalSteps < session.simLastSeq ||
+                state.steps.some((s) => s.seq < session.simLastSeq);
+            const fresh = session.simLastSeq === 0;
             const delta = rewind
                 ? state.steps
-                : state.steps.filter((s) => s.seq >= simLastSeq);
-            simLastSeq = state.totalSteps;
+                : state.steps.filter((s) => s.seq >= session.simLastSeq);
+            session.simLastSeq = state.totalSteps;
             // The trace panel shows the whole record; each response carries only the steps after the
             // last one played, so they accumulate here and a rewind starts the record over.
             setSimSteps((prev) => {
@@ -7309,7 +4008,7 @@ function App(): React.JSX.Element {
                 return;
             }
             inFlightRef.current = now;
-            simRequest("tick", { count: 1 });
+            simRequest(session, "tick", { count: 1 });
         };
         requestTick();
         const id = setInterval(requestTick, paceIntervalMs(pace));
@@ -7322,14 +4021,14 @@ function App(): React.JSX.Element {
         () => ({
             playPause: () => {
                 if (paceRef.current.mode === "step") {
-                    simRequest("tick", { count: 1 });
+                    simRequest(session, "tick", { count: 1 });
                     return;
                 }
                 setPlayingBoth(!playingRef.current);
             },
             tick: () => {
                 setPlayingBoth(false);
-                simRequest("tick", { count: 1 });
+                simRequest(session, "tick", { count: 1 });
             },
             back: () => {
                 setPlayingBoth(false);
@@ -7344,22 +4043,22 @@ function App(): React.JSX.Element {
             },
             runToDecision: () => {
                 setPlayingBoth(false);
-                simRequest("runToDecision");
+                simRequest(session, "runToDecision");
             },
             satisfy: (nodeId) => {
                 answeredRef.current = true;
-                simRequest("satisfyTrigger", { nodeId });
+                simRequest(session, "satisfyTrigger", { nodeId });
             },
             // Ruling a listener out answers the wait as much as firing it does; reconsidering does not.
             ruleOut: (nodeId, ruledOut) => {
                 if (ruledOut) {
                     answeredRef.current = true;
                 }
-                simRequest("ruleOut", { nodeId, ruledOut });
+                simRequest(session, "ruleOut", { nodeId, ruledOut });
             },
             world: (change) => {
                 answeredRef.current = true;
-                simRequest("world", { change });
+                simRequest(session, "world", { change });
             },
             // The battle's own panel, straight into Simulation when the reader is entering it; the
             // resolution names the battle, and the answer is this panel's own scope.
@@ -7372,22 +4071,22 @@ function App(): React.JSX.Element {
                 }),
             resolveBattle: (battleKey, won, picks) => {
                 answeredRef.current = true;
-                simRequest("resolveBattle", {
+                simRequest(session, "resolveBattle", {
                     battle: battleKey,
                     won,
                     flags: picks?.length ? [...picks] : undefined,
                 });
             },
             retryBattle: (battleKey) => {
-                simRequest("retryBattle", { battle: battleKey });
+                simRequest(session, "retryBattle", { battle: battleKey });
             },
             luaNotify: (id) => {
                 answeredRef.current = true;
-                simRequest("luaNotify", { id });
+                simRequest(session, "luaNotify", { id });
             },
             setFlag: (flag, value) => {
                 answeredRef.current = true;
-                simRequest("setFlag", { flag, value });
+                simRequest(session, "setFlag", { flag, value });
             },
             setBreakpoints: (nodeIds, onConditionalGates) =>
                 sendSim("breakpoints", { nodeIds, onConditionalGates }),
@@ -7399,29 +4098,11 @@ function App(): React.JSX.Element {
         [],
     );
 
-    // A node picked on the canvas while simulating opens its detail beside the dock.
-    useEffect(() => {
-        onSimNodePicked = (nodeId) => {
-            const kind = simGraphRef.current.nodes.find(
-                (n) => n.id === nodeId,
-            )?.kind;
-            const battleKey = battleKeyOfNode(nodeId);
-            if (kind === "Event") {
-                setSimSelection({ kind: "node", nodeId });
-            } else if (kind === "TacticalPlot" && battleKey) {
-                setSimSelection({ kind: "battle", key: battleKey });
-            }
-        };
-        return () => {
-            onSimNodePicked = null;
-        };
-    }, []);
-
     const fetchGraph = useCallback((next: FilterState) => {
         filtersRef.current = next;
         // Node bodies render through rete's portal pipeline, where App state is out of reach, so the
-        // active filter reaches their menus the way `currentMode` does.
-        currentReachable = {
+        // active filter reaches their menus through the session, as the mode does.
+        session.reachable = {
             from: next.reachableFrom,
             direction: next.reachableDirection,
         };
@@ -7448,7 +4129,7 @@ function App(): React.JSX.Element {
             // Re-apply staged edits once the (re)built graph settles, so a reconcile never reverts them.
             const done = handle
                 .setGraph(g.nodes, g.edges, g.layout, g.full)
-                .then(() => reapplyStagedCommands())
+                .then(() => session.reapplyStaged())
                 .then(() => {
                     // A running simulation is painted over the settled graph, not over the one that
                     // was there when its last state arrived - a filter or relayout replaces the nodes.
@@ -7520,38 +4201,16 @@ function App(): React.JSX.Element {
     );
 
     useEffect(() => {
-        onGraphDesynced = () => {
-            // Re-fetch with the current filters; the incremental patch restores the view.
-            post({ type: "fetch", filters: filtersRef.current });
-        };
-        onReachableFromRequested = (id, direction) =>
-            setFilter({ reachableFrom: id, reachableDirection: direction });
-        onOpenBattleRequested = (battleKey, label, simulate) =>
-            post({
-                type: "openScope",
-                scope: battleKey,
-                label,
-                simulate,
-            });
-        onRevealGalacticRequested = (galacticNodeId) =>
-            post({ type: "revealScope", nodeId: galacticNodeId });
-        requestPreview = () =>
-            post({
-                type: "previewGraph",
-                commands: [...pendingCommands],
-                filters: filtersRef.current,
-            });
-
         const onMessage = (data: unknown): void => {
             const msg = data as StoryGraphToWebview;
             switch (msg.type) {
                 case "schema": {
-                    typeNotes.clear();
+                    session.typeNotes.clear();
                     for (const [name, notes] of Object.entries(
                         (msg.typeNotes as
                             Record<string, StoryNote[]> | undefined) ?? {},
                     )) {
-                        typeNotes.set(name, notes);
+                        session.typeNotes.set(name, notes);
                     }
                     setEventTypes(
                         (msg.eventTypes as string[] | undefined) ?? [],
@@ -7592,23 +4251,23 @@ function App(): React.JSX.Element {
                         ),
                     );
                     // EventNodeView is rendered by rete's own portal pipeline, not as an App
-                    // child, so it can't receive these as React props - mirrored into module
-                    // scope (eventTypeParams/rewardTypeParams/untestedTypes) for that reason.
-                    eventTypeParams.clear();
+                    // child, so it can't receive these as React props - they are kept on the
+                    // session (eventTypeParams, rewardTypeParams) for that reason.
+                    session.eventTypeParams.clear();
                     for (const [name, params] of Object.entries(
                         (msg.eventTypeParams as
                             | Record<string, StoryParamSchemaDto[]>
                             | undefined) ?? {},
                     )) {
-                        eventTypeParams.set(name, params);
+                        session.eventTypeParams.set(name, params);
                     }
-                    rewardTypeParams.clear();
+                    session.rewardTypeParams.clear();
                     for (const [name, params] of Object.entries(
                         (msg.rewardTypeParams as
                             | Record<string, StoryParamSchemaDto[]>
                             | undefined) ?? {},
                     )) {
-                        rewardTypeParams.set(name, params);
+                        session.rewardTypeParams.set(name, params);
                     }
                     editorRef.current?.refreshMode(); // param schema changed → row counts may have too
                     break;
@@ -7635,15 +4294,8 @@ function App(): React.JSX.Element {
                     // graph is applied - buildFull reads collapse state when it measures heights.
                     if (graphNodes.length > LARGE_GRAPH_NODE_COUNT) {
                         for (const dto of graphNodes) {
-                            if (
-                                dto.kind === "Event" &&
-                                !collapsedSections.has(dto.id)
-                            ) {
-                                collapsedSections.set(dto.id, {
-                                    general: false,
-                                    trigger: true,
-                                    reward: true,
-                                });
+                            if (dto.kind === "Event") {
+                                session.foldByDefault(dto.id);
                             }
                         }
                     }
@@ -7664,12 +4316,15 @@ function App(): React.JSX.Element {
                     );
                     const coloursMoved =
                         campaignBranches.join("\n") !==
-                        branchColourList.join("\n");
+                        session.branchColourList.join("\n");
                     if (coloursMoved) {
-                        branchColourList = campaignBranches;
-                        branchColourOf = branchColours(campaignBranches);
+                        session.branchColourList = campaignBranches;
+                        session.branchColourOf =
+                            branchColours(campaignBranches);
                     }
-                    setBranchEntries(branchKey(graphNodes, branchColourOf));
+                    setBranchEntries(
+                        branchKey(graphNodes, session.branchColourOf),
+                    );
                     applyGraph(
                         graphNodes,
                         (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
@@ -7705,7 +4360,7 @@ function App(): React.JSX.Element {
                     setSimNotice(String(msg.message ?? ""));
                     break;
                 case "simChanged":
-                    simRequest("getState");
+                    simRequest(session, "getState");
                     break;
                 case "enterMode":
                     // A battle entered from the galactic simulation opens into its own session.
@@ -7746,15 +4401,18 @@ function App(): React.JSX.Element {
                     // Repaint only the nodes whose marker set actually changed (union of before
                     // and after), not every node - a whole-graph refreshMode() here was a real
                     // hitch on large campaigns.
-                    const affected = new Set<string>(nodeDiagnostics.keys());
-                    nodeDiagnostics.clear();
+                    const affected = new Set<string>(
+                        session.nodeDiagnostics.keys(),
+                    );
+                    session.nodeDiagnostics.clear();
                     for (const d of diags) {
                         if (!d.nodeId) {
                             continue;
                         }
-                        const list = nodeDiagnostics.get(d.nodeId) ?? [];
+                        const list =
+                            session.nodeDiagnostics.get(d.nodeId) ?? [];
                         list.push(d);
-                        nodeDiagnostics.set(d.nodeId, list);
+                        session.nodeDiagnostics.set(d.nodeId, list);
                         affected.add(d.nodeId);
                     }
                     setProblems(diags);
@@ -7786,7 +4444,7 @@ function App(): React.JSX.Element {
                     break;
                 case "confirmStageResult":
                     if (msg.proceed) {
-                        stageCommand(msg.payload as Record<string, unknown>);
+                        session.stage(msg.payload as Record<string, unknown>);
                     }
                     break;
                 case "saveResult":
@@ -7795,7 +4453,7 @@ function App(): React.JSX.Element {
                     // graph to committed truth. Failure keeps the queue - the panel surfaced the
                     // error and named the offending change, so the user can fix and re-save.
                     if (msg.success) {
-                        clearPendingCommands();
+                        session.clearPending();
                         // A successful save returns to View mode (a dirty-exit save targets whatever
                         // mode the user was switching to - View or Simulate).
                         doSwitchMode(pendingModeAfterSave.current ?? "view");
@@ -7810,7 +4468,7 @@ function App(): React.JSX.Element {
                         pendingModeAfterSave.current = next; // switch once the save lands
                         saveEdits();
                     } else if (msg.choice === "discard") {
-                        clearPendingCommands();
+                        session.clearPending();
                         // Staged edits were local-only - re-fetch to drop them and show committed state.
                         post({
                             type: "fetch",
@@ -7831,6 +4489,66 @@ function App(): React.JSX.Element {
         return stop;
     }, [applyGraph, applySimOverlay, doSwitchMode, saveEdits]);
 
+    // What the editor asks of this page. The pipes and node views live outside React, beside rete,
+    // so a gesture reaches the page's state through the bus. It is built once and its handlers are
+    // bound again after every render, so each closes over that render's state.
+    const handlers: StoryEditorHandlers = {
+        reachableFromRequested: (id, direction) =>
+            setFilter({ reachableFrom: id, reachableDirection: direction }),
+        // A portal pressed: opening or revealing another panel is the extension's to do.
+        openBattleRequested: (battleKey, label, simulate) =>
+            post({
+                type: "openScope",
+                scope: battleKey,
+                label,
+                simulate,
+            }),
+        revealGalacticRequested: (galacticNodeId) =>
+            post({ type: "revealScope", nodeId: galacticNodeId }),
+        // Re-fetch with the current filters; the incremental patch restores the view.
+        graphDesynced: () =>
+            post({ type: "fetch", filters: filtersRef.current }),
+        // A node picked on the canvas while simulating opens its detail beside the dock.
+        simNodePicked: (nodeId) => {
+            const kind = simGraphRef.current.nodes.find(
+                (n) => n.id === nodeId,
+            )?.kind;
+            const battleKey = battleKeyOfNode(nodeId);
+            if (kind === "Event") {
+                setSimSelection({ kind: "node", nodeId });
+            } else if (kind === "TacticalPlot" && battleKey) {
+                setSimSelection({ kind: "battle", key: battleKey });
+            }
+        },
+        status: setStatus,
+        pendingChanged: () => {
+            setPendingCount(session.pendingCommands.length);
+            setValidated(false); // the staged set changed → the last validation is stale
+            // Mirror the queue to the extension so it can offer to save if the tab is closed while
+            // dirty (a disposed webview can't prompt - the panel owns that).
+            post({
+                type: "pendingSync",
+                commands: [...session.pendingCommands],
+            });
+        },
+        // Asks the extension for a preview graph over the staged commands.
+        previewRequested: () =>
+            post({
+                type: "previewGraph",
+                commands: [...session.pendingCommands],
+                filters: filtersRef.current,
+            }),
+    };
+    const [bus] = useState(() => new StoryEditorBus(handlers));
+    useEffect(() => {
+        bus.bind(handlers);
+        return () => {
+            bus.detach();
+        };
+    });
+    const [session] = useState(() => new EditorSession<EditorHandle>(bus));
+    useEffect(() => () => session.dispose(), [session]);
+
     useEffect(() => {
         const container = containerRef.current;
         if (!container) {
@@ -7838,14 +4556,18 @@ function App(): React.JSX.Element {
         }
         let disposed = false;
         let handle: EditorHandle | null = null;
-        void createEditor(container).then((created) => {
+        void createEditor(container, bus, session, {
+            node: StoryNodeView,
+            connection: StoryConnectionView,
+            socket: StorySocketView,
+        }).then((created) => {
             if (disposed) {
                 created.destroy();
                 return;
             }
             handle = created;
             editorRef.current = created;
-            editorHandleRef = created;
+            session.attach(created);
             const pending = pendingGraphRef.current;
             if (pending) {
                 pendingGraphRef.current = null;
@@ -7855,10 +4577,10 @@ function App(): React.JSX.Element {
         return () => {
             disposed = true;
             editorRef.current = null;
-            editorHandleRef = null;
+            session.attach(null);
             handle?.destroy();
         };
-    }, [runSetGraph]);
+    }, [runSetGraph, bus, session]);
 
     const setFilter = (patch: Partial<FilterState>): void =>
         fetchGraph({ ...filtersRef.current, ...patch });
@@ -7928,7 +4650,7 @@ function App(): React.JSX.Element {
         : worstSeverity(problemView.shown);
     const [modalLayer, setModalLayer] = useState<HTMLElement | null>(null);
 
-    return (
+    const page = (
         <ModalLayerContext.Provider value={modalLayer}>
             <Shell
                 className={
@@ -7982,7 +4704,7 @@ function App(): React.JSX.Element {
                                     createRequest.position,
                                 );
                             }
-                            sendCommand({
+                            sendCommand(session, {
                                 kind: "createTacticalAttachment",
                                 threadUri,
                                 newName,
@@ -8161,8 +4883,8 @@ function App(): React.JSX.Element {
                                     ).get(typeInfo.type)}
                                     params={
                                         (typeInfo.category === "trigger"
-                                            ? eventTypeParams
-                                            : rewardTypeParams
+                                            ? session.eventTypeParams
+                                            : session.rewardTypeParams
                                         ).get(typeInfo.type) ?? []
                                     }
                                     onClose={() => setTypeInfo(null)}
@@ -8442,6 +5164,9 @@ function App(): React.JSX.Element {
             </Shell>
         </ModalLayerContext.Provider>
     );
+    return (
+        <EditorSessionProvider session={session}>{page}</EditorSessionProvider>
+    );
 }
 
 /**
@@ -8563,8 +5288,9 @@ const MINIMAP_H = 118;
 function CanvasZoomSlider(props: {
     getHandle: () => EditorHandle | null;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const [, force] = useReducer((x: number) => x + 1, 0);
-    useEffect(() => subscribeAreaChange(() => force()), []);
+    useEffect(() => session.areaChanged.subscribe(() => force()), []);
     const handle = props.getHandle();
 
     return (
@@ -8589,11 +5315,12 @@ function CanvasZoomSlider(props: {
 function Minimap(props: {
     getHandle: () => EditorHandle | null;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const [, force] = useReducer((x: number) => x + 1, 0);
     const wrapRef = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(150);
     const dragging = useRef(false);
-    useEffect(() => subscribeAreaChange(() => force()), []);
+    useEffect(() => session.areaChanged.subscribe(() => force()), []);
     useEffect(() => {
         const el = wrapRef.current;
         if (!el) {
@@ -8727,6 +5454,7 @@ function Minimap(props: {
 function LodOverview(props: {
     getHandle: () => EditorHandle | null;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     // A screen-space canvas sitting behind the nodes (z-index below .canvas). Redrawing a few
     // thousand rects/lines imperatively is ~1-2ms, so pan/zoom stays smooth - unlike an SVG in the
@@ -8747,8 +5475,8 @@ function LodOverview(props: {
             });
         };
         draw();
-        const unA = subscribeAreaChange(draw);
-        const unG = subscribeGeometryChange(draw);
+        const unA = session.areaChanged.subscribe(draw);
+        const unG = session.geometryChanged.subscribe(draw);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
@@ -8771,6 +5499,7 @@ function FlowOverlay(props: {
     getHandle: () => EditorHandle | null;
     hidden: boolean;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { hidden } = props;
     useEffect(() => {
@@ -8802,8 +5531,8 @@ function FlowOverlay(props: {
             }
         };
         kick();
-        const unA = subscribeAreaChange(kick);
-        const unG = subscribeGeometryChange(kick);
+        const unA = session.areaChanged.subscribe(kick);
+        const unG = session.geometryChanged.subscribe(kick);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
@@ -8825,6 +5554,7 @@ function SwimlaneCanvas(props: {
     showThread: boolean;
     showChapter: boolean;
 }): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { showThread, showChapter } = props;
     useEffect(() => {
@@ -8844,8 +5574,8 @@ function SwimlaneCanvas(props: {
             });
         };
         draw();
-        const unA = subscribeAreaChange(draw);
-        const unG = subscribeGeometryChange(draw);
+        const unA = session.areaChanged.subscribe(draw);
+        const unG = session.geometryChanged.subscribe(draw);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
