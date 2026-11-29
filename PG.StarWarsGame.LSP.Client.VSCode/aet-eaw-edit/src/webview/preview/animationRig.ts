@@ -50,6 +50,15 @@ export class AnimationRig {
     private overridingVisibility = false;
     /** What to do when each dying subject is destroyed, by subject id - see {@link startDeathClip}. */
     private readonly deathEnds = new Map<string, () => void>();
+    /** The clip the active subject is playing, by the name it was asked for under. */
+    private activeClip: string | null = null;
+    /**
+     * A clip asked for before the active subject's clips were there, and the playhead to start it
+     * at - see {@link startWaiting}.
+     */
+    private waiting: { name: string; time: number } | null = null;
+    /** A waiting clip the model that arrived does not carry, until it is taken - see {@link takeRefusedClip}. */
+    private refused: string | null = null;
     /**
      * The subject's cloak coming in and going, stepped by the viewport - see `cloakFade.ts`. The
      * subject's alone: a death clone is another object and wears none of it.
@@ -102,6 +111,10 @@ export class AnimationRig {
             for (const [name, track] of model.visibility) {
                 subject.visibility.set(name, track);
             }
+
+            if (subjectId === ACTIVE_SUBJECT) {
+                this.startWaiting();
+            }
         }
     }
 
@@ -152,8 +165,23 @@ export class AnimationRig {
         this.context.turret.composeOnClip(() => mixer.update(dt));
     }
 
-    /** Drops every subject's animation and the visibility a clip was driving, for a new scene. */
+    /**
+     * Drops every subject's animation and the visibility a clip was driving, for a new scene.
+     *
+     * The clip the reader was watching is kept, with its playhead, and plays on once the subject's
+     * model arrives again - see {@link startWaiting}. A refresh is a new scene, and so is the model
+     * of another map environment (#294); the panel goes on naming the clip, so the model has to go
+     * on playing it.
+     */
     forgetSubjects(): void {
+        if (this.active.action !== null && this.activeClip !== null) {
+            this.waiting = {
+                name: this.activeClip,
+                time: this.active.action.time,
+            };
+        }
+
+        this.activeClip = null;
         this.subjects.clear();
         this.deathEnds.clear();
         this.cloak.reset();
@@ -271,6 +299,8 @@ export class AnimationRig {
     play(name: string | null): boolean {
         this.active.action?.stop();
         this.active.action = null;
+        this.activeClip = null;
+        this.waiting = null;
         this.resetPose();
 
         // The pose is not the only thing a clip resets. Watching an animation means asking whether
@@ -280,7 +310,13 @@ export class AnimationRig {
         // while a clip runs. See `clearedForPlayback`.
         this.context.rows.clearRowOverrides();
 
-        if (name === null || this.active.mixer === null) {
+        if (name === null) {
+            return false;
+        }
+
+        // Asked for before the model is: played the moment its clips arrive.
+        if (this.active.mixer === null) {
+            this.waiting = { name, time: 0 };
             return false;
         }
 
@@ -295,8 +331,48 @@ export class AnimationRig {
             0,
             this.animationPaused,
         );
+        this.activeClip = name;
 
         return true;
+    }
+
+    /**
+     * Starts the clip that was waiting for the active subject's clips, at its playhead, once they
+     * are there. A model that does not carry it starts nothing, and the wait is over either way.
+     */
+    private startWaiting(): void {
+        const waiting = this.waiting;
+        const mixer = this.active.mixer;
+        if (waiting === null || mixer === null) {
+            return;
+        }
+
+        this.waiting = null;
+
+        const clip = this.active.clips.find((c) => c.name === waiting.name);
+        if (clip === undefined) {
+            this.refused = waiting.name;
+            return;
+        }
+
+        this.active.action = this.startAction(
+            mixer,
+            clip,
+            waiting.time,
+            this.animationPaused,
+        );
+        this.activeClip = waiting.name;
+    }
+
+    /**
+     * The clip that waited for the model and that the model turned out not to carry, once: the panel
+     * named it, and must stop naming a clip nothing plays. A model of another map environment need
+     * not carry the clips of the one before it (#294).
+     */
+    takeRefusedClip(): string | null {
+        const refused = this.refused;
+        this.refused = null;
+        return refused;
     }
 
     /**

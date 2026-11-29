@@ -85,6 +85,20 @@ export function defaultMode(
 }
 
 /**
+ * The lens once a scene arrives: where the subject opens, or on a refresh the lens the reader is
+ * in. A refresh is the subject already open - a saved edit, or the model of another map environment
+ * (#294) - and it used to throw the reader back to where the subject opens.
+ */
+export function modeAfterScene(
+    current: PreviewMode,
+    sceneKind: string,
+    counts: SubjectCounts,
+    refresh: boolean,
+): PreviewMode {
+    return refresh ? current : defaultMode(sceneKind, counts);
+}
+
+/**
  * Whether this lens draws the gameplay ANNOTATIONS - firing cones and targeting marks.
  *
  * The soft switch above is about what is RUNNING: a clip keeps playing and an ability keeps holding

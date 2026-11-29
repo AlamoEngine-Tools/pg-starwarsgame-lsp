@@ -31,19 +31,33 @@ export function AnimationsSection({
                 <div className="anim-list">
                     {/* A dropdown made every clip but one invisible, and hid
                                             the one thing a modder wants from an animation list:
-                                            what KINDS of motion this unit has. */}
-                    <button
-                        type="button"
+                                            what KINDS of motion this unit has.
+
+                                            The rest pose is a card of the clips' own shape, its stop
+                                            in their play column. It was a row half their height
+                                            with its glyph beside the name (#294, review). */}
+                    <div
                         className={
-                            "anim-row" +
+                            "anim-card" +
                             (player.animation === null ? " active" : "")
                         }
-                        title={l10n.t("Stop - show the rest pose")}
-                        onClick={() => player.setAnimation(null)}
                     >
-                        <Icon name="stop" />
-                        <span className="anim-name">{l10n.t("Rest pose")}</span>
-                    </button>
+                        <button
+                            type="button"
+                            className="anim-play"
+                            aria-pressed={player.animation === null}
+                            aria-label={l10n.t("Rest pose")}
+                            title={l10n.t("Stop - show the rest pose")}
+                            onClick={() => player.setAnimation(null)}
+                        >
+                            <Icon name="stop" size={16} />
+                        </button>
+                        <span className="anim-card-body">
+                            <span className="anim-name">
+                                {l10n.t("Rest pose")}
+                            </span>
+                        </span>
+                    </div>
 
                     {/* Family, then action, then its takes.
 

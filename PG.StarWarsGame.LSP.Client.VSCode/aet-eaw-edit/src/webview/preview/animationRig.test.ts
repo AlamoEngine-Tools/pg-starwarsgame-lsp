@@ -110,6 +110,35 @@ function near(
     );
 }
 
+/** A part of the subject's model, loaded again: a root with the one bone, carrying one clip by `name`. */
+function partWith(
+    name: string,
+): [
+    THREE.Object3D,
+    { clips: THREE.AnimationClip[]; visibility: Map<string, never> },
+] {
+    const root = new THREE.Group();
+    const bone = new THREE.Object3D();
+    bone.name = "Turret";
+    root.add(bone);
+
+    return [
+        root,
+        {
+            clips: [
+                new THREE.AnimationClip(name, 2, [
+                    new THREE.VectorKeyframeTrack(
+                        "Turret.position",
+                        [0, 2],
+                        [0, 0, 0, 2, 0, 0],
+                    ),
+                ]),
+            ],
+            visibility: new Map<string, never>(),
+        },
+    ];
+}
+
 describe("AnimationRig", () => {
     it("keeps one animation per subject, made on first ask", () => {
         const { animation } = rigWith();
@@ -169,6 +198,93 @@ describe("AnimationRig", () => {
 
         assert.equal(bone.position.x, 0);
         assert.equal(animation.active.action, null);
+    });
+
+    // ── a clip across a new scene (#294) ──────────────────────────────────────
+    //
+    // A refresh clears the viewport and loads the subject's model again - the model of another map
+    // environment, after a switch. The clip the reader was watching used to be dropped there, while
+    // the panel went on naming it: the new model stood in its file pose.
+
+    it("plays the clip on from where it was once the model arrives again after a new scene", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.seekAnimation(0.5);
+
+        animation.forgetSubjects();
+        assert.equal(animation.animationProgress().running, false);
+
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Move"));
+
+        const after = animation.animationProgress();
+        assert.equal(after.running, true);
+        near(after.time, 0.5, "playhead");
+    });
+
+    it("starts a clip asked for before the model's clips arrived, once they do", () => {
+        const { animation } = rigWith();
+        animation.forgetSubjects();
+
+        assert.equal(animation.play("Move"), false);
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Move"));
+
+        assert.equal(animation.animationProgress().running, true);
+        near(animation.animationProgress().time, 0, "playhead");
+    });
+
+    it("starts nothing when the model that arrives does not carry the clip", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.forgetSubjects();
+
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Other"));
+
+        assert.equal(animation.active.action, null);
+    });
+
+    // The panel names the clip it asked for, and must stop naming one the model turned out not to have.
+    it("says once which clip the model that arrived could not play", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.forgetSubjects();
+
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Other"));
+
+        assert.equal(animation.takeRefusedClip(), "Move");
+        assert.equal(animation.takeRefusedClip(), null);
+    });
+
+    it("refuses no clip when the model that arrived plays it", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.forgetSubjects();
+
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Move"));
+
+        assert.equal(animation.takeRefusedClip(), null);
+    });
+
+    it("forgets a clip waiting for its model when the rest pose is picked", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.forgetSubjects();
+
+        animation.play(null);
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Move"));
+
+        assert.equal(animation.active.action, null);
+    });
+
+    it("keeps the clip paused across a new scene when it was paused", () => {
+        const { animation } = rigWith();
+        animation.play("Move");
+        animation.setPaused(true);
+        animation.forgetSubjects();
+
+        animation.registerPart(ACTIVE_SUBJECT, ...partWith("Move"));
+
+        assert.notEqual(animation.active.action, null);
+        assert.equal(animation.animationProgress().running, false);
     });
 
     it("takes in what a part brings to its subject, and lets it go again", () => {

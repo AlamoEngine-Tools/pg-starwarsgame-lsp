@@ -986,6 +986,11 @@ export class PreviewViewport {
         return this.animation.play(name);
     }
 
+    /** The clip the arriving model could not play, once. See `AnimationRig.takeRefusedClip`. */
+    takeRefusedClip(): string | null {
+        return this.animation.takeRefusedClip();
+    }
+
     setPaused(paused: boolean): void {
         this.animation.setPaused(paused);
     }

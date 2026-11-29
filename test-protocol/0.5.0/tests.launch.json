@@ -797,6 +797,18 @@
   "PRV-83": {
     "open": "{repo}\\eaw"
   },
+  "PRV-84": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-85": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-86": {
+    "open": "C:\\temp\\aet-test-PRV-terrainclips",
+    "settings": {
+      "aet-eaw-edit.lsp.source.baseGameDirectory": "{eaw}"
+    }
+  },
   "STY-12": {
     "open": "{repo}\\eaw",
     "settings": {

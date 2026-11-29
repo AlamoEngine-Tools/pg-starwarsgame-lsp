@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
     defaultMode,
     drawsAnnotations,
+    modeAfterScene,
     modelTouched,
     otherModeChips,
     previewModes,
@@ -39,6 +40,28 @@ describe("defaultMode", () => {
         assert.equal(
             defaultMode("Animation", { ...SUBJECT, animations: 0 }),
             "animation",
+        );
+    });
+});
+
+describe("modeAfterScene", () => {
+    it("opens a subject where it opens", () => {
+        assert.equal(
+            modeAfterScene("gameplay", "Object", SUBJECT, false),
+            "model",
+        );
+    });
+
+    // #294: a refresh is the subject the reader already has open - a saved edit, or the model of
+    // another map environment. It threw them out of the lens they were working in.
+    it("keeps the reader's lens on a refresh", () => {
+        assert.equal(
+            modeAfterScene("animation", "Object", SUBJECT, true),
+            "animation",
+        );
+        assert.equal(
+            modeAfterScene("gameplay", "Object", SUBJECT, true),
+            "gameplay",
         );
     });
 });

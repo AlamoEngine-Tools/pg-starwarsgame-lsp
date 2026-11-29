@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
@@ -488,11 +489,13 @@ public sealed class LuaDebugSessionTest : IAsyncLifetime
     {
         await ConnectAsync();
         await SuspendHeroAsync();
-        var removed = new List<int>();
-        _session.ScriptRemoved += id => removed.Add(id);
+        // Raised on the session's read loop, and waited for itself: the session forgets the script
+        // BEFORE it raises the event, so a wait on the script list let the assertion run in between.
+        var removed = new ConcurrentQueue<int>();
+        _session.ScriptRemoved += id => removed.Enqueue(id);
 
         await _game.RemoveScriptAsync(Hero);
-        await WaitUntilAsync(() => !_session.Scripts.ContainsKey(Hero));
+        await WaitUntilAsync(() => !removed.IsEmpty);
 
         Assert.Equal([Hero], removed);
         Assert.Equal(DebugRunState.Running, _session.RunState);
