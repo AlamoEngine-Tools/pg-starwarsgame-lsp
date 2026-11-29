@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<TerrainClipUnits>
+<!-- The base game's stormtrooper, wearing the Rebel infantry's model on arctic maps. The two models'
+     clips are named after each model, and no animation override joins them, so a clip of the one is
+     not a clip of the other. -->
+<GroundInfantry Name="Prv_Terrain_Clips_Trooper">
+<Text_ID>TEXT_NONE</Text_ID>
+<Land_Model_Name>EI_TROOPER.ALO</Land_Model_Name>
+<Land_Terrain_Model_Mapping>
+    Arctic, RI_INFANTRY.ALO
+</Land_Terrain_Model_Mapping>
+</GroundInfantry>
+</TerrainClipUnits>

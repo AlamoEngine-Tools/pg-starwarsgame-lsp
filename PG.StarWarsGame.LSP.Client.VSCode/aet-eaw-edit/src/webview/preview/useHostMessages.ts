@@ -38,7 +38,7 @@ import { type CloneDeath } from "./deathClone";
 import { dispatchHostMessage } from "./hostMessages";
 import { BREAKOFF_ATTACHMENT, type PreviewViewport } from "./viewport";
 import { type PreviewAssetLoader } from "./previewAssetLoader";
-import { defaultMode, type PreviewMode } from "./previewMode";
+import { modeAfterScene, type PreviewMode } from "./previewMode";
 import { rulesFor } from "./unitRules";
 import { attackerFromProjectile } from "./attacker";
 import { type BreakoffAnchor } from "./breakoff";
@@ -249,14 +249,19 @@ export function useHostMessages({
                     // written on every save, read back on open, and nulled by the next scene message.
                     setCustomColour(storedCustomColourRef.current);
                     foldedRef.current = false;
-                    setMode(
-                        defaultMode(message.scene.kind, {
-                            animations: 0,
-                            hardpoints: message.scene.hardpoints.length,
-                            particles: message.scene.particles.length,
-                            weapons: message.scene.weapons.length,
-                            abilities: message.scene.abilities?.length ?? 0,
-                        }),
+                    setMode((current) =>
+                        modeAfterScene(
+                            current,
+                            message.scene.kind,
+                            {
+                                animations: 0,
+                                hardpoints: message.scene.hardpoints.length,
+                                particles: message.scene.particles.length,
+                                weapons: message.scene.weapons.length,
+                                abilities: message.scene.abilities?.length ?? 0,
+                            },
+                            message.refresh === true,
+                        ),
                     );
 
                     // Where this subject was left earlier in the session. Applied AFTER the reset above,
@@ -588,6 +593,16 @@ export function useHostMessages({
                         message.attachToPartId ?? undefined,
                         message.attachBone ?? undefined,
                     );
+
+                    // A clip waiting for this model that it does not carry: the panel stops naming it,
+                    // unless the reader has picked another meanwhile. A model of another map
+                    // environment need not carry the clips of the one before it (#294).
+                    const refused = viewport.takeRefusedClip();
+                    if (refused !== null) {
+                        setAnimation((current) =>
+                            current === refused ? null : current,
+                        );
+                    }
 
                     // The hull's file changed under a detail kept from before: read it again.
                     if (

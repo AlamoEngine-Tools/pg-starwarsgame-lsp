@@ -1687,41 +1687,4 @@ export const Shell = styled.div`
         background: var(--colour-action);
         color: var(--colour-action-ink);
     }
-
-    .anim-row {
-        display: flex;
-        align-items: center;
-        gap: var(--space-6);
-        width: 100%;
-        padding: var(--space-4) var(--space-8);
-        border: var(--space-1) solid transparent;
-        border-radius: var(--radius-3);
-        background: var(--colour-panel);
-        color: var(--colour-ink);
-        font-family: var(--font-family-ui);
-        font-size: var(--font-size-body);
-        text-align: left;
-        cursor: pointer;
-    }
-
-    .anim-row:hover {
-        background: var(--colour-toolbar-hover);
-        border-color: var(--colour-focus);
-    }
-
-    .anim-row.active {
-        background: var(--colour-action);
-        color: var(--colour-action-ink);
-    }
-
-    .anim-row svg {
-        flex-shrink: 0;
-        opacity: 0.8;
-    }
-
-    .anim-row .anim-name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
 `;

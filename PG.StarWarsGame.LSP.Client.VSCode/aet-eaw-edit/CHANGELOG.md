@@ -151,6 +151,17 @@
 
 ### Fixes
 
+- **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
+  switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
+  stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip
+  plays on from where it was on the model that arrives. On a model that does not carry the clip, nothing
+  plays and the panel names no clip.
+  A clip kept from earlier in the session starts once the model is loaded
+  ([#294](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/294))
+- **The rest pose is a card like the clips** - in the clip library the rest pose was a row half the height
+  of the clip cards, its glyph beside its name. It is a card of the same shape, its stop where a clip has
+  its play
+  ([#294](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/294))
 - **Lua keyword completions resolve in every script** - in a script that defines a state handler, a task
   force or an override of a game function, focusing a keyword such as `local` in the completion list failed
   with `Request completionItem/resolve failed` and an internal error. The item now resolves like any other
