@@ -1,8 +1,11 @@
 ﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
@@ -22,7 +25,7 @@ public sealed class ModBrowserChangeNotifierTest
         var sent = new List<string>();
         var indexService = new FakeGameIndexService();
         _ = new ModBrowserChangeNotifier(
-            indexService, StartupGates.Open(), m => sent.Add(m),
+            indexService, StartupGates.Open(), sent.Add,
             NullLogger<ModBrowserChangeNotifier>.Instance, 0);
 
         indexService.Raise(GameIndex.Empty);
@@ -36,7 +39,7 @@ public sealed class ModBrowserChangeNotifierTest
         var sent = new List<string>();
         var indexService = new FakeGameIndexService();
         _ = new ModBrowserChangeNotifier(
-            indexService, StartupGates.Open(), m => sent.Add(m),
+            indexService, StartupGates.Open(), sent.Add,
             NullLogger<ModBrowserChangeNotifier>.Instance, 40);
 
         for (var at = 0; at < 20; at++) indexService.Raise(GameIndex.Empty);
@@ -58,5 +61,45 @@ public sealed class ModBrowserChangeNotifierTest
         var exception = Record.Exception(() => indexService.Raise(GameIndex.Empty));
 
         Assert.Null(exception);
+    }
+
+    // The Localisation and Story outlines (#383) list what a localisation load and a story file's
+    // write leave behind. Both arrive as index writes, so the notifier covers them as it stands;
+    // these two hold it there, through the index service itself rather than a raised event.
+
+    [Fact]
+    public void ALocalisationLoad_SendsModBrowserChanged()
+    {
+        var sent = new List<string>();
+        var indexService = Index();
+        _ = new ModBrowserChangeNotifier(
+            indexService, StartupGates.Open(), sent.Add,
+            NullLogger<ModBrowserChangeNotifier>.Instance, 0);
+
+        indexService.ApplyLocalisation(GameIndex.Empty.Localisation);
+
+        Assert.Equal(["aet/modBrowserChanged"], sent);
+    }
+
+    [Fact]
+    public void AStoryFilesWrite_SendsModBrowserChanged()
+    {
+        const string thread = "file:///c:/work/mod/data/xml/story_campaign.xml";
+        var sent = new List<string>();
+        var indexService = Index();
+        _ = new ModBrowserChangeNotifier(
+            indexService, StartupGates.Open(), sent.Add,
+            NullLogger<ModBrowserChangeNotifier>.Instance, 0);
+
+        indexService.InjectDocument(new DocumentIndex(thread, 1, [], []));
+
+        Assert.Equal(["aet/modBrowserChanged"], sent);
+    }
+
+    private static GameIndexService Index()
+    {
+        var files = new FileHelper(new MockFileSystem());
+        return new GameIndexService(files, [], NullLogger<GameIndexService>.Instance, new ProjectLayerMap(files),
+            DistinctObjectNameHash.Instance);
     }
 }

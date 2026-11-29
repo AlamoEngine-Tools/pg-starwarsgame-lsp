@@ -644,6 +644,12 @@ public static class ServerConfigurator
                         sp.GetRequiredService<IStartupGate>(),
                         method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
                         sp.GetRequiredService<ILogger<ModBrowserChangeNotifier>>()));
+                // The Mod Browser's outlines, one source each (#383). The order here is the order a
+                // sidebar lists them in: the index's four, then Localisation, then Story.
+                services.AddSingleton<ISymbolOutlineSource, IndexOutlineSource>();
+                services.AddSingleton<ISymbolOutlineSource, LocalisationOutlineSource>();
+                services.AddSingleton<ISymbolOutlineSource, StoryOutlineSource>();
+                services.AddSingleton<ModBrowserOutlines>();
 
                 // GameHoverHandler hands a request to the first of these that handles the document.
                 // Registered as the provider interface only so DryIoc does not see them as competing

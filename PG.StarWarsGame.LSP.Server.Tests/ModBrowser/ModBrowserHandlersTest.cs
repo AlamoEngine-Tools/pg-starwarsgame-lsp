@@ -2,11 +2,14 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Localisation;
+using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
-using PG.StarWarsGame.LSP.Server.Tests.Preview;
+using PG.StarWarsGame.LSP.Server.Tests.Story;
 using System.IO.Abstractions.TestingHelpers;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
@@ -34,24 +37,66 @@ public sealed class ModBrowserHandlersTest
         }
     }
 
+    /// <summary>No file is registered here, so none is ever read.</summary>
+    private sealed class NoRows : ILocalisationRowReader
+    {
+        public LocDocument Read(string text, string extension, string? fileName = null)
+        {
+            throw new NotSupportedException();
+        }
+
+        public LocDocument ReadFile(string filePath)
+        {
+            throw new NotSupportedException();
+        }
+    }
+
+    /// <summary>The outlines as the server wires them: the index's, then localisation, then story.</summary>
+    private static ModBrowserOutlines Outlines()
+    {
+        var index = new FakeGameIndexService(s_index);
+        var files = new FileHelper(new MockFileSystem());
+        return new ModBrowserOutlines([
+            new IndexOutlineSource(index, new SchemaProviderBuilder().Build(), new NoTags(), new FakeAssets(), files),
+            new LocalisationOutlineSource(new LocalisationProjectRegistry(), new NoRows(), files,
+                NullLogger<LocalisationOutlineSource>.Instance),
+            new StoryOutlineSource(new StoryBattleFixture.ModelService(), index)
+        ]);
+    }
+
     [Fact]
     public async Task EveryRequest_AnswersFromTheIndex()
     {
-        var index = new FakeGameIndexService(s_index);
-        var schema = new SchemaProviderBuilder().Build();
+        var outlines = Outlines();
         var layers = new ProjectLayerMap(new FileHelper(new MockFileSystem()));
-        var assets = new FakeAssets();
 
-        var outline = await new GetSymbolOutlineHandler(index, schema, layers)
+        var outline = await new GetSymbolOutlineHandler(outlines, layers)
             .Handle(new GetSymbolOutlineParams(SymbolOutlines.GameData), CancellationToken.None);
-        var page = await new GetSymbolPageHandler(index, schema, new NoTags(), assets)
+        var page = await new GetSymbolPageHandler(outlines)
             .Handle(new GetSymbolPageParams("xml:GameObjectType"), CancellationToken.None);
-        var node = await new GetSymbolNodeHandler(index, schema, new NoTags(), assets,
-                new FileHelper(new MockFileSystem()))
+        var node = await new GetSymbolNodeHandler(outlines)
             .Handle(new GetSymbolNodeParams("xml:GameObjectType", "Star_Destroyer"), CancellationToken.None);
 
         Assert.Single(outline.Pages);
         Assert.Equal(1, page.Total);
         Assert.NotNull(node.Entry);
+    }
+
+    /// <summary>
+    ///     The outlines are the server's to name (#383): a client reads the list off any outline
+    ///     answer, so a second client keeps no list of its own and a new outline is no client change.
+    /// </summary>
+    [Fact]
+    public async Task TheOutlineAnswer_NamesEveryOutline_InTheOrderASidebarListsThem()
+    {
+        var outline = await new GetSymbolOutlineHandler(Outlines(),
+                new ProjectLayerMap(new FileHelper(new MockFileSystem())))
+            .Handle(new GetSymbolOutlineParams(SymbolOutlines.GameData), CancellationToken.None);
+
+        Assert.Equal(
+        [
+            SymbolOutlines.GameData, SymbolOutlines.Assets, SymbolOutlines.Scripts, SymbolOutlines.Schema,
+            SymbolOutlines.Localisation, SymbolOutlines.Story
+        ], outline.Outlines);
     }
 }

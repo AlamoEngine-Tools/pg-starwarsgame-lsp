@@ -14,6 +14,12 @@ public static class SymbolOutlines
     public const string Assets = "assets";
     public const string Scripts = "scripts";
     public const string Schema = "schema";
+
+    /// <summary>The localisation files, each a page of its keys (#383).</summary>
+    public const string Localisation = "localisation";
+
+    /// <summary>The campaigns, each a page of its factions (#383).</summary>
+    public const string Story = "story";
 }
 
 /// <summary>An outline's pages with their counts, and the project's layers.</summary>
@@ -23,7 +29,14 @@ public sealed record GetSymbolOutlineParams(string Outline) : IRequest<GetSymbol
 /// <param name="Pages">The outline's pages, in the order the panel lists them.</param>
 /// <param name="Layers">The project's layers, lowest first; an origin <c>layer:N</c> names one by rank.</param>
 [PublicAPI]
-public sealed record GetSymbolOutlineResult(IReadOnlyList<SymbolPageSummary> Pages, IReadOnlyList<SymbolLayer> Layers);
+public sealed record GetSymbolOutlineResult(IReadOnlyList<SymbolPageSummary> Pages, IReadOnlyList<SymbolLayer> Layers)
+{
+    /// <summary>
+    ///     Every outline the server serves, by key, in the order a sidebar lists them (#383): a client
+    ///     reads the list here and keeps none of its own.
+    /// </summary>
+    public IReadOnlyList<string> Outlines { get; init; } = [];
+}
 
 /// <param name="Page">The page's key: <c>xml:&lt;type&gt;</c>, <c>models</c>, <c>enums</c> and the rest.</param>
 /// <param name="Count">How many entries the page lists.</param>

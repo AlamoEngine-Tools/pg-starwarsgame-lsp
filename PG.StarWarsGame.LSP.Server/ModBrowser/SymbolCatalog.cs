@@ -19,7 +19,6 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 public sealed class SymbolCatalog
 {
     private const string GameObjectType = GameTypeNames.GameObjectType;
-    private const int MostPerPage = 1000;
 
     private static readonly string[] s_audioExtensions = [".wav", ".mp3"];
 
@@ -106,7 +105,7 @@ public sealed class SymbolCatalog
             .Select(t => new SymbolRow(t.TypeName, t.TypeName, null, [], "game", null, [], "schemaTypes"))
             .ToList();
         pages["schemaTags"] = types
-            .SelectMany(t => schema!.GetTagsForType(t.TypeName).Select(tag => new SymbolRow(
+            .SelectMany(t => schema.GetTagsForType(t.TypeName).Select(tag => new SymbolRow(
                 t.TypeName + "/" + tag.Tag, tag.Tag, tag.ValueType.ToString(), [], "game", null, [], "schemaTags")))
             .ToList();
         pages["behaviours"] = kinds
@@ -133,6 +132,15 @@ public sealed class SymbolCatalog
         return _outlines.TryGetValue(outline, out var pages)
             ? pages.Select(p => new SymbolPageSummary(p, _pages[p].Count)).ToList()
             : [];
+    }
+
+    /// <summary>
+    ///     Whether a page is the catalog's: one it holds, listed by an outline or not, or an XML
+    ///     type's - a type no object is of still has a page, an empty one.
+    /// </summary>
+    public bool Has(string page)
+    {
+        return page.StartsWith("xml:", StringComparison.Ordinal) || _pages.ContainsKey(page);
     }
 
     /// <summary>One page, filtered and paged; empty for a page that does not exist.</summary>
@@ -181,84 +189,12 @@ public sealed class SymbolCatalog
     public IEnumerable<SymbolRow> Objects => _xmlById.Values.SelectMany(rows => rows);
 
     /// <summary>
-    ///     Rows filtered by the request's query, kinds and origins, and paged; with every kind counted
-    ///     over the rows the query and origins leave, when the list holds a game object.
+    ///     Rows filtered and paged as every Mod Browser list is, with the kinds a game object of this
+    ///     catalog can be.
     /// </summary>
     public GetSymbolPageResult Filter(IReadOnlyList<SymbolRow> rows, GetSymbolPageParams request)
     {
-        IEnumerable<SymbolRow> matching = rows;
-        if (request.Origins is { Count: > 0 } origins)
-            matching = matching.Where(r => origins.Contains(r.Origin, StringComparer.Ordinal));
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            var query = request.Query.Trim();
-            matching = matching
-                .Where(r => r.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(r => r.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
-        }
-
-        var unkinded = matching.ToList();
-        var filtered = request.Kinds is { Count: > 0 } kinds
-            ? [.. unkinded.Where(r => r.Kinds.Any(k => kinds.Contains(k, StringComparer.OrdinalIgnoreCase)))]
-            : unkinded;
-        if (request.Sort is { } column) filtered = Sorted(filtered, column, request.Descending);
-        var slice = filtered
-            .Skip(Math.Max(0, request.Offset))
-            .Take(Math.Clamp(request.Limit, 1, MostPerPage))
-            .ToList();
-        return new GetSymbolPageResult(slice, filtered.Count) { Kinds = KindCounts(rows, unkinded) };
-    }
-
-    // A column's order, ties by name. Text columns sort in the plain character order, case folded -
-    // the order a list opens with and its ids are kept in; a culture comparison let an underscore
-    // slide past the letters, so a sorted column disagreed with the unsorted list (#382). Origins
-    // run from the project's own layer down to the game's - the leafiest layer first - and a name
-    // nothing defines last; an unknown column keeps the list's.
-    private static List<SymbolRow> Sorted(List<SymbolRow> rows, string column, bool descending)
-    {
-        Func<SymbolRow, string>? text = column switch
-        {
-            "name" => r => r.Name,
-            "type" => r => r.Type ?? string.Empty,
-            "kinds" => r => string.Join(",", r.Kinds),
-            "value" => r => r.Value ?? string.Empty,
-            _ => null
-        };
-        IOrderedEnumerable<SymbolRow> ordered;
-        if (text is not null)
-            ordered = descending
-                ? rows.OrderByDescending(text, StringComparer.OrdinalIgnoreCase)
-                : rows.OrderBy(text, StringComparer.OrdinalIgnoreCase);
-        else if (column == "origin")
-            ordered = descending
-                ? rows.OrderByDescending(r => OriginRank(r.Origin))
-                : rows.OrderBy(r => OriginRank(r.Origin));
-        else
-            return rows;
-        return [.. ordered.ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
-    }
-
-    private static int OriginRank(string origin)
-    {
-        return origin switch
-        {
-            "project" => int.MinValue,
-            "game" => int.MaxValue - 1,
-            "missing" => int.MaxValue,
-            _ when origin.StartsWith("layer:", StringComparison.Ordinal) &&
-                   int.TryParse(origin.AsSpan("layer:".Length), out var rank) => -rank,
-            _ => int.MaxValue - 2
-        };
-    }
-
-    private IReadOnlyList<SymbolKindCount> KindCounts(IReadOnlyList<SymbolRow> rows, List<SymbolRow> matching)
-    {
-        if (!rows.Any(r => string.Equals(r.Type, GameObjectType, StringComparison.OrdinalIgnoreCase))) return [];
-        var counts = matching
-            .SelectMany(r => r.Kinds)
-            .GroupBy(k => k, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        return [.. _kinds.Select(k => new SymbolKindCount(k, counts.GetValueOrDefault(k)))];
+        return SymbolPageFilter.Apply(rows, request, _kinds);
     }
 
     // A row opens on the page it is listed on, unless it names its own: a script listed under its
