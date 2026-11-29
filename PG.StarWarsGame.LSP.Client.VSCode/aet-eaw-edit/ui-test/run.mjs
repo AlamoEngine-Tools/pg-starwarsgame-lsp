@@ -4,6 +4,12 @@
 //   npm run test:ui -- PRJ-01 SET-21  those tests
 //   npm run test:ui -- --keep-files SET-22
 //                                     the test's files as the test before it left them
+//   npm run test:ui -- --visible PRV-01
+//                                     on the desktop in use, to watch the window
+//
+// The VS Code windows open on a desktop of their own (see offDesktop.ps1), so a run never takes the
+// foreground from whoever is at the machine. --visible puts them on the desktop in use, where every new
+// window takes the keyboard and the mouse.
 //
 // Each test's files and profile settings come from Start-ProtocolTest.ps1 -DryRun, the same setup
 // the protocol's hand runs start from. A test the protocol reloads the window in is written in
@@ -30,6 +36,8 @@ const partsOf = (id) =>
 const available = [...new Set(specs.map((f) => f.split(".")[0]))].sort();
 
 const keepFiles = process.argv.includes("--keep-files");
+const visible = process.argv.includes("--visible") || process.platform !== "win32";
+const offDesktop = path.join(here, "offDesktop.ps1");
 const asked = process.argv
     .slice(2)
     .filter((a) => !a.startsWith("--"))
@@ -53,11 +61,26 @@ for (const id of asked.length > 0 ? asked : available) {
     }
     let outcome = "pass";
     for (const [i, part] of partsOf(id).entries()) {
-        const run = spawnSync(process.execPath, [wdio, "run", path.join(here, "wdio.conf.ts")], {
-            stdio: "inherit",
-            env: { ...process.env, AET_UI_TEST: id, AET_UI_SPEC: part, AET_UI_FIRST: i === 0 ? "1" : "" },
-            timeout: 15 * 60_000,
-        });
+        const args = [wdio, "run", path.join(here, "wdio.conf.ts")];
+        const env = { ...process.env, AET_UI_TEST: id, AET_UI_SPEC: part, AET_UI_FIRST: i === 0 ? "1" : "" };
+        const run = visible
+            ? spawnSync(process.execPath, args, { stdio: "inherit", env, timeout: 15 * 60_000 })
+            : spawnSync(
+                  "pwsh",
+                  [
+                      "-NoProfile",
+                      "-File",
+                      offDesktop,
+                      "-TimeoutSeconds",
+                      String(15 * 60),
+                      "-WorkingDirectory",
+                      process.cwd(),
+                      "-CommandLine",
+                      [process.execPath, ...args].map((a) => `"${a}"`).join(" "),
+                  ],
+                  // A minute past the script's own limit, which ends the tree it started.
+                  { stdio: "inherit", env, timeout: 16 * 60_000 },
+              );
         if (run.status !== 0) {
             outcome = (run.signal ? `killed (${run.signal})` : "fail") + (i > 0 ? ` in ${part}` : "");
             break;
