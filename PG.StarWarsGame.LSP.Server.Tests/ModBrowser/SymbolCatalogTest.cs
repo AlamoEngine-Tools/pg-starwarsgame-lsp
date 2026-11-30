@@ -100,6 +100,34 @@ public sealed class SymbolCatalogTest
     }
 
     /// <summary>
+    ///     A story's events, flags, notifications and AI triggers are entries of their story (#497):
+    ///     one name means one thing per story, so no list of Game Data holds them. An object that
+    ///     names one still finds its row.
+    /// </summary>
+    [Theory]
+    [InlineData("StoryEvent")]
+    [InlineData("StoryParser")]
+    [InlineData("StoryFlag")]
+    [InlineData("StoryAiTrigger")]
+    [InlineData("StoryNotification")]
+    public void TheGameDataOutline_ListsNoTypeOfAStory(string type)
+    {
+        const string plot = "file:///c:/work/mod/data/xml/story_plot.xml";
+        GameSymbol[] symbols = [Xml("Begin", type, plot), Xml("GC", "Campaign", plot)];
+        var index = GameIndex.Empty with
+        {
+            Documents = ImmutableDictionary<string, DocumentIndex>.Empty
+                .Add(plot, new DocumentIndex(plot, 1, [.. symbols], [], LayerRank: 1, LayerName: "Mod")),
+            WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create)
+        };
+
+        var catalog = SymbolCatalog.Build(index, Kinds, [], new SchemaProviderBuilder().Build());
+
+        Assert.Equal([new SymbolPageSummary("xml:Campaign", 1)], catalog.Outline(SymbolOutlines.GameData));
+        Assert.Equal("Begin", catalog.Find("xml:" + type, "Begin")?.Name);
+    }
+
+    /// <summary>
     ///     Every type is an id space of its own: the shipped game has a Sarlacc faction and a Sarlacc
     ///     unit, and both are entries - one on each type's page - where one used to hide the other.
     /// </summary>
@@ -173,12 +201,6 @@ public sealed class SymbolCatalogTest
     [Fact]
     public void APage_IsSortedByAColumn_BeforeItIsPaged()
     {
-        GetSymbolPageResult Sorted(string column, bool descending, int limit = 200, string? query = null)
-        {
-            return Catalog().Page(new GetSymbolPageParams("xml:GameObjectType")
-                { Sort = column, Descending = descending, Limit = limit, Query = query });
-        }
-
         Assert.Equal(["Star_Destroyer", "Hero_Ship", "Core_Frigate"],
             Sorted("name", true).Rows.Select(r => r.Name));
         var first = Sorted("name", true, 1);
@@ -194,6 +216,13 @@ public sealed class SymbolCatalogTest
             Sorted("origin", true).Rows.Select(r => r.Name));
         // A column asked for wins over the query's own order.
         Assert.Equal(["Hero_Ship", "Star_Destroyer"], Sorted("name", false, query: "s").Rows.Select(r => r.Name));
+        return;
+
+        GetSymbolPageResult Sorted(string column, bool descending, int limit = 200, string? query = null)
+        {
+            return Catalog().Page(new GetSymbolPageParams("xml:GameObjectType")
+                { Sort = column, Descending = descending, Limit = limit, Query = query });
+        }
     }
 
     // The sorted column is the order the list opens with: the plain character order, case folded,
@@ -208,21 +237,22 @@ public sealed class SymbolCatalogTest
         {
             Documents = ImmutableDictionary<string, DocumentIndex>.Empty
                 .Add(Mod, new DocumentIndex(Mod, 1, [.. symbols], [], LayerRank: 1, LayerName: "Mod")),
-            WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s))
+            WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create)
         };
         var catalog = SymbolCatalog.Build(index, Kinds, [], new SchemaProviderBuilder().Build());
 
-        IEnumerable<string> Page(bool? descending)
+        string[] opened = ["2M_Repulsor_Tank", "2_Warpod", "Alderaan", "A_Wing"];
+        Assert.Equal(opened, Names(null));
+        Assert.Equal(opened, Names(false));
+        Assert.Equal(opened.Reverse(), Names(true));
+        return;
+
+        IEnumerable<string> Names(bool? descending)
         {
             return catalog.Page(new GetSymbolPageParams("xml:GameObjectType")
                     { Sort = descending is null ? null : "name", Descending = descending ?? false }).Rows
                 .Select(r => r.Name);
         }
-
-        string[] opened = ["2M_Repulsor_Tank", "2_Warpod", "Alderaan", "A_Wing"];
-        Assert.Equal(opened, Page(null));
-        Assert.Equal(opened, Page(false));
-        Assert.Equal(opened.Reverse(), Page(true));
     }
 
     [Fact]
@@ -239,14 +269,13 @@ public sealed class SymbolCatalogTest
     public void TheScriptsOutline_GroupsScriptsByTheirFolder_EachOpeningAsAScript()
     {
         const string scripts = "file:///c:/work/mod/data/scripts/";
-        var documents = Index().Documents;
-        foreach (var path in new[]
-                 {
-                     "gameobject/TieScript.lua", "Story/Story_Empire.lua", "library/PGBase.lua",
-                     "custom/Thing.lua", "Loose.lua"
-                 })
-            documents = documents.Add(scripts + path,
-                new DocumentIndex(scripts + path, 1, [], [], LayerRank: 1, LayerName: "Mod"));
+        string[] paths =
+        [
+            "gameobject/TieScript.lua", "Story/Story_Empire.lua", "library/PGBase.lua", "custom/Thing.lua",
+            "Loose.lua"
+        ];
+        var documents = paths.Aggregate(Index().Documents, (known, path) => known.Add(scripts + path,
+            new DocumentIndex(scripts + path, 1, [], [], LayerRank: 1, LayerName: "Mod")));
         var catalog = SymbolCatalog.Build(Index() with { Documents = documents }, Kinds, [],
             new SchemaProviderBuilder().Build());
 

@@ -2,9 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
@@ -72,7 +74,7 @@ public sealed class AssetRelationsTest
 
     private readonly Tags _tags = new();
 
-    private SymbolRelations Relations()
+    private static GameIndex Index()
     {
         var tie = new GameSymbol("Tie_Fighter", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 2, 4),
             null);
@@ -111,6 +113,12 @@ public sealed class AssetRelationsTest
                 .WithComparers(StringComparer.OrdinalIgnoreCase)
                 .Add("ev_tie.alo", ["P_Smoke_ALT2", "P_Missing_LOD0"])
         };
+        return index;
+    }
+
+    private SymbolRelations Relations()
+    {
+        var index = Index();
         // The model carries two effects; one names a particle system no layer ships.
         // The mod's model and its script are files on disk; its idle clip is listed but not found, and
         // everything else ships packed with the game.
@@ -130,6 +138,79 @@ public sealed class AssetRelationsTest
     private const string TieModelFile = @"C:\work\mod\Data\Art\Models\EV_Tie.alo";
     private const string TieScriptFile = @"C:\work\mod\Data\Scripts\GameObject\TieScript.lua";
 
+    /// <summary>The same index behind the outlines, where an entry is asked for with its path (#497).</summary>
+    private ModBrowserOutlines Outlines()
+    {
+        return new ModBrowserOutlines(
+        [
+            new IndexOutlineSource(new FakeGameIndexService(Index()), Schema(), _tags, new FakeAssets(),
+                new FileHelper(new MockFileSystem()), [], [])
+        ], DossierFilter.None);
+    }
+
+    /// <summary>
+    ///     What an asset or a script owns is a page of its dossier (#497): a model's clips, and the
+    ///     model a clip is of. What leads to other entries is a reference - what a model names, what
+    ///     uses it, what loads a script and what a script requires.
+    /// </summary>
+    [Fact]
+    public void AnEntrysOwnLists_ArePages_AndWhatLeadsElsewhereAReference()
+    {
+        var relations = Relations();
+
+        Assert.Equal(
+        [
+            ("animations", SymbolRoles.Page), ("particleSystems", SymbolRoles.Reference),
+            ("textures", SymbolRoles.Reference), ("usedBy", SymbolRoles.Reference)
+        ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal([("model", SymbolRoles.Page)],
+            relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal([("loadedBy", SymbolRoles.Reference), ("requires", SymbolRoles.Reference)],
+            relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Role)));
+    }
+
+    /// <summary>
+    ///     A clip reached from its model has that model on its path, so the way back to it is no way
+    ///     on. At the root of a dossier of its own it leads to its model as before.
+    /// </summary>
+    [Fact]
+    public void AClipBeneathItsModel_DoesNotLeadBackToIt()
+    {
+        var outlines = Outlines();
+
+        var atTheRoot = outlines.Node("animations", "ev_tie_die.ala");
+        var beneath = outlines.Node("animations", "ev_tie_die.ala", [new SymbolStep("models", "ev_tie.alo")]);
+
+        Assert.Equal(["model"], atTheRoot.Relations.Select(r => r.Relation));
+        Assert.Empty(beneath.Relations);
+    }
+
+    /// <summary>The other way round: a model reached from one of its clips keeps its references and lists no clips.</summary>
+    [Fact]
+    public void AModelBeneathOneOfItsClips_ListsNoClips_AndKeepsItsReferences()
+    {
+        var outlines = Outlines();
+        SymbolStep[] beneathAClip = [new("animations", "ev_tie_die.ala")];
+
+        var node = outlines.Node("models", "ev_tie.alo", beneathAClip);
+        var clips = outlines.Page(new GetSymbolPageParams("models")
+            { Parent = new SymbolParent("models", "ev_tie.alo", "animations"), Path = beneathAClip });
+
+        Assert.Equal(["particleSystems", "textures", "usedBy"], node.Relations.Select(r => r.Relation));
+        Assert.Empty(clips.Rows);
+    }
+
+    /// <summary>A page asked for at the root of its dossier lists what the relation always did.</summary>
+    [Fact]
+    public void AModelsClips_AreListedAsItsPage()
+    {
+        var clips = Outlines().Page(new GetSymbolPageParams("models")
+            { Parent = new SymbolParent("models", "ev_tie.alo", "animations") });
+
+        Assert.Equal(Names(Relations().Rows("models", "ev_tie.alo", "animations")), clips.Rows.Select(r => r.Name));
+        Assert.Equal(2, clips.Total);
+    }
+
     private static Dictionary<string, SymbolRelation> RelationsOf(SymbolRelations relations, string page, string id)
     {
         return relations.Node(page, id).Relations.ToDictionary(r => r.Relation);
@@ -142,7 +223,7 @@ public sealed class AssetRelationsTest
 
     private List<(string Action, string? Reason)> ActionsOf(string page, string id)
     {
-        return Relations().Node(page, id).Actions.Select(a => (a.Action, a.Reason)).ToList();
+        return [.. Relations().Node(page, id).Actions.Select(a => (a.Action, a.Reason))];
     }
 
     [Fact]
@@ -236,7 +317,7 @@ public sealed class AssetRelationsTest
         var rows = Relations().Rows("models", "ev_tie.alo", "particleSystems")!;
 
         Assert.Equal([("p_missing.alo", "missing"), ("p_smoke.alo", "game")], rows.Select(r => (r.Name, r.Origin))
-            .OrderBy(r => r.Item1));
+            .OrderBy(r => r.Name, StringComparer.Ordinal));
     }
 
     [Fact]

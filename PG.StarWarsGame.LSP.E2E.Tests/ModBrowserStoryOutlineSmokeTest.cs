@@ -7,9 +7,10 @@ using PG.StarWarsGame.LSP.Server.Story;
 namespace PG.StarWarsGame.LSP.E2E.Tests;
 
 /// <summary>
-///     The Story outline against the vanilla foc/ workspace (#383): the campaigns, factions and
-///     battles are the ones a real chain scan and a real story model produce, and the battles are
-///     in the order the plots feed puts them in - the two answer from one model.
+///     The campaign's and the faction's dossiers against the vanilla foc/ workspace (#497): the
+///     campaigns, factions, stories and battles are the ones a real chain scan and a real story
+///     model produce. A story is reached through its campaign and through its faction, and its
+///     battles are in the order the plots feed puts them in - the two answer from one model.
 /// </summary>
 [Trait("Category", "E2E")]
 public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : IClassFixture<LspServerFixture>
@@ -17,8 +18,13 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
     // The FoC registry ships one story campaign; EaW comments its main campaigns out.
     private const string Campaign = "Full_Story_Campaign_Underworld";
     private const string Faction = "Underworld";
-    private const string Page = StoryOutlineSource.PagePrefix + Campaign;
-    private const string Entry = Campaign + "/" + Faction;
+    private const string CampaignList = "xml:Campaign";
+    private const string FactionList = "xml:Faction";
+    private const string StoryPage = StoryOutlineSource.PagePrefix + Campaign;
+    private const string Story = Campaign + "/" + Faction;
+
+    private static readonly SymbolStep s_campaign = new(CampaignList, Campaign);
+    private static readonly SymbolStep s_faction = new(FactionList, Faction);
 
     private static CancellationTokenSource Timeout()
     {
@@ -37,39 +43,310 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
             throw new Exception("$XunitDynamicSkip$Workspace scan did not complete within 60 s.");
     }
 
+    private Task<GetSymbolPageResult> RowsAsync(SymbolStep entry, string relation, CancellationToken ct,
+        params SymbolStep[] above)
+    {
+        return fixture.Client.SendRequest(new GetSymbolPageParams(entry.Page)
+        {
+            Parent = new SymbolParent(entry.Page, entry.Id, relation), Path = above, Limit = 1000
+        }, ct);
+    }
+
+    private static string[] Pages(GetSymbolNodeResult node)
+    {
+        return [.. node.Relations.Where(r => r.Role == SymbolRoles.Page).Select(r => r.Relation)];
+    }
+
+    /// <summary>The Story outline lists the Campaign list of Game Data, and nothing of its own.</summary>
     [Fact]
-    public async Task TheOutline_HasThePageOfTheStoryCampaign_AndItListsItsFactionAsync()
+    public async Task TheStoryOutline_IsTheCampaignListAsync()
     {
         await ReadyAsync();
         using var cts = Timeout();
 
-        var outline = await fixture.Client.SendRequest(new GetSymbolOutlineParams(SymbolOutlines.Story), cts.Token);
-        var page = await fixture.Client.SendRequest(new GetSymbolPageParams(Page), cts.Token);
+        var story = await fixture.Client.SendRequest(new GetSymbolOutlineParams(SymbolOutlines.Story), cts.Token);
+        var gameData =
+            await fixture.Client.SendRequest(new GetSymbolOutlineParams(SymbolOutlines.GameData), cts.Token);
 
-        var summary = Assert.Single(outline.Pages, p => p.Page == Page);
-        Assert.Equal(summary.Count, page.Total);
-        var row = Assert.Single(page.Rows, r => r.Id == Entry);
-        Assert.Equal(Faction, row.Name);
+        var page = Assert.Single(story.Pages);
+        Assert.Equal(gameData.Pages.Single(p => p.Page == CampaignList), page);
     }
 
     [Fact]
-    public async Task AFactionsBattles_AreTheOnesThePlotsFeedLists_InItsOrderAsync()
+    public async Task EveryCampaign_IsListedUnderTheCampaignSetThePlotsFeedNamesAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+        var plots = await fixture.Client.SendRequest(new GetStoryPlotsParams(), cts.Token);
+        var sets = plots.Campaigns.ToDictionary(c => c.Name, c => c.Set, StringComparer.OrdinalIgnoreCase);
+
+        var campaigns = await fixture.Client.SendRequest(new GetSymbolPageParams(CampaignList) { Limit = 1000 },
+            cts.Token);
+
+        Assert.NotEmpty(campaigns.Rows);
+        Assert.All(campaigns.Rows.Where(r => sets.ContainsKey(r.Id)), r => Assert.Equal(sets[r.Id], r.Group));
+        // Not a list of ungrouped rows agreeing with a feed of ungrouped campaigns.
+        Assert.Contains(campaigns.Rows, r => r.Group is not null);
+        // And each says which faction it is played as, as the feed does.
+        var played = plots.Campaigns.ToDictionary(c => c.Name, c => c.PlayerFaction, StringComparer.OrdinalIgnoreCase);
+        Assert.All(campaigns.Rows.Where(r => played.ContainsKey(r.Id)), r => Assert.Equal(played[r.Id], r.Value));
+        Assert.Equal(Faction, campaigns.Rows.Single(r => r.Id == Campaign).Value);
+    }
+
+    /// <summary>
+    ///     UC-1 in the campaign view's shape: a campaign lists its stories in its own place, each as
+    ///     its faction with who plays it, and a story lists its plot files, battles and script in its.
+    /// </summary>
+    [Fact]
+    public async Task ACampaign_ListsItsStoriesInPlace_EachAsItsFaction_WithItsContentInPlaceAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+
+        var campaign = await fixture.Client.SendRequest(new GetSymbolNodeParams(CampaignList, Campaign), cts.Token);
+        var stories = await RowsAsync(s_campaign, StoryOutlineSource.FactionsPage, cts.Token);
+        var story = await fixture.Client.SendRequest(
+            new GetSymbolNodeParams(StoryPage, Story) { Path = [s_campaign] }, cts.Token);
+
+        Assert.Equal([CampaignMapSource.MapRelation, StoryOutlineSource.FactionsPage], Pages(campaign));
+        Assert.True(campaign.Relations.Single(r => r.Relation == StoryOutlineSource.FactionsPage).Inline);
+        var row = Assert.Single(stories.Rows);
+        Assert.Equal((Story, StoryPage, Faction), (row.Id, row.Page, row.ListedAs));
+        // The campaign is played as the Underworld, whose player keeps an AI type.
+        Assert.Equal("player:ScriptableHuman", row.Value);
+        // The story names the plot manifest it is written in, and goes to that file.
+        Assert.EndsWith(".xml", row.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("/" + row.Detail, story.Location?.Uri, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal([new SymbolAction("definition", null)], story.Actions);
+        Assert.Equal(
+        [
+            StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation, StoryOutlineSource.ScriptReference
+        ], story.Relations.Where(r => r.Inline).Select(r => r.Relation));
+        // A campaign's plot manifest is no script of its, and its set no object it names.
+        Assert.DoesNotContain(campaign.Relations, r => r.Relation == StoryOutlineSource.ScriptReference);
+        var named = await RowsAsync(s_campaign, StoryOutlineSource.ObjectsReference, cts.Token);
+        Assert.NotEmpty(named.Rows);
+        Assert.DoesNotContain(named.Rows, r => r is { Origin: "missing", Type: "Campaign" });
+    }
+
+    /// <summary>UC-2: faction, its campaigns, the campaign - with the story directly beneath it and no factions.</summary>
+    [Fact]
+    public async Task ThroughItsFaction_ACampaignHasTheStoryDirectly_AndNoFactionsAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+
+        var faction = await fixture.Client.SendRequest(new GetSymbolNodeParams(FactionList, Faction), cts.Token);
+        var campaigns = await RowsAsync(s_faction, StoryOutlineSource.CampaignsPage, cts.Token);
+        var campaign = await fixture.Client.SendRequest(
+            new GetSymbolNodeParams(CampaignList, Campaign) { Path = [s_faction] }, cts.Token);
+        var story = await RowsAsync(s_campaign, StoryOutlineSource.StoryPage, cts.Token, s_faction);
+
+        Assert.Equal([StoryOutlineSource.CampaignsPage], Pages(faction));
+        Assert.Contains(campaigns.Rows, r => r is { Id: Campaign, Page: CampaignList });
+        Assert.Equal([CampaignMapSource.MapRelation, StoryOutlineSource.StoryPage], Pages(campaign));
+        Assert.Equal(Story, Assert.Single(story.Rows).Id);
+    }
+
+    [Fact]
+    public async Task AStorysBattles_AreTheOnesThePlotsFeedLists_InItsOrderAsync()
     {
         await ReadyAsync();
         using var cts = Timeout();
         var plots = await fixture.Client.SendRequest(new GetStoryPlotsParams(), cts.Token);
         var expected = plots.Campaigns.Single(c => c.Name == Campaign).Factions.Single(f => f.Faction == Faction)
-            .Battles!.OrderBy(b => b.Rank).Select(b => b.Key).ToList();
+            .Battles!.OrderBy(b => b.Rank).ToList();
+        SymbolStep[] above = [s_campaign];
 
-        var node = await fixture.Client.SendRequest(new GetSymbolNodeParams(Page, Entry), cts.Token);
-        var battles = await fixture.Client.SendRequest(new GetSymbolPageParams(Page)
-        {
-            Parent = new SymbolParent(Page, Entry, StoryOutlineSource.BattlesRelation), Limit = 1000
-        }, cts.Token);
+        var node = await fixture.Client.SendRequest(new GetSymbolNodeParams(StoryPage, Story) { Path = above },
+            cts.Token);
+        var battles = await RowsAsync(new SymbolStep(StoryPage, Story), StoryOutlineSource.BattlesRelation,
+            cts.Token, above);
 
         Assert.NotEmpty(expected);
-        Assert.Equal(Entry, node.Entry?.Id);
-        Assert.Equal(expected.Count, Assert.Single(node.Relations).Count);
-        Assert.Equal(expected, battles.Rows.Select(r => r.Id));
+        Assert.Equal(Story, node.Entry?.Id);
+        // The story opens as its graph, whole.
+        Assert.Null(node.Open.Reason);
+        Assert.Equal(new SymbolStoryTarget(Campaign, Faction), node.Story);
+        Assert.Equal(expected.Count,
+            node.Relations.Single(r => r.Relation == StoryOutlineSource.BattlesRelation).Count);
+        Assert.Equal(expected.Select(b => Story + "/" + b.Key), battles.Rows.Select(r => r.Id));
+        Assert.Equal(expected.Select((_, at) => $"{at + 1}/{expected.Count}"), battles.Rows.Select(r => r.Value));
+
+        // And a battle as the story cut down to it, by the key the story graph is asked with; the
+        // script its plots attach is the one the plots feed names for it.
+        var first = new SymbolStep(StoryPage, battles.Rows[0].Id);
+        var battle = await fixture.Client.SendRequest(new GetSymbolNodeParams(first.Page, first.Id), cts.Token);
+        var scripts = await RowsAsync(first, StoryOutlineSource.ScriptReference, cts.Token);
+        Assert.Equal(
+            new SymbolStoryTarget(Campaign, Faction) { Scope = expected[0].Key, ScopeLabel = expected[0].Label },
+            battle.Story);
+        Assert.Equal(SymbolRoles.Reference,
+            battle.Relations.Single(r => r.Relation == StoryOutlineSource.ScriptReference).Role);
+        Assert.Equal(expected[0].LuaScripts!.Count, scripts.Total);
+
+        // And back: the script's loaders name this battle.
+        var script = Assert.Single(scripts.Rows, r => r.Page == "luaScripts");
+        var loaders = await RowsAsync(new SymbolStep("luaScripts", script.Id), "loadedBy", cts.Token);
+        Assert.Contains(loaders.Rows, r => r.Id == first.Id && r.Page == StoryPage);
+    }
+
+    /// <summary>
+    ///     The campaign's map on the game's own data: the 32 names its Locations hold and its 16
+    ///     trade routes, a route with the two ends its definition names, and Hoth with the one route
+    ///     that ends on it and what the campaign starts it with - 14 lines naming 10 units, the
+    ///     infantry squad twice.
+    /// </summary>
+    [Fact]
+    public async Task ACampaignsMap_HoldsItsPlanetsAndRoutes_AndAPlanetItsRoutesAndForcesAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+        var map = new SymbolStep(CampaignMapSource.MapPage, Campaign);
+
+        var campaign = await fixture.Client.SendRequest(new GetSymbolNodeParams(CampaignList, Campaign), cts.Token);
+        var mapNode = await fixture.Client.SendRequest(
+            new GetSymbolNodeParams(map.Page, map.Id) { Path = [s_campaign] }, cts.Token);
+        var planets = await RowsAsync(map, CampaignMapSource.PlanetsPage, cts.Token, s_campaign);
+        var routes = await RowsAsync(map, CampaignMapSource.RoutesPage, cts.Token, s_campaign);
+
+        Assert.True(campaign.Relations.Single(r => r.Relation == CampaignMapSource.MapRelation).Part);
+        // The map is asked for by its campaign's name and is no campaign: it holds its own two
+        // pages, and none of a campaign's - no factions, no story.
+        Assert.Equal([CampaignMapSource.PlanetsPage, CampaignMapSource.RoutesPage], Pages(mapNode));
+        Assert.Equal(32, planets.Total);
+        Assert.Equal(16, routes.Total);
+        Assert.Contains(routes.Rows, r => r is { Name: "Mustafar_Hoth", Value: "Mustafar - Hoth" });
+
+        var hoth = planets.Rows.Single(r => r.Name == "Hoth");
+        var planet = new SymbolStep(hoth.Page!, hoth.Id);
+        SymbolStep[] above = [s_campaign, map];
+        var node = await fixture.Client.SendRequest(new GetSymbolNodeParams(planet.Page, planet.Id) { Path = above },
+            cts.Token);
+        var itsRoutes = await RowsAsync(planet, CampaignMapSource.RoutesPage, cts.Token, above);
+        var forces = await RowsAsync(planet, CampaignMapSource.ForcesPage, cts.Token, above);
+        var atTheRoot = await fixture.Client.SendRequest(new GetSymbolNodeParams(planet.Page, planet.Id), cts.Token);
+
+        Assert.Equal([CampaignMapSource.RoutesPage, CampaignMapSource.ForcesPage], Pages(node));
+        Assert.Equal(["Mustafar_Hoth"], itsRoutes.Rows.Select(r => r.Name));
+        Assert.Equal(10, forces.Total);
+        Assert.Contains(forces.Rows, r => r is { Name: "Rebel_Infantry_Squad", Value: "2", Group: "Rebel" });
+        // Reached without a campaign, the same planet has neither.
+        Assert.Empty(Pages(atTheRoot));
+    }
+
+    /// <summary>A story's events and what they name are entries of their story: Game Data lists none of them.</summary>
+    [Fact]
+    public async Task NoListOfGameData_HoldsWhatBelongsToAStoryAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+
+        var gameData =
+            await fixture.Client.SendRequest(new GetSymbolOutlineParams(SymbolOutlines.GameData), cts.Token);
+
+        Assert.Contains(gameData.Pages, p => p.Page == CampaignList);
+        // Not the five by name: no type of a story at all, whatever the index calls one.
+        Assert.DoesNotContain(gameData.Pages.Select(p => p.Page),
+            page => page.StartsWith("xml:Story", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     A story's plot files and a battle's are the ones the plots feed lists for them, in its
+    ///     order, each active or suspended as its manifest registers it.
+    /// </summary>
+    [Fact]
+    public async Task AStorysPlotFiles_AndABattles_AreTheOnesThePlotsFeedListsAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+        var plots = await fixture.Client.SendRequest(new GetStoryPlotsParams(), cts.Token);
+        var feed = plots.Campaigns.Single(c => c.Name == Campaign).Factions.Single(f => f.Faction == Faction);
+        var battle = feed.Battles!.OrderBy(b => b.Rank).First();
+        var story = new SymbolStep(StoryPage, Story);
+
+        var node = await fixture.Client.SendRequest(new GetSymbolNodeParams(story.Page, story.Id), cts.Token);
+        var own = await RowsAsync(story, StoryOutlineSource.PlotFilesPage, cts.Token);
+        var ofTheBattle = await RowsAsync(new SymbolStep(StoryPage, Story + "/" + battle.Key),
+            StoryOutlineSource.PlotFilesPage, cts.Token, story);
+
+        Assert.Equal(
+        [
+            StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation, StoryOutlineSource.FlagsPage,
+            StoryOutlineSource.NotificationsPage, StoryOutlineSource.AiTriggersPage
+        ], Pages(node));
+        Assert.NotEmpty(feed.Threads);
+        Assert.Equal(feed.Threads.Select(State), own.Rows.Select(r => (r.Name, r.Value)));
+        Assert.NotEmpty(battle.Threads);
+        Assert.Equal(battle.Threads.Select(State), ofTheBattle.Rows.Select(r => (r.Name, r.Value)));
+        // One the workspace holds is an entry of the story, under the name its manifest writes.
+        Assert.All(own.Rows.Zip(feed.Threads).Where(pair => pair.Second.Uri is not null), pair =>
+            Assert.Equal((Story + "/plot:" + pair.Second.File, StoryPage), (pair.First.Id, pair.First.Page)));
+        return;
+
+        static (string, string?) State(StoryPlotThreadDto thread)
+        {
+            return (thread.File, thread.Suspended ? "suspended" : "active");
+        }
+    }
+
+    /// <summary>
+    ///     The events of the story's first plot file, on the game's own data: an event that waits for
+    ///     another is waited for by none it does not name, and the event it waits for lists it back.
+    ///     The story's names are the measured ones - 11 flags, each set by an event of the story, 342
+    ///     notifications and no AI trigger.
+    /// </summary>
+    [Fact]
+    public async Task APlotFilesEvents_SayWhatTheyWaitFor_AndTheStoryListsItsNamesAsync()
+    {
+        await ReadyAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        var story = new SymbolStep(StoryPage, Story);
+        var own = await RowsAsync(story, StoryOutlineSource.PlotFilesPage, cts.Token);
+        var plot = new SymbolStep(StoryPage, own.Rows.First(r => r.Page is not null).Id);
+
+        var node = await fixture.Client.SendRequest(new GetSymbolNodeParams(plot.Page, plot.Id) { Path = [story] },
+            cts.Token);
+        var events = await RowsAsync(plot, StoryOutlineSource.EventsPage, cts.Token, story);
+
+        Assert.Equal([StoryOutlineSource.EventsPage], Pages(node));
+        Assert.NotNull(node.Location);
+        Assert.Equal(events.Total, node.Relations.Single(r => r.Relation == StoryOutlineSource.EventsPage).Count);
+        Assert.True(events.Total > 100, $"The galactic plot file holds {events.Total} events.");
+        Assert.All(events.Rows, r => Assert.Equal(StoryPage, r.Page));
+
+        // The first event that waits for one: what it waits for is an event of the same file, and
+        // that one lists it among what waits for it.
+        SymbolRow? waiting = null;
+        GetSymbolPageResult? waited = null;
+        foreach (var row in events.Rows)
+        {
+            waited = await RowsAsync(new SymbolStep(StoryPage, row.Id), StoryOutlineSource.WaitsForReference,
+                cts.Token);
+            if (waited.Total == 0) continue;
+            waiting = row;
+            break;
+        }
+
+        Assert.NotNull(waiting);
+        var prerequisite = waited!.Rows[0];
+        Assert.Equal(StoryPage, prerequisite.Page);
+        var back = await RowsAsync(new SymbolStep(StoryPage, prerequisite.Id), StoryOutlineSource.WaitedByReference,
+            cts.Token);
+        Assert.Contains(back.Rows, r => r.Id == waiting.Id);
+        var opened = await fixture.Client.SendRequest(new GetSymbolNodeParams(StoryPage, waiting.Id), cts.Token);
+        Assert.Equal(node.Location!.Uri, opened.Location?.Uri);
+        Assert.All(opened.Relations, r => Assert.Equal(SymbolRoles.Reference, r.Role));
+
+        var flags = await RowsAsync(story, StoryOutlineSource.FlagsPage, cts.Token);
+        var notifications = await RowsAsync(story, StoryOutlineSource.NotificationsPage, cts.Token);
+        var triggers = await RowsAsync(story, StoryOutlineSource.AiTriggersPage, cts.Token);
+        Assert.Equal((11, 342, 0), (flags.Total, notifications.Total, triggers.Total));
+        foreach (var flag in flags.Rows)
+        {
+            var setters = await RowsAsync(new SymbolStep(StoryPage, flag.Id), StoryOutlineSource.SetByReference,
+                cts.Token);
+            Assert.True(setters.Total > 0, $"No event of the story sets the flag {flag.Name}.");
+        }
     }
 }

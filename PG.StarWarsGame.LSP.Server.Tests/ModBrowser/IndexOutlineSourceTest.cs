@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -40,7 +41,7 @@ public sealed class IndexOutlineSourceTest
     private static IndexOutlineSource Source()
     {
         return new IndexOutlineSource(new FakeGameIndexService(s_index), new SchemaProviderBuilder().Build(),
-            new NoTags(), new FakeAssets(), new FileHelper(new MockFileSystem()));
+            new NoTags(), new FakeAssets(), new FileHelper(new MockFileSystem()), [], []);
     }
 
     [Fact]
@@ -99,5 +100,52 @@ public sealed class IndexOutlineSourceTest
         var node = Source().Node(Units, "Star_Destroyer");
 
         Assert.Equal("Star_Destroyer", node.Entry?.Id);
+    }
+
+    /// <summary>A planet and a faction: one a game object that behaves as a planet, one a type of its own.</summary>
+    private static IndexOutlineSource SourceWithKinds()
+    {
+        var index = GameIndex.Empty with
+        {
+            Baseline = BaselineIndex.Empty with
+            {
+                Symbols = ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty
+                    .Add("Coruscant",
+                    [
+                        new GameSymbol("Coruscant", GameSymbolKind.XmlObject, "GameObjectType",
+                            new UnknownOrigin("baseline"), null, null, ["PLANET"])
+                    ])
+                    .Add("Rebel",
+                    [
+                        new GameSymbol("Rebel", GameSymbolKind.XmlObject, "Faction", new UnknownOrigin("baseline"),
+                            null)
+                    ])
+            }
+        };
+        var schema = new SchemaProviderBuilder()
+            .WithKind(new ObjectKindDefinition { Kind = ObjectKindNames.Planet, Behaviors = ["PLANET"] })
+            .Build();
+        return new IndexOutlineSource(new FakeGameIndexService(index), schema, new NoTags(), new FakeAssets(),
+            new FileHelper(new MockFileSystem()), [], []);
+    }
+
+    /// <summary>
+    ///     What an entry binds on a path (#497): its type, and for a game object each kind the schema
+    ///     says it behaves as - never the element it is declared with. An entry no page lists binds
+    ///     nothing.
+    /// </summary>
+    [Fact]
+    public void AnEntry_BindsItsType_AndAGameObjectEachKindItBehavesAs()
+    {
+        var source = SourceWithKinds();
+
+        Assert.Equal(
+            [
+                new DossierBinding("GameObjectType", "Coruscant"),
+                new DossierBinding(ObjectKindNames.Planet, "Coruscant")
+            ],
+            source.Binds(Units, "Coruscant"));
+        Assert.Equal([new DossierBinding("Faction", "Rebel")], source.Binds("xml:Faction", "Rebel"));
+        Assert.Empty(source.Binds(Units, "No_Such_Object"));
     }
 }

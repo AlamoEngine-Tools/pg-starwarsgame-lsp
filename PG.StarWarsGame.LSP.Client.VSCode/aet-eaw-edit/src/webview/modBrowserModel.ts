@@ -14,6 +14,7 @@ import type {
     SymbolLocation,
     SymbolOutline,
     SymbolRow,
+    SymbolStep,
 } from "../protocol/modBrowser";
 import type { IconName } from "./shared/Icon";
 
@@ -22,8 +23,28 @@ const XML_PREFIX = "xml:";
 const SCRIPTS_PREFIX = "scripts:";
 /** A Localisation outline list (#384): one localisation file, by its path. */
 const LOCALISATION_PREFIX = "loc:";
-/** A Story outline list (#384): one campaign, by its name. */
+/** The page a story and its battles are entries of (#497): one campaign's, by its name. */
 const STORY_PREFIX = "story:";
+/** The list of campaigns, and a faction's page of its campaigns: lists of campaign rows. */
+const CAMPAIGN_LIST = "xml:Campaign";
+const CAMPAIGNS_PAGE = "campaigns";
+/** The page a campaign's map is the entry of (#497). */
+const CAMPAIGN_MAP = "campaignMap";
+/** A relation that is a page of its entry's dossier; anything else is a reference. */
+const ROLE_PAGE = "page";
+/** The relations whose rows are events of a story (#497): a plot file's, and an event's or a name's own. */
+const EVENT_LISTS: ReadonlySet<string> = new Set([
+    "events",
+    "waitsFor",
+    "waitedBy",
+    "setBy",
+    "readBy",
+    "listenedBy",
+]);
+/** The relations whose rows are a story's flags and AI triggers: names an event sets or reads. */
+const NAME_LISTS: ReadonlySet<string> = new Set(["flags", "aiTriggers"]);
+/** A story's plot files, each active or suspended. */
+const PLOT_FILES = "plotFiles";
 
 /** A path's last part, whichever separator it is written with. */
 function fileName(path: string): string {
@@ -54,6 +75,202 @@ export function opensOutline(
     return picked !== shown;
 }
 
+/** A node of the rail's tree, as far as a path needs it. */
+export type TrailNode =
+    | { kind: "entry"; page: string; row: { id: string } }
+    | { kind: "list"; parent?: unknown; role?: string | null };
+
+/**
+ * The entries above a node in its dossier (#497), root first, from the nodes its path in the rail
+ * leads through. A row of an outline's list, or of a reference, is the root of a dossier: what was
+ * picked above it says nothing about it. A page keeps the path.
+ */
+export function pathAbove(trail: readonly TrailNode[]): SymbolStep[] {
+    let steps: SymbolStep[] = [];
+    for (const node of trail) {
+        if (node.kind === "entry") {
+            steps.push({ page: node.page, id: node.row.id });
+        } else if (!node.parent || node.role !== ROLE_PAGE) {
+            // A list of an outline, or a reference: the next entry is a root.
+            steps = [];
+        }
+    }
+    return steps;
+}
+
+/** The rows of one group of a list; `name` is null for the rows that are in none. */
+export interface RowGroup<T> {
+    name: string | null;
+    rows: T[];
+}
+
+/**
+ * A list's rows by the group each is listed under (#497) - campaigns by their campaign set. Rows
+ * of no group come first, then each group where it first appears. No groups at all for a list
+ * none of whose rows has one: it is listed flat.
+ */
+export function groupRows<T extends { group?: string | null }>(
+    rows: readonly T[],
+): RowGroup<T>[] {
+    if (!rows.some((row) => row.group)) {
+        return [];
+    }
+    const loose: RowGroup<T> = { name: null, rows: [] };
+    const groups = new Map<string, RowGroup<T>>();
+    for (const row of rows) {
+        if (!row.group) {
+            loose.rows.push(row);
+            continue;
+        }
+        let group = groups.get(row.group);
+        if (group === undefined) {
+            group = { name: row.group, rows: [] };
+            groups.set(row.group, group);
+        }
+        group.rows.push(row);
+    }
+    return [...(loose.rows.length > 0 ? [loose] : []), ...groups.values()];
+}
+
+/** Whether a list is of campaigns: the Campaign list itself, or a faction's campaigns. */
+function isCampaignList(page: string, relation: string | undefined): boolean {
+    return relation === CAMPAIGNS_PAGE || (page === CAMPAIGN_LIST && !relation);
+}
+
+/**
+ * A list's groups in the order the rail shows them. Campaign sets as the campaign view listed them:
+ * the sets by name, a set's members by the faction each is played as, and the campaigns of no set
+ * last, under a node of their own ({@link ungroupedLabel}). Any other grouped list keeps the order
+ * it is written in.
+ */
+export function arrangeGroups<
+    T extends {
+        name: string;
+        page?: string | null;
+        value?: string | null;
+        group?: string | null;
+    },
+>(
+    page: string,
+    relation: string | undefined,
+    rows: readonly T[],
+): RowGroup<T>[] {
+    const groups = groupRows(rows);
+    if (!isCampaignList(page, relation)) {
+        return groups;
+    }
+    const shownAs = (row: T) => railEntryName(row).label;
+    return [
+        ...groups
+            .filter((g) => g.name !== null)
+            .sort((a, b) => (a.name as string).localeCompare(b.name as string))
+            .map((g) => ({
+                name: g.name,
+                rows: [...g.rows].sort((a, b) =>
+                    shownAs(a).localeCompare(shownAs(b)),
+                ),
+            })),
+        ...groups.filter((g) => g.name === null),
+    ];
+}
+
+/**
+ * What the rows of no group are listed under, in a list that gives them a node of their own: the
+ * campaigns of no campaign set. Undefined for a list whose loose rows stand bare.
+ */
+export function ungroupedLabel(
+    page: string,
+    relation: string | undefined,
+): string | undefined {
+    return isCampaignList(page, relation) ? l10n.t("Ungrouped") : undefined;
+}
+
+/**
+ * A group's picture: a campaign set is the folder the campaign view drew for it, the campaigns of
+ * no set a plain one; any other group is a grouping of rows.
+ */
+export function groupIcon(
+    page: string,
+    relation: string | undefined,
+    /** Whether the group is a named one; false for the rows of no group. */
+    named: boolean,
+): IconName {
+    if (!isCampaignList(page, relation)) {
+        return "arrange";
+    }
+    return named ? "campaignSet" : "folder";
+}
+
+/**
+ * What stays loaded when the index changes: what the rail shows, which is asked for again in its
+ * place - so the tree keeps the state it was drilled down to. What is folded away is let go, and
+ * asked for when it is unfolded.
+ */
+export function keptOnRefresh<T>(
+    known: Readonly<Record<string, T>>,
+    shown: Iterable<string>,
+): Record<string, T> {
+    const kept: Record<string, T> = {};
+    for (const key of shown) {
+        if (key in known) {
+            kept[key] = known[key];
+        }
+    }
+    return kept;
+}
+
+/**
+ * Whether a relation's rows are listed in its place (#497) - beneath its entry, with no node of the
+ * relation between, as the campaign view listed a campaign's factions and a faction's plot files.
+ * One that lists nothing keeps its node: it is where the reason is read.
+ */
+export function listedInPlace(relation: {
+    inline?: boolean | null;
+    count?: number | null;
+}): boolean {
+    return !!relation.inline && (relation.count ?? 0) > 0;
+}
+
+/**
+ * An entry's relations in the order the rail shows them: those listed in place first - their rows
+ * are what the entry holds - then every other one as its own node, each in the server's order.
+ */
+export function inPlaceFirst<
+    T extends { inline?: boolean | null; count?: number | null },
+>(relations: readonly T[]): T[] {
+    return [
+        ...relations.filter(listedInPlace),
+        ...relations.filter((r) => !listedInPlace(r)),
+    ];
+}
+
+/**
+ * What a group of a list says beside its name, in place of a bare count: a campaign set by what it
+ * holds, as the campaign view said it. A set whose members each name the faction they are played as
+ * is one campaign with a side per faction; any other groups campaigns. Undefined for every other
+ * group, which is counted.
+ */
+export function groupSummary(
+    page: string,
+    relation: string | undefined,
+    rows: readonly { value?: string | null }[],
+): string | undefined {
+    if (!isCampaignList(page, relation)) {
+        return undefined;
+    }
+    if (rows.length > 0 && rows.every((row) => !!row.value)) {
+        const factions = new Set(
+            rows.map((row) => (row.value as string).toLowerCase()),
+        ).size;
+        return factions === 1
+            ? l10n.t("1 faction")
+            : l10n.t("{0} factions", factions);
+    }
+    return rows.length === 1
+        ? l10n.t("1 campaign")
+        : l10n.t("{0} campaigns", rows.length);
+}
+
 /** A list's name: the game objects' list by what it holds, every other XML type by its own name. */
 export function pageLabel(page: string): string {
     switch (page) {
@@ -81,6 +298,8 @@ export function pageLabel(page: string): string {
             return l10n.t("Behaviours");
         case "enumValues":
             return l10n.t("Values");
+        case CAMPAIGN_MAP:
+            return l10n.t("Campaign Map");
         default:
             if (page.startsWith(XML_PREFIX)) {
                 return page.slice(XML_PREFIX.length);
@@ -123,6 +342,12 @@ export function pageIcon(page: string): IconName {
             return "behaviour";
         case "enumValues":
             return "enumValue";
+        case CAMPAIGN_MAP:
+            return "map";
+        case CAMPAIGN_LIST:
+            return "campaign";
+        case "xml:Faction":
+            return "flag";
         default:
             if (page.startsWith(SCRIPTS_PREFIX)) {
                 return "script";
@@ -175,8 +400,62 @@ export function relationIcon(relation: string): IconName {
             return "enumValue";
         case "battles":
             return "tactical";
+        case "factions":
+            return "flag";
+        case CAMPAIGNS_PAGE:
+            return "campaign";
+        case "story":
+            return "flow";
+        case "map":
+            return "map";
+        case "planets":
+            return "planet";
+        case "tradeRoutes":
+            return "tradeRoute";
+        case "startingForces":
+            return "unit";
+        case PLOT_FILES:
+            return "plotFile";
+        case "flags":
+            return "flag";
+        case "notifications":
+            return "notification";
+        case "aiTriggers":
+            return "aiTrigger";
+        case "raisedBy":
+            return "script";
         default:
-            return "tag";
+            return EVENT_LISTS.has(relation) ? "trigger" : "tag";
+    }
+}
+
+/**
+ * The picture of an entry of a story (#497), by the list it is a row of: a story's page holds its
+ * story, its battles, its plot files, their events and what they name, and each list holds one sort.
+ * Undefined for a list that holds several sorts - a script's loaders are stories and battles.
+ */
+export function storyEntryIcon(
+    relation: string | undefined,
+    /** The row's value in that list: a plot file's state. */
+    value?: string | null,
+): IconName | undefined {
+    switch (relation) {
+        case "story":
+        case "factions":
+            // A campaign's stories, each listed as its faction.
+            return "flow";
+        case PLOT_FILES:
+            // A plot file its manifest holds suspended is pictured as held, not as a running file.
+            return value === "suspended" ? "plotState" : "plotFile";
+        case "battles":
+        case "flags":
+        case "notifications":
+        case "aiTriggers":
+            return relationIcon(relation);
+        default:
+            return relation !== undefined && EVENT_LISTS.has(relation)
+                ? "trigger"
+                : undefined;
     }
 }
 
@@ -228,9 +507,53 @@ export function relationLabel(relation: string): string {
             return l10n.t("Values");
         case "battles":
             return l10n.t("Battles");
+        case "factions":
+            return l10n.t("Factions");
+        case CAMPAIGNS_PAGE:
+            return l10n.t("Campaigns");
+        case "story":
+            return l10n.t("Story");
+        case "map":
+            return l10n.t("Campaign Map");
+        case "planets":
+            return l10n.t("Planets");
+        case "tradeRoutes":
+            return l10n.t("Trade Routes");
+        case "startingForces":
+            return l10n.t("Starting Forces");
+        case PLOT_FILES:
+            return l10n.t("Plot Files");
+        case "events":
+            return l10n.t("Events");
+        case "flags":
+            return l10n.t("Flags");
+        case "notifications":
+            return l10n.t("Notifications");
+        case "aiTriggers":
+            return l10n.t("AI Triggers");
+        case "waitsFor":
+            return l10n.t("Waits for");
+        case "waitedBy":
+            return l10n.t("Waited for by");
+        case "setBy":
+            return l10n.t("Set by");
+        case "readBy":
+            return l10n.t("Read by");
+        case "raisedBy":
+            return l10n.t("Raised by");
+        case "listenedBy":
+            return l10n.t("Listened for by");
         default:
             return relation;
     }
+}
+
+/**
+ * Whether a relation is a reference (#497): its rows are each the root of a dossier of their own,
+ * and nothing picked above it reaches them. Anything the server does not call a page is one.
+ */
+export function isReference(role: string | null | undefined): boolean {
+    return role !== ROLE_PAGE;
 }
 
 /**
@@ -485,23 +808,236 @@ export function propertyValue(property: PreviewProperty): string {
 export function listColumns(
     page: string,
     relation: string | undefined,
+    /** How the relation belongs to its entry: a page of its dossier, or a reference. */
+    role?: string | null,
 ): string[] {
+    // A story's battles in the order it reaches them.
+    // A plot file with whether its manifest runs it.
+    if (relation === "battles" || relation === PLOT_FILES) {
+        return ["name", "value", "origin"];
+    }
+    if (relation !== undefined) {
+        // An event by what it listens for and what it does, wherever events are listed.
+        if (EVENT_LISTS.has(relation)) {
+            return ["name", "type", "value", "origin"];
+        }
+        // A flag or a trigger an event names, with how the event uses it; a story's own list of
+        // them says nothing of the kind.
+        if (NAME_LISTS.has(relation) && role !== ROLE_PAGE) {
+            return ["name", "value", "origin"];
+        }
+        // What an event names of the game's objects, and the scripts that raise a notification:
+        // rows of other lists, shown as those lists show them.
+        if (relation === "otherReferences" || relation === "raisedBy") {
+            return ["name", "type", "kinds", "origin"];
+        }
+    }
     if (page.startsWith(STORY_PREFIX)) {
         return ["name", "origin"];
     }
     if (page.startsWith(LOCALISATION_PREFIX)) {
         return ["name", "value", "origin"];
     }
+    // A campaign with the faction it is played as and the campaign set it is listed under.
+    if (relation === CAMPAIGNS_PAGE || (page === CAMPAIGN_LIST && !relation)) {
+        return ["name", "value", "group", "origin"];
+    }
+    // A campaign's factions by their role in it; a map's and a planet's routes by their two ends.
+    if (relation === "factions" || relation === "tradeRoutes") {
+        return ["name", "value", "origin"];
+    }
+    // What a campaign starts a planet with: each unit with how often, under the faction's name.
+    if (relation === "startingForces") {
+        return ["name", "value", "group", "kinds", "origin"];
+    }
     return relation === "values"
         ? ["name", "value", "type", "origin"]
         : ["name", "type", "kinds", "origin"];
 }
 
-/** What a list's value column holds: a key's coverage in a localisation file, a value elsewhere. */
-export function valueColumnLabel(page: string): string {
-    return page.startsWith(LOCALISATION_PREFIX)
-        ? l10n.t("Coverage")
-        : l10n.t("Value");
+/**
+ * What a list's value column holds: a key's coverage in a localisation file; on a page of a path,
+ * what the path knows of each row - a faction's role in its campaign, a route's ends; a value
+ * elsewhere.
+ */
+export function valueColumnLabel(page: string, relation?: string): string {
+    if (page.startsWith(LOCALISATION_PREFIX)) {
+        return l10n.t("Coverage");
+    }
+    switch (relation) {
+        case "factions":
+            return l10n.t("Role");
+        case CAMPAIGNS_PAGE:
+            return l10n.t("Played as");
+        case "tradeRoutes":
+            return l10n.t("Ends");
+        case "startingForces":
+            return l10n.t("Count");
+        case "battles":
+            return l10n.t("Order");
+        case PLOT_FILES:
+            return l10n.t("State");
+        default:
+            if (relation !== undefined && EVENT_LISTS.has(relation)) {
+                return l10n.t("Reward");
+            }
+            if (relation !== undefined && NAME_LISTS.has(relation)) {
+                return l10n.t("Use");
+            }
+            return page === CAMPAIGN_LIST && !relation
+                ? l10n.t("Played as")
+                : l10n.t("Value");
+    }
+}
+
+/** What a list's rows are grouped by, as the column that names it is headed. */
+export function groupColumnLabel(relation: string | undefined): string {
+    return relation === "startingForces" ? l10n.t("Faction") : l10n.t("Set");
+}
+
+/**
+ * A row's value as its column shows it: a faction's role in words, a battle's place among its
+ * story's, anything else as the server wrote it.
+ */
+export function rowValueLabel(
+    relation: string | undefined,
+    row: { value?: string | null },
+): string {
+    const value = row.value ?? "";
+    if (relation === "factions") {
+        return roleLabel(value);
+    }
+    if (relation === "battles") {
+        const [at, of] = value.split("/");
+        return of ? l10n.t("{0} of {1}", at, of) : value;
+    }
+    if (relation === PLOT_FILES) {
+        return plotStateLabel(value);
+    }
+    if (relation !== undefined && NAME_LISTS.has(relation)) {
+        switch (value) {
+            case "sets":
+                return l10n.t("Sets");
+            case "reads":
+                return l10n.t("Reads");
+        }
+    }
+    return value;
+}
+
+/** Whether a plot file's manifest runs it or holds it suspended. */
+function plotStateLabel(state: string): string {
+    switch (state) {
+        case "active":
+            return l10n.t("Active");
+        case "suspended":
+            return l10n.t("Suspended");
+        default:
+            return state;
+    }
+}
+
+/** A role as the server writes it: who plays the faction, and the AI player type where one does. */
+function roleOf(role: string | null | undefined): [string, string] {
+    const [kind, ...type] = (role ?? "").split(":");
+    return [kind, type.join(":")];
+}
+
+/** A faction's role in a campaign, in the words the campaign view used. */
+function roleLabel(role: string): string {
+    const [kind, type] = roleOf(role);
+    switch (kind) {
+        case "player":
+            return type ? l10n.t("Player, AI - {0}", type) : l10n.t("Player");
+        case "human":
+            return l10n.t("Human");
+        case "ai":
+            return l10n.t("AI - {0}", type);
+        default:
+            return "";
+    }
+}
+
+/** A faction's picture by who plays it in the campaign it is listed under; none where nothing says. */
+export function roleIcon(
+    role: string | null | undefined,
+): IconName | undefined {
+    switch (roleOf(role)[0]) {
+        case "player":
+            return "rolePlayer";
+        case "human":
+            return "roleHuman";
+        case "ai":
+            return "roleAi";
+        default:
+            return undefined;
+    }
+}
+
+/**
+ * An entry's name in the rail, and what stands beside it. A campaign listed under its set is one
+ * side of that set's campaign: it is named by the faction it is played as, its own name beside it. A
+ * story beneath its campaign is named by its faction, with who plays it beside it. A plot file its
+ * manifest holds suspended says so beside its name; a running one is the usual case.
+ */
+export function railEntryName(
+    row: {
+        name: string;
+        page?: string | null;
+        value?: string | null;
+        group?: string | null;
+        listedAs?: string | null;
+    },
+    /** The relation the entry is a row of; none for a row of an outline's list. */
+    relation?: string,
+): { label: string; aside?: string } {
+    const label = row.listedAs ?? row.name;
+    if (relation === "factions") {
+        const role = roleLabel(row.value ?? "");
+        return role ? { label, aside: role } : { label };
+    }
+    if (relation === "battles") {
+        // Which battle of how many: the order the story reaches them in, which a name does not say.
+        const [at, of] = (row.value ?? "").split("/");
+        return of
+            ? { label, aside: l10n.t("Battle {0} of {1}", at, of) }
+            : { label };
+    }
+    if (relation === "luaScript" && row.listedAs) {
+        // A script a story attaches, by the name its manifest writes.
+        return { label, aside: l10n.t("Lua") };
+    }
+    if (relation === PLOT_FILES && row.value === "suspended") {
+        return { label, aside: plotStateLabel(row.value) };
+    }
+    return row.page === CAMPAIGN_LIST && row.group && row.value
+        ? { label: row.value, aside: row.name }
+        : { label };
+}
+
+/**
+ * What a rail row hints at beyond what it shows: who plays a story's faction, and what the row says
+ * besides its name - the plot manifest a story is written in.
+ */
+export function railEntryTitle(
+    row: {
+        name: string;
+        value?: string | null;
+        listedAs?: string | null;
+        detail?: string | null;
+    },
+    relation?: string,
+): string | undefined {
+    const lines: string[] = [];
+    if (relation === "factions") {
+        const role = roleLabel(row.value ?? "");
+        const faction = row.listedAs ?? row.name;
+        lines.push(role ? `${faction} - ${role}` : faction);
+    }
+    if (row.detail) {
+        lines.push(row.detail);
+    }
+    return lines.length > 0 ? lines.join("\n") : undefined;
 }
 
 /** A row's type as the table and the entry's header show it: an enum by whether it is built in. */

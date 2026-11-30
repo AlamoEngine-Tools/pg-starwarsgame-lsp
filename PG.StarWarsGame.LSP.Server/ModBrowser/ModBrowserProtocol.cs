@@ -81,6 +81,12 @@ public sealed record GetSymbolPageParams(string Page) : IRequest<GetSymbolPageRe
 
     /// <summary>When set, the page lists one relation of this entry rather than the page's own entries.</summary>
     public SymbolParent? Parent { get; init; }
+
+    /// <summary>
+    ///     The entries above <see cref="Parent" /> in its dossier, root first (#497); none when it is
+    ///     the root. What a page of the dossier lists depends on them.
+    /// </summary>
+    public IReadOnlyList<SymbolStep>? Path { get; init; }
 }
 
 /// <param name="Page">The page the entry is listed on.</param>
@@ -88,9 +94,24 @@ public sealed record GetSymbolPageParams(string Page) : IRequest<GetSymbolPageRe
 /// <param name="Relation">The relation to list: <c>models</c>, <c>referencedBy</c>, <c>overrides</c> and the rest.</param>
 public sealed record SymbolParent(string Page, string Id, string Relation);
 
+/// <summary>
+///     One entry of a path (#497): an entry picked on the way from a dossier's root down to another.
+///     A row of an outline's list, or of a reference, is a root, and its path starts there.
+/// </summary>
+/// <param name="Page">The page the entry is listed on.</param>
+/// <param name="Id">The entry's id.</param>
+public sealed record SymbolStep(string Page, string Id);
+
 /// <summary>One entry, opened: its row and what it relates to, each relation counted.</summary>
 [Method("aet/getSymbolNode", Direction.ClientToServer)]
-public sealed record GetSymbolNodeParams(string Page, string Id) : IRequest<GetSymbolNodeResult>;
+public sealed record GetSymbolNodeParams(string Page, string Id) : IRequest<GetSymbolNodeResult>
+{
+    /// <summary>
+    ///     The entries above this one in its dossier, root first (#497); none when it is the root.
+    ///     Which pages the entry has depends on them.
+    /// </summary>
+    public IReadOnlyList<SymbolStep>? Path { get; init; }
+}
 
 /// <param name="Entry">The entry's row; null when the page lists no such entry.</param>
 /// <param name="Relations">Its relations, in the order the panel shows them.</param>
@@ -113,6 +134,24 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
 
     /// <summary>The entry's file on disk, for an asset or a script that has one; null otherwise.</summary>
     public string? File { get; init; }
+
+    /// <summary>
+    ///     The story the entry opens as its page (#385): a campaign faction's, or one battle of it.
+    ///     Null for every entry that is not a story.
+    /// </summary>
+    public SymbolStoryTarget? Story { get; init; }
+}
+
+/// <summary>A story, as <c>aet/getStoryGraph</c> is asked for it.</summary>
+/// <param name="Campaign">The campaign.</param>
+/// <param name="Faction">The faction whose story it is; a campaign's factions are never merged.</param>
+public sealed record SymbolStoryTarget(string Campaign, string Faction)
+{
+    /// <summary>The battle the story is cut down to, by its scope key; null for the whole story.</summary>
+    public string? Scope { get; init; }
+
+    /// <summary>What that battle is listed as.</summary>
+    public string? ScopeLabel { get; init; }
 }
 
 /// <param name="Uri">The defining document.</param>
@@ -248,7 +287,35 @@ public sealed record PreviewEntry(string Name, string? Detail)
 /// <param name="Relation">The relation's key.</param>
 /// <param name="Count">How many entries it lists; null until counted, for one that needs every object's tags.</param>
 /// <param name="Reason">Why it lists none: <c>none</c>, or <c>notInModFiles</c> when the entry's tags are not known.</param>
-public sealed record SymbolRelation(string Relation, int? Count, string? Reason);
+public sealed record SymbolRelation(string Relation, int? Count, string? Reason)
+{
+    /// <summary>
+    ///     How the relation belongs to its entry (#497): a <c>page</c> of the entry's dossier, which
+    ///     depends on the path the entry was reached on, or a <c>reference</c>, which never does and
+    ///     whose rows are each the root of a dossier of their own.
+    /// </summary>
+    public string Role { get; init; } = SymbolRoles.Reference;
+
+    /// <summary>
+    ///     Whether the relation is a part of its entry (#497): it lists one entry, shown in the
+    ///     relation's place rather than as a list of one - a campaign's story for a faction.
+    /// </summary>
+    public bool Part { get; init; }
+
+    /// <summary>
+    ///     Whether the relation's rows are listed in its place (#497): directly beneath its entry,
+    ///     with no node of the relation between - a campaign's stories, a story's plot files. A
+    ///     relation that lists nothing keeps its node, which says why.
+    /// </summary>
+    public bool Inline { get; init; }
+}
+
+/// <summary>How a relation belongs to its entry (#497).</summary>
+public static class SymbolRoles
+{
+    public const string Page = "page";
+    public const string Reference = "reference";
+}
 
 /// <param name="Rows">The requested slice, sorted by name, prefix matches of the query first.</param>
 /// <param name="Total">How many entries match before paging.</param>
@@ -294,4 +361,22 @@ public sealed record SymbolRow(
 
     /// <summary>Whether the row is a definition inside packed data - the game's own or a MEG's - with no file to open.</summary>
     public bool Packed { get; init; }
+
+    /// <summary>
+    ///     What the row is listed under, in a list whose rows come in groups (#497): a campaign's
+    ///     <c>Campaign_Set</c>. Null for a row listed outside every group.
+    /// </summary>
+    public string? Group { get; init; }
+
+    /// <summary>
+    ///     What a list names the row by, where that is not the entry's own name (#497): a campaign's
+    ///     story by the faction it is the story of. Null wherever the entry's name is what is listed.
+    /// </summary>
+    public string? ListedAs { get; init; }
+
+    /// <summary>
+    ///     What a row says besides its name and its columns, for a hint on it (#497): a story's plot
+    ///     manifest, as its campaign writes it. Null for a row with nothing more to say.
+    /// </summary>
+    public string? Detail { get; init; }
 }

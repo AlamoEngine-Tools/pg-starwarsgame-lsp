@@ -26,7 +26,7 @@ public sealed class GetSymbolOutlineHandler(
     public Task<GetSymbolOutlineResult> Handle(GetSymbolOutlineParams request, CancellationToken cancellationToken)
     {
         return Task.FromResult(new GetSymbolOutlineResult(outlines.Pages(request.Outline),
-            layers.Layers.Select(l => new SymbolLayer(l.Rank, l.Name)).ToList()) { Outlines = outlines.Keys });
+            [.. layers.Layers.Select(l => new SymbolLayer(l.Rank, l.Name))]) { Outlines = outlines.Keys });
     }
 }
 
@@ -46,7 +46,7 @@ public sealed class GetSymbolNodeHandler(ModBrowserOutlines outlines)
 {
     public Task<GetSymbolNodeResult> Handle(GetSymbolNodeParams request, CancellationToken cancellationToken)
     {
-        return Task.FromResult(outlines.Node(request.Page, request.Id));
+        return Task.FromResult(outlines.Node(request.Page, request.Id, request.Path));
     }
 }
 
@@ -59,7 +59,8 @@ public sealed class GetSymbolPreviewHandler(
     IFileHelper fileHelper,
     IDocumentTextSource texts,
     IXmlDiagnosticsCollector diagnostics,
-    ILspConfigurationProvider config)
+    ILspConfigurationProvider config,
+    IEnumerable<IScriptLoaders> scriptLoaders)
     : IJsonRpcRequestHandler<GetSymbolPreviewParams, GetSymbolPreviewResult>
 {
     public Task<GetSymbolPreviewResult> Handle(GetSymbolPreviewParams request, CancellationToken cancellationToken)
@@ -67,7 +68,7 @@ public sealed class GetSymbolPreviewHandler(
         var current = index.Current;
         var catalog = SymbolCatalog.For(current, schema);
         var relations = new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),
-            EntryFiles.For(assets, fileHelper));
+            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)));
         return Task.FromResult(new SymbolPreviews(current, relations, texts, diagnostics, fileHelper.FileSystem,
                 ModelProxies.BonesFor(current, assets), schema, config.Current.Locale)
             .Preview(request.Page, request.Id));
@@ -130,7 +131,7 @@ internal static class ModelProxies
         try
         {
             var model = AloModelReader.Read(bytes);
-            return new ModelRead(model.Proxies.Select(p => p.Name).ToList(), model.Bones.Count);
+            return new ModelRead([.. model.Proxies.Select(p => p.Name)], model.Bones.Count);
         }
         catch
         {

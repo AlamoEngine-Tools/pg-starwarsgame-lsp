@@ -37,8 +37,6 @@ using PG.StarWarsGame.LSP.Lua.Analysis.Generated;
 using PG.StarWarsGame.LSP.Lua.Analysis.Instances;
 using PG.StarWarsGame.LSP.Lua.Analyzer;
 using PG.StarWarsGame.LSP.Lua.Diagnostics;
-using PG.StarWarsGame.LSP.Lua.Parsing;
-using PG.StarWarsGame.LSP.Lua.Schema;
 using PG.StarWarsGame.LSP.Schema;
 using PG.StarWarsGame.LSP.Schema.Cache;
 using PG.StarWarsGame.LSP.Schema.Providers;
@@ -303,7 +301,7 @@ public static class ServerConfigurator
                 // Story editor mutations reach the client via workspace/applyEdit (undo/redo and
                 // open-editor sync come free); the facade is resolved lazily per call.
                 services.AddSingleton<IWorkspaceEditApplier>(sp =>
-                    new FacadeWorkspaceEditApplier(() => sp.GetRequiredService<ILanguageServerFacade>()));
+                    new FacadeWorkspaceEditApplier(sp.GetRequiredService<ILanguageServerFacade>));
                 services.AddSingleton<IStoryLayoutStore, StoryLayoutStore>();
                 services
                     .AddSingleton<IGlobalSuppressionStore,
@@ -549,7 +547,7 @@ public static class ServerConfigurator
                         {
                             // A client that has gone away must not fail the watcher event.
                             sp.GetRequiredService<ILogger<PreviewAssetFingerprints>>().LogWarning(e,
-                                "Failed to send {Method} (non-fatal).",
+                                "Failed to send {Method} (non-fatal)",
                                 PreviewAssetFingerprints.ChangedNotification);
                         }
                     };
@@ -648,7 +646,18 @@ public static class ServerConfigurator
                 // sidebar lists them in: the index's four, then Localisation, then Story.
                 services.AddSingleton<ISymbolOutlineSource, IndexOutlineSource>();
                 services.AddSingleton<ISymbolOutlineSource, LocalisationOutlineSource>();
-                services.AddSingleton<ISymbolOutlineSource, StoryOutlineSource>();
+                // A campaign's map comes before its factions in the campaign's dossier, so its source
+                // is listed before the stories'.
+                services.AddSingleton<ISymbolOutlineSource, CampaignMapSource>();
+                // The stories are one object in two roles (#497): an outline source, and what tells
+                // the index's script entries which story or battle attaches them.
+                services.AddSingleton<StoryOutlineSource>();
+                services.AddSingleton<ISymbolOutlineSource>(sp => sp.GetRequiredService<StoryOutlineSource>());
+                services.AddSingleton<IScriptLoaders>(sp => sp.GetRequiredService<StoryOutlineSource>());
+                services.AddSingleton<IRowFacts>(sp => sp.GetRequiredService<StoryOutlineSource>());
+                // The pages dossiers leave out (#497): none. A dossier shows every page its path can
+                // answer; an exclusion goes here once one is decided.
+                services.AddSingleton(DossierFilter.None);
                 services.AddSingleton<ModBrowserOutlines>();
 
                 // GameHoverHandler hands a request to the first of these that handles the document.
@@ -670,18 +679,23 @@ public static class ServerConfigurator
                 // StartupGate buffers any client notifications that arrive in the meantime.
                 var logger = server.Services.GetRequiredService<ILogger<LspConfigurationProvider>>();
 
-                logger.LogInformation("[initialize] RootUri={RootUri} RootPath={RootPath}",
-                    request.RootUri, request.RootPath);
-                logger.LogInformation("[initialize] WorkspaceFolders={Folders}",
-                    request.WorkspaceFolders is null
-                        ? "<null>"
-                        : string.Join(", ", request.WorkspaceFolders.Select(f => f.Uri.ToString())));
-                logger.LogInformation("[initialize] InitializationOptions={Options}",
-                    JsonConvert.SerializeObject(request.InitializationOptions, Formatting.None));
+                // What the client sent is worked out for the log only, so only when it is written.
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("[initialize] RootUri={RootUri} RootPath={RootPath}",
+                        request.RootUri, request.RootPath);
+                    logger.LogInformation("[initialize] WorkspaceFolders={Folders}",
+                        request.WorkspaceFolders is null
+                            ? "<null>"
+                            : string.Join(", ", request.WorkspaceFolders.Select(f => f.Uri.ToString())));
+                    logger.LogInformation("[initialize] InitializationOptions={Options}",
+                        JsonConvert.SerializeObject(request.InitializationOptions, Formatting.None));
+                }
 
                 var configProvider = server.Services.GetRequiredService<ILspConfigurationProvider>();
                 configProvider.LoadFrom(request.InitializationOptions);
-                logger.LogInformation("Loaded configuration: {@Config}", configProvider.Current);
+                if (logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Loaded configuration: {@Config}", configProvider.Current);
 
                 // When formatting is registered is the client's choice. Registered here, a handler is
                 // in the initialize result - right for a client taking it statically, but one asking for dynamic
@@ -736,12 +750,13 @@ public static class ServerConfigurator
                 }
                 catch (Exception ex)
                 {
-                    initLogger.LogWarning(ex, "Could not determine .pgproj presence for the startup breadcrumb log.");
+                    initLogger.LogWarning(ex, "Could not determine .pgproj presence for the startup breadcrumb log");
                 }
 
-                initLogger.LogInformation(
-                    "[initialized] scanRoots={Roots} | .pgproj present={Found} path={Path}",
-                    string.Join(", ", scanRoots), hasPgproj, pgprojPath ?? "<none>");
+                if (initLogger.IsEnabled(LogLevel.Information))
+                    initLogger.LogInformation(
+                        "[initialized] scanRoots={Roots} | .pgproj present={Found} path={Path}",
+                        string.Join(", ", scanRoots), hasPgproj, pgprojPath ?? "<none>");
 
                 // Heavy startup runs on a background task while the StartupGate buffers any client
                 // notifications that arrive in the meantime. The gate is opened (draining the

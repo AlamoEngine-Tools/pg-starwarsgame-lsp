@@ -1,13 +1,44 @@
-// PRV-87: the Localisation and Story outlines (#384) - the view lists the outlines the server names, a
-// localisation file's list opens as the grid, and a campaign's list names its factions with their battles
-// beneath. Runs on the vanilla FoC workspace, which ships text files and one story campaign.
+// PRV-87: the Localisation and Story outlines (#384, #497) - a localisation file's list opens as the grid,
+// and the Story outline is the Campaign list by campaign set, in the shape the Campaign Editor view had: a set
+// says what it holds, a campaign under it is named by the faction it is played as and lists its stories in its
+// own place, each as its faction with who plays it, and a story lists its plot files, battles and script in its.
+// On top of that shape: a campaign's map with its planets, a plot file's events with what each waits for and
+// names, and the same story reached through its faction. Game Data lists none of a story's events.
+// Runs on the vanilla FoC workspace, which ships text files and one story campaign.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import { columns as gridColumns, footer as gridFooter } from "./locGrid.js";
-import { columns, openOutline, rail, railClick, railExpand, rows, selectRow, tableReady } from "./modBrowser.js";
+import { columns, openOutline, rail, railClick, railExpand, railMenuPick, rows, selectRow, tableReady } from "./modBrowser.js";
 
 const CAMPAIGN = "Full_Story_Campaign_Underworld";
+const SET = "Underworld_Story_Campaign";
+const FACTION = "Underworld";
+
+/**
+ * What the rail node of a name at a depth holds, by name, once it holds all of what is waited for. By
+ * depth too: the campaign, played as the Underworld, and that faction beneath it carry one name.
+ */
+async function holds(label: string, depth: number, ...awaited: string[]): Promise<string[]> {
+    let labels: string[] = [];
+    await browser.waitUntil(
+        async () => {
+            const nodes = await rail();
+            const at = nodes.findIndex((n) => n.label === label && n.depth === depth);
+            const end = nodes.findIndex((n, i) => i > at && n.depth <= depth);
+            labels =
+                at < 0
+                    ? []
+                    : nodes
+                          .slice(at + 1, end < 0 ? undefined : end)
+                          .filter((n) => n.depth === depth + 1)
+                          .map((n) => n.label);
+            return awaited.every((a) => labels.includes(a));
+        },
+        { timeout: 60_000, timeoutMsg: `'${label}' at ${depth} does not hold ${awaited.join(", ")}: ${labels.join(", ")}` },
+    );
+    return labels;
+}
 
 /** The rail's top-level list whose name matches, as the rail spells it. */
 async function topList(name: RegExp): Promise<string> {
@@ -47,22 +78,132 @@ describe("PRV-87", () => {
         });
     });
 
-    it("lists a campaign's factions, and a faction's battles beneath it", async () => {
+    it("lists a campaign's stories in its place, each as its faction, with the story's content in its", async () => {
         await openOutline("Story");
         await inNewestWebview(async () => {
             await tableReady();
-            await railClick(await topList(new RegExp(`^${CAMPAIGN}$`, "i")));
-            await tableReady();
+            // The Story outline is the Campaign list of Game Data, each campaign under its set.
+            expect((await rail()).filter((n) => n.depth === 0).map((n) => n.label)).toEqual(["Campaign"]);
+            expect(await columns()).toEqual(["Name", "Played as", "Set", "Origin"]);
+            expect((await rows()).find((r) => r.cells[0] === CAMPAIGN)?.cells.slice(1, 3)).toEqual([FACTION, SET]);
+            // A set says what it holds, as the campaign view did: one campaign with a side per faction.
+            expect((await rail()).find((n) => n.label === SET && n.depth === 1)?.count).toBe("1 faction");
 
-            expect(await columns()).toEqual(["Name", "Origin"]);
-            expect((await rows()).map((r) => r.cells[0])).toContain("Underworld");
+            await railExpand(SET, 1);
+            // Under its set the campaign is named by the faction it is played as.
+            await railExpand(FACTION, 2);
+            // Its stories are listed in its own place, first, each as its faction: no node between. Its plot
+            // manifest is no Lua script of its.
+            const held = await holds(FACTION, 2, FACTION, "Campaign Map");
+            expect(held.slice(0, 2)).toEqual([FACTION, "Campaign Map"]);
+            expect(held).not.toContain("Factions");
+            expect(held).not.toContain("Lua Script");
+            // The story says who plays its faction in this campaign, and hints at the manifest it is written in.
+            expect((await rail()).find((n) => n.label === FACTION && n.depth === 3)?.title).toMatch(
+                /^Underworld - Player, AI - ScriptableHuman\n.+\.xml$/i,
+            );
 
-            await selectRow("Underworld");
-            await railExpand("Underworld", 1);
-            await railClick("Battles", 2);
+            await railExpand(FACTION, 3);
+            // What the story holds is listed in its place too - its plot files, its battles, its script - and
+            // what its events name stays folded in lists.
+            const content = await holds(FACTION, 3, "Flags", "Notifications", "AI Triggers");
+            expect(content.slice(-3)).toEqual(["Flags", "Notifications", "AI Triggers"]);
+            expect(content.length).toBeGreaterThan(3);
+            expect(content[0]).toMatch(/\.xml$/i);
+            for (const gone of ["Story", "Plot Files", "Battles", "Lua Script"]) {
+                expect(content).not.toContain(gone);
+            }
+        });
+    });
+
+    it("holds a campaign's planets in its map, each with the campaign's routes and forces there", async () => {
+        await openOutline("Story");
+        await inNewestWebview(async () => {
             await tableReady();
-            expect(await columns()).toEqual(["Name", "Origin"]);
-            expect((await rows()).length).toBeGreaterThan(0);
+            await railExpand("Campaign Map", 3);
+            expect(await holds("Campaign Map", 3, "Planets", "Trade Routes")).toEqual(["Planets", "Trade Routes"]);
+            await railClick("Planets", 4);
+            await tableReady();
+            expect((await rows()).length).toBe(32);
+
+            await selectRow("Hoth");
+            expect(await holds("Hoth", 5, "Trade Routes", "Starting Forces")).toEqual(
+                expect.arrayContaining(["Trade Routes", "Starting Forces"]),
+            );
+            await railClick("Starting Forces", 6);
+            await tableReady();
+            expect(await columns()).toEqual(["Name", "Count", "Faction", "Behaves like", "Origin"]);
+            expect((await rows()).find((r) => r.cells[0] === "Rebel_Infantry_Squad")?.cells.slice(1, 3)).toEqual(["2", "Rebel"]);
+        });
+    });
+
+    it("holds a story's plot files, a plot file's events, and what an event waits for and names", async () => {
+        await openOutline("Story");
+        await inNewestWebview(async () => {
+            await tableReady();
+            // The story is still unfolded beneath its campaign, as the walk above left it: its first row is
+            // its first plot file.
+            const plot = (await holds(FACTION, 3, "Flags"))[0];
+            expect(plot).toMatch(/\.xml$/i);
+
+            await railExpand(plot, 4);
+            expect(await holds(plot, 4, "Events")).toEqual(["Events"]);
+            await railClick("Events", 5);
+            await tableReady();
+            // An event by what it listens for and what it does.
+            expect(await columns()).toEqual(["Name", "Type", "Reward", "Origin"]);
+            const first = (await rows())[0].cells;
+            expect(first[1]).toMatch(/^STORY_/);
+
+            await selectRow(first[0]);
+            // Every one a reference: each row starts a dossier of its own.
+            expect(await holds(first[0], 6, "Waits for", "Waited for by", "Referenced objects")).toEqual([
+                "Waits for",
+                "Waited for by",
+                "Flags",
+                "Notifications",
+                "AI Triggers",
+                "Referenced objects",
+            ]);
+
+            // Going to a file from the tree: the editor opens it over the browser.
+            await railMenuPick(plot, "Go to definition", 4);
+        });
+
+        // Back in the browser the tree is as it was drilled down. Opening a file changes the index, and what
+        // the rail shows is asked for again in its place - it used to be dropped, which folded the tree.
+        await openOutline("Story");
+        await inNewestWebview(async () => {
+            await browser.pause(3_000);
+            const content = await holds(FACTION, 3, "Flags");
+            expect(content[0]).toMatch(/\.xml$/i);
+            expect(await holds(content[0], 4, "Events")).toEqual(["Events"]);
+        });
+    });
+
+    it("leads from a faction through its campaign to the same story, directly beneath the campaign", async () => {
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            // A story's events, flags and the rest are entries of their story: no list here holds them.
+            expect((await rail()).filter((n) => n.depth === 0 && /^Story/i.test(n.label))).toEqual([]);
+            await railClick(await topList(/^Faction$/));
+            await tableReady();
+            await selectRow(FACTION);
+            await railExpand(FACTION, 1);
+            // At the root of its dossier a faction lists its campaigns; no campaign is picked yet, so no story.
+            expect(await holds(FACTION, 1, "Campaigns")).not.toContain("Story");
+
+            await railExpand("Campaigns", 2);
+            await railExpand(SET, 3);
+            await railExpand(FACTION, 4);
+            // The faction is on the path: the campaign has the story itself, and no way back to its factions.
+            expect(await holds(FACTION, 4, "Story")).not.toContain("Factions");
+            // And the story lists what it holds in its place here as well.
+            await railExpand("Story", 5);
+            const content = await holds("Story", 5, "Flags");
+            expect(content[0]).toMatch(/\.xml$/i);
+            expect(content).not.toContain("Plot Files");
         });
     });
 });

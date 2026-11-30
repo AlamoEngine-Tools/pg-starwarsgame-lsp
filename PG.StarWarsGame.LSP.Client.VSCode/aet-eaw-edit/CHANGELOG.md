@@ -152,10 +152,21 @@
   has a list for each localisation file, and the language files of one set are one list. Its page is the
   translation grid or the credits editor, in the browser's own tab: edits are staged and saved there, and
   leaving the page with staged changes offers to save them. While the page is a credits file's, the editor
-  title bar carries the credits preview and the full-screen crawl. Story has a list for each campaign with a
-  faction story, naming its factions, and a faction lists its battles in play order
+  title bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
   ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),
   [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+- **A campaign's story, map and events in the Mod Browser** - the Campaign list of Game Data is grouped by
+  campaign set, in the shape of the Campaign Editor view: a set says how many factions or campaigns it holds,
+  and a campaign under it is named by the faction it is played as. A campaign lists its stories directly
+  beneath it, each as its faction with who plays it; a story lists its plot files, a suspended one marked,
+  its battles in play order, each numbered, and its Lua scripts. A campaign also has its map, with its
+  planets and trade routes; a planet reached that way lists the campaign's trade routes that end on it and
+  its starting forces there. A plot file lists its events, and an event what it waits for, what waits for it
+  and the flags, notifications, AI triggers and objects it names. A story lists its flags, notifications and
+  AI triggers, each with the events that set it, read it or listen for it. A faction lists its campaigns,
+  and a campaign reached that way has that faction's story. Story events, flags, notifications and AI
+  triggers are no lists of Game Data any more: a name means one thing per story
+  ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
   Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
   stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock
@@ -165,6 +176,13 @@
 
 ### Fixes
 
+- **The Mod Browser keeps its place when the index changes** - any change of the index, opening a file from
+  the browser among them, folded the tree back and left an open preview on `Loading...`. The rows the tree
+  shows and the previews that are open are asked for again in place
+- **A campaign's plot manifests are no Lua scripts in the Mod Browser** - a campaign listed the files of its
+  `*_Story_Name` tags under Lua Script, as scripts nothing defines, and its `Campaign_Set` among its
+  referenced objects, as a campaign nothing defines. A plot manifest is the story of its faction and is
+  listed as that; a campaign set is no object
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
   switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
   stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip

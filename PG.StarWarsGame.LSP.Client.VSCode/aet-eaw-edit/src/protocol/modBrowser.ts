@@ -48,9 +48,23 @@ export interface SymbolParent {
     relation: string;
 }
 
+/**
+ * One entry of a path (#497): an entry picked on the way from a dossier's root down to another. A
+ * row of an outline's list, or of a reference, is a root, and its path starts there.
+ */
+export interface SymbolStep {
+    page: string;
+    id: string;
+}
+
 export interface GetSymbolNodeParams {
     page: string;
     id: string;
+    /**
+     * The entries above this one in its dossier, root first; none when it is the root. Which pages
+     * the entry has depends on them.
+     */
+    path?: SymbolStep[];
 }
 
 /** One relation of an opened entry; a reason says why it lists none. */
@@ -60,6 +74,23 @@ export interface SymbolRelation {
     count?: number | null;
     /** `none`, or `notInModFiles` when the entry's tags are not known. */
     reason?: string | null;
+    /**
+     * How the relation belongs to its entry (#497): a `page` of the entry's dossier, which depends
+     * on the path the entry was reached on, or a `reference`, which never does and whose rows are
+     * each the root of a dossier of their own.
+     */
+    role?: string | null;
+    /**
+     * Whether the relation is a part of its entry: it lists one entry, shown in the relation's
+     * place rather than as a list of one - a campaign's story for a faction.
+     */
+    part?: boolean;
+    /**
+     * Whether the relation's rows are listed in its place (#497): directly beneath its entry, with
+     * no node of the relation between - a campaign's stories, a story's plot files. One that lists
+     * nothing keeps its node, which says why.
+     */
+    inline?: boolean;
 }
 
 /** Where a definition starts. */
@@ -82,6 +113,18 @@ export interface GetSymbolNodeResult {
     open?: SymbolAction | null;
     /** The entry's file on disk, for an asset or a script that has one. */
     file?: string | null;
+    /** The story the entry opens as its page (#385): a campaign faction's, or one battle of it. */
+    story?: SymbolStoryTarget | null;
+}
+
+/** A story, as `aet/getStoryGraph` is asked for it. */
+export interface SymbolStoryTarget {
+    campaign: string;
+    faction: string;
+    /** The battle the story is cut down to, by its scope key; absent for the whole story. */
+    scope?: string | null;
+    /** What that battle is listed as. */
+    scopeLabel?: string | null;
 }
 
 /** One thing that can be done with an entry. */
@@ -186,7 +229,8 @@ export interface GetSymbolOutlineParams {
 
 /**
  * One page of an outline: `xml:<type>`, `models`, `enums` and the rest; `loc:<file path>` for a
- * localisation file and `story:<campaign>` for a campaign.
+ * localisation file. A story and its battles are entries of `story:<campaign>`, which no outline
+ * lists: they are reached through their campaign and their faction (#497).
  */
 export interface SymbolPageSummary {
     page: string;
@@ -230,6 +274,11 @@ export interface GetSymbolPageParams {
     limit?: number;
     /** When set, the page lists this entry's relation. */
     parent?: SymbolParent;
+    /**
+     * The entries above `parent` in its dossier, root first; none when it is the root. What a page
+     * of the dossier lists depends on them.
+     */
+    path?: SymbolStep[];
 }
 
 /** One entry, as the definition the game uses. */
@@ -249,6 +298,21 @@ export interface SymbolRow {
     location?: SymbolLocation | null;
     /** A definition inside packed data - the game's own or a MEG's - with no file to open. */
     packed?: boolean;
+    /**
+     * What the row is listed under, in a list whose rows come in groups (#497): a campaign's
+     * `Campaign_Set`. Absent for a row listed outside every group.
+     */
+    group?: string | null;
+    /**
+     * What a list names the row by, where that is not the entry's own name (#497): a campaign's
+     * story by the faction it is the story of.
+     */
+    listedAs?: string | null;
+    /**
+     * What the row says besides its name and its columns, for a hint on it (#497): a story's plot
+     * manifest, as its campaign writes it.
+     */
+    detail?: string | null;
 }
 
 /** A kind with how many entries of the list are of it. */

@@ -34,6 +34,7 @@ import {
     IconAsterisk,
     IconAtom,
     IconAxisX,
+    IconBell,
     IconBolt,
     IconBone,
     IconBook,
@@ -66,7 +67,9 @@ import {
     IconEyeDotted,
     IconFileCode,
     IconFilter,
+    IconFolder,
     IconFolderOpen,
+    IconFolders,
     IconFilterOff,
     IconFlag,
     IconFlame,
@@ -189,6 +192,10 @@ import {
     IconTrophy,
     IconUserPlus,
     IconUserX,
+    IconRobot,
+    IconRoute2,
+    IconUser,
+    IconUserCircle,
     IconZoomIn,
     IconZoomOut,
 } from "@tabler/icons-react";
@@ -419,6 +426,21 @@ const ICONS = {
     mediaCompletes: IconMessageCheck,
     // The tint that shows which edges the story has run along.
     flow: IconRoute,
+    map: IconMap,
+    tradeRoute: IconRoute2,
+    rolePlayer: IconUser,
+    roleHuman: IconUserCircle,
+    roleAi: IconRobot,
+    // What a story holds besides its battles (#497). A plot file is a file, drawn as one; a
+    // notification is what a script raises for an event to hear; an AI trigger is what an event
+    // sets for the AI to read, so it is the AI's glyph.
+    plotFile: IconFileCode,
+    notification: IconBell,
+    aiTrigger: IconRobot,
+    // A campaign set, as the campaign view drew it: a folder of the campaigns that share it. The
+    // plain folder holds the campaigns of no set.
+    campaignSet: IconFolders,
+    folder: IconFolder,
     // Stepping INTO a battle's own graph from its node, and back OUT to the campaign event that
     // opens it. A pair of plain arrows: the two are a direction of travel between graphs.
     openSubgraph: IconArrowRight,

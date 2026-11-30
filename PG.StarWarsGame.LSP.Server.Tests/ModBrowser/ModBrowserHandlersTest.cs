@@ -56,12 +56,13 @@ public sealed class ModBrowserHandlersTest
     {
         var index = new FakeGameIndexService(s_index);
         var files = new FileHelper(new MockFileSystem());
+        var schema = new SchemaProviderBuilder().Build();
         return new ModBrowserOutlines([
-            new IndexOutlineSource(index, new SchemaProviderBuilder().Build(), new NoTags(), new FakeAssets(), files),
+            new IndexOutlineSource(index, schema, new NoTags(), new FakeAssets(), files, [], []),
             new LocalisationOutlineSource(new LocalisationProjectRegistry(), new NoRows(), files,
                 NullLogger<LocalisationOutlineSource>.Instance),
-            new StoryOutlineSource(new StoryBattleFixture.ModelService(), index)
-        ]);
+            new StoryOutlineSource(new StoryBattleFixture.ModelService(), index, schema)
+        ], DossierFilter.None);
     }
 
     [Fact]

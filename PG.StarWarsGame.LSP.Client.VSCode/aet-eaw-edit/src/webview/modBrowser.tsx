@@ -39,6 +39,7 @@ import {
     SymbolParent,
     SymbolRelation,
     SymbolRow,
+    SymbolStep,
 } from "../protocol/modBrowser";
 import { pickShipName } from "../shipNamePick";
 import { EncyclopediaCard } from "./encyclopediaCard";
@@ -54,11 +55,19 @@ import { TabStrip } from "./shared/TabStrip";
 import {
     ActionChoice,
     actionChoices,
+    arrangeGroups,
     filterActive,
+    groupColumnLabel,
+    groupIcon,
+    groupSummary,
+    inPlaceFirst,
     isLocalisationList,
+    isReference,
+    keptOnRefresh,
     KindChoice,
     kindChoices,
     listColumns,
+    listedInPlace,
     menuChoices,
     NO_FILTER,
     opensOutline,
@@ -66,12 +75,19 @@ import {
     originLabel,
     pageIcon,
     pageLabel,
+    pathAbove,
+    railEntryName,
+    railEntryTitle,
     reasonLabel,
     relationIcon,
     relationLabel,
+    roleIcon,
     rowInertReason,
     rowTypeLabel,
+    rowValueLabel,
     SearchFilter,
+    storyEntryIcon,
+    ungroupedLabel,
     valueColumnLabel,
 } from "./modBrowserModel";
 import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
@@ -152,6 +168,13 @@ interface ListNode {
     label: string;
     count?: number | null;
     reason?: string | null;
+    /**
+     * A relation's role (#497): a page of its entry's dossier, or a reference, whose rows are each
+     * the root of a dossier of their own. None for a list of an outline.
+     */
+    role?: string | null;
+    /** A relation that is a part of its entry: its one row stands in its place in the rail. */
+    part?: boolean;
     trail: RailNode[];
 }
 
@@ -161,10 +184,38 @@ interface EntryNode {
     key: string;
     page: string;
     row: SymbolRow;
+    /** What the rail names a part of an entry by: what it is to that entry - its story - not its own name. */
+    as?: string;
     trail: RailNode[];
 }
 
 type RailNode = ListNode | EntryNode;
+
+/**
+ * A group of a list's rows (#497): a campaign set. It folds and nothing else - it has no page of
+ * its own, and is no step of a path or of the breadcrumb.
+ */
+interface GroupNode {
+    kind: "group";
+    key: string;
+    label: string;
+    count: number;
+    /** What the group says in place of its count: a campaign set by what it holds. */
+    summary?: string;
+    /** What the group hints at: why the campaigns of no set are listed together. */
+    title?: string;
+    /** The group's picture: a campaign set is a folder, any other a grouping of rows. */
+    icon: IconName;
+    list: ListNode;
+    rows: SymbolRow[];
+}
+
+/** Anything the rail draws a row for. */
+type RailItem = RailNode | GroupNode;
+
+function groupKey(list: ListNode, group: string): string {
+    return `${list.key}\ngroup:${group}`;
+}
 
 /** One list's loaded rows, as the rail shows them. */
 interface Loaded {
@@ -195,12 +246,56 @@ function relationOf(entry: EntryNode, relation: SymbolRelation): ListNode {
         label: relationLabel(relation.relation),
         count: relation.count,
         reason: relation.reason,
+        role: relation.role,
+        part: relation.part ?? false,
         trail: [...entry.trail, entry],
     };
 }
 
 function nodeName(node: RailNode): string {
     return node.kind === "entry" ? node.row.name : node.label;
+}
+
+/**
+ * A row's name in the rail, and what stands beside it: a part by what it is to its entry, a
+ * campaign under its set by the faction it is played as, anything else by its own name.
+ */
+function railName(node: RailItem): { label: string; aside?: string } {
+    if (node.kind !== "entry") {
+        return { label: node.label };
+    }
+    return node.as
+        ? { label: node.as }
+        : railEntryName(node.row, relationOfEntry(node));
+}
+
+/** The relation an entry is a row of; none for a row of an outline's list. */
+function relationOfEntry(node: EntryNode): string | undefined {
+    const home = node.trail[node.trail.length - 1];
+    return home?.kind === "list" ? home.parent?.relation : undefined;
+}
+
+/** What a rail row hints at beyond what it shows: who plays a story's faction, and its manifest. */
+function railTitle(node: RailItem): string | undefined {
+    if (node.kind === "group") {
+        return node.title;
+    }
+    if (node.kind !== "entry") {
+        return undefined;
+    }
+    return railEntryTitle(node.row, relationOfEntry(node));
+}
+
+/** The entries above an entry in its dossier, as it is asked for with; none for a root. */
+function pathOf(node: EntryNode): SymbolStep[] | undefined {
+    const path = pathAbove(node.trail);
+    return path.length > 0 ? path : undefined;
+}
+
+/** The entries above the entry a relation is of; none for a list of an outline or a root's relation. */
+function pathOfList(node: ListNode): SymbolStep[] | undefined {
+    const path = node.parent ? pathAbove(node.trail.slice(0, -1)) : [];
+    return path.length > 0 ? path : undefined;
 }
 
 /**
@@ -255,7 +350,26 @@ function NameFilter({
 }
 
 /** A node's picture: an entry and an outline list by their type, a relation by what it holds. */
-function nodeIcon(node: RailNode): IconName {
+function nodeIcon(node: RailItem): IconName {
+    if (node.kind === "group") {
+        return node.icon;
+    }
+    // A faction beneath a campaign is pictured by who plays it there.
+    const role =
+        node.kind === "entry" && relationOfEntry(node) === "factions"
+            ? roleIcon(node.row.value)
+            : undefined;
+    if (role) {
+        return role;
+    }
+    // An entry of a story is pictured by what it is, which the list it is a row of says.
+    const held =
+        node.kind === "entry" && node.page.startsWith("story:")
+            ? storyEntryIcon(relationOfEntry(node), node.row.value)
+            : undefined;
+    if (held) {
+        return held;
+    }
     return node.kind === "list" && node.parent
         ? relationIcon(node.parent.relation)
         : pageIcon(node.page);
@@ -267,7 +381,7 @@ function nodeIcon(node: RailNode): IconName {
  */
 interface RailRow {
     key: string;
-    node: RailNode;
+    node: RailItem;
     depth: number;
     open: boolean;
     /** It has nothing to open: a list of none, or an entry the index cannot open. */
@@ -381,9 +495,6 @@ function App(): React.JSX.Element {
             }
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
-                setLoaded({});
-                setNodes({});
-                setPreviews({});
                 setRefreshed((n) => n + 1);
             }
         });
@@ -451,6 +562,7 @@ function App(): React.JSX.Element {
             const params: GetSymbolPageParams = {
                 page: node.page,
                 parent: node.parent,
+                path: pathOfList(node),
                 query: applied.query || undefined,
                 kinds: applied.kinds.length ? applied.kinds : undefined,
                 origins: applied.origins.length ? applied.origins : undefined,
@@ -490,10 +602,85 @@ function App(): React.JSX.Element {
         loaded[node.key] ?? { rows: [], total: 0 };
     const { rows, total } = list ? shownOf(list) : { rows: [], total: 0 };
 
-    const childrenOf = (node: RailNode): RailNode[] =>
-        node.kind === "entry"
-            ? (nodes[node.key]?.relations ?? []).map((r) => relationOf(node, r))
-            : shownOf(node).rows.map((row) => entryOf(node, row));
+    /**
+     * A part of an entry in its relation's place: its one entry, named for what it is to its owner,
+     * once it is loaded. Until then, and for a part with nothing in it, the relation itself.
+     */
+    const partOr = (relation: ListNode): RailNode => {
+        const row = relation.part ? shownOf(relation).rows[0] : undefined;
+        return row
+            ? { ...entryOf(relation, row), as: relation.label }
+            : relation;
+    };
+
+    const childrenOf = (node: RailItem): RailItem[] => {
+        if (node.kind === "group") {
+            return node.rows.map((row) => entryOf(node.list, row));
+        }
+        if (node.kind === "entry") {
+            // What a relation listed in place holds is the entry's own: its rows come first, with
+            // no node of the relation between. Until they are loaded, and for what is left once
+            // more rows exist than the rail holds, the relation's own node stands.
+            return inPlaceFirst(nodes[node.key]?.relations ?? []).flatMap(
+                (r): RailItem[] => {
+                    const relation = relationOf(node, r);
+                    if (!listedInPlace(r) || !loaded[relation.key]) {
+                        return [partOr(relation)];
+                    }
+                    const rows = shownOf(relation).rows.map((row) =>
+                        entryOf(relation, row),
+                    );
+                    return moreOf(relation) > 0 ? [...rows, relation] : rows;
+                },
+            );
+        }
+        // A list whose rows come in groups lists the groups, each with its rows beneath it. The
+        // rows of no group stay at the list's own level, unless the list gives them a node of
+        // their own - the campaigns of no campaign set.
+        const shown = shownOf(node).rows;
+        const groups = arrangeGroups(node.page, node.parent?.relation, shown);
+        const ungrouped = ungroupedLabel(node.page, node.parent?.relation);
+        const groupOf = (
+            key: string,
+            label: string,
+            members: SymbolRow[],
+            /** Whether the group is a named one; false for the rows of no group. */
+            named: boolean,
+        ): GroupNode => ({
+            kind: "group",
+            key,
+            label,
+            count: members.length,
+            summary: groupSummary(node.page, node.parent?.relation, members),
+            title: named ? undefined : l10n.t("No Campaign_Set"),
+            icon: groupIcon(node.page, node.parent?.relation, named),
+            list: node,
+            rows: members,
+        });
+        return groups.length === 0
+            ? shown.map((row) => entryOf(node, row))
+            : groups.flatMap((group): RailItem[] =>
+                  group.name !== null
+                      ? [
+                            groupOf(
+                                groupKey(node, group.name),
+                                group.name,
+                                group.rows,
+                                true,
+                            ),
+                        ]
+                      : ungrouped === undefined
+                        ? group.rows.map((row) => entryOf(node, row))
+                        : [
+                              groupOf(
+                                  `${node.key}\nungrouped`,
+                                  ungrouped,
+                                  group.rows,
+                                  false,
+                              ),
+                          ],
+              );
+    };
 
     const moreOf = (node: ListNode): number => {
         const shown = shownOf(node);
@@ -503,31 +690,44 @@ function App(): React.JSX.Element {
     /** The entry opened on the server - its relations and actions - asked for once per path. */
     const fetchNode = async (
         node: EntryNode,
+        again = false,
     ): Promise<GetSymbolNodeResult | null> => {
         if (!node.row.page) {
             return null;
         }
         const known = nodes[node.key];
-        if (known) {
+        if (known && !again) {
             return known;
         }
         const result = await request(GET_SYMBOL_NODE, {
             page: node.page,
             id: node.row.id,
+            path: pathOf(node),
         });
         if (result) {
             setNodes((known) => ({ ...known, [node.key]: result }));
+            // A part stands in its relation's place, and so do the rows of a relation listed in
+            // place: both are asked for with their owner.
+            for (const relation of result.relations) {
+                if (
+                    (relation.part && relation.count) ||
+                    listedInPlace(relation)
+                ) {
+                    void fetchList(relationOf(node, relation), again);
+                }
+            }
         }
         return result;
     };
 
-    const fetchList = async (node: ListNode): Promise<void> => {
-        if (loaded[node.key]) {
+    const fetchList = async (node: ListNode, again = false): Promise<void> => {
+        if (loaded[node.key] && !again) {
             return;
         }
         const result = await request(GET_SYMBOL_PAGE, {
             page: node.page,
             parent: node.parent,
+            path: pathOfList(node),
             sort: sorts[node.key]?.column,
             descending: sorts[node.key]?.direction === "desc" || undefined,
             limit: PAGE_SIZE,
@@ -541,7 +741,7 @@ function App(): React.JSX.Element {
         }));
     };
 
-    const expand = (node: RailNode, open: boolean) =>
+    const expand = (node: { key: string }, open: boolean) =>
         setExpanded((keys) => {
             const next = new Set(keys);
             if (open) {
@@ -552,10 +752,10 @@ function App(): React.JSX.Element {
             return next;
         });
 
-    const toggle = (node: RailNode) => {
+    const toggle = (node: RailItem) => {
         const open = !expanded.has(node.key);
         expand(node, open);
-        if (open) {
+        if (open && node.kind !== "group") {
             void (node.kind === "entry" ? fetchNode(node) : fetchList(node));
         }
     };
@@ -579,6 +779,10 @@ function App(): React.JSX.Element {
             const home = node.trail[node.trail.length - 1];
             if (home?.kind === "list") {
                 showList(home);
+                // A row of a group is under its group in the rail, which opens to show it.
+                if (node.row.group) {
+                    expand({ key: groupKey(home, node.row.group) }, true);
+                }
             }
             void fetchNode(node);
         }
@@ -615,10 +819,13 @@ function App(): React.JSX.Element {
         void fetchPreview(node);
     };
 
-    /** The entry's preview, asked for once per entry and index. */
-    const fetchPreview = async (node: EntryNode): Promise<void> => {
+    /** The entry's preview, asked for once per entry, and again when the index has changed (`again`). */
+    const fetchPreview = async (
+        node: EntryNode,
+        again = false,
+    ): Promise<void> => {
         const key = tabKey(node);
-        if (previews[key]) {
+        if (previews[key] && !again) {
             return;
         }
         const result = await request(GET_SYMBOL_PREVIEW, {
@@ -790,6 +997,54 @@ function App(): React.JSX.Element {
         }
     };
 
+    // The index changed: what the rail shows is asked for again in its place, so the tree keeps
+    // the state it was drilled down to - it used to be dropped and never asked for again, which
+    // folded the tree whenever a file was opened from it. What is folded away is let go.
+    const shownRows = useRef<RailRow[]>([]);
+    useEffect(() => {
+        if (refreshed === 0) {
+            return;
+        }
+        const open = shownRows.current.filter(
+            (row) =>
+                row.open && row.more === undefined && row.node.kind !== "group",
+        );
+        const shown = open.flatMap((row) =>
+            row.node.kind === "entry"
+                ? [
+                      row.node.key,
+                      // What stands in a relation's place is loaded under the relation's own key.
+                      ...(nodes[row.node.key]?.relations ?? []).map(
+                          (r) => relationOf(row.node as EntryNode, r).key,
+                      ),
+                  ]
+                : [row.node.key],
+        );
+        if (tableList) {
+            shown.push(tableList.key);
+        }
+        // An entry open in a tab keeps what it shows, and is asked for again in its place: its
+        // preview used to be dropped here and never asked for again, which left the tab on
+        // "Loading..." after any change of the index - opening a file is one.
+        const opened = tabs.previews.map((tab) => tab.item);
+        shown.push(...opened.map((entry) => entry.key));
+        setLoaded((known) => keptOnRefresh(known, shown));
+        setNodes((known) => keptOnRefresh(known, shown));
+        setPreviews((known) => keptOnRefresh(known, opened.map(tabKey)));
+        for (const { node } of open) {
+            if (node.kind === "entry") {
+                void fetchNode(node, true);
+            } else if (node.kind === "list") {
+                void fetchList(node, true);
+            }
+        }
+        for (const entry of opened) {
+            void fetchNode(entry, true);
+            void fetchPreview(entry, true);
+        }
+        // Only a change of the index asks again: the rows are read as they are at that moment.
+    }, [refreshed]);
+
     if (outline === null || summary === null || list === null) {
         return (
             <Shell>
@@ -807,12 +1062,13 @@ function App(): React.JSX.Element {
     // The rail, as VS Code's tree: its visible rows in order, one of them focused, keys moving the
     // focus and the selection with it.
     const railRows: RailRow[] = [];
-    const walk = (node: RailNode, depth: number): void => {
+    const walk = (node: RailItem, depth: number): void => {
         const open = expanded.has(node.key);
+        // A group is never without rows: it is there because rows are listed under it.
         const inert =
             node.kind === "entry"
                 ? rowInertReason(node.row) !== undefined
-                : node.count === 0;
+                : node.kind === "list" && node.count === 0;
         railRows.push({ key: node.key, node, depth, open, inert });
         if (!open || inert) {
             return;
@@ -831,6 +1087,7 @@ function App(): React.JSX.Element {
         }
     };
     tops.forEach((top) => walk(top, 0));
+    shownRows.current = railRows;
     const expandable = (row: RailRow): boolean =>
         row.more === undefined && !row.inert;
     const focused =
@@ -841,7 +1098,10 @@ function App(): React.JSX.Element {
     /** A row chosen: a list shows in the table - the more row its own list - and an entry is selected. */
     const chooseRow = (row: RailRow): void => {
         setFocusKey(row.key);
-        if (!row.inert) {
+        if (row.node.kind === "group") {
+            // A group has no page to show: choosing it folds or unfolds it.
+            toggle(row.node);
+        } else if (!row.inert) {
             select(row.node);
         }
     };
@@ -852,7 +1112,7 @@ function App(): React.JSX.Element {
      */
     const focusRow = (row: RailRow): void => {
         setFocusKey(row.key);
-        if (row.inert || row.more !== undefined) {
+        if (row.inert || row.more !== undefined || row.node.kind === "group") {
             return;
         }
         if (row.node.kind === "list") {
@@ -915,7 +1175,15 @@ function App(): React.JSX.Element {
     const renderRow = (row: RailRow, index: number): React.JSX.Element => {
         const { node } = row;
         const canOpen = expandable(row);
-        const selected = row.more === undefined && current?.key === node.key;
+        const named = railName(node);
+        const selected =
+            row.more === undefined &&
+            node.kind !== "group" &&
+            current?.key === node.key;
+        const reference =
+            node.kind === "list" &&
+            node.parent !== undefined &&
+            isReference(node.role);
         return (
             <div
                 key={row.key}
@@ -925,7 +1193,8 @@ function App(): React.JSX.Element {
                     "node" +
                     (selected ? " selected" : "") +
                     (row.more !== undefined ? " more" : "") +
-                    (row.inert ? " inert" : "")
+                    (row.inert ? " inert" : "") +
+                    (node.kind === "group" ? " group" : "")
                 }
                 style={{ "--depth": row.depth } as React.CSSProperties}
                 tabIndex={row === focused ? 0 : -1}
@@ -933,7 +1202,11 @@ function App(): React.JSX.Element {
                 aria-expanded={canOpen ? row.open : undefined}
                 aria-selected={selected}
                 aria-disabled={row.inert || undefined}
-                title={row.inert ? inertReason(node) : undefined}
+                title={
+                    row.inert && node.kind !== "group"
+                        ? inertReason(node)
+                        : railTitle(node)
+                }
                 onFocus={() => setFocusKey(row.key)}
                 onClick={() => chooseRow(row)}
                 onDoubleClick={() =>
@@ -986,14 +1259,31 @@ function App(): React.JSX.Element {
                 ) : (
                     <span />
                 )}
-                <span className="label">
-                    {row.more !== undefined
-                        ? l10n.t("{0} more", row.more.toLocaleString())
-                        : nodeName(node)}
-                </span>
-                {node.kind === "list" && row.more === undefined ? (
+                {row.more !== undefined ? (
+                    <span className="label">
+                        {l10n.t("{0} more", row.more.toLocaleString())}
+                    </span>
+                ) : named.aside ? (
+                    <span className="named">
+                        <span className="label">{named.label}</span>
+                        <span className="aside">{named.aside}</span>
+                    </span>
+                ) : (
+                    <span className="label">{named.label}</span>
+                )}
+                {node.kind !== "entry" && row.more === undefined ? (
                     <span className="count">
-                        {node.count?.toLocaleString() ?? ""}
+                        {reference && (
+                            <span
+                                className="reference-mark"
+                                title={l10n.t("Reference")}
+                            >
+                                <Icon name="references" size={12} />
+                            </span>
+                        )}
+                        {(node.kind === "group" ? node.summary : undefined) ??
+                            node.count?.toLocaleString() ??
+                            ""}
                     </span>
                 ) : (
                     <span />
@@ -1005,7 +1295,10 @@ function App(): React.JSX.Element {
     const activeTab =
         tabs.previews.find((t) => t.key === tabs.active)?.item ?? null;
     const shown: RailNode = activeTab ?? list;
-    const crumbs = [...shown.trail, shown];
+    // A part's relation is the entry that stands in its place: it is no step of its own.
+    const crumbs = [...shown.trail, shown].filter(
+        (node) => !(node.kind === "list" && node.part),
+    );
     // A localisation file's own list is shown as the grid (#384): the table of its keys is the
     // grid's, with their texts.
     const localisation =
@@ -1151,11 +1444,23 @@ function App(): React.JSX.Element {
                         columnKeys={listColumns(
                             list.page,
                             list.parent?.relation,
+                            list.role,
                         )}
-                        valueLabel={valueColumnLabel(list.page)}
+                        valueLabel={valueColumnLabel(
+                            list.page,
+                            list.parent?.relation,
+                        )}
+                        groupLabel={groupColumnLabel(list.parent?.relation)}
+                        valueOf={(row) =>
+                            rowValueLabel(list.parent?.relation, row)
+                        }
                         layout={readColumnLayout(
                             columnsOf(list),
-                            listColumns(list.page, list.parent?.relation),
+                            listColumns(
+                                list.page,
+                                list.parent?.relation,
+                                list.role,
+                            ),
                         )}
                         onResize={(widths) => {
                             for (const [key, width] of Object.entries(widths)) {
@@ -1173,6 +1478,7 @@ function App(): React.JSX.Element {
                                         listColumns(
                                             list.page,
                                             list.parent?.relation,
+                                            list.role,
                                         ),
                                     ).order,
                                     from,
@@ -1331,6 +1637,8 @@ function ListPage({
     onClearFilters,
     columnKeys,
     valueLabel,
+    groupLabel,
+    valueOf,
 }: {
     label: string;
     rows: SymbolRow[];
@@ -1361,6 +1669,10 @@ function ListPage({
     columnKeys: string[];
     /** What the value column is called: a key's coverage, or an enum value's value. */
     valueLabel: string;
+    /** What the rows are grouped by, as the column that names it is headed: a set, a faction. */
+    groupLabel: string;
+    /** A row's value as the column shows it: a role in words, anything else as it is. */
+    valueOf: (row: SymbolRow) => string;
 }): React.JSX.Element {
     const hover = useRef<number | undefined>(undefined);
     const rest = (row: SymbolRow) => {
@@ -1387,9 +1699,16 @@ function ListPage({
                         share: 3,
                     },
                     {
+                        key: "group",
+                        label: groupLabel,
+                        cell: (r) => r.group ?? "",
+                        dim: true,
+                        share: 2,
+                    },
+                    {
                         key: "value",
                         label: valueLabel,
-                        cell: (r) => r.value ?? "",
+                        cell: (r) => valueOf(r),
                         share: 2,
                     },
                     {
@@ -1916,6 +2235,38 @@ const Shell = styled.div`
     }
     .node.more {
         color: var(--colour-link);
+    }
+    /* A group of a list's rows: a campaign set. It reads as a heading of what is under it. */
+    .node.group .label {
+        font-weight: 600;
+    }
+    /* A name with what stands beside it: a campaign as it is played, then its own name. */
+    .node .named {
+        display: flex;
+        gap: var(--space-8);
+        min-width: 0;
+        overflow: hidden;
+    }
+    .node .named .label {
+        flex: 0 1 auto;
+    }
+    .node .aside {
+        flex: 1 1 0;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--colour-faint);
+    }
+    .node.selected .aside {
+        color: inherit;
+    }
+    /* A reference is marked beside its count: its rows are each an entry of their own. */
+    .node .reference-mark {
+        display: inline-flex;
+        vertical-align: middle;
+        margin-right: var(--space-4);
+        color: var(--colour-faint);
     }
     /* One line per level, through the middle of that level's chevron. */
     .node .guide {

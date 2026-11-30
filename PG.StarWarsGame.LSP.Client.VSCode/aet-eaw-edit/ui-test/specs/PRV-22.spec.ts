@@ -1,9 +1,10 @@
 // PRV-22: a click selects, a double click or Enter opens into the preview tab, pinning keeps it, F12 goes to
-// the definition. The rail's full keyboard walk stays a hand check; its Up and Down are checked here.
+// the definition - and back in the browser the previews that were open are still drawn. The rail's full
+// keyboard walk stays a hand check; its Up and Down are checked here.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { openOutline, openRow, rail, railClick, rows, search, selectRow, tableReady, tabs } from "./modBrowser.js";
+import { openOutline, openRow, panels, rail, railClick, rows, search, selectRow, tableReady, tabs } from "./modBrowser.js";
 
 describe("PRV-22", () => {
     before(async () => {
@@ -11,6 +12,7 @@ describe("PRV-22", () => {
     });
 
     it("selects on a click, opens on a double click or Enter, pins and goes to the definition", async () => {
+        let pinned = "";
         await openOutline("Game Data");
         await inNewestWebview(async () => {
             await tableReady();
@@ -19,6 +21,7 @@ describe("PRV-22", () => {
             await search("Nebulon");
             const [first, second, third] = (await rows()).map((r) => r.cells[0]).filter((n) => n !== "Nebulon_B_Frigate");
             expect(third).toBeDefined();
+            pinned = first;
 
             await selectRow("Nebulon_B_Frigate");
             await browser.pause(1_000);
@@ -73,5 +76,18 @@ describe("PRV-22", () => {
             },
             { timeout: 30_000, timeoutMsg: "F12 did not open Spaceunitsfrigates.xml at line 4" },
         );
+
+        // Back in the browser, a preview that was open is still drawn. Opening the file changed the index,
+        // and an open preview is asked for again in its place: it used to be dropped and never asked for
+        // again, so its tab stayed on "Loading..." for good.
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await browser.pause(3_000);
+            await (await browser.$(`button.editor-tab-name=${pinned}`)).click();
+            await browser.waitUntil(async () => (await panels()).includes("Header"), {
+                timeout: 20_000,
+                timeoutMsg: `The preview of ${pinned} is not drawn after the file was opened`,
+            });
+        });
     });
 });

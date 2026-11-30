@@ -6,12 +6,20 @@ import { describe, it } from "node:test";
 
 import {
     actionChoices,
+    arrangeGroups,
     factLabel,
     fileSize,
     filterActive,
+    groupColumnLabel,
+    groupIcon,
+    groupRows,
+    groupSummary,
+    inPlaceFirst,
     isLocalisationList,
+    keptOnRefresh,
     kindChoices,
     listColumns,
+    listedInPlace,
     NO_FILTER,
     problemMessage,
     locationLabel,
@@ -23,13 +31,20 @@ import {
     previewLayout,
     noteLabel,
     opensOutline,
+    pathAbove,
     propertyLabel,
     propertyValue,
+    railEntryName,
+    railEntryTitle,
     reasonLabel,
     relationIcon,
     relationLabel,
+    roleIcon,
     rowInertReason,
     rowTypeLabel,
+    rowValueLabel,
+    storyEntryIcon,
+    ungroupedLabel,
     valueColumnLabel,
 } from "./modBrowserModel";
 
@@ -620,16 +635,600 @@ describe("the Localisation and Story outlines", () => {
         );
     });
 
-    it("gives a story list and a faction's battles a name and an origin", () => {
+    it("gives a story's battles a name, their order and an origin", () => {
         assert.deepEqual(listColumns("story:Galactic_Conquest", undefined), [
             "name",
             "origin",
         ]);
         assert.deepEqual(listColumns("story:Galactic_Conquest", "battles"), [
             "name",
+            "value",
             "origin",
         ]);
         assert.equal(relationLabel("battles"), "Battles");
         assert.equal(relationIcon("battles"), "tactical");
+    });
+});
+
+/**
+ * The path an entry is asked for with (#497): the entries above it in its dossier, root first. A
+ * dossier starts at a row of an outline's list or of a reference; a page keeps the path.
+ */
+describe("pathAbove", () => {
+    const outlineList = { kind: "list" as const };
+    const page = { kind: "list" as const, parent: {}, role: "page" };
+    const reference = { kind: "list" as const, parent: {}, role: "reference" };
+    const campaign = {
+        kind: "entry" as const,
+        page: "xml:Campaign",
+        row: { id: "GC" },
+    };
+    const faction = {
+        kind: "entry" as const,
+        page: "xml:Faction",
+        row: { id: "Empire" },
+    };
+    const story = {
+        kind: "entry" as const,
+        page: "story:GC",
+        row: { id: "GC/Empire" },
+    };
+    const script = {
+        kind: "entry" as const,
+        page: "luaScripts",
+        row: { id: "file:///story.lua" },
+    };
+
+    it("is empty for a row of an outline's list: it is a root", () => {
+        assert.deepEqual(pathAbove([outlineList]), []);
+    });
+
+    it("holds every entry picked through pages, root first", () => {
+        assert.deepEqual(
+            pathAbove([outlineList, campaign, page, faction, page]),
+            [
+                { page: "xml:Campaign", id: "GC" },
+                { page: "xml:Faction", id: "Empire" },
+            ],
+        );
+    });
+
+    it("starts over at a reference: its rows are roots", () => {
+        assert.deepEqual(
+            pathAbove([
+                outlineList,
+                campaign,
+                page,
+                faction,
+                page,
+                story,
+                reference,
+            ]),
+            [],
+        );
+        // And goes on from the root the reference led to.
+        assert.deepEqual(
+            pathAbove([
+                outlineList,
+                campaign,
+                page,
+                story,
+                reference,
+                script,
+                page,
+            ]),
+            [{ page: "luaScripts", id: "file:///story.lua" }],
+        );
+    });
+
+    it("takes a relation with no role as a reference, as a server before #497 lists it", () => {
+        const unknown = { kind: "list" as const, parent: {} };
+        assert.deepEqual(pathAbove([outlineList, campaign, unknown]), []);
+    });
+});
+
+/** A list whose rows come in groups (#497): campaigns by their campaign set. */
+describe("groupRows", () => {
+    const row = (id: string, group?: string | null) => ({ id, group });
+
+    it("is no groups for a list none of whose rows has one", () => {
+        assert.deepEqual(groupRows([row("a"), row("b", null)]), []);
+    });
+
+    it("puts rows of no group first, then each group where it first appears", () => {
+        const rows = [
+            row("Demo", "Demos"),
+            row("Loose"),
+            row("GC_Rebel", "Conquest"),
+            row("Demo_2", "Demos"),
+        ];
+
+        assert.deepEqual(
+            groupRows(rows).map((g) => [g.name, g.rows.map((r) => r.id)]),
+            [
+                [null, ["Loose"]],
+                ["Demos", ["Demo", "Demo_2"]],
+                ["Conquest", ["GC_Rebel"]],
+            ],
+        );
+    });
+});
+
+/** The campaign's and the faction's dossiers in the panel's words (#497). */
+describe("the story dossiers", () => {
+    it("names and pictures their pages", () => {
+        assert.equal(relationLabel("factions"), "Factions");
+        assert.equal(relationLabel("campaigns"), "Campaigns");
+        assert.equal(relationLabel("story"), "Story");
+        assert.equal(relationIcon("factions"), "flag");
+        assert.equal(relationIcon("campaigns"), "campaign");
+        assert.equal(relationIcon("story"), "flow");
+    });
+
+    it("gives a list of campaigns the faction each is played as and its set", () => {
+        const columns = ["name", "value", "group", "origin"];
+        assert.deepEqual(listColumns("xml:Campaign", undefined), columns);
+        assert.deepEqual(listColumns("xml:Faction", "campaigns"), columns);
+        assert.equal(valueColumnLabel("xml:Campaign", undefined), "Played as");
+        assert.equal(valueColumnLabel("xml:Faction", "campaigns"), "Played as");
+        assert.equal(groupColumnLabel("campaigns"), "Set");
+        // No other list has one.
+        assert.equal(
+            listColumns("xml:Faction", undefined).includes("group"),
+            false,
+        );
+    });
+
+    it("names and pictures a campaign's map and what it holds", () => {
+        assert.equal(relationLabel("map"), "Campaign Map");
+        assert.equal(relationLabel("planets"), "Planets");
+        assert.equal(relationLabel("tradeRoutes"), "Trade Routes");
+        assert.equal(relationLabel("startingForces"), "Starting Forces");
+        assert.equal(relationIcon("map"), "map");
+        assert.equal(relationIcon("planets"), "planet");
+        assert.equal(relationIcon("tradeRoutes"), "tradeRoute");
+        assert.equal(relationIcon("startingForces"), "unit");
+    });
+
+    it("gives each page of a path the column that says what the path knows", () => {
+        assert.deepEqual(listColumns("xml:Campaign", "factions"), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel("xml:Campaign", "factions"), "Role");
+        assert.deepEqual(listColumns("campaignMap", "tradeRoutes"), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel("campaignMap", "tradeRoutes"), "Ends");
+        assert.deepEqual(listColumns("xml:GameObjectType", "startingForces"), [
+            "name",
+            "value",
+            "group",
+            "kinds",
+            "origin",
+        ]);
+        assert.equal(
+            valueColumnLabel("xml:GameObjectType", "startingForces"),
+            "Count",
+        );
+        assert.equal(groupColumnLabel("startingForces"), "Faction");
+        assert.equal(valueColumnLabel("story:GC", "battles"), "Order");
+    });
+
+    it("words a faction's role as the campaign view did", () => {
+        const row = (value?: string) => ({ value });
+        assert.equal(
+            rowValueLabel("factions", row("player:SandboxHuman")),
+            "Player, AI - SandboxHuman",
+        );
+        assert.equal(rowValueLabel("factions", row("player")), "Player");
+        assert.equal(
+            rowValueLabel("factions", row("ai:BasicRebel")),
+            "AI - BasicRebel",
+        );
+        assert.equal(rowValueLabel("factions", row("human")), "Human");
+        assert.equal(rowValueLabel("factions", row()), "");
+        // A battle by its place among its story's, any other value as it is.
+        assert.equal(rowValueLabel("battles", row("2/9")), "2 of 9");
+        assert.equal(
+            rowValueLabel("tradeRoutes", row("Hoth - Yavin")),
+            "Hoth - Yavin",
+        );
+    });
+
+    it("pictures a faction by who plays it", () => {
+        assert.equal(roleIcon("player:SandboxHuman"), "rolePlayer");
+        assert.equal(roleIcon("player"), "rolePlayer");
+        assert.equal(roleIcon("human"), "roleHuman");
+        assert.equal(roleIcon("ai:None"), "roleAi");
+        assert.equal(roleIcon(undefined), undefined);
+    });
+
+    it("names a campaign under its set by the faction it is played as, its own name beside it", () => {
+        const campaign = {
+            name: "Sandbox_Gateways_Rebel",
+            page: "xml:Campaign",
+            value: "Rebel",
+            group: "Sandbox_Gateways",
+        };
+        assert.deepEqual(railEntryName(campaign), {
+            label: "Rebel",
+            aside: "Sandbox_Gateways_Rebel",
+        });
+        // In no set, or played as no faction, it is its own name; so is every other entry.
+        assert.deepEqual(railEntryName({ ...campaign, group: null }), {
+            label: "Sandbox_Gateways_Rebel",
+        });
+        assert.deepEqual(railEntryName({ ...campaign, value: null }), {
+            label: "Sandbox_Gateways_Rebel",
+        });
+        assert.deepEqual(
+            railEntryName({
+                name: "Hoth",
+                page: "xml:GameObjectType",
+                value: "2",
+                group: "Rebel",
+            }),
+            { label: "Hoth" },
+        );
+    });
+});
+
+describe("what a story holds", () => {
+    const STORY = "story:GC";
+
+    it("names a story's pages and the references of what it holds", () => {
+        assert.equal(relationLabel("plotFiles"), "Plot Files");
+        assert.equal(relationLabel("events"), "Events");
+        assert.equal(relationLabel("flags"), "Flags");
+        assert.equal(relationLabel("notifications"), "Notifications");
+        assert.equal(relationLabel("aiTriggers"), "AI Triggers");
+        assert.equal(relationLabel("waitsFor"), "Waits for");
+        assert.equal(relationLabel("waitedBy"), "Waited for by");
+        assert.equal(relationLabel("setBy"), "Set by");
+        assert.equal(relationLabel("readBy"), "Read by");
+        assert.equal(relationLabel("raisedBy"), "Raised by");
+        assert.equal(relationLabel("listenedBy"), "Listened for by");
+    });
+
+    it("pictures each by what it holds", () => {
+        assert.equal(relationIcon("plotFiles"), "plotFile");
+        for (const events of [
+            "events",
+            "waitsFor",
+            "waitedBy",
+            "setBy",
+            "readBy",
+            "listenedBy",
+        ]) {
+            assert.equal(relationIcon(events), "trigger");
+        }
+        // A story's flag is the flag the story simulation shows.
+        assert.equal(relationIcon("flags"), "flag");
+        assert.equal(relationIcon("notifications"), "notification");
+        assert.equal(relationIcon("aiTriggers"), "aiTrigger");
+        assert.equal(relationIcon("raisedBy"), "script");
+    });
+
+    it("pictures an entry of a story by the list it is a row of", () => {
+        assert.equal(storyEntryIcon("story"), "flow");
+        assert.equal(storyEntryIcon("battles"), "tactical");
+        assert.equal(storyEntryIcon("plotFiles"), "plotFile");
+        assert.equal(storyEntryIcon("events"), "trigger");
+        assert.equal(storyEntryIcon("waitedBy"), "trigger");
+        assert.equal(storyEntryIcon("flags"), "flag");
+        assert.equal(storyEntryIcon("notifications"), "notification");
+        assert.equal(storyEntryIcon("aiTriggers"), "aiTrigger");
+        // A list that holds stories and battles alike says nothing about one row.
+        assert.equal(storyEntryIcon("loadedBy"), undefined);
+        assert.equal(storyEntryIcon(undefined), undefined);
+    });
+
+    it("lists a plot file with its state", () => {
+        assert.deepEqual(listColumns(STORY, "plotFiles"), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel(STORY, "plotFiles"), "State");
+        assert.equal(rowValueLabel("plotFiles", { value: "active" }), "Active");
+        assert.equal(
+            rowValueLabel("plotFiles", { value: "suspended" }),
+            "Suspended",
+        );
+    });
+
+    it("lists an event with what it listens for and what it does, wherever events are listed", () => {
+        for (const events of [
+            "events",
+            "waitsFor",
+            "waitedBy",
+            "setBy",
+            "readBy",
+            "listenedBy",
+        ]) {
+            assert.deepEqual(listColumns(STORY, events), [
+                "name",
+                "type",
+                "value",
+                "origin",
+            ]);
+            assert.equal(valueColumnLabel(STORY, events), "Reward");
+        }
+        assert.equal(
+            rowValueLabel("events", { value: "LINK_TACTICAL" }),
+            "LINK_TACTICAL",
+        );
+    });
+
+    it("says how an event uses a flag and a trigger, and nothing of the kind in a story's own list", () => {
+        for (const names of ["flags", "aiTriggers"]) {
+            assert.deepEqual(listColumns(STORY, names, "reference"), [
+                "name",
+                "value",
+                "origin",
+            ]);
+            assert.deepEqual(listColumns(STORY, names, "page"), [
+                "name",
+                "origin",
+            ]);
+            assert.equal(valueColumnLabel(STORY, names), "Use");
+        }
+        assert.equal(rowValueLabel("flags", { value: "sets" }), "Sets");
+        assert.equal(rowValueLabel("flags", { value: "reads" }), "Reads");
+        assert.equal(rowValueLabel("aiTriggers", { value: "sets" }), "Sets");
+        // A notification is listened for and nothing else.
+        assert.deepEqual(listColumns(STORY, "notifications", "reference"), [
+            "name",
+            "origin",
+        ]);
+    });
+
+    it("lists the objects an event names and the scripts that raise a notification as what they are", () => {
+        for (const others of ["otherReferences", "raisedBy"]) {
+            assert.deepEqual(listColumns(STORY, others), [
+                "name",
+                "type",
+                "kinds",
+                "origin",
+            ]);
+        }
+    });
+
+    it("says beside a suspended plot file that it is", () => {
+        const plot = {
+            name: "Story_Act2.xml",
+            page: STORY,
+            value: "suspended",
+        };
+        assert.deepEqual(railEntryName(plot, "plotFiles"), {
+            label: "Story_Act2.xml",
+            aside: "Suspended",
+        });
+        assert.deepEqual(
+            railEntryName({ ...plot, value: "active" }, "plotFiles"),
+            {
+                label: "Story_Act2.xml",
+            },
+        );
+        // Its value means its state in that list alone.
+        assert.deepEqual(railEntryName(plot, "loadedBy"), {
+            label: "Story_Act2.xml",
+        });
+    });
+});
+
+describe("the campaign view's shape", () => {
+    it("lists a relation's rows in its place when it has any, those relations first", () => {
+        const relations = [
+            { relation: "map", part: true, count: 1 },
+            { relation: "factions", inline: true, count: 2 },
+            { relation: "otherReferences", count: 37 },
+            { relation: "luaScript", inline: true, count: 0 },
+        ];
+        assert.deepEqual(
+            inPlaceFirst(relations).map((r) => r.relation),
+            ["factions", "map", "otherReferences", "luaScript"],
+        );
+        assert.equal(listedInPlace(relations[1]), true);
+        // One that lists nothing keeps its node, which says why; a part is its one entry.
+        assert.equal(listedInPlace(relations[3]), false);
+        assert.equal(listedInPlace(relations[0]), false);
+        assert.equal(listedInPlace({ inline: true, count: null }), false);
+    });
+
+    it("sums a campaign set up as the campaign view did", () => {
+        const played = (...factions: (string | null)[]) =>
+            factions.map((value) => ({ value }));
+        assert.equal(
+            groupSummary("xml:Campaign", undefined, played("Empire", "Rebel")),
+            "2 factions",
+        );
+        assert.equal(
+            groupSummary("xml:Campaign", undefined, played("Empire")),
+            "1 faction",
+        );
+        // A set whose members do not each name who plays them groups campaigns, not sides of one.
+        assert.equal(
+            groupSummary("xml:Campaign", undefined, played("Empire", null)),
+            "2 campaigns",
+        );
+        assert.equal(
+            groupSummary("xml:Campaign", undefined, played(null)),
+            "1 campaign",
+        );
+        // A faction's campaigns are grouped by set too.
+        assert.equal(
+            groupSummary("xml:Faction", "campaigns", played("Empire", "Rebel")),
+            "2 factions",
+        );
+        // Any other group is counted, as every list is.
+        assert.equal(
+            groupSummary(
+                "xml:GameObjectType",
+                "startingForces",
+                played("2", "1"),
+            ),
+            undefined,
+        );
+    });
+
+    it("names a story beneath its campaign by its faction, who plays it beside it", () => {
+        const story = {
+            name: "Empire - GC",
+            listedAs: "Empire",
+            page: "story:GC",
+            value: "player:SandboxHuman",
+        };
+        assert.deepEqual(railEntryName(story, "factions"), {
+            label: "Empire",
+            aside: "Player, AI - SandboxHuman",
+        });
+        assert.deepEqual(railEntryName({ ...story, value: null }, "factions"), {
+            label: "Empire",
+        });
+        // Wherever else it is listed, it is listed by its own name.
+        assert.deepEqual(
+            railEntryName({ ...story, listedAs: null }, "loadedBy"),
+            { label: "Empire - GC" },
+        );
+        assert.equal(storyEntryIcon("factions"), "flow");
+    });
+
+    it("orders a campaign list's sets by name, a set's members by the faction each is played as, and puts campaigns of no set last", () => {
+        const campaign = (
+            name: string,
+            value: string | null,
+            group: string | null,
+        ) => ({ name, page: "xml:Campaign", value, group });
+        const rows = [
+            campaign("B_Rebel", "Rebel", "Zeta"),
+            campaign("A_Loose", null, null),
+            campaign("C_Empire", "Empire", "Zeta"),
+            campaign("D_Empire", "Empire", "Alpha"),
+        ];
+        assert.deepEqual(
+            arrangeGroups("xml:Campaign", undefined, rows).map((g) => [
+                g.name,
+                g.rows.map((r) => r.name),
+            ]),
+            [
+                ["Alpha", ["D_Empire"]],
+                ["Zeta", ["C_Empire", "B_Rebel"]],
+                [null, ["A_Loose"]],
+            ],
+        );
+        // Those of no set get a node of their own, as the campaign view gave them.
+        assert.equal(ungroupedLabel("xml:Campaign", undefined), "Ungrouped");
+        assert.equal(ungroupedLabel("xml:Faction", "campaigns"), "Ungrouped");
+
+        // Any other grouped list keeps the order it is written in, loose rows first and bare.
+        const forces = [
+            { name: "Squad", group: "Rebel" },
+            { name: "Loose", group: null },
+            { name: "Tank", group: "Empire" },
+        ];
+        assert.deepEqual(
+            arrangeGroups("xml:GameObjectType", "startingForces", forces),
+            groupRows(forces),
+        );
+        assert.equal(
+            ungroupedLabel("xml:GameObjectType", "startingForces"),
+            undefined,
+        );
+        // A list none of whose rows has a set is listed flat.
+        assert.deepEqual(
+            arrangeGroups("xml:Campaign", undefined, [rows[1]]),
+            [],
+        );
+    });
+
+    it("pictures a campaign set as the folder the campaign view drew, and the campaigns of no set as a plain one", () => {
+        assert.equal(groupIcon("xml:Campaign", undefined, true), "campaignSet");
+        assert.equal(groupIcon("xml:Campaign", undefined, false), "folder");
+        assert.equal(
+            groupIcon("xml:Faction", "campaigns", true),
+            "campaignSet",
+        );
+        // Any other group is a grouping of rows and no folder.
+        assert.equal(
+            groupIcon("xml:GameObjectType", "startingForces", true),
+            "arrange",
+        );
+    });
+
+    it("says which battle of how many a battle is, beside its name", () => {
+        assert.deepEqual(
+            railEntryName(
+                { name: "Story_Plots_Empire_ActI_M02_LAND", value: "1/13" },
+                "battles",
+            ),
+            {
+                label: "Story_Plots_Empire_ActI_M02_LAND",
+                aside: "Battle 1 of 13",
+            },
+        );
+        assert.deepEqual(railEntryName({ name: "Battle" }, "battles"), {
+            label: "Battle",
+        });
+    });
+
+    it("names an attached script as its manifest writes it, marked as Lua", () => {
+        assert.deepEqual(
+            railEntryName(
+                {
+                    name: "story_campaign_empire_act_i.lua",
+                    listedAs: "Story_Campaign_Empire_Act_I",
+                },
+                "luaScript",
+            ),
+            { label: "Story_Campaign_Empire_Act_I", aside: "Lua" },
+        );
+        // A game object's script is its file, under a node that says what it is.
+        assert.deepEqual(
+            railEntryName({ name: "TieScript.lua" }, "luaScript"),
+            { label: "TieScript.lua" },
+        );
+    });
+
+    it("pictures a suspended plot file as held, a running one as a file", () => {
+        assert.equal(storyEntryIcon("plotFiles", "suspended"), "plotState");
+        assert.equal(storyEntryIcon("plotFiles", "active"), "plotFile");
+        assert.equal(storyEntryIcon("plotFiles"), "plotFile");
+    });
+
+    it("hints at who plays a story's faction and at the manifest it is written in", () => {
+        const story = {
+            name: "Empire - GC",
+            listedAs: "Empire",
+            value: "player:SandboxHuman",
+            detail: "Story_Plots_Empire.xml",
+        };
+        assert.equal(
+            railEntryTitle(story, "factions"),
+            "Empire - Player, AI - SandboxHuman\nStory_Plots_Empire.xml",
+        );
+        assert.equal(
+            railEntryTitle({ ...story, value: null }, "factions"),
+            "Empire\nStory_Plots_Empire.xml",
+        );
+        // Any other row hints at what it says besides its name, if anything.
+        assert.equal(
+            railEntryTitle({ ...story, listedAs: null }, "story"),
+            "Story_Plots_Empire.xml",
+        );
+        assert.equal(railEntryTitle({ name: "Hoth" }, "planets"), undefined);
+    });
+
+    it("keeps what the rail shows when the index changes, and lets go of the rest", () => {
+        const known = { shown: 1, deeper: 2, folded: 3 };
+        assert.deepEqual(keptOnRefresh(known, ["shown", "deeper", "new"]), {
+            shown: 1,
+            deeper: 2,
+        });
+        assert.deepEqual(keptOnRefresh(known, []), {});
     });
 });

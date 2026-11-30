@@ -47,6 +47,8 @@ public sealed class LocalisationOutlineSource(
 
     public IReadOnlyList<string> Outlines => s_outlines;
 
+    public IReadOnlyList<DossierPage> DossierPages => [];
+
     public IReadOnlyList<SymbolPageSummary> Pages(string outline)
     {
         if (outline != SymbolOutlines.Localisation) return [];
@@ -65,6 +67,12 @@ public sealed class LocalisationOutlineSource(
     public bool Owns(string page)
     {
         return page.StartsWith(PagePrefix, StringComparison.Ordinal);
+    }
+
+    // A key is of no kind a page is about, and stands for nothing else.
+    public IReadOnlyList<DossierBinding> Binds(string page, string id)
+    {
+        return [];
     }
 
     public GetSymbolPageResult Page(GetSymbolPageParams request)

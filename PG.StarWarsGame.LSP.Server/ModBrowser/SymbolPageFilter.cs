@@ -60,6 +60,7 @@ public static class SymbolPageFilter
             "type" => r => r.Type ?? string.Empty,
             "kinds" => r => string.Join(",", r.Kinds),
             "value" => r => r.Value ?? string.Empty,
+            "group" => r => r.Group ?? string.Empty,
             _ => null
         };
         IOrderedEnumerable<SymbolRow> ordered;
