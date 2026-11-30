@@ -9,8 +9,15 @@
 import { GET_ENCYCLOPEDIA_ENTRY } from "./encyclopedia";
 import { GET_MODEL_DETAIL } from "./modelPreview";
 
-/** The outlines the sidebar picks between. */
-export type SymbolOutline = "gameData" | "assets" | "scripts" | "schema";
+/**
+ * An outline the sidebar picks between, by the key the server names it with (#383). The server
+ * lists its outlines in `GetSymbolOutlineResult.outlines`; the client words the ones it knows -
+ * `gameData`, `assets`, `scripts`, `schema`, `localisation`, `story` - and keeps no list of its own.
+ */
+export type SymbolOutline = string;
+
+/** The outline a browser opens on when none was picked: the game's data. */
+export const DEFAULT_OUTLINE: SymbolOutline = "gameData";
 
 import type { RequestMethod } from "./requests";
 
@@ -177,10 +184,19 @@ export interface GetSymbolOutlineParams {
     outline: SymbolOutline;
 }
 
-/** One page of an outline: `xml:<type>`, `models`, `enums` and the rest. */
+/**
+ * One page of an outline: `xml:<type>`, `models`, `enums` and the rest; `loc:<file path>` for a
+ * localisation file and `story:<campaign>` for a campaign.
+ */
 export interface SymbolPageSummary {
     page: string;
     count: number;
+    /**
+     * The files a page is read from, for a page that is files: a localisation file, or the language
+     * siblings a single-language format spreads one file over, in the order their languages take
+     * as columns. Absent for every other page.
+     */
+    files?: string[] | null;
 }
 
 /** A layer of the project; an origin `layer:N` names one by rank. */
@@ -192,6 +208,8 @@ export interface SymbolLayer {
 export interface GetSymbolOutlineResult {
     pages: SymbolPageSummary[];
     layers: SymbolLayer[];
+    /** Every outline the server serves, by key, in the order a sidebar lists them. */
+    outlines: SymbolOutline[];
 }
 
 export interface GetSymbolPageParams {

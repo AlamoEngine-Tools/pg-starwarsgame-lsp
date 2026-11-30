@@ -4,14 +4,16 @@
 // The things you do to the file as a whole, rather than to a row: give it another language, write
 // it out in a different format, or export what the game loads.
 //
-// They sit at the top of the dock - under Save and the severity pill, above whatever the editor
-// puts below - because they are file-level, like those two, and unlike everything under them. Each
-// is a tile that opens a dialog: all three change the file as a whole, which is not something to
-// have happen the instant a control is touched.
+// They are what the page does to its file, so they stand in the page toolbar after Save (#384),
+// as glyph buttons in one order on both editors. They were tiles in the dock, which is for
+// inventories. Each opens a dialog: all of them act on the file as a whole, which is not something
+// to have happen the instant a control is touched. One that has nothing to act on stays in its
+// spot, disabled, and says why.
 
 import * as l10n from "@vscode/l10n";
 import { useState } from "react";
 
+import { IconButton } from "../shared/Button";
 import { DIALOG_IDS } from "../shared/dialogGeometryStore";
 import {
     canCopyBetweenLanguages,
@@ -21,9 +23,8 @@ import {
     resolveFillSource,
 } from "./fillLanguage";
 import { Modal } from "../shared/Modal";
-import { DockSection } from "../shared/DockSection";
-import { LocTile, LocTileGrid } from "./LocTile";
 import { Field } from "../shared/Field";
+import { useReadOnly } from "./readOnly";
 
 /** The text formats a file can be rewritten as. DAT is not one - it is what Export produces. */
 export const CONVERTIBLE_FORMATS = ["CSV", "XML", "NLS"] as const;
@@ -35,9 +36,9 @@ const FORMAT_DESCRIPTIONS: Record<ConvertibleFormat, string> = {
     NLS: l10n.t("Java-style properties (.properties)"),
 };
 
-export interface LocDockActionsProps {
+export interface LocFileActionsProps {
     languages: string[];
-    /** False for the single-language formats, where the action is left out rather than shown failing. */
+    /** False for the single-language formats, which take no column. */
     canAddLanguage: boolean;
     /**
      * Whether adding a language creates a sibling file rather than a column. Single-language
@@ -96,7 +97,8 @@ export interface LocDockActionsProps {
 
 type OpenDialog = "language" | "copy" | "convert" | "export" | null;
 
-export function LocDockActions(props: LocDockActionsProps): React.JSX.Element {
+export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
+    const readOnly = useReadOnly();
     const [dialog, setDialog] = useState<OpenDialog>(null);
     const [language, setLanguage] = useState("");
     const [fillFromBaseline, setFillFromBaseline] = useState(true);
@@ -165,91 +167,88 @@ export function LocDockActions(props: LocDockActionsProps): React.JSX.Element {
         close();
     };
 
+    // Why an action cannot be pressed, or null when it can. An action that changes the file is held
+    // back for a file that is shown and not edited, with that file's own reason; Convert and Export
+    // leave the file as it is and stay.
+    const addTitle = props.addLanguageCreatesFile
+        ? l10n.t(
+              "Add language - create a file for another language beside this one",
+          )
+        : l10n.t("Add language - add a language column to this file");
+    const addHeld =
+        readOnly !== null
+            ? l10n.t("Add language - {0}", readOnly)
+            : props.canAddLanguage || props.addLanguageCreatesFile
+              ? null
+              : l10n.t(
+                    "Add language - this file's format takes no other language",
+                );
+    const fillTitle = l10n.t(
+        "Fill language - copy one language into the cells another has left empty",
+    );
+    const fillHeld =
+        readOnly !== null
+            ? l10n.t("Fill language - {0}", readOnly)
+            : props.onFillFromBaseline !== undefined || canCopy || canSeed
+              ? null
+              : l10n.t("Fill language - nothing to fill from");
+
     return (
         <>
-            <DockSection title={l10n.t("File")}>
-                <LocTileGrid>
-                    {(props.canAddLanguage || props.addLanguageCreatesFile) && (
-                        <LocTile
-                            edits
-                            icon="add"
-                            label={l10n.t("Add language")}
-                            title={
-                                props.addLanguageCreatesFile
-                                    ? l10n.t(
-                                          "Create a file for another language beside this one",
-                                      )
-                                    : l10n.t(
-                                          "Add a language column to this file",
-                                      )
-                            }
-                            onClick={() => {
-                                setLanguage("");
-                                setDialog("language");
-                            }}
-                        />
-                    )}
-                    {(props.onFillFromBaseline !== undefined ||
-                        canCopy ||
-                        canSeed) && (
-                        <LocTile
-                            edits
-                            icon="fillLanguage"
-                            label={l10n.t("Fill language")}
-                            title={l10n.t(
-                                "Copy one language into the cells another has left empty",
-                            )}
-                            onClick={() => {
-                                // Fill the second language from the first, which is the common
-                                // case: the first is the one that was written, the rest follow it.
-                                const target =
-                                    props.languages[1] ??
-                                    props.languages[0] ??
-                                    "";
-                                setCopyTo(target);
-                                setCopyFrom(
-                                    nextCopyFrom(props.languages, target, ""),
-                                );
-                                setSeedFrom(
-                                    (current) =>
-                                        current ||
-                                        seedSources[0]?.filePath ||
-                                        "",
-                                );
-                                // A file with nothing in it is being started rather than topped up,
-                                // and its own project's text beats the game's as a starting point.
-                                // Otherwise the usual case is copying between its own columns.
-                                setFillSource(
-                                    props.fillsByAdding
-                                        ? canSeed
-                                            ? "file"
-                                            : "baseline"
-                                        : canCopyBetweenLanguages(
-                                                props.languages,
-                                            )
-                                          ? "language"
-                                          : "baseline",
-                                );
-                                setDialog("copy");
-                            }}
-                        />
-                    )}
-                    <LocTile
-                        icon="convertFormat"
-                        label={l10n.t("Convert")}
-                        title={l10n.t(
-                            "Write this file in another format, keeping the original",
-                        )}
-                        onClick={() => setDialog("convert")}
-                    />
-                    <LocTile
-                        icon="exportFile"
-                        label={l10n.t("Export DAT")}
-                        title={l10n.t("Write the .dat files the game loads")}
-                        onClick={() => setDialog("export")}
-                    />
-                </LocTileGrid>
-            </DockSection>
+            <IconButton
+                icon="add"
+                title={addTitle}
+                disabled={addHeld !== null}
+                disabledReason={addHeld ?? addTitle}
+                onClick={() => {
+                    setLanguage("");
+                    setDialog("language");
+                }}
+            />
+            <IconButton
+                icon="fillLanguage"
+                title={fillTitle}
+                disabled={fillHeld !== null}
+                disabledReason={fillHeld ?? fillTitle}
+                onClick={() => {
+                    // Fill the second language from the first, which is the common case: the
+                    // first is the one that was written, the rest follow it.
+                    const target =
+                        props.languages[1] ?? props.languages[0] ?? "";
+                    setCopyTo(target);
+                    setCopyFrom(nextCopyFrom(props.languages, target, ""));
+                    setSeedFrom(
+                        (current) => current || seedSources[0]?.filePath || "",
+                    );
+                    // A file with nothing in it is being started rather than topped up, and its
+                    // own project's text beats the game's as a starting point. Otherwise the usual
+                    // case is copying between its own columns.
+                    setFillSource(
+                        props.fillsByAdding
+                            ? canSeed
+                                ? "file"
+                                : "baseline"
+                            : canCopyBetweenLanguages(props.languages)
+                              ? "language"
+                              : "baseline",
+                    );
+                    setDialog("copy");
+                }}
+            />
+            <IconButton
+                icon="convertFormat"
+                title={l10n.t(
+                    "Convert - write this file in another format, keeping the original",
+                )}
+                onClick={() => setDialog("convert")}
+            />
+            <IconButton
+                icon="exportFile"
+                title={l10n.t(
+                    "Export DAT - write the .dat files the game loads",
+                )}
+                onClick={() => setDialog("export")}
+            />
 
             {dialog === "language" && (
                 <Modal

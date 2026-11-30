@@ -1244,6 +1244,8 @@ function startProjectClient(
         // Open tabs decide for themselves whether to re-read: one with staged edits must not be
         // reloaded out from under the user. The notification fires on our own saves too.
         LocalisationEditorPanel.invalidateAll(project.spec.key);
+        // The Mod Browser's localisation pages are the same grid, told the same way (#384).
+        ModBrowserPanel.invalidateLocalisation(project.spec.key);
     });
 
     lspClient.onNotification(

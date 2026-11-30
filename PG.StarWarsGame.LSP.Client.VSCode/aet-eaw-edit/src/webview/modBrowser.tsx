@@ -55,6 +55,7 @@ import {
     ActionChoice,
     actionChoices,
     filterActive,
+    isLocalisationList,
     KindChoice,
     kindChoices,
     listColumns,
@@ -71,8 +72,10 @@ import {
     rowInertReason,
     rowTypeLabel,
     SearchFilter,
+    valueColumnLabel,
 } from "./modBrowserModel";
 import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
+import { LocalisationPage } from "./loc/LocalisationPage";
 import {
     closeTab,
     NO_TABS,
@@ -101,6 +104,7 @@ import {
     writeColumnWidth,
 } from "./shared/tableColumns";
 import type { ColumnLayout } from "./shared/tableColumns";
+import { whenCurrent } from "./shared/whenCurrent";
 import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
@@ -405,25 +409,31 @@ function App(): React.JSX.Element {
         if (outline === null) {
             return;
         }
-        void request(GET_SYMBOL_OUTLINE, {
-            outline,
-        }).then((result) => {
-            setSummary(result);
-            const first = result?.pages[0];
-            if (first) {
-                const firstList: ListNode = {
-                    kind: "list",
-                    key: first.page,
-                    page: first.page,
-                    label: pageLabel(first.page),
-                    count: first.count,
-                    trail: [],
-                };
-                setCurrent((open) => open ?? firstList);
-                setTableList((open) => open ?? firstList);
-                setExpanded((open) => new Set(open).add(first.page));
-            }
-        });
+        // Withdrawn once another outline is picked or this one is asked for again. An answer about
+        // the outline shown before used to arrive late and put that outline's first list on the
+        // page of the one picked since.
+        return whenCurrent(
+            request(GET_SYMBOL_OUTLINE, {
+                outline,
+            }),
+            (result) => {
+                setSummary(result);
+                const first = result?.pages[0];
+                if (first) {
+                    const firstList: ListNode = {
+                        kind: "list",
+                        key: first.page,
+                        page: first.page,
+                        label: pageLabel(first.page),
+                        count: first.count,
+                        trail: [],
+                    };
+                    setCurrent((open) => open ?? firstList);
+                    setTableList((open) => open ?? firstList);
+                    setExpanded((open) => new Set(open).add(first.page));
+                }
+            },
+        );
     }, [outline, refreshed]);
 
     const list = tableList;
@@ -996,6 +1006,10 @@ function App(): React.JSX.Element {
         tabs.previews.find((t) => t.key === tabs.active)?.item ?? null;
     const shown: RailNode = activeTab ?? list;
     const crumbs = [...shown.trail, shown];
+    // A localisation file's own list is shown as the grid (#384): the table of its keys is the
+    // grid's, with their texts.
+    const localisation =
+        !activeTab && isLocalisationList(list.page, list.parent?.relation);
     const selectedRow =
         current?.kind === "entry" && current.key.startsWith(`${list.key}\n`)
             ? current.row.id
@@ -1063,7 +1077,9 @@ function App(): React.JSX.Element {
                             )}
                         </span>
                     ))}
-                    {!activeTab && (
+                    {/* How much of a list is loaded. Not for a localisation file's list: its page
+                        is the grid, which counts its own rows on the line under its table. */}
+                    {!activeTab && !localisation && (
                         <span className="end">
                             {l10n.t(
                                 "{0} of {1}",
@@ -1082,6 +1098,17 @@ function App(): React.JSX.Element {
                         onOpen={openEntry}
                         onAct={(action) => void act(action, activeTab)}
                     />
+                ) : localisation ? (
+                    <div className="loc-page">
+                        <LocalisationPage
+                            page={list.page}
+                            files={
+                                summary.pages.find((p) => p.page === list.page)
+                                    ?.files ?? []
+                            }
+                            label={list.label}
+                        />
+                    </div>
                 ) : (
                     <ListPage
                         label={list.label}
@@ -1121,10 +1148,14 @@ function App(): React.JSX.Element {
                                     : rest;
                             })
                         }
-                        columnKeys={listColumns(list.parent?.relation)}
+                        columnKeys={listColumns(
+                            list.page,
+                            list.parent?.relation,
+                        )}
+                        valueLabel={valueColumnLabel(list.page)}
                         layout={readColumnLayout(
                             columnsOf(list),
-                            listColumns(list.parent?.relation),
+                            listColumns(list.page, list.parent?.relation),
                         )}
                         onResize={(widths) => {
                             for (const [key, width] of Object.entries(widths)) {
@@ -1139,7 +1170,10 @@ function App(): React.JSX.Element {
                                 moveColumn(
                                     readColumnLayout(
                                         table,
-                                        listColumns(list.parent?.relation),
+                                        listColumns(
+                                            list.page,
+                                            list.parent?.relation,
+                                        ),
                                     ).order,
                                     from,
                                     to,
@@ -1160,7 +1194,7 @@ function App(): React.JSX.Element {
                         onClearFilters={resetFilter}
                     />
                 )}
-                {!activeTab && (
+                {!activeTab && !localisation && (
                     <SearchForm
                         open={formOpen}
                         onToggle={() => setFormOpen((o) => !o)}
@@ -1226,7 +1260,8 @@ function EntryMenu({
         <RowMenuFrame
             x={menu.x}
             y={menu.y}
-            anchorIndex={menu.anchor}
+            // The table names its rows by their id; a menu opened in the rail has no row to follow.
+            anchorKey={menu.anchor === -1 ? "" : menu.node.row.id}
             onClose={onClose}
             focusFirst
         >
@@ -1295,6 +1330,7 @@ function ListPage({
     filtered,
     onClearFilters,
     columnKeys,
+    valueLabel,
 }: {
     label: string;
     rows: SymbolRow[];
@@ -1323,6 +1359,8 @@ function ListPage({
     onClearFilters: () => void;
     /** The columns this list shows, in its own order. */
     columnKeys: string[];
+    /** What the value column is called: a key's coverage, or an enum value's value. */
+    valueLabel: string;
 }): React.JSX.Element {
     const hover = useRef<number | undefined>(undefined);
     const rest = (row: SymbolRow) => {
@@ -1350,7 +1388,7 @@ function ListPage({
                     },
                     {
                         key: "value",
-                        label: l10n.t("Value"),
+                        label: valueLabel,
                         cell: (r) => r.value ?? "",
                         share: 2,
                     },
@@ -1921,6 +1959,13 @@ const Shell = styled.div`
         grid-template-rows: auto auto minmax(0, 1fr) auto;
         min-width: 0;
         min-height: 0;
+    }
+    /* A localisation page: the grid fills the page's content row and scrolls inside itself. */
+    .loc-page {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
     }
     .crumbs {
         display: flex;

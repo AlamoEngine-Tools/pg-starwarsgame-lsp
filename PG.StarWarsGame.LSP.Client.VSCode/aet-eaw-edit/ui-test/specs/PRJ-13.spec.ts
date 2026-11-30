@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { notification, pickQuickItem, projectsReady, tabLabels } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
-import { confirmDialog, openTextFile, pressTile } from "./locGrid.js";
+import { confirmDialog, openTextFile, pressAction } from "./locGrid.js";
 
 const root = "C:\\temp\\aet-test-PRJ-multi";
 const dats = (project: string): string[] =>
@@ -38,7 +38,7 @@ describe("PRJ-13", () => {
         await pickQuickItem("Beta");
         // Alpha's own tab is the one opened last, so it is the newest panel.
         await inNewestWebview(async () => {
-            await pressTile("Export DAT");
+            await pressAction("Export DAT");
             await confirmDialog("Export");
         });
         await notification((m) => /^EaWEdit: Exported \d+ DAT files?\.$/.test(m));

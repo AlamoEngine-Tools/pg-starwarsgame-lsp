@@ -954,6 +954,23 @@ ${tokensCss}
         white-space: nowrap;
     }
     .data-table td.dim { color: var(--colour-muted); }
+    /* What a table that draws only the rows in view leaves out: a spacer above and below them, the
+       height of the rows it stands for and nothing of a row's look. */
+    .data-table tbody tr.spacer td { padding: 0; border: 0; background: none; }
+    /* The cell at the header's end, for what acts on the table's own columns, and the empty cell
+       under it in every row. */
+    .data-table th.head-end, .data-table td.head-end { padding: 0; text-align: center; }
+    /* Where something dragged over the table would land. Pinned to the viewport, not to the table,
+       so it stays on the boundary while the rows scroll under it. */
+    .data-table-drop-line {
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: var(--space-2);
+        background: var(--colour-focus);
+        pointer-events: none;
+        z-index: 15;
+    }
     .data-table tbody tr:nth-child(even) td { background: color-mix(in srgb, currentColor 4%, transparent); }
     .data-table tbody tr:hover td { background: var(--colour-hover); }
     .data-table tbody tr.selected td {

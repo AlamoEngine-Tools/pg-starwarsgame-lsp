@@ -6,7 +6,17 @@ import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { foc, serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columnChoices, columns, filterRows, footer, inherited, openTextFile, rowTexts, toggleInherited } from "./locGrid.js";
+import {
+    columnChoices,
+    columns,
+    fileActions,
+    filterRows,
+    footer,
+    inherited,
+    openTextPage,
+    rowTexts,
+    toggleInherited,
+} from "./locGrid.js";
 
 const file = path.join(foc, "Data", "Text", "mastertextfile_english.dat");
 const howToEdit = "Convert to CSV or XML to edit";
@@ -18,10 +28,12 @@ describe("SET-17", () => {
 
     it("filters, shows the languages and validates without writing", async () => {
         const written = fs.statSync(file).mtimeMs;
-        await openTextFile("Text files", "mastertextfile_english.dat");
-        await browser.waitUntil(async () => (await tabLabels()).includes("Loc: mastertextfile_english.dat"), {
+        await openTextPage("mastertextfile_english.dat");
+        // The grid is the browser's page, not a tab of its own.
+        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), {
             timeout: 60_000,
         });
+        expect((await tabLabels()).some((label) => label.startsWith("Loc:"))).toBe(false);
         await inNewestWebview(async () => {
             expect(await columns()).toEqual(["Key", "ENGLISH"]);
 
@@ -52,7 +64,7 @@ describe("SET-17", () => {
     it("shows the compiled DAT read-only: what would change it is disabled and says how to edit", async () => {
         await inNewestWebview(async () => {
             const cells: { disabled: boolean; title: string }[] = await browser.execute(() =>
-                Array.from(document.querySelectorAll<HTMLInputElement>(".rows .data-row .cell input")).map((i) => ({
+                Array.from(document.querySelectorAll<HTMLInputElement>(".grid-frame table.data-table tbody tr[data-row-key] td input")).map((i) => ({
                     disabled: i.disabled,
                     title: i.title,
                 })),
@@ -66,17 +78,16 @@ describe("SET-17", () => {
             });
             expect(saveButton).toEqual({ disabled: true, title: `Save - ${howToEdit}` });
 
-            // The tiles that change the file are disabled; what turns the project into one that can be
-            // edited, and what builds the DAT, stay.
-            const tiles: Record<string, boolean> = await browser.execute(() =>
-                Object.fromEntries(
-                    Array.from(document.querySelectorAll<HTMLButtonElement>(".dock-tile")).map((t) => [
-                        (t.querySelector(".tile-label")?.textContent ?? "").trim(),
-                        t.disabled,
-                    ]),
-                ),
-            );
-            expect(tiles).toMatchObject({ "Add language": true, Convert: false, "Export DAT": false });
+            // The page toolbar's actions that change the file are disabled; what turns the project into
+            // one that can be edited, and what builds the DAT, stay.
+            expect(await fileActions()).toEqual({
+                "Add language": false,
+                "Fill language": false,
+                Convert: true,
+                "Export DAT": true,
+            });
+            // A translation grid lists nothing beside its table: no dock.
+            expect(await browser.execute(() => document.querySelector(".dock-tile, .right-dock"))).toBeNull();
         });
     });
 });

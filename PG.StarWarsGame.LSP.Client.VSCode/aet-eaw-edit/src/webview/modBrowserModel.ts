@@ -20,6 +20,28 @@ import type { IconName } from "./shared/Icon";
 const XML_PREFIX = "xml:";
 /** A Scripts outline list: the scripts in one folder under Data/Scripts. */
 const SCRIPTS_PREFIX = "scripts:";
+/** A Localisation outline list (#384): one localisation file, by its path. */
+const LOCALISATION_PREFIX = "loc:";
+/** A Story outline list (#384): one campaign, by its name. */
+const STORY_PREFIX = "story:";
+
+/** A path's last part, whichever separator it is written with. */
+function fileName(path: string): string {
+    return path.slice(
+        Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
+    );
+}
+
+/**
+ * Whether a list is a localisation file's own - the list whose page is the grid (#384). A relation
+ * of one of its keys is a list like any other.
+ */
+export function isLocalisationList(
+    page: string,
+    relation: string | undefined,
+): boolean {
+    return relation === undefined && page.startsWith(LOCALISATION_PREFIX);
+}
 
 /**
  * Whether a picked outline opens afresh. The one already shown keeps the browser as it was left:
@@ -60,11 +82,19 @@ export function pageLabel(page: string): string {
         case "enumValues":
             return l10n.t("Values");
         default:
-            return page.startsWith(XML_PREFIX)
-                ? page.slice(XML_PREFIX.length)
-                : page.startsWith(SCRIPTS_PREFIX)
-                  ? page.slice(SCRIPTS_PREFIX.length)
-                  : page;
+            if (page.startsWith(XML_PREFIX)) {
+                return page.slice(XML_PREFIX.length);
+            }
+            if (page.startsWith(SCRIPTS_PREFIX)) {
+                return page.slice(SCRIPTS_PREFIX.length);
+            }
+            if (page.startsWith(LOCALISATION_PREFIX)) {
+                return fileName(page.slice(LOCALISATION_PREFIX.length));
+            }
+            if (page.startsWith(STORY_PREFIX)) {
+                return page.slice(STORY_PREFIX.length);
+            }
+            return page;
     }
 }
 
@@ -94,7 +124,16 @@ export function pageIcon(page: string): IconName {
         case "enumValues":
             return "enumValue";
         default:
-            return page.startsWith(SCRIPTS_PREFIX) ? "script" : "gameObject";
+            if (page.startsWith(SCRIPTS_PREFIX)) {
+                return "script";
+            }
+            if (page.startsWith(LOCALISATION_PREFIX)) {
+                return "localisation";
+            }
+            if (page.startsWith(STORY_PREFIX)) {
+                return "campaign";
+            }
+            return "gameObject";
     }
 }
 
@@ -134,6 +173,8 @@ export function relationIcon(relation: string): IconName {
             return "gameObject";
         case "values":
             return "enumValue";
+        case "battles":
+            return "tactical";
         default:
             return "tag";
     }
@@ -185,6 +226,8 @@ export function relationLabel(relation: string): string {
             return l10n.t("Game objects");
         case "values":
             return l10n.t("Values");
+        case "battles":
+            return l10n.t("Battles");
         default:
             return relation;
     }
@@ -436,12 +479,29 @@ export function propertyValue(property: PreviewProperty): string {
 /**
  * A list table's columns, in the table's own order: an enum's values list its key and value as two
  * fields - the name XML writes and what the engine uses - where every other list says what an entry
- * behaves like.
+ * behaves like. A localisation file's keys are of no type and behave like nothing: their value is
+ * how far each is translated. A campaign's factions and a faction's battles are names alone.
  */
-export function listColumns(relation: string | undefined): string[] {
+export function listColumns(
+    page: string,
+    relation: string | undefined,
+): string[] {
+    if (page.startsWith(STORY_PREFIX)) {
+        return ["name", "origin"];
+    }
+    if (page.startsWith(LOCALISATION_PREFIX)) {
+        return ["name", "value", "origin"];
+    }
     return relation === "values"
         ? ["name", "value", "type", "origin"]
         : ["name", "type", "kinds", "origin"];
+}
+
+/** What a list's value column holds: a key's coverage in a localisation file, a value elsewhere. */
+export function valueColumnLabel(page: string): string {
+    return page.startsWith(LOCALISATION_PREFIX)
+        ? l10n.t("Coverage")
+        : l10n.t("Value");
 }
 
 /** A row's type as the table and the entry's header show it: an enum by whether it is built in. */

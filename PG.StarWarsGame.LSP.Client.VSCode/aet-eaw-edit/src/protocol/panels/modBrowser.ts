@@ -5,6 +5,16 @@
 // come through the shared request relay (common.ts) on MOD_BROWSER_METHODS; these are the rest.
 
 import type { SymbolOutline } from "../modBrowser";
+import type {
+    LocalisationEditorToHost,
+    LocalisationEditorToWebview,
+} from "./localisationEditor";
+
+/**
+ * The type of the envelope a localisation page's messages travel in, both ways (#384): the grid as
+ * a page shares the browser's webview, so its messages name the page they belong to.
+ */
+export const LOCALISATION_ENVELOPE = "localisation";
 
 /** The bundle is listening; the outline can be sent. */
 export interface ModBrowserReady {
@@ -40,12 +50,42 @@ export interface ModBrowserReveal {
     path: string;
 }
 
+/**
+ * A localisation page was picked: its files are to be read as one table. The host answers with
+ * {@link ModBrowserLocalisationOpened} once it knows which editor the files get.
+ */
+export interface ModBrowserOpenLocalisation {
+    type: "openLocalisation";
+    /** The page's key, which names it in every later message. */
+    page: string;
+    /** The page's files, in the order their languages take as columns. */
+    files: string[];
+    /** What the page is called, for the messages about its files. */
+    label: string;
+}
+
+/** A localisation page was left: what is still staged against it is offered for saving. */
+export interface ModBrowserCloseLocalisation {
+    type: "closeLocalisation";
+    page: string;
+}
+
+/** One message of a localisation page's grid to its host, in the page's envelope. */
+export interface ModBrowserLocalisationToHost {
+    type: typeof LOCALISATION_ENVELOPE;
+    page: string;
+    message: LocalisationEditorToHost<unknown>;
+}
+
 export type ModBrowserToHost =
     | ModBrowserReady
     | ModBrowserRun
     | ModBrowserOpenLocation
     | ModBrowserCopy
-    | ModBrowserReveal;
+    | ModBrowserReveal
+    | ModBrowserOpenLocalisation
+    | ModBrowserCloseLocalisation
+    | ModBrowserLocalisationToHost;
 
 /** The outline to show: the one the reader picked in the view. */
 export interface ModBrowserOutline {
@@ -58,4 +98,27 @@ export interface ModBrowserRefresh {
     type: "refresh";
 }
 
-export type ModBrowserToWebview = ModBrowserOutline | ModBrowserRefresh;
+/**
+ * A localisation page's files are ready to be shown: which of the two editors they get, or why
+ * they cannot be opened.
+ */
+export interface ModBrowserLocalisationOpened {
+    type: "localisationOpened";
+    page: string;
+    /** `text` or `credits`; null when the page could not be opened. */
+    category: string | null;
+    error?: string | null;
+}
+
+/** One message of the host to a localisation page's grid, in the page's envelope. */
+export interface ModBrowserLocalisationToWebview {
+    type: typeof LOCALISATION_ENVELOPE;
+    page: string;
+    message: LocalisationEditorToWebview;
+}
+
+export type ModBrowserToWebview =
+    | ModBrowserOutline
+    | ModBrowserRefresh
+    | ModBrowserLocalisationOpened
+    | ModBrowserLocalisationToWebview;

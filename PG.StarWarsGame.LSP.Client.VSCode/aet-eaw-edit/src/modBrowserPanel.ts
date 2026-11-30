@@ -3,14 +3,21 @@
 
 import * as vscode from "vscode";
 
+import { creditsCrawl } from "./creditsCrawl";
+import { LocalisationEditorPanel } from "./localisationEditorPanel";
+import { isCredits, LocalisationSession } from "./localisationSession";
 import { PanelProject } from "./panelProject";
+import { samePath } from "./pathKey";
 import { encyclopediaScreenParams } from "./stores";
 import { GET_ENCYCLOPEDIA_ENTRY } from "./protocol/encyclopedia";
 import { MOD_BROWSER_METHODS, SymbolOutline } from "./protocol/modBrowser";
-import type {
-    ModBrowserRun,
-    ModBrowserToHost,
-    ModBrowserToWebview,
+import type { LocalisationEditorToHost } from "./protocol/panels/localisationEditor";
+import {
+    LOCALISATION_ENVELOPE,
+    type ModBrowserOpenLocalisation,
+    type ModBrowserRun,
+    type ModBrowserToHost,
+    type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
@@ -44,12 +51,22 @@ export class ModBrowserPanel extends WebviewPanelHost<
     private _outline: SymbolOutline;
     protected override readonly relayMethods = MOD_BROWSER_METHODS;
 
+    /**
+     * The grid of each localisation page that is open, by the page's key (#384): what the grid's
+     * host side does is a session, and this panel owns one per page as the standalone editor's
+     * tab owns its one.
+     */
+    private readonly _localisation = new Map<string, LocalisationSession>();
+
+    /** The open localisation page that is a credits file's, which the crawl commands apply to. */
+    private _creditsPage: string | null = null;
+
     private constructor(
-        extensionUri: vscode.Uri,
+        private readonly _extensionUri: vscode.Uri,
         project: PanelProject,
         outline: SymbolOutline,
     ) {
-        super(extensionUri, {
+        super(_extensionUri, {
             project,
             viewType: "aetModBrowser",
             title: vscode.l10n.t("Mod Browser"),
@@ -60,6 +77,22 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 "  #root { height: 100%; }",
         });
         this._outline = outline;
+
+        // A disposed webview cannot veto its own close, so each page's session, which mirrored its
+        // staged queue as it changed, offers to save what is left - one after the other.
+        this.onDidDispose(() => {
+            creditsCrawl.closed(this);
+            void this._closeEveryLocalisation();
+        });
+
+        // The crawl's title-bar commands apply to the tab in front: this one says which credits
+        // grid it shows whenever it comes forward, and again whenever its page changes.
+        this.panel.onDidChangeViewState((e) => {
+            if (e.webviewPanel.active) {
+                creditsCrawl.front(this, this._creditsGrid());
+            }
+        });
+        creditsCrawl.front(this, null);
     }
 
     /** Opens the project's panel on an outline, or turns the open one to it. */
@@ -93,10 +126,37 @@ export class ModBrowserPanel extends WebviewPanelHost<
         ModBrowserPanel._panels.disposeAll();
     }
 
+    /**
+     * Tells every open localisation page of one project its files may have changed underneath it.
+     * The page decides: one with nothing staged re-reads, one with staged edits does not.
+     */
+    static invalidateLocalisation(projectKey: string): void {
+        for (const panel of ModBrowserPanel._panels.forProject(projectKey)) {
+            for (const session of panel._localisation.values()) {
+                session.invalidate();
+            }
+        }
+    }
+
     protected async onMessage(msg: ModBrowserToHost): Promise<void> {
         if (msg.type === "ready") {
             this._ready = true;
             this._sendOutline();
+        }
+        if (msg.type === "openLocalisation") {
+            await this._openLocalisation(msg);
+        }
+        if (msg.type === "closeLocalisation" && typeof msg.page === "string") {
+            await this._closeLocalisation(msg.page);
+        }
+        if (
+            msg.type === LOCALISATION_ENVELOPE &&
+            typeof msg.page === "string"
+        ) {
+            // The grid stages its own command type; the session never looks inside one.
+            await this._localisation
+                .get(msg.page)
+                ?.handle(msg.message as LocalisationEditorToHost);
         }
         if (msg.type === "run") {
             await this._run(msg);
@@ -120,6 +180,114 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 "revealFileInOS",
                 vscode.Uri.file(msg.path),
             );
+        }
+    }
+
+    /**
+     * Opens a localisation page: a session over its files, and word to the page of which editor
+     * they get. Only files the project's server lists as localisation files are opened - the list
+     * comes from the webview.
+     */
+    private async _openLocalisation(
+        msg: ModBrowserOpenLocalisation,
+    ): Promise<void> {
+        if (typeof msg.page !== "string" || !Array.isArray(msg.files)) {
+            return;
+        }
+        const page = msg.page;
+        const files = msg.files.filter(
+            (file): file is string => typeof file === "string",
+        );
+
+        // A page picked again before its last grid was let go: that grid's work is offered first.
+        await this._closeLocalisation(page);
+
+        const listed = await this.project.gateway.requestOr(
+            "aet/getLocalisationProjects",
+            {},
+            { projects: [] },
+        );
+        const known = listed.projects ?? [];
+        const first = known.find((p) => samePath(p.filePath, files[0] ?? ""));
+        if (
+            first === undefined ||
+            !files.every((file) =>
+                known.some((p) => samePath(p.filePath, file)),
+            )
+        ) {
+            this.post({
+                type: "localisationOpened",
+                page,
+                category: null,
+                error: vscode.l10n.t("Not a localisation file of this project"),
+            });
+            return;
+        }
+
+        const project = this.project;
+        const extensionUri = this._extensionUri;
+        this._localisation.set(
+            page,
+            new LocalisationSession(
+                {
+                    project,
+                    extensionUri,
+                    post: (message) =>
+                        this.post({
+                            type: LOCALISATION_ENVELOPE,
+                            page,
+                            message,
+                        }),
+                    openFile: (filePath, label, category) =>
+                        LocalisationEditorPanel.show(
+                            filePath,
+                            label,
+                            category,
+                            extensionUri,
+                            project,
+                        ),
+                },
+                files,
+                typeof msg.label === "string" ? msg.label : first.label,
+                first.category,
+                undefined,
+            ),
+        );
+        if (isCredits(first.category)) {
+            this._creditsPage = page;
+        }
+        creditsCrawl.shows(this, this._creditsGrid());
+        this.post({
+            type: "localisationOpened",
+            page,
+            category: first.category,
+        });
+    }
+
+    /** Lets a page's grid go: what is still staged against its files is offered for saving. */
+    private async _closeLocalisation(page: string): Promise<void> {
+        const session = this._localisation.get(page);
+        if (session === undefined) {
+            return;
+        }
+        this._localisation.delete(page);
+        if (this._creditsPage === page) {
+            this._creditsPage = null;
+        }
+        creditsCrawl.shows(this, this._creditsGrid());
+        await session.promptSaveOnClose();
+    }
+
+    /** The grid of the credits page this tab shows, or null while it shows none. */
+    private _creditsGrid(): LocalisationSession | null {
+        return this._creditsPage === null
+            ? null
+            : (this._localisation.get(this._creditsPage) ?? null);
+    }
+
+    private async _closeEveryLocalisation(): Promise<void> {
+        for (const page of [...this._localisation.keys()]) {
+            await this._closeLocalisation(page);
         }
     }
 

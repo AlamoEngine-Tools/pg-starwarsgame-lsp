@@ -40,7 +40,15 @@ public sealed record GetSymbolOutlineResult(IReadOnlyList<SymbolPageSummary> Pag
 
 /// <param name="Page">The page's key: <c>xml:&lt;type&gt;</c>, <c>models</c>, <c>enums</c> and the rest.</param>
 /// <param name="Count">How many entries the page lists.</param>
-public sealed record SymbolPageSummary(string Page, int Count);
+public sealed record SymbolPageSummary(string Page, int Count)
+{
+    /// <summary>
+    ///     The files a page is read from, for a page that is files (#384): a localisation file, or
+    ///     the language siblings a single-language format spreads one file over, in the order their
+    ///     languages take as columns. Null for every other page.
+    /// </summary>
+    public IReadOnlyList<string>? Files { get; init; }
+}
 
 [PublicAPI]
 public sealed record SymbolLayer(int Rank, string Name);

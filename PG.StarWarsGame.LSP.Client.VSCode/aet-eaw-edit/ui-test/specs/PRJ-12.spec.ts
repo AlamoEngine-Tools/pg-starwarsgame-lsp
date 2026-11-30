@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { expect } from "@wdio/globals";
 import { notification, projectsReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { confirmDialog, editCell, openTextFile, pressTile, save, saveTitle, treeRows } from "./locGrid.js";
+import { confirmDialog, editCell, openTextFile, pressAction, save, saveTitle, treeRows } from "./locGrid.js";
 
 const shared = "C:\\temp\\aet-test-PRJ-multi\\shared\\Data\\Text";
 const readOnly = (verb: string): RegExp =>
@@ -40,7 +40,7 @@ describe("PRJ-12", () => {
         await inNewestWebview(async () => {
             // The edit stays staged.
             expect(await saveTitle()).not.toBe("Save - nothing is staged");
-            await pressTile("Export DAT");
+            await pressAction("Export DAT");
             await confirmDialog("Export");
         });
         const exported = await notification((m) => readOnly("DAT export failed").test(m));

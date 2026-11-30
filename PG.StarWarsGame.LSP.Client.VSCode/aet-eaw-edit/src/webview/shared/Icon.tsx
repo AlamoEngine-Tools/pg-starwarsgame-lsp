@@ -81,6 +81,7 @@ import {
     IconHistory,
     IconId,
     IconInfoCircle,
+    IconLanguage,
     IconLayersUnion,
     IconLayoutGrid,
     IconLink,
@@ -477,6 +478,11 @@ const ICONS = {
     behaviour: IconActivity,
     // One value of an enum.
     enumValue: IconPoint,
+    // The Localisation outline's files and their keys: texts in several languages.
+    localisation: IconLanguage,
+    // The Story outline's campaigns and their factions' stories: the world a story plays in, as
+    // `world` is on the story graph.
+    campaign: IconWorld,
     // What a story event type is, on its tile in the story graph's palette: one glyph per kind
     // of thing that happened. Events that are one thing under two names share one. The events
     // that are about a planet, a flag, credits, speech or a script take the story's own marks

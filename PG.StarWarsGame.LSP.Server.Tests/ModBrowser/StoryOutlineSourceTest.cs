@@ -195,6 +195,18 @@ public sealed class StoryOutlineSourceTest
     }
 
     /// <summary>
+    ///     A faction's story has no preview tiles; what it opens into is its graph, which is the
+    ///     client's page to build (#385). Until an entry says otherwise, opening one only selects it.
+    /// </summary>
+    [Fact]
+    public void ANode_SaysAFactionsStoryHasNoPreview()
+    {
+        var node = Source().Node(GalacticPage, "GC/Empire");
+
+        Assert.Equal(new SymbolAction("open", "noPreview"), node.Open);
+    }
+
+    /// <summary>
     ///     The order the player meets the battles - the model's rank - and neither the order the
     ///     files sort in nor the order the model happens to hold them in.
     /// </summary>

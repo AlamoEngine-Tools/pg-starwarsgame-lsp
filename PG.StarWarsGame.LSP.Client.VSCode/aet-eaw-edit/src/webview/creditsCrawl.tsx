@@ -205,7 +205,10 @@ const Overlay = styled.div`
     ${tokensCss}
     ${dockHeaderCss}
 
-    position: absolute;
+    /* Fixed, not absolute: the crawl covers the tab it is played in, whatever holds the grid there.
+       As a page of the Mod Browser the grid is one cell of a larger layout, and a crawl placed
+       against the grid would play with the browser's tree and tabs still standing around it. */
+    position: fixed;
     inset: 0;
     z-index: 10;
     display: flex;

@@ -63,13 +63,26 @@ public sealed class LocalisationOutlineSourceTest
     private static (LocalisationOutlineSource Source, MockFileSystem Files, CountingReader Reader,
         LocalisationProjectRegistry Registry) Build()
     {
-        var files = new MockFileSystem(new Dictionary<string, MockFileData>
-        {
-            [ModTexts] = new("key,ENGLISH,GERMAN\nTEXT_B,Beta,\nTEXT_A,Alpha,Alfa\nTEXT_C,,\n"),
-            [ModCredits] = new("key,ENGLISH\nCREDIT_ROLE,Director\nCREDIT_ROLE,Producer\n"),
-            [CoreTexts] = new("key,ENGLISH\nTEXT_CORE,Core\n"),
-            [Unregistered] = new("key,ENGLISH\nTEXT_NOTE,Note\n")
-        });
+        return Build(new Dictionary<string, MockFileData>
+            {
+                [ModTexts] = new("key,ENGLISH,GERMAN\nTEXT_B,Beta,\nTEXT_A,Alpha,Alfa\nTEXT_C,,\n"),
+                [ModCredits] = new("key,ENGLISH\nCREDIT_ROLE,Director\nCREDIT_ROLE,Producer\n"),
+                [CoreTexts] = new("key,ENGLISH\nTEXT_CORE,Core\n"),
+                [Unregistered] = new("key,ENGLISH\nTEXT_NOTE,Note\n")
+            },
+            [
+                // Highest layer first, as the loader lists them.
+                new LocProjectInfo("MasterTextFile.csv", ModTexts, "Csv", "Mod", 1),
+                new LocProjectInfo("creditstext.csv", ModCredits, "Csv", "Mod", 1, LocCategory.Credits),
+                new LocProjectInfo("MasterTextFile.csv", CoreTexts, "Csv", "Core", 0)
+            ]);
+    }
+
+    private static (LocalisationOutlineSource Source, MockFileSystem Files, CountingReader Reader,
+        LocalisationProjectRegistry Registry) Build(Dictionary<string, MockFileData> onDisk,
+            IReadOnlyList<LocProjectInfo> registered)
+    {
+        var files = new MockFileSystem(onDisk);
         var services = new ServiceCollection();
         services.AddSingleton<IFileSystem>(files);
         services.SupportPetroglyphHashing();
@@ -79,13 +92,8 @@ public sealed class LocalisationOutlineSourceTest
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
         var provider = services.BuildServiceProvider();
 
-        // Highest layer first, as the loader lists them.
         var registry = new LocalisationProjectRegistry();
-        registry.Set([
-            new LocProjectInfo("MasterTextFile.csv", ModTexts, "Csv", "Mod", 1),
-            new LocProjectInfo("creditstext.csv", ModCredits, "Csv", "Mod", 1, LocCategory.Credits),
-            new LocProjectInfo("MasterTextFile.csv", CoreTexts, "Csv", "Core", 0)
-        ]);
+        registry.Set(registered);
         var reader = new CountingReader(provider.GetRequiredService<ILocalisationRowReader>());
         var source = new LocalisationOutlineSource(registry, reader, provider.GetRequiredService<IFileHelper>(),
             NullLogger<LocalisationOutlineSource>.Instance);
@@ -110,11 +118,7 @@ public sealed class LocalisationOutlineSourceTest
     {
         var pages = Source().Pages(SymbolOutlines.Localisation);
 
-        Assert.Equal(
-        [
-            new SymbolPageSummary(ModPage, 3), new SymbolPageSummary(CreditsPage, 1),
-            new SymbolPageSummary(CorePage, 1)
-        ], pages);
+        Assert.Equal([(ModPage, 3), (CreditsPage, 1), (CorePage, 1)], pages.Select(p => (p.Page, p.Count)));
     }
 
     [Fact]
@@ -212,6 +216,18 @@ public sealed class LocalisationOutlineSourceTest
     }
 
     /// <summary>
+    ///     A key has no preview of its own: its page is the file's (#384). Opening one only selects
+    ///     it, where a tab with its name alone would show nothing.
+    /// </summary>
+    [Fact]
+    public void ANode_SaysAKeyHasNoPreview()
+    {
+        var node = Source().Node(ModPage, "TEXT_A");
+
+        Assert.Equal(new SymbolAction("open", "noPreview"), node.Open);
+    }
+
+    /// <summary>
     ///     A page key comes from the client. Only a file the project registers is read: a key naming
     ///     any other path lists nothing, whatever sits there.
     /// </summary>
@@ -236,8 +252,8 @@ public sealed class LocalisationOutlineSourceTest
 
         var pages = source.Pages(SymbolOutlines.Localisation);
 
-        Assert.Contains(new SymbolPageSummary(GonePage, 0), pages);
-        Assert.Contains(new SymbolPageSummary(ModPage, 3), pages);
+        Assert.Contains((GonePage, 0), pages.Select(p => (p.Page, p.Count)));
+        Assert.Contains((ModPage, 3), pages.Select(p => (p.Page, p.Count)));
         Assert.Equal(0, source.Page(new GetSymbolPageParams(GonePage)).Total);
     }
 
@@ -269,5 +285,105 @@ public sealed class LocalisationOutlineSourceTest
 
         var page = source.Page(new GetSymbolPageParams(ModPage));
         Assert.Equal("TEXT_ONLY", Assert.Single(page.Rows).Name);
+    }
+
+    // ── language siblings: one page for the set ──────────────────────────────
+    //
+    // A format that holds one language per file spreads one logical file over several, named
+    // <file>_<LANGUAGE>. The grid opens such a set as one table, a column per language, and the
+    // navigator lists it as one entry (#384). The outline's page is that set, so the page and the
+    // table it opens into are the same thing, and coverage is counted across the set's languages.
+
+    private const string English = "/set/text/MasterTextFile_ENGLISH.properties";
+    private const string German = "/set/text/MasterTextFile_GERMAN.properties";
+    private const string LoneFrench = "/set/other/Tips_FRENCH.properties";
+    private const string SetPage = LocalisationOutlineSource.PagePrefix + "/set/text/mastertextfile.properties";
+    private const string LonePage = LocalisationOutlineSource.PagePrefix + LoneFrench;
+
+    /// <summary>
+    ///     English holds TEXT_A and TEXT_B, German TEXT_B and TEXT_C. A French file sits alone in
+    ///     another folder: a set of one is no set.
+    /// </summary>
+    private static (LocalisationOutlineSource Source, MockFileSystem Files, CountingReader Reader,
+        LocalisationProjectRegistry Registry) BuildSet()
+    {
+        return Build(new Dictionary<string, MockFileData>
+            {
+                [English] = new("TEXT_A=Alpha\nTEXT_B=Beta\n"),
+                [German] = new("TEXT_B=Beta auf Deutsch\nTEXT_C=Gamma auf Deutsch\n"),
+                [LoneFrench] = new("TEXT_TIP=Astuce\n")
+            },
+            [
+                // Out of language order, as a directory listing may hand them over.
+                new LocProjectInfo("MasterTextFile_GERMAN.properties", German, "Nls", "Mod", 1, Language: "GERMAN"),
+                new LocProjectInfo("MasterTextFile_ENGLISH.properties", English, "Nls", "Mod", 1,
+                    Language: "ENGLISH"),
+                new LocProjectInfo("Tips_FRENCH.properties", LoneFrench, "Nls", "Mod", 1, Language: "FRENCH")
+            ]);
+    }
+
+    [Fact]
+    public void LanguageSiblings_AreOnePage_NamedForTheFileWithoutItsLanguage_WithTheSetsFiles()
+    {
+        var pages = BuildSet().Source.Pages(SymbolOutlines.Localisation);
+
+        var set = Assert.Single(pages, p => p.Page == SetPage);
+        Assert.Equal(3, set.Count);
+        // The set's files by language, the order the grid's columns take.
+        Assert.Equal([English, German], set.Files);
+    }
+
+    [Fact]
+    public void AFileWithNoSibling_KeepsItsOwnPage()
+    {
+        var pages = BuildSet().Source.Pages(SymbolOutlines.Localisation);
+
+        var lone = Assert.Single(pages, p => p.Page == LonePage);
+        Assert.Equal(1, lone.Count);
+        Assert.Equal([LoneFrench], lone.Files);
+        Assert.Equal(2, pages.Count);
+    }
+
+    /// <summary>Keys in first-seen order across the set's files: the order the grid's merged table has.</summary>
+    [Fact]
+    public void ASetsPage_ListsEveryKeyOfItsFiles_WithCoverageAcrossTheSetsLanguages()
+    {
+        var page = BuildSet().Source.Page(new GetSymbolPageParams(SetPage));
+
+        Assert.Equal(["TEXT_A", "TEXT_B", "TEXT_C"], page.Rows.Select(r => r.Name));
+        Assert.Equal(["1/2", "2/2", "1/2"], page.Rows.Select(r => r.Value));
+        Assert.All(page.Rows, r => Assert.Equal(SetPage, r.Page));
+    }
+
+    [Fact]
+    public void AKeyOfASet_OpensWithTheFirstOfTheSetsFilesThatHoldsIt()
+    {
+        var source = BuildSet().Source;
+
+        Assert.Equal(English, source.Node(SetPage, "TEXT_B").File);
+        Assert.Equal(German, source.Node(SetPage, "TEXT_C").File);
+    }
+
+    [Fact]
+    public void ASet_IsReadAgain_WhenOneOfItsFilesChanged()
+    {
+        var (source, files, reader, _) = BuildSet();
+        source.Page(new GetSymbolPageParams(SetPage));
+        source.Pages(SymbolOutlines.Localisation);
+        Assert.Single(reader.FilesRead, f => f == German);
+
+        files.File.WriteAllText(German, "TEXT_B=Beta auf Deutsch\n");
+
+        var page = source.Page(new GetSymbolPageParams(SetPage));
+        Assert.Equal(["TEXT_A", "TEXT_B"], page.Rows.Select(r => r.Name));
+    }
+
+    /// <summary>A single-file page says which file it is, as a set's page says its files.</summary>
+    [Fact]
+    public void AFilesPage_NamesItsOneFile()
+    {
+        var pages = Source().Pages(SymbolOutlines.Localisation);
+
+        Assert.Equal([ModTexts], Assert.Single(pages, p => p.Page == ModPage).Files);
     }
 }

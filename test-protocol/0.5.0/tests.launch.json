@@ -809,6 +809,18 @@
       "aet-eaw-edit.lsp.source.baseGameDirectory": "{eaw}"
     }
   },
+  "PRV-87": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-88": {
+    "open": "C:\\temp\\aet-test-SET-set"
+  },
+  "PRV-89": {
+    "open": "C:\\temp\\aet-test-SET-set"
+  },
+  "PRV-90": {
+    "open": "{repo}\\foc"
+  },
   "STY-12": {
     "open": "{repo}\\eaw",
     "settings": {

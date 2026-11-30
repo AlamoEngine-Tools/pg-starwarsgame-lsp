@@ -265,12 +265,12 @@
       "editor/title": [
         {
           "command": "aet-eaw-edit.lsp.previewCreditsCrawl",
-          "when": "activeWebviewPanelId == aetCreditsEditor",
+          "when": "activeWebviewPanelId == aetCreditsEditor || activeWebviewPanelId == aetModBrowser && aet-eaw-edit.creditsCrawl.available",
           "group": "navigation@1"
         },
         {
           "command": "aet-eaw-edit.lsp.previewCreditsCrawlFullScreen",
-          "when": "activeWebviewPanelId == aetCreditsEditor",
+          "when": "activeWebviewPanelId == aetCreditsEditor || activeWebviewPanelId == aetModBrowser && aet-eaw-edit.creditsCrawl.available",
           "group": "navigation@2"
         }
       ],

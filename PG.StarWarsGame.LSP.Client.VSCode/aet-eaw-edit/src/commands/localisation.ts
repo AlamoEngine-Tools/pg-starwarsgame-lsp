@@ -8,6 +8,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 
 import { cfg } from "../hostSettings";
+import { creditsCrawl } from "../creditsCrawl";
 import { LocalisationEditorPanel } from "../localisationEditorPanel";
 import {
     LocTreeItem,
@@ -168,14 +169,17 @@ export function register(
             },
         ),
         // The crawl lives in the editor title bar, where a preview belongs - the same place a
-        // Markdown or LaTeX editor puts one. Both are gated to the credits panel by its view type.
+        // Markdown or LaTeX editor puts one. Both are offered on a tab that shows a credits grid:
+        // the standalone editor by its view type, the Mod Browser while its page is a credits
+        // file's. Either way the grid is asked for its staged rows first - the preview is of what
+        // is about to be saved.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.previewCreditsCrawl",
-            () => LocalisationEditorPanel.previewCrawl(false),
+            () => creditsCrawl.request(false),
         ),
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.previewCreditsCrawlFullScreen",
-            () => LocalisationEditorPanel.previewCrawl(true),
+            () => creditsCrawl.request(true),
         ),
         // Export was only ever reachable from inside the old sidebar webview; the tree is the
         // natural home for it, and a menu entry needs a real command behind it.

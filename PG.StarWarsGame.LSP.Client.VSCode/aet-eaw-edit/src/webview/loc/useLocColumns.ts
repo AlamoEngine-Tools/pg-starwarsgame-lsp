@@ -18,8 +18,6 @@ export interface LocColumns {
     hidden: Set<string>;
     /** The languages on screen, in declaration order. */
     shownLanguages: string[];
-    /** `grid-template-columns` for the header and every row, so the two cannot drift apart. */
-    columns: string;
     /** Shows or hides one language column. */
     toggleLanguage: (language: string, visible: boolean) => void;
     /**
@@ -97,13 +95,6 @@ export function useLocColumns(options: {
         [languages, hidden],
     );
 
-    // A trailing track for the column picker, which sits at the right-hand end of the header.
-    const columns = useMemo(
-        () =>
-            `260px ${shownLanguages.map(() => "minmax(160px, 1fr)").join(" ")} 32px`,
-        [shownLanguages],
-    );
-
     const materialise = useCallback(() => {
         // Materialises the default, so a later explicit choice does not silently reveal every
         // column the default was hiding.
@@ -130,5 +121,5 @@ export function useLocColumns(options: {
         [setHiddenLanguages, onHidden],
     );
 
-    return { hidden, shownLanguages, columns, toggleLanguage, materialise };
+    return { hidden, shownLanguages, toggleLanguage, materialise };
 }

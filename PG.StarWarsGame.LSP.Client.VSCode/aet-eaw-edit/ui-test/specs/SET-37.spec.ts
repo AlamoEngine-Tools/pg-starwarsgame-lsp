@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { editCell, openTextFile, rowTexts, saveTitle } from "./locGrid.js";
+import { editCell, openTextPage, rowTexts, saveTitle } from "./locGrid.js";
 
 const credits = "C:\\temp\\aet-test-SET-discard\\Data\\Text\\CreditsText.csv";
 const nothingStaged = "Save - nothing is staged";
@@ -26,7 +26,7 @@ describe("SET-37", () => {
     });
 
     it("stands beside Save, disabled with the reason while nothing is staged", async () => {
-        await openTextFile("Credits files", "CreditsText.csv");
+        await openTextPage("CreditsText.csv");
         await inNewestWebview(async () => {
             await (await browser.$("button.toolbar-discard")).waitForExist({ timeout: 120_000 });
             expect(await saveTitle()).toBe(nothingStaged);

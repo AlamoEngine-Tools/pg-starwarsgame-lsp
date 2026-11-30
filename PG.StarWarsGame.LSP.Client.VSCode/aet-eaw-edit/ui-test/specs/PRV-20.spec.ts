@@ -1,4 +1,4 @@
-// PRV-20: the Mod Browser view's four outlines open one panel; its table pages 200 rows at a time.
+// PRV-20: the Mod Browser view's outlines, as the server names them, open one panel; its table pages 200 rows at a time.
 import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
@@ -14,8 +14,8 @@ describe("PRV-20", () => {
         await serverReady();
     });
 
-    it("lists four outlines and declares no feature flag", async () => {
-        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema"]);
+    it("lists the server's outlines and declares no feature flag", async () => {
+        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema", "Localisation", "Story"]);
         const manifest = JSON.parse(fs.readFileSync(path.join(client, "package.json"), "utf8"));
         const keys = manifest.contributes.configuration.flatMap((c: any) => Object.keys(c.properties ?? {}));
         expect(keys).not.toContain("aet-eaw-edit.features.tools.modBrowser");

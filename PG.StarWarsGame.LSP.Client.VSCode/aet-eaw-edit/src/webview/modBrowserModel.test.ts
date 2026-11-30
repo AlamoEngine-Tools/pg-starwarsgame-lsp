@@ -9,6 +9,7 @@ import {
     factLabel,
     fileSize,
     filterActive,
+    isLocalisationList,
     kindChoices,
     listColumns,
     NO_FILTER,
@@ -29,6 +30,7 @@ import {
     relationLabel,
     rowInertReason,
     rowTypeLabel,
+    valueColumnLabel,
 } from "./modBrowserModel";
 
 /** The Schema outline's words and pictures (#270). */
@@ -97,19 +99,19 @@ describe("the Schema outline", () => {
 
     // An enum's values list keys and values as fields of their own; no value behaves like anything.
     it("gives an enum's values list a Value column", () => {
-        assert.deepEqual(listColumns(undefined), [
+        assert.deepEqual(listColumns("xml:GameObjectType", undefined), [
             "name",
             "type",
             "kinds",
             "origin",
         ]);
-        assert.deepEqual(listColumns("models"), [
+        assert.deepEqual(listColumns("xml:GameObjectType", "models"), [
             "name",
             "type",
             "kinds",
             "origin",
         ]);
-        assert.deepEqual(listColumns("values"), [
+        assert.deepEqual(listColumns("enums", "values"), [
             "name",
             "value",
             "type",
@@ -551,5 +553,83 @@ describe("filterActive", () => {
         assert.equal(filterActive({ ...NO_FILTER, query: "Star" }), true);
         assert.equal(filterActive({ ...NO_FILTER, kinds: ["HeroUnit"] }), true);
         assert.equal(filterActive({ ...NO_FILTER, origins: ["game"] }), true);
+    });
+});
+
+/**
+ * The Localisation and Story outlines (#384): the server names their pages by what they hold - a
+ * file's path, a campaign's name - so the words are read off the key.
+ */
+describe("the Localisation and Story outlines", () => {
+    it("names a localisation list by its file, whichever way its path is written", () => {
+        assert.equal(
+            pageLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
+            "MasterTextFile.csv",
+        );
+        assert.equal(
+            pageLabel("loc:D:\\mod\\Data\\Text\\MasterTextFile_ENGLISH.dat"),
+            "MasterTextFile_ENGLISH.dat",
+        );
+    });
+
+    it("names a story list by its campaign", () => {
+        assert.equal(
+            pageLabel("story:Full_Story_Campaign_Underworld"),
+            "Full_Story_Campaign_Underworld",
+        );
+    });
+
+    it("pictures their lists and entries as texts and as a campaign", () => {
+        assert.equal(
+            pageIcon("loc:D:/mod/Data/Text/Credits.csv"),
+            "localisation",
+        );
+        assert.equal(pageIcon("story:Galactic_Conquest"), "campaign");
+    });
+
+    // A key behaves like nothing and is of no type: what its row says is how far it is translated.
+    it("gives a localisation list its coverage and no type or behaviour", () => {
+        assert.deepEqual(
+            listColumns("loc:D:/mod/Data/Text/MasterTextFile.csv", undefined),
+            ["name", "value", "origin"],
+        );
+        assert.equal(
+            valueColumnLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
+            "Coverage",
+        );
+        assert.equal(valueColumnLabel("enums"), "Value");
+    });
+
+    // The grid is the page of a localisation file's own list, and of no other list.
+    it("gives a localisation file's own list the grid for its page", () => {
+        assert.equal(
+            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", undefined),
+            true,
+        );
+        assert.equal(
+            isLocalisationList("xml:GameObjectType", undefined),
+            false,
+        );
+        assert.equal(
+            isLocalisationList("story:Galactic_Conquest", undefined),
+            false,
+        );
+        assert.equal(
+            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", "values"),
+            false,
+        );
+    });
+
+    it("gives a story list and a faction's battles a name and an origin", () => {
+        assert.deepEqual(listColumns("story:Galactic_Conquest", undefined), [
+            "name",
+            "origin",
+        ]);
+        assert.deepEqual(listColumns("story:Galactic_Conquest", "battles"), [
+            "name",
+            "origin",
+        ]);
+        assert.equal(relationLabel("battles"), "Battles");
+        assert.equal(relationIcon("battles"), "tactical");
     });
 });

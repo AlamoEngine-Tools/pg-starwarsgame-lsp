@@ -148,6 +148,20 @@
   Plain text keeps the tick shorthand, `t12` for tick 12; wildcards and regular expressions read a row
   with its tick first, so `^t12 ` asks for that tick
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
+- **Localisation and Story in the Mod Browser** - the Mod Browser view lists two more outlines. Localisation
+  has a list for each localisation file, and the language files of one set are one list. Its page is the
+  translation grid or the credits editor, in the browser's own tab: edits are staged and saved there, and
+  leaving the page with staged changes offers to save them. While the page is a credits file's, the editor
+  title bar carries the credits preview and the full-screen crawl. Story has a list for each campaign with a
+  faction story, naming its factions, and a faction lists its battles in play order
+  ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),
+  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+- **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
+  Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
+  stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock
+  keeps the content elements. The reason a file is not edited stands on the line under the table. The grid
+  is the table the Mod Browser's lists use, and the credits crawl played full screen covers the whole tab
+  ([#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
 
 ### Fixes
 

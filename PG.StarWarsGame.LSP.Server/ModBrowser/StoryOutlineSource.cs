@@ -62,8 +62,10 @@ public sealed class StoryOutlineSource(IStoryModelService models, IGameIndexServ
         if (Key(page, id) is not { } key) return new GetSymbolNodeResult(null, []);
 
         var battles = Battles(key).Count;
+        // A faction's story has no preview tiles: what it opens into is its graph, the client's page.
         return new GetSymbolNodeResult(Entry(key, Origin(key.Campaign)),
-            [new SymbolRelation(BattlesRelation, battles, battles == 0 ? "none" : null)]);
+                [new SymbolRelation(BattlesRelation, battles, battles == 0 ? "none" : null)])
+            { Open = new SymbolAction("open", "noPreview") };
     }
 
     // A campaign's factions, in the order the campaign declares their stories.
@@ -119,8 +121,8 @@ public sealed class StoryOutlineSource(IStoryModelService models, IGameIndexServ
     private (string Key, string? Name) Origin(string campaign)
     {
         var current = index.Current;
-        if (current.ResolveOfType(campaign, CampaignType) is not { Origin: FileOrigin file } symbol)
-            return ("game", null);
-        return ("layer:" + current.LayerRankOf(symbol), current.Documents.GetValueOrDefault(file.Uri)?.LayerName);
+        return current.ResolveOfType(campaign, CampaignType) is { Origin: FileOrigin file } symbol
+            ? ("layer:" + current.LayerRankOf(symbol), current.Documents.GetValueOrDefault(file.Uri)?.LayerName)
+            : ("game", null);
     }
 }

@@ -1,21 +1,23 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// What the two text editors put above their table and at the top of their dock.
+// What the two text editors put above their table: the shared page toolbar, with what a
+// localisation page stages and does to its file.
 //
-// The page toolbar carries what the page does to its file: Save and the verdict. The dock's
-// header keeps the one thing it reports - why nothing here can be changed - and is not drawn at all
-// while there is nothing to report.
+// The bar carries what the page does to its file: Save and Discard, the file's own actions after
+// them, and the verdict last. Why a file cannot be changed is said by every control it holds back,
+// and once in full on the line under the table.
 //
 // Shared because the two editors had both byte-for-byte identical, and because they read out state
 // (how many edits are staged, how the last validation went) that must be phrased the same way in
 // both or the same situation looks like two different ones.
 
 import * as l10n from "@vscode/l10n";
+import { ReactNode } from "react";
+
 import { LocProblem, ValidationState } from "./useLocPanel";
 import { useReadOnly } from "./readOnly";
 import { validateTitle } from "./validateState";
-import { Icon } from "../shared/Icon";
 import { PageToolbar } from "../shared/PageToolbar";
 import { SeverityTag } from "../shared/SeverityTag";
 
@@ -27,6 +29,8 @@ export function LocPageToolbar(props: {
     onSave: () => void;
     onDiscard: () => void;
     onValidate: () => void;
+    /** What the page does to its file as a whole, after Save: the file's actions. */
+    actions: ReactNode;
 }): React.JSX.Element {
     const readOnly = useReadOnly();
     return (
@@ -47,6 +51,7 @@ export function LocPageToolbar(props: {
                         : l10n.t("Save - nothing is staged"),
                 onSave: props.onSave,
             }}
+            actions={props.actions}
             verdict={
                 <SeverityTag
                     severity={props.validation}
@@ -60,19 +65,5 @@ export function LocPageToolbar(props: {
                 />
             }
         />
-    );
-}
-
-/**
- * State, where the dock keeps it: why nothing here can be changed, in full. The controls each say
- * it too, but a tile has room for half of it. Nothing while the file can be changed.
- */
-export function LocDockHeader(): React.JSX.Element | null {
-    const readOnly = useReadOnly();
-    return readOnly === null ? null : (
-        <span className="read-only-note" title={readOnly}>
-            <Icon name="readOnly" />
-            {readOnly}
-        </span>
     );
 }

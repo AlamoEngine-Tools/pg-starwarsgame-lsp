@@ -161,10 +161,24 @@ describe("Chrome pictures", () => {
                 project: { filePath, label: fileLabel, category: "text" },
             });
             await inNewestWebview(async () => {
-                await (await browser.$(".dock-tile")).waitForExist({ timeout: 120_000 });
+                await (await browser.$(".grid-frame table.data-table tbody tr[data-row-key]")).waitForExist({
+                    timeout: 120_000,
+                });
                 await browser.pause(3000);
             });
             await capture("text-1-grid");
+        });
+
+        // The same grid as a page of the Mod Browser (#384): the browser's rail and tabs around it.
+        it("takes the localisation grid as the Mod Browser's page", async () => {
+            await command("aet-eaw-edit.lsp.openModBrowser", { outline: "localisation" });
+            await inNewestWebview(async () => {
+                await (await browser.$(".grid-frame table.data-table tbody tr[data-row-key]")).waitForExist({
+                    timeout: 120_000,
+                });
+                await browser.pause(3000);
+            });
+            await capture("text-2-page");
         });
     }
 

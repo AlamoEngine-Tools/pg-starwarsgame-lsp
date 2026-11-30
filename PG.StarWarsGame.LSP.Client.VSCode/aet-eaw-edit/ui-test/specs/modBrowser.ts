@@ -3,7 +3,10 @@ import { browser } from "@wdio/globals";
 import { clickViewItem } from "../protocol.js";
 
 /** Opens a project's browser on an outline, as a click in the Mod Browser view does - under the project's row when several run. */
-export async function openOutline(outline: "Game Data" | "Assets" | "Scripts" | "Schema", project?: string): Promise<void> {
+export async function openOutline(
+    outline: "Game Data" | "Assets" | "Scripts" | "Schema" | "Localisation" | "Story",
+    project?: string,
+): Promise<void> {
     await (project === undefined ? clickViewItem("Mod Browser", outline) : clickViewItem("Mod Browser", project, outline));
 }
 

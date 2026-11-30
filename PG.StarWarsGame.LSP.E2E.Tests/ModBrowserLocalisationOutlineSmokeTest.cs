@@ -42,6 +42,9 @@ public sealed class ModBrowserLocalisationOutlineSmokeTest(LocalisationServerFix
         Assert.Equal(3, PageOf(outline, fixture.MasterTextPath).Count);
         // The credits repeat two keys over five rows.
         Assert.Equal(2, PageOf(outline, fixture.CreditsPath).Count);
+        // A CSV holds every language itself, so each file is a page of its own and names itself.
+        Assert.Equal(Path.GetFullPath(fixture.MasterTextPath),
+            Path.GetFullPath(Assert.Single(PageOf(outline, fixture.MasterTextPath).Files!)), ignoreCase: true);
     }
 
     [Fact]

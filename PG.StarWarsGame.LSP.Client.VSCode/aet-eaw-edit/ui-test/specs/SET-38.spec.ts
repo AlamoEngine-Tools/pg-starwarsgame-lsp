@@ -8,7 +8,7 @@
 import { browser, expect } from "@wdio/globals";
 import { serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { openTextFile, rowTexts } from "./locGrid.js";
+import { openTextPage, rowTexts } from "./locGrid.js";
 
 const PLATE = ".grid-column .search-plate";
 const FIELD = `${PLATE} .search-plate-field`;
@@ -33,7 +33,7 @@ interface Plate {
 async function plate(): Promise<Plate | null> {
     return browser.execute((selector: string) => {
         const el = document.querySelector<HTMLElement>(selector);
-        const grid = document.querySelector(".grid-area");
+        const grid = document.querySelector(".grid-frame .data-table-scroll");
         if (!el || !grid) return null;
         const box = el.getBoundingClientRect();
         const area = grid.getBoundingClientRect();
@@ -125,8 +125,8 @@ async function pickScope(row: string): Promise<void> {
 describe("SET-38", () => {
     before(async () => {
         await serverReady();
-        await openTextFile("Text files", "mastertextfile_english.dat");
-        await browser.waitUntil(async () => (await tabLabels()).includes("Loc: mastertextfile_english.dat"), {
+        await openTextPage("mastertextfile_english.dat");
+        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), {
             timeout: 60_000,
         });
         // The Inherited count arrives once the file is compared with the game's, and widens its button;
@@ -138,7 +138,7 @@ describe("SET-38", () => {
 
     it("stands on the grid's lower right corner, one row while closed, and leaves the dock without a search", async () => {
         await inNewestWebview(async () => {
-            await (await browser.$(".grid-area")).waitForExist({ timeout: 60_000 });
+            await (await browser.$(".grid-frame .data-table-scroll")).waitForExist({ timeout: 60_000 });
             const closed = await plate();
             expect(closed).not.toBeNull();
             expect(closed?.field).toBe(false);
