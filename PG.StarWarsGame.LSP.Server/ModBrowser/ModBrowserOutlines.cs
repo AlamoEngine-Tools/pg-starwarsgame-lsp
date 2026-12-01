@@ -25,7 +25,8 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
     /// <summary>
     ///     One page, from the source that owns it; empty for a page no source owns. A relation is its
     ///     entry's, so the entry's page decides the source - unless it is a page of the entry's
-    ///     dossier, which answers for the path asked for and lists nothing on one that cuts it.
+    ///     dossier, which answers for the path asked for and lists nothing where an exclusion leaves
+    ///     it out.
     /// </summary>
     public GetSymbolPageResult Page(GetSymbolPageParams request)
     {
@@ -49,8 +50,9 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
 
     /// <summary>
     ///     One entry, from the source that owns its page; no entry for a page no source owns. Of the
-    ///     pages its source lists, those its path cuts are left out; a page another source adds comes
-    ///     first, counted. What is left besides is the entry's references, as its source lists them.
+    ///     pages its source lists, those its path does not answer or an exclusion leaves out are left
+    ///     out; a page another source adds comes first, counted. What is left besides is the entry's
+    ///     references, as its source lists them.
     /// </summary>
     /// <param name="page">The page the entry is listed on.</param>
     /// <param name="id">The entry's id.</param>

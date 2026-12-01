@@ -216,9 +216,9 @@ public sealed class CampaignMapSourceTest
         Assert.Equal(["Hoth_Yavin"], routes.Select(r => r.Name));
     }
 
-    /// <summary>A route lists its two ends; reached from one of them, the way back is no way on.</summary>
+    /// <summary>A route lists its two ends, also reached from one of them: the tree is recursive.</summary>
     [Fact]
-    public void ARoute_ListsItsTwoPlanets_UnlessOneOfThemIsOnThePath()
+    public void ARoute_ListsItsTwoPlanets_OnEveryPath()
     {
         var (outlines, _) = Build();
         var route = new SymbolStep(Routes, "Hoth_Yavin");
@@ -226,9 +226,11 @@ public sealed class CampaignMapSourceTest
         var ofTheMap = outlines.Node(route.Page, route.Id, [s_campaign, s_map]);
         var ends = Rows(outlines, route, CampaignMapSource.PlanetsPage, s_campaign, s_map);
         var ofAPlanet = outlines.Node(route.Page, route.Id, [s_campaign, s_map, s_hoth]);
+        var endsOfAPlanet = Rows(outlines, route, CampaignMapSource.PlanetsPage, s_campaign, s_map, s_hoth);
 
         Assert.Equal([(CampaignMapSource.PlanetsPage, 2)], Pages(ofTheMap));
         Assert.Equal(["Hoth", "Yavin"], ends.Select(r => r.Name));
-        Assert.Empty(Pages(ofAPlanet));
+        Assert.Equal([(CampaignMapSource.PlanetsPage, 2)], Pages(ofAPlanet));
+        Assert.Equal(["Hoth", "Yavin"], endsOfAPlanet.Select(r => r.Name));
     }
 }

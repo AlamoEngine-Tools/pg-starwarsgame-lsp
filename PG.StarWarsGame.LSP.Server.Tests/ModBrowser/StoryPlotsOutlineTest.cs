@@ -459,7 +459,7 @@ public sealed class StoryPlotsOutlineTest
 
     /// <summary>
     ///     Each is of its own kind and stands for its story, so a page of a story never shows beneath
-    ///     one of them, and none of them leads back to the story, its campaign or its faction.
+    ///     one of them, and every page beneath it is filtered to the story, its campaign and faction.
     /// </summary>
     [Fact]
     public void APlotFileAnEventAndAName_BindTheirStoryWithoutBeingIt()

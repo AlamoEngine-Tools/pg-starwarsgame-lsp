@@ -77,7 +77,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
             : new GetSymbolNodeResult(null, []);
     }
 
-    /// <summary>A map stands for its campaign: nothing beneath it leads back to one.</summary>
+    /// <summary>A map stands for its campaign: every page beneath it is filtered to that campaign.</summary>
     public IReadOnlyList<DossierBinding> Binds(string page, string id)
     {
         return Owns(page) && MapRow(id) is not null
@@ -196,7 +196,6 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => CampaignKind;
         public override string Key => MapRelation;
-        public override string LeadsTo => MapKind;
         public override bool IsPart => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -209,7 +208,6 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => MapKind;
         public override string Key => PlanetsPage;
-        public override string LeadsTo => PlanetKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -222,7 +220,6 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => MapKind;
         public override string Key => RoutesPage;
-        public override string LeadsTo => RouteKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -235,7 +232,6 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => PlanetKind;
         public override string Key => RoutesPage;
-        public override string LeadsTo => RouteKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -261,12 +257,11 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
         }
     }
 
-    /// <summary>A route's two ends. Reached from one of them, the way back is no way on.</summary>
+    /// <summary>A route's two ends, on every path: reached from one of them, it lists that one too.</summary>
     private sealed class RoutePlanets(CampaignMapSource on) : DossierPage
     {
         public override string Kind => RouteKind;
         public override string Key => PlanetsPage;
-        public override string LeadsTo => PlanetKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {

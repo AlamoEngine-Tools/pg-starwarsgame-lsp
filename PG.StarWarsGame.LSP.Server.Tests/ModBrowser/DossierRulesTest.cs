@@ -7,18 +7,18 @@ namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
 
 /// <summary>
 ///     What a node of the Mod Browser's tree shows depends on the path it was reached on (#497): a
-///     page is there while the path holds everything it is about and does not hold the kind it leads
-///     to, unless the dossier leaves it out.
+///     page is there while the path holds everything it is about, unless the dossier's filter leaves
+///     it out for a reason it states. The tree is recursive: no page is cut because the kind its rows
+///     are of is on the path already.
 /// </summary>
 public sealed class DossierRulesTest
 {
     /// <summary>A page that only declares where it shows; the rules never ask one for its rows.</summary>
-    private sealed class Page(string kind, string key, string[] about, string? leadsTo) : DossierPage
+    private sealed class Page(string kind, string key, string[] about) : DossierPage
     {
         public override string Kind => kind;
         public override string Key => key;
         public override IReadOnlyList<string> About => about;
-        public override string? LeadsTo => leadsTo;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -28,15 +28,15 @@ public sealed class DossierRulesTest
 
     private static readonly DossierPage[] s_pages =
     [
-        new Page("Campaign", "factions", [], "Faction"),
-        new Page("Campaign", "story", ["Faction"], "Story"),
+        new Page("Campaign", "factions", []),
         // A page every campaign has, whatever its path: it is what tells a campaign from an entry
         // that only binds one.
-        new Page("Campaign", "map", [], null),
-        new Page("Faction", "story", ["Campaign"], "Story"),
-        new Page("Faction", "campaigns", [], "Campaign"),
-        new Page("Planet", "tradeRoutes", ["Campaign"], "TradeRoute"),
-        new Page("SpaceUnit", "hardpoints", [], null)
+        new Page("Campaign", "map", []),
+        new Page("Faction", "campaigns", []),
+        new Page("Planet", "tradeRoutes", []),
+        // The one sort of page that exists only in a context.
+        new Page("Planet", "startingForces", ["Campaign"]),
+        new Page("SpaceUnit", "hardpoints", [])
     ];
 
     /// <summary>An entry that is of each of the kinds, and binds nothing else.</summary>
@@ -63,29 +63,31 @@ public sealed class DossierRulesTest
     }
 
     [Fact]
-    public void ACampaignAtTheRoot_ListsItsFactions_AndHasNoStory()
+    public void ACampaignAtTheRoot_ListsItsFactionsAndItsMap()
     {
         Assert.Equal(["Campaign/factions", "Campaign/map"], Shown(Entry("GC", "Campaign")));
     }
 
     [Fact]
-    public void AFactionAtTheRoot_ListsItsCampaigns_AndHasNoStory()
+    public void AFactionAtTheRoot_ListsItsCampaigns()
     {
         Assert.Equal(["Faction/campaigns"], Shown(Entry("Empire", "Faction")));
     }
 
-    /// <summary>A campaign is on the path: the faction's story is answered, and its campaigns lead back.</summary>
+    /// <summary>A campaign is on the path: the faction still lists its campaigns, which the campaign filters.</summary>
     [Fact]
-    public void AFactionBeneathACampaign_HasItsStory_AndNoCampaigns()
+    public void AFactionBeneathACampaign_StillListsItsCampaigns()
     {
-        Assert.Equal(["Faction/story"], Shown(Entry("GC", "Campaign"), Entry("Empire", "Faction")));
+        Assert.Equal(["Faction/campaigns"], Shown(Entry("GC", "Campaign"), Entry("Empire", "Faction")));
     }
 
-    /// <summary>A part of two things sits beneath whichever of them comes second on the path.</summary>
+    /// <summary>The tree is recursive: a campaign beneath a faction beneath a campaign has every page of a campaign.</summary>
     [Fact]
-    public void ACampaignBeneathAFaction_HasTheStoryDirectly_AndNoFactions()
+    public void NoPage_IsCutBecauseItsKindIsOnThePath()
     {
-        Assert.Equal(["Campaign/story", "Campaign/map"], Shown(Entry("Empire", "Faction"), Entry("GC", "Campaign")));
+        Assert.Equal(["Campaign/factions", "Campaign/map"], Shown(Entry("Empire", "Faction"), Entry("GC", "Campaign")));
+        Assert.Equal(["Campaign/factions", "Campaign/map"],
+            Shown(Entry("GC", "Campaign"), Entry("Empire", "Faction"), Entry("GC", "Campaign")));
     }
 
     /// <summary>A kind is what an entry behaves as: two game objects of different kinds differ.</summary>
@@ -94,20 +96,28 @@ public sealed class DossierRulesTest
     {
         var campaign = Entry("GC", "Campaign");
 
-        Assert.Equal(["Planet/tradeRoutes"], Shown(campaign, Entry("Hoth", "GameObjectType", "Planet")));
+        Assert.Equal(["Planet/tradeRoutes", "Planet/startingForces"],
+            Shown(campaign, Entry("Hoth", "GameObjectType", "Planet")));
         Assert.Equal(["SpaceUnit/hardpoints"], Shown(campaign, Entry("X_Wing", "GameObjectType", "SpaceUnit")));
+    }
+
+    /// <summary>A page about a kind is there only with that kind on the path.</summary>
+    [Fact]
+    public void APageAboutAKind_IsThereOnlyWithThatKindOnThePath()
+    {
+        Assert.Equal(["Planet/tradeRoutes"], Shown(Entry("Hoth", "GameObjectType", "Planet")));
     }
 
     [Fact]
     public void AnEntryOfSeveralKinds_HasThePagesOfEach()
     {
-        Assert.Equal(["Planet/tradeRoutes", "SpaceUnit/hardpoints"],
+        Assert.Equal(["Planet/tradeRoutes", "Planet/startingForces", "SpaceUnit/hardpoints"],
             Shown(Entry("GC", "Campaign"), Entry("Death_Star", "Planet", "SpaceUnit")));
     }
 
     /// <summary>
     ///     A story binds its campaign and its faction with it, without being either: it has no page
-    ///     of theirs, and a faction beneath it has neither its story again nor its campaigns.
+    ///     of theirs, and a faction beneath it has its own pages.
     /// </summary>
     [Fact]
     public void AStory_BindsItsCampaignAndItsFaction_WithoutBeingEither()
@@ -119,7 +129,7 @@ public sealed class DossierRulesTest
         ]);
 
         Assert.Empty(Shown(story));
-        Assert.Empty(Shown(story, Entry("Empire", "Faction")));
+        Assert.Equal(["Faction/campaigns"], Shown(story, Entry("Empire", "Faction")));
     }
 
     /// <summary>
@@ -148,15 +158,26 @@ public sealed class DossierRulesTest
 
     /// <summary>
     ///     A dossier's filter leaves a page out by the kind of its root and the kind of the node the
-    ///     page would sit beneath; the same page in another dossier stays.
+    ///     page would sit beneath, for the reason it states; the same page in another dossier stays.
     /// </summary>
     [Fact]
     public void AFilter_LeavesAPageOut_InTheDossierItNames_AndNowhereElse()
     {
-        var filter = new DossierFilter([new DossierExclusion("Faction", "Campaign", "story")]);
+        var filter = new DossierFilter([new DossierExclusion("Faction", "Campaign", "map", "Reason of the test")]);
 
-        Assert.Equal(["Campaign/map"], ShownWith(filter, Entry("Empire", "Faction"), Entry("GC", "Campaign")));
-        Assert.Equal(["Faction/story"], ShownWith(filter, Entry("GC", "Campaign"), Entry("Empire", "Faction")));
+        Assert.Equal(["Campaign/factions"], ShownWith(filter, Entry("Empire", "Faction"), Entry("GC", "Campaign")));
+        Assert.Equal(["Campaign/factions", "Campaign/map"], ShownWith(filter, Entry("GC", "Campaign")));
+    }
+
+    /// <summary>A page is left out only for a documented reason: an exclusion without one is refused.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void AnExclusion_WithoutAReason_IsRefused(string reason)
+    {
+        var refused =
+            Assert.Throws<ArgumentException>(() => new DossierExclusion("Faction", "Campaign", "map", reason));
+        Assert.Contains("reason", refused.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

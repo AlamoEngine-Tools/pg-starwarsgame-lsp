@@ -59,11 +59,11 @@ public abstract class DossierPage : IDossierRelation
 
     public abstract string Key { get; }
 
-    /// <summary>The kinds the path must hold besides the entry's own, for the page to have an answer.</summary>
+    /// <summary>
+    ///     The kinds the path must hold besides the entry's own, for the page to have an answer. Only a
+    ///     page that means nothing outside a context names one, such as a planet's starting forces.
+    /// </summary>
     public virtual IReadOnlyList<string> About => [];
-
-    /// <summary>The kind the page's rows are of; null for a page whose rows lead no further.</summary>
-    public virtual string? LeadsTo => null;
 
     /// <summary>
     ///     Whether the page is a part of its entry: it holds one entry, shown in the page's place
@@ -96,11 +96,31 @@ public abstract class DossierReference : IDossierRelation
     public abstract IReadOnlyList<SymbolRow> Rows(SymbolRow entry);
 }
 
-/// <summary>A page one dossier leaves out although its path could answer it.</summary>
-/// <param name="Root">The kind of the dossier's root.</param>
-/// <param name="Node">The kind of the entry the page would sit beneath.</param>
-/// <param name="Key">The page's key.</param>
-public sealed record DossierExclusion(string Root, string Node, string Key);
+/// <summary>
+///     A page one dossier leaves out although its path could answer it. The tree is recursive, so a
+///     page is never left out for its kind being on the path: only an exclusion leaves one out, and
+///     it says why.
+/// </summary>
+public sealed record DossierExclusion
+{
+    /// <param name="root">The kind of the dossier's root.</param>
+    /// <param name="node">The kind of the entry the page would sit beneath.</param>
+    /// <param name="key">The page's key.</param>
+    /// <param name="reason">Why the dossier leaves the page out; required.</param>
+    public DossierExclusion(string root, string node, string key, string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new ArgumentException(
+                $"The exclusion of page '{key}' beneath '{node}' in the dossier of '{root}' states no reason.",
+                nameof(reason));
+        (Root, Node, Key, Reason) = (root, node, key, reason);
+    }
+
+    public string Root { get; }
+    public string Node { get; }
+    public string Key { get; }
+    public string Reason { get; }
+}
 
 /// <summary>
 ///     The pages dossiers leave out. Every page a path can answer is shown unless an exclusion names
@@ -125,8 +145,10 @@ public sealed class DossierFilter(IEnumerable<DossierExclusion> exclusions)
 
 /// <summary>
 ///     The rules of the Mod Browser's tree (#497). Each entry picked below a dossier's root binds its
-///     kinds, and a page shows while the path holds everything the page is about and not the kind it
-///     leads to. A reference is under no rule.
+///     kinds; what the path binds is the context every page beneath filters its rows by. A page shows
+///     while the path holds everything the page is about, unless an exclusion leaves it out. The tree
+///     is recursive: no page is cut because the kind its rows are of is on the path already, and the
+///     rail stops it at a depth of its own. A reference is under no rule.
 /// </summary>
 public static class DossierRules
 {
@@ -145,8 +167,7 @@ public static class DossierRules
 
     /// <summary>
     ///     The pages the last entry of a path shows, in the order given: those of a kind the entry is
-    ///     of, that the path answers, that lead to no kind the path holds already, and that the
-    ///     dossier's filter does not leave out.
+    ///     of, that the path answers, and that the dossier's filter does not leave out.
     /// </summary>
     /// <param name="pages">Every page there is.</param>
     /// <param name="path">The entries from the dossier's root down to the entry, root first.</param>
@@ -163,7 +184,6 @@ public static class DossierRules
         [
             .. pages.Where(p => kinds.Contains(p.Kind) &&
                                 p.About.All(bound.ContainsKey) &&
-                                (p.LeadsTo is null || !bound.ContainsKey(p.LeadsTo)) &&
                                 !filter.Excludes(rootKinds, p))
         ];
     }

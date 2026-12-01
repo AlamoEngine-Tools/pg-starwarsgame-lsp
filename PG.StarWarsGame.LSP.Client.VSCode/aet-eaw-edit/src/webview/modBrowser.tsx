@@ -68,6 +68,7 @@ import {
     kindChoices,
     listColumns,
     listedInPlace,
+    MAX_TREE_DEPTH,
     menuChoices,
     NO_FILTER,
     opensOutline,
@@ -89,6 +90,7 @@ import {
     storyEntryIcon,
     ungroupedLabel,
     valueColumnLabel,
+    walkRail,
 } from "./modBrowserModel";
 import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
 import { LocalisationPage } from "./loc/LocalisationPage";
@@ -386,6 +388,8 @@ interface RailRow {
     open: boolean;
     /** It has nothing to open: a list of none, or an entry the index cannot open. */
     inert: boolean;
+    /** It is on the last level the rail shows: it stays, and does not unfold. */
+    atLimit: boolean;
     /** The rows of the list not loaded, on its last row. */
     more?: number;
 }
@@ -1062,36 +1066,23 @@ function App(): React.JSX.Element {
     };
 
     // The rail, as VS Code's tree: its visible rows in order, one of them focused, keys moving the
-    // focus and the selection with it.
-    const railRows: RailRow[] = [];
-    const walk = (node: RailItem, depth: number): void => {
-        const open = expanded.has(node.key);
+    // focus and the selection with it. It stops at its depth limit: the tree is recursive.
+    const railRows: RailRow[] = walkRail<RailItem>(tops, {
+        isOpen: (node) => expanded.has(node.key),
         // A group is never without rows: it is there because rows are listed under it.
-        const inert =
+        isInert: (node) =>
             node.kind === "entry"
                 ? rowInertReason(node.row) !== undefined
-                : node.kind === "list" && node.count === 0;
-        railRows.push({ key: node.key, node, depth, open, inert });
-        if (!open || inert) {
-            return;
-        }
-        childrenOf(node).forEach((child) => walk(child, depth + 1));
-        const more = node.kind === "list" ? moreOf(node) : 0;
-        if (more > 0) {
-            railRows.push({
-                key: `${node.key}\nmore`,
-                node,
-                depth: depth + 1,
-                open: false,
-                inert: false,
-                more,
-            });
-        }
-    };
-    tops.forEach((top) => walk(top, 0));
+                : node.kind === "list" && node.count === 0,
+        children: childrenOf,
+        more: (node) => (node.kind === "list" ? moreOf(node) : 0),
+    }).map((row) => ({
+        ...row,
+        key: row.more === undefined ? row.node.key : `${row.node.key}\nmore`,
+    }));
     shownRows.current = railRows;
     const expandable = (row: RailRow): boolean =>
-        row.more === undefined && !row.inert;
+        row.more === undefined && !row.inert && !row.atLimit;
     const focused =
         railRows.find((row) => row.key === focusKey) ??
         railRows.find((row) => row.key === current?.key) ??
@@ -1177,6 +1168,8 @@ function App(): React.JSX.Element {
     const renderRow = (row: RailRow, index: number): React.JSX.Element => {
         const { node } = row;
         const canOpen = expandable(row);
+        // On the last level the rail shows, the twisty stays, disabled, and says why.
+        const stopped = row.atLimit && row.more === undefined && !row.inert;
         const named = railName(node);
         const selected =
             row.more === undefined &&
@@ -1231,14 +1224,20 @@ function App(): React.JSX.Element {
                     />
                 ))}
                 <span
-                    className="twisty"
+                    className={"twisty" + (stopped ? " at-limit" : "")}
                     title={
                         canOpen
                             ? row.open
                                 ? l10n.t("Collapse")
                                 : l10n.t("Expand")
-                            : undefined
+                            : stopped
+                              ? l10n.t(
+                                    "Depth limit of {0} levels reached",
+                                    MAX_TREE_DEPTH.toLocaleString(),
+                                )
+                              : undefined
                     }
+                    aria-disabled={stopped || undefined}
                     onClick={(e) => {
                         // The twisty only folds; the row around it selects.
                         e.stopPropagation();
@@ -1247,7 +1246,7 @@ function App(): React.JSX.Element {
                         }
                     }}
                 >
-                    {canOpen && (
+                    {(canOpen || stopped) && (
                         <Icon
                             name={row.open ? "expanded" : "collapsed"}
                             size={16}
@@ -2291,6 +2290,10 @@ const Shell = styled.div`
     .node .node-icon {
         display: grid;
         place-items: center;
+    }
+    .node .twisty.at-limit {
+        color: var(--colour-faint);
+        cursor: default;
     }
     .node .node-icon {
         color: var(--colour-muted);

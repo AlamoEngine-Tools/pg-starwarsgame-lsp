@@ -81,15 +81,13 @@ public sealed class ModBrowserOutlinesTest
     }
 
     /// <summary>
-    ///     A page of the second source's entries that leads to the first's, so an entry of the first
-    ///     on the path cuts it. The second source lists it for its entries itself, with a count that
-    ///     is not the number of its rows.
+    ///     A page of the second source's entries whose rows are of the first's kind. The second source
+    ///     lists it for its entries itself, with a count that is not the number of its rows.
     /// </summary>
     private sealed class BackPage : DossierPage
     {
         public override string Kind => "second";
         public override string Key => "back";
-        public override string LeadsTo => "first";
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -97,14 +95,14 @@ public sealed class ModBrowserOutlinesTest
         }
     }
 
-    private static ModBrowserOutlines WithPages()
+    private static ModBrowserOutlines WithPages(DossierFilter? filter = null)
     {
         return new ModBrowserOutlines(
         [
             new Source("first", "one:"),
             new Source("second", "two:", [new OwnedPage(), new BackPage()],
                 [new SymbolRelation("back", 5, null) { Role = SymbolRoles.Page }])
-        ], DossierFilter.None);
+        ], filter ?? DossierFilter.None);
     }
 
     private static readonly SymbolStep[] s_beneathTheFirst = [new("one:a", "A")];
@@ -179,8 +177,8 @@ public sealed class ModBrowserOutlinesTest
     {
         var node = WithPages().Node("two:a", "B", s_beneathTheFirst);
 
-        Assert.Equal(["owned", "refs"], node.Relations.Select(r => r.Relation));
-        Assert.Equal([SymbolRoles.Page, SymbolRoles.Reference], node.Relations.Select(r => r.Role));
+        Assert.Equal(["owned", "back", "refs"], node.Relations.Select(r => r.Relation));
+        Assert.Equal([SymbolRoles.Page, SymbolRoles.Page, SymbolRoles.Reference], node.Relations.Select(r => r.Role));
         Assert.Equal(1, node.Relations[0].Count);
     }
 
@@ -194,11 +192,28 @@ public sealed class ModBrowserOutlinesTest
         Assert.Equal(5, node.Relations[0].Count);
     }
 
-    /// <summary>The page leads to a kind the path holds already: it is no way on, and it is not there.</summary>
+    /// <summary>The tree is recursive: a page whose rows are of a kind the path holds already is there, with its rows.</summary>
     [Fact]
-    public void APageThePathCuts_IsLeftOut_AndListsNothing()
+    public void APageWhoseRowsAreOfAKindOnThePath_IsThere()
     {
         var outlines = WithPages();
+        var back = new SymbolParent("two:a", "B", "back");
+
+        var node = outlines.Node("two:a", "B", s_beneathTheFirst);
+        var beneath = outlines.Page(new GetSymbolPageParams("two:a") { Parent = back, Path = s_beneathTheFirst });
+
+        Assert.Equal(["back", "owned", "refs"], node.Relations.Select(r => r.Relation).Order(StringComparer.Ordinal));
+        Assert.Equal("Back_Row", Assert.Single(beneath.Rows).Id);
+    }
+
+    /// <summary>Only the dossier's filter leaves a page out: it is not there, and lists nothing.</summary>
+    [Fact]
+    public void APageTheFilterExcludes_IsLeftOut_AndListsNothing()
+    {
+        var outlines = WithPages(new DossierFilter(
+        [
+            new DossierExclusion("first", "second", "back", "The first's dossier lists the second's back rows itself")
+        ]));
         var back = new SymbolParent("two:a", "B", "back");
 
         var node = outlines.Node("two:a", "B", s_beneathTheFirst);

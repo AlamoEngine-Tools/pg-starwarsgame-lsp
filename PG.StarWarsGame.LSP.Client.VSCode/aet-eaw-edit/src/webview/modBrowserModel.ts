@@ -98,6 +98,72 @@ export function pathAbove(trail: readonly TrailNode[]): SymbolStep[] {
     return steps;
 }
 
+/**
+ * How many levels the rail shows (#497). The tree is recursive - an animation lists its model, the
+ * model its animations, and on - so it stops here: a node on the last level stays and does not
+ * unfold. Nothing else depends on the number.
+ */
+export const MAX_TREE_DEPTH = 50;
+
+/** What the rail's walk asks of a node. */
+export interface RailTree<T> {
+    /** Whether it is unfolded. */
+    isOpen(node: T): boolean;
+    /** Whether it has nothing to open. */
+    isInert(node: T): boolean;
+    children(node: T): readonly T[];
+    /** The rows of a list not loaded; none for anything else. */
+    more(node: T): number;
+}
+
+/** One visible row of the walked rail. */
+export interface WalkedRow<T> {
+    node: T;
+    depth: number;
+    open: boolean;
+    inert: boolean;
+    /** It is on the last level the rail shows: it stays, and does not unfold. */
+    atLimit: boolean;
+    /** On the row that ends an unfolded list, the list's rows not loaded. */
+    more?: number;
+}
+
+/**
+ * The rail's visible rows, top to bottom (#497): each unfolded node's children beneath it, and an
+ * unfolded list ended by a row for what it has not loaded. A node on the last of `limit` levels is
+ * kept and not unfolded, however often the tree recurs beneath it.
+ */
+export function walkRail<T>(
+    tops: readonly T[],
+    tree: RailTree<T>,
+    limit: number = MAX_TREE_DEPTH,
+): WalkedRow<T>[] {
+    const rows: WalkedRow<T>[] = [];
+    const walk = (node: T, depth: number): void => {
+        const atLimit = depth + 1 >= limit;
+        const open = tree.isOpen(node) && !atLimit;
+        const inert = tree.isInert(node);
+        rows.push({ node, depth, open, inert, atLimit });
+        if (!open || inert) {
+            return;
+        }
+        tree.children(node).forEach((child) => walk(child, depth + 1));
+        const more = tree.more(node);
+        if (more > 0) {
+            rows.push({
+                node,
+                depth: depth + 1,
+                open: false,
+                inert: false,
+                atLimit: false,
+                more,
+            });
+        }
+    };
+    tops.forEach((top) => walk(top, 0));
+    return rows;
+}
+
 /** The rows of one group of a list; `name` is null for the rows that are in none. */
 export interface RowGroup<T> {
     name: string | null;

@@ -165,7 +165,10 @@
   for, what waits for it and the flags, notifications, AI triggers and objects it names. A story lists its
   flags, notifications and AI triggers, each with the events that set it, read it or listen for it. A faction
   lists its campaigns, and a campaign reached that way lists that faction's story alone. Story events, flags,
-  notifications and AI triggers are no lists of Game Data any more: a name means one thing per story
+  notifications and AI triggers are no lists of Game Data any more: a name means one thing per story. The tree
+  is recursive: an entry has the same pages wherever it is reached - an animation beneath its model lists its
+  model, a trade route beneath a planet its two planets - and stops at 50 levels, where an entry stays and
+  does not unfold
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page

@@ -283,7 +283,6 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => kind;
         public override string Key => PlotFilesPage;
-        public override string LeadsTo => PlotKind;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -305,7 +304,6 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => PlotKind;
         public override string Key => EventsPage;
-        public override string LeadsTo => EventKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -321,7 +319,6 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => StoryKind;
         public override string Key => s_nameKinds.First(k => k.Kind == kind).Key;
-        public override string LeadsTo => s_nameKinds.First(k => k.Kind == kind).DossierKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {

@@ -72,7 +72,6 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "models";
         public override string Key => Animations;
-        public override string LeadsTo => "animations";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -80,12 +79,11 @@ public sealed partial class SymbolRelations
         }
     }
 
-    /// <summary>The model a clip is of. It leads to models, so beneath its model it is no way on.</summary>
+    /// <summary>The model an animation is of, on every path: beneath that model it lists it again.</summary>
     private sealed class ClipModel(Func<SymbolRelations> current) : IndexPage(current)
     {
         public override string Kind => "animations";
         public override string Key => Model;
-        public override string LeadsTo => "models";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -97,7 +95,6 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "enums";
         public override string Key => Values;
-        public override string LeadsTo => "enumValues";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -109,7 +106,6 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "schemaTypes";
         public override string Key => Tags;
-        public override string LeadsTo => "schemaTags";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {

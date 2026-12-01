@@ -84,12 +84,13 @@ public sealed class ModBrowserOutlinesSmokeTest(E2eModServerFixture fixture) : I
     }
 
     /// <summary>
-    ///     A model's clips are a page of its dossier (#497), and a clip reached from its model does
-    ///     not lead back to it: the role and the path both cross the wire, and the rules run on the
-    ///     real index. The first model with a clip is the one tested.
+    ///     A model's animations are a page of its dossier (#497), and the tree is recursive: an
+    ///     animation reached from its model lists that model, as it does at the root. The role and the
+    ///     path both cross the wire, and the rules run on the real index. The first model with an
+    ///     animation is the one tested.
     /// </summary>
     [Fact]
-    public async Task AClipReachedFromItsModel_DoesNotLeadBackToItAsync()
+    public async Task AnAnimationReachedFromItsModel_ListsItsModelAsync()
     {
         await ReadyAsync();
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -105,19 +106,24 @@ public sealed class ModBrowserOutlinesSmokeTest(E2eModServerFixture fixture) : I
 
         if (model?.Entry is not { } entry)
             throw new Exception(
-                "$XunitDynamicSkip$No model with a clip among the first 200; nothing to reach one from.");
+                "$XunitDynamicSkip$No model with an animation among the first 200; nothing to reach one from.");
 
         Assert.Equal(SymbolRoles.Page, model.Relations.Single(r => r.Relation == "animations").Role);
-        var clips = await fixture.Client.SendRequest(
+        var animations = await fixture.Client.SendRequest(
             new GetSymbolPageParams("models") { Parent = new SymbolParent("models", entry.Id, "animations") },
             cts.Token);
-        var clip = clips.Rows[0];
-        var atRoot = await fixture.Client.SendRequest(new GetSymbolNodeParams("animations", clip.Id), cts.Token);
+        var animation = animations.Rows[0];
+        SymbolStep[] beneathItsModel = [new("models", entry.Id)];
+        var atRoot = await fixture.Client.SendRequest(new GetSymbolNodeParams("animations", animation.Id), cts.Token);
         var beneath = await fixture.Client.SendRequest(
-            new GetSymbolNodeParams("animations", clip.Id) { Path = [new SymbolStep("models", entry.Id)] },
-            cts.Token);
+            new GetSymbolNodeParams("animations", animation.Id) { Path = beneathItsModel }, cts.Token);
+        var itsModel = await fixture.Client.SendRequest(new GetSymbolPageParams("animations")
+        {
+            Parent = new SymbolParent("animations", animation.Id, "model"), Path = beneathItsModel
+        }, cts.Token);
 
         Assert.Contains(atRoot.Relations, r => r is { Relation: "model", Role: SymbolRoles.Page });
-        Assert.DoesNotContain(beneath.Relations, r => r.Relation == "model");
+        Assert.Contains(beneath.Relations, r => r is { Relation: "model", Role: SymbolRoles.Page });
+        Assert.Contains(itsModel.Rows, r => r.Id == entry.Id);
     }
 }

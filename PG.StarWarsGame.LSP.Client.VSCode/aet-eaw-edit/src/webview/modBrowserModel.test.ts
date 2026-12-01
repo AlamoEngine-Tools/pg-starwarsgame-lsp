@@ -20,6 +20,7 @@ import {
     kindChoices,
     listColumns,
     listedInPlace,
+    MAX_TREE_DEPTH,
     NO_FILTER,
     problemMessage,
     locationLabel,
@@ -46,6 +47,7 @@ import {
     storyEntryIcon,
     ungroupedLabel,
     valueColumnLabel,
+    walkRail,
 } from "./modBrowserModel";
 
 /** The Schema outline's words and pictures (#270). */
@@ -1245,5 +1247,83 @@ describe("the campaign view's shape", () => {
             deeper: 2,
         });
         assert.deepEqual(keptOnRefresh(known, []), {});
+    });
+});
+
+/** The rail's tree is recursive (#497), so it stops at a depth it holds in one constant. */
+describe("walkRail", () => {
+    // A tree without end: every node holds one more, all of them unfolded.
+    const endless = {
+        isOpen: () => true,
+        isInert: () => false,
+        children: (node: number) => [node + 1],
+        more: () => 0,
+    };
+
+    it("stops at the depth limit, the node on the last level kept and not unfolded", () => {
+        assert.deepEqual(
+            walkRail([0], endless, 3).map((row) => [
+                row.node,
+                row.depth,
+                row.open,
+                row.atLimit,
+            ]),
+            [
+                [0, 0, true, false],
+                [1, 1, true, false],
+                [2, 2, false, true],
+            ],
+        );
+    });
+
+    it("holds fifty levels unless told otherwise", () => {
+        const rows = walkRail([0], endless);
+        assert.equal(MAX_TREE_DEPTH, 50);
+        assert.equal(rows.length, MAX_TREE_DEPTH);
+        assert.equal(rows[rows.length - 1].atLimit, true);
+    });
+
+    it("leaves a folded node, an inert one and what is below them out", () => {
+        const tree = {
+            isOpen: (node: string) => node !== "folded",
+            isInert: (node: string) => node === "inert",
+            children: (node: string) =>
+                node === "top" ? ["folded", "inert"] : ["below"],
+            more: () => 0,
+        };
+        assert.deepEqual(
+            walkRail(["top"], tree, 3).map((row) => [
+                row.node,
+                row.depth,
+                row.open,
+                row.inert,
+            ]),
+            [
+                ["top", 0, true, false],
+                ["folded", 1, false, false],
+                ["inert", 1, true, true],
+            ],
+        );
+    });
+
+    it("ends an unfolded list with a row for its rows not loaded", () => {
+        const tree = {
+            isOpen: () => true,
+            isInert: () => false,
+            children: (node: string) => (node === "list" ? ["row"] : []),
+            more: (node: string) => (node === "list" ? 7 : 0),
+        };
+        assert.deepEqual(
+            walkRail(["list"], tree).map((row) => [
+                row.node,
+                row.depth,
+                row.more,
+            ]),
+            [
+                ["list", 0, undefined],
+                ["row", 1, undefined],
+                ["list", 1, 7],
+            ],
+        );
     });
 });

@@ -170,34 +170,38 @@ public sealed class AssetRelationsTest
     }
 
     /// <summary>
-    ///     A clip reached from its model has that model on its path, so the way back to it is no way
-    ///     on. At the root of a dossier of its own it leads to its model as before.
+    ///     The tree is recursive: an animation reached from its model lists that model, as it does at
+    ///     the root of a dossier of its own. No page is left out because its kind is on the path.
     /// </summary>
     [Fact]
-    public void AClipBeneathItsModel_DoesNotLeadBackToIt()
+    public void AnAnimationBeneathItsModel_ListsItsModel()
     {
         var outlines = Outlines();
+        SymbolStep[] beneathItsModel = [new("models", "ev_tie.alo")];
 
         var atTheRoot = outlines.Node("animations", "ev_tie_die.ala");
-        var beneath = outlines.Node("animations", "ev_tie_die.ala", [new SymbolStep("models", "ev_tie.alo")]);
+        var beneath = outlines.Node("animations", "ev_tie_die.ala", beneathItsModel);
+        var model = outlines.Page(new GetSymbolPageParams("animations")
+            { Parent = new SymbolParent("animations", "ev_tie_die.ala", "model"), Path = beneathItsModel });
 
         Assert.Equal(["model"], atTheRoot.Relations.Select(r => r.Relation));
-        Assert.Empty(beneath.Relations);
+        Assert.Equal(["model"], beneath.Relations.Select(r => r.Relation));
+        Assert.Equal(["ev_tie.alo"], model.Rows.Select(r => r.Name));
     }
 
-    /// <summary>The other way round: a model reached from one of its clips keeps its references and lists no clips.</summary>
+    /// <summary>The other way round: a model reached from one of its animations lists its animations again.</summary>
     [Fact]
-    public void AModelBeneathOneOfItsClips_ListsNoClips_AndKeepsItsReferences()
+    public void AModelBeneathOneOfItsAnimations_ListsItsAnimations_AndItsReferences()
     {
         var outlines = Outlines();
-        SymbolStep[] beneathAClip = [new("animations", "ev_tie_die.ala")];
+        SymbolStep[] beneathAnAnimation = [new("animations", "ev_tie_die.ala")];
 
-        var node = outlines.Node("models", "ev_tie.alo", beneathAClip);
-        var clips = outlines.Page(new GetSymbolPageParams("models")
-            { Parent = new SymbolParent("models", "ev_tie.alo", "animations"), Path = beneathAClip });
+        var node = outlines.Node("models", "ev_tie.alo", beneathAnAnimation);
+        var animations = outlines.Page(new GetSymbolPageParams("models")
+            { Parent = new SymbolParent("models", "ev_tie.alo", "animations"), Path = beneathAnAnimation });
 
-        Assert.Equal(["particleSystems", "textures", "usedBy"], node.Relations.Select(r => r.Relation));
-        Assert.Empty(clips.Rows);
+        Assert.Equal(["animations", "particleSystems", "textures", "usedBy"], node.Relations.Select(r => r.Relation));
+        Assert.Contains(animations.Rows, r => r.Name == "ev_tie_die.ala");
     }
 
     /// <summary>A page asked for at the root of its dossier lists what the relation always did.</summary>

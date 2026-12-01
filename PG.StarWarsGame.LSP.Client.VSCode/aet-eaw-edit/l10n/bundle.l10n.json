@@ -468,6 +468,7 @@
   "No filter for the value": "No filter for the value",
   "Collapse": "Collapse",
   "Expand": "Expand",
+  "Depth limit of {0} levels reached": "Depth limit of {0} levels reached",
   "{0} more": "{0} more",
   "Reference": "Reference",
   "Lists": "Lists",

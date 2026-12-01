@@ -229,8 +229,7 @@ public sealed class StoryOutlineSourceTest
 
     /// <summary>
     ///     A campaign lists its stories in its own place - no node between - each as the faction it
-    ///     is the story of, the player's first: the shape the campaign view had. A faction's own
-    ///     entry is no step beneath a campaign, so it has nothing of the campaign's there.
+    ///     is the story of, the player's first: the shape the campaign view had.
     /// </summary>
     [Fact]
     public void ACampaign_ListsItsStoriesInPlace_EachAsItsFaction_ThePlayersFirst()
@@ -244,7 +243,19 @@ public sealed class StoryOutlineSourceTest
         Assert.Equal((2, true), (node.Relations[0].Count, node.Relations[0].Inline));
         Assert.Equal([("GC/Empire", "Empire"), ("GC/Rebel", "Rebel")], stories.Select(r => (r.Id, r.ListedAs)));
         Assert.All(stories, r => Assert.Equal(StoryPage, r.Page));
-        Assert.Empty(Keys(outlines.Node(FactionList, "Empire", [s_campaign])));
+    }
+
+    /// <summary>The campaign on the path is a filter: a faction beneath it lists that campaign alone.</summary>
+    [Fact]
+    public void AFactionBeneathACampaign_ListsThatCampaignAlone()
+    {
+        var (outlines, _) = Build();
+
+        var node = outlines.Node(FactionList, "Empire", [s_campaign]);
+        var campaigns = Rows(outlines, s_empire, StoryOutlineSource.CampaignsPage, s_campaign);
+
+        Assert.Equal([StoryOutlineSource.CampaignsPage], Keys(node));
+        Assert.Equal(["GC"], campaigns.Select(r => r.Name));
     }
 
     /// <summary>
@@ -483,7 +494,7 @@ public sealed class StoryOutlineSourceTest
 
     /// <summary>
     ///     A story binds its campaign and its faction with it, and a battle its story besides, so
-    ///     nothing beneath either leads back to one of them.
+    ///     every page beneath either is filtered to them.
     /// </summary>
     [Fact]
     public void AStory_BindsItsCampaignAndItsFaction_AndABattleItsStoryToo()

@@ -130,7 +130,7 @@ public sealed partial class StoryOutlineSource(
         return Bindings(story, EntryId(story)).Select(b => b with { Self = false });
     }
 
-    // A story stands for its campaign and its faction: nothing beneath it leads back to either.
+    // A story stands for its campaign and its faction: every page beneath it is filtered to them.
     private static List<DossierBinding> Bindings(StoryModelKey story, string id)
     {
         return
@@ -402,7 +402,6 @@ public sealed partial class StoryOutlineSource(
     {
         public override string Kind => CampaignKind;
         public override string Key => FactionsPage;
-        public override string LeadsTo => StoryKind;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -419,18 +418,22 @@ public sealed partial class StoryOutlineSource(
         }
     }
 
-    /// <summary>A faction's campaigns: those that declare a story for it, in document order.</summary>
+    /// <summary>
+    ///     A faction's campaigns: those that declare a story for it, in document order. The campaign on
+    ///     the path is a filter: reached through a campaign, the faction lists that one.
+    /// </summary>
     private sealed class FactionCampaigns(StoryOutlineSource on) : DossierPage
     {
         public override string Kind => FactionKind;
         public override string Key => CampaignsPage;
-        public override string LeadsTo => CampaignKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
+            var campaign = bound.GetValueOrDefault(CampaignKind);
             return
             [
-                .. on.Stories().Where(k => Same(k.Faction, bound[FactionKind]))
+                .. on.Stories().Where(k => Same(k.Faction, bound[FactionKind]) &&
+                                           (campaign is null || Same(k.Campaign, campaign)))
                     .Select(k => on.Describe(on.Object(k.Campaign, CampaignKind)))
             ];
         }
@@ -441,7 +444,6 @@ public sealed partial class StoryOutlineSource(
     {
         public override string Kind => StoryKind;
         public override string Key => BattlesRelation;
-        public override string LeadsTo => BattleKind;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
