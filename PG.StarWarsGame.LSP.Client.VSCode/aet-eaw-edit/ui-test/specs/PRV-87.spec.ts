@@ -226,7 +226,7 @@ describe("PRV-87", () => {
         await closeAll();
     });
 
-    it("leads from a faction through its campaign to the same story, directly beneath the campaign", async () => {
+    it("leads from a faction through its campaign to the same story, listed in the campaign's place", async () => {
         await openOutline("Game Data");
         await inNewestWebview(async () => {
             await tableReady();
@@ -242,11 +242,14 @@ describe("PRV-87", () => {
             await railExpand("Campaigns", 2);
             await railExpand(SET, 3);
             await railExpand(FACTION, 4);
-            // The faction is on the path: the campaign has the story itself, and no way back to its factions.
-            expect(await holds(FACTION, 4, "Story")).not.toContain("Factions");
+            // The faction on the path filters the campaign's stories: that faction's alone, in the campaign's
+            // place as beneath its set, and no page of its own for it.
+            const held = await holds(FACTION, 4, FACTION, "Campaign Map");
+            expect(held.filter((label) => label === FACTION)).toHaveLength(1);
+            expect(held).not.toContain("Story");
             // And the story lists what it holds in its place here as well.
-            await railExpand("Story", 5);
-            const content = await holds("Story", 5, "Flags");
+            await railExpand(FACTION, 5);
+            const content = await holds(FACTION, 5, "Flags");
             expect(content[0]).toMatch(/\.xml$/i);
             expect(content).not.toContain("Plot Files");
         });

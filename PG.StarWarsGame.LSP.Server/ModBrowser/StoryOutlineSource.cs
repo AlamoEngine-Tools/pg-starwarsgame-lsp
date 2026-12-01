@@ -11,8 +11,8 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 /// <summary>
 ///     The stories of the Mod Browser (#383, #497). A story is what a campaign declares for one
 ///     faction: a campaign lists its stories in its own place, each as its faction - the shape the
-///     campaign view had - and a campaign reached through a faction has that faction's story as a
-///     part. A story opens as its graph and lists its plot files, its battles in the order it
+///     campaign view had - and a campaign reached through a faction lists that faction's story
+///     alone. A story opens as its graph and lists its plot files, its battles in the order it
 ///     reaches them and its script in its own place. The way in is the Campaign list of Game Data,
 ///     which is all the Story outline lists.
 /// </summary>
@@ -38,9 +38,6 @@ public sealed partial class StoryOutlineSource(
     /// <summary>A faction's page of the campaigns that declare a story for it.</summary>
     public const string CampaignsPage = "campaigns";
 
-    /// <summary>The story a campaign declares for a faction: a part of the campaign reached through that faction.</summary>
-    public const string StoryPage = "story";
-
     /// <summary>A story's page of its battles.</summary>
     public const string BattlesRelation = "battles";
 
@@ -63,7 +60,7 @@ public sealed partial class StoryOutlineSource(
 
     public IReadOnlyList<DossierPage> DossierPages => field ??=
     [
-        new CampaignStories(this), new StoryOfTheFaction(this), new FactionCampaigns(this),
+        new CampaignStories(this), new FactionCampaigns(this),
         // A story's pages in the order the tree shows them.
         new PlotFiles(this, StoryKind), new StoryBattles(this),
         .. s_nameKinds.Select(kind => new StoryNamesPage(this, kind.Kind)),
@@ -302,12 +299,6 @@ public sealed partial class StoryOutlineSource(
         return Stories().FirstOrDefault(k => Same(k.Campaign, campaign) && Same(EntryId(k), id));
     }
 
-    // The story a campaign declares for a faction; null when it declares none.
-    private StoryModelKey? Declared(string campaign, string faction)
-    {
-        return Stories().FirstOrDefault(k => Same(k.Campaign, campaign) && Same(k.Faction, faction));
-    }
-
     // Every story there is: each campaign's factions, in the order the campaign declares them.
     private IReadOnlyList<StoryModelKey> Stories()
     {
@@ -404,22 +395,24 @@ public sealed partial class StoryOutlineSource(
     /// <summary>
     ///     A campaign's stories, in the campaign's own place: one per faction it declares a story
     ///     for, the player's first and the rest in the order it declares them, each listed as its
-    ///     faction with who plays it in the campaign - the shape the campaign view had. A story
-    ///     stands for its faction, so the page is gone once a faction is on the path.
+    ///     faction with who plays it in the campaign - the shape the campaign view had. The faction
+    ///     on the path is a filter: reached through a faction, the campaign lists that one's story.
     /// </summary>
     private sealed class CampaignStories(StoryOutlineSource on) : DossierPage
     {
         public override string Kind => CampaignKind;
         public override string Key => FactionsPage;
-        public override string LeadsTo => FactionKind;
+        public override string LeadsTo => StoryKind;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
             var chain = on.Chain(bound[CampaignKind]);
+            var faction = bound.GetValueOrDefault(FactionKind);
             return
             [
-                .. on.Stories().Where(k => Same(k.Campaign, bound[CampaignKind]))
+                .. on.Stories().Where(k => Same(k.Campaign, bound[CampaignKind]) &&
+                                           (faction is null || Same(k.Faction, faction)))
                     .OrderBy(k => Same(chain?.PlayerFaction, k.Faction) ? 0 : 1)
                     .Select(k => on.StoryRow(k) with { ListedAs = k.Faction, Value = Role(chain, k.Faction) })
             ];
@@ -440,25 +433,6 @@ public sealed partial class StoryOutlineSource(
                 .. on.Stories().Where(k => Same(k.Faction, bound[FactionKind]))
                     .Select(k => on.Describe(on.Object(k.Campaign, CampaignKind)))
             ];
-        }
-    }
-
-    /// <summary>
-    ///     The story a campaign declares for the faction it was reached through: a part of the
-    ///     campaign, there once a faction is on the path. At the root of its dossier a campaign lists
-    ///     every story it declares instead.
-    /// </summary>
-    private sealed class StoryOfTheFaction(StoryOutlineSource on) : DossierPage
-    {
-        public override string Kind => CampaignKind;
-        public override string Key => StoryPage;
-        public override IReadOnlyList<string> About => [FactionKind];
-        public override string LeadsTo => StoryKind;
-        public override bool IsPart => true;
-
-        public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
-        {
-            return on.Declared(bound[CampaignKind], bound[FactionKind]) is { } story ? [on.StoryRow(story)] : [];
         }
     }
 

@@ -759,10 +759,8 @@ describe("the story dossiers", () => {
     it("names and pictures their pages", () => {
         assert.equal(relationLabel("factions"), "Factions");
         assert.equal(relationLabel("campaigns"), "Campaigns");
-        assert.equal(relationLabel("story"), "Story");
         assert.equal(relationIcon("factions"), "flag");
         assert.equal(relationIcon("campaigns"), "campaign");
-        assert.equal(relationIcon("story"), "flow");
     });
 
     it("gives a list of campaigns the faction each is played as and its set", () => {
@@ -914,7 +912,7 @@ describe("what a story holds", () => {
     });
 
     it("pictures an entry of a story by the list it is a row of", () => {
-        assert.equal(storyEntryIcon("story"), "flow");
+        assert.equal(storyEntryIcon("factions"), "flow");
         assert.equal(storyEntryIcon("battles"), "tactical");
         assert.equal(storyEntryIcon("plotFiles"), "plotFile");
         assert.equal(storyEntryIcon("events"), "trigger");
@@ -1234,7 +1232,7 @@ describe("the campaign view's shape", () => {
         );
         // Any other row hints at what it says besides its name, if anything.
         assert.equal(
-            railEntryTitle({ ...story, listedAs: null }, "story"),
+            railEntryTitle({ ...story, listedAs: null }, "loadedBy"),
             "Story_Plots_Empire.xml",
         );
         assert.equal(railEntryTitle({ name: "Hoth" }, "planets"), undefined);

@@ -404,8 +404,6 @@ export function relationIcon(relation: string): IconName {
             return "flag";
         case CAMPAIGNS_PAGE:
             return "campaign";
-        case "story":
-            return "flow";
         case "map":
             return "map";
         case "planets":
@@ -440,7 +438,6 @@ export function storyEntryIcon(
     value?: string | null,
 ): IconName | undefined {
     switch (relation) {
-        case "story":
         case "factions":
             // A campaign's stories, each listed as its faction.
             return "flow";
@@ -511,8 +508,6 @@ export function relationLabel(relation: string): string {
             return l10n.t("Factions");
         case CAMPAIGNS_PAGE:
             return l10n.t("Campaigns");
-        case "story":
-            return l10n.t("Story");
         case "map":
             return l10n.t("Campaign Map");
         case "planets":

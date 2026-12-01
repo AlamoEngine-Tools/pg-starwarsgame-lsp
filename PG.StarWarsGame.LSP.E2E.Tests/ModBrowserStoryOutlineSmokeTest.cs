@@ -139,9 +139,9 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         Assert.DoesNotContain(named.Rows, r => r is { Origin: "missing", Type: "Campaign" });
     }
 
-    /// <summary>UC-2: faction, its campaigns, the campaign - with the story directly beneath it and no factions.</summary>
+    /// <summary>UC-2: faction, its campaigns, the campaign - which lists that faction's story in its place, and no other.</summary>
     [Fact]
-    public async Task ThroughItsFaction_ACampaignHasTheStoryDirectly_AndNoFactionsAsync()
+    public async Task ThroughItsFaction_ACampaignListsThatFactionsStoryInPlaceAsync()
     {
         await ReadyAsync();
         using var cts = Timeout();
@@ -150,12 +150,14 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         var campaigns = await RowsAsync(s_faction, StoryOutlineSource.CampaignsPage, cts.Token);
         var campaign = await fixture.Client.SendRequest(
             new GetSymbolNodeParams(CampaignList, Campaign) { Path = [s_faction] }, cts.Token);
-        var story = await RowsAsync(s_campaign, StoryOutlineSource.StoryPage, cts.Token, s_faction);
+        var stories = await RowsAsync(s_campaign, StoryOutlineSource.FactionsPage, cts.Token, s_faction);
 
         Assert.Equal([StoryOutlineSource.CampaignsPage], Pages(faction));
         Assert.Contains(campaigns.Rows, r => r is { Id: Campaign, Page: CampaignList });
-        Assert.Equal([CampaignMapSource.MapRelation, StoryOutlineSource.StoryPage], Pages(campaign));
-        Assert.Equal(Story, Assert.Single(story.Rows).Id);
+        Assert.Equal([CampaignMapSource.MapRelation, StoryOutlineSource.FactionsPage], Pages(campaign));
+        Assert.True(campaign.Relations.Single(r => r.Relation == StoryOutlineSource.FactionsPage).Inline);
+        var story = Assert.Single(stories.Rows);
+        Assert.Equal((Story, Faction), (story.Id, story.ListedAs));
     }
 
     [Fact]
@@ -204,8 +206,8 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
     /// <summary>
     ///     The campaign's map on the game's own data: the 32 names its Locations hold and its 16
     ///     trade routes, a route with the two ends its definition names, and Hoth with the one route
-    ///     that ends on it and what the campaign starts it with - 14 lines naming 10 units, the
-    ///     infantry squad twice.
+    ///     of the campaign that ends on it and what the campaign starts it with - 14 lines naming 10
+    ///     units, the infantry squad twice. Without a campaign, Hoth lists every route that ends on it.
     /// </summary>
     [Fact]
     public async Task ACampaignsMap_HoldsItsPlanetsAndRoutes_AndAPlanetItsRoutesAndForcesAsync()
@@ -236,13 +238,18 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         var itsRoutes = await RowsAsync(planet, CampaignMapSource.RoutesPage, cts.Token, above);
         var forces = await RowsAsync(planet, CampaignMapSource.ForcesPage, cts.Token, above);
         var atTheRoot = await fixture.Client.SendRequest(new GetSymbolNodeParams(planet.Page, planet.Id), cts.Token);
+        var everyRoute = await RowsAsync(planet, CampaignMapSource.RoutesPage, cts.Token);
 
         Assert.Equal([CampaignMapSource.RoutesPage, CampaignMapSource.ForcesPage], Pages(node));
         Assert.Equal(["Mustafar_Hoth"], itsRoutes.Rows.Select(r => r.Name));
         Assert.Equal(10, forces.Total);
         Assert.Contains(forces.Rows, r => r is { Name: "Rebel_Infantry_Squad", Value: "2", Group: "Rebel" });
-        // Reached without a campaign, the same planet has neither.
-        Assert.Empty(Pages(atTheRoot));
+        // Reached without a campaign, the same planet lists every route that ends on it, and no forces.
+        Assert.Equal([CampaignMapSource.RoutesPage], Pages(atTheRoot));
+        Assert.Contains(everyRoute.Rows, r => r is { Name: "Mustafar_Hoth", Value: "Mustafar - Hoth" });
+        Assert.All(everyRoute.Rows, r => Assert.Contains("Hoth", r.Value ?? "", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(everyRoute.Total,
+            atTheRoot.Relations.Single(r => r.Relation == CampaignMapSource.RoutesPage).Count);
     }
 
     /// <summary>A story's events and what they name are entries of their story: Game Data lists none of them.</summary>

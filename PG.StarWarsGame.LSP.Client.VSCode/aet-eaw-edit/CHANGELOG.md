@@ -160,12 +160,12 @@
   and a campaign under it is named by the faction it is played as. A campaign lists its stories directly
   beneath it, each as its faction with who plays it; a story lists its plot files, a suspended one marked,
   its battles in play order, each numbered, and its Lua scripts. A campaign also has its map, with its
-  planets and trade routes; a planet reached that way lists the campaign's trade routes that end on it and
-  its starting forces there. A plot file lists its events, and an event what it waits for, what waits for it
-  and the flags, notifications, AI triggers and objects it names. A story lists its flags, notifications and
-  AI triggers, each with the events that set it, read it or listen for it. A faction lists its campaigns,
-  and a campaign reached that way has that faction's story. Story events, flags, notifications and AI
-  triggers are no lists of Game Data any more: a name means one thing per story
+  planets and trade routes. A planet lists the trade routes that end on it; reached through a campaign, that
+  campaign's routes and its starting forces there. A plot file lists its events, and an event what it waits
+  for, what waits for it and the flags, notifications, AI triggers and objects it names. A story lists its
+  flags, notifications and AI triggers, each with the events that set it, read it or listen for it. A faction
+  lists its campaigns, and a campaign reached that way lists that faction's story alone. Story events, flags,
+  notifications and AI triggers are no lists of Game Data any more: a name means one thing per story
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page

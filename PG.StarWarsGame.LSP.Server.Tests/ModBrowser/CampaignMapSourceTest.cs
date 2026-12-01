@@ -12,8 +12,9 @@ namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
 
 /// <summary>
 ///     A campaign's map (#497): a node of its own beneath the campaign, holding the planets and the
-///     trade routes the campaign names. A planet reached through a campaign lists that campaign's
-///     routes that end on it and its starting forces there; reached any other way it has neither.
+///     trade routes the campaign names. A planet lists the trade routes that end on it - a route is a
+///     definition of its own - and the campaign on the path filters them to its own. Its starting
+///     forces are a campaign's, so it lists them only beneath one.
 /// </summary>
 public sealed class CampaignMapSourceTest
 {
@@ -29,7 +30,7 @@ public sealed class CampaignMapSourceTest
     /// <summary>
     ///     GC names three planets over two lines and two routes; Hoth starts with an infantry squad
     ///     written twice and a fighter, Coruscant with a unit nothing defines, and one line is half
-    ///     written. Yavin starts with nothing.
+    ///     written. Yavin starts with nothing. A third route, Hoth_Coruscant, no campaign names.
     /// </summary>
     private sealed class Tags : IVariantTagSource
     {
@@ -49,6 +50,7 @@ public sealed class CampaignMapSourceTest
                 ],
                 "Hoth_Yavin" => [Tag("Point_A", "Hoth"), Tag("Point_B", "Yavin")],
                 "Yavin_Coruscant" => [Tag("Point_A", "Yavin"), Tag("Point_B", "Coruscant")],
+                "Hoth_Coruscant" => [Tag("Point_A", "Hoth"), Tag("Point_B", "Coruscant")],
                 _ => null
             };
         }
@@ -65,6 +67,7 @@ public sealed class CampaignMapSourceTest
         [
             Object("GC", 2, "Campaign"), Planet("Hoth", 10), Planet("Yavin", 20), Planet("Coruscant", 30),
             Object("Hoth_Yavin", 40, "TradeRoute"), Object("Yavin_Coruscant", 50, "TradeRoute"),
+            Object("Hoth_Coruscant", 55, "TradeRoute"),
             Object("Rebel_Infantry", 60, "GameObjectType"), Object("X_Wing", 70, "GameObjectType")
         ];
         return GameIndex.Empty with
@@ -184,11 +187,33 @@ public sealed class CampaignMapSourceTest
         Assert.Equal((0, "none"), (forces.Count, forces.Reason));
     }
 
-    /// <summary>No campaign is on the path: there is no saying whose routes or whose forces.</summary>
+    /// <summary>
+    ///     No campaign is on the path: the planet lists every route that ends on it, by name, and no
+    ///     forces - a planet starts with forces only in a campaign.
+    /// </summary>
     [Fact]
-    public void APlanetAtTheRoot_HasNeitherRoutesNorForces()
+    public void APlanetAtTheRoot_ListsEveryRouteThatEndsOnIt_AndNoForces()
     {
-        Assert.Empty(Pages(Build().Outlines.Node(Objects, "Hoth")));
+        var (outlines, _) = Build();
+
+        var node = outlines.Node(Objects, "Hoth");
+        var routes = Rows(outlines, s_hoth, CampaignMapSource.RoutesPage);
+
+        Assert.Equal([(CampaignMapSource.RoutesPage, 2)], Pages(node));
+        Assert.Equal([("Hoth_Coruscant", "Hoth - Coruscant"), ("Hoth_Yavin", "Hoth - Yavin")],
+            routes.Select(r => (r.Name, r.Value)));
+        Assert.All(routes, r => Assert.Equal(Routes, r.Page));
+    }
+
+    /// <summary>The campaign on the path is a filter: of the routes that end on the planet, its own.</summary>
+    [Fact]
+    public void APlanetBeneathACampaign_ListsOnlyThatCampaignsRoutes()
+    {
+        var (outlines, _) = Build();
+
+        var routes = Rows(outlines, s_hoth, CampaignMapSource.RoutesPage, s_campaign, s_map);
+
+        Assert.Equal(["Hoth_Yavin"], routes.Select(r => r.Name));
     }
 
     /// <summary>A route lists its two ends; reached from one of them, the way back is no way on.</summary>

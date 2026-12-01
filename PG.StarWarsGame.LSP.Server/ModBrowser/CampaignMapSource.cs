@@ -9,12 +9,13 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
 /// <summary>
 ///     A campaign's map (#497): a node of its own beneath the campaign, holding the planets and the
-///     trade routes the campaign names. A planet reached through a campaign lists that campaign's
-///     routes that end on it and its starting forces there; a route lists its two ends.
+///     trade routes the campaign names. A planet lists the trade routes that end on it, and the
+///     campaign on the path filters them to its own; it lists its starting forces only beneath a
+///     campaign, which defines them per faction. A route lists its two ends.
 /// </summary>
 /// <remarks>
-///     Read from the campaign's own tags, every occurrence of each, as the project's files write
-///     them. A campaign whose definition no file of the project holds names nothing here.
+///     Read from the campaign's and the routes' own tags, every occurrence of each, as the project's
+///     files write them. A campaign whose definition no file of the project holds names nothing here.
 /// </remarks>
 public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider schema, IVariantTagSource tags)
     : ISymbolOutlineSource
@@ -37,6 +38,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     private const string CampaignKind = "Campaign";
     private const string MapKind = "CampaignMap";
     private const string RouteKind = "TradeRoute";
+    private const string RouteList = "xml:" + RouteKind;
     private const string PlanetKind = ObjectKindNames.Planet;
     private const string GameObjectType = GameTypeNames.GameObjectType;
 
@@ -120,11 +122,28 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
             .. Named(campaign, "Trade_Routes")
                 .Select(route => (Route: route, Ends: EndsOf(route)))
                 .Where(r => planet is null || r.Ends.Any(end => Same(end, planet)))
-                .Select(r => Object(r.Route, RouteKind) with
-                {
-                    Value = r.Ends.Count == 2 ? r.Ends[0] + " - " + r.Ends[1] : null
-                })
+                .Select(r => RouteRow(r.Route, r.Ends))
         ];
+    }
+
+    // Every route that ends on a planet, whichever campaign names it, by name: a route is a
+    // definition of its own, not a campaign's.
+    private List<SymbolRow> RoutesEndingOn(string planet)
+    {
+        return
+        [
+            .. SymbolCatalog.For(index.Current, schema).Rows(RouteList)
+                .Select(route => (Route: route.Id, Ends: EndsOf(route.Id)))
+                .Where(r => r.Ends.Any(end => Same(end, planet)))
+                .OrderBy(r => r.Route, StringComparer.OrdinalIgnoreCase)
+                .Select(r => RouteRow(r.Route, r.Ends))
+        ];
+    }
+
+    // A route as a list holds it: with its two ends, where its definition names both.
+    private SymbolRow RouteRow(string route, List<string> ends)
+    {
+        return Object(route, RouteKind) with { Value = ends.Count == 2 ? ends[0] + " - " + ends[1] : null };
     }
 
     // The two planets a route's own definition names as its ends; fewer where it names fewer.
@@ -211,21 +230,25 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
         }
     }
 
-    /// <summary>The routes of the campaign on the path that end on a planet.</summary>
+    /// <summary>The routes that end on a planet; with a campaign on the path, that campaign's.</summary>
     private sealed class PlanetRoutes(CampaignMapSource on) : DossierPage
     {
         public override string Kind => PlanetKind;
         public override string Key => RoutesPage;
-        public override IReadOnlyList<string> About => [CampaignKind];
         public override string LeadsTo => RouteKind;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
-            return on.Routes(bound[CampaignKind], bound[PlanetKind]);
+            return bound.TryGetValue(CampaignKind, out var campaign)
+                ? on.Routes(campaign, bound[PlanetKind])
+                : on.RoutesEndingOn(bound[PlanetKind]);
         }
     }
 
-    /// <summary>What the campaign on the path starts a planet with. Its rows lead no further on this path.</summary>
+    /// <summary>
+    ///     What the campaign on the path starts a planet with. The one page that exists only in a
+    ///     context: a campaign defines starting forces per faction, and no planet has any outside one.
+    /// </summary>
     private sealed class PlanetForces(CampaignMapSource on) : DossierPage
     {
         public override string Kind => PlanetKind;

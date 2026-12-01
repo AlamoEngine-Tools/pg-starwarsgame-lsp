@@ -14,9 +14,9 @@ namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
 
 /// <summary>
 ///     The campaign's and the faction's dossiers (#497). The way in to a story is the Campaign list
-///     of Game Data; a story is what a campaign declares for a faction, so it sits beneath whichever
-///     of the two comes second on the path, with its battles and its script below it. A projection
-///     of what the story model service already answers; nothing new is indexed.
+///     of Game Data; a story is what a campaign declares for a faction, so a campaign lists its
+///     stories, filtered to the faction on the path, with their battles and scripts below them. A
+///     projection of what the story model service already answers; nothing new is indexed.
 /// </summary>
 public sealed class StoryOutlineSourceTest
 {
@@ -284,20 +284,21 @@ public sealed class StoryOutlineSourceTest
         ], node.Relations.Where(r => !r.Inline).Select(r => r.Relation));
     }
 
-    /// <summary>A part of two things sits beneath whichever of them comes second on the path.</summary>
+    /// <summary>
+    ///     The faction on the path is a filter: the campaign lists its stories in its own place as it
+    ///     does at the root, that faction's alone. There is no page of its own for that one story.
+    /// </summary>
     [Fact]
-    public void ACampaignBeneathAFaction_HasTheStoryDirectly_AndNoFactions()
+    public void ACampaignBeneathAFaction_ListsThatFactionsStoryInPlace_AndNoOther()
     {
         var (outlines, _) = Build();
 
         var node = outlines.Node(CampaignList, "GC", [s_empire]);
-        var story = Assert.Single(Rows(outlines, s_campaign, StoryOutlineSource.StoryPage, s_empire));
+        var story = Assert.Single(Rows(outlines, s_campaign, StoryOutlineSource.FactionsPage, s_empire));
 
-        Assert.Equal([StoryOutlineSource.StoryPage], Keys(node));
-        // One story, shown in the page's place rather than as a list of one.
-        Assert.True(node.Relations[0].Part);
-        Assert.Equal(1, node.Relations[0].Count);
-        Assert.Equal(("GC/Empire", "Empire - GC", StoryPage), (story.Id, story.Name, story.Page));
+        Assert.Equal([StoryOutlineSource.FactionsPage], Keys(node));
+        Assert.Equal((1, true), (node.Relations[0].Count, node.Relations[0].Inline));
+        Assert.Equal(("GC/Empire", "Empire", StoryPage), (story.Id, story.ListedAs, story.Page));
     }
 
     [Fact]
@@ -317,11 +318,11 @@ public sealed class StoryOutlineSourceTest
 
     /// <summary>The path asks for a story the campaign does not declare: the page is there, and empty.</summary>
     [Fact]
-    public void ACampaignThatDeclaresNoStoryForTheFaction_HasAnEmptyStory()
+    public void ACampaignThatDeclaresNoStoryForTheFaction_HasNoStoriesThere()
     {
         var node = Build().Outlines.Node(CampaignList, "Tutorial", [new SymbolStep(FactionList, "Rebel")]);
 
-        var story = Assert.Single(node.Relations, r => r.Relation == StoryOutlineSource.StoryPage);
+        var story = Assert.Single(node.Relations, r => r.Relation == StoryOutlineSource.FactionsPage);
         Assert.Equal((0, "none"), (story.Count, story.Reason));
     }
 
