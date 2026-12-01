@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
     actionChoices,
     arrangeGroups,
+    columnTable,
     factLabel,
     fileSize,
     filterActive,
@@ -19,6 +20,7 @@ import {
     keptOnRefresh,
     kindChoices,
     listColumns,
+    listKind,
     listedInPlace,
     MAX_TREE_DEPTH,
     NO_FILTER,
@@ -122,18 +124,89 @@ describe("the Schema outline", () => {
             "kinds",
             "origin",
         ]);
-        assert.deepEqual(listColumns("xml:GameObjectType", "models"), [
+        assert.deepEqual(listColumns("models", "models"), [
             "name",
             "type",
             "kinds",
             "origin",
         ]);
-        assert.deepEqual(listColumns("enums", "values"), [
+        assert.deepEqual(listColumns("enumValues", "values"), [
             "name",
             "value",
             "type",
             "origin",
         ]);
+    });
+});
+
+/**
+ * A kind's columns (#497): a list shows the columns of the kind its rows are of, the same at the top
+ * and as a page beneath an entry, and keeps one arrangement for both.
+ */
+describe("the columns of a kind", () => {
+    it("takes a list's kind from its page at the top, and from what a relation lists beneath an entry", () => {
+        assert.equal(listKind("xml:TradeRoute"), "xml:TradeRoute");
+        assert.equal(listKind("models"), "models");
+        // A folder of the Scripts outline lists scripts.
+        assert.equal(listKind("scripts:Story"), "luaScripts");
+        assert.equal(
+            listKind("campaignMap", "tradeRoutes", "xml:TradeRoute"),
+            "xml:TradeRoute",
+        );
+        // Rows of several kinds are listed by the relation alone.
+        assert.equal(listKind("models", "usedBy", null), "usedBy");
+        assert.equal(listKind("models", "usedBy"), "usedBy");
+    });
+
+    it("shows a kind's columns at the top and beneath an entry alike", () => {
+        for (const [page, relation, lists] of [
+            ["xml:TradeRoute", "tradeRoutes", "xml:TradeRoute"],
+            ["models", "models", "models"],
+            ["xml:Campaign", "campaigns", "xml:Campaign"],
+            ["xml:GameObjectType", "planets", "xml:GameObjectType"],
+            ["luaScripts", "luaScript", "luaScripts"],
+        ]) {
+            const top = listKind(page);
+            const beneath = listKind("xml:Faction", relation, lists);
+            assert.deepEqual(
+                listColumns(beneath, relation, "page"),
+                listColumns(top, undefined),
+                relation,
+            );
+            assert.equal(
+                valueColumnLabel(beneath, relation),
+                valueColumnLabel(top),
+                relation,
+            );
+            assert.equal(columnTable(beneath), columnTable(top), relation);
+        }
+    });
+
+    it("lists a trade route with its two ends at the top too", () => {
+        assert.deepEqual(listColumns("xml:TradeRoute", undefined), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel("xml:TradeRoute"), "Ends");
+    });
+
+    // What a relation says of a row besides what the row is: a unit's count in a planet's starting
+    // forces and the faction that starts with it, beside the columns every game object shows.
+    it("adds what a relation says of each row to its kind's columns", () => {
+        assert.deepEqual(
+            listColumns("xml:GameObjectType", "startingForces", "page"),
+            ["name", "value", "group", "type", "kinds", "origin"],
+        );
+        assert.equal(
+            valueColumnLabel("xml:GameObjectType", "startingForces"),
+            "Count",
+        );
+    });
+
+    it("keeps a kind's arrangement under the kind, and a list of several kinds under its relation", () => {
+        assert.equal(columnTable("models"), "modBrowser.columns.models");
+        assert.notEqual(columnTable("usedBy"), columnTable("models"));
     });
 });
 
@@ -638,11 +711,7 @@ describe("the Localisation and Story outlines", () => {
     });
 
     it("gives a story's battles a name, their order and an origin", () => {
-        assert.deepEqual(listColumns("story:Galactic_Conquest", undefined), [
-            "name",
-            "origin",
-        ]);
-        assert.deepEqual(listColumns("story:Galactic_Conquest", "battles"), [
+        assert.deepEqual(listColumns("battles", "battles"), [
             "name",
             "value",
             "origin",
@@ -768,9 +837,12 @@ describe("the story dossiers", () => {
     it("gives a list of campaigns the faction each is played as and its set", () => {
         const columns = ["name", "value", "group", "origin"];
         assert.deepEqual(listColumns("xml:Campaign", undefined), columns);
-        assert.deepEqual(listColumns("xml:Faction", "campaigns"), columns);
+        assert.deepEqual(listColumns("xml:Campaign", "campaigns"), columns);
         assert.equal(valueColumnLabel("xml:Campaign", undefined), "Played as");
-        assert.equal(valueColumnLabel("xml:Faction", "campaigns"), "Played as");
+        assert.equal(
+            valueColumnLabel("xml:Campaign", "campaigns"),
+            "Played as",
+        );
         assert.equal(groupColumnLabel("campaigns"), "Set");
         // No other list has one.
         assert.equal(
@@ -791,31 +863,20 @@ describe("the story dossiers", () => {
     });
 
     it("gives each page of a path the column that says what the path knows", () => {
-        assert.deepEqual(listColumns("xml:Campaign", "factions"), [
+        assert.deepEqual(listColumns("stories", "factions"), [
             "name",
             "value",
             "origin",
         ]);
-        assert.equal(valueColumnLabel("xml:Campaign", "factions"), "Role");
-        assert.deepEqual(listColumns("campaignMap", "tradeRoutes"), [
+        assert.equal(valueColumnLabel("stories", "factions"), "Role");
+        assert.deepEqual(listColumns("xml:TradeRoute", "tradeRoutes"), [
             "name",
             "value",
             "origin",
         ]);
-        assert.equal(valueColumnLabel("campaignMap", "tradeRoutes"), "Ends");
-        assert.deepEqual(listColumns("xml:GameObjectType", "startingForces"), [
-            "name",
-            "value",
-            "group",
-            "kinds",
-            "origin",
-        ]);
-        assert.equal(
-            valueColumnLabel("xml:GameObjectType", "startingForces"),
-            "Count",
-        );
+        assert.equal(valueColumnLabel("xml:TradeRoute", "tradeRoutes"), "Ends");
         assert.equal(groupColumnLabel("startingForces"), "Faction");
-        assert.equal(valueColumnLabel("story:GC", "battles"), "Order");
+        assert.equal(valueColumnLabel("battles", "battles"), "Order");
     });
 
     it("words a faction's role as the campaign view did", () => {
@@ -928,12 +989,12 @@ describe("what a story holds", () => {
     });
 
     it("lists a plot file with its state", () => {
-        assert.deepEqual(listColumns(STORY, "plotFiles"), [
+        assert.deepEqual(listColumns("plotFiles", "plotFiles"), [
             "name",
             "value",
             "origin",
         ]);
-        assert.equal(valueColumnLabel(STORY, "plotFiles"), "State");
+        assert.equal(valueColumnLabel("plotFiles", "plotFiles"), "State");
         assert.equal(rowValueLabel("plotFiles", { value: "active" }), "Active");
         assert.equal(
             rowValueLabel("plotFiles", { value: "suspended" }),
@@ -950,13 +1011,13 @@ describe("what a story holds", () => {
             "readBy",
             "listenedBy",
         ]) {
-            assert.deepEqual(listColumns(STORY, events), [
+            assert.deepEqual(listColumns("events", events), [
                 "name",
                 "type",
                 "value",
                 "origin",
             ]);
-            assert.equal(valueColumnLabel(STORY, events), "Reward");
+            assert.equal(valueColumnLabel("events", events), "Reward");
         }
         assert.equal(
             rowValueLabel("events", { value: "LINK_TACTICAL" }),
@@ -966,30 +1027,33 @@ describe("what a story holds", () => {
 
     it("says how an event uses a flag and a trigger, and nothing of the kind in a story's own list", () => {
         for (const names of ["flags", "aiTriggers"]) {
-            assert.deepEqual(listColumns(STORY, names, "reference"), [
+            assert.deepEqual(listColumns(names, names, "reference"), [
                 "name",
                 "value",
                 "origin",
             ]);
-            assert.deepEqual(listColumns(STORY, names, "page"), [
+            assert.deepEqual(listColumns(names, names, "page"), [
                 "name",
                 "origin",
             ]);
-            assert.equal(valueColumnLabel(STORY, names), "Use");
+            assert.equal(valueColumnLabel(names, names), "Use");
         }
         assert.equal(rowValueLabel("flags", { value: "sets" }), "Sets");
         assert.equal(rowValueLabel("flags", { value: "reads" }), "Reads");
         assert.equal(rowValueLabel("aiTriggers", { value: "sets" }), "Sets");
         // A notification is listened for and nothing else.
-        assert.deepEqual(listColumns(STORY, "notifications", "reference"), [
-            "name",
-            "origin",
-        ]);
+        assert.deepEqual(
+            listColumns("notifications", "notifications", "reference"),
+            ["name", "origin"],
+        );
     });
 
     it("lists the objects an event names and the scripts that raise a notification as what they are", () => {
-        for (const others of ["otherReferences", "raisedBy"]) {
-            assert.deepEqual(listColumns(STORY, others), [
+        for (const [kind, others] of [
+            ["otherReferences", "otherReferences"],
+            ["luaScripts", "raisedBy"],
+        ]) {
+            assert.deepEqual(listColumns(kind, others), [
                 "name",
                 "type",
                 "kinds",

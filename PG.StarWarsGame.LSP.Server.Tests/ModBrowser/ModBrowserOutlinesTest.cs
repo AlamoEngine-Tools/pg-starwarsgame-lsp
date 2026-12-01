@@ -72,6 +72,7 @@ public sealed class ModBrowserOutlinesTest
     {
         public override string Kind => "second";
         public override string Key => "owned";
+        public override string Lists => "owned";
         public override IReadOnlyList<string> About => ["first"];
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -88,6 +89,7 @@ public sealed class ModBrowserOutlinesTest
     {
         public override string Kind => "second";
         public override string Key => "back";
+        public override string Lists => "first";
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {

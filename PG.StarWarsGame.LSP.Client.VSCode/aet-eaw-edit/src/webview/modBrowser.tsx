@@ -56,6 +56,7 @@ import {
     ActionChoice,
     actionChoices,
     arrangeGroups,
+    columnTable,
     filterActive,
     groupColumnLabel,
     groupIcon,
@@ -67,6 +68,7 @@ import {
     KindChoice,
     kindChoices,
     listColumns,
+    listKind,
     listedInPlace,
     MAX_TREE_DEPTH,
     menuChoices,
@@ -175,6 +177,8 @@ interface ListNode {
      * the root of a dossier of their own. None for a list of an outline.
      */
     role?: string | null;
+    /** The list a relation's rows are rows of (#497); none for rows of several kinds or an outline's list. */
+    lists?: string | null;
     /** A relation that is a part of its entry: its one row stands in its place in the rail. */
     part?: boolean;
     trail: RailNode[];
@@ -249,6 +253,7 @@ function relationOf(entry: EntryNode, relation: SymbolRelation): ListNode {
         count: relation.count,
         reason: relation.reason,
         role: relation.role,
+        lists: relation.lists,
         part: relation.part ?? false,
         trail: [...entry.trail, entry],
     };
@@ -300,14 +305,9 @@ function pathOfList(node: ListNode): SymbolStep[] | undefined {
     return path.length > 0 ? path : undefined;
 }
 
-/**
- * Where a list's column arrangement is kept: per list - an outline's list by its page, a relation by
- * its page and relation - so every Models relation shares one arrangement.
- */
-function columnsOf(list: ListNode): string {
-    return list.parent
-        ? `modBrowser.columns.${list.page}.${list.parent.relation}`
-        : `modBrowser.columns.${list.page}`;
+/** The kind a list's rows are of (#497): what its columns and their arrangement are kept by. */
+function kindOf(list: ListNode): string {
+    return listKind(list.page, list.parent?.relation, list.lists);
 }
 
 /** A name filter: what to match, applied on Enter or its button, and cleared by its other. */
@@ -1443,12 +1443,12 @@ function App(): React.JSX.Element {
                             })
                         }
                         columnKeys={listColumns(
-                            list.page,
+                            kindOf(list),
                             list.parent?.relation,
                             list.role,
                         )}
                         valueLabel={valueColumnLabel(
-                            list.page,
+                            kindOf(list),
                             list.parent?.relation,
                         )}
                         groupLabel={groupColumnLabel(list.parent?.relation)}
@@ -1456,28 +1456,32 @@ function App(): React.JSX.Element {
                             rowValueLabel(list.parent?.relation, row)
                         }
                         layout={readColumnLayout(
-                            columnsOf(list),
+                            columnTable(kindOf(list)),
                             listColumns(
-                                list.page,
+                                kindOf(list),
                                 list.parent?.relation,
                                 list.role,
                             ),
                         )}
                         onResize={(widths) => {
                             for (const [key, width] of Object.entries(widths)) {
-                                writeColumnWidth(columnsOf(list), key, width);
+                                writeColumnWidth(
+                                    columnTable(kindOf(list)),
+                                    key,
+                                    width,
+                                );
                             }
                             setColumnsMoved((n) => n + 1);
                         }}
                         onMove={(from, to) => {
-                            const table = columnsOf(list);
+                            const table = columnTable(kindOf(list));
                             writeColumnOrder(
                                 table,
                                 moveColumn(
                                     readColumnLayout(
                                         table,
                                         listColumns(
-                                            list.page,
+                                            kindOf(list),
                                             list.parent?.relation,
                                             list.role,
                                         ),

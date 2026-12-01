@@ -100,7 +100,7 @@ public sealed class CampaignMapSourceTest
         var outlines = new ModBrowserOutlines(
         [
             new IndexOutlineSource(index, schema, tags, new FakeAssets(), new FileHelper(new MockFileSystem()), [],
-                []),
+                [map]),
             map
         ], DossierFilter.None);
         return (outlines, map);
@@ -116,6 +116,11 @@ public sealed class CampaignMapSourceTest
     private static (string Page, int? Count)[] Pages(GetSymbolNodeResult node)
     {
         return [.. node.Relations.Where(r => r.Role == SymbolRoles.Page).Select(r => (r.Relation, r.Count))];
+    }
+
+    private static (string Relation, string? Lists)[] Lists(GetSymbolNodeResult node)
+    {
+        return [.. node.Relations.Select(r => (r.Relation, r.Lists))];
     }
 
     /// <summary>The map is one node, shown in its relation's place, and what it is asked for with is its campaign.</summary>
@@ -232,5 +237,40 @@ public sealed class CampaignMapSourceTest
         Assert.Equal(["Hoth", "Yavin"], ends.Select(r => r.Name));
         Assert.Equal([(CampaignMapSource.PlanetsPage, 2)], Pages(ofAPlanet));
         Assert.Equal(["Hoth", "Yavin"], endsOfAPlanet.Select(r => r.Name));
+    }
+
+    /// <summary>
+    ///     The Trade Routes list shows a route as its page beneath a planet does: with its two ends.
+    /// </summary>
+    [Fact]
+    public void TheTradeRouteList_ListsEachRouteWithItsEnds()
+    {
+        var rows = Build().Outlines.Page(new GetSymbolPageParams(Routes)).Rows;
+
+        Assert.Equal(
+        [
+            ("Hoth_Coruscant", "Hoth - Coruscant"), ("Hoth_Yavin", "Hoth - Yavin"),
+            ("Yavin_Coruscant", "Yavin - Coruscant")
+        ], rows.Select(r => (r.Name, r.Value)));
+    }
+
+    /// <summary>
+    ///     Each page of a map names the list its rows are rows of - a route the Trade Routes list's, a
+    ///     planet and a unit the Game Objects list's - so it shows the columns that list shows.
+    /// </summary>
+    [Fact]
+    public void EveryPageOfAMap_NamesTheListItsRowsAreOf()
+    {
+        var (outlines, _) = Build();
+        SymbolStep[] above = [s_campaign, s_map];
+
+        Assert.Contains((CampaignMapSource.MapRelation, CampaignMapSource.MapPage),
+            Lists(outlines.Node(CampaignList, "GC")));
+        Assert.Equal([(CampaignMapSource.PlanetsPage, Objects), (CampaignMapSource.RoutesPage, Routes)],
+            Lists(outlines.Node(CampaignMapSource.MapPage, "GC", [s_campaign])));
+        Assert.Equal([(CampaignMapSource.RoutesPage, Routes), (CampaignMapSource.ForcesPage, Objects)],
+            Lists(outlines.Node(Objects, "Hoth", above)).Where(r => r.Relation is
+                CampaignMapSource.RoutesPage or CampaignMapSource.ForcesPage));
+        Assert.Contains((CampaignMapSource.PlanetsPage, Objects), Lists(outlines.Node(Routes, "Hoth_Yavin", above)));
     }
 }

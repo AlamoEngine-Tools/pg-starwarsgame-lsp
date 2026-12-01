@@ -81,7 +81,7 @@ public sealed partial class SymbolRelations(
             [
                 .. RelationsOf(page)
                     .Select(r => r is IndexReference { NeedsEveryObject: true } && !index.HasDerived(AssetUsersKey)
-                        ? new SymbolRelation(r.Key, null, null) { Role = r.Role }
+                        ? new SymbolRelation(r.Key, null, null) { Role = r.Role, Lists = r.Lists }
                         : Counted(r, RowsOf(r, entry).Count, "none"))
             ])
             {
@@ -391,7 +391,7 @@ public sealed partial class SymbolRelations(
     private static SymbolRelation Counted(IDossierRelation relation, int count, string emptyReason)
     {
         return new SymbolRelation(relation.Key, count, count == 0 ? emptyReason : null)
-            { Role = relation.Role, Inline = relation.IsInline };
+            { Role = relation.Role, Lists = relation.Lists, Inline = relation.IsInline };
     }
 
     // The entries an object's tags name, by relation, each once; and whether its tags are known.
@@ -450,6 +450,25 @@ public sealed partial class SymbolRelations(
                 "HardPoint" => "hardpoints",
                 _ => "otherReferences"
             },
+            _ => null
+        };
+    }
+
+    /// <summary>
+    ///     The list the rows of a relation <see cref="RelationOf" /> names are rows of; null for
+    ///     <c>otherReferences</c>, which names objects of any type.
+    /// </summary>
+    private static string? ListOfTagRelation(string relation)
+    {
+        return relation switch
+        {
+            "models" or "particleSystems" or "textures" => relation,
+            "samples" => "audio",
+            "luaScript" => "luaScripts",
+            "particles" => "xml:Particle",
+            "sfxEvents" => "xml:SFXEvent",
+            "speechEvents" => "xml:SpeechEvent",
+            "hardpoints" => "xml:HardPoint",
             _ => null
         };
     }

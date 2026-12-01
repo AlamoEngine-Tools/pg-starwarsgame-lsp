@@ -297,6 +297,13 @@ public sealed record SymbolRelation(string Relation, int? Count, string? Reason)
     public string Role { get; init; } = SymbolRoles.Reference;
 
     /// <summary>
+    ///     The list the relation's rows are rows of (#497): the page that lists their kind at the top,
+    ///     or the key of the list of a kind no list holds at the top - <c>events</c>, <c>flags</c>.
+    ///     Null for rows of several kinds. The relation shows the columns that list shows.
+    /// </summary>
+    public string? Lists { get; init; }
+
+    /// <summary>
     ///     Whether the relation is a part of its entry (#497): it lists one entry, shown in the
     ///     relation's place rather than as a list of one - a campaign's story for a faction.
     /// </summary>

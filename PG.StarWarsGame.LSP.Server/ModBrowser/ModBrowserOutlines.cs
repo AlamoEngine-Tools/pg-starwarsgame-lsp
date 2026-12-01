@@ -78,7 +78,7 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
                 var count = p.Rows(bound).Count;
                 // A page the path answers with nothing is still the entry's: listed, with why it is empty.
                 return new SymbolRelation(p.Key, count, count == 0 ? "none" : null)
-                    { Role = p.Role, Part = p.IsPart, Inline = p.IsInline };
+                    { Role = p.Role, Lists = p.Lists, Part = p.IsPart, Inline = p.IsInline };
             });
         return node with { Relations = [.. added, .. listed] };
     }

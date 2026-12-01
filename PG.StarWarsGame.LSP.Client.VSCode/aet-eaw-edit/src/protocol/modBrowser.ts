@@ -81,6 +81,12 @@ export interface SymbolRelation {
      */
     role?: string | null;
     /**
+     * The list the relation's rows are rows of (#497): the page that lists their kind at the top, or
+     * the key of the list of a kind no list holds at the top - `events`, `flags`. Null for rows of
+     * several kinds. The relation shows the columns that list shows.
+     */
+    lists?: string | null;
+    /**
      * Whether the relation is a part of its entry: it lists one entry, shown in the relation's
      * place rather than as a list of one - a campaign's story for a faction.
      */

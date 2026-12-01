@@ -647,8 +647,10 @@ public static class ServerConfigurator
                 services.AddSingleton<ISymbolOutlineSource, IndexOutlineSource>();
                 services.AddSingleton<ISymbolOutlineSource, LocalisationOutlineSource>();
                 // A campaign's map comes before its factions in the campaign's dossier, so its source
-                // is listed before the stories'.
-                services.AddSingleton<ISymbolOutlineSource, CampaignMapSource>();
+                // is listed before the stories'. It also tells the Trade Routes list each route's ends.
+                services.AddSingleton<CampaignMapSource>();
+                services.AddSingleton<ISymbolOutlineSource>(sp => sp.GetRequiredService<CampaignMapSource>());
+                services.AddSingleton<IRowFacts>(sp => sp.GetRequiredService<CampaignMapSource>());
                 // The stories are one object in two roles (#497): an outline source, and what tells
                 // the index's script entries which story or battle attaches them.
                 services.AddSingleton<StoryOutlineSource>();

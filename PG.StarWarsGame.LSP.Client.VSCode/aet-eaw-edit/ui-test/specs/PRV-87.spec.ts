@@ -4,7 +4,8 @@
 // own place, each as its faction with who plays it, and a story lists its plot files, battles and script in its.
 // On top of that shape: a campaign's map with its planets, a plot file's events with what each waits for and
 // names, and the same story reached through its faction. Game Data lists none of a story's events. A story
-// opens as a preview page like every entry, and an action on that page opens its graph proper (#385).
+// opens as a preview page like every entry, and an action on that page opens its graph proper (#385). A
+// kind's list shows the same columns at the top as beneath an entry: a trade route with its two ends.
 // Runs on the vanilla FoC workspace, which ships text files and one story campaign.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
@@ -21,6 +22,7 @@ import {
     railExpand,
     railMenuPick,
     rows,
+    search,
     selectRow,
     tableReady,
     tabs,
@@ -145,9 +147,15 @@ describe("PRV-87", () => {
             expect(await holds("Hoth", 5, "Trade Routes", "Starting Forces")).toEqual(
                 expect.arrayContaining(["Trade Routes", "Starting Forces"]),
             );
+            await railClick("Trade Routes", 6);
+            await tableReady();
+            // A route by its two ends, as the Trade Routes list of Game Data shows it.
+            expect(await columns()).toEqual(["Name", "Ends", "Origin"]);
+            expect((await rows()).map((r) => r.cells.slice(0, 2))).toEqual([["Mustafar_Hoth", "Mustafar - Hoth"]]);
             await railClick("Starting Forces", 6);
             await tableReady();
-            expect(await columns()).toEqual(["Name", "Count", "Faction", "Behaves like", "Origin"]);
+            // A unit as every game object is listed, with its count and faction among the planet's forces.
+            expect(await columns()).toEqual(["Name", "Count", "Faction", "Type", "Behaves like", "Origin"]);
             expect((await rows()).find((r) => r.cells[0] === "Rebel_Infantry_Squad")?.cells.slice(1, 3)).toEqual(["2", "Rebel"]);
         });
     });
@@ -252,6 +260,22 @@ describe("PRV-87", () => {
             const content = await holds(FACTION, 5, "Flags");
             expect(content[0]).toMatch(/\.xml$/i);
             expect(content).not.toContain("Plot Files");
+        });
+    });
+
+    it("lists a trade route at the top with the columns it has beneath a planet", async () => {
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await railClick(await topList(/^TradeRoute$/));
+            await tableReady();
+            expect(await columns()).toEqual(["Name", "Ends", "Origin"]);
+            await search("Mustafar_Hoth");
+            await browser.waitUntil(async () => (await rows()).some((r) => r.cells[0] === "Mustafar_Hoth"), {
+                timeout: 60_000,
+                timeoutMsg: "The Trade Routes list does not hold Mustafar_Hoth",
+            });
+            expect((await rows()).find((r) => r.cells[0] === "Mustafar_Hoth")?.cells[1]).toBe("Mustafar - Hoth");
         });
     });
 });

@@ -252,7 +252,8 @@ public sealed class SymbolRelationsTest
     {
         var relations = RelationsOf("Star_Destroyer");
 
-        Assert.Equal(new SymbolRelation("speechEvents", 0, "none"), relations["speechEvents"]);
+        Assert.Equal(new SymbolRelation("speechEvents", 0, "none") { Lists = "xml:SpeechEvent" },
+            relations["speechEvents"]);
         Assert.Null(relations["models"].Reason);
     }
 
@@ -278,7 +279,7 @@ public sealed class SymbolRelationsTest
     {
         var relations = RelationsOf("Shipped_Only");
 
-        Assert.Equal(new SymbolRelation("models", 0, "notInModFiles"), relations["models"]);
+        Assert.Equal(new SymbolRelation("models", 0, "notInModFiles") { Lists = "models" }, relations["models"]);
         Assert.Equal(1, relations["referencedBy"].Count);
     }
 

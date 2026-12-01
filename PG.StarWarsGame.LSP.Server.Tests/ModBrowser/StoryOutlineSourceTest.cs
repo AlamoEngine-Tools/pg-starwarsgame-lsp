@@ -194,10 +194,43 @@ public sealed class StoryOutlineSourceTest
         return [.. node.Relations.Where(r => r.Role == SymbolRoles.Page).Select(r => r.Relation)];
     }
 
+    private static (string Relation, string? Lists)[] Lists(GetSymbolNodeResult node)
+    {
+        return [.. node.Relations.Select(r => (r.Relation, r.Lists))];
+    }
+
     [Fact]
     public void TheSource_ServesTheStoryOutline()
     {
         Assert.Equal([SymbolOutlines.Story], Build().Story.Outlines);
+    }
+
+    /// <summary>
+    ///     Each relation of a campaign, a faction, a story and a battle names the list its rows are
+    ///     rows of: a faction's campaigns are the Campaign list's, a story's script the Lua Scripts
+    ///     list's, and a story, a battle or a plot file the list of its own kind.
+    /// </summary>
+    [Fact]
+    public void EveryRelationOfAStory_NamesTheListItsRowsAreOf()
+    {
+        var outlines = Build().Outlines;
+
+        Assert.Equal(
+        [
+            (StoryOutlineSource.FactionsPage, StoryOutlineSource.StoriesList), ("referencedBy", null),
+            ("overrides", null)
+        ], Lists(outlines.Node(CampaignList, "GC")));
+        Assert.Equal([(StoryOutlineSource.CampaignsPage, CampaignList), ("referencedBy", null), ("overrides", null)],
+            Lists(outlines.Node(FactionList, "Empire")));
+        Assert.Equal(
+        [
+            (StoryOutlineSource.PlotFilesPage, StoryOutlineSource.PlotFilesPage),
+            (StoryOutlineSource.BattlesRelation, StoryOutlineSource.BattlesRelation),
+            (StoryOutlineSource.FlagsPage, StoryOutlineSource.FlagsPage),
+            (StoryOutlineSource.NotificationsPage, StoryOutlineSource.NotificationsPage),
+            (StoryOutlineSource.AiTriggersPage, StoryOutlineSource.AiTriggersPage),
+            (StoryOutlineSource.ScriptReference, "luaScripts")
+        ], Lists(outlines.Node(StoryPage, "GC/Empire", [s_campaign])));
     }
 
     /// <summary>The Story outline has no lists of its own: it is the way in to the campaigns.</summary>

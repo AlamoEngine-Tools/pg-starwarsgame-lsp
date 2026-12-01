@@ -215,6 +215,38 @@ public sealed class AssetRelationsTest
         Assert.Equal(2, clips.Total);
     }
 
+    /// <summary>
+    ///     Each relation names the list its rows are rows of, so they show the columns that list shows
+    ///     at the top: a model's animations the Animations list's, an object's hardpoints the HardPoint
+    ///     list's. What uses an entry, what names it and what it replaces are of several kinds.
+    /// </summary>
+    [Fact]
+    public void EveryRelation_NamesTheListItsRowsAreOf()
+    {
+        var relations = Relations();
+
+        Assert.Equal(
+        [
+            ("animations", "animations"), ("particleSystems", "particleSystems"), ("textures", "textures"),
+            ("usedBy", null)
+        ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("model", "models")],
+            relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("loadedBy", null), ("requires", "luaScripts")],
+            relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("values", "enumValues"), ("usedBy", "schemaTags")],
+            relations.Node("enums", "AnimationType").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal(
+        [
+            ("models", "models"), ("particleSystems", "particleSystems"), ("particles", "xml:Particle"),
+            ("sfxEvents", "xml:SFXEvent"), ("speechEvents", "xml:SpeechEvent"), ("hardpoints", "xml:HardPoint"),
+            ("otherReferences", null), ("textures", "textures"), ("luaScript", "luaScripts"),
+            ("referencedBy", null), ("overrides", null)
+        ], relations.Node("xml:GameObjectType", "Tie_Fighter").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal(("samples", "audio"),
+            relations.Node("xml:SFXEvent", "Unit_Speed_Tie").Relations.Select(r => (r.Relation, r.Lists)).First());
+    }
+
     private static Dictionary<string, SymbolRelation> RelationsOf(SymbolRelations relations, string page, string id)
     {
         return relations.Node(page, id).Relations.ToDictionary(r => r.Relation);

@@ -11,14 +11,15 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///     A campaign's map (#497): a node of its own beneath the campaign, holding the planets and the
 ///     trade routes the campaign names. A planet lists the trade routes that end on it, and the
 ///     campaign on the path filters them to its own; it lists its starting forces only beneath a
-///     campaign, which defines them per faction. A route lists its two ends.
+///     campaign, which defines them per faction. A route lists its two ends, and is listed with them
+///     wherever it is - the Trade Routes list of Game Data too.
 /// </summary>
 /// <remarks>
 ///     Read from the campaign's and the routes' own tags, every occurrence of each, as the project's
 ///     files write them. A campaign whose definition no file of the project holds names nothing here.
 /// </remarks>
 public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider schema, IVariantTagSource tags)
-    : ISymbolOutlineSource
+    : ISymbolOutlineSource, IRowFacts
 {
     /// <summary>The page a campaign's map is the entry of, by the campaign's name.</summary>
     public const string MapPage = "campaignMap";
@@ -41,6 +42,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     private const string RouteList = "xml:" + RouteKind;
     private const string PlanetKind = ObjectKindNames.Planet;
     private const string GameObjectType = GameTypeNames.GameObjectType;
+    private const string ObjectList = "xml:" + GameObjectType;
 
     private static readonly char[] s_separators = [',', ' ', '\t', '\n', '\r'];
     private static readonly string[] s_endTags = ["Point_A", "Point_B"];
@@ -61,6 +63,17 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     public bool Owns(string page)
     {
         return page == MapPage;
+    }
+
+    /// <summary>The Trade Routes list shows each route with its two ends, as a route's page does.</summary>
+    public bool Describes(string page)
+    {
+        return page == RouteList;
+    }
+
+    public SymbolRow Describe(SymbolRow row)
+    {
+        return row with { Value = EndsLabel(EndsOf(row.Id)) ?? row.Value };
     }
 
     /// <summary>A map has pages and no references: everything it lists is answered for a path.</summary>
@@ -143,7 +156,12 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     // A route as a list holds it: with its two ends, where its definition names both.
     private SymbolRow RouteRow(string route, List<string> ends)
     {
-        return Object(route, RouteKind) with { Value = ends.Count == 2 ? ends[0] + " - " + ends[1] : null };
+        return Object(route, RouteKind) with { Value = EndsLabel(ends) };
+    }
+
+    private static string? EndsLabel(List<string> ends)
+    {
+        return ends.Count == 2 ? ends[0] + " - " + ends[1] : null;
     }
 
     // The two planets a route's own definition names as its ends; fewer where it names fewer.
@@ -196,6 +214,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => CampaignKind;
         public override string Key => MapRelation;
+        public override string Lists => MapPage;
         public override bool IsPart => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -208,6 +227,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => MapKind;
         public override string Key => PlanetsPage;
+        public override string Lists => ObjectList;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -220,6 +240,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => MapKind;
         public override string Key => RoutesPage;
+        public override string Lists => RouteList;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -232,6 +253,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => PlanetKind;
         public override string Key => RoutesPage;
+        public override string Lists => RouteList;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -249,6 +271,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => PlanetKind;
         public override string Key => ForcesPage;
+        public override string Lists => ObjectList;
         public override IReadOnlyList<string> About => [CampaignKind];
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -262,6 +285,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         public override string Kind => RouteKind;
         public override string Key => PlanetsPage;
+        public override string Lists => ObjectList;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {

@@ -495,4 +495,46 @@ public sealed class StoryPlotsOutlineTest
             Assert.Empty(story.Binds(entry.Page, entry.Id));
         });
     }
+
+    /// <summary>
+    ///     Each list of a story names the list its rows are rows of, so the same kind shows the same
+    ///     columns wherever it is listed: an event among a plot file's events and among what another
+    ///     waits for alike. What an event names of the game's objects is of several kinds.
+    /// </summary>
+    [Fact]
+    public void EveryListOfAStory_NamesTheListItsRowsAreOf()
+    {
+        var (outlines, _) = Build();
+        var plot = Plot(Story, StoryBattleFixture.GalaxyManifestEntry);
+        var linked = Event(Story, StoryBattleFixture.Galaxy, "E");
+        var flag = Named(Story, "flag", "f");
+        var notification = Named(SideStory, "notification", "Fleet_Ready");
+
+        Assert.Equal([(StoryOutlineSource.EventsPage, StoryOutlineSource.EventsPage)],
+            Lists(outlines.Node(plot.Page, plot.Id, [s_story])));
+        Assert.Equal(
+        [
+            (StoryOutlineSource.WaitsForReference, StoryOutlineSource.EventsPage),
+            (StoryOutlineSource.WaitedByReference, StoryOutlineSource.EventsPage),
+            (StoryOutlineSource.FlagsPage, StoryOutlineSource.FlagsPage),
+            (StoryOutlineSource.NotificationsPage, StoryOutlineSource.NotificationsPage),
+            (StoryOutlineSource.AiTriggersPage, StoryOutlineSource.AiTriggersPage),
+            (StoryOutlineSource.ObjectsReference, null)
+        ], Lists(outlines.Node(linked.Page, linked.Id)));
+        Assert.Equal(
+        [
+            (StoryOutlineSource.SetByReference, StoryOutlineSource.EventsPage),
+            (StoryOutlineSource.ReadByReference, StoryOutlineSource.EventsPage)
+        ], Lists(outlines.Node(flag.Page, flag.Id)));
+        Assert.Equal(
+        [
+            (StoryOutlineSource.RaisedByReference, "luaScripts"),
+            (StoryOutlineSource.ListenedByReference, StoryOutlineSource.EventsPage)
+        ], Lists(outlines.Node(notification.Page, notification.Id)));
+    }
+
+    private static IEnumerable<(string Relation, string? Lists)> Lists(GetSymbolNodeResult node)
+    {
+        return node.Relations.Select(r => (r.Relation, r.Lists));
+    }
 }

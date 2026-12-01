@@ -18,6 +18,7 @@ public sealed class DossierRulesTest
     {
         public override string Kind => kind;
         public override string Key => key;
+        public override string? Lists => null;
         public override IReadOnlyList<string> About => about;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)

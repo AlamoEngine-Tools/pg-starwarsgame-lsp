@@ -168,7 +168,9 @@
   notifications and AI triggers are no lists of Game Data any more: a name means one thing per story. The tree
   is recursive: an entry has the same pages wherever it is reached - an animation beneath its model lists its
   model, a trade route beneath a planet its two planets - and stops at 50 levels, where an entry stays and
-  does not unfold
+  does not unfold. A kind's list shows the same columns at the top and beneath an entry, and keeps one column
+  arrangement for both: the Trade Routes list shows each route's two ends, and a planet's starting forces show
+  a unit's type as every list of game objects does
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page

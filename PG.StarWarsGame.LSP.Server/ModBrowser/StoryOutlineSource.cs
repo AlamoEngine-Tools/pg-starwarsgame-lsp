@@ -41,6 +41,9 @@ public sealed partial class StoryOutlineSource(
     /// <summary>A story's page of its battles.</summary>
     public const string BattlesRelation = "battles";
 
+    /// <summary>The list a campaign's stories are rows of: a story is listed nowhere at the top.</summary>
+    public const string StoriesList = "stories";
+
     /// <summary>The scripts a story's or a battle's plots attach: a reference to entries of the Scripts outline.</summary>
     public const string ScriptReference = "luaScript";
 
@@ -160,7 +163,7 @@ public sealed partial class StoryOutlineSource(
         {
             var count = reference.Rows(entry).Count;
             return new SymbolRelation(reference.Key, count, count == 0 ? "none" : null)
-                { Role = reference.Role, Inline = reference.IsInline };
+                { Role = reference.Role, Lists = reference.Lists, Inline = reference.IsInline };
         }).ToList();
         if (HeldBy(page, id) is { } held)
             // What a story holds opens into nothing of its own yet: it goes to where it is written.
@@ -402,6 +405,7 @@ public sealed partial class StoryOutlineSource(
     {
         public override string Kind => CampaignKind;
         public override string Key => FactionsPage;
+        public override string Lists => StoriesList;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -426,6 +430,7 @@ public sealed partial class StoryOutlineSource(
     {
         public override string Kind => FactionKind;
         public override string Key => CampaignsPage;
+        public override string Lists => CampaignList;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -444,6 +449,7 @@ public sealed partial class StoryOutlineSource(
     {
         public override string Kind => StoryKind;
         public override string Key => BattlesRelation;
+        public override string Lists => BattlesRelation;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -469,6 +475,7 @@ public sealed partial class StoryOutlineSource(
     private sealed class AttachedScripts(StoryOutlineSource on) : DossierReference
     {
         public override string Key => ScriptReference;
+        public override string Lists => ScriptList;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)

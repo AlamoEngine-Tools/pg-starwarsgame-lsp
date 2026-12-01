@@ -72,6 +72,7 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "models";
         public override string Key => Animations;
+        public override string Lists => "animations";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -84,6 +85,7 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "animations";
         public override string Key => Model;
+        public override string Lists => "models";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -95,6 +97,7 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "enums";
         public override string Key => Values;
+        public override string Lists => "enumValues";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -106,6 +109,7 @@ public sealed partial class SymbolRelations
     {
         public override string Kind => "schemaTypes";
         public override string Key => Tags;
+        public override string Lists => "schemaTags";
 
         protected override IEnumerable<SymbolRow> Of(SymbolRelations on, SymbolRow entry)
         {
@@ -128,6 +132,7 @@ public sealed partial class SymbolRelations
     private sealed class ModelParticleSystems(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => ModelParticles;
+        public override string Lists => "particleSystems";
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -139,6 +144,7 @@ public sealed partial class SymbolRelations
     private sealed class NamedTextures(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => Textures;
+        public override string Lists => "textures";
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -150,6 +156,7 @@ public sealed partial class SymbolRelations
     private sealed class ObjectsUsing(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => UsedBy;
+        public override string? Lists => null;
         public override bool NeedsEveryObject => true;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
@@ -162,6 +169,7 @@ public sealed partial class SymbolRelations
     private sealed class ParticleSystemUsers(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => UsedBy;
+        public override string? Lists => null;
         public override bool NeedsEveryObject => true;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
@@ -174,6 +182,7 @@ public sealed partial class SymbolRelations
     private sealed class TextureUsers(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => UsedBy;
+        public override string? Lists => null;
         public override bool NeedsEveryObject => true;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
@@ -186,6 +195,9 @@ public sealed partial class SymbolRelations
     {
         public override string Key => LoadedBy;
 
+        /// <summary>Of several kinds: the objects that name a script, and the stories and battles that attach it.</summary>
+        public override string? Lists => null;
+
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
             return [.. On.LoadersOf(entry)];
@@ -195,6 +207,7 @@ public sealed partial class SymbolRelations
     private sealed class ScriptRequires(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => Requires;
+        public override string Lists => "luaScripts";
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -206,6 +219,7 @@ public sealed partial class SymbolRelations
     private sealed class EnumUsers(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => UsedBy;
+        public override string Lists => "schemaTags";
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -217,6 +231,7 @@ public sealed partial class SymbolRelations
     private sealed class EnumValueUsers(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => UsedBy;
+        public override string? Lists => null;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -228,6 +243,7 @@ public sealed partial class SymbolRelations
     private sealed class ObjectsOfKind(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => Objects;
+        public override string Lists => GameObjects;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -239,6 +255,7 @@ public sealed partial class SymbolRelations
     private sealed class NamedByTags(SymbolRelations on, string key) : IndexReference(on)
     {
         public override string Key => key;
+        public override string? Lists => ListOfTagRelation(key);
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -250,6 +267,7 @@ public sealed partial class SymbolRelations
     private sealed class ObjectsNamingIt(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => ReferencedBy;
+        public override string? Lists => null;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -261,6 +279,9 @@ public sealed partial class SymbolRelations
     private sealed class OverriddenDefinitions(SymbolRelations on) : IndexReference(on)
     {
         public override string Key => Overrides;
+
+        /// <summary>None: an override is listed by its own entry's kind, which the relation does not know.</summary>
+        public override string? Lists => null;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {

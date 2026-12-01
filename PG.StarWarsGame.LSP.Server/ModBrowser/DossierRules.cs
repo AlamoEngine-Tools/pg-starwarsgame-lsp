@@ -42,6 +42,15 @@ public interface IDossierRelation
     string Role { get; }
 
     /// <summary>
+    ///     The list the relation's rows are rows of: the page that lists their kind at the top -
+    ///     <c>xml:TradeRoute</c>, <c>models</c> - or, for a kind no list holds at the top, the key of
+    ///     that kind's own list - <c>events</c>, <c>flags</c>. Null for rows of several kinds. The
+    ///     relation shows the columns of the list it names, so a kind's rows look alike wherever they
+    ///     are listed.
+    /// </summary>
+    string? Lists { get; }
+
+    /// <summary>
     ///     Whether the relation's rows are listed in its place: directly beneath its entry, with no
     ///     node of the relation between.
     /// </summary>
@@ -58,6 +67,8 @@ public abstract class DossierPage : IDossierRelation
     public abstract string Kind { get; }
 
     public abstract string Key { get; }
+
+    public abstract string? Lists { get; }
 
     /// <summary>
     ///     The kinds the path must hold besides the entry's own, for the page to have an answer. Only a
@@ -87,6 +98,8 @@ public abstract class DossierPage : IDossierRelation
 public abstract class DossierReference : IDossierRelation
 {
     public abstract string Key { get; }
+
+    public abstract string? Lists { get; }
 
     public string Role => SymbolRoles.Reference;
 

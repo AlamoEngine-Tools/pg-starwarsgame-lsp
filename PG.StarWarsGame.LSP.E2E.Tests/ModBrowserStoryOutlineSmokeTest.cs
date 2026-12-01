@@ -252,6 +252,33 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
             atTheRoot.Relations.Single(r => r.Relation == CampaignMapSource.RoutesPage).Count);
     }
 
+    /// <summary>
+    ///     A kind's rows look alike at the top and beneath an entry (#497): the Trade Routes list shows
+    ///     a route with its two ends, as a planet's routes do, and each page names the list its rows
+    ///     are rows of - so the client shows that list's columns.
+    /// </summary>
+    [Fact]
+    public async Task ATradeRoute_IsListedWithItsEnds_AtTheTopAsBeneathAPlanetAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+        var map = new SymbolStep(CampaignMapSource.MapPage, Campaign);
+
+        var top = await fixture.Client.SendRequest(
+            new GetSymbolPageParams("xml:TradeRoute") { Query = "Mustafar_Hoth" },
+            cts.Token);
+        var hoth = (await RowsAsync(map, CampaignMapSource.PlanetsPage, cts.Token, s_campaign)).Rows
+            .Single(r => r.Name == "Hoth");
+        var beneath = await fixture.Client.SendRequest(
+            new GetSymbolNodeParams(hoth.Page!, hoth.Id) { Path = [s_campaign, map] }, cts.Token);
+
+        Assert.Contains(top.Rows, r => r is { Name: "Mustafar_Hoth", Value: "Mustafar - Hoth" });
+        Assert.Equal(
+        [
+            (CampaignMapSource.RoutesPage, "xml:TradeRoute"), (CampaignMapSource.ForcesPage, "xml:GameObjectType")
+        ], beneath.Relations.Where(r => r.Role == SymbolRoles.Page).Select(r => (r.Relation, r.Lists)));
+    }
+
     /// <summary>A story's events and what they name are entries of their story: Game Data lists none of them.</summary>
     [Fact]
     public async Task NoListOfGameData_HoldsWhatBelongsToAStoryAsync()

@@ -45,6 +45,16 @@ const EVENT_LISTS: ReadonlySet<string> = new Set([
 const NAME_LISTS: ReadonlySet<string> = new Set(["flags", "aiTriggers"]);
 /** A story's plot files, each active or suspended. */
 const PLOT_FILES = "plotFiles";
+/** The list every Lua script is a row of; a folder of the Scripts outline lists some of them. */
+const SCRIPT_LIST = "luaScripts";
+/** The list every trade route is a row of. */
+const ROUTE_LIST = "xml:TradeRoute";
+/**
+ * The lists of a story's kinds (#497), which no list holds at the top: its stories, each as a
+ * campaign lists it, and its events.
+ */
+const STORY_LIST = "stories";
+const EVENT_LIST = "events";
 
 /** A path's last part, whichever separator it is written with. */
 function fileName(path: string): string {
@@ -861,93 +871,125 @@ export function propertyValue(property: PreviewProperty): string {
 }
 
 /**
- * A list table's columns, in the table's own order: an enum's values list its key and value as two
- * fields - the name XML writes and what the engine uses - where every other list says what an entry
- * behaves like. A localisation file's keys are of no type and behave like nothing: their value is
- * how far each is translated. A campaign's factions and a faction's battles are names alone.
+ * The kind a list's rows are of (#497), named by the list that holds that kind at the top: a list of
+ * an outline by its own page - a folder of the Scripts outline lists scripts - and a relation by the
+ * list the server says its rows are rows of. A kind no list holds at the top has a list key of its
+ * own - `events`, `flags`. A relation whose rows are of several kinds is a kind of its own.
+ */
+export function listKind(
+    page: string,
+    relation?: string,
+    /** The list the relation's rows are rows of, as the server names it; none for several kinds. */
+    lists?: string | null,
+): string {
+    if (relation !== undefined) {
+        return lists ?? relation;
+    }
+    return page.startsWith(SCRIPTS_PREFIX) ? SCRIPT_LIST : page;
+}
+
+/** Where a kind's column arrangement is kept: one for its list at the top and every page of it. */
+export function columnTable(kind: string): string {
+    return `modBrowser.columns.${kind}`;
+}
+
+/**
+ * A kind's columns, in their own order. Most say what an entry is and behaves like. An enum's values
+ * list the name XML writes and what the engine uses; a localisation file's keys how far each is
+ * translated; a campaign the faction it is played as and its set; a route its two ends; a story who
+ * plays its faction, a battle its place in its story and a plot file whether its manifest runs it.
+ * An event lists what it listens for and what it does; a story's names are names alone.
+ */
+function kindColumns(kind: string): string[] {
+    if (kind.startsWith(LOCALISATION_PREFIX)) {
+        return ["name", "value", "origin"];
+    }
+    switch (kind) {
+        case CAMPAIGN_LIST:
+            return ["name", "value", "group", "origin"];
+        case ROUTE_LIST:
+        case STORY_LIST:
+        case "battles":
+        case PLOT_FILES:
+            return ["name", "value", "origin"];
+        case EVENT_LIST:
+            return ["name", "type", "value", "origin"];
+        case "flags":
+        case "notifications":
+        case "aiTriggers":
+            return ["name", "origin"];
+        case "enumValues":
+            return ["name", "value", "type", "origin"];
+        default:
+            return ["name", "type", "kinds", "origin"];
+    }
+}
+
+/**
+ * What a relation says of each of its rows besides what the row is: a unit's count among a planet's
+ * starting forces and the faction that starts with it; how an event uses a flag or a trigger it
+ * names. A story's own list of its names says nothing of the kind.
+ */
+function relationColumns(
+    relation: string | undefined,
+    role: string | null | undefined,
+): string[] {
+    if (relation === "startingForces") {
+        return ["value", "group"];
+    }
+    return relation !== undefined &&
+        NAME_LISTS.has(relation) &&
+        role !== ROLE_PAGE
+        ? ["value"]
+        : [];
+}
+
+/**
+ * A list table's columns, in the table's own order: the columns of the kind its rows are of - the
+ * same at the top and beneath an entry - with what its relation says of each row after the name.
  */
 export function listColumns(
-    page: string,
+    kind: string,
     relation: string | undefined,
     /** How the relation belongs to its entry: a page of its dossier, or a reference. */
     role?: string | null,
 ): string[] {
-    // A story's battles in the order it reaches them.
-    // A plot file with whether its manifest runs it.
-    if (relation === "battles" || relation === PLOT_FILES) {
-        return ["name", "value", "origin"];
-    }
-    if (relation !== undefined) {
-        // An event by what it listens for and what it does, wherever events are listed.
-        if (EVENT_LISTS.has(relation)) {
-            return ["name", "type", "value", "origin"];
-        }
-        // A flag or a trigger an event names, with how the event uses it; a story's own list of
-        // them says nothing of the kind.
-        if (NAME_LISTS.has(relation) && role !== ROLE_PAGE) {
-            return ["name", "value", "origin"];
-        }
-        // What an event names of the game's objects, and the scripts that raise a notification:
-        // rows of other lists, shown as those lists show them.
-        if (relation === "otherReferences" || relation === "raisedBy") {
-            return ["name", "type", "kinds", "origin"];
-        }
-    }
-    if (page.startsWith(STORY_PREFIX)) {
-        return ["name", "origin"];
-    }
-    if (page.startsWith(LOCALISATION_PREFIX)) {
-        return ["name", "value", "origin"];
-    }
-    // A campaign with the faction it is played as and the campaign set it is listed under.
-    if (relation === CAMPAIGNS_PAGE || (page === CAMPAIGN_LIST && !relation)) {
-        return ["name", "value", "group", "origin"];
-    }
-    // A campaign's factions by their role in it; a map's and a planet's routes by their two ends.
-    if (relation === "factions" || relation === "tradeRoutes") {
-        return ["name", "value", "origin"];
-    }
-    // What a campaign starts a planet with: each unit with how often, under the faction's name.
-    if (relation === "startingForces") {
-        return ["name", "value", "group", "kinds", "origin"];
-    }
-    return relation === "values"
-        ? ["name", "value", "type", "origin"]
-        : ["name", "type", "kinds", "origin"];
+    const own = relationColumns(relation, role);
+    const [name, ...rest] = kindColumns(kind);
+    return [name, ...own, ...rest.filter((column) => !own.includes(column))];
 }
 
 /**
- * What a list's value column holds: a key's coverage in a localisation file; on a page of a path,
- * what the path knows of each row - a faction's role in its campaign, a route's ends; a value
- * elsewhere.
+ * What a list's value column holds: what its relation says of a row where it says something - a
+ * unit's count, an event's use of a flag - and what the kind's rows say otherwise: a key's coverage,
+ * a campaign's faction, a route's ends, a story's role, a battle's order, a plot file's state, an
+ * event's reward; a value elsewhere.
  */
-export function valueColumnLabel(page: string, relation?: string): string {
-    if (page.startsWith(LOCALISATION_PREFIX)) {
+export function valueColumnLabel(kind: string, relation?: string): string {
+    if (relation === "startingForces") {
+        return l10n.t("Count");
+    }
+    if (relation !== undefined && NAME_LISTS.has(relation)) {
+        return l10n.t("Use");
+    }
+    if (kind.startsWith(LOCALISATION_PREFIX)) {
         return l10n.t("Coverage");
     }
-    switch (relation) {
-        case "factions":
+    switch (kind) {
+        case STORY_LIST:
             return l10n.t("Role");
-        case CAMPAIGNS_PAGE:
+        case CAMPAIGN_LIST:
             return l10n.t("Played as");
-        case "tradeRoutes":
+        case ROUTE_LIST:
             return l10n.t("Ends");
-        case "startingForces":
-            return l10n.t("Count");
         case "battles":
             return l10n.t("Order");
         case PLOT_FILES:
             return l10n.t("State");
+        case EVENT_LIST:
+            return l10n.t("Reward");
         default:
-            if (relation !== undefined && EVENT_LISTS.has(relation)) {
-                return l10n.t("Reward");
-            }
-            if (relation !== undefined && NAME_LISTS.has(relation)) {
-                return l10n.t("Use");
-            }
-            return page === CAMPAIGN_LIST && !relation
-                ? l10n.t("Played as")
-                : l10n.t("Value");
+            return l10n.t("Value");
     }
 }
 

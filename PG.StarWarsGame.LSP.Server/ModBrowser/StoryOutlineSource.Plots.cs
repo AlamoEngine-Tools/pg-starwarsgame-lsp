@@ -283,6 +283,7 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => kind;
         public override string Key => PlotFilesPage;
+        public override string Lists => PlotFilesPage;
         public override bool IsInline => true;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
@@ -304,6 +305,7 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => PlotKind;
         public override string Key => EventsPage;
+        public override string Lists => EventsPage;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -319,6 +321,7 @@ public sealed partial class StoryOutlineSource
     {
         public override string Kind => StoryKind;
         public override string Key => s_nameKinds.First(k => k.Kind == kind).Key;
+        public override string Lists => Key;
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
@@ -336,6 +339,7 @@ public sealed partial class StoryOutlineSource
     private sealed class WaitsFor(StoryOutlineSource on) : DossierReference
     {
         public override string Key => WaitsForReference;
+        public override string Lists => EventsPage;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -354,6 +358,7 @@ public sealed partial class StoryOutlineSource
     private sealed class WaitedBy(StoryOutlineSource on) : DossierReference
     {
         public override string Key => WaitedByReference;
+        public override string Lists => EventsPage;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -370,6 +375,9 @@ public sealed partial class StoryOutlineSource
     private sealed class EventNames(StoryOutlineSource on, StoryNameKind kind, string key) : DossierReference
     {
         public override string Key => key;
+
+        /// <summary>A story's own list of that kind: its flags, its notifications, its AI triggers.</summary>
+        public override string Lists => key;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -394,6 +402,9 @@ public sealed partial class StoryOutlineSource
     {
         public override string Key => ObjectsReference;
 
+        /// <summary>Of several kinds: whatever XML type a parameter names.</summary>
+        public override string? Lists => null;
+
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
             return on.HeldBy(entry.Page ?? "", entry.Id) is { Event: { } node } held
@@ -406,6 +417,7 @@ public sealed partial class StoryOutlineSource
     private sealed class NameUses(StoryOutlineSource on, string key, bool writes) : DossierReference
     {
         public override string Key => key;
+        public override string Lists => EventsPage;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
@@ -426,6 +438,7 @@ public sealed partial class StoryOutlineSource
     private sealed class RaisedBy(StoryOutlineSource on) : DossierReference
     {
         public override string Key => RaisedByReference;
+        public override string Lists => ScriptList;
 
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
