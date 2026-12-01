@@ -78,6 +78,8 @@ export const ACTION_ICONS: Record<string, IconName> = {
     previewClip: "preview3d",
     encyclopedia: "encyclopediaCard",
     effectiveObject: "effectiveObject",
+    // A story's graph: the graph proper, opened in a panel of its own.
+    storyGraph: "flow",
     copyName: "copy",
     reveal: "reveal",
 };

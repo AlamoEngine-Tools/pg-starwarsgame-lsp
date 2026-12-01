@@ -1022,6 +1022,23 @@ describe("what a story holds", () => {
 });
 
 describe("the campaign view's shape", () => {
+    // A story's graph is no page of the browser (#385): the story opens as a preview page like
+    // every entry, and its graph is one of the entry's actions.
+    it("offers a story's graph as an action of its entry", () => {
+        const groups = actionChoices(
+            true,
+            [
+                { action: "definition", reason: null },
+                { action: "storyGraph", reason: null },
+            ],
+            { action: "open", reason: null },
+        );
+        assert.deepEqual(
+            groups[1].map((c) => [c.action, c.label, c.disabled]),
+            [["storyGraph", "Open story graph", false]],
+        );
+    });
+
     it("lists a relation's rows in its place when it has any, those relations first", () => {
         const relations = [
             { relation: "map", part: true, count: 1 },

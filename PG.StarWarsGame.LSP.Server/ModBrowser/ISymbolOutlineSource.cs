@@ -37,6 +37,16 @@ public interface ISymbolOutlineSource
     ///     besides; nothing for an entry the source does not list.
     /// </summary>
     IReadOnlyList<DossierBinding> Binds(string page, string id);
+
+    /// <summary>
+    ///     The preview page of one of the source's entries: its tiles on their grid. Null for an
+    ///     entry the source has no page of its own for - the index's entries, which the index's
+    ///     adapters preview, and every entry that only selects.
+    /// </summary>
+    GetSymbolPreviewResult? Preview(string page, string id)
+    {
+        return null;
+    }
 }
 
 /// <summary>

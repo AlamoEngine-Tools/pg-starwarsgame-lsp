@@ -3,13 +3,28 @@
 // says what it holds, a campaign under it is named by the faction it is played as and lists its stories in its
 // own place, each as its faction with who plays it, and a story lists its plot files, battles and script in its.
 // On top of that shape: a campaign's map with its planets, a plot file's events with what each waits for and
-// names, and the same story reached through its faction. Game Data lists none of a story's events.
+// names, and the same story reached through its faction. Game Data lists none of a story's events. A story
+// opens as a preview page like every entry, and an action on that page opens its graph proper (#385).
 // Runs on the vanilla FoC workspace, which ships text files and one story campaign.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { inNewestWebview } from "./storyGraph.js";
+import { closeAll, graphLoaded, inNewestWebview } from "./storyGraph.js";
 import { columns as gridColumns, footer as gridFooter } from "./locGrid.js";
-import { columns, openOutline, rail, railClick, railExpand, railMenuPick, rows, selectRow, tableReady } from "./modBrowser.js";
+import {
+    actions,
+    columns,
+    openOutline,
+    panels,
+    rail,
+    railClick,
+    railDoubleClick,
+    railExpand,
+    railMenuPick,
+    rows,
+    selectRow,
+    tableReady,
+    tabs,
+} from "./modBrowser.js";
 
 const CAMPAIGN = "Full_Story_Campaign_Underworld";
 const SET = "Underworld_Story_Campaign";
@@ -179,6 +194,36 @@ describe("PRV-87", () => {
             expect(content[0]).toMatch(/\.xml$/i);
             expect(await holds(content[0], 4, "Events")).toEqual(["Events"]);
         });
+    });
+
+    it("opens a story as a preview page, whose action opens the graph proper", async () => {
+        await openOutline("Story");
+        await inNewestWebview(async () => {
+            await tableReady();
+            // The story is still unfolded beneath its campaign. Opened, it is a preview page in the tab every
+            // entry opens in - not kept, and nothing of the graph in it.
+            await railDoubleClick(FACTION, 3);
+            await browser.waitUntil(async () => (await tabs()).some((t) => t.on && t.name === `${FACTION} - ${CAMPAIGN}`), {
+                timeout: 30_000,
+                timeoutMsg: "No tab came forward for the story",
+            });
+            expect((await tabs()).find((t) => t.on)?.unpinned).toBe(true);
+            const tiles = await actions();
+            expect(await panels()).toEqual(expect.arrayContaining(["Header", "Plot Files", "Battles"]));
+            expect(await browser.execute(() => document.querySelector(".minimap") !== null)).toBe(false);
+
+            // The graph is an action of the entry, beside going to its plot manifest.
+            expect(tiles.find((t) => t.label === "Go to definition")?.disabled).toBe(false);
+            expect(tiles.find((t) => t.label === "Open story graph")?.disabled).toBe(false);
+            await (await browser.$('nav.preview-actions .dock-tile[title="Open story graph"]')).click();
+        });
+
+        // The graph proper: a panel of its own, as the campaign view opened it.
+        await inNewestWebview(async () => {
+            await graphLoaded();
+        });
+        // Every panel is closed again: the walk below starts from a browser of its own.
+        await closeAll();
     });
 
     it("leads from a faction through its campaign to the same story, directly beneath the campaign", async () => {

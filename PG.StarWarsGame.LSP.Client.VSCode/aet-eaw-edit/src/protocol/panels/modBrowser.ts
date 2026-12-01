@@ -29,6 +29,11 @@ export interface ModBrowserRun {
     name: string;
     /** The entry's type: one name may be objects of several types. */
     objectType?: string | null;
+    /**
+     * The story the entry is, for the action that opens its graph (#385): a campaign faction's
+     * story, or one battle of it. Absent for every entry that is no story.
+     */
+    story?: ModBrowserStoryTarget | null;
 }
 
 /** Opens a file at a line: a row's definition, or a place a preview names. */
@@ -75,6 +80,16 @@ export interface ModBrowserLocalisationToHost {
     type: typeof LOCALISATION_ENVELOPE;
     page: string;
     message: LocalisationEditorToHost<unknown>;
+}
+
+/** A story as its graph is opened for it: a campaign faction's, or one battle of it. */
+export interface ModBrowserStoryTarget {
+    campaign: string;
+    faction: string;
+    /** The battle the story is cut down to, by its scope key; absent for the whole story. */
+    scope?: string | null;
+    /** What that battle is listed as. */
+    scopeLabel?: string | null;
 }
 
 export type ModBrowserToHost =

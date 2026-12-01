@@ -7,7 +7,15 @@
 // state. They used to reach it through module-level callbacks the page reassigned, where a callback
 // nobody assigned was a silent no-op. The bus takes every handler at once, so a missing one fails
 // the type check.
+//
+// What the editor wants of the HOST goes through here as well (#385): a command, a kept layout, a
+// file to open, a reference to follow, the candidates for a parameter. The page holds the channel to
+// the host; the editor holds none, so it runs wherever a page mounts it.
 
+import {
+    type StoryLayoutEntryDto,
+    type StoryParamOptionDto,
+} from "../../../protocol";
 import { type PathDirection } from "../pathDirection";
 
 /** One handler per request the editor makes of its page. All of them are required. */
@@ -32,9 +40,33 @@ export interface StoryEditorHandlers {
     pendingChanged(): void;
     /** A staged structural command needs a preview graph from the server. */
     previewRequested(): void;
+    /** A command for the server that is not staged; `confirm` has the host ask first. */
+    commandRequested(payload: Record<string, unknown>, confirm?: string): void;
+    /** A destructive staged gesture: the host asks, and answers whether it is staged. */
+    stageConfirmRequested(
+        payload: Record<string, unknown>,
+        confirm: string,
+    ): void;
+    /** Nodes were moved: the host keeps where they are. */
+    layoutChanged(entries: StoryLayoutEntryDto[]): void;
+    /** An event's plot file is asked for, at a line. */
+    xmlRequested(threadUri: string, line: number): void;
+    /** A reference-typed parameter value is asked for where it is defined. */
+    referenceRequested(value: string, referenceType: string | undefined): void;
+    /** The candidates for one parameter slot, as far as `query` narrows them. */
+    paramOptions(
+        side: "event" | "reward",
+        typeName: string,
+        position: number,
+        query: string,
+    ): Promise<StoryParamOptionDto[]>;
 }
 
-export type StoryEditorRequest = keyof StoryEditorHandlers;
+/** What the editor tells its page. A question it asks has a method of its own on the bus. */
+export type StoryEditorRequest = Exclude<
+    keyof StoryEditorHandlers,
+    "paramOptions"
+>;
 
 export class StoryEditorBus {
     private handlers: StoryEditorHandlers | null;
@@ -65,5 +97,12 @@ export class StoryEditorBus {
             ...args: Parameters<StoryEditorHandlers[K]>
         ) => void;
         handler.apply(handlers, args);
+    }
+
+    /** The candidates for one parameter slot; none once the page is gone. */
+    paramOptions(
+        ...args: Parameters<StoryEditorHandlers["paramOptions"]>
+    ): Promise<StoryParamOptionDto[]> {
+        return this.handlers?.paramOptions(...args) ?? Promise.resolve([]);
     }
 }

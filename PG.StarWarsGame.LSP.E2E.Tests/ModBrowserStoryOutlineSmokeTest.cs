@@ -117,7 +117,17 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         // The story names the plot manifest it is written in, and goes to that file.
         Assert.EndsWith(".xml", row.Detail, StringComparison.OrdinalIgnoreCase);
         Assert.EndsWith("/" + row.Detail, story.Location?.Uri, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal([new SymbolAction("definition", null)], story.Actions);
+        // It goes to that file, and offers its graph as an action: the graph is no page of the browser.
+        Assert.Equal(
+            [new SymbolAction("definition", null), new SymbolAction(StoryOutlineSource.GraphAction, null)],
+            story.Actions);
+        // Opened, it is a preview page as every entry's is: who it is, its plot files and its battles.
+        var page = await fixture.Client.SendRequest(new GetSymbolPreviewParams(StoryPage, Story), cts.Token);
+        Assert.Equal("story", page.Adapter);
+        Assert.Equal(
+            [null, StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation],
+            page.Tiles.Select(t => t.Relation));
+        Assert.True(page.Tiles[2].Count > 0);
         Assert.Equal(
         [
             StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation, StoryOutlineSource.ScriptReference

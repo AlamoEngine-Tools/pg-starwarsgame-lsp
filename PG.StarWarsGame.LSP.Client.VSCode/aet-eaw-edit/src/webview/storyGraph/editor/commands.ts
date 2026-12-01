@@ -6,12 +6,12 @@
 import { STAGED_KINDS } from "../../staging";
 import { readOnlyMessage } from "../dependencyEdit";
 import { type Session } from "./handle";
-import { post } from "./host";
 
 /**
  * Routes a mutation. In Edit mode a staged kind is applied optimistically to the local graph and
- * queued (flushed to the server only on Save - see `stageCommand`); everything else posts straight
- * to the extension (which owns confirmation dialogs and error toasts). View/Simulate never mutate.
+ * queued (flushed to the server only on Save - see `stageCommand`); everything else is asked of the
+ * page, which sends it to the host (the owner of confirmation dialogs and error toasts).
+ * View/Simulate never mutate.
  */
 export function sendCommand(
     session: Session,
@@ -30,13 +30,13 @@ export function sendCommand(
     }
     if (session.mode === "edit" && STAGED_KINDS.has(payload.kind as string)) {
         if (confirm) {
-            // Destructive gesture: the extension owns the modal and the persisted "don't ask again"
+            // Destructive gesture: the host owns the modal and the persisted "don't ask again"
             // preference, and replies with `confirmStageResult` telling us whether to stage.
-            post({ type: "confirmStage", payload, confirm });
+            session.bus.emit("stageConfirmRequested", payload, confirm);
         } else {
             session.stage(payload);
         }
         return;
     }
-    post({ type: "command", payload, confirm });
+    session.bus.emit("commandRequested", payload, confirm);
 }

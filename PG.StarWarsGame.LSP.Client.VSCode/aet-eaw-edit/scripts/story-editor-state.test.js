@@ -18,7 +18,8 @@ const webview = path.join(__dirname, "..", "src", "webview");
 const editorDir = path.join(webview, "storyGraph", "editor");
 
 const read = (file) => fs.readFileSync(file, "utf8");
-const page = read(path.join(webview, "storyGraph.tsx"));
+// The graph's component (#385): storyGraph.tsx is the page that mounts it and holds no state.
+const page = read(path.join(webview, "storyGraphView.tsx"));
 
 /** The editor's modules, tests left out. */
 function editorModules() {

@@ -22,10 +22,58 @@ function recording(log: string[], tag = ""): StoryEditorHandlers {
         status: note("status"),
         pendingChanged: note("pendingChanged"),
         previewRequested: note("previewRequested"),
+        commandRequested: note("commandRequested"),
+        stageConfirmRequested: note("stageConfirmRequested"),
+        layoutChanged: note("layoutChanged"),
+        xmlRequested: note("xmlRequested"),
+        referenceRequested: note("referenceRequested"),
+        paramOptions: (side, typeName, position, query) => {
+            log.push(
+                `${tag}paramOptions(${side}, ${typeName}, ${position}, ${query})`,
+            );
+            return Promise.resolve([{ value: "Hoth" }]);
+        },
     };
 }
 
 describe("StoryEditorBus", () => {
+    // The editor never talks to the host itself (#385): a command, a kept layout, a file to open
+    // and a reference to follow are asked of the page, which is the one holding the channel.
+    it("hands the page what the editor wants of the host", () => {
+        const log: string[] = [];
+        const bus = new StoryEditorBus(recording(log));
+
+        bus.emit("commandRequested", { kind: "addPrereq" }, "Really?");
+        bus.emit("stageConfirmRequested", { kind: "deleteEvent" }, "Delete?");
+        bus.emit("layoutChanged", []);
+        bus.emit("xmlRequested", "file:///mod/story.xml", 12);
+        bus.emit("referenceRequested", "Hoth", "Planet");
+
+        assert.deepEqual(log, [
+            "commandRequested([object Object], Really?)",
+            "stageConfirmRequested([object Object], Delete?)",
+            "layoutChanged()",
+            "xmlRequested(file:///mod/story.xml, 12)",
+            "referenceRequested(Hoth, Planet)",
+        ]);
+    });
+
+    it("answers a question of the editor's through the page, and with nothing once the page is gone", async () => {
+        const log: string[] = [];
+        const bus = new StoryEditorBus(recording(log));
+
+        assert.deepEqual(
+            await bus.paramOptions("event", "STORY_ENTER", 0, "Ho"),
+            [{ value: "Hoth" }],
+        );
+        bus.detach();
+        assert.deepEqual(
+            await bus.paramOptions("event", "STORY_ENTER", 0, "Ho"),
+            [],
+        );
+        assert.deepEqual(log, ["paramOptions(event, STORY_ENTER, 0, Ho)"]);
+    });
+
     it("hands each request to its handler with its arguments", () => {
         const log: string[] = [];
         const bus = new StoryEditorBus(recording(log));

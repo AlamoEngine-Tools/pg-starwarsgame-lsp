@@ -47,6 +47,9 @@ public sealed partial class StoryOutlineSource(
     /// <summary>The scripts a story's or a battle's plots attach: a reference to entries of the Scripts outline.</summary>
     public const string ScriptReference = "luaScript";
 
+    /// <summary>The action that opens a story's or a battle's graph: the graph proper, in a panel of its own.</summary>
+    public const string GraphAction = "storyGraph";
+
     private const string CampaignKind = "Campaign";
     private const string FactionKind = "Faction";
     private const string StoryKind = "Story";
@@ -171,8 +174,9 @@ public sealed partial class StoryOutlineSource(
                 Open = new SymbolAction("open", "noPreview")
             };
 
-        // A story has no preview tiles: what it opens into is its graph, whole or cut down to a
-        // battle. Where it is written is its plot manifest, a battle's its own.
+        // A story opens as a preview page, as every entry does, and offers its graph - whole, or
+        // cut down to a battle - as an action (#385). Where it is written is its plot manifest, a
+        // battle's its own.
         var written = Story(page, id) is { } told
             ? ManifestLocation(ManifestOf(told))
             : Battle(page, id) is var (_, fought)
@@ -181,13 +185,57 @@ public sealed partial class StoryOutlineSource(
         return new GetSymbolNodeResult(entry, relations)
         {
             Location = written,
-            Actions = [new SymbolAction("definition", written is null ? "notFound" : null)],
+            Actions =
+            [
+                new SymbolAction("definition", written is null ? "notFound" : null),
+                new SymbolAction(GraphAction, null)
+            ],
             Story = Story(page, id) is { } story
                 ? new SymbolStoryTarget(story.Campaign, story.Faction)
                 : Battle(page, id) is var (faction, battle)
                     ? new SymbolStoryTarget(faction.Campaign, faction.Faction)
                         { Scope = battle.Key, ScopeLabel = battle.Label }
                     : null
+        };
+    }
+
+    /// <summary>
+    ///     A story's and a battle's preview page: who it is, and what it holds, each in a tile -
+    ///     its plot files, and for a story its battles in play order. Nothing for what a story
+    ///     holds besides: a plot file, an event and a name only select.
+    /// </summary>
+    public GetSymbolPreviewResult? Preview(string page, string id)
+    {
+        var story = Story(page, id);
+        if (story is null && Battle(page, id) is null) return null;
+
+        var node = Node(page, id);
+        if (node.Entry is not { } entry) return null;
+
+        // Asked as at the root of its own dossier: the entry is all its path holds.
+        var bound = Binds(page, id).ToDictionary(b => b.Kind, b => b.Id, StringComparer.OrdinalIgnoreCase);
+        var kind = story is null ? BattleKind : StoryKind;
+        List<PreviewTile> tiles =
+        [
+            new("identity", 0, 0, 3, 2) { Entry = entry, Location = node.Location },
+            Listed(new PlotFiles(this, kind), bound, 0, 2, 3, 4)
+        ];
+        if (story is not null) tiles.Add(Listed(new StoryBattles(this), bound, 3, 0, 3, 6));
+        return new GetSymbolPreviewResult("story", tiles) { Columns = story is null ? 3 : 6, Rows = 6 };
+    }
+
+    // One page of a dossier as a tile: its rows as lines, each opening the entry it is.
+    private static PreviewTile Listed(DossierPage listed, IReadOnlyDictionary<string, string> bound, int x, int y,
+        int width, int height)
+    {
+        var rows = listed.Rows(bound);
+        return new PreviewTile("entries", x, y, width, height)
+        {
+            Relation = listed.Key,
+            Count = rows.Count,
+            // The row carries what its list says of it - a plot file's state, a battle's place -
+            // as a key; the line names the entry and opens it.
+            Entries = [.. rows.Select(row => new PreviewEntry(row.Name, null) { Row = row })]
         };
     }
 

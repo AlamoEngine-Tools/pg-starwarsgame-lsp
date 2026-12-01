@@ -874,6 +874,8 @@ function App(): React.JSX.Element {
                 id: node.row.id,
                 name: node.row.name,
                 objectType: node.row.type,
+                // A story's graph is opened for the story the entry is, which its node says.
+                story: (await fetchNode(node))?.story,
             });
         }
     };

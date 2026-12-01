@@ -421,15 +421,50 @@ public sealed class StoryOutlineSourceTest
         var unheld = outlines.Node(StoryPage, "GC/Rebel");
 
         Assert.Equal(new SymbolLocation(EmpireManifest, 0), story.Location);
-        Assert.Equal([new SymbolAction("definition", null)], story.Actions);
+        Assert.Contains(new SymbolAction("definition", null), story.Actions);
         Assert.Equal(StoryBattleFixture.FactionManifest, story.Entry?.Detail);
         Assert.Equal(new SymbolLocation(BattleManifest, 0), battle.Location);
         Assert.Null(unheld.Location);
-        Assert.Equal([new SymbolAction("definition", "notFound")], unheld.Actions);
+        Assert.Contains(new SymbolAction("definition", "notFound"), unheld.Actions);
         Assert.Equal("Story_Plots_Rebel.xml", unheld.Entry?.Detail);
         // And beneath its campaign, where it is listed as its faction.
         Assert.Equal(StoryBattleFixture.FactionManifest,
             Rows(outlines, s_campaign, StoryOutlineSource.FactionsPage)[0].Detail);
+    }
+
+    /// <summary>
+    ///     A story and a battle open as a preview page, as every other entry does (#385): who it is
+    ///     and what it holds, in tiles. The graph is no page of the browser: it is offered as an
+    ///     action, which opens the graph proper.
+    /// </summary>
+    [Fact]
+    public void AStoryAndABattle_OpenAsAPreviewPage_AndOfferTheirGraphAsAnAction()
+    {
+        var (outlines, _) = Build();
+        const string battle = "GC/Empire/" + StoryBattleFixture.M2Key;
+
+        var story = outlines.Node(StoryPage, "GC/Empire");
+        var page = outlines.Preview(StoryPage, "GC/Empire");
+        var battlePage = outlines.Preview(StoryPage, battle);
+
+        Assert.Null(story.Open.Reason);
+        Assert.Equal(["definition", "storyGraph"], story.Actions.Select(a => a.Action));
+        Assert.Contains(new SymbolAction("storyGraph", null), outlines.Node(StoryPage, battle).Actions);
+        Assert.Equal("story", page?.Adapter);
+        Assert.Equal(
+        [
+            ("identity", null), ("entries", StoryOutlineSource.PlotFilesPage),
+            ("entries", StoryOutlineSource.BattlesRelation)
+        ], page!.Tiles.Select(t => (t.Kind, t.Relation)));
+        Assert.Equal(("GC/Empire", new SymbolLocation(EmpireManifest, 0)),
+            (page.Tiles[0].Entry?.Id, page.Tiles[0].Location));
+        Assert.Equal((2, 2), (page.Tiles[2].Count, page.Tiles[2].Entries.Count));
+        Assert.Equal([("identity", null), ("entries", StoryOutlineSource.PlotFilesPage)],
+            battlePage!.Tiles.Select(t => (t.Kind, t.Relation)));
+        // Every tile has its own cells on the page's grid.
+        Assert.All(page.Tiles, t => Assert.True(t is { Width: > 0, Height: > 0 } && t.X + t.Width <= page.Columns));
+        // An entry of the index is previewed by the index's own adapters, not here.
+        Assert.Null(outlines.Preview(CampaignList, "GC"));
     }
 
     /// <summary>

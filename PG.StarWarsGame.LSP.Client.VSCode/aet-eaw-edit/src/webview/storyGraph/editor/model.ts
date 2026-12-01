@@ -20,7 +20,6 @@ import {
 import { type Branches } from "./branches";
 import { andJunctionId } from "./constants";
 import { type EditorCore } from "./core";
-import { post } from "./host";
 import { overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
 
@@ -155,7 +154,7 @@ export function createModel(
             );
         }
         if (entries.length) {
-            post({ type: "saveLayout", entries });
+            session.bus.emit("layoutChanged", entries);
         }
     };
 

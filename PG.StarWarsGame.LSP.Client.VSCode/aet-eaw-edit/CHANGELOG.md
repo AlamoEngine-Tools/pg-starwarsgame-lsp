@@ -167,6 +167,10 @@
   and a campaign reached that way has that faction's story. Story events, flags, notifications and AI
   triggers are no lists of Game Data any more: a name means one thing per story
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
+- **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
+  entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page
+  has the action Open story graph, which opens the story graph on that story or battle
+  ([#385](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/385))
 - **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
   Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
   stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock

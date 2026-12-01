@@ -102,4 +102,13 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
     {
         return _sources.FirstOrDefault(s => s.Owns(page));
     }
+
+    /// <summary>
+    ///     One entry's preview page, from the source that owns its page; null where that source has
+    ///     none of its own for the entry.
+    /// </summary>
+    public GetSymbolPreviewResult? Preview(string page, string id)
+    {
+        return Owner(page)?.Preview(page, id);
+    }
 }

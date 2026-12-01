@@ -60,11 +60,16 @@ public sealed class GetSymbolPreviewHandler(
     IDocumentTextSource texts,
     IXmlDiagnosticsCollector diagnostics,
     ILspConfigurationProvider config,
-    IEnumerable<IScriptLoaders> scriptLoaders)
+    IEnumerable<IScriptLoaders> scriptLoaders,
+    ModBrowserOutlines outlines)
     : IJsonRpcRequestHandler<GetSymbolPreviewParams, GetSymbolPreviewResult>
 {
     public Task<GetSymbolPreviewResult> Handle(GetSymbolPreviewParams request, CancellationToken cancellationToken)
     {
+        // A source with a page of its own for the entry answers; every other entry is the index's,
+        // previewed by the adapter of its type.
+        if (outlines.Preview(request.Page, request.Id) is { } own) return Task.FromResult(own);
+
         var current = index.Current;
         var catalog = SymbolCatalog.For(current, schema);
         var relations = new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),

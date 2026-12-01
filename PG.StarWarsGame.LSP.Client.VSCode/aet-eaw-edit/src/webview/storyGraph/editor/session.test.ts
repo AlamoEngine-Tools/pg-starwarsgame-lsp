@@ -24,6 +24,12 @@ function page(log: string[]): StoryEditorBus {
         status: note("status"),
         pendingChanged: note("pendingChanged"),
         previewRequested: note("previewRequested"),
+        commandRequested: note("commandRequested"),
+        stageConfirmRequested: note("stageConfirmRequested"),
+        layoutChanged: note("layoutChanged"),
+        xmlRequested: note("xmlRequested"),
+        referenceRequested: note("referenceRequested"),
+        paramOptions: () => Promise.resolve([]),
     });
 }
 

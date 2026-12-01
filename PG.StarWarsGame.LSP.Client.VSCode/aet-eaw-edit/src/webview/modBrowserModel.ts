@@ -1152,6 +1152,8 @@ function actionLabel(action: string): string {
             return l10n.t("Preview model");
         case "previewClip":
             return l10n.t("Preview on its model");
+        case "storyGraph":
+            return l10n.t("Open story graph");
         case "copyName":
             return l10n.t("Copy name");
         case "reveal":

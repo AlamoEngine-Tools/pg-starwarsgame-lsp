@@ -19,6 +19,7 @@ import {
     type ModBrowserToHost,
     type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
+import { StoryGraphPanel } from "./storyGraphPanel";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
 /**
@@ -32,6 +33,9 @@ const ACTION_COMMANDS: Record<string, { command: string; byName?: true }> = {
     previewModel: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
     previewClip: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
 };
+
+/** The action of a Story and a Battle entry that opens its graph, as the server names it. */
+const STORY_GRAPH_ACTION = "storyGraph";
 
 /**
  * The Mod Browser (#270): one panel per project, showing whichever outline was picked last.
@@ -293,6 +297,33 @@ export class ModBrowserPanel extends WebviewPanelHost<
 
     /** Runs one of an entry's actions; anything not in the set is ignored. */
     private async _run(msg: ModBrowserRun): Promise<void> {
+        // A story's graph is no page of the browser (#385): the action opens the graph proper, the
+        // panel the campaign view opened, on this panel's project.
+        if (msg.action === STORY_GRAPH_ACTION) {
+            const story = msg.story;
+            if (
+                typeof story?.campaign === "string" &&
+                typeof story.faction === "string"
+            ) {
+                StoryGraphPanel.show(
+                    {
+                        campaign: story.campaign,
+                        faction: story.faction,
+                        scope:
+                            typeof story.scope === "string"
+                                ? story.scope
+                                : undefined,
+                        scopeLabel:
+                            typeof story.scopeLabel === "string"
+                                ? story.scopeLabel
+                                : undefined,
+                    },
+                    this._extensionUri,
+                    this.project,
+                );
+            }
+            return;
+        }
         const run =
             typeof msg.action === "string"
                 ? ACTION_COMMANDS[msg.action]
