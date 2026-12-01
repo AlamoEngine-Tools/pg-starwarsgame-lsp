@@ -73,7 +73,7 @@ const STEP_MIME = "application/x-aet-credits-step";
 /**
  * Another language file of this project, offered as a starting point for a file with nothing in it.
  *
- * Sent by the panel only when this file is empty - see LocalisationEditorPanel._sendSeedSources.
+ * Sent by the host only when this file is empty - see LocalisationSession._sendSeedSources.
  * It carries the rows, so picking one stages the copy locally like any other edit: nothing reaches
  * disk until Save, and discarding puts the file back to empty.
  */

@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { browser } from "@wdio/globals";
-import { client, repo } from "../paths.js";
+import { client } from "../paths.js";
 import { clearNotifications, command, serverReady, setSettings } from "../protocol.js";
 import { closeAll, graphLoaded, inNewestWebview, openStoryGraph } from "../specs/storyGraph.js";
 
@@ -84,17 +84,6 @@ async function dial(title: string): Promise<void> {
     await browser.pause(1500);
 }
 
-/** A text file of the workspace for the localisation grid: the editable one when there is one. */
-function textFile(): { filePath: string; label: string } {
-    const folder = path.join(repo, "eaw", "Data", "Text");
-    const files = fs.readdirSync(folder);
-    const name =
-        files.find((f) => f.toLowerCase() === "mastertextfile.csv") ??
-        files.find((f) => f.toLowerCase() === "mastertextfile_english.dat");
-    if (name === undefined) throw new Error(`No master text file under ${folder}`);
-    return { filePath: path.join(folder, name), label: name };
-}
-
 describe("Chrome pictures", () => {
     before(async () => {
         // One project: its status carries no count, which the several-project wait looks for.
@@ -155,21 +144,7 @@ describe("Chrome pictures", () => {
     }
 
     if (shot === "all" || shot === "text") {
-        it("takes the localisation grid", async () => {
-            const { filePath, label: fileLabel } = textFile();
-            await command("aet-eaw-edit.lsp.openLocalisationEditor", {
-                project: { filePath, label: fileLabel, category: "text" },
-            });
-            await inNewestWebview(async () => {
-                await (await browser.$(".grid-frame table.data-table tbody tr[data-row-key]")).waitForExist({
-                    timeout: 120_000,
-                });
-                await browser.pause(3000);
-            });
-            await capture("text-1-grid");
-        });
-
-        // The same grid as a page of the Mod Browser (#384): the browser's rail and tabs around it.
+        // The grid as a page of the Mod Browser (#384, #386): the browser's rail and tabs around it.
         it("takes the localisation grid as the Mod Browser's page", async () => {
             await command("aet-eaw-edit.lsp.openModBrowser", { outline: "localisation" });
             await inNewestWebview(async () => {

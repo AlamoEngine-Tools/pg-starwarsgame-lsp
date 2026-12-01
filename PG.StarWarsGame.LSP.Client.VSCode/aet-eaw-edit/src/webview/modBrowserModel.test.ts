@@ -46,7 +46,9 @@ import {
     rowInertReason,
     rowTypeLabel,
     rowValueLabel,
+    sameId,
     storyEntryIcon,
+    targetList,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
@@ -619,6 +621,53 @@ describe("fileSize", () => {
 // Picking the outline already shown reset the browser and asked for nothing, so it stayed on
 // "Loading..." for good.
 describe("opensOutline", () => {
+    it("is the list a target names, or the page of the files a target names one of", () => {
+        const pages = [
+            { page: "xml:Campaign", count: 3 },
+            {
+                page: "loc:D:/mod/Data/Text/MasterTextFile.properties",
+                count: 2,
+                files: [
+                    "D:/mod/Data/Text/MasterTextFile_ENGLISH.properties",
+                    "D:/mod/Data/Text/MasterTextFile_GERMAN.properties",
+                ],
+            },
+            {
+                page: "loc:D:/mod/Data/Text/Credits.csv",
+                count: 1,
+                files: ["D:/mod/Data/Text/Credits.csv"],
+            },
+        ];
+        assert.equal(targetList(pages, "xml:Campaign")?.page, "xml:Campaign");
+        // A file is found however its path is written: a language of a set lands on the set.
+        assert.equal(
+            targetList(
+                pages,
+                "d:\\MOD\\Data\\Text\\MasterTextFile_GERMAN.properties",
+            )?.page,
+            "loc:D:/mod/Data/Text/MasterTextFile.properties",
+        );
+        assert.equal(
+            targetList(pages, "D:\\mod\\Data\\Text\\Credits.csv")?.page,
+            "loc:D:/mod/Data/Text/Credits.csv",
+        );
+        assert.equal(
+            targetList(pages, "D:/mod/Data/Text/Other.csv"),
+            undefined,
+        );
+    });
+
+    it("finds a target's row by its id in any case, as the server looks it up", () => {
+        assert.equal(
+            sameId("Sandbox_Rebel/Rebel", "SANDBOX_REBEL/rebel"),
+            true,
+        );
+        assert.equal(
+            sameId("Sandbox_Rebel/Rebel", "Sandbox_Rebel/Empire"),
+            false,
+        );
+    });
+
     it("opens an outline the browser does not show", () => {
         assert.equal(opensOutline(null, "scripts"), true);
         assert.equal(opensOutline("assets", "scripts"), true);

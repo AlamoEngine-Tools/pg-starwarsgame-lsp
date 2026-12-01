@@ -5,10 +5,12 @@
 // On top of that shape: a campaign's map with its planets, a plot file's events with what each waits for and
 // names, and the same story reached through its faction. Game Data lists none of a story's events. A story
 // opens as a preview page like every entry, and an action on that page opens its graph proper (#385). A
-// kind's list shows the same columns at the top as beneath an entry: a trade route with its two ends.
+// kind's list shows the same columns at the top as beneath an entry: a trade route with its two ends. The
+// commands that opened the localisation editor and the story graph land on the file's page and the story's
+// page in the Mod Browser (#386).
 // Runs on the vanilla FoC workspace, which ships text files and one story campaign.
 import { browser, expect } from "@wdio/globals";
-import { serverReady } from "../protocol.js";
+import { command, pickQuickItem, quickPick, serverReady, tabLabels } from "../protocol.js";
 import { closeAll, graphLoaded, inNewestWebview } from "./storyGraph.js";
 import { columns as gridColumns, footer as gridFooter } from "./locGrid.js";
 import {
@@ -277,5 +279,35 @@ describe("PRV-87", () => {
             });
             expect((await rows()).find((r) => r.cells[0] === "Mustafar_Hoth")?.cells[1]).toBe("Mustafar - Hoth");
         });
+    });
+
+    it("lands on a file's page and a story's page from the commands that opened their editors", async () => {
+        await closeAll();
+        // Open Localisation Editor, picked from the palette: the file's page of the Localisation outline.
+        await command("aet-eaw-edit.lsp.openLocalisationEditor");
+        const file = (await quickPick()).rows.find((r) => /^mastertextfile_english\.dat$/i.test(r.label));
+        expect(file).toBeDefined();
+        await pickQuickItem(file!.label);
+        await inNewestWebview(async () => {
+            expect(await gridColumns()).toEqual(["Key", "ENGLISH"]);
+        });
+        expect((await tabLabels()).filter((t) => t.startsWith("Loc: "))).toEqual([]);
+
+        // Open Story Graph: the story's preview page beneath its campaign, whose action opens the graph.
+        await command("aet-eaw-edit.lsp.openStoryGraph", { campaignName: CAMPAIGN, factionName: FACTION });
+        await inNewestWebview(async () => {
+            await browser.waitUntil(async () => (await tabs()).some((t) => t.on && t.name === `${FACTION} - ${CAMPAIGN}`), {
+                timeout: 60_000,
+                timeoutMsg: "The Mod Browser did not open the story",
+            });
+            expect((await rail()).find((n) => n.label === FACTION && n.depth === 3)).toBeDefined();
+            await (await browser.$('nav.preview-actions .dock-tile[title="Open story graph"]')).click();
+        });
+        await inNewestWebview(async () => {
+            await graphLoaded();
+        });
+        // One tab is the project's Mod Browser, the other the graph: nothing opened a tab of its own besides.
+        expect((await tabLabels()).filter((t) => t.startsWith("Mod Browser"))).toHaveLength(1);
+        await closeAll();
     });
 });

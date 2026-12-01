@@ -36,6 +36,7 @@ import {
     GetSymbolPreviewResult,
     SymbolKindCount,
     SymbolOutline,
+    SymbolPageSummary,
     SymbolParent,
     SymbolRelation,
     SymbolRow,
@@ -88,8 +89,10 @@ import {
     rowInertReason,
     rowTypeLabel,
     rowValueLabel,
+    sameId,
     SearchFilter,
     storyEntryIcon,
+    targetList,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
@@ -132,6 +135,7 @@ import { poster, transport, vscodeApi } from "./shared/vscodeApi";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
+    ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
 
 const post = poster<ModBrowserToHost>();
@@ -423,6 +427,10 @@ function App(): React.JSX.Element {
     /** The outline shown, for the message handler, which outlives every render. */
     const shownOutline = useRef<SymbolOutline | null>(null);
     const [summary, setSummary] = useState<GetSymbolOutlineResult | null>(null);
+    /** The outline the summary is of: a target waits for its own outline's (#386). */
+    const [summaryOf, setSummaryOf] = useState<SymbolOutline | null>(null);
+    /** An entry a command asked the browser to go to, until the outline it is in is listed. */
+    const [target, setTarget] = useState<ModBrowserTarget | null>(null);
     /** What is selected - in the rail and, when it is one of its rows, in the table. */
     const [current, setCurrent] = useState<RailNode | null>(null);
     /** The list the table's tab shows. */
@@ -501,6 +509,9 @@ function App(): React.JSX.Element {
             if (msg.type === "refresh") {
                 setRefreshed((n) => n + 1);
             }
+            if (msg.type === "goTo" && msg.target) {
+                setTarget(msg.target);
+            }
         });
         post({ type: "ready" });
         return stop;
@@ -533,6 +544,7 @@ function App(): React.JSX.Element {
             }),
             (result) => {
                 setSummary(result);
+                setSummaryOf(outline);
                 const first = result?.pages[0];
                 if (first) {
                     const firstList: ListNode = {
@@ -841,6 +853,102 @@ function App(): React.JSX.Element {
             [key]: result ?? { adapter: null, tiles: [] },
         }));
     };
+
+    /**
+     * A row of a list by its id, with the rows it was found among loaded as the list's (#386). A long
+     * list at the top is searched for it by name, as a reader would, and keeps that search.
+     */
+    const rowOf = async (
+        node: ListNode,
+        id: string,
+    ): Promise<SymbolRow | undefined> => {
+        const asked: GetSymbolPageParams = {
+            page: node.page,
+            parent: node.parent,
+            path: pathOfList(node),
+            limit: PAGE_SIZE,
+        };
+        let result = await request(GET_SYMBOL_PAGE, asked);
+        let row = result?.rows.find((r) => sameId(r.id, id));
+        if (row === undefined && result !== null && node.parent === undefined) {
+            const searched: Filter = { ...NO_FILTER, query: id };
+            result = await request(GET_SYMBOL_PAGE, { ...asked, query: id });
+            row = result?.rows.find((r) => sameId(r.id, id));
+            if (row !== undefined) {
+                setFilters((known) => ({ ...known, [node.key]: searched }));
+                setDraft(searched);
+            }
+        }
+        if (row !== undefined && result) {
+            const found = result;
+            setLoaded((known) => ({
+                ...known,
+                [node.key]: { rows: found.rows, total: found.total },
+            }));
+        }
+        return row;
+    };
+
+    /**
+     * Goes to an entry a command named (#386): its list, then each row down to it, unfolded in the
+     * rail, the last one opened. A step that finds nothing leaves the browser on what was found.
+     */
+    const goTo = async (
+        to: ModBrowserTarget,
+        pages: readonly SymbolPageSummary[],
+    ): Promise<void> => {
+        const top = targetList(pages, to.list);
+        if (top === undefined) {
+            return;
+        }
+        let list: ListNode = {
+            kind: "list",
+            key: top.page,
+            page: top.page,
+            label: pageLabel(top.page),
+            count: top.count,
+            trail: [],
+        };
+        let entry: EntryNode | undefined;
+        for (const [at, step] of to.steps.entries()) {
+            if (entry !== undefined) {
+                const held = (await fetchNode(entry))?.relations.find(
+                    (r) => r.relation === step.relation,
+                );
+                if (held === undefined) {
+                    break;
+                }
+                expand(entry, true);
+                list = relationOf(entry, held);
+            }
+            const row = await rowOf(list, step.id);
+            if (row === undefined) {
+                break;
+            }
+            expand(list, true);
+            if (row.group) {
+                expand({ key: groupKey(list, row.group) }, true);
+            }
+            entry = entryOf(list, row);
+            if (at === to.steps.length - 1) {
+                await openEntry(entry);
+                return;
+            }
+        }
+        select(entry ?? list);
+    };
+
+    useEffect(() => {
+        if (
+            target !== null &&
+            summary !== null &&
+            summaryOf === target.outline
+        ) {
+            setTarget(null);
+            void goTo(target, summary.pages);
+        }
+        // goTo reads the browser as it is when the target's outline is listed; it is no trigger.
+    }, [target, summary, summaryOf]);
 
     /** Does one item of an entry's menu. */
     const act = async (action: string, node: EntryNode): Promise<void> => {

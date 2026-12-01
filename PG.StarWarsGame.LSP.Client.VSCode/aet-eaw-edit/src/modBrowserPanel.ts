@@ -4,8 +4,8 @@
 import * as vscode from "vscode";
 
 import { creditsCrawl } from "./creditsCrawl";
-import { LocalisationEditorPanel } from "./localisationEditorPanel";
 import { isCredits, LocalisationSession } from "./localisationSession";
+import { localisationTarget } from "./modBrowserTarget";
 import { PanelProject } from "./panelProject";
 import { samePath } from "./pathKey";
 import { encyclopediaScreenParams } from "./stores";
@@ -16,6 +16,7 @@ import {
     LOCALISATION_ENVELOPE,
     type ModBrowserOpenLocalisation,
     type ModBrowserRun,
+    type ModBrowserTarget,
     type ModBrowserToHost,
     type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
@@ -53,12 +54,13 @@ export class ModBrowserPanel extends WebviewPanelHost<
 
     private _ready = false;
     private _outline: SymbolOutline;
+    /** The entry the panel goes to once its outline is sent (#386), until it is sent. */
+    private _target: ModBrowserTarget | null = null;
     protected override readonly relayMethods = MOD_BROWSER_METHODS;
 
     /**
      * The grid of each localisation page that is open, by the page's key (#384): what the grid's
-     * host side does is a session, and this panel owns one per page as the standalone editor's
-     * tab owns its one.
+     * host side does is a session, and this panel owns one per page.
      */
     private readonly _localisation = new Map<string, LocalisationSession>();
 
@@ -99,11 +101,15 @@ export class ModBrowserPanel extends WebviewPanelHost<
         creditsCrawl.front(this, null);
     }
 
-    /** Opens the project's panel on an outline, or turns the open one to it. */
+    /**
+     * Opens the project's panel on an outline, or turns the open one to it - at an entry of it, for
+     * a command that opened an editor of its own before the browser held it (#386).
+     */
     static show(
         extensionUri: vscode.Uri,
         project: PanelProject,
         outline: SymbolOutline,
+        target?: ModBrowserTarget,
     ): void {
         const open = ModBrowserPanel._panels.get(project.key, "");
         const panel =
@@ -113,6 +119,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 new ModBrowserPanel(extensionUri, project, outline),
             );
         panel._outline = outline;
+        panel._target = target ?? null;
         panel.reveal();
         panel._sendOutline();
     }
@@ -242,14 +249,16 @@ export class ModBrowserPanel extends WebviewPanelHost<
                             page,
                             message,
                         }),
-                    openFile: (filePath, label, category) =>
-                        LocalisationEditorPanel.show(
-                            filePath,
-                            label,
-                            category,
+                    // A file the grid wrote opens as a page of this browser, beside the one it came from.
+                    openFile: (filePath) => {
+                        const to = localisationTarget(filePath);
+                        ModBrowserPanel.show(
                             extensionUri,
                             project,
-                        ),
+                            to.outline,
+                            to,
+                        );
+                    },
                 },
                 files,
                 typeof msg.label === "string" ? msg.label : first.label,
@@ -343,6 +352,10 @@ export class ModBrowserPanel extends WebviewPanelHost<
     private _sendOutline(): void {
         if (this._ready) {
             this.post({ type: "outline", outline: this._outline });
+            if (this._target !== null) {
+                this.post({ type: "goTo", target: this._target });
+                this._target = null;
+            }
         }
     }
 

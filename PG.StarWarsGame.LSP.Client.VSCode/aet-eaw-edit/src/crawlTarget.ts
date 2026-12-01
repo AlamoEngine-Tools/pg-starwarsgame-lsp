@@ -4,10 +4,9 @@
 // Which credits grid a crawl command applies to (#384).
 //
 // The two crawl commands sit in the editor title bar, and a title-bar command carries no argument
-// naming the tab it was pressed on. The standalone credits editor answered that with a static of
-// its own; the grid is a page of the Mod Browser as well now, whose tab shows a credits file only
-// some of the time. So the answer is kept here, once, for every kind of tab: the tab in front says
-// which credits grid it shows, or that it shows none.
+// naming the tab it was pressed on. The grid is a page of the Mod Browser (#386), whose tab shows a
+// credits file only some of the time. So the answer is kept here, once: the tab in front says which
+// credits grid it shows, or that it shows none.
 //
 // No import of the editor's API, so the rule is tested without a window.
 

@@ -2,9 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // The host side of one localisation grid (#384): the set of files it shows as one table, what is
-// staged against them, and every request the grid has its host make. A panel owns a session; the
-// session never names a panel, so the standalone editor's tab and the Mod Browser's page can each
-// hold one.
+// staged against them, and every request the grid has its host make. The Mod Browser owns one per
+// localisation page (#386); the session never names the panel that owns it.
 
 import { basename } from "path";
 import * as vscode from "vscode";
@@ -52,8 +51,8 @@ export interface LocalisationSessionOwner {
     readonly extensionUri: vscode.Uri;
     /** Sends a message to the grid this session serves. */
     post(message: LocalisationEditorToWebview): void;
-    /** Opens another localisation file as an editor of its own: a language file just created. */
-    openFile(filePath: string, label: string, category: string): void;
+    /** Opens another localisation file on a page of its own: a language file just created. */
+    openFile(filePath: string): void;
 }
 
 /**
@@ -470,11 +469,7 @@ export class LocalisationSession {
         );
 
         if (choice === vscode.l10n.t("Open")) {
-            this._owner.openFile(
-                writtenPath,
-                basename(writtenPath),
-                this._category,
-            );
+            this._owner.openFile(writtenPath);
         }
     }
 

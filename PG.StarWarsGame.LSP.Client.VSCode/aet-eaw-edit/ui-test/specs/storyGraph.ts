@@ -1,6 +1,7 @@
 // The story graph panel, as the SET tests read it.
 import { browser } from "@wdio/globals";
-import { command } from "../protocol.js";
+import { command, tabLabels } from "../protocol.js";
+import { rail, tabs } from "./modBrowser.js";
 
 /**
  * Runs a read inside the newest webview panel, then leaves it. The toasts are hidden first - kept in
@@ -23,9 +24,64 @@ export async function inNewestWebview<T>(read: () => Promise<T>, timeout = 90_00
     }
 }
 
-/** Opens a campaign's story graph for a faction. */
+/**
+ * Opens a campaign's story graph for a faction, as a reader does since the command lands in the Mod
+ * Browser (#386): Open Story Graph opens the story's page there, and the page's action opens the graph.
+ * The graph is then the newest panel.
+ */
 export async function openStoryGraph(campaign: string, faction: string): Promise<void> {
     await command("aet-eaw-edit.lsp.openStoryGraph", { campaignName: campaign, factionName: faction });
+    // The browser is not the newest panel while a graph opened before it is still open: the panel is the
+    // one on screen whose page in front is this story's and offers its graph. Another project's browser on
+    // the same story sits hidden behind it.
+    const action = 'nav.preview-actions .dock-tile[title="Open story graph"]';
+    const story = `${faction} - ${campaign}`.toLowerCase();
+    const workbench = await browser.getWorkbench();
+    let clicked = false;
+    let seen: string[] = [];
+    await browser.waitUntil(
+        async () => {
+            seen = [];
+            for (const view of (await workbench.getAllWebviews()).reverse()) {
+                if (!(await view.elem.isDisplayed())) {
+                    seen.push("hidden");
+                    continue;
+                }
+                await view.open();
+                try {
+                    const tile = await browser.$(action);
+                    seen.push(
+                        `tile ${await tile.isExisting()}, tabs ${JSON.stringify(await tabs())}, rail ${JSON.stringify(
+                            (await rail()).slice(0, 12).map((n) => `${n.depth}:${n.label}`),
+                        )}`,
+                    );
+                    if (
+                        (await tile.isExisting()) &&
+                        (await tabs()).some((t) => t.on && t.name.toLowerCase() === story) &&
+                        (await tile.isClickable())
+                    ) {
+                        await tile.click();
+                        clicked = true;
+                        return true;
+                    }
+                } finally {
+                    await view.close();
+                }
+            }
+            return clicked;
+        },
+        { timeout: 120_000, interval: 1_000 },
+    ).catch(async (e) => {
+        throw new Error(
+            `The Mod Browser did not open the story of ${faction} in ${campaign}: ${seen.join(" | ")} ` +
+                `tabs ${JSON.stringify(await tabLabels())} (${e})`,
+        );
+    });
+    // The graph's own tab, newer than the browser it was opened from.
+    await browser.waitUntil(async () => (await tabLabels()).some((t) => t.startsWith(`Story - ${campaign} - ${faction}`)), {
+        timeout: 60_000,
+        timeoutMsg: `No story graph tab opened for ${faction} in ${campaign}`,
+    });
 }
 
 /**

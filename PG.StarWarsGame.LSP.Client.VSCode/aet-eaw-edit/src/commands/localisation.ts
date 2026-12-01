@@ -9,15 +9,32 @@ import * as vscode from "vscode";
 
 import { cfg } from "../hostSettings";
 import { creditsCrawl } from "../creditsCrawl";
-import { LocalisationEditorPanel } from "../localisationEditorPanel";
 import {
     LocTreeItem,
     LocalisationNavigatorViewProvider,
 } from "../localisationNavigatorViewProvider";
 import { formatChoices, formatOutcome } from "../localisationProjectFormat";
+import { ModBrowserPanel } from "../modBrowserPanel";
+import { localisationTarget } from "../modBrowserTarget";
 import { LOC_CATEGORY } from "../protocol";
 
 import type { HostDeps } from "./host";
+
+/** Opens a localisation file's page in its project's Mod Browser (#386): the grid is shown there. */
+function openLocalisationPage(
+    context: vscode.ExtensionContext,
+    deps: HostDeps,
+    projectKey: string,
+    filePath: string,
+): void {
+    const to = localisationTarget(filePath);
+    ModBrowserPanel.show(
+        context.extensionUri,
+        deps.panelProject(projectKey),
+        to.outline,
+        to,
+    );
+}
 
 export function register(
     context: vscode.ExtensionContext,
@@ -28,7 +45,6 @@ export function register(
         gatewayFor,
         locCommandProjectKey,
         localisationNavigatorProvider,
-        panelProject,
     } = deps;
 
     context.subscriptions.push(
@@ -72,8 +88,9 @@ export function register(
                 }
             },
         ),
-        // Opens the localisation grid in its own tab. Invoked with the file tree item, or without
-        // arguments from the command palette (quick-picks a file, grouped by category).
+        // Opens a localisation file's page in the project's Mod Browser, where the grid is shown
+        // (#386). Invoked with the file tree item, or without arguments from the command palette
+        // (quick-picks a file, grouped by category).
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openLocalisationEditor",
             async (arg?: LocTreeItem) => {
@@ -154,25 +171,20 @@ export function register(
                     project = picked.project;
                 }
 
-                // A node standing for a set of single-language files opens them as one table, so a
-                // translation sits beside its source. A language inside that set opens the same
-                // table with the other columns hidden - the set is the project either way, which is
-                // why both are named after the set rather than after whichever file was clicked.
-                LocalisationEditorPanel.showSet(
-                    arg?.setFilePaths ?? [project.filePath],
-                    arg?.setLabel ?? project.label,
-                    project.category,
-                    context.extensionUri,
-                    panelProject(projectKey),
-                    arg?.focusLanguage,
+                // A set of single-language files is one page, so a translation sits beside its
+                // source: a language of the set lands on the set's page.
+                openLocalisationPage(
+                    context,
+                    deps,
+                    projectKey,
+                    arg?.setFilePaths?.[0] ?? project.filePath,
                 );
             },
         ),
         // The crawl lives in the editor title bar, where a preview belongs - the same place a
-        // Markdown or LaTeX editor puts one. Both are offered on a tab that shows a credits grid:
-        // the standalone editor by its view type, the Mod Browser while its page is a credits
-        // file's. Either way the grid is asked for its staged rows first - the preview is of what
-        // is about to be saved.
+        // Markdown or LaTeX editor puts one. Both are offered on the Mod Browser while its page is a
+        // credits file's. The grid is asked for its staged rows first - the preview is of what is
+        // about to be saved.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.previewCreditsCrawl",
             () => creditsCrawl.request(false),
@@ -213,7 +225,6 @@ export function register(
                     | {
                           filePath?: string;
                           targetFormat?: string;
-                          category?: string;
                           /** The asking panel's project (#276). */
                           projectKey?: string;
                       },
@@ -231,15 +242,11 @@ export function register(
                     | {
                           filePath?: string;
                           targetFormat?: string;
-                          category?: string;
                       }
                     | undefined;
                 let filePath =
                     direct?.filePath ??
                     (arg as LocTreeItem | undefined)?.project?.filePath;
-                let category =
-                    direct?.category ??
-                    (arg as LocTreeItem | undefined)?.project?.category;
 
                 if (!filePath) {
                     const result = await lsp.requestOrReport(
@@ -279,7 +286,6 @@ export function register(
                         return;
                     }
                     filePath = picked.project.filePath;
-                    category = picked.project.category;
                 }
 
                 let targetFormat = direct?.targetFormat;
@@ -383,12 +389,11 @@ export function register(
                 );
                 localisationNavigatorProvider?.refresh();
                 if (choice === vscode.l10n.t("Open") && result.writtenPath) {
-                    LocalisationEditorPanel.show(
+                    openLocalisationPage(
+                        context,
+                        deps,
+                        projectKey,
                         result.writtenPath,
-                        path.basename(result.writtenPath),
-                        category ?? LOC_CATEGORY.text,
-                        context.extensionUri,
-                        panelProject(projectKey),
                     );
                 }
             },

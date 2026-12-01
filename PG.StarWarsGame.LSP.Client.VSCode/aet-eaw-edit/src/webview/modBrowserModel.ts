@@ -13,6 +13,7 @@ import type {
     SymbolLayer,
     SymbolLocation,
     SymbolOutline,
+    SymbolPageSummary,
     SymbolRow,
     SymbolStep,
 } from "../protocol/modBrowser";
@@ -83,6 +84,38 @@ export function opensOutline(
     picked: SymbolOutline,
 ): boolean {
     return picked !== shown;
+}
+
+/** A path as one key, however its separators and its case are written. */
+function pathKey(path: string): string {
+    return path.replace(/\\/g, "/").toLowerCase();
+}
+
+/**
+ * The list of an outline a target names (#386): by its page, or as the page read from the file it
+ * names - a language of a set of language files is the set's page.
+ */
+export function targetList(
+    pages: readonly SymbolPageSummary[],
+    list: string,
+): SymbolPageSummary | undefined {
+    const file = pathKey(list);
+    return (
+        pages.find((p) => p.page === list) ??
+        pages.find((p) =>
+            (p.files?.length
+                ? p.files
+                : p.page.startsWith(LOCALISATION_PREFIX)
+                  ? [p.page.slice(LOCALISATION_PREFIX.length)]
+                  : []
+            ).some((f) => pathKey(f) === file),
+        )
+    );
+}
+
+/** Whether two row ids are one: the server looks a row up by its id in any case. */
+export function sameId(a: string, b: string): boolean {
+    return a.toLowerCase() === b.toLowerCase();
 }
 
 /** A node of the rail's tree, as far as a path needs it. */

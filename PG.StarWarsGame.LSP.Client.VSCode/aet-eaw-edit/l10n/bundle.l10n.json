@@ -164,7 +164,6 @@
   "{0} languages: {1}": "{0} languages: {1}",
   "Open Localisation Editor": "Open Localisation Editor",
   "{0} files": "{0} files",
-  "Loc: {0}": "Loc: {0}",
   "EaWEdit: \"{0}\" points at the Data folder itself - {1}. Set it to the folder above - {2}": "EaWEdit: \"{0}\" points at the Data folder itself - {1}. Set it to the folder above - {2}",
   "EaWEdit: \"{0}\" holds no Data folder - {1}. Fix it, or clear it to find the game by itself": "EaWEdit: \"{0}\" holds no Data folder - {1}. Fix it, or clear it to find the game by itself",
   "GENERATED READ-ONLY PREVIEW": "GENERATED READ-ONLY PREVIEW",

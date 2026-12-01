@@ -92,6 +92,25 @@ export interface ModBrowserStoryTarget {
     scopeLabel?: string | null;
 }
 
+/**
+ * An entry the browser is opened at (#386): a list of an outline, then the row and the relation down
+ * to it, each step a row of the list the step before names.
+ */
+export interface ModBrowserTarget {
+    outline: SymbolOutline;
+    /** The outline's list: its page, or a file the page is read from. */
+    list: string;
+    /** The rows down to the entry: the first a row of the list, each next one of a relation of the one before. */
+    steps: ModBrowserTargetStep[];
+}
+
+/** One row on the way to a target, and the relation of the row before that holds it. */
+export interface ModBrowserTargetStep {
+    /** The relation of the row before; absent for a row of the outline's list. */
+    relation?: string;
+    id: string;
+}
+
 export type ModBrowserToHost =
     | ModBrowserReady
     | ModBrowserRun
@@ -111,6 +130,12 @@ export interface ModBrowserOutline {
 /** The server's index changed; what was loaded is asked again. */
 export interface ModBrowserRefresh {
     type: "refresh";
+}
+
+/** Goes to an entry of the outline just sent (#386), as a command that opened an editor of its own named it. */
+export interface ModBrowserGoTo {
+    type: "goTo";
+    target: ModBrowserTarget;
 }
 
 /**
@@ -135,5 +160,6 @@ export interface ModBrowserLocalisationToWebview {
 export type ModBrowserToWebview =
     | ModBrowserOutline
     | ModBrowserRefresh
+    | ModBrowserGoTo
     | ModBrowserLocalisationOpened
     | ModBrowserLocalisationToWebview;
