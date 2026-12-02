@@ -36,6 +36,7 @@ describe("PRV-14", () => {
             await press('button[title="Name every bone"]');
             await press("//li[contains(@class,'bone-row')][.//span[@class='tree-name' and text()='Spot01.Target']]");
             let labels: string[] = [];
+            let selected = "";
             await browser.waitUntil(
                 async () => {
                     labels = await browser.execute(() =>
@@ -43,12 +44,13 @@ describe("PRV-14", () => {
                             .filter((n) => n.style.display !== "none")
                             .map((n) => (n.textContent ?? "").trim()),
                     );
-                    return labels.length > 0;
+                    // Naming every bone draws labels before the selected one is marked.
+                    selected = await browser.execute(
+                        () => (document.querySelector(".bone-labels .bone-label.selected")?.textContent ?? "").trim(),
+                    );
+                    return selected !== "";
                 },
-                { timeout: 10_000, timeoutMsg: "No bone labels on the stage" },
-            );
-            const selected: string = await browser.execute(
-                () => (document.querySelector(".bone-labels .bone-label.selected")?.textContent ?? "").trim(),
+                { timeout: 10_000, timeoutMsg: "No selected bone's label on the stage" },
             );
             expect(selected).toBe("Spot01.Target");
             expect(labels.filter((n) => /^(Camera01|Spot0\d)Target$/.test(n))).toEqual([]);
