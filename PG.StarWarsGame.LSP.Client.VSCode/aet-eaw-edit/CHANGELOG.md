@@ -173,7 +173,8 @@
   a unit's type as every list of game objects does. An entry lists its own pages and what it names first, and
   what every entry has - Referenced objects, References, Loaded by and Overrides - last, folded under
   Relations. A list of an outline is a band of its own, a size up, and the rail's rows are taller and indented
-  further
+  further. The path of the topmost row stays in view while the tree scrolls, as in VS Code's own trees, and
+  Reveal in tree, before the breadcrumb, goes to the open entry in the tree
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page

@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
     actionChoices,
     arrangeGroups,
+    branchesOf,
     columnTable,
     columnFiltersActive,
     factLabel,
@@ -41,8 +42,11 @@ import {
     noteLabel,
     opensOutline,
     pathAbove,
+    pinnedLevels,
+    pinnedTop,
     propertyLabel,
     propertyValue,
+    RailBranch,
     railRelations,
     railEntryName,
     railEntryTitle,
@@ -1581,5 +1585,39 @@ describe("walkRail", () => {
                 ["list", 1, 7],
             ],
         );
+    });
+});
+
+/** What the rail keeps in view above its topmost row (#497): that row's path, as VS Code's tree pins it. */
+describe("the rail's pinned path", () => {
+    it("nests each row under the one it is beneath, its place in the rail kept", () => {
+        const rows = ["a", "a1", "a11", "a2", "b"].map((name) => ({
+            name,
+            depth: name.length - 1,
+        }));
+        const shape = (branches: RailBranch<{ name: string }>[]): unknown[] =>
+            branches.map((b) => [b.row.name, b.index, shape(b.children)]);
+        assert.deepEqual(shape(branchesOf(rows)), [
+            [
+                "a",
+                0,
+                [
+                    ["a1", 1, [["a11", 2, []]]],
+                    ["a2", 3, []],
+                ],
+            ],
+            ["b", 4, []],
+        ]);
+    });
+
+    it("pins each level below the one above it, the top one taller", () => {
+        assert.deepEqual([0, 1, 2, 3].map(pinnedTop), [0, 32, 56, 80]);
+    });
+
+    it("pins seven levels at most, on two fifths of the rail at most", () => {
+        assert.equal(pinnedLevels(2000), 7);
+        assert.equal(pinnedLevels(200), 3);
+        assert.equal(pinnedLevels(199), 2);
+        assert.equal(pinnedLevels(0), 0);
     });
 });

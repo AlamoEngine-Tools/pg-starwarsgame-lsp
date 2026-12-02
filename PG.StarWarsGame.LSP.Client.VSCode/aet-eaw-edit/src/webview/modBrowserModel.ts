@@ -214,6 +214,54 @@ export interface RowGroup<T> {
     rows: T[];
 }
 
+/** A visible row of the rail with the rows beneath it, and its place among all of them. */
+export interface RailBranch<T> {
+    row: T;
+    index: number;
+    children: RailBranch<T>[];
+}
+
+/** The rail's visible rows (#497), each with those beneath it: what keeps a row in view is its branch. */
+export function branchesOf<T extends { depth: number }>(
+    rows: readonly T[],
+): RailBranch<T>[] {
+    const tops: RailBranch<T>[] = [];
+    /** The branch each level is on, down to the last row. */
+    const path: RailBranch<T>[] = [];
+    rows.forEach((row, index) => {
+        const branch: RailBranch<T> = { row, index, children: [] };
+        path.length = row.depth;
+        (path[row.depth - 1]?.children ?? tops).push(branch);
+        path.push(branch);
+    });
+    return tops;
+}
+
+/** The heights of the rail's rows, as its styles set them: a list of an outline, and any other row. */
+const TOP_ROW_HEIGHT = 32;
+const ROW_HEIGHT = 24;
+
+/** How far below the rail's top edge an open row of a level is pinned: below the levels above it. */
+export function pinnedTop(depth: number): number {
+    return depth === 0 ? 0 : TOP_ROW_HEIGHT + (depth - 1) * ROW_HEIGHT;
+}
+
+/** At most this many levels are pinned, on at most this share of the rail: VS Code's tree's own limits. */
+const MAX_PINNED_LEVELS = 7;
+const MAX_PINNED_SHARE = 0.4;
+
+/** How many levels a rail of a height pins. */
+export function pinnedLevels(height: number): number {
+    let levels = 0;
+    while (
+        levels < MAX_PINNED_LEVELS &&
+        pinnedTop(levels + 1) <= height * MAX_PINNED_SHARE
+    ) {
+        levels++;
+    }
+    return levels;
+}
+
 /**
  * A list's rows by the group each is listed under (#497) - campaigns by their campaign set. Rows
  * of no group come first, then each group where it first appears. No groups at all for a list

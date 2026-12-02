@@ -58,6 +58,7 @@ import {
     ActionChoice,
     actionChoices,
     arrangeGroups,
+    branchesOf,
     ColumnFilters,
     columnFiltersActive,
     columnTable,
@@ -87,6 +88,9 @@ import {
     pageIcon,
     pageLabel,
     pathAbove,
+    pinnedLevels,
+    pinnedTop,
+    RailBranch,
     railRelations,
     railEntryName,
     railEntryTitle,
@@ -256,6 +260,15 @@ function onlyFolds(node: RailItem): node is GroupNode | FoldNode {
 
 function groupKey(list: ListNode, group: string): string {
     return `${list.key}\ngroup:${group}`;
+}
+
+/** The node of the rows of no group, for a list that gives them one. */
+function ungroupedKey(list: ListNode): string {
+    return `${list.key}\nungrouped`;
+}
+
+function foldKey(entry: EntryNode): string {
+    return `${entry.key}\nrelations`;
 }
 
 /** One list's loaded rows, as the rail shows them. */
@@ -549,6 +562,12 @@ function App(): React.JSX.Element {
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
+    /** How many levels of the topmost row's path the rail pins, by its height. */
+    const [pinned, setPinned] = useState(0);
+    /** The node to be brought into sight once the rail lists it, by its key. */
+    const [revealing, setRevealing] = useState<string | null>(null);
+    /** The rail's visible rows, as they were last drawn. */
+    const shownRows = useRef<RailRow[]>([]);
     // The rail is dragged by its right edge, and its width is kept.
     const railWidth = useEdgeResize(
         readPanelSize(RAIL_WIDTH_KEY, 260),
@@ -650,6 +669,58 @@ function App(): React.JSX.Element {
 
     const list = tableList;
     shownList.current = list?.key ?? null;
+
+    /**
+     * Scrolls the rail until a row stands in its own place in sight, below what is pinned above it. From
+     * under the pinned rows (`above`), from past either edge (`nearest`), or into the middle where it is
+     * past one (`centre`).
+     */
+    const bringIntoSight = (
+        index: number,
+        depth: number,
+        from: "above" | "nearest" | "centre",
+    ): void => {
+        const rail = railRef.current;
+        const row = rail?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+        if (!rail || !row?.parentElement) {
+            return;
+        }
+        // Its branch's place: the row's own is where it is pinned.
+        const top =
+            row.parentElement.getBoundingClientRect().top -
+            rail.getBoundingClientRect().top;
+        const first = pinnedTop(Math.min(depth, pinned));
+        const last = rail.clientHeight - row.offsetHeight;
+        if (top >= first && (top <= last || from === "above")) {
+            return;
+        }
+        rail.scrollTop +=
+            top - (from === "centre" ? last / 2 : top < first ? first : last);
+    };
+
+    // The rail is there once something is listed, and pins as many levels as its height has room for.
+    const listed = outline !== null && summary !== null && list !== null;
+    useEffect(() => {
+        const rail = railRef.current;
+        if (!rail || typeof ResizeObserver === "undefined") {
+            return;
+        }
+        const observer = new ResizeObserver(() =>
+            setPinned(pinnedLevels(rail.clientHeight)),
+        );
+        observer.observe(rail);
+        return () => observer.disconnect();
+    }, [listed]);
+
+    // What led to the node is loaded as it unfolds, so the row may come some renders later.
+    useEffect(() => {
+        const index = shownRows.current.findIndex((r) => r.key === revealing);
+        if (revealing === null || index < 0) {
+            return;
+        }
+        setRevealing(null);
+        bringIntoSight(index, shownRows.current[index].depth, "centre");
+    });
     const filter = (list && filters[list.key]) ?? NO_FILTER;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -761,7 +832,7 @@ function App(): React.JSX.Element {
                     ? [
                           {
                               kind: "fold",
-                              key: `${node.key}\nrelations`,
+                              key: foldKey(node),
                               label: l10n.t("Relations"),
                               count: relations.length,
                               entry: node,
@@ -810,7 +881,7 @@ function App(): React.JSX.Element {
                         ? group.rows.map((row) => entryOf(node, row))
                         : [
                               groupOf(
-                                  `${node.key}\nungrouped`,
+                                  ungroupedKey(node),
                                   ungrouped,
                                   group.rows,
                                   false,
@@ -1010,6 +1081,10 @@ function App(): React.JSX.Element {
                 setFilters((known) => ({ ...known, [node.key]: searched }));
                 dropDraft(node.key);
             }
+        } else if (row !== undefined && filters[node.key]) {
+            // Found among all the rows: a search left on the list would list others.
+            setFilters((known) => ({ ...known, [node.key]: NO_FILTER }));
+            dropDraft(node.key);
         }
         if (row !== undefined && result) {
             const found = result;
@@ -1073,6 +1148,43 @@ function App(): React.JSX.Element {
             }
         }
         select(entry ?? list);
+    };
+
+    /**
+     * Goes to a node in the rail: what led to it unfolds, and it is selected and brought into sight.
+     * The page keeps what it shows.
+     */
+    const revealInTree = async (node: RailNode): Promise<void> => {
+        for (const [at, step] of node.trail.entries()) {
+            const next = node.trail[at + 1] ?? node;
+            if (step.kind === "entry") {
+                await fetchNode(step);
+                if (
+                    next.kind === "list" &&
+                    next.parent &&
+                    isGenericRelation(next.parent.relation)
+                ) {
+                    expand({ key: foldKey(step) }, true);
+                }
+            } else if (next.kind === "entry") {
+                const { row } = next;
+                if (!shownOf(step).rows.some((r) => sameId(r.id, row.id))) {
+                    await rowOf(step, row.id);
+                }
+                expand(
+                    {
+                        key: row.group
+                            ? groupKey(step, row.group)
+                            : ungroupedKey(step),
+                    },
+                    true,
+                );
+            }
+            expand(step, true);
+        }
+        setCurrent(node);
+        setFocusKey(node.key);
+        setRevealing(node.key);
     };
 
     useEffect(() => {
@@ -1253,7 +1365,6 @@ function App(): React.JSX.Element {
     // The index changed: what the rail shows is asked for again in its place, so the tree keeps
     // the state it was drilled down to - it used to be dropped and never asked for again, which
     // folded the tree whenever a file was opened from it. What is folded away is let go.
-    const shownRows = useRef<RailRow[]>([]);
     useEffect(() => {
         if (refreshed === 0) {
             return;
@@ -1358,9 +1469,18 @@ function App(): React.JSX.Element {
         railRows.find((row) => row.key === current?.key) ??
         railRows[0];
 
+    /** A pinned row, gone to its own place: what folds beneath it leaves the rail there. */
+    const unpin = (row: RailRow): void => {
+        if (row.open && row.depth < pinned) {
+            bringIntoSight(railRows.indexOf(row), row.depth, "above");
+        }
+    };
+
     /** A row chosen: a list shows in the table - the more row its own list - and an entry is selected. */
     const chooseRow = (row: RailRow): void => {
         setFocusKey(row.key);
+        setRevealing(null);
+        unpin(row);
         if (onlyFolds(row.node)) {
             // A group and the Relations fold have no page to show: choosing one folds or unfolds it.
             toggle(row.node);
@@ -1429,8 +1549,10 @@ function App(): React.JSX.Element {
             focusRow(railRows[step.to]);
             railRef.current
                 ?.querySelector<HTMLElement>(`[data-index="${step.to}"]`)
-                ?.focus();
+                ?.focus({ preventScroll: true });
+            bringIntoSight(step.to, railRows[step.to].depth, "nearest");
         } else {
+            unpin(focused);
             toggle(node);
         }
     };
@@ -1449,18 +1571,12 @@ function App(): React.JSX.Element {
             node.kind === "list" &&
             node.parent !== undefined &&
             isReference(node.role);
-        // A list of an outline is a band of its own; what every entry has reads quieter. The row
-        // of what is left of a list carries the list as its node and is neither.
+        // A list of an outline is a band of its own. The row of what is left of a list carries the
+        // list as its node and is none.
         const top =
             row.more === undefined &&
             node.kind === "list" &&
             node.parent === undefined;
-        const generic =
-            row.more === undefined &&
-            (node.kind === "fold" ||
-                (node.kind === "list" &&
-                    node.parent !== undefined &&
-                    isGenericRelation(node.parent.relation)));
         return (
             <div
                 key={row.key}
@@ -1469,14 +1585,19 @@ function App(): React.JSX.Element {
                 className={
                     "node" +
                     (selected ? " selected" : "") +
+                    (row.open && row.depth < pinned ? " pins" : "") +
                     (row.more !== undefined ? " more" : "") +
                     (row.inert ? " inert" : "") +
                     (node.kind === "group" ? " group" : "") +
                     (top ? " top" : "") +
-                    (node.kind === "fold" ? " fold" : "") +
-                    (generic ? " generic" : "")
+                    (node.kind === "fold" ? " fold" : "")
                 }
-                style={{ "--depth": row.depth } as React.CSSProperties}
+                style={
+                    {
+                        "--depth": row.depth,
+                        "--pinned-top": `${pinnedTop(row.depth)}px`,
+                    } as React.CSSProperties
+                }
                 tabIndex={row === focused ? 0 : -1}
                 aria-level={row.depth + 1}
                 aria-expanded={canOpen ? row.open : undefined}
@@ -1527,6 +1648,7 @@ function App(): React.JSX.Element {
                         // The twisty only folds; the row around it selects.
                         e.stopPropagation();
                         if (canOpen) {
+                            unpin(row);
                             toggle(node);
                         }
                     }}
@@ -1581,6 +1703,14 @@ function App(): React.JSX.Element {
     const activeTab =
         tabs.previews.find((t) => t.key === tabs.active)?.item ?? null;
     const shown: RailNode = activeTab ?? list;
+
+    /** A row of the rail with those beneath it: an open row stays in view as long as its branch does. */
+    const renderBranch = (branch: RailBranch<RailRow>): React.JSX.Element => (
+        <div key={branch.row.key} role="none" className="branch">
+            {renderRow(branch.row, branch.index)}
+            {branch.children.map(renderBranch)}
+        </div>
+    );
     // A part's relation is the entry that stands in its place: it is no step of its own.
     const crumbs = [...shown.trail, shown].filter(
         (node) => !(node.kind === "list" && node.part),
@@ -1610,7 +1740,7 @@ function App(): React.JSX.Element {
                     aria-label={l10n.t("Lists")}
                     onKeyDown={onRailKey}
                 >
-                    {railRows.map(renderRow)}
+                    {branchesOf(railRows).map(renderBranch)}
                 </nav>
                 <div
                     className="resize-handle-e"
@@ -1636,6 +1766,18 @@ function App(): React.JSX.Element {
                     onClose={(key) => setTabs((known) => closeTab(known, key))}
                 />
                 <header className="crumbs">
+                    <IconButton
+                        icon="revealInTree"
+                        title={l10n.t("Reveal in tree")}
+                        onClick={() =>
+                            void revealInTree(
+                                activeTab ??
+                                    (selectedRow !== null && current
+                                        ? current
+                                        : list),
+                            )
+                        }
+                    />
                     {crumbs.map((node, i) => (
                         <span key={node.key} className="crumb-step">
                             {i > 0 && <Separator />}
@@ -2462,7 +2604,7 @@ const Shell = styled.div`
     /* The rail: VS Code's tree, given more air (#497). 24px rows, 16px per level, 16px chevrons, a
        picture of what each node is, and an indent guide per level, shown while the pointer is over
        the tree or it has the focus, as the editor shows its own by default. A list of an outline is
-       a band of its own, and what every entry has reads quieter. Dragged wider by its right edge. */
+       a band of its own. Dragged wider by its right edge. */
     .rail-frame {
         position: relative;
         display: grid;
@@ -2485,8 +2627,16 @@ const Shell = styled.div`
     }
     .rail {
         overflow: auto;
-        padding: var(--space-4) 0;
+        padding: 0 0 var(--space-4);
         outline: none;
+        /* What is pinned is above the rows under it, and below nothing outside the rail. */
+        isolation: isolate;
+    }
+    /* The room above the first row scrolls with it: padding would hold a pinned row off the edge. */
+    .rail::before {
+        content: "";
+        display: block;
+        height: var(--space-4);
     }
     .node {
         position: relative;
@@ -2502,14 +2652,15 @@ const Shell = styled.div`
             calc(var(--space-8) + var(--depth, 0) * var(--space-16));
         cursor: pointer;
         user-select: none;
+        background: var(--fill, transparent);
         content-visibility: auto;
         contain-intrinsic-size: auto 24px;
     }
     .node:hover {
-        background: var(--colour-hover);
+        --fill: var(--colour-hover);
     }
     .node.selected {
-        background: var(--colour-selected);
+        --fill: var(--colour-selected);
         color: var(--colour-selected-ink);
     }
     .node:focus {
@@ -2532,26 +2683,26 @@ const Shell = styled.div`
         color: var(--colour-ink);
     }
     .node.top:not(.selected) {
-        background: color-mix(
-            in srgb,
-            var(--colour-ink) 6%,
-            var(--colour-sidebar)
-        );
+        --fill: color-mix(in srgb, var(--colour-ink) 6%, var(--colour-sidebar));
     }
     .node.top:not(.selected):hover {
-        background: var(--colour-hover);
+        --fill: var(--colour-hover);
     }
-    .node.top:not(:first-child) {
+    .branch:not(:first-child) > .node.top {
         margin-top: var(--space-8);
     }
-    /* What every entry has - the Relations fold and the lists in it - after the dossier, quieter. A
-       list with nothing in it stays fainter still. */
-    .node.generic:not(.selected):not(.inert) {
-        color: var(--colour-muted);
+    /* The path of the topmost row stays in view, each level below the one above it, as in VS Code's
+       tree: an open row is pinned for as long as its branch is in sight. A level's own colour may let
+       what is under it through, so the rail's is laid beneath. */
+    .node.pins {
+        position: sticky;
+        top: var(--pinned-top);
+        z-index: calc(50 - var(--depth));
+        background:
+            linear-gradient(var(--fill, transparent), var(--fill, transparent)),
+            var(--colour-sidebar);
     }
-    .node.generic:not(.selected) .node-icon {
-        color: var(--colour-faint);
-    }
+    /* What every entry has, folded into Relations: set off from the dossier before it. */
     .node.fold {
         margin-top: var(--space-8);
     }

@@ -144,6 +144,28 @@ describe("PRV-20", () => {
         });
     });
 
+    it("draws what an entry's Relations hold as live rows, and only what is empty as disabled", async () => {
+        await setMaxRows("default");
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await railClick("Game Objects");
+            await search("Attacker Entry Position");
+            await selectRow("Attacker Entry Position");
+            await railExpand("Attacker Entry Position", 1);
+            await railExpand("Relations", 2);
+            const ink = await browser.execute(() => getComputedStyle(document.querySelector("nav.rail")!).color);
+            const held = await railChildren("Relations");
+            expect(held.filter((n) => !n.inert).map((n) => n.label)).toEqual(expect.arrayContaining(["References", "Referenced objects"]));
+            expect((await drawn("Relations", 2))?.colour).toBe(ink);
+            for (const list of held) {
+                const { colour } = (await drawn(list.label, 3))!;
+                expect({ label: list.label, live: colour === ink }).toEqual({ label: list.label, live: !list.inert });
+            }
+            await search("");
+        });
+    });
+
     it("opens a list with the setting's rows and loads everything it holds at once", async () => {
         await setMaxRows("default");
         await openOutline("Assets");

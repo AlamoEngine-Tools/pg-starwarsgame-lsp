@@ -73,6 +73,7 @@ import {
     IconFilterOff,
     IconFlag,
     IconFlame,
+    IconFocus2,
     IconGauge,
     IconGitBranch,
     IconGift,
@@ -355,6 +356,8 @@ const ICONS = {
     definition: IconFileCode,
     /** Shows a file in the operating system's file manager. */
     reveal: IconFolderOpen,
+    /** Goes to where the open entry is in the tree beside it: a reticle, but not `target`'s crosshair. */
+    revealInTree: IconFocus2,
     expanded: IconChevronDown,
     collapsed: IconChevronRight,
     // A band that folds away upwards and opens downwards - the dock's header. The chevron points
