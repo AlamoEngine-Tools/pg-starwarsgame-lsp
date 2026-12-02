@@ -58,8 +58,11 @@ public sealed record SymbolLayer(int Rank, string Name);
 [PublicAPI]
 public sealed record GetSymbolPageParams(string Page) : IRequest<GetSymbolPageResult>
 {
-    /// <summary>A name to match, case-insensitively; names starting with it come first.</summary>
+    /// <summary>A name to match, case-insensitively; in plain text, names starting with it come first.</summary>
     public string? Query { get; init; }
+
+    /// <summary>How <see cref="Query" /> is read: <c>text</c>, <c>wildcard</c> or <c>regex</c>; none is text.</summary>
+    public string? QueryMode { get; init; }
 
     /// <summary>Kinds an entry must be one of; none filters nothing.</summary>
     public IReadOnlyList<string>? Kinds { get; init; }

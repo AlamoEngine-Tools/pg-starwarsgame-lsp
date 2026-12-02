@@ -8,9 +8,12 @@ import {
     actionChoices,
     arrangeGroups,
     columnTable,
+    columnFiltersActive,
     factLabel,
     fileSize,
     filterActive,
+    filteredRows,
+    footLabel,
     groupColumnLabel,
     groupIcon,
     groupRows,
@@ -22,7 +25,9 @@ import {
     listColumns,
     listKind,
     listedInPlace,
+    loadedKindCounts,
     MAX_TREE_DEPTH,
+    NO_COLUMN_FILTERS,
     NO_FILTER,
     problemMessage,
     locationLabel,
@@ -679,12 +684,12 @@ describe("opensOutline", () => {
     });
 });
 
-// The table's clear-filters control is disabled, and says why, while nothing holds rows back.
+// The search is what the server is asked for; the plate's reset is disabled while nothing is set.
 describe("filterActive", () => {
     it("is false for the empty search", () => {
         assert.equal(filterActive(NO_FILTER), false);
         assert.equal(
-            filterActive({ query: "", kinds: [], origins: [] }),
+            filterActive({ query: "", mode: "text", kinds: [], origins: [] }),
             false,
         );
     });
@@ -693,6 +698,79 @@ describe("filterActive", () => {
         assert.equal(filterActive({ ...NO_FILTER, query: "Star" }), true);
         assert.equal(filterActive({ ...NO_FILTER, kinds: ["HeroUnit"] }), true);
         assert.equal(filterActive({ ...NO_FILTER, origins: ["game"] }), true);
+    });
+
+    it("is false for a mode alone: it narrows nothing without a pattern", () => {
+        assert.equal(filterActive({ ...NO_FILTER, mode: "regex" }), false);
+    });
+});
+
+// #387: a column filter is the table's own, over the rows it has loaded.
+describe("the column filters", () => {
+    const row = (name: string, kinds: string[], origin: string) =>
+        ({ id: name, name, kinds, origin, overrides: [] }) as never;
+    const rows = [
+        row("Star_Destroyer", ["SpaceUnit", "Hero"], "game"),
+        row("Hero_Ship", ["Hero"], "layer:1"),
+        row("Core_Frigate", ["SpaceUnit"], "layer:0"),
+    ];
+    const names = (filters: Partial<typeof NO_COLUMN_FILTERS>) =>
+        filteredRows(rows, { ...NO_COLUMN_FILTERS, ...filters }).map(
+            (r) => r.name,
+        );
+
+    it("leave every row while none is set", () => {
+        assert.equal(columnFiltersActive(NO_COLUMN_FILTERS), false);
+        assert.deepEqual(names({}), [
+            "Star_Destroyer",
+            "Hero_Ship",
+            "Core_Frigate",
+        ]);
+    });
+
+    it("keep the rows whose name holds the text, without case", () => {
+        assert.deepEqual(names({ name: "SHIP" }), ["Hero_Ship"]);
+        assert.equal(
+            columnFiltersActive({ ...NO_COLUMN_FILTERS, name: "x" }),
+            true,
+        );
+    });
+
+    it("keep the rows of any kind and of any origin picked, and both together", () => {
+        assert.deepEqual(names({ kinds: ["Hero"] }), [
+            "Star_Destroyer",
+            "Hero_Ship",
+        ]);
+        assert.deepEqual(names({ origins: ["layer:1", "layer:0"] }), [
+            "Hero_Ship",
+            "Core_Frigate",
+        ]);
+        assert.deepEqual(names({ kinds: ["Hero"], origins: ["game"] }), [
+            "Star_Destroyer",
+        ]);
+    });
+
+    it("count each kind over the loaded rows, in the server's order", () => {
+        assert.deepEqual(
+            loadedKindCounts(rows, [
+                { kind: "SpaceUnit", count: 400 },
+                { kind: "Planet", count: 9 },
+                { kind: "Hero", count: 30 },
+            ]),
+            [
+                { kind: "SpaceUnit", count: 2 },
+                { kind: "Planet", count: 0 },
+                { kind: "Hero", count: 2 },
+            ],
+        );
+    });
+
+    it("are named in the foot, which counts shown, loaded and listed rows", () => {
+        assert.equal(footLabel(200, 200, 4312, false), "Showing 200 of 4,312");
+        assert.equal(
+            footLabel(12, 200, 4312, true),
+            "Showing 12 of 200 loaded, 4,312 in total",
+        );
     });
 });
 

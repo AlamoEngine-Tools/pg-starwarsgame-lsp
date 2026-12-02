@@ -5,7 +5,8 @@
 // outline - a rail on the left that is the recursive tree of lists and entries, and the open list or
 // entry on the right. A list's children are its loaded rows, an entry's are its relations, and a
 // relation is a list again; the path to the open node is the breadcrumb. A list carries its search
-// form at the bottom; an entry shows its header and, for a game object, its encyclopedia card.
+// plate on the table's corner, which asks the server, and its column filters, which narrow the rows
+// loaded; an entry shows its header and, for a game object, its encyclopedia card.
 //
 // A click selects a row, in the table and the rail alike; a double click or Enter opens the entry
 // in a tab beside the table's own, which keeps the table as it was left. One preview tab is reused
@@ -57,8 +58,12 @@ import {
     ActionChoice,
     actionChoices,
     arrangeGroups,
+    ColumnFilters,
+    columnFiltersActive,
     columnTable,
     filterActive,
+    filteredRows,
+    footLabel,
     groupColumnLabel,
     groupIcon,
     groupSummary,
@@ -66,13 +71,14 @@ import {
     isGenericRelation,
     isReference,
     keptOnRefresh,
-    KindChoice,
     kindChoices,
     listColumns,
     listKind,
     listedInPlace,
+    loadedKindCounts,
     MAX_TREE_DEPTH,
     menuChoices,
+    NO_COLUMN_FILTERS,
     NO_FILTER,
     opensOutline,
     originChoices,
@@ -113,11 +119,17 @@ import { IconButton } from "./shared/Button";
 import {
     dockChromeCss,
     dockHeaderCss,
+    pillSelectCss,
     problemsPanelCss,
+    searchPlateCss,
 } from "./shared/dockChrome";
 import { Field } from "./shared/Field";
 import { Icon, IconName } from "./shared/Icon";
 import { ModeSelector } from "./shared/ModeSelector";
+import { PillMultiSelect } from "./shared/PillMultiSelect";
+import { SearchPlate } from "./shared/SearchPlate";
+import { compileMatcher } from "./shared/searchPattern";
+import { LIST_SEARCH_DEBOUNCE_MS } from "./shared/useDebounced";
 import { readPanelSize, writePanelSize } from "../shared/panelLayout";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { treeStep } from "./shared/rovingFocus";
@@ -142,9 +154,8 @@ import type {
 const post = poster<ModBrowserToHost>();
 initPanelLayout(vscodeApi);
 
-/** The rail's and the search form's remembered sizes, as every panel keeps its own. */
+/** The rail's remembered width, as every panel keeps its own. */
 const RAIL_WIDTH_KEY = "modBrowser.rail";
-const SEARCH_HEIGHT_KEY = "modBrowser.search";
 
 const PAGE_SIZE = 200;
 /** The card at twice the game's size: legible, and still small enough to sit beside the header. */
@@ -333,7 +344,36 @@ function kindOf(list: ListNode): string {
     return listKind(list.page, list.parent?.relation, list.lists);
 }
 
-/** A name filter: what to match, applied on Enter or its button, and cleared by its other. */
+/** Any number of picks, with one put in or taken out. */
+function toggled(values: readonly string[], value: string): string[] {
+    return values.includes(value)
+        ? values.filter((v) => v !== value)
+        : [...values, value];
+}
+
+/** What a list's rows are asked for with: where it is, its search and its sort. */
+function pageRequest(
+    node: ListNode,
+    search: SearchFilter,
+    sort: SortState | undefined,
+    offset?: number,
+): GetSymbolPageParams {
+    return {
+        page: node.page,
+        parent: node.parent,
+        path: pathOfList(node),
+        query: search.query || undefined,
+        queryMode: search.query ? search.mode : undefined,
+        kinds: search.kinds.length ? search.kinds : undefined,
+        origins: search.origins.length ? search.origins : undefined,
+        sort: sort?.column,
+        descending: sort?.direction === "desc" || undefined,
+        offset,
+        limit: PAGE_SIZE,
+    };
+}
+
+/** The name column's filter: what to match, applied on Enter or its button, cleared by its other. */
 function NameFilter({
     value,
     onApply,
@@ -472,38 +512,38 @@ function App(): React.JSX.Element {
     >({});
     const [kinds, setKinds] = useState<SymbolKindCount[]>([]);
     const [loading, setLoading] = useState(false);
-    /** The search form as typed, for the list the table shows. */
-    const [draft, setDraft] = useState<Filter>(NO_FILTER);
     /**
      * Each list's search, by its key: going back to a list finds it as it was left, with the same
      * rows the rail draws for it.
      */
     const [filters, setFilters] = useState<Record<string, Filter>>({});
+    /** A list's pattern as typed, by its key, until the typing settles and it is the search's. */
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    const typing = useRef(new Map<string, number>());
+    /** Each table's column filters, by its list's key: over the rows it has loaded (#387). */
+    const [columnFilters, setColumnFilters] = useState<
+        Record<string, ColumnFilters>
+    >({});
+    const [searchOpen, setSearchOpen] = useState(false);
+    /** The last request for each list's rows, by its key: an answer overtaken by another is dropped. */
+    const asked = useRef(new Map<string, number>());
     /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
     const [sorts, setSorts] = useState<Record<string, SortState>>({});
     /** Bumped when a table's columns are sized or moved: the layout is read from the size store. */
     const [, setColumnsMoved] = useState(0);
-    const [formOpen, setFormOpen] = useState(true);
     const [refreshed, setRefreshed] = useState(0);
     const [menu, setMenu] = useState<Menu | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
-    // The rail is dragged by its right edge, the search form by its top; each size is kept.
+    // The rail is dragged by its right edge, and its width is kept.
     const railWidth = useEdgeResize(
         readPanelSize(RAIL_WIDTH_KEY, 260),
         160,
         640,
         "e",
         (width) => writePanelSize(RAIL_WIDTH_KEY, width),
-    );
-    const searchHeight = useEdgeResize(
-        readPanelSize(SEARCH_HEIGHT_KEY, 200),
-        96,
-        600,
-        "n",
-        (height) => writePanelSize(SEARCH_HEIGHT_KEY, height),
     );
 
     useEffect(() => {
@@ -524,8 +564,11 @@ function App(): React.JSX.Element {
                 setNodes({});
                 setPreviews({});
                 setFilters({});
+                setColumnFilters({});
                 setSorts({});
-                setDraft(NO_FILTER);
+                setDrafts({});
+                typing.current.forEach((timer) => window.clearTimeout(timer));
+                typing.current.clear();
             }
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
@@ -588,6 +631,14 @@ function App(): React.JSX.Element {
     const list = tableList;
     const filter = (list && filters[list.key]) ?? NO_FILTER;
     const sort = list ? sorts[list.key] : undefined;
+    const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
+    // What the search asks the server for; the mode is no part of it without a pattern.
+    const searched = JSON.stringify([
+        filter.query,
+        filter.query === "" ? "" : filter.mode,
+        filter.kinds,
+        filter.origins,
+    ]);
 
     const load = useCallback(
         async (
@@ -597,19 +648,16 @@ function App(): React.JSX.Element {
             offset: number,
         ) => {
             setLoading(true);
-            const params: GetSymbolPageParams = {
-                page: node.page,
-                parent: node.parent,
-                path: pathOfList(node),
-                query: applied.query || undefined,
-                kinds: applied.kinds.length ? applied.kinds : undefined,
-                origins: applied.origins.length ? applied.origins : undefined,
-                sort: sorted?.column,
-                descending: sorted?.direction === "desc" || undefined,
-                offset,
-                limit: PAGE_SIZE,
-            };
-            const result = await request(GET_SYMBOL_PAGE, params);
+            const turn = (asked.current.get(node.key) ?? 0) + 1;
+            asked.current.set(node.key, turn);
+            const result = await request(
+                GET_SYMBOL_PAGE,
+                pageRequest(node, applied, sorted, offset),
+            );
+            // The search, the sort or the index has moved on while this was on its way.
+            if (asked.current.get(node.key) !== turn) {
+                return;
+            }
             setLoaded((known) => ({
                 ...known,
                 [node.key]: {
@@ -634,7 +682,7 @@ function App(): React.JSX.Element {
             void load(list, filter, sort, 0);
         }
         // The list is followed by its key: a new object for the same list must not reload it.
-    }, [list?.key, filter, sort, refreshed, load]);
+    }, [list?.key, searched, sort, refreshed, load]);
 
     const shownOf = (node: ListNode): Loaded =>
         loaded[node.key] ?? { rows: [], total: 0 };
@@ -745,6 +793,17 @@ function App(): React.JSX.Element {
         return Math.max(0, shown.total - shown.rows.length);
     };
 
+    /** A list's pattern as typed is dropped: what is shown is its search's. */
+    const dropDraft = (key: string): void => {
+        window.clearTimeout(typing.current.get(key));
+        typing.current.delete(key);
+        setDrafts((known) => {
+            const rest = { ...known };
+            delete rest[key];
+            return rest;
+        });
+    };
+
     /** The entry opened on the server - its relations and actions - asked for once per path. */
     const fetchNode = async (
         node: EntryNode,
@@ -782,14 +841,10 @@ function App(): React.JSX.Element {
         if (loaded[node.key] && !again) {
             return;
         }
-        const result = await request(GET_SYMBOL_PAGE, {
-            page: node.page,
-            parent: node.parent,
-            path: pathOfList(node),
-            sort: sorts[node.key]?.column,
-            descending: sorts[node.key]?.direction === "desc" || undefined,
-            limit: PAGE_SIZE,
-        });
+        const result = await request(
+            GET_SYMBOL_PAGE,
+            pageRequest(node, filters[node.key] ?? NO_FILTER, sorts[node.key]),
+        );
         setLoaded((known) => ({
             ...known,
             [node.key]: {
@@ -822,9 +877,6 @@ function App(): React.JSX.Element {
 
     /** The table's tab shows a list, with the search that list was left with. */
     const showList = (list: ListNode) => {
-        if (list.key !== tableList?.key) {
-            setDraft(filters[list.key] ?? NO_FILTER);
-        }
         setTableList(list);
         setTabs((open) => showTable(open));
     };
@@ -920,11 +972,16 @@ function App(): React.JSX.Element {
             row = result?.rows.find((r) => sameId(r.id, id));
             if (row !== undefined) {
                 setFilters((known) => ({ ...known, [node.key]: searched }));
-                setDraft(searched);
+                dropDraft(node.key);
             }
         }
         if (row !== undefined && result) {
             const found = result;
+            // A column filter would hide the entry gone to.
+            setColumnFilters((known) => ({
+                ...known,
+                [node.key]: NO_COLUMN_FILTERS,
+            }));
             setLoaded((known) => ({
                 ...known,
                 [node.key]: { rows: found.rows, total: found.total },
@@ -1049,32 +1106,31 @@ function App(): React.JSX.Element {
     const layers = summary?.layers ?? [];
 
     /**
-     * A column's filter in the table's header. It is the search form's own filter - a change in
-     * either is the other's - and applies at once. The type has none: a list holds one type, or
-     * its entries' types are what the relation is.
+     * A column's filter in the table's header: over the loaded rows, applied at once and without
+     * asking the server (#387). The type has none: a list holds one type, or its entries' types are
+     * what the relation is.
      */
-    const columnFilter = (
+    const filterOfColumn = (
         column: string,
-        applied: Filter,
-        apply: (next: Filter) => void,
+        applied: ColumnFilters,
+        apply: (next: ColumnFilters) => void,
     ): ColumnFilter | undefined => {
-        const toggle = (values: string[], value: string): string[] =>
-            values.includes(value)
-                ? values.filter((v) => v !== value)
-                : [...values, value];
         switch (column) {
             case "name":
                 return {
-                    active: applied.query !== "",
+                    active: applied.name !== "",
                     content: (
                         <NameFilter
-                            value={applied.query}
-                            onApply={(query) => apply({ ...applied, query })}
+                            value={applied.name}
+                            onApply={(name) => apply({ ...applied, name })}
                         />
                     ),
                 };
             case "kinds": {
-                const choices = kindChoices(kinds, applied.kinds);
+                const choices = kindChoices(
+                    loadedKindCounts(rows, kinds),
+                    applied.kinds,
+                );
                 return {
                     active: applied.kinds.length > 0,
                     reason:
@@ -1094,13 +1150,13 @@ function App(): React.JSX.Element {
                                     disabled={k.disabled}
                                     title={
                                         k.disabled
-                                            ? l10n.t("None in this list")
+                                            ? l10n.t("None in the loaded rows")
                                             : undefined
                                     }
                                     onClick={() =>
                                         apply({
                                             ...applied,
-                                            kinds: toggle(
+                                            kinds: toggled(
                                                 applied.kinds,
                                                 k.kind,
                                             ),
@@ -1128,7 +1184,10 @@ function App(): React.JSX.Element {
                                     onClick={() =>
                                         apply({
                                             ...applied,
-                                            origins: toggle(applied.origins, o),
+                                            origins: toggled(
+                                                applied.origins,
+                                                o,
+                                            ),
                                         })
                                     }
                                 >
@@ -1210,11 +1269,35 @@ function App(): React.JSX.Element {
         );
     }
 
-    /** The list's search back to nothing - from the form's reset or the table's foot. */
-    const resetFilter = (): void => {
-        setDraft(NO_FILTER);
-        setFilters((known) => ({ ...known, [list.key]: NO_FILTER }));
+    /** The list's search, changed: the server is asked again. */
+    const applySearch = (key: string, patch: Partial<Filter>): void =>
+        setFilters((known) => ({
+            ...known,
+            [key]: { ...(known[key] ?? NO_FILTER), ...patch },
+        }));
+
+    /** The pattern as typed, and the search's once the typing settles. */
+    const typePattern = (query: string): void => {
+        const { key } = list;
+        dropDraft(key);
+        setDrafts((known) => ({ ...known, [key]: query }));
+        typing.current.set(
+            key,
+            window.setTimeout(() => {
+                applySearch(key, { query });
+                dropDraft(key);
+            }, LIST_SEARCH_DEBOUNCE_MS),
+        );
     };
+
+    /** The list's search back to nothing. The mode stays: it narrows nothing by itself. */
+    const resetSearch = (): void => {
+        dropDraft(list.key);
+        applySearch(list.key, { ...NO_FILTER, mode: filter.mode });
+    };
+
+    const applyColumnFilters = (next: ColumnFilters): void =>
+        setColumnFilters((known) => ({ ...known, [list.key]: next }));
 
     // The rail, as VS Code's tree: its visible rows in order, one of them focused, keys moving the
     // focus and the selection with it. It stops at its depth limit: the tree is recursive.
@@ -1572,7 +1655,8 @@ function App(): React.JSX.Element {
                 ) : (
                     <ListPage
                         label={list.label}
-                        rows={rows}
+                        rows={filteredRows(rows, columnFilter)}
+                        loaded={rows.length}
                         total={total}
                         loading={loading}
                         layers={layers}
@@ -1659,47 +1743,31 @@ function App(): React.JSX.Element {
                             setColumnsMoved((n) => n + 1);
                         }}
                         filter={(column) =>
-                            columnFilter(column, filter, (next) => {
-                                setDraft(next);
-                                setFilters((known) => ({
-                                    ...known,
-                                    [list.key]: next,
-                                }));
-                            })
+                            filterOfColumn(
+                                column,
+                                columnFilter,
+                                applyColumnFilters,
+                            )
                         }
-                        filtered={filterActive(filter)}
-                        onClearFilters={resetFilter}
-                    />
-                )}
-                {!activeTab && !localisation && (
-                    <SearchForm
-                        open={formOpen}
-                        onToggle={() => setFormOpen((o) => !o)}
-                        title={
-                            list.parent
-                                ? l10n.t(
-                                      "{0} of {1}",
-                                      list.label,
-                                      nodeName(
-                                          list.trail[list.trail.length - 1],
-                                      ),
-                                  )
-                                : list.label
+                        filtered={columnFiltersActive(columnFilter)}
+                        onClearFilters={() =>
+                            applyColumnFilters(NO_COLUMN_FILTERS)
                         }
-                        height={searchHeight.size}
-                        resize={searchHeight.handleProps}
-                        draft={draft}
-                        kinds={kindChoices(kinds, draft.kinds)}
-                        origins={originChoices(layers)}
-                        layers={layers}
-                        onChange={setDraft}
-                        onSearch={() =>
-                            setFilters((known) => ({
-                                ...known,
-                                [list.key]: draft,
-                            }))
+                        search={
+                            <ListSearch
+                                open={searchOpen}
+                                onOpen={setSearchOpen}
+                                pattern={drafts[list.key] ?? filter.query}
+                                search={filter}
+                                kinds={kinds}
+                                layers={layers}
+                                onPattern={typePattern}
+                                onChange={(patch) =>
+                                    applySearch(list.key, patch)
+                                }
+                                onReset={resetSearch}
+                            />
                         }
-                        onReset={resetFilter}
                     />
                 )}
             </main>
@@ -1806,13 +1874,18 @@ function ListPage({
     filter,
     filtered,
     onClearFilters,
+    search,
+    loaded,
     columnKeys,
     valueLabel,
     groupLabel,
     valueOf,
 }: {
     label: string;
+    /** The rows shown: the loaded ones the column filters leave. */
     rows: SymbolRow[];
+    /** How many rows are loaded, and how many the search lists. */
+    loaded: number;
     total: number;
     loading: boolean;
     layers: GetSymbolOutlineResult["layers"];
@@ -1833,9 +1906,11 @@ function ListPage({
     onResize: (widths: Record<string, number>) => void;
     onMove: (from: string, to: string) => void;
     filter: (column: string) => ColumnFilter | undefined;
-    /** The search holds rows back, so the foot's clear-filters control has something to do. */
+    /** A column filter is set, so the foot's clear control has something to do. */
     filtered: boolean;
     onClearFilters: () => void;
+    /** The list's search plate, on the table's lower right corner. */
+    search: React.ReactNode;
     /** The columns this list shows, in its own order. */
     columnKeys: string[];
     /** What the value column is called: a key's coverage, or an enum value's value. */
@@ -1959,25 +2034,21 @@ function ListPage({
             foot={
                 <>
                     <span>
-                        {l10n.t(
-                            "Showing {0} of {1}",
-                            rows.length.toLocaleString(),
-                            total.toLocaleString(),
-                        )}
+                        {footLabel(rows.length, loaded, total, filtered)}
                     </span>
                     <span className="foot-tools">
                         <IconButton
                             icon="clearFilter"
-                            title={l10n.t("Clear all filters")}
+                            title={l10n.t("Clear the column filters")}
                             disabled={!filtered}
                             disabledReason={l10n.t(
-                                "Clear all filters - no filters are set",
+                                "Clear the column filters - no column filters are set",
                             )}
                             onClick={onClearFilters}
                         />
                         <Button
                             compact
-                            disabled={rows.length >= total || loading}
+                            disabled={loaded >= total || loading}
                             disabledReason={
                                 loading
                                     ? l10n.t("Loading...")
@@ -1988,6 +2059,7 @@ function ListPage({
                             {l10n.t("Load more")}
                         </Button>
                     </span>
+                    {search}
                 </>
             }
         />
@@ -2185,139 +2257,117 @@ function CardSection({
     );
 }
 
-function SearchForm({
+/**
+ * A list's search (#387): the plate on the table's lower right corner. The pattern and the two pills
+ * are the server's - they limit what the list holds - where a column's filter narrows the rows the
+ * table has loaded.
+ */
+function ListSearch({
     open,
-    onToggle,
-    title,
-    height,
-    resize,
-    draft,
+    onOpen,
+    pattern,
+    search,
     kinds,
-    origins,
     layers,
+    onPattern,
     onChange,
-    onSearch,
     onReset,
 }: {
     open: boolean;
-    onToggle: () => void;
-    title: string;
-    /** Its height while open, dragged by the handle along its top edge; shut, it is its head. */
-    height: number;
-    resize: Record<string, unknown>;
-    draft: Filter;
-    kinds: KindChoice[];
-    origins: string[];
+    onOpen: (open: boolean) => void;
+    /** The pattern as typed, which the search takes once the typing settles. */
+    pattern: string;
+    search: SearchFilter;
+    /** Every kind the server counted over the list; none for a list without game objects. */
+    kinds: SymbolKindCount[];
     layers: GetSymbolOutlineResult["layers"];
-    onChange: (filter: Filter) => void;
-    onSearch: () => void;
+    onPattern: (pattern: string) => void;
+    onChange: (patch: Partial<SearchFilter>) => void;
     onReset: () => void;
 }): React.JSX.Element {
-    const toggle = (list: string[], value: string) =>
-        list.includes(value)
-            ? list.filter((v) => v !== value)
-            : [...list, value];
+    const picked = (
+        values: readonly string[],
+        none: string,
+        one: (value: string) => string,
+        many: string,
+    ): string =>
+        values.length === 0
+            ? none
+            : values.length === 1
+              ? one(values[0])
+              : many;
+    const origins = picked(
+        search.origins,
+        l10n.t("All origins"),
+        (origin) => originLabel(origin, null, layers),
+        l10n.t("{0} origins", search.origins.length),
+    );
+    const behaves = picked(
+        search.kinds,
+        l10n.t("All kinds"),
+        (kind) => kind,
+        l10n.t("{0} kinds", search.kinds.length),
+    );
+    const noKinds = kinds.length === 0 && search.kinds.length === 0;
     return (
-        <form
-            className="search"
-            style={open ? { height } : undefined}
-            onSubmit={(event) => {
-                event.preventDefault();
-                onSearch();
-            }}
-        >
-            {open && (
-                <div
-                    className="resize-handle-n"
-                    title={l10n.t("Drag to resize")}
-                    {...resize}
-                />
-            )}
-            <button type="button" className="search-head" onClick={onToggle}>
-                <b>{l10n.t("Search")}</b>
-                <span className="dim">{title}</span>
-                <span className="end">
-                    <Icon name={open ? "expanded" : "collapsed"} size={12} />
-                </span>
-            </button>
-            {open && (
+        <SearchPlate
+            open={open}
+            pattern={pattern}
+            mode={search.mode}
+            filtered={filterActive({ ...search, query: pattern })}
+            // Compiled here as well as on the server, to say why a regular expression finds nothing.
+            error={compileMatcher(pattern, search.mode).error}
+            placeholder={l10n.t("Search by name")}
+            title={l10n.t("Search the list")}
+            resetLabel={l10n.t("Clear the search")}
+            onPattern={onPattern}
+            onMode={(mode) => onChange({ mode })}
+            onOpen={onOpen}
+            onReset={onReset}
+            pills={
                 <>
-                    <div className="search-grid">
-                        <label htmlFor="mb-name">{l10n.t("Name")}</label>
-                        <input
-                            id="mb-name"
-                            value={draft.query}
-                            onChange={(e) =>
-                                onChange({ ...draft, query: e.target.value })
-                            }
-                        />
-                        {kinds.length > 0 && (
-                            <>
-                                <span>{l10n.t("Behaves like")}</span>
-                                <span className="tag-row">
-                                    {kinds.map((k) => (
-                                        <button
-                                            key={k.kind}
-                                            type="button"
-                                            className="tag"
-                                            aria-pressed={draft.kinds.includes(
-                                                k.kind,
-                                            )}
-                                            disabled={k.disabled}
-                                            title={
-                                                k.disabled
-                                                    ? l10n.t(
-                                                          "None in this list",
-                                                      )
-                                                    : undefined
-                                            }
-                                            onClick={() =>
-                                                onChange({
-                                                    ...draft,
-                                                    kinds: toggle(
-                                                        draft.kinds,
-                                                        k.kind,
-                                                    ),
-                                                })
-                                            }
-                                        >
-                                            {k.label}
-                                        </button>
-                                    ))}
-                                </span>
-                            </>
+                    <PillMultiSelect
+                        icon="behaviour"
+                        values={search.kinds}
+                        shown={behaves}
+                        title={l10n.t(
+                            "{0} - {1}",
+                            l10n.t("Behaves like"),
+                            behaves,
                         )}
-                        <span>{l10n.t("Origin")}</span>
-                        <span className="tag-row">
-                            {origins.map((o) => (
-                                <button
-                                    key={o}
-                                    type="button"
-                                    className="tag"
-                                    aria-pressed={draft.origins.includes(o)}
-                                    onClick={() =>
-                                        onChange({
-                                            ...draft,
-                                            origins: toggle(draft.origins, o),
-                                        })
-                                    }
-                                >
-                                    {originLabel(o, null, layers)}
-                                </button>
-                            ))}
-                        </span>
-                    </div>
-                    <div className="search-foot">
-                        <Button compact onClick={onReset}>
-                            {l10n.t("Reset")}
-                        </Button>
-                        <Button compact submit className="primary">
-                            {l10n.t("Search")}
-                        </Button>
-                    </div>
+                        options={kindChoices(kinds, search.kinds).map((k) => ({
+                            value: k.kind,
+                            label: k.label,
+                            disabledReason: k.disabled
+                                ? l10n.t("None in this list")
+                                : undefined,
+                        }))}
+                        disabled={noKinds}
+                        disabledReason={l10n.t(
+                            "Only a game object behaves like a kind",
+                        )}
+                        onToggle={(kind) =>
+                            onChange({ kinds: toggled(search.kinds, kind) })
+                        }
+                    />
+                    <PillMultiSelect
+                        icon="origin"
+                        values={search.origins}
+                        shown={origins}
+                        title={l10n.t("{0} - {1}", l10n.t("Origin"), origins)}
+                        options={originChoices(layers).map((origin) => ({
+                            value: origin,
+                            label: originLabel(origin, null, layers),
+                        }))}
+                        onToggle={(origin) =>
+                            onChange({
+                                origins: toggled(search.origins, origin),
+                            })
+                        }
+                    />
                 </>
-            )}
-        </form>
+            }
+        />
     );
 }
 
@@ -2326,6 +2376,8 @@ function SearchForm({
 const Shell = styled.div`
     ${dockChromeCss}
     ${dockHeaderCss}
+    ${pillSelectCss}
+    ${searchPlateCss}
     ${problemsPanelCss}
 
     display: grid;
@@ -2562,58 +2614,19 @@ const Shell = styled.div`
         margin-left: var(--space-6);
     }
 
-    /* Open, the form keeps the height it was dragged to by its top edge, its fields scrolling and
-       its buttons at its foot. */
-    .search {
+    /* The search plate on the table's corner: above the foot it is drawn in, and clear of the
+       table's scroll bars, which run along the same two edges. Room past the last row, so that row
+       can be scrolled out from under the plate. */
+    .data-table-foot {
         position: relative;
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box;
-        min-height: 0;
-        border-top: var(--space-1) solid var(--colour-line);
-        background: var(--colour-sidebar);
     }
-    .search .search-grid {
-        flex: 1;
-        min-height: 0;
-        overflow: auto;
-        align-content: start;
+    .data-table-foot > .search-plate.floating {
+        right: var(--space-16);
+        bottom: calc(100% + var(--space-16));
     }
-    .search-head {
-        display: flex;
-        gap: var(--space-8);
-        align-items: center;
-        width: 100%;
-        padding: var(--space-6) var(--space-16);
-        border: 0;
-        background: none;
-        text-align: left;
-        cursor: pointer;
-    }
-    .search-head .end {
-        margin-left: auto;
-    }
-    .search-head .dim {
-        color: var(--colour-muted);
-    }
-    .search-grid {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        gap: var(--space-6) var(--space-8);
-        padding: var(--space-8) var(--space-16);
-        align-items: center;
-    }
-    .search-grid input {
-        background: var(--colour-input);
-        color: var(--colour-input-ink);
-        border: var(--space-1) solid var(--colour-input-line);
-        padding: var(--space-2) var(--space-6);
-    }
-    .search-foot {
-        display: flex;
-        justify-content: flex-end;
-        gap: var(--space-8);
-        padding: 0 var(--space-16) var(--space-8);
+    .data-table-frame:has(> .data-table-foot > .search-plate)
+        > .data-table-scroll {
+        padding-bottom: calc(var(--space-24) * 2);
     }
 
     /* An entry's preview: the tile grid and the action tiles beside it - or above it, as one row,

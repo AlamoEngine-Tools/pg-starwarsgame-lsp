@@ -7,6 +7,7 @@ import { inNewestWebview } from "./storyGraph.js";
 import {
     actions,
     contextMenu,
+    menuRowsFill,
     entryHead,
     openOutline,
     openRow,
@@ -69,6 +70,8 @@ describe("PRV-23", () => {
             }
 
             const menu = await contextMenu("Nebulon_B_Frigate");
+            // A highlight fills the menu's width and lies over no other item.
+            expect(await menuRowsFill("Nebulon_B_Frigate")).toEqual({ rows: menu.length, full: true, apart: true });
             expect(menu.every((m) => !m.disabled)).toBe(true);
             expect(menu.map((m) => m.label)).not.toContain("Show effective object");
             expect(menu.map((m) => m.label)).toEqual(

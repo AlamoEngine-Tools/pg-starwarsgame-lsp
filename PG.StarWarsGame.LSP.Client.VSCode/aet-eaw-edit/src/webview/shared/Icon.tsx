@@ -130,6 +130,7 @@ import {
     IconSparkles,
     IconStack2,
     IconStackBack,
+    IconStackFront,
     IconStairsUp,
     IconSun,
     IconSunHigh,
@@ -392,6 +393,8 @@ const ICONS = {
     searchScope: IconColumns,
     // Entries that only repeat the layer below this file - the localisation search's quick filter.
     layerBelow: IconStackBack,
+    // Which layer an entry comes from - the Mod Browser's search and its column filter.
+    origin: IconStackFront,
     // The story graph's three dropdown filters: a branch of the story, an event's lifecycle, and
     // whether the faction's manifest runs a plot or holds it suspended.
     branch: IconGitBranch,

@@ -186,6 +186,14 @@
   battle's page beneath its campaign, whose action opens the graph. The localisation editor's own tab is gone,
   and the credits preview commands are offered on the Mod Browser alone
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **One search for every list, and column filters on the table alone** - a Mod Browser list is searched with
+  the search plate of the translation grid and the story graph, on the table's lower right corner, in place of
+  the form below the table. It reads a pattern as plain text, with wildcards or as a regular expression,
+  applies it once typing settles, and holds Behaves like and Origin as pills that take several values. The
+  search limits what the list holds. A column's filter narrows the rows the table has loaded, without loading
+  the list again: the foot says how many rows are shown, loaded and listed, and clears the column filters,
+  and the plate clears the search
+  ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
 - **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
   Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
   stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock
@@ -195,6 +203,9 @@
 
 ### Fixes
 
+- **A menu's highlight fills the menu** - the highlight of an item in the Mod Browser's context menu was as
+  wide as the item's text, and the story graph's path menu left a margin beside it. A row is highlighted from
+  edge to edge ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
 - **The Mod Browser keeps its place when the index changes** - any change of the index, opening a file from
   the browser among them, folded the tree back and left an open preview on `Loading...`. The rows the tree
   shows and the previews that are open are asked for again in place

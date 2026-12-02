@@ -612,6 +612,9 @@ ${tokensCss}
     .row-menu button {
         display: flex;
         gap: var(--space-16);
+        /* The whole row of the menu, in a group of its own too: it is what the highlight fills. */
+        box-sizing: border-box;
+        width: 100%;
         background: transparent;
         color: inherit;
         text-align: left;
@@ -1644,6 +1647,77 @@ export const pillSelectCss = `
     }
 
     .pill-select.disabled select.pill-list {
+        cursor: default;
+    }
+
+    /* Several picks at once - see PillMultiSelect. The press area is a button over the whole pill,
+       and the list it opens is drawn above the pill: the plate it stands on is anchored by its
+       bottom edge. */
+    .pill-select button.pill-list {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+
+    .pill-select.disabled button.pill-list {
+        cursor: default;
+    }
+
+    .pill-select .pill-flyout {
+        position: absolute;
+        z-index: 25;
+        right: 0;
+        bottom: calc(100% + var(--space-4));
+        display: flex;
+        flex-direction: column;
+        max-height: min(320px, 50vh);
+        padding: var(--space-4) 0;
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-6);
+        background: var(--colour-panel);
+        color: var(--colour-ink);
+        white-space: nowrap;
+    }
+
+    /* What is picked stands at the list's end, nearest the field, and the rest scrolls above it. The bar
+       takes its room from the list's width, so the width is measured with it. */
+    .pill-select .pill-rest {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden auto;
+        scrollbar-gutter: stable;
+    }
+
+    .pill-select .pill-picked {
+        flex: none;
+        max-height: min(160px, 25vh);
+        overflow: hidden auto;
+    }
+
+    .pill-select .pill-rest + .pill-picked {
+        margin-top: var(--space-4);
+        padding-top: var(--space-4);
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+
+    /* A row runs from edge to edge, which is what its highlight fills. */
+    .pill-select .pill-flyout .check-field {
+        padding: var(--space-2) var(--space-12);
+    }
+
+    .pill-select .pill-flyout .check-field:hover:not(:has(input:disabled)),
+    .pill-select .pill-flyout .check-field:has(input:focus-visible) {
+        background: var(--colour-hover);
+    }
+
+    .pill-select .pill-flyout .check-field:has(input:disabled) {
+        opacity: 0.5;
         cursor: default;
     }
 `;

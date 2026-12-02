@@ -1,15 +1,15 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using PG.StarWarsGame.LSP.Server.Story;
+using PG.StarWarsGame.LSP.Server.Symbols;
 
-namespace PG.StarWarsGame.LSP.Server.Tests.Story;
+namespace PG.StarWarsGame.LSP.Server.Tests.Symbols;
 
 /// <summary>
-///     The story graph's event-name pattern, read as the search plate reads it in the webview: plain
-///     text, wildcards or a regular expression, all without case, all found anywhere in the name.
+///     A name pattern, read as the search plate reads it in the webview: plain text, wildcards or a
+///     regular expression, all without case, all found anywhere in the name.
 /// </summary>
-public class StoryNamePatternTest
+public class NamePatternTest
 {
     [Theory]
     [InlineData(null, "")]
@@ -18,7 +18,7 @@ public class StoryNamePatternTest
     [InlineData("regex", "")]
     public void AnEmptyPatternAnswersEverything(string? mode, string pattern)
     {
-        Assert.True(StoryNamePattern.Compile(pattern, mode)("Act1_Rebel_Intro"));
+        Assert.True(NamePattern.Compile(pattern, mode)("Act1_Rebel_Intro"));
     }
 
     [Theory]
@@ -28,7 +28,7 @@ public class StoryNamePatternTest
     [InlineData("a.t1", false)]
     public void PlainTextIsFoundAnywhereWithoutCase(string pattern, bool found)
     {
-        Assert.Equal(found, StoryNamePattern.Compile(pattern, "text")("Act1_Rebel_Intro"));
+        Assert.Equal(found, NamePattern.Compile(pattern, "text")("Act1_Rebel_Intro"));
     }
 
     // Only * and ? are special. Every other character means itself, so a dot in a name does not
@@ -41,7 +41,7 @@ public class StoryNamePatternTest
     [InlineData("*", true)]
     public void WildcardsAreStarAndQuestionMarkOnly(string pattern, bool found)
     {
-        Assert.Equal(found, StoryNamePattern.Compile(pattern, "wildcard")("Act1_Rebel_Intro"));
+        Assert.Equal(found, NamePattern.Compile(pattern, "wildcard")("Act1_Rebel_Intro"));
     }
 
     [Theory]
@@ -51,7 +51,7 @@ public class StoryNamePatternTest
     [InlineData("(rebel|empire)_intro", true)]
     public void ARegularExpressionIsFoundAnywhereWithoutCase(string pattern, bool found)
     {
-        Assert.Equal(found, StoryNamePattern.Compile(pattern, "regex")("Act1_Rebel_Intro"));
+        Assert.Equal(found, NamePattern.Compile(pattern, "regex")("Act1_Rebel_Intro"));
     }
 
     [Theory]
@@ -60,7 +60,7 @@ public class StoryNamePatternTest
     [InlineData("*")]
     public void ARegularExpressionThatDoesNotCompileAnswersNothing(string pattern)
     {
-        Assert.False(StoryNamePattern.Compile(pattern, "regex")("Act1_Rebel_Intro"));
+        Assert.False(NamePattern.Compile(pattern, "regex")("Act1_Rebel_Intro"));
     }
 
     // A pattern is typed by a reader and run against every event of a campaign; one that takes
@@ -69,7 +69,7 @@ public class StoryNamePatternTest
     [Fact]
     public void ARegularExpressionThatRunsTooLongAnswersNothing()
     {
-        var catastrophic = StoryNamePattern.Compile("^(a+)+$", "regex");
+        var catastrophic = NamePattern.Compile("^(a+)+$", "regex");
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         Assert.False(catastrophic(new string('a', 40) + "!"));
@@ -79,7 +79,7 @@ public class StoryNamePatternTest
     [Fact]
     public void AModeItDoesNotKnowIsRefused()
     {
-        var refused = Assert.Throws<ArgumentException>(() => StoryNamePattern.Compile("x", "glob"));
+        var refused = Assert.Throws<ArgumentException>(() => NamePattern.Compile("x", "glob"));
 
         Assert.Contains("glob", refused.Message);
     }

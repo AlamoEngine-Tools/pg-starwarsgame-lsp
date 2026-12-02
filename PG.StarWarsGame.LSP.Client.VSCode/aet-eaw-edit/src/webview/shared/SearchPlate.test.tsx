@@ -34,6 +34,17 @@ const filterButton = (html: string): string =>
     /<button[^>]*search-plate-reset[^>]*>.*?<\/button>/.exec(html)?.[0] ?? "";
 
 describe("SearchPlate", () => {
+    it("names the search its reset clears, for a list that is also filtered elsewhere", () => {
+        const named = filterButton(
+            plate({ filtered: true, resetLabel: "Clear the search" }),
+        );
+        assert.match(named, /title="Clear the search"/);
+        assert.match(
+            filterButton(plate({ resetLabel: "Clear the search" })),
+            /title="Clear the search - nothing is set"/,
+        );
+    });
+
     it("is a magnifier, the list's own toggles and the filter icon while closed, with no field", () => {
         const html = plate();
 

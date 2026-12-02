@@ -40,6 +40,11 @@ export const FILTER_DEBOUNCE_MS = 120;
 export const GRAPH_FILTER_DEBOUNCE_MS = 300;
 
 /**
+ * How long a Mod Browser search waits: every pattern it applies is a request to the server.
+ */
+export const LIST_SEARCH_DEBOUNCE_MS = 300;
+
+/**
  * How long staged edits settle before the file is re-checked.
  *
  * Longer than the filter, because each run costs a round trip and a full re-validation of the

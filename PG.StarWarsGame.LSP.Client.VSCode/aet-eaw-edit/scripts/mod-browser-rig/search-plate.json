@@ -1,0 +1,14 @@
+[
+  {"type": "Star"},
+  {"wait": 600},
+  {"click": "Filter Name", "in": "thead"},
+  {"wait": 300},
+  {"type": "destroyer", "in": ".column-filter input"},
+  {"click": "Filter", "in": ".column-filter"},
+  {"key": "Escape"},
+  {"wait": 300},
+  {"click": "Behaves like - All kinds", "in": ".data-table-foot"},
+  {"wait": 300},
+  {"check": "HeroUnit", "in": ".pill-flyout"},
+  {"wait": 300}
+]

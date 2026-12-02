@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Server.Symbols;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
@@ -30,9 +31,12 @@ public static class SymbolPageFilter
         if (!string.IsNullOrWhiteSpace(request.Query))
         {
             var query = request.Query.Trim();
-            matching = matching
-                .Where(r => r.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(r => r.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
+            var answers = NamePattern.Compile(query, request.QueryMode);
+            matching = matching.Where(r => answers(r.Name));
+            // Only plain text says how a name starts; the other two keep the list's own order.
+            if (request.QueryMode is null or NamePattern.TextMode)
+                matching = matching
+                    .OrderBy(r => r.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
         }
 
         var unkinded = matching.ToList();

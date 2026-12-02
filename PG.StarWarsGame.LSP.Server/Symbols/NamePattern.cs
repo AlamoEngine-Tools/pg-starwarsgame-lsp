@@ -3,15 +3,15 @@
 
 using System.Text.RegularExpressions;
 
-namespace PG.StarWarsGame.LSP.Server.Story;
+namespace PG.StarWarsGame.LSP.Server.Symbols;
 
 /// <summary>
-///     The story graph's event-name filter, read the way the search plate reads every pattern: as
-///     plain text, with wildcards, or as a regular expression - all without case, all found anywhere
-///     in the name. The webview's own lists match the same three ways; this is the half the server
-///     answers, because the graph's filter is applied here.
+///     A name filter, read the way the search plate reads every pattern: as plain text, with
+///     wildcards, or as a regular expression - all without case, all found anywhere in the name. The
+///     webview's own lists match the same three ways; this is the half the server answers, for what
+///     it filters itself: the story graph's events and the Mod Browser's lists.
 /// </summary>
-public static class StoryNamePattern
+public static class NamePattern
 {
     /// <summary>The mode a pattern is read in when none is given.</summary>
     public const string TextMode = "text";
@@ -24,8 +24,8 @@ public static class StoryNamePattern
 
     /// <summary>
     ///     How long one name may take to answer a regular expression. A pattern is typed by a
-    ///     reader and run against every event of a campaign; one that backtracks without end answers
-    ///     "no" for that name rather than holding the request.
+    ///     reader and run against every name of a list; one that backtracks without end answers "no"
+    ///     for that name rather than holding the request.
     /// </summary>
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(100);
 

@@ -57,7 +57,7 @@ export async function rows(): Promise<TableRow[]> {
 /** The table's foot: its count line, and the Load more button. */
 export async function foot(): Promise<{ text: string; more: { disabled: boolean; title: string } }> {
     return browser.execute(() => {
-        // By its label, not its place: the foot's first button is Clear all filters.
+        // By its label, not its place: the foot holds the clear control and the search plate as well.
         const button = Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button")).find(
             (b) => (b.textContent ?? "").trim() === "Load more",
         );
@@ -163,41 +163,82 @@ export async function railDoubleClick(label: string, depth?: number): Promise<vo
     await node.doubleClick();
 }
 
-/** Opens the search form if it is folded. */
-async function searchForm(): Promise<void> {
-    if (!(await (await browser.$("#mb-name")).isExisting())) {
-        await (await browser.$("button.search-head")).click();
+/** The list's search plate, on the table's lower right corner. */
+export const PLATE = ".data-table-foot .search-plate";
+
+/** Opens the search plate's field if it is closed. */
+export async function searchPlate(): Promise<void> {
+    const field = await browser.$(`${PLATE} .search-plate-field`);
+    if (!(await field.isExisting())) {
+        await (await browser.$(`${PLATE} .search-plate-toggle`)).click();
     }
-    await (await browser.$("#mb-name")).waitForExist({ timeout: 10_000 });
+    await field.waitForExist({ timeout: 10_000 });
 }
 
-/** Searches the list by name, with the Behaves like tags pressed that are named. */
+/** Opens or closes the list of one of the plate's pills. */
+async function pill(name: "Origin" | "Behaves like"): Promise<void> {
+    await searchPlate();
+    const button = await browser.$(`${PLATE} button.pill-list[aria-label^="${name} - "]`);
+    await button.waitForExist({ timeout: 10_000 });
+    await button.click();
+}
+
+/** Picks one row of an open pill's list, by how its label starts. */
+async function pick(starts: string): Promise<void> {
+    await (
+        await browser.$(`//div[contains(@class,'pill-flyout')]//label[contains(@class,'check-field')][starts-with(normalize-space(), '${starts}')]`)
+    ).click();
+}
+
+/** Puts the search back to nothing. */
+export async function resetSearch(): Promise<void> {
+    const reset = await browser.$(`${PLATE} .search-plate-reset`);
+    if (await reset.isEnabled()) {
+        await reset.click();
+        await browser.pause(1_000);
+    }
+}
+
+/** Searches the list by name, with the kinds and the origins picked that are named. */
 export async function search(name: string, kinds: string[] = [], origins: string[] = []): Promise<void> {
-    await searchForm();
-    await (await browser.$("button=Reset")).click();
-    await (await browser.$("#mb-name")).setValue(name);
-    for (const kind of kinds) {
-        await (await browser.$(`//button[contains(@class,'tag') and starts-with(normalize-space(), '${kind} (')]`)).click();
+    await resetSearch();
+    await searchPlate();
+    if (name !== "") {
+        await (await browser.$(`${PLATE} .search-plate-field`)).setValue(name);
     }
-    for (const origin of origins) {
-        await (await browser.$(`(//div[contains(@class,'search-grid')]/span[contains(@class,'tag-row')])[last()]/button[normalize-space()='${origin}']`)).click();
+    if (kinds.length > 0) {
+        await pill("Behaves like");
+        for (const kind of kinds) {
+            await pick(`${kind} (`);
+        }
+        await pill("Behaves like");
     }
-    await (await browser.$("button=Search")).click();
+    if (origins.length > 0) {
+        await pill("Origin");
+        for (const origin of origins) {
+            await pick(origin);
+        }
+        await pill("Origin");
+    }
     await browser.pause(1_500);
 }
 
-/** The Behaves like tags of the search form. */
+/** The rows of the plate's Behaves like pill. */
 export async function kindTags(): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
-    await searchForm();
-    return browser.execute(() => {
-        const row = document.querySelector(".search-grid .tag-row");
-        return Array.from(row?.querySelectorAll("button.tag") ?? []).map((b) => ({
-            label: (b.textContent ?? "").trim(),
-            disabled: (b as HTMLButtonElement).disabled,
-            title: b.getAttribute("title") ?? "",
-            pressed: b.getAttribute("aria-pressed") === "true",
-        }));
-    });
+    await pill("Behaves like");
+    const listed = await browser.execute(() =>
+        Array.from(document.querySelectorAll(".pill-flyout .check-field")).map((row) => {
+            const box = row.querySelector("input")!;
+            return {
+                label: (row.textContent ?? "").trim(),
+                disabled: box.disabled,
+                title: row.getAttribute("title") ?? "",
+                pressed: box.checked,
+            };
+        }),
+    );
+    await pill("Behaves like");
+    return listed;
 }
 
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -343,6 +384,64 @@ export async function railMenu(label: string, depth?: number): Promise<MenuItem[
 export async function railMenuPick(label: string, item: string, depth?: number): Promise<void> {
     await menuOf(railNode(label, depth), false);
     await (await browser.$(`//*[@role='menuitem'][normalize-space(text())='${item}']`)).click();
+}
+
+/**
+ * How the rows of an open list take its width: whether each runs from edge to edge of the block it stands
+ * in, each block as wide as the list, and whether none lies over the next - what a row's highlight is
+ * drawn on.
+ */
+export async function rowsFill(list: string, row: string): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    return browser.execute(
+        (listSelector: string, rowSelector: string) => {
+            const frame = document.querySelector<HTMLElement>(listSelector)!;
+            const inner = (el: HTMLElement) => ({
+                left: el.getBoundingClientRect().left + el.clientLeft,
+                width: el.clientWidth,
+            });
+            const list = inner(frame);
+            const rows = Array.from(frame.querySelectorAll<HTMLElement>(rowSelector));
+            const boxes = rows.map((r) => r.getBoundingClientRect());
+            return {
+                rows: boxes.length,
+                full: rows.every((r, at) => {
+                    const block = r.parentElement!;
+                    const own = inner(block);
+                    return (
+                        Math.abs(own.left - list.left) < 1 &&
+                        Math.abs(block.offsetWidth - list.width) < 1 &&
+                        Math.abs(boxes[at].left - own.left) < 1 &&
+                        Math.abs(boxes[at].width - own.width) < 1
+                    );
+                }),
+                // Within a block: a row scrolled out of a block still has a box past its edge.
+                apart: boxes.every(
+                    (b, at) =>
+                        at === 0 ||
+                        rows[at].parentElement !== rows[at - 1].parentElement ||
+                        b.top >= boxes[at - 1].bottom - 0.5,
+                ),
+            };
+        },
+        list,
+        row,
+    );
+}
+
+/** Opens the context menu of a table row and says how its items take its width. */
+export async function menuRowsFill(name: string): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    await menuOf(rowOf(name), false);
+    const fill = await rowsFill(".row-menu", '[role="menuitem"]');
+    await browser.keys("Escape");
+    return fill;
+}
+
+/** Opens the list of one of the plate's pills and says how its rows take its width. */
+export async function pillRowsFill(name: "Origin" | "Behaves like"): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    await pill(name);
+    const fill = await rowsFill(".pill-flyout", ".check-field");
+    await pill(name);
+    return fill;
 }
 
 async function menuOf(selector: string, close = true): Promise<MenuItem[]> {

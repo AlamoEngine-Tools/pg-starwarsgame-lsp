@@ -187,6 +187,27 @@ public sealed class SymbolCatalogTest
             Page("xml:GameObjectType", "s").Rows.Select(r => r.Name));
     }
 
+    // FR-3 of #387: the search plate reads a pattern in three ways, and the server answers them all.
+    [Theory]
+    [InlineData("text", "s*r", new string[0])]
+    [InlineData("wildcard", "s*r", new[] { "Star_Destroyer" })]
+    [InlineData("regex", "^(hero|core)_", new[] { "Core_Frigate", "Hero_Ship" })]
+    [InlineData("regex", "(", new string[0])]
+    public void TheNameQuery_IsReadInItsMode(string mode, string query, string[] expected)
+    {
+        var page = Catalog().Page(new GetSymbolPageParams("xml:GameObjectType") { Query = query, QueryMode = mode });
+
+        Assert.Equal(expected, page.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void OnlyPlainText_PutsPrefixMatchesFirst()
+    {
+        var page = Catalog().Page(new GetSymbolPageParams("xml:GameObjectType") { Query = "s", QueryMode = "regex" });
+
+        Assert.Equal(["Hero_Ship", "Star_Destroyer"], page.Rows.Select(r => r.Name));
+    }
+
     [Fact]
     public void APage_IsPagedOverTheFilteredTotal()
     {

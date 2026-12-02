@@ -264,8 +264,10 @@ export interface GetSymbolOutlineResult {
 
 export interface GetSymbolPageParams {
     page: string;
-    /** A name to match; names starting with it come first. */
+    /** A name to match; in plain text, names starting with it come first. */
     query?: string;
+    /** How the query is read; none is text. */
+    queryMode?: "text" | "wildcard" | "regex";
     /** Kinds an entry must be one of. */
     kinds?: string[];
     /** Origins an entry must come from: `game`, `project`, `layer:N`. */

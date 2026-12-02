@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // The Mod Browser's words for the keys the server answers with (#270), and the choices its search
-// form offers. Pure, so it is testable without a webview.
+// and its column filters offer. Pure, so it is testable without a webview.
 
 import * as l10n from "@vscode/l10n";
 
@@ -18,6 +18,7 @@ import type {
     SymbolStep,
 } from "../protocol/modBrowser";
 import type { IconName } from "./shared/Icon";
+import type { SearchMode } from "./shared/searchPattern";
 
 const XML_PREFIX = "xml:";
 /** A Scripts outline list: the scripts in one folder under Data/Scripts. */
@@ -762,7 +763,7 @@ export function rowInertReason(row: SymbolRow): string | undefined {
         : l10n.t("Not an entry of its own");
 }
 
-/** The origins the search form offers: every layer, the root project first, then the game. */
+/** The origins the search and a column filter offer: every layer, the root project first, then the game. */
 export function originChoices(layers: readonly SymbolLayer[]): string[] {
     return [
         ...[...layers]
@@ -772,7 +773,7 @@ export function originChoices(layers: readonly SymbolLayer[]): string[] {
     ];
 }
 
-/** One kind the search form offers. */
+/** One kind the search or a column filter offers. */
 export interface KindChoice {
     kind: string;
     label: string;
@@ -780,7 +781,7 @@ export interface KindChoice {
     disabled: boolean;
 }
 
-/** The kinds the search form offers: every kind the server counted, in its order. */
+/** The kinds offered: every kind counted, in the server's order. */
 export function kindChoices(
     kinds: readonly SymbolKindCount[],
     picked: readonly string[],
@@ -1366,20 +1367,105 @@ function actionReasonLabel(reason: string): string {
     }
 }
 
-/** A list's search: the name to match, the kinds and the origins that narrow its rows. */
+/**
+ * A list's search: the pattern and how it is read, the kinds and the origins. It is the server's -
+ * it decides which rows there are to load (#387).
+ */
 export interface SearchFilter {
     query: string;
+    mode: SearchMode;
     kinds: string[];
     origins: string[];
 }
 
-export const NO_FILTER: SearchFilter = { query: "", kinds: [], origins: [] };
+export const NO_FILTER: SearchFilter = {
+    query: "",
+    mode: "text",
+    kinds: [],
+    origins: [],
+};
 
-/** Whether the search holds any row back - what the table's clear-filters control acts on. */
+/**
+ * Whether the search holds any row back - what the plate's reset acts on. The mode is no part of it:
+ * it narrows nothing without a pattern.
+ */
 export function filterActive(filter: SearchFilter): boolean {
     return (
         filter.query !== "" ||
         filter.kinds.length > 0 ||
         filter.origins.length > 0
     );
+}
+
+/**
+ * A table's column filters (#387): they narrow the rows it has loaded, on top of the search and
+ * without asking the server.
+ */
+export interface ColumnFilters {
+    name: string;
+    kinds: string[];
+    origins: string[];
+}
+
+export const NO_COLUMN_FILTERS: ColumnFilters = {
+    name: "",
+    kinds: [],
+    origins: [],
+};
+
+/** Whether a column filter is set - what the foot's clear control acts on. */
+export function columnFiltersActive(filters: ColumnFilters): boolean {
+    return (
+        filters.name !== "" ||
+        filters.kinds.length > 0 ||
+        filters.origins.length > 0
+    );
+}
+
+/** The loaded rows the column filters leave, in their order. */
+export function filteredRows(
+    rows: readonly SymbolRow[],
+    filters: ColumnFilters,
+): SymbolRow[] {
+    const name = filters.name.toLowerCase();
+    return rows.filter(
+        (row) =>
+            row.name.toLowerCase().includes(name) &&
+            (filters.kinds.length === 0 ||
+                row.kinds.some((kind) => filters.kinds.includes(kind))) &&
+            (filters.origins.length === 0 ||
+                filters.origins.includes(row.origin)),
+    );
+}
+
+/** How many loaded rows are of each kind the server counted, in its order. */
+export function loadedKindCounts(
+    rows: readonly SymbolRow[],
+    kinds: readonly SymbolKindCount[],
+): SymbolKindCount[] {
+    return kinds.map(({ kind }) => ({
+        kind,
+        count: rows.filter((row) => row.kinds.includes(kind)).length,
+    }));
+}
+
+/** The table's foot: the rows shown, of the rows loaded and listed. */
+export function footLabel(
+    shown: number,
+    loaded: number,
+    total: number,
+    filtered: boolean,
+): string {
+    return filtered
+        ? l10n.t(
+              "Showing {0} of {1} loaded, {2} in total",
+              shown.toLocaleString(),
+              loaded.toLocaleString(),
+              total.toLocaleString(),
+          )
+        : l10n.t(
+              "Showing {0} of {1}",
+              shown.toLocaleString(),
+              total.toLocaleString(),
+          );
 }

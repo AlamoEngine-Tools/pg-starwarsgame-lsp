@@ -80,6 +80,12 @@ export interface SearchPlateProps {
     /** Why the pattern will not compile, on the field. */
     error?: string;
 
+    /**
+     * What the reset is called, for a list that is also filtered somewhere else: it then names the
+     * search it clears. "Clear all filters" when not given.
+     */
+    resetLabel?: string;
+
     onPattern: (pattern: string) => void;
     onMode: (mode: SearchMode) => void;
 
@@ -134,6 +140,7 @@ export function SearchPlate({
     placeholder,
     title,
     error,
+    resetLabel,
     onPattern,
     onMode,
     onOpen,
@@ -304,13 +311,17 @@ export function SearchPlate({
                     className={"search-plate-reset" + (filtered ? " set" : "")}
                     title={
                         pattern === ""
-                            ? l10n.t("Clear all filters")
-                            : l10n.t("Clear all filters - {0}", pattern)
+                            ? (resetLabel ?? l10n.t("Clear all filters"))
+                            : resetLabel === undefined
+                              ? l10n.t("Clear all filters - {0}", pattern)
+                              : l10n.t("{0} - {1}", resetLabel, pattern)
                     }
                     disabled={!filtered}
-                    disabledReason={l10n.t(
-                        "Clear all filters - no filters are set",
-                    )}
+                    disabledReason={
+                        resetLabel === undefined
+                            ? l10n.t("Clear all filters - no filters are set")
+                            : l10n.t("{0} - nothing is set", resetLabel)
+                    }
                     onClick={onReset}
                 />
             </div>
