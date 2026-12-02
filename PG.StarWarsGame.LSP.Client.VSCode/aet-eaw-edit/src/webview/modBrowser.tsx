@@ -1330,13 +1330,18 @@ function App(): React.JSX.Element {
             node.kind === "list" &&
             node.parent !== undefined &&
             isReference(node.role);
-        // A list of an outline is a band of its own; what every entry has reads quieter.
-        const top = node.kind === "list" && node.parent === undefined;
+        // A list of an outline is a band of its own; what every entry has reads quieter. The row
+        // of what is left of a list carries the list as its node and is neither.
+        const top =
+            row.more === undefined &&
+            node.kind === "list" &&
+            node.parent === undefined;
         const generic =
-            node.kind === "fold" ||
-            (node.kind === "list" &&
-                node.parent !== undefined &&
-                isGenericRelation(node.parent.relation));
+            row.more === undefined &&
+            (node.kind === "fold" ||
+                (node.kind === "list" &&
+                    node.parent !== undefined &&
+                    isGenericRelation(node.parent.relation)));
         return (
             <div
                 key={row.key}
@@ -2424,8 +2429,9 @@ const Shell = styled.div`
     .node.top:not(:first-child) {
         margin-top: var(--space-8);
     }
-    /* What every entry has - the Relations fold and the lists in it - after the dossier, quieter. */
-    .node.generic:not(.selected) {
+    /* What every entry has - the Relations fold and the lists in it - after the dossier, quieter. A
+       list with nothing in it stays fainter still. */
+    .node.generic:not(.selected):not(.inert) {
         color: var(--colour-muted);
     }
     .node.generic:not(.selected) .node-icon {

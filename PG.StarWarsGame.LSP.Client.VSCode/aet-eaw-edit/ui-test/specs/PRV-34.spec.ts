@@ -25,10 +25,12 @@ describe("PRV-34", () => {
             expect((await rows()).find((r) => r.cells[0] === mod.modOnly)?.cells[3]).toBe(mod.leafName);
             await selectRow(mod.modOnly);
             await railExpand(mod.modOnly, 1);
-            const own = await railChildren(mod.modOnly);
-            expect(own.filter((r) => TAG_RELATIONS.includes(r.label)).every((r) => /^[\d,]+$/.test(r.count))).toBe(true);
             await railExpand("Relations", 2);
-            expect((await railChildren("Relations")).find((r) => r.label === "Overrides")).toMatchObject({
+            const folded = await railChildren("Relations");
+            const own = [...(await railChildren(mod.modOnly)), ...folded];
+            expect(own.filter((r) => TAG_RELATIONS.includes(r.label)).every((r) => /^[\d,]+$/.test(r.count))).toBe(true);
+            expect(folded.map((r) => r.label)).toContain("Referenced objects");
+            expect(folded.find((r) => r.label === "Overrides")).toMatchObject({
                 inert: true,
                 title: "Defined once",
             });

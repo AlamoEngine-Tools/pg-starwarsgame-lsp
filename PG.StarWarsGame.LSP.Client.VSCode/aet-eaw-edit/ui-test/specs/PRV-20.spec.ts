@@ -5,9 +5,26 @@ import { browser, expect } from "@wdio/globals";
 import { client } from "../paths.js";
 import { serverReady, tabLabels, viewItems } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columns, foot, openOutline, rail, railClick, rows, tableReady } from "./modBrowser.js";
+import { columns, foot, openOutline, rail, railChildren, railClick, railExpand, rows, search, selectRow, tableReady } from "./modBrowser.js";
 
 const browserTabs = async (): Promise<string[]> => (await tabLabels()).filter((t) => t.startsWith("Mod Browser"));
+
+/** How the rail draws the first row a predicate on its label picks: its height, colour and font weight. */
+const drawn = (label: string, depth: number): Promise<{ height: number; colour: string; weight: string } | null> =>
+    browser.execute(
+        (wanted: string, at: number) => {
+            const row = Array.from(document.querySelectorAll<HTMLElement>('nav.rail [role="treeitem"]')).find(
+                (n) =>
+                    n.querySelectorAll(".guide").length === at &&
+                    (n.querySelector(".label")?.textContent ?? "").trim().endsWith(wanted),
+            );
+            if (!row) return null;
+            const style = getComputedStyle(row);
+            return { height: row.offsetHeight, colour: style.color, weight: style.fontWeight };
+        },
+        label,
+        depth,
+    );
 
 describe("PRV-20", () => {
     before(async () => {
@@ -22,6 +39,21 @@ describe("PRV-20", () => {
     });
 
     it("opens one panel on Game Data and pages the game objects", async () => {
+        // First: the paging below loads every row, and leaves no more row to look at.
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await railClick("Game Objects");
+            await tableReady();
+            const list = await drawn("Game Objects", 0);
+            const more = await drawn(" more", 1);
+            expect(list).toMatchObject({ height: 32, weight: "600" });
+            // A list's more row is a row, not a second band (#497).
+            expect(more).toMatchObject({ height: 24 });
+            expect(more?.weight).not.toBe("600");
+            expect(more?.colour).not.toBe(list?.colour);
+        });
+
         await openOutline("Game Data");
         await browser.waitUntil(async () => (await browserTabs()).length === 1, { timeout: 30_000 });
         expect(await browserTabs()).toEqual(["Mod Browser"]);
@@ -53,6 +85,16 @@ describe("PRV-20", () => {
             const names = (await rows()).map((r) => r.cells[0]);
             expect(names.length).toBe(total);
             expect(new Set(names.map((n) => n.toUpperCase())).size).toBe(names.length);
+
+            // An empty list in Relations is disabled, and not drawn like the live one beside it (#497).
+            await search("Nebulon_B_Frigate");
+            await selectRow("Nebulon_B_Frigate");
+            await railExpand("Nebulon_B_Frigate", 1);
+            await railExpand("Relations", 2);
+            const folded = await railChildren("Relations");
+            expect(folded.find((n) => n.label === "Overrides")).toMatchObject({ inert: true });
+            expect(folded.find((n) => n.label === "References")).toMatchObject({ inert: false });
+            expect((await drawn("Overrides", 3))?.colour).not.toBe((await drawn("References", 3))?.colour);
         });
     });
 

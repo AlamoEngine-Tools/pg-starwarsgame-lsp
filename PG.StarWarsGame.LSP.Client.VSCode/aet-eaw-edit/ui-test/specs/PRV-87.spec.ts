@@ -184,14 +184,17 @@ describe("PRV-87", () => {
 
             await selectRow(first[0]);
             // Every one a reference: each row starts a dossier of its own.
-            expect(await holds(first[0], 6, "Waits for", "Waited for by", "Referenced objects")).toEqual([
+            expect(await holds(first[0], 6, "Waits for", "Waited for by", "Relations")).toEqual([
                 "Waits for",
                 "Waited for by",
                 "Flags",
                 "Notifications",
                 "AI Triggers",
-                "Referenced objects",
+                "Relations",
             ]);
+            // The objects it names are folded with what every entry has.
+            await railExpand("Relations", 7);
+            expect(await holds("Relations", 7, "Referenced objects")).toContain("Referenced objects");
 
             // Going to a file from the tree: the editor opens it over the browser.
             await railMenuPick(plot, "Go to definition", 4);

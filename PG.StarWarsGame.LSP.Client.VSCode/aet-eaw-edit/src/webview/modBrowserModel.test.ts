@@ -1190,9 +1190,11 @@ describe("the campaign view's shape", () => {
             split.relations.map((r) => r.relation),
             ["referencedBy", "overrides"],
         );
-        // What an object names stays its dossier; what refers to it, loads it or is replaced by it does not.
+        // What an object names by kind stays its dossier; the objects it names besides, what refers to it,
+        // loads it or is replaced by it does not.
         const object = [
             { relation: "models", count: 2 },
+            { relation: "otherReferences", count: 37 },
             { relation: "usedBy", count: 4 },
             { relation: "hardpoints", count: 6 },
             { relation: "loadedBy", count: 1 },
@@ -1203,7 +1205,7 @@ describe("the campaign view's shape", () => {
         );
         assert.deepEqual(
             railRelations(object).relations.map((r) => r.relation),
-            ["usedBy", "loadedBy"],
+            ["otherReferences", "usedBy", "loadedBy"],
         );
         // A story's own reverse relations are its dossier: an event's waits and a flag's setters.
         assert.deepEqual(

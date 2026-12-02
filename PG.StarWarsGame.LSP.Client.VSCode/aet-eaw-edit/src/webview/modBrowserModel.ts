@@ -354,10 +354,12 @@ export function inPlaceFirst<
 }
 
 /**
- * The relations every entry has whatever it is (#497): what refers to it, what loads it and what it
- * replaces. What an entry names, and a story's own reverse relations, are its dossier.
+ * The relations every entry has whatever it is (#497): the objects of any type it names, what refers to
+ * it, what loads it and what it replaces. What it names by kind, and a story's own reverse relations, are
+ * its dossier.
  */
 const GENERIC_RELATIONS: ReadonlySet<string> = new Set([
+    "otherReferences",
     "referencedBy",
     "usedBy",
     "loadedBy",

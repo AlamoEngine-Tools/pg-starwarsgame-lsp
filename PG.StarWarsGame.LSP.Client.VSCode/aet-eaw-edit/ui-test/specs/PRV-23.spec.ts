@@ -28,7 +28,6 @@ const RELATIONS = [
     "SFX Events",
     "Speech Events",
     "Hardpoints",
-    "Referenced objects",
     "Textures",
     "Lua Script",
     // What every entry has comes last, folded (#497).
@@ -59,7 +58,7 @@ describe("PRV-23", () => {
             expect(relations.map((n) => n.label)).toEqual(RELATIONS);
             await railExpand("Relations", 2);
             const generic = await railChildren("Relations");
-            expect(generic.map((n) => n.label)).toEqual(["References", "Overrides"]);
+            expect(generic.map((n) => n.label)).toEqual(["Referenced objects", "References", "Overrides"]);
             for (const relation of [...relations, ...generic]) {
                 expect(relation.count).toMatch(/^[\d,]+$/);
                 if (relation.label === "Overrides") {
