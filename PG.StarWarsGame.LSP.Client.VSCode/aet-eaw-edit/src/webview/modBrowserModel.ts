@@ -1469,3 +1469,16 @@ export function footLabel(
               total.toLocaleString(),
           );
 }
+
+/**
+ * Where Load all goes on after an answer: the row after its last, or null once every row is there.
+ * An answer without rows ends it too, so a total the list no longer holds cannot ask forever.
+ */
+export function nextOffset(
+    offset: number,
+    got: number,
+    total: number,
+): number | null {
+    const next = offset + got;
+    return got > 0 && next < total ? next : null;
+}

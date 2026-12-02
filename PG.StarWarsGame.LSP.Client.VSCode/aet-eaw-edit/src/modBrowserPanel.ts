@@ -21,6 +21,7 @@ import {
     type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
 import { StoryGraphPanel } from "./storyGraphPanel";
+import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
 /**
@@ -83,6 +84,17 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 "  #root { height: 100%; }",
         });
         this._outline = outline;
+
+        // Only the host can read configuration, and an open panel follows a change of it: what it
+        // has loaded is asked for again by the new number.
+        const settingsWatch = vscode.workspace.onDidChangeConfiguration(
+            (event) => {
+                if (event.affectsConfiguration(MAX_ROWS_SETTING)) {
+                    this._sendMaxRows();
+                }
+            },
+        );
+        this.onDidDispose(() => settingsWatch.dispose());
 
         // A disposed webview cannot veto its own close, so each page's session, which mirrored its
         // staged queue as it changed, offers to save what is left - one after the other.
@@ -152,6 +164,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
     protected async onMessage(msg: ModBrowserToHost): Promise<void> {
         if (msg.type === "ready") {
             this._ready = true;
+            this._sendMaxRows();
             this._sendOutline();
         }
         if (msg.type === "openLocalisation") {
@@ -356,6 +369,18 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 this.post({ type: "goTo", target: this._target });
                 this._target = null;
             }
+        }
+    }
+
+    /** Tells the webview how many rows a list opens with and one answer holds. */
+    private _sendMaxRows(): void {
+        if (this._ready) {
+            this.post({
+                type: "maxRows",
+                maxRows: maxRowsFrom(
+                    vscode.workspace.getConfiguration().get(MAX_ROWS_SETTING),
+                ),
+            });
         }
     }
 

@@ -132,6 +132,15 @@ export interface ModBrowserRefresh {
     type: "refresh";
 }
 
+/**
+ * How many rows a list opens with and one answer holds, as the setting says (#378): sent before the
+ * first outline, and again whenever the setting changes. Null once the setting is emptied.
+ */
+export interface ModBrowserMaxRows {
+    type: "maxRows";
+    maxRows: number | null;
+}
+
 /** Goes to an entry of the outline just sent (#386), as a command that opened an editor of its own named it. */
 export interface ModBrowserGoTo {
     type: "goTo";
@@ -160,6 +169,7 @@ export interface ModBrowserLocalisationToWebview {
 export type ModBrowserToWebview =
     | ModBrowserOutline
     | ModBrowserRefresh
+    | ModBrowserMaxRows
     | ModBrowserGoTo
     | ModBrowserLocalisationOpened
     | ModBrowserLocalisationToWebview;

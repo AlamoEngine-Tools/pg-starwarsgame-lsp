@@ -27,6 +27,7 @@ import {
     listedInPlace,
     loadedKindCounts,
     MAX_TREE_DEPTH,
+    nextOffset,
     NO_COLUMN_FILTERS,
     NO_FILTER,
     problemMessage,
@@ -771,6 +772,23 @@ describe("the column filters", () => {
             footLabel(12, 200, 4312, true),
             "Showing 12 of 200 loaded, 4,312 in total",
         );
+    });
+});
+
+/** Load all (#378): one answer holds as many rows as the setting says, so the rest is asked for page by page. */
+describe("loading everything a list holds", () => {
+    it("goes on where the rows so far end", () => {
+        assert.equal(nextOffset(200, 1000, 4312), 1200);
+        assert.equal(nextOffset(1200, 1000, 4312), 2200);
+    });
+
+    it("stops once every row is there", () => {
+        assert.equal(nextOffset(4200, 112, 4312), null);
+        assert.equal(nextOffset(0, 0, 0), null);
+    });
+
+    it("stops at an answer without rows, whatever the total says", () => {
+        assert.equal(nextOffset(1200, 0, 4312), null);
     });
 });
 

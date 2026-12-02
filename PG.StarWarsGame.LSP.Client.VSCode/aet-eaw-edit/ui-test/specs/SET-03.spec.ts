@@ -1,6 +1,7 @@
-// SET-03: thirteen settings on the settings page, fifteen development settings behind @tag:advanced. The
-// eleventh is What's New's openAfterUpdate (#328), the twelfth the editors' confirmDiscard and the
-// thirteenth their storyTypeNames (both #222); the protocol counted ten.
+// SET-03: fourteen settings on the settings page, fifteen development settings behind @tag:advanced. The
+// eleventh is What's New's openAfterUpdate (#328), the twelfth the editors' confirmDiscard, the
+// thirteenth their storyTypeNames (both #222) and the fourteenth their modBrowserMaxRows (#378); the
+// protocol counted ten.
 import fs from "node:fs";
 import path from "node:path";
 import { expect } from "@wdio/globals";
@@ -14,8 +15,8 @@ describe("SET-03", () => {
         await serverReady();
     });
 
-    it("shows thirteen settings and no feature flag on the plain search", async () => {
-        expect(await settingsFound(ext)).toBe(13);
+    it("shows fourteen settings and no feature flag on the plain search", async () => {
+        expect(await settingsFound(ext)).toBe(14);
         const shown = await settingsShown();
         expect(shown.filter((s) => /Features/i.test(s.category))).toEqual([]);
     });

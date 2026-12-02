@@ -279,6 +279,7 @@ export interface GetSymbolPageParams {
     sort?: string;
     descending?: boolean;
     offset?: number;
+    /** The most rows sent; none sends the whole list. */
     limit?: number;
     /** When set, the page lists this entry's relation. */
     parent?: SymbolParent;

@@ -80,7 +80,8 @@ public sealed record GetSymbolPageParams(string Page) : IRequest<GetSymbolPageRe
 
     public int Offset { get; init; }
 
-    public int Limit { get; init; } = 200;
+    /// <summary>The most rows sent, at least one; none sends the whole list (#378).</summary>
+    public int? Limit { get; init; }
 
     /// <summary>When set, the page lists one relation of this entry rather than the page's own entries.</summary>
     public SymbolParent? Parent { get; init; }

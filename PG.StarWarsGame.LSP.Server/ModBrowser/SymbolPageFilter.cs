@@ -13,7 +13,6 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 public static class SymbolPageFilter
 {
     private const string GameObjectType = GameTypeNames.GameObjectType;
-    private const int MostPerPage = 1000;
 
     /// <summary>
     ///     Rows filtered by the request's query, kinds and origins, and paged; with every kind counted
@@ -46,7 +45,7 @@ public static class SymbolPageFilter
         if (request.Sort is { } column) filtered = Sorted(filtered, column, request.Descending);
         var slice = filtered
             .Skip(Math.Max(0, request.Offset))
-            .Take(Math.Clamp(request.Limit, 1, MostPerPage))
+            .Take(request.Limit is { } limit ? Math.Max(1, limit) : int.MaxValue)
             .ToList();
         return new GetSymbolPageResult(slice, filtered.Count) { Kinds = KindCounts(rows, unkinded, kinds) };
     }

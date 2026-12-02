@@ -690,6 +690,16 @@
               "%config.editors.storyTypeNames.markdownEnumDescriptions.0%",
               "%config.editors.storyTypeNames.markdownEnumDescriptions.1%"
             ]
+          },
+          "aet-eaw-edit.editors.modBrowserMaxRows": {
+            "order": 7,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": 5000,
+            "minimum": 1,
+            "markdownDescription": "%config.editors.modBrowserMaxRows.markdownDescription%"
           }
         }
       },

@@ -194,6 +194,10 @@
   the list again: the foot says how many rows are shown, loaded and listed, and clears the column filters,
   and the plate clears the search
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
+  setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
+  5000 by default; emptied, every list loads whole, without the two buttons
+  ([#378](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/378))
 - **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
   Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
   stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock

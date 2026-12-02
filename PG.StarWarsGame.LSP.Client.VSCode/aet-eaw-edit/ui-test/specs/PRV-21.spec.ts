@@ -4,7 +4,7 @@
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { foot, kindTags, openOutline, pillRowsFill, PLATE, railClick, resetSearch, rows, search, searchPlate, tableReady } from "./modBrowser.js";
+import { foot, kindTags, openOutline, pillRowsFill, PLATE, railClick, resetSearch, rows, search, searchPlate, setMaxRows, tableReady } from "./modBrowser.js";
 
 /** The header filter button of a column. */
 const headerFilter = (column: string): string =>
@@ -13,6 +13,12 @@ const headerFilter = (column: string): string =>
 describe("PRV-21", () => {
     before(async () => {
         await serverReady();
+        // A list with rows left to load: the default loads this one whole (#378).
+        await setMaxRows(200);
+    });
+
+    after(async () => {
+        await setMaxRows("default");
     });
 
     it("searches, filters and sorts the game objects", async () => {

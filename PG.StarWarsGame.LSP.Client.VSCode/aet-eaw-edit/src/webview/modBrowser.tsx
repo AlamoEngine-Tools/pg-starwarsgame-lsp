@@ -78,6 +78,7 @@ import {
     loadedKindCounts,
     MAX_TREE_DEPTH,
     menuChoices,
+    nextOffset,
     NO_COLUMN_FILTERS,
     NO_FILTER,
     opensOutline,
@@ -131,6 +132,7 @@ import { SearchPlate } from "./shared/SearchPlate";
 import { compileMatcher } from "./shared/searchPattern";
 import { LIST_SEARCH_DEBOUNCE_MS } from "./shared/useDebounced";
 import { readPanelSize, writePanelSize } from "../shared/panelLayout";
+import { DEFAULT_MAX_ROWS } from "../shared/modBrowserRows";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { treeStep } from "./shared/rovingFocus";
 import {
@@ -157,7 +159,6 @@ initPanelLayout(vscodeApi);
 /** The rail's remembered width, as every panel keeps its own. */
 const RAIL_WIDTH_KEY = "modBrowser.rail";
 
-const PAGE_SIZE = 200;
 /** The card at twice the game's size: legible, and still small enough to sit beside the header. */
 const CARD_ZOOM = 2;
 /** How long the pointer rests on a row before its actions are asked for. */
@@ -356,6 +357,7 @@ function pageRequest(
     node: ListNode,
     search: SearchFilter,
     sort: SortState | undefined,
+    limit: number | undefined,
     offset?: number,
 ): GetSymbolPageParams {
     return {
@@ -369,7 +371,7 @@ function pageRequest(
         sort: sort?.column,
         descending: sort?.direction === "desc" || undefined,
         offset,
-        limit: PAGE_SIZE,
+        limit,
     };
 }
 
@@ -527,6 +529,16 @@ function App(): React.JSX.Element {
     const [searchOpen, setSearchOpen] = useState(false);
     /** The last request for each list's rows, by its key: an answer overtaken by another is dropped. */
     const asked = useRef(new Map<string, number>());
+    /** The list the table shows, by its key: what another list's answer must not touch. */
+    const shownList = useRef<string | null>(null);
+    /**
+     * How many rows a list opens with and one request asks for, as the setting says; null loads every
+     * list whole (#378).
+     */
+    const [maxRows, setMaxRows] = useState<number | null>(DEFAULT_MAX_ROWS);
+    /** It as a request's limit, which a list loaded whole goes without. */
+    const limit = useRef<number>(undefined);
+    limit.current = maxRows ?? undefined;
     /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
     const [sorts, setSorts] = useState<Record<string, SortState>>({});
     /** Bumped when a table's columns are sized or moved: the layout is read from the size store. */
@@ -573,6 +585,14 @@ function App(): React.JSX.Element {
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
                 setRefreshed((n) => n + 1);
+            }
+            // The setting changed: what was loaded is asked for again by its new number. The first
+            // one comes before the outline, with nothing loaded.
+            if (msg.type === "maxRows") {
+                setMaxRows(msg.maxRows);
+                if (shownOutline.current !== null) {
+                    setRefreshed((n) => n + 1);
+                }
             }
             if (msg.type === "goTo" && msg.target) {
                 setTarget(msg.target);
@@ -629,6 +649,7 @@ function App(): React.JSX.Element {
     }, [outline, refreshed]);
 
     const list = tableList;
+    shownList.current = list?.key ?? null;
     const filter = (list && filters[list.key]) ?? NO_FILTER;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -646,32 +667,42 @@ function App(): React.JSX.Element {
             applied: Filter,
             sorted: SortState | undefined,
             offset: number,
+            all = false,
         ) => {
             setLoading(true);
             const turn = (asked.current.get(node.key) ?? 0) + 1;
             asked.current.set(node.key, turn);
-            const result = await request(
-                GET_SYMBOL_PAGE,
-                pageRequest(node, applied, sorted, offset),
-            );
-            // The search, the sort or the index has moved on while this was on its way.
-            if (asked.current.get(node.key) !== turn) {
-                return;
+            let at: number | null = offset;
+            while (at !== null) {
+                const from: number = at;
+                const result = await request(
+                    GET_SYMBOL_PAGE,
+                    pageRequest(node, applied, sorted, limit.current, from),
+                );
+                // The search, the sort or the index has moved on while this was on its way.
+                if (asked.current.get(node.key) !== turn) {
+                    return;
+                }
+                const rows = result?.rows ?? [];
+                const total = result?.total ?? 0;
+                setLoaded((known) => ({
+                    ...known,
+                    [node.key]: {
+                        rows:
+                            from === 0
+                                ? rows
+                                : [...(known[node.key]?.rows ?? []), ...rows],
+                        total,
+                    },
+                }));
+                // Another list is on the table: the kinds and the waiting are its own, and what is
+                // left of this one is not asked for.
+                if (shownList.current !== node.key) {
+                    return;
+                }
+                setKinds(result?.kinds ?? []);
+                at = all ? nextOffset(from, rows.length, total) : null;
             }
-            setLoaded((known) => ({
-                ...known,
-                [node.key]: {
-                    rows:
-                        offset === 0
-                            ? (result?.rows ?? [])
-                            : [
-                                  ...(known[node.key]?.rows ?? []),
-                                  ...(result?.rows ?? []),
-                              ],
-                    total: result?.total ?? 0,
-                },
-            }));
-            setKinds(result?.kinds ?? []);
             setLoading(false);
         },
         [],
@@ -843,7 +874,12 @@ function App(): React.JSX.Element {
         }
         const result = await request(
             GET_SYMBOL_PAGE,
-            pageRequest(node, filters[node.key] ?? NO_FILTER, sorts[node.key]),
+            pageRequest(
+                node,
+                filters[node.key] ?? NO_FILTER,
+                sorts[node.key],
+                limit.current,
+            ),
         );
         setLoaded((known) => ({
             ...known,
@@ -962,7 +998,7 @@ function App(): React.JSX.Element {
             page: node.page,
             parent: node.parent,
             path: pathOfList(node),
-            limit: PAGE_SIZE,
+            limit: limit.current,
         };
         let result = await request(GET_SYMBOL_PAGE, asked);
         let row = result?.rows.find((r) => sameId(r.id, id));
@@ -1682,6 +1718,10 @@ function App(): React.JSX.Element {
                         onMore={() =>
                             void load(list, filter, sort, rows.length)
                         }
+                        onAll={() =>
+                            void load(list, filter, sort, rows.length, true)
+                        }
+                        whole={maxRows === null}
                         sort={sort ?? null}
                         onSort={(next) =>
                             setSorts((known) => {
@@ -1866,6 +1906,8 @@ function ListPage({
     onAct,
     onMenu,
     onMore,
+    onAll,
+    whole,
     sort,
     onSort,
     layout,
@@ -1898,6 +1940,10 @@ function ListPage({
     onAct: (action: string, row: SymbolRow) => void;
     onMenu: (x: number, y: number, row: SymbolRow, index: number) => void;
     onMore: () => void;
+    /** Loads what is left of the list (#378). */
+    onAll: () => void;
+    /** Whether every list is loaded whole, which leaves nothing to load more of. */
+    whole: boolean;
     /** The column the server sorts the list by, as its header was last clicked. */
     sort: SortState | null;
     onSort: (next: SortState | null) => void;
@@ -2046,18 +2092,35 @@ function ListPage({
                             )}
                             onClick={onClearFilters}
                         />
-                        <Button
-                            compact
-                            disabled={loaded >= total || loading}
-                            disabledReason={
-                                loading
-                                    ? l10n.t("Loading...")
-                                    : l10n.t("Everything is loaded")
-                            }
-                            onClick={onMore}
-                        >
-                            {l10n.t("Load more")}
-                        </Button>
+                        {/* Hidden, not disabled: by the setting, loading in steps is off altogether. */}
+                        {!whole && (
+                            <>
+                                <Button
+                                    compact
+                                    disabled={loaded >= total || loading}
+                                    disabledReason={
+                                        loading
+                                            ? l10n.t("Loading...")
+                                            : l10n.t("Everything is loaded")
+                                    }
+                                    onClick={onMore}
+                                >
+                                    {l10n.t("Load more")}
+                                </Button>
+                                <Button
+                                    compact
+                                    disabled={loaded >= total || loading}
+                                    disabledReason={
+                                        loading
+                                            ? l10n.t("Loading...")
+                                            : l10n.t("Everything is loaded")
+                                    }
+                                    onClick={onAll}
+                                >
+                                    {l10n.t("Load all")}
+                                </Button>
+                            </>
+                        )}
                     </span>
                     {search}
                 </>

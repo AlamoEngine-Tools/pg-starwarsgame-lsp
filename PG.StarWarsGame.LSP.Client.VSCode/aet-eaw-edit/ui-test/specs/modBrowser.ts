@@ -10,6 +10,21 @@ export async function openOutline(
     await (project === undefined ? clickViewItem("Mod Browser", outline) : clickViewItem("Mod Browser", project, outline));
 }
 
+/** The setting that says how many rows a list loads (#378). */
+export const MAX_ROWS = "aet-eaw-edit.editors.modBrowserMaxRows";
+
+/** Sets how many rows a list loads: a number, null for an emptied setting, "default" for one not set. Outside the panel. */
+export async function setMaxRows(value: number | null | "default"): Promise<void> {
+    await browser.executeWorkbench(
+        (vscode, key: string, to: number | null | "default") =>
+            vscode.workspace
+                .getConfiguration()
+                .update(key, to === "default" ? undefined : to, vscode.ConfigurationTarget.Global),
+        MAX_ROWS,
+        value,
+    );
+}
+
 /** Waits until the table lists rows, bringing the table's own tab forward if an entry's is in front. */
 export async function tableReady(timeout = 120_000): Promise<void> {
     await browser.execute(() => {
@@ -54,16 +69,33 @@ export async function rows(): Promise<TableRow[]> {
     );
 }
 
-/** The table's foot: its count line, and the Load more button. */
-export async function foot(): Promise<{ text: string; more: { disabled: boolean; title: string } }> {
+/** What the table's foot offers by name, in order: its icon buttons have none. */
+export async function footButtons(): Promise<string[]> {
+    return browser.execute(() =>
+        Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button"))
+            .map((b) => (b.textContent ?? "").trim())
+            .filter((label) => label !== ""),
+    );
+}
+
+/** The table's foot: its count line, and the Load more and Load all buttons. */
+export async function foot(): Promise<{
+    text: string;
+    more: { disabled: boolean; title: string };
+    all: { disabled: boolean; title: string };
+}> {
     return browser.execute(() => {
         // By its label, not its place: the foot holds the clear control and the search plate as well.
-        const button = Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button")).find(
-            (b) => (b.textContent ?? "").trim() === "Load more",
-        );
+        const button = (label: string): { disabled: boolean; title: string } => {
+            const found = Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button")).find(
+                (b) => (b.textContent ?? "").trim() === label,
+            );
+            return { disabled: found?.disabled ?? true, title: found?.getAttribute("title") ?? "" };
+        };
         return {
             text: (document.querySelector(".data-table-foot span")?.textContent ?? "").trim(),
-            more: { disabled: button?.disabled ?? true, title: button?.getAttribute("title") ?? "" },
+            more: button("Load more"),
+            all: button("Load all"),
         };
     });
 }
