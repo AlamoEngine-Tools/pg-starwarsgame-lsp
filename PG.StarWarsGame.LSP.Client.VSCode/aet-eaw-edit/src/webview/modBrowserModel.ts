@@ -354,6 +354,41 @@ export function inPlaceFirst<
 }
 
 /**
+ * The relations every entry has whatever it is (#497): what refers to it, what loads it and what it
+ * replaces. What an entry names, and a story's own reverse relations, are its dossier.
+ */
+const GENERIC_RELATIONS: ReadonlySet<string> = new Set([
+    "referencedBy",
+    "usedBy",
+    "loadedBy",
+    "overrides",
+]);
+
+/** Whether a relation is one every entry has whatever it is, listed in its Relations fold. */
+export function isGenericRelation(relation: string): boolean {
+    return GENERIC_RELATIONS.has(relation);
+}
+
+/**
+ * An entry's relations as the rail lists them (#497): its dossier first - what it holds in its place,
+ * then its pages and what it names - and last its generic relations, folded into one Relations node.
+ */
+export function railRelations<
+    T extends {
+        relation: string;
+        inline?: boolean | null;
+        count?: number | null;
+    },
+>(relations: readonly T[]): { dossier: T[]; relations: T[] } {
+    return {
+        dossier: inPlaceFirst(
+            relations.filter((r) => !isGenericRelation(r.relation)),
+        ),
+        relations: relations.filter((r) => isGenericRelation(r.relation)),
+    };
+}
+
+/**
  * What a group of a list says beside its name, in place of a bare count: a campaign set by what it
  * holds, as the campaign view said it. A set whose members each name the faction they are played as
  * is one campaign with a side per faction; any other groups campaigns. Undefined for every other

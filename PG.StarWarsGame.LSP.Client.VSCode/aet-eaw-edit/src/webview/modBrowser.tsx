@@ -62,8 +62,8 @@ import {
     groupColumnLabel,
     groupIcon,
     groupSummary,
-    inPlaceFirst,
     isLocalisationList,
+    isGenericRelation,
     isReference,
     keptOnRefresh,
     KindChoice,
@@ -80,6 +80,7 @@ import {
     pageIcon,
     pageLabel,
     pathAbove,
+    railRelations,
     railEntryName,
     railEntryTitle,
     reasonLabel,
@@ -220,8 +221,26 @@ interface GroupNode {
     rows: SymbolRow[];
 }
 
+/**
+ * An entry's generic relations (#497) - what refers to it, loads it or is replaced by it - folded
+ * into one node after its dossier. Like a group it folds and nothing else, and is no step of a path.
+ */
+interface FoldNode {
+    kind: "fold";
+    key: string;
+    label: string;
+    count: number;
+    entry: EntryNode;
+    relations: SymbolRelation[];
+}
+
 /** Anything the rail draws a row for. */
-type RailItem = RailNode | GroupNode;
+type RailItem = RailNode | GroupNode | FoldNode;
+
+/** A node that only folds: it has no page, and choosing it folds or unfolds it. */
+function onlyFolds(node: RailItem): node is GroupNode | FoldNode {
+    return node.kind === "group" || node.kind === "fold";
+}
 
 function groupKey(list: ListNode, group: string): string {
     return `${list.key}\ngroup:${group}`;
@@ -359,6 +378,9 @@ function NameFilter({
 function nodeIcon(node: RailItem): IconName {
     if (node.kind === "group") {
         return node.icon;
+    }
+    if (node.kind === "fold") {
+        return "references";
     }
     // A faction beneath a campaign is pictured by who plays it there.
     const role =
@@ -633,22 +655,42 @@ function App(): React.JSX.Element {
         if (node.kind === "group") {
             return node.rows.map((row) => entryOf(node.list, row));
         }
+        // What a relation listed in place holds is the entry's own: its rows come first, with no
+        // node of the relation between. Until they are loaded, and for what is left once more rows
+        // exist than the rail holds, the relation's own node stands.
+        const held = (entry: EntryNode, relations: SymbolRelation[]) =>
+            relations.flatMap((r): RailItem[] => {
+                const relation = relationOf(entry, r);
+                if (!listedInPlace(r) || !loaded[relation.key]) {
+                    return [partOr(relation)];
+                }
+                const rows = shownOf(relation).rows.map((row) =>
+                    entryOf(relation, row),
+                );
+                return moreOf(relation) > 0 ? [...rows, relation] : rows;
+            });
+        if (node.kind === "fold") {
+            return held(node.entry, node.relations);
+        }
         if (node.kind === "entry") {
-            // What a relation listed in place holds is the entry's own: its rows come first, with
-            // no node of the relation between. Until they are loaded, and for what is left once
-            // more rows exist than the rail holds, the relation's own node stands.
-            return inPlaceFirst(nodes[node.key]?.relations ?? []).flatMap(
-                (r): RailItem[] => {
-                    const relation = relationOf(node, r);
-                    if (!listedInPlace(r) || !loaded[relation.key]) {
-                        return [partOr(relation)];
-                    }
-                    const rows = shownOf(relation).rows.map((row) =>
-                        entryOf(relation, row),
-                    );
-                    return moreOf(relation) > 0 ? [...rows, relation] : rows;
-                },
+            // The entry's dossier first; what every entry has, folded into Relations, last.
+            const { dossier, relations } = railRelations(
+                nodes[node.key]?.relations ?? [],
             );
+            const fold: FoldNode[] =
+                relations.length > 0
+                    ? [
+                          {
+                              kind: "fold",
+                              key: `${node.key}\nrelations`,
+                              label: l10n.t("Relations"),
+                              count: relations.length,
+                              entry: node,
+                              relations,
+                          },
+                      ]
+                    : [];
+            return [...held(node, dossier), ...fold];
         }
         // A list whose rows come in groups lists the groups, each with its rows beneath it. The
         // rows of no group stay at the list's own level, unless the list gives them a node of
@@ -771,8 +813,10 @@ function App(): React.JSX.Element {
     const toggle = (node: RailItem) => {
         const open = !expanded.has(node.key);
         expand(node, open);
-        if (open && node.kind !== "group") {
-            void (node.kind === "entry" ? fetchNode(node) : fetchList(node));
+        if (open && node.kind === "entry") {
+            void fetchNode(node);
+        } else if (open && node.kind === "list") {
+            void fetchList(node);
         }
     };
 
@@ -1120,8 +1164,7 @@ function App(): React.JSX.Element {
             return;
         }
         const open = shownRows.current.filter(
-            (row) =>
-                row.open && row.more === undefined && row.node.kind !== "group",
+            (row) => row.open && row.more === undefined && !onlyFolds(row.node),
         );
         const shown = open.flatMap((row) =>
             row.node.kind === "entry"
@@ -1199,8 +1242,8 @@ function App(): React.JSX.Element {
     /** A row chosen: a list shows in the table - the more row its own list - and an entry is selected. */
     const chooseRow = (row: RailRow): void => {
         setFocusKey(row.key);
-        if (row.node.kind === "group") {
-            // A group has no page to show: choosing it folds or unfolds it.
+        if (onlyFolds(row.node)) {
+            // A group and the Relations fold have no page to show: choosing one folds or unfolds it.
             toggle(row.node);
         } else if (!row.inert) {
             select(row.node);
@@ -1213,7 +1256,7 @@ function App(): React.JSX.Element {
      */
     const focusRow = (row: RailRow): void => {
         setFocusKey(row.key);
-        if (row.inert || row.more !== undefined || row.node.kind === "group") {
+        if (row.inert || row.more !== undefined || onlyFolds(row.node)) {
             return;
         }
         if (row.node.kind === "list") {
@@ -1247,7 +1290,7 @@ function App(): React.JSX.Element {
         }
         const page = Math.max(
             1,
-            Math.floor((railRef.current?.clientHeight ?? 220) / 22) - 1,
+            Math.floor((railRef.current?.clientHeight ?? 240) / 24) - 1,
         );
         const step = treeStep(
             railRows.map((row) => ({
@@ -1281,12 +1324,19 @@ function App(): React.JSX.Element {
         const named = railName(node);
         const selected =
             row.more === undefined &&
-            node.kind !== "group" &&
+            !onlyFolds(node) &&
             current?.key === node.key;
         const reference =
             node.kind === "list" &&
             node.parent !== undefined &&
             isReference(node.role);
+        // A list of an outline is a band of its own; what every entry has reads quieter.
+        const top = node.kind === "list" && node.parent === undefined;
+        const generic =
+            node.kind === "fold" ||
+            (node.kind === "list" &&
+                node.parent !== undefined &&
+                isGenericRelation(node.parent.relation));
         return (
             <div
                 key={row.key}
@@ -1297,7 +1347,10 @@ function App(): React.JSX.Element {
                     (selected ? " selected" : "") +
                     (row.more !== undefined ? " more" : "") +
                     (row.inert ? " inert" : "") +
-                    (node.kind === "group" ? " group" : "")
+                    (node.kind === "group" ? " group" : "") +
+                    (top ? " top" : "") +
+                    (node.kind === "fold" ? " fold" : "") +
+                    (generic ? " generic" : "")
                 }
                 style={{ "--depth": row.depth } as React.CSSProperties}
                 tabIndex={row === focused ? 0 : -1}
@@ -1306,7 +1359,7 @@ function App(): React.JSX.Element {
                 aria-selected={selected}
                 aria-disabled={row.inert || undefined}
                 title={
-                    row.inert && node.kind !== "group"
+                    row.inert && !onlyFolds(node)
                         ? inertReason(node)
                         : railTitle(node)
                 }
@@ -2286,9 +2339,10 @@ const Shell = styled.div`
         color: var(--colour-muted);
     }
 
-    /* The rail: VS Code's tree. 22px rows, 8px per level, 16px chevrons, a picture of what each node
-       is, and an indent guide per level, shown while the pointer is over the tree or it has the
-       focus, as the editor shows its own by default. Dragged wider by its right edge. */
+    /* The rail: VS Code's tree, given more air (#497). 24px rows, 16px per level, 16px chevrons, a
+       picture of what each node is, and an indent guide per level, shown while the pointer is over
+       the tree or it has the focus, as the editor shows its own by default. A list of an outline is
+       a band of its own, and what every entry has reads quieter. Dragged wider by its right edge. */
     .rail-frame {
         position: relative;
         display: grid;
@@ -2323,13 +2377,13 @@ const Shell = styled.div`
         align-items: center;
         gap: var(--space-4);
         box-sizing: border-box;
-        height: 22px;
+        height: 24px;
         padding: 0 var(--space-8) 0
-            calc(var(--space-8) + var(--depth, 0) * var(--space-8));
+            calc(var(--space-8) + var(--depth, 0) * var(--space-16));
         cursor: pointer;
         user-select: none;
         content-visibility: auto;
-        contain-intrinsic-size: auto 22px;
+        contain-intrinsic-size: auto 24px;
     }
     .node:hover {
         background: var(--colour-hover);
@@ -2348,6 +2402,41 @@ const Shell = styled.div`
     }
     .node.more {
         color: var(--colour-link);
+    }
+    /* A list of an outline: a band a shade off the rail, a size up, with rail between bands. */
+    .node.top {
+        height: 32px;
+        contain-intrinsic-size: auto 32px;
+        font-size: var(--font-size-larger);
+        font-weight: 600;
+        color: var(--colour-ink);
+    }
+    .node.top:not(.selected) {
+        background: color-mix(
+            in srgb,
+            var(--colour-ink) 6%,
+            var(--colour-sidebar)
+        );
+    }
+    .node.top:not(.selected):hover {
+        background: var(--colour-hover);
+    }
+    .node.top:not(:first-child) {
+        margin-top: var(--space-8);
+    }
+    /* What every entry has - the Relations fold and the lists in it - after the dossier, quieter. */
+    .node.generic:not(.selected) {
+        color: var(--colour-muted);
+    }
+    .node.generic:not(.selected) .node-icon {
+        color: var(--colour-faint);
+    }
+    .node.fold {
+        margin-top: var(--space-8);
+    }
+    /* The gap above the fold is part of the levels it sits in: their guides run through it. */
+    .node.fold .guide {
+        top: calc(-1 * var(--space-8));
     }
     /* A group of a list's rows: a campaign set. It reads as a heading of what is under it. */
     .node.group .label {
@@ -2387,7 +2476,7 @@ const Shell = styled.div`
         top: 0;
         bottom: 0;
         left: calc(
-            var(--space-8) + var(--level) * var(--space-8) +
+            var(--space-8) + var(--level) * var(--space-16) +
                 var(--icon-size-16) / 2
         );
         width: var(--space-1);

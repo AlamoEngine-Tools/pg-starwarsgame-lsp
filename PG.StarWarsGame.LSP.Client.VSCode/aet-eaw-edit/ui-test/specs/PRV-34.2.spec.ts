@@ -28,7 +28,11 @@ describe("PRV-34", () => {
             const relations = await railChildren(GAME_ONLY);
             for (const relation of relations.filter((r) => TAG_RELATIONS.includes(r.label)))
                 expect(relation).toMatchObject({ inert: true, title: "Not in the mod's files" });
-            expect(relations.find((r) => r.label === "Overrides")).toMatchObject({ inert: true, title: "Defined once" });
+            await railExpand("Relations", 2);
+            expect((await railChildren("Relations")).find((r) => r.label === "Overrides")).toMatchObject({
+                inert: true,
+                title: "Defined once",
+            });
             await openRow(GAME_ONLY);
             expect((await actions()).find((a) => a.label === "Go to definition")).toMatchObject({
                 disabled: true,

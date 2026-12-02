@@ -26,8 +26,12 @@ describe("PRV-34", () => {
             await selectRow(mod.modOnly);
             await railExpand(mod.modOnly, 1);
             const own = await railChildren(mod.modOnly);
-            expect(own.find((r) => r.label === "Overrides")).toMatchObject({ inert: true, title: "Defined once" });
             expect(own.filter((r) => TAG_RELATIONS.includes(r.label)).every((r) => /^[\d,]+$/.test(r.count))).toBe(true);
+            await railExpand("Relations", 2);
+            expect((await railChildren("Relations")).find((r) => r.label === "Overrides")).toMatchObject({
+                inert: true,
+                title: "Defined once",
+            });
             await browser.pause(200);
         });
     });

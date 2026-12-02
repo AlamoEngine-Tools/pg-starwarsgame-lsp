@@ -38,7 +38,8 @@ describe("PRV-40", () => {
             await selectRow(name);
             await railExpand(name);
             // An asset's users are counted when the relation is opened, which is how the report
-            // reached its 0: the node reads nothing until then.
+            // reached its 0: the node reads nothing until then. It is folded into Relations (#497).
+            await railExpand("Relations");
             await railExpand("References");
             expect(
                 (await railChildren("References")).map((n) => n.label),

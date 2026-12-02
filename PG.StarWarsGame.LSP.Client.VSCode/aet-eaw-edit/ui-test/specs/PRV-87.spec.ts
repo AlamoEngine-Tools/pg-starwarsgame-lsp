@@ -115,6 +115,8 @@ describe("PRV-87", () => {
             // manifest is no Lua script of its.
             const held = await holds(FACTION, 2, FACTION, "Campaign Map");
             expect(held.slice(0, 2)).toEqual([FACTION, "Campaign Map"]);
+            // Its dossier first; what every entry has - what refers to it, what it replaces - folded last.
+            expect(held[held.length - 1]).toBe("Relations");
             expect(held).not.toContain("Factions");
             expect(held).not.toContain("Lua Script");
             // The story says who plays its faction in this campaign, and hints at the manifest it is written in.

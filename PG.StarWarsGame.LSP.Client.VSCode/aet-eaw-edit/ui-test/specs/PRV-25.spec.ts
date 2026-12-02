@@ -42,7 +42,7 @@ describe("PRV-25", () => {
                 "Animations",
                 "Particle Systems",
                 "Textures",
-                "References",
+                "Relations",
             ]);
             await railExpand("Animations", 2);
             expect(lower((await railChildren("Animations")).map((n) => n.label))).toEqual([
@@ -88,7 +88,8 @@ describe("PRV-25", () => {
             await search("P_sandspeederheat");
             await selectRow("P_sandspeederheat.alo");
             await railExpand("P_sandspeederheat.alo", 1);
-            await railExpand("References", 2);
+            await railExpand("Relations", 2);
+            await railExpand("References", 3);
             expect(lower((await railChildren("References")).map((n) => n.label))).toContain("nv_sandspeeder.alo");
 
             await openRow("P_sandspeederheat.alo");

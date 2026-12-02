@@ -37,6 +37,7 @@ import {
     pathAbove,
     propertyLabel,
     propertyValue,
+    railRelations,
     railEntryName,
     railEntryTitle,
     reasonLabel,
@@ -1168,6 +1169,50 @@ describe("the campaign view's shape", () => {
         assert.equal(listedInPlace(relations[3]), false);
         assert.equal(listedInPlace(relations[0]), false);
         assert.equal(listedInPlace({ inline: true, count: null }), false);
+    });
+
+    it("lists an entry's dossier first and folds what every entry has into its relations", () => {
+        // A story: its plot files, battles and script in its place, then its names, then the generic part.
+        const story = [
+            { relation: "plotFiles", inline: true, count: 1 },
+            { relation: "flags", count: 11 },
+            { relation: "referencedBy", count: 3 },
+            { relation: "battles", inline: true, count: 9 },
+            { relation: "luaScript", inline: true, count: 1 },
+            { relation: "overrides", count: 0 },
+        ];
+        const split = railRelations(story);
+        assert.deepEqual(
+            split.dossier.map((r) => r.relation),
+            ["plotFiles", "battles", "luaScript", "flags"],
+        );
+        assert.deepEqual(
+            split.relations.map((r) => r.relation),
+            ["referencedBy", "overrides"],
+        );
+        // What an object names stays its dossier; what refers to it, loads it or is replaced by it does not.
+        const object = [
+            { relation: "models", count: 2 },
+            { relation: "usedBy", count: 4 },
+            { relation: "hardpoints", count: 6 },
+            { relation: "loadedBy", count: 1 },
+        ];
+        assert.deepEqual(
+            railRelations(object).dossier.map((r) => r.relation),
+            ["models", "hardpoints"],
+        );
+        assert.deepEqual(
+            railRelations(object).relations.map((r) => r.relation),
+            ["usedBy", "loadedBy"],
+        );
+        // A story's own reverse relations are its dossier: an event's waits and a flag's setters.
+        assert.deepEqual(
+            railRelations([
+                { relation: "waitedBy", count: 2 },
+                { relation: "setBy", count: 1 },
+            ]).relations,
+            [],
+        );
     });
 
     it("sums a campaign set up as the campaign view did", () => {

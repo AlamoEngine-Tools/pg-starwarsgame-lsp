@@ -170,7 +170,9 @@
   model, a trade route beneath a planet its two planets - and stops at 50 levels, where an entry stays and
   does not unfold. A kind's list shows the same columns at the top and beneath an entry, and keeps one column
   arrangement for both: the Trade Routes list shows each route's two ends, and a planet's starting forces show
-  a unit's type as every list of game objects does
+  a unit's type as every list of game objects does. An entry lists its own pages and what it names first, and
+  what every entry has - References, Loaded by and Overrides - last, folded under Relations. A list of an
+  outline is a band of its own, a size up, and the rail's rows are taller and indented further
   ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
 - **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page

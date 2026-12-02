@@ -77,7 +77,8 @@ describe("PRV-27", () => {
 
             await selectRow("Infantry");
             await railExpand("Infantry", 3);
-            await railExpand("References", 4);
+            await railExpand("Relations", 4);
+            await railExpand("References", 5);
             expect((await railChildren("References")).length).toBeGreaterThan(0);
         });
     });
