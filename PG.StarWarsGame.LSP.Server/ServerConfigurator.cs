@@ -214,6 +214,8 @@ public static class ServerConfigurator
             .WithHandler<PreviewStoryGraphHandler>()
             .WithHandler<GetWorkspaceSettingsHandler>()
             .WithHandler<SetWorkspaceSettingsHandler>()
+            .WithHandler<GetViewStateHandler>()
+            .WithHandler<SetViewPinHandler>()
             .WithHandler<GetStoryLayoutHandler>()
             .WithHandler<SetStoryLayoutHandler>()
             .WithHandler<StorySimStartHandler>()
@@ -307,6 +309,7 @@ public static class ServerConfigurator
                     .AddSingleton<IGlobalSuppressionStore,
                         GlobalSuppressionStore>();
                 services.AddSingleton<IWorkspaceSettingsStore, WorkspaceSettingsStore>();
+                services.AddSingleton<IViewStateStore, ViewStateStore>();
                 // What the simulator's world may name: the index's symbols. A factory only for the
                 // delegate that tells the client a session moved on.
                 services.AddSingleton<IStoryWorldSymbols, IndexWorldSymbols>();

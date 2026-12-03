@@ -350,6 +350,54 @@ export async function pickInPill(name: "Origin" | "Behaves like", starts: string
     await browser.pause(1_500);
 }
 
+/** What one of the plate's pills shows as its value. */
+export async function pillValue(name: "Origin" | "Behaves like"): Promise<string | null> {
+    await searchPlate();
+    return browser.execute(
+        (plate: string, starts: string) =>
+            document
+                .querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`)
+                ?.closest(".pill-select")
+                ?.querySelector(".pill-value")
+                ?.textContent?.trim() ?? null,
+        PLATE,
+        name,
+    );
+}
+
+/** The pin row at the foot of a pill's list (#381): what it says, whether it acts, and whether the pick is the pin. */
+export async function pinRow(
+    name: "Origin" | "Behaves like",
+): Promise<{ label: string; live: boolean; pressed: boolean; title: string; marked: boolean } | null> {
+    await pill(name);
+    const read = await browser.execute(
+        (plate: string, starts: string) => {
+            const frame = document.querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`)?.closest(".pill-select");
+            const row = frame?.querySelector<HTMLButtonElement>(".pill-flyout .pill-pin-row");
+            if (!frame || !row) return null;
+            return {
+                label: (row.textContent ?? "").trim(),
+                live: !row.disabled,
+                pressed: row.getAttribute("aria-pressed") === "true",
+                title: row.title,
+                marked: frame.querySelector(".pill-pinned") !== null,
+            };
+        },
+        PLATE,
+        name,
+    );
+    await pill(name);
+    return read;
+}
+
+/** Presses the pin row of a pill's list. */
+export async function pressPinRow(name: "Origin" | "Behaves like"): Promise<void> {
+    await pill(name);
+    await (await browser.$(`${PLATE} .pill-flyout .pill-pin-row`)).click();
+    await pill(name);
+    await browser.pause(1_500);
+}
+
 /** The rows of the plate's Behaves like pill. */
 export async function kindTags(): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
     await pill("Behaves like");

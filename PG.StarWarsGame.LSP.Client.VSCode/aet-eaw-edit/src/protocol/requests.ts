@@ -79,6 +79,8 @@ import type {
     ResolveReferenceParams,
     ResolveReferenceResult,
     SetWorkspaceSettingsParams,
+    SetViewPinParams,
+    ViewStateDto,
     WorkspaceSettingsDto,
 } from "./workspace";
 
@@ -136,6 +138,8 @@ interface NamedRequests {
     >;
     "aet/getWorkspaceSettings": Request<NoParams, WorkspaceSettingsDto>;
     "aet/setWorkspaceSettings": Request<SetWorkspaceSettingsParams, unknown>;
+    "aet/getViewState": Request<NoParams, ViewStateDto>;
+    "aet/setViewPin": Request<SetViewPinParams, ViewStateDto>;
     "aet/getEffectiveObject": Request<
         { objectId: string; typeName?: string | null },
         GetEffectiveObjectResult

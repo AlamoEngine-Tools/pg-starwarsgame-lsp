@@ -1445,6 +1445,80 @@ export function filterActive(filter: SearchFilter): boolean {
     );
 }
 
+/** The UI path the Origin pill's pin is kept under, in the project's view state (#381). */
+export const ORIGIN_PIN_PATH = "modBrowser/searchPlate/origin";
+
+/**
+ * Origins as a pin keeps them: a project by its name, which survives a change to the projects' order
+ * that a rank does not. One the workspace no longer has is left out.
+ */
+export function pinnedOrigins(
+    origins: readonly string[],
+    layers: readonly SymbolLayer[],
+): string[] {
+    return origins.flatMap((origin) => {
+        if (!origin.startsWith("layer:")) {
+            return [origin];
+        }
+        const rank = Number(origin.slice("layer:".length));
+        const layer = layers.find((l) => l.rank === rank);
+        return layer === undefined ? [] : [`layer:${layer.name}`];
+    });
+}
+
+/**
+ * A pin's values as the pill's origins, in the order the pill lists them. A project the workspace no
+ * longer has drops out, and a pin with nothing left is no pin.
+ */
+export function originsOfPin(
+    pinned: readonly string[] | null,
+    layers: readonly SymbolLayer[],
+): string[] | null {
+    if (pinned === null) {
+        return null;
+    }
+    const wanted = new Set(
+        pinned.flatMap((value) => {
+            if (!value.startsWith("layer:")) {
+                return [value];
+            }
+            const name = value.slice("layer:".length);
+            const layer = layers.find((l) => l.name === name);
+            return layer === undefined ? [] : [`layer:${layer.rank}`];
+        }),
+    );
+    const origins = originChoices(layers).filter((o) => wanted.has(o));
+    return origins.length > 0 ? origins : null;
+}
+
+/** Whether two picks hold the same values, in any order. */
+export function samePick(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((value) => b.includes(value));
+}
+
+/**
+ * The search a list starts at and the plate's reset goes back to: nothing narrowed, but the pinned
+ * origins when there are some (#381).
+ */
+export function restingFilter(pinned: readonly string[] | null): SearchFilter {
+    return pinned === null ? NO_FILTER : { ...NO_FILTER, origins: [...pinned] };
+}
+
+/**
+ * Whether a search is away from the one its list rests at - what the plate's reset acts on. The mode
+ * is no part of it: it narrows nothing without a pattern.
+ */
+export function awayFromRest(
+    filter: SearchFilter,
+    resting: SearchFilter,
+): boolean {
+    return (
+        filter.query !== "" ||
+        filter.kinds.length > 0 ||
+        !samePick(filter.origins, resting.origins)
+    );
+}
+
 /**
  * A table's column filters (#387): they narrow the rows it has loaded, on top of the search and
  * without asking the server.

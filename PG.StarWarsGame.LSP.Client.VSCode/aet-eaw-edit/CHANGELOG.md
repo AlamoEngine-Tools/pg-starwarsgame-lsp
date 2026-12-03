@@ -198,6 +198,12 @@
   the field, in three slots of one size, and an open plate is widened by its left edge, from 440 to 880 pixels;
   each editor keeps its width
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **A pinned Origin filter** - the Origin pill's list ends in a row that pins the origins picked for the
+  project, for example the mod's own without the game. Every Mod Browser list without a pick of its own starts
+  at the pin, in this session and the next; the pill carries a pin mark, its clear button goes back to the pin
+  and the plate's reset does too. Unpin clears it. The pin is kept in `.aetswg/settings/view.state.json`, a
+  project by its name
+  ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))
 - **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
   setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
   5000 by default; emptied, every list loads whole, without the two buttons

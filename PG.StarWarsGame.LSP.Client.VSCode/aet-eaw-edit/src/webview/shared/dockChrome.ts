@@ -1731,6 +1731,44 @@ export const pillSelectCss = `
         opacity: 0.5;
         cursor: default;
     }
+
+    /* The pin row (#381): the list's last row, below a divider, an action rather than a value. It
+       runs from edge to edge as a value's row does, and is pressed while the pick is the pin. */
+    .pill-select .pill-flyout .pill-pin-row {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--space-6);
+        margin-top: var(--space-4);
+        padding: var(--space-4) var(--space-12) var(--space-2);
+        border: 0;
+        border-top: var(--space-1) solid var(--colour-line);
+        background: transparent;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .pill-select .pill-flyout .pill-pin-row:hover:not(:disabled),
+    .pill-select .pill-flyout .pill-pin-row:focus-visible {
+        background: var(--colour-hover);
+    }
+
+    .pill-select .pill-flyout .pill-pin-row[aria-pressed="true"] {
+        color: var(--colour-action);
+    }
+
+    .pill-select .pill-flyout .pill-pin-row:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    /* A pill whose pick is kept for the project carries the pin beside its value. */
+    .pill-select .pill-pinned {
+        display: flex;
+        align-items: center;
+        flex: none;
+    }
 `;
 
 /**

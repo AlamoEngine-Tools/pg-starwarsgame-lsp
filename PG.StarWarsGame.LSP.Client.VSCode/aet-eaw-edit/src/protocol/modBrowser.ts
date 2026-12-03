@@ -25,16 +25,21 @@ export const GET_SYMBOL_OUTLINE = "aet/getSymbolOutline";
 export const GET_SYMBOL_PAGE = "aet/getSymbolPage";
 export const GET_SYMBOL_NODE = "aet/getSymbolNode";
 export const GET_SYMBOL_PREVIEW = "aet/getSymbolPreview";
+/** The project's view state, which keeps the Origin pill's pin (#381). */
+export const GET_VIEW_STATE = "aet/getViewState";
+export const SET_VIEW_PIN = "aet/setViewPin";
 
 /**
- * The requests the panel's webview may have relayed to its server, and no other: its own four,
- * and the encyclopedia card an object's preview embeds.
+ * The requests the panel's webview may have relayed to its server, and no other: its own four, the
+ * view state its pins are kept in, and the encyclopedia card an object's preview embeds.
  */
 export const MOD_BROWSER_METHODS: readonly RequestMethod[] = [
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_NODE,
     GET_SYMBOL_PREVIEW,
+    GET_VIEW_STATE,
+    SET_VIEW_PIN,
     GET_ENCYCLOPEDIA_ENTRY,
     // A model's tree in its preview, read as the model preview reads it.
     GET_MODEL_DETAIL,

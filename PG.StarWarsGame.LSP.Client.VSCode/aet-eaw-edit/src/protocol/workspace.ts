@@ -2,8 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // Workspace-wide requests that belong to no single editor. Mirrors
-// PG.StarWarsGame.LSP.Server/WorkspaceSettingsHandlers.cs, Variants/GetEffectiveObjectParams.cs and
-// Project/AdoptModProjectHandler.cs.
+// PG.StarWarsGame.LSP.Server/WorkspaceSettingsHandlers.cs, ViewStateHandlers.cs,
+// Variants/GetEffectiveObjectParams.cs and Project/AdoptModProjectHandler.cs.
 
 // ── aet/adoptModProject ──────────────────────────────────────────────────────
 
@@ -38,6 +38,25 @@ export interface SetWorkspaceSettingsParams {
     skipStoryDeleteConfirmation?: boolean;
     showThreadLanes?: boolean;
     showChapterLanes?: boolean;
+}
+
+// ── aet/getViewState / aet/setViewPin ────────────────────────────────────────
+
+/** The UI path a pin is kept under, and the pick it keeps (#381). */
+export interface ViewPinDto {
+    path: string;
+    values: string[];
+}
+
+/** What the panels keep for the project between sessions (.aetswg), each by the UI path of its element. */
+export interface ViewStateDto {
+    pins: ViewPinDto[];
+}
+
+/** Pins a pick at a UI path; no values unpins it. */
+export interface SetViewPinParams {
+    path: string;
+    values: string[] | null;
 }
 
 // ── aet/getEffectiveObject - variant inheritance preview ─────────────────────

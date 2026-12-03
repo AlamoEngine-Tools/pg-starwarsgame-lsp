@@ -18,6 +18,9 @@ export interface PillClearProps {
     /** Whether the pill is away from its resting value. */
     set: boolean;
 
+    /** Why it does nothing at the resting value; by default, that nothing is set. */
+    restingReason?: string;
+
     /** Why the whole pill cannot be used, while it cannot. */
     pillDisabledReason?: string;
 
@@ -27,6 +30,7 @@ export interface PillClearProps {
 export function PillClear({
     label,
     set,
+    restingReason,
     pillDisabledReason,
     onClear,
 }: PillClearProps): React.JSX.Element {
@@ -38,7 +42,9 @@ export function PillClear({
             title={label}
             disabled={!set || pillDisabledReason !== undefined}
             disabledReason={
-                pillDisabledReason ?? l10n.t("{0} - nothing is set", label)
+                pillDisabledReason ??
+                restingReason ??
+                l10n.t("{0} - nothing is set", label)
             }
             onClick={(event) => {
                 // The button is disabled by what it does, so the focus goes to the pill's list.

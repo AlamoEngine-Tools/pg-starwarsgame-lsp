@@ -13,6 +13,7 @@ const pill = (props: {
     values?: string[];
     open?: boolean;
     disabledReason?: string;
+    pinned?: string[] | null;
 }): string => {
     const enablement: Enablement =
         props.disabledReason === undefined
@@ -36,6 +37,16 @@ const pill = (props: {
             clearLabel="Clear the filter - Behaves like"
             startOpen={props.open}
             {...enablement}
+            pin={
+                props.pinned === undefined
+                    ? undefined
+                    : {
+                          values: props.pinned,
+                          name: "Behaves like",
+                          onPin: () => undefined,
+                          onUnpin: () => undefined,
+                      }
+            }
             onToggle={() => undefined}
             onClear={() => undefined}
         />,
@@ -123,5 +134,85 @@ describe("PillMultiSelect", () => {
             }),
             /pill-clear" title="Only a game object behaves like a kind"[^>]*disabled=""/,
         );
+    });
+
+    describe("with a pin (#381)", () => {
+        /** The pin row at the foot of the open list. */
+        const row = (html: string): string =>
+            /<button[^>]*class="pill-pin-row"[^>]*>.*?<\/button>/.exec(
+                html,
+            )?.[0] ?? "";
+
+        it("has no pin row on a pill that keeps no pin", () => {
+            assert.doesNotMatch(
+                pill({ values: ["Hero"], open: true }),
+                /pill-pin-row/,
+            );
+        });
+
+        it("offers the pick, as the last row of the list", () => {
+            const html = pill({ values: ["Hero"], open: true, pinned: null });
+
+            assert.match(row(html), /Pin the selection/);
+            assert.doesNotMatch(row(html), /disabled=""/);
+            assert.doesNotMatch(row(html), /aria-pressed="true"/);
+            assert.match(
+                html,
+                /<\/div><button[^>]*class="pill-pin-row"[^>]*>.*<\/button><\/div><\/div>$/,
+            );
+        });
+
+        it("has nothing to pin while nothing is picked", () => {
+            const html = pill({ open: true, pinned: null });
+
+            assert.match(row(html), /disabled=""/);
+            assert.match(row(html), /title="Nothing picked"/);
+        });
+
+        it("unpins at the pin, pressed, and marks the pill", () => {
+            const html = pill({
+                values: ["Hero"],
+                open: true,
+                pinned: ["Hero"],
+            });
+
+            assert.match(row(html), /aria-pressed="true"/);
+            assert.match(row(html), /Unpin/);
+            assert.match(html, /class="pill-pinned"/);
+        });
+
+        it("replaces the pin with another pick", () => {
+            const html = pill({
+                values: ["Hero", "Planet"],
+                open: true,
+                pinned: ["Hero"],
+            });
+
+            assert.match(row(html), /Replace the pin/);
+            assert.doesNotMatch(row(html), /aria-pressed="true"/);
+            assert.match(html, /class="pill-pinned"/);
+        });
+
+        it("has no mark while nothing is pinned", () => {
+            assert.doesNotMatch(
+                pill({ values: ["Hero"], pinned: null }),
+                /pill-pinned/,
+            );
+        });
+
+        it("clears back to the pin, and has nothing to clear at it", () => {
+            assert.match(
+                pill({ values: ["Planet"], pinned: ["Hero"] }),
+                /pill-clear" title="Back to the pin - Behaves like"/,
+            );
+            assert.match(
+                pill({ values: ["Hero"], pinned: ["Hero"] }),
+                /pill-clear" title="Behaves like - at the pin"[^>]*disabled=""/,
+            );
+            assert.doesNotMatch(
+                pill({ values: [], pinned: ["Hero"] }),
+                /pill-clear"[^>]*disabled=""/,
+            );
+        });
     });
 });

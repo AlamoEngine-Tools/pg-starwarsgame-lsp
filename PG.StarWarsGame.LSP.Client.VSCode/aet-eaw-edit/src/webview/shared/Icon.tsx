@@ -103,6 +103,7 @@ import {
     IconPerspective,
     IconPhoto,
     IconPin,
+    IconPinned,
     IconPlanet,
     IconPlayerPause,
     IconPlayerPlay,
@@ -339,6 +340,10 @@ const ICONS = {
     moreActions: IconDots,
     /** Keeps a preview tab open, so the next entry opened gets a tab of its own. */
     pin: IconPin,
+    /** Pins a filter's pick for the project, the value its clear button goes back to (#381). */
+    pinSelection: IconPin,
+    /** A filter whose pick is pinned for the project. */
+    pinnedSelection: IconPinned,
     /** The column a table is sorted by, and which way. */
     sortAscending: IconArrowUp,
     sortDescending: IconArrowDown,

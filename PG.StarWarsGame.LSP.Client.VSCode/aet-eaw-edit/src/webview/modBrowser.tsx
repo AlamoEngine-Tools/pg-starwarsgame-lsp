@@ -31,6 +31,8 @@ import {
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_PREVIEW,
+    GET_VIEW_STATE,
+    SET_VIEW_PIN,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
     GetSymbolPageParams,
@@ -62,6 +64,7 @@ import {
     ColumnFilters,
     columnFiltersActive,
     columnTable,
+    awayFromRest,
     filterActive,
     filteredRows,
     footLabel,
@@ -82,6 +85,10 @@ import {
     nextOffset,
     NO_COLUMN_FILTERS,
     NO_FILTER,
+    ORIGIN_PIN_PATH,
+    originsOfPin,
+    pinnedOrigins,
+    restingFilter,
     opensOutline,
     originChoices,
     originLabel,
@@ -504,6 +511,11 @@ function App(): React.JSX.Element {
     /** The outline shown, for the message handler, which outlives every render. */
     const shownOutline = useRef<SymbolOutline | null>(null);
     const [summary, setSummary] = useState<GetSymbolOutlineResult | null>(null);
+    /**
+     * The Origin pill's pin, as the project's view state keeps it - projects by name (#381). Every list
+     * without a pick of its own starts at it.
+     */
+    const [originPin, setOriginPin] = useState<string[] | null>(null);
     /** The outline the summary is of: a target waits for its own outline's (#386). */
     const [summaryOf, setSummaryOf] = useState<SymbolOutline | null>(null);
     /** An entry a command asked the browser to go to, until the outline it is in is listed. */
@@ -638,6 +650,16 @@ function App(): React.JSX.Element {
         [summary],
     );
 
+    // The pin is the project's, read once: the panel belongs to one project for its whole life.
+    useEffect(() => {
+        void request(GET_VIEW_STATE, {}).then((state) =>
+            setOriginPin(
+                state?.pins.find((p) => p.path === ORIGIN_PIN_PATH)?.values ??
+                    null,
+            ),
+        );
+    }, []);
+
     useEffect(() => {
         if (outline === null) {
             return;
@@ -724,7 +746,11 @@ function App(): React.JSX.Element {
         setRevealing(null);
         bringIntoSight(index, shownRows.current[index].depth, "centre");
     });
-    const filter = (list && filters[list.key]) ?? NO_FILTER;
+    /** The pinned origins, as the pill's values; null while nothing is pinned. */
+    const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
+    /** The search a list without one of its own is at, and the plate's reset goes back to. */
+    const resting = restingFilter(originsPinned);
+    const filter = (list && filters[list.key]) ?? resting;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
     // What the search asks the server for; the mode is no part of it without a pattern.
@@ -957,7 +983,7 @@ function App(): React.JSX.Element {
             GET_SYMBOL_PAGE,
             pageRequest(
                 node,
-                filters[node.key] ?? NO_FILTER,
+                filters[node.key] ?? resting,
                 sorts[node.key],
                 limit.current,
             ),
@@ -1091,8 +1117,11 @@ function App(): React.JSX.Element {
                 setFilters((known) => ({ ...known, [node.key]: searched }));
                 dropDraft(node.key);
             }
-        } else if (row !== undefined && filters[node.key]) {
-            // Found among all the rows: a search left on the list would list others.
+        } else if (
+            row !== undefined &&
+            filterActive(filters[node.key] ?? resting)
+        ) {
+            // Found among all the rows: a search left on the list, or the pin, would list others.
             setFilters((known) => ({ ...known, [node.key]: NO_FILTER }));
             dropDraft(node.key);
         }
@@ -1430,7 +1459,7 @@ function App(): React.JSX.Element {
     const applySearch = (key: string, patch: Partial<Filter>): void =>
         setFilters((known) => ({
             ...known,
-            [key]: { ...(known[key] ?? NO_FILTER), ...patch },
+            [key]: { ...(known[key] ?? resting), ...patch },
         }));
 
     /** The pattern as typed, and the search's once the typing settles. */
@@ -1447,10 +1476,20 @@ function App(): React.JSX.Element {
         );
     };
 
-    /** The list's search back to nothing. The mode stays: it narrows nothing by itself. */
+    /** The list's search back to where it rests: nothing, or the pin. The mode stays: it narrows nothing by itself. */
     const resetSearch = (): void => {
         dropDraft(list.key);
-        applySearch(list.key, { ...NO_FILTER, mode: filter.mode });
+        applySearch(list.key, { ...resting, mode: filter.mode });
+    };
+
+    /** Keeps the list's origins as the project's pin, or lets the pin go and the list with it (#381). */
+    const setPin = (origins: readonly string[] | null): void => {
+        const values = origins === null ? null : pinnedOrigins(origins, layers);
+        setOriginPin(values);
+        if (origins === null) {
+            applySearch(list.key, { origins: [] });
+        }
+        void request(SET_VIEW_PIN, { path: ORIGIN_PIN_PATH, values });
     };
 
     const applyColumnFilters = (next: ColumnFilters): void =>
@@ -1951,12 +1990,16 @@ function App(): React.JSX.Element {
                                 onOpen={setSearchOpen}
                                 pattern={drafts[list.key] ?? filter.query}
                                 search={filter}
+                                resting={resting}
+                                pinned={originsPinned}
                                 kinds={kinds}
                                 layers={layers}
                                 onPattern={typePattern}
                                 onChange={(patch) =>
                                     applySearch(list.key, patch)
                                 }
+                                onPin={() => setPin(filter.origins)}
+                                onUnpin={() => setPin(null)}
                                 onReset={resetSearch}
                             />
                         }
@@ -2482,10 +2525,14 @@ function ListSearch({
     onOpen,
     pattern,
     search,
+    resting,
+    pinned,
     kinds,
     layers,
     onPattern,
     onChange,
+    onPin,
+    onUnpin,
     onReset,
 }: {
     open: boolean;
@@ -2493,11 +2540,17 @@ function ListSearch({
     /** The pattern as typed, which the search takes once the typing settles. */
     pattern: string;
     search: SearchFilter;
+    /** The search the list rests at: nothing, or the pinned origins (#381). */
+    resting: SearchFilter;
+    /** The pinned origins; null while nothing is pinned. */
+    pinned: string[] | null;
     /** Every kind the server counted over the list; none for a list without game objects. */
     kinds: SymbolKindCount[];
     layers: GetSymbolOutlineResult["layers"];
     onPattern: (pattern: string) => void;
     onChange: (patch: Partial<SearchFilter>) => void;
+    onPin: () => void;
+    onUnpin: () => void;
     onReset: () => void;
 }): React.JSX.Element {
     const picked = (
@@ -2529,7 +2582,7 @@ function ListSearch({
             open={open}
             pattern={pattern}
             mode={search.mode}
-            filtered={filterActive({ ...search, query: pattern })}
+            filtered={awayFromRest({ ...search, query: pattern }, resting)}
             // Compiled here as well as on the server, to say why a regular expression finds nothing.
             error={compileMatcher(pattern, search.mode).error}
             placeholder={l10n.t("Search by name")}
@@ -2584,12 +2637,18 @@ function ListSearch({
                             "Clear the filter - {0}",
                             l10n.t("Origin"),
                         )}
+                        pin={{
+                            values: pinned,
+                            name: l10n.t("Origin"),
+                            onPin,
+                            onUnpin,
+                        }}
                         onToggle={(origin) =>
                             onChange({
                                 origins: toggled(search.origins, origin),
                             })
                         }
-                        onClear={() => onChange({ origins: [] })}
+                        onClear={() => onChange({ origins: pinned ?? [] })}
                     />
                 </>
             }

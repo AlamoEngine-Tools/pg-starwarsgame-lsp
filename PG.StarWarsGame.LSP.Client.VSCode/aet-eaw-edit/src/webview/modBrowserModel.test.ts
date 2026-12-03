@@ -41,6 +41,12 @@ import {
     previewLayout,
     noteLabel,
     opensOutline,
+    awayFromRest,
+    ORIGIN_PIN_PATH,
+    originsOfPin,
+    pinnedOrigins,
+    restingFilter,
+    samePick,
     pathAbove,
     pinnedLevels,
     pinnedTop,
@@ -1638,5 +1644,67 @@ describe("the rail's pinned path", () => {
         assert.equal(pinnedLevels(200), 3);
         assert.equal(pinnedLevels(199), 2);
         assert.equal(pinnedLevels(0), 0);
+    });
+});
+
+describe("the Origin pill's pin (#381)", () => {
+    const layers = [
+        { rank: 1, name: "Base" },
+        { rank: 2, name: "MyMod" },
+    ];
+
+    it("is kept under the UI path of its pill", () => {
+        assert.equal(ORIGIN_PIN_PATH, "modBrowser/searchPlate/origin");
+    });
+
+    it("keeps a project by its name, the game as itself", () => {
+        assert.deepEqual(pinnedOrigins(["layer:2", "game"], layers), [
+            "layer:MyMod",
+            "game",
+        ]);
+    });
+
+    it("reads a pin back as the pill's origins, in the pill's order, whatever the ranks are now", () => {
+        const moved = [
+            { rank: 5, name: "MyMod" },
+            { rank: 1, name: "Base" },
+        ];
+        assert.deepEqual(originsOfPin(["game", "layer:MyMod"], moved), [
+            "layer:5",
+            "game",
+        ]);
+    });
+
+    it("drops a project the workspace no longer has, and is no pin once nothing is left", () => {
+        assert.deepEqual(originsOfPin(["layer:Gone", "game"], layers), [
+            "game",
+        ]);
+        assert.equal(originsOfPin(["layer:Gone"], layers), null);
+        assert.equal(originsOfPin(null, layers), null);
+    });
+
+    it("compares picks without their order", () => {
+        assert.ok(samePick(["game", "layer:2"], ["layer:2", "game"]));
+        assert.ok(!samePick(["game"], ["game", "layer:2"]));
+        assert.ok(samePick([], []));
+    });
+
+    it("is the search a list rests at: nothing narrowed but the pinned origins", () => {
+        assert.deepEqual(restingFilter(null), NO_FILTER);
+        assert.deepEqual(restingFilter(["layer:2"]), {
+            ...NO_FILTER,
+            origins: ["layer:2"],
+        });
+    });
+
+    it("leaves the plate's reset nothing to do at the pin, and something anywhere else", () => {
+        const rest = restingFilter(["layer:2"]);
+
+        assert.ok(!awayFromRest(rest, rest));
+        assert.ok(!awayFromRest({ ...rest, mode: "regex" }, rest));
+        assert.ok(awayFromRest({ ...rest, origins: [] }, rest));
+        assert.ok(awayFromRest({ ...rest, query: "x" }, rest));
+        assert.ok(awayFromRest({ ...rest, kinds: ["Hero"] }, rest));
+        assert.ok(!awayFromRest(NO_FILTER, restingFilter(null)));
     });
 });
