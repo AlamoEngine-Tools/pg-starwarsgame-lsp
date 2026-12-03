@@ -211,6 +211,9 @@
 
 ### Fixes
 
+- **A new search keeps the rows a list has loaded** - a changed pattern, pill or sort, and a refresh, loaded a
+  Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as were
+  loaded are loaded again ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))
 - **A menu's highlight fills the menu** - the highlight of an item in the Mod Browser's context menu was as
   wide as the item's text, and the story graph's path menu left a margin beside it. A row is highlighted from
   edge to edge ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))

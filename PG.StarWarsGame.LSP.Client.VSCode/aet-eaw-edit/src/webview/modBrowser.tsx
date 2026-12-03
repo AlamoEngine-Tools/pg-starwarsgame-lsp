@@ -552,6 +552,8 @@ function App(): React.JSX.Element {
     /** It as a request's limit, which a list loaded whole goes without. */
     const limit = useRef<number>(undefined);
     limit.current = maxRows ?? undefined;
+    /** Set by a changed setting: the next load starts over at the new number instead of keeping the rows (#379). */
+    const startOver = useRef(false);
     /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
     const [sorts, setSorts] = useState<Record<string, SortState>>({});
     /** Bumped when a table's columns are sized or moved: the layout is read from the size store. */
@@ -610,6 +612,7 @@ function App(): React.JSX.Element {
             if (msg.type === "maxRows") {
                 setMaxRows(msg.maxRows);
                 if (shownOutline.current !== null) {
+                    startOver.current = true;
                     setRefreshed((n) => n + 1);
                 }
             }
@@ -733,12 +736,13 @@ function App(): React.JSX.Element {
     ]);
 
     const load = useCallback(
+        /** Loads a page from `offset`, and on page by page until `upTo` rows are there: no end for Load all. */
         async (
             node: ListNode,
             applied: Filter,
             sorted: SortState | undefined,
             offset: number,
-            all = false,
+            upTo = 0,
         ) => {
             setLoading(true);
             const turn = (asked.current.get(node.key) ?? 0) + 1;
@@ -772,7 +776,7 @@ function App(): React.JSX.Element {
                     return;
                 }
                 setKinds(result?.kinds ?? []);
-                at = all ? nextOffset(from, rows.length, total) : null;
+                at = nextOffset(from, rows.length, total, upTo);
             }
             setLoading(false);
         },
@@ -781,7 +785,13 @@ function App(): React.JSX.Element {
 
     useEffect(() => {
         if (list !== null) {
-            void load(list, filter, sort, 0);
+            // As many rows as were loaded come back, those Load more added included, unless the
+            // setting changed (#379).
+            const keep = startOver.current
+                ? 0
+                : (loaded[list.key]?.rows.length ?? 0);
+            startOver.current = false;
+            void load(list, filter, sort, 0, keep);
         }
         // The list is followed by its key: a new object for the same list must not reload it.
     }, [list?.key, searched, sort, refreshed, load]);
@@ -1861,7 +1871,7 @@ function App(): React.JSX.Element {
                             void load(list, filter, sort, rows.length)
                         }
                         onAll={() =>
-                            void load(list, filter, sort, rows.length, true)
+                            void load(list, filter, sort, rows.length, Infinity)
                         }
                         whole={maxRows === null}
                         sort={sort ?? null}

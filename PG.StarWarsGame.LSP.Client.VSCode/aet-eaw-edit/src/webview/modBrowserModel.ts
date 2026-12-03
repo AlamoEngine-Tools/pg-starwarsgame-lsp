@@ -1519,14 +1519,16 @@ export function footLabel(
 }
 
 /**
- * Where Load all goes on after an answer: the row after its last, or null once every row is there.
+ * Where loading goes on after an answer: the row after its last, or null once every row is there or
+ * once `upTo` rows are - Load all asks for no end, a changed search for the rows loaded before (#379).
  * An answer without rows ends it too, so a total the list no longer holds cannot ask forever.
  */
 export function nextOffset(
     offset: number,
     got: number,
     total: number,
+    upTo = Infinity,
 ): number | null {
     const next = offset + got;
-    return got > 0 && next < total ? next : null;
+    return got > 0 && next < total && next < upTo ? next : null;
 }

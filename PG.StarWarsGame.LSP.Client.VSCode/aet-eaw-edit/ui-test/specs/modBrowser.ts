@@ -333,6 +333,23 @@ export async function search(name: string, kinds: string[] = [], origins: string
     await browser.pause(1_500);
 }
 
+/** Types a pattern into the plate's field and keeps every other part of the search as it is. */
+export async function typePattern(text: string): Promise<void> {
+    await searchPlate();
+    await (await browser.$(`${PLATE} .search-plate-field`)).setValue(text);
+    await browser.pause(1_500);
+}
+
+/** Picks the entries of one pill whose labels start so, and keeps every other part of the search as it is. */
+export async function pickInPill(name: "Origin" | "Behaves like", starts: string[]): Promise<void> {
+    await pill(name);
+    for (const entry of starts) {
+        await pick(entry);
+    }
+    await pill(name);
+    await browser.pause(1_500);
+}
+
 /** The rows of the plate's Behaves like pill. */
 export async function kindTags(): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
     await pill("Behaves like");

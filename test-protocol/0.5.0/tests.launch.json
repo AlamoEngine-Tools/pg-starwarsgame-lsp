@@ -821,6 +821,9 @@
   "PRV-90": {
     "open": "{repo}\\foc"
   },
+  "PRV-91": {
+    "open": "{repo}\\eaw"
+  },
   "STY-12": {
     "open": "{repo}\\eaw",
     "settings": {

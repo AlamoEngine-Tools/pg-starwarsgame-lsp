@@ -796,6 +796,25 @@ describe("loading everything a list holds", () => {
     });
 });
 
+/** A changed search, sort or refresh (#379): the list asks again for as many rows as it had loaded. */
+describe("loading a list again as far as it was loaded", () => {
+    it("goes on page by page until the rows loaded before are back", () => {
+        assert.equal(nextOffset(0, 200, 4312, 600), 200);
+        assert.equal(nextOffset(200, 200, 4312, 600), 400);
+        assert.equal(nextOffset(400, 200, 4312, 600), null);
+    });
+
+    it("stops at what the search holds, below what was loaded", () => {
+        assert.equal(nextOffset(0, 200, 350, 600), 200);
+        assert.equal(nextOffset(200, 150, 350, 600), null);
+    });
+
+    it("asks for one page when no more than one was loaded", () => {
+        assert.equal(nextOffset(0, 200, 4312, 200), null);
+        assert.equal(nextOffset(0, 200, 4312, 0), null);
+    });
+});
+
 /**
  * The Localisation and Story outlines (#384): the server names their pages by what they hold - a
  * file's path, a campaign's name - so the words are read off the key.
