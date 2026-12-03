@@ -282,6 +282,16 @@ function Invoke-Extra([string] $testId) {
             if (Test-Path $source) { Copy-Item $source $dest -Force }
             else { Write-Warning "PRV-61: $source not found; $dest is missing." }
         }
+        'PRV-93' {
+            # A texture of each format at its own size, and a DDS cut off in its header: every one generated, so
+            # no game file is part of the fixture.
+            $dest = 'C:\temp\aet-test-PRV-tex\Data\Art\Textures'
+            $make = Join-Path $here 'make_textures.py'
+            python $make dds (Join-Path $dest 'Prv93_Dds.dds') 64
+            python $make tga (Join-Path $dest 'Prv93_Tga.tga') 32
+            python $make png (Join-Path $dest 'Prv93_Png.png') 16
+            python $make broken (Join-Path $dest 'Prv93_Broken.dds')
+        }
     }
 }
 

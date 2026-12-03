@@ -158,6 +158,8 @@ import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
 import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { readTexture, type TextureReading } from "./texture/textureReading";
+import { textureCanvasCss } from "./texture/textureCanvasCss";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
@@ -186,6 +188,50 @@ function loadModelDetail(model: string): Promise<GetModelDetailResult | null> {
     return request(GET_MODEL_DETAIL, {
         modelReference: model,
     });
+}
+
+/** How many texture readings are kept: a texture's two tiles share one, and a few tabs' stay at hand. */
+const TEXTURE_READINGS_KEPT = 8;
+const textureReadings = new Map<string, Promise<TextureReading>>();
+let textureRequests = 0;
+
+/**
+ * A texture's reading for its Picture and Texture tiles (#498): its bytes from the host, decoded once
+ * for both. The newest few are kept, so a tab opened again does not ask again; a refresh lets them go.
+ */
+function loadTexture(name: string): Promise<TextureReading> {
+    const key = name.toLowerCase();
+    const held = textureReadings.get(key);
+    if (held !== undefined) {
+        return held;
+    }
+
+    const request = ++textureRequests;
+    const reading = new Promise<TextureReading>((resolve) => {
+        const stop = transport.listen((data) => {
+            const msg = data as ModBrowserToWebview;
+            if (msg.type !== "texture" || msg.request !== request) {
+                return;
+            }
+            stop();
+            resolve(
+                msg.data
+                    ? readTexture(msg.data)
+                    : {
+                          texture: null,
+                          facts: null,
+                          reason: msg.error ?? l10n.t("No file found"),
+                      },
+            );
+        });
+        post({ type: "requestTexture", name, request });
+    });
+
+    textureReadings.set(key, reading);
+    while (textureReadings.size > TEXTURE_READINGS_KEPT) {
+        textureReadings.delete(textureReadings.keys().next().value!);
+    }
+    return reading;
 }
 
 // ── the tree ───────────────────────────────────────────────────────────────
@@ -617,6 +663,7 @@ function App(): React.JSX.Element {
             }
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
+                textureReadings.clear();
                 setRefreshed((n) => n + 1);
             }
             // The setting changed: what was loaded is asked for again by its new number. The first
@@ -2441,6 +2488,7 @@ function TabContent({
                     <CardSection objectId={objectId} fitWidth={width} />
                 ),
                 modelDetail: loadModelDetail,
+                texture: loadTexture,
             }}
         />
     );
@@ -2664,6 +2712,7 @@ const Shell = styled.div`
     ${pillSelectCss}
     ${searchPlateCss}
     ${problemsPanelCss}
+    ${textureCanvasCss}
 
     display: grid;
     grid-template-columns: var(--rail-width, 260px) minmax(0, 1fr);

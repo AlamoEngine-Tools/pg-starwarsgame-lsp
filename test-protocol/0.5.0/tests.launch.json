@@ -827,6 +827,9 @@
   "PRV-92": {
     "open": "{repo}\\eaw"
   },
+  "PRV-93": {
+    "open": "C:\\temp\\aet-test-PRV-tex"
+  },
   "STY-12": {
     "open": "{repo}\\eaw",
     "settings": {

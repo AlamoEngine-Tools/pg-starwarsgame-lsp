@@ -204,6 +204,12 @@
   and the plate's reset does too. Unpin clears it. The pin is kept in `.aetswg/settings/view.state.json`, a
   project by its name
   ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))
+- **A texture opens as its picture in the Mod Browser** - a texture entry opens into a page with its picture
+  down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives
+  what the decoded file says: its dimensions, its format with a DDS file's compression, its mip levels and
+  whether it has an alpha channel. A DDS, TGA or PNG file opens, loose or packed in the game's archives, and
+  one that no decoder reads says why in the picture's place
+  ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
 - **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
   setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
   5000 by default; emptied, every list loads whole, without the two buttons
@@ -217,6 +223,9 @@
 
 ### Fixes
 
+- **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
+  shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
+  opaque ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
 - **A new search keeps the rows a list has loaded** - a changed pattern, pill or sort, and a refresh, loaded a
   Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as were
   loaded are loaded again ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))

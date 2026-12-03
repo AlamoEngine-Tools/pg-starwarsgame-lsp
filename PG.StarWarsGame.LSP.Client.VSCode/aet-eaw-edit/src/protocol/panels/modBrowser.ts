@@ -117,9 +117,21 @@ export type ModBrowserToHost =
     | ModBrowserOpenLocation
     | ModBrowserCopy
     | ModBrowserReveal
+    | ModBrowserRequestTexture
     | ModBrowserOpenLocalisation
     | ModBrowserCloseLocalisation
     | ModBrowserLocalisationToHost;
+
+/**
+ * A texture entry's bytes, by its name (#498). Bytes do not ride the relayed JSON requests: the host
+ * collects them off the server's pipe, as the model preview's are.
+ */
+export interface ModBrowserRequestTexture {
+    type: "requestTexture";
+    name: string;
+    /** Echoed in the answer, so the page takes only the answer to its latest request. */
+    request: number;
+}
 
 /** The outline to show: the one the reader picked in the view. */
 export interface ModBrowserOutline {
@@ -147,6 +159,17 @@ export interface ModBrowserGoTo {
     target: ModBrowserTarget;
 }
 
+/** A texture's bytes, or why there are none. */
+export interface ModBrowserTexture {
+    type: "texture";
+    name: string;
+    request: number;
+    /** The extension the file was found under; the bytes pick the decoder. */
+    format: string | null;
+    data: Uint8Array | null;
+    error: string | null;
+}
+
 /**
  * A localisation page's files are ready to be shown: which of the two editors they get, or why
  * they cannot be opened.
@@ -171,5 +194,6 @@ export type ModBrowserToWebview =
     | ModBrowserRefresh
     | ModBrowserMaxRows
     | ModBrowserGoTo
+    | ModBrowserTexture
     | ModBrowserLocalisationOpened
     | ModBrowserLocalisationToWebview;

@@ -335,20 +335,40 @@ public sealed class SymbolPreviewsTest
         Assert.DoesNotContain(Previews().Preview(Page, "Coruscant").Tiles, t => t.Kind == "encyclopedia");
     }
 
-    // A preview that would be its header alone is none: a texture, a sound, an animation and an enum
-    // have nothing to show yet (maintainer, 2026-10-22).
+    // A preview that would be its header alone is none: a sound and an animation have nothing to
+    // show yet (maintainer, 2026-10-22).
     [Fact]
     public void AnEntryWhosePreviewWouldBeItsHeaderAlone_OrNoEntryAtAll_HasNoPreview()
     {
         var previews = Previews();
 
-        Assert.Null(previews.Preview("textures", "data/art/textures/sd.dds").Adapter);
         Assert.Null(previews.Preview("animations", Idle).Adapter);
         Assert.Null(previews.Preview("models", "nothing.alo").Adapter);
         Assert.Null(previews.Preview(Page, "Nothing_By_This_Name").Adapter);
         Assert.False(SymbolPreviews.HasPreview("animations"));
         Assert.True(SymbolPreviews.HasPreview("models"));
         Assert.True(SymbolPreviews.HasPreview("xml:SFXEvent"));
+    }
+
+    // The picture is the page's main content, down the right half; what the decoded file says about
+    // itself and what uses it are under the header. The webview reads both the picture and its facts
+    // from the file by name, as the model preview reads its textures (#498).
+    [Fact]
+    public void ATexture_ShowsItsPictureDownTheRight_ItsFactsAndUsersUnderItsHeader()
+    {
+        var preview = Previews().Preview("textures", "data/art/textures/sd.dds");
+
+        Assert.Equal("texture", preview.Adapter);
+        Assert.Equal((6, 6), (preview.Columns, preview.Rows));
+        Assert.Equal(
+            [("identity", 0, 0, 3, 2), ("texture", 0, 2, 3, 2), ("entries", 0, 4, 3, 2), ("picture", 3, 0, 3, 6)],
+            Layout(preview));
+        Assert.Equal(["sd.dds", "sd.dds"],
+            preview.Tiles.Where(t => t.Kind is "picture" or "texture").Select(t => t.ObjectId));
+        Assert.True(SymbolPreviews.HasPreview("textures"));
+        // The model that names it as the .tga the game takes for it, and the effect that names it.
+        Assert.Equal("usedBy", preview.Tiles.Single(t => t.Kind == "entries").Relation);
+        Assert.Equal(2, preview.Tiles.Single(t => t.Kind == "entries").Count);
     }
 
     [Fact]

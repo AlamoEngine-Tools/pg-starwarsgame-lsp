@@ -5,12 +5,14 @@ game file is part of a fixture.
     python make_textures.py tga <path> [size]
     python make_textures.py png <path> [size]
     python make_textures.py dds <path> [size]
+    python make_textures.py broken <path>
     python make_textures.py rename <model> OLD=NEW [OLD=NEW ...]
 
 A bare path writes the TGA PRV-56 (#418) filters and mipmaps. The TGA is uncompressed 32-bit true colour
 (image type 2, descriptor 8: eight alpha bits, rows bottom-up), pixels BGRA. The PNG is 8-bit RGBA (colour
 type 6), one filter-0 scanline after another, deflated. The DDS is uncompressed 32-bit A8R8G8B8 with no mip
-chain. Each format draws its own colours, so a screenshot tells them apart.
+chain. Each format draws its own colours, so a screenshot tells them apart. `broken` writes a DDS cut off
+inside its header, which no decoder reads - for PRV-93 (#498).
 
 `rename` rewrites texture names inside a model in place - for PRV-59 (#420), whose models are copies of a
 game model naming textures the test needs under other names and formats. A name is stored with its length,
@@ -95,12 +97,20 @@ def rename(model, pairs):
         f.write(data)
 
 
+def broken():
+    """The DDS magic and the first few bytes of a header that never ends."""
+    return b"DDS " + struct.pack("<II", 124, 0x1007) + b"\0" * 12
+
+
 WRITERS = {"tga": tga, "png": png, "dds": dds}
 
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args and args[0] == "rename":
         rename(args[1], args[2:])
+    elif args and args[0] == "broken":
+        write(args[1], broken())
+        print(f"wrote {args[1]} (a DDS cut off in its header)")
     elif args and args[0] in WRITERS:
         size = int(args[2]) if len(args) > 2 else 128
         write(args[1], WRITERS[args[0]](size))

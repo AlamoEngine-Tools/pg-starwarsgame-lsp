@@ -21,6 +21,7 @@ import {
     type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
 import { StoryGraphPanel } from "./storyGraphPanel";
+import { fetchTexture } from "./textureFetch";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
@@ -197,6 +198,22 @@ export class ModBrowserPanel extends WebviewPanelHost<
         }
         if (msg.type === "copy" && typeof msg.text === "string") {
             await vscode.env.clipboard.writeText(msg.text);
+        }
+        // A texture entry's picture (#498): the bytes off the server's pipe, as the model preview's.
+        if (
+            msg.type === "requestTexture" &&
+            typeof msg.name === "string" &&
+            msg.name !== ""
+        ) {
+            const texture = await fetchTexture(this.project.gateway, msg.name);
+            this.post({
+                type: "texture",
+                name: msg.name,
+                request: msg.request,
+                format: texture.format,
+                data: texture.data,
+                error: texture.error,
+            });
         }
         // An entry's file, as its project's server found it on disk, shown in the file manager.
         if (msg.type === "reveal" && typeof msg.path === "string" && msg.path) {
