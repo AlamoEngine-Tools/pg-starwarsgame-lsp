@@ -198,6 +198,15 @@ describe("SET-38", () => {
             expect(inKeys.length).toBeGreaterThan(0);
             expect(inKeys.every((r) => r.split(" | ")[0].toUpperCase().includes("FIGHTER"))).toBe(true);
 
+            // The pill's own button takes the scope back and leaves the pattern.
+            const clear = await browser.$(`${PLATE} .pill-clear`);
+            expect(await clear.getAttribute("title")).toBe("Clear the filter - Search in");
+            await clear.click();
+            await browser.pause(500);
+            expect(await open()).toMatchObject({ value: "fighter", scope: { shown: "All fields", set: false } });
+            expect(await clear.isEnabled()).toBe(false);
+            await pickScope("Key only");
+
             expect((await plate())?.reset).toEqual({ title: "Clear all filters - fighter", live: true });
             await pressReset();
             const cleared = await open();

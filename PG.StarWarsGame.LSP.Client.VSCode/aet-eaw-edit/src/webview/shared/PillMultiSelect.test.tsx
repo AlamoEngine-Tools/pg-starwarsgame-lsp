@@ -33,9 +33,11 @@ const pill = (props: {
                 },
             ]}
             title="Behaves like - All kinds"
+            clearLabel="Clear the filter - Behaves like"
             startOpen={props.open}
             {...enablement}
             onToggle={() => undefined}
+            onClear={() => undefined}
         />,
     );
 };
@@ -97,5 +99,29 @@ describe("PillMultiSelect", () => {
         assert.match(html, /class="pill-select disabled"/);
         assert.match(html, /<button[^>]*disabled=""/);
         assert.match(html, /title="Only a game object behaves like a kind"/);
+    });
+
+    it("clears its own picks by a button behind the mark of its list", () => {
+        const html = pill({ values: ["Hero"] });
+
+        assert.match(
+            html,
+            /pill-mark.*<button type="button" class="icon-btn pill-clear" title="Clear the filter - Behaves like"/,
+        );
+        assert.doesNotMatch(html, /pill-clear"[^>]*disabled/);
+    });
+
+    it("keeps the clear button while nothing is picked, disabled with the reason", () => {
+        assert.match(
+            pill({}),
+            /pill-clear" title="Clear the filter - Behaves like - nothing is set"[^>]*disabled=""/,
+        );
+        assert.match(
+            pill({
+                values: ["Hero"],
+                disabledReason: "Only a game object behaves like a kind",
+            }),
+            /pill-clear" title="Only a game object behaves like a kind"[^>]*disabled=""/,
+        );
     });
 });

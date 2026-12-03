@@ -63,7 +63,6 @@ export function GraphFilterPlate(
     ): React.JSX.Element => (
         <PillSelect
             icon={icon}
-            className={value === "" ? undefined : "set"}
             value={value}
             shown={value === "" ? any : value}
             options={[
@@ -71,6 +70,10 @@ export function GraphFilterPlate(
                 ...values.map((v) => ({ value: v, label: v })),
             ]}
             title={l10n.t("{0} - {1}", name, value === "" ? any : value)}
+            clear={{
+                label: l10n.t("Clear the filter - {0}", name),
+                resting: "",
+            }}
             onPick={pick}
         />
     );
@@ -89,6 +92,7 @@ export function GraphFilterPlate(
             onOpen={setOpen}
             onReset={props.onReset}
             variant="placed"
+            memoKey="storyGraph.searchPlate"
             pills={
                 <>
                     {pill(

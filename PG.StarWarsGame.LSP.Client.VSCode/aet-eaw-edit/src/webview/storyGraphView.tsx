@@ -3272,7 +3272,7 @@ const Shell = styled.div`
         display: flex;
         justify-content: flex-end;
         align-items: flex-end;
-        gap: var(--space-6);
+        gap: var(--space-12);
         pointer-events: none;
     }
 

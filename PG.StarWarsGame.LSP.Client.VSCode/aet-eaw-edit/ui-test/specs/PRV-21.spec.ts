@@ -4,7 +4,24 @@
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { foot, kindTags, openOutline, pillRowsFill, PLATE, railClick, resetSearch, rows, search, searchPlate, setMaxRows, tableReady } from "./modBrowser.js";
+import {
+    clearPill,
+    dragPlate,
+    foot,
+    kindTags,
+    openOutline,
+    pillClear,
+    pillRowsFill,
+    PLATE,
+    plateLayout,
+    railClick,
+    resetSearch,
+    rows,
+    search,
+    searchPlate,
+    setMaxRows,
+    tableReady,
+} from "./modBrowser.js";
 
 /** The header filter button of a column. */
 const headerFilter = (column: string): string =>
@@ -73,6 +90,80 @@ describe("PRV-21", () => {
             expect((await foot()).text).toBe(`Showing 200 of ${total.toLocaleString("en-US")}`);
             const lower = (s: string): string => s.toLowerCase();
             expect(lower(descending[0]) >= lower(ascending[ascending.length - 1])).toBe(true);
+        });
+    });
+
+    it("clears one pill by its own button and leaves the rest of the search", async () => {
+        await inNewestWebview(async () => {
+            await search("a", ["Planet"]);
+            const origin = (await rows())[0].cells[3];
+            await search("a", ["Planet"], [origin]);
+            const count = async (): Promise<number> => Number(/of ([\d,]+)/.exec((await foot()).text)![1].replace(/,/g, ""));
+            const planets = await count();
+            expect(await pillClear("Behaves like")).toEqual({
+                title: "Clear the filter - Behaves like",
+                live: true,
+                behindMark: true,
+            });
+
+            await clearPill("Behaves like");
+            expect(await pillClear("Behaves like")).toMatchObject({
+                title: "Clear the filter - Behaves like - nothing is set",
+                live: false,
+            });
+            expect((await kindTags()).some((t) => t.pressed)).toBe(false);
+            expect(await count()).toBeGreaterThan(planets);
+
+            // The pattern and the other pill stay.
+            expect(await pillClear("Origin")).toMatchObject({ live: true });
+            expect(await (await browser.$(`${PLATE} .search-plate-field`)).getValue()).toBe("a");
+            await resetSearch();
+        });
+    });
+
+    it("puts the pills in three fixed slots on a band of their own, and takes the width its left edge is dragged to", async () => {
+        await inNewestWebview(async () => {
+            await resetSearch();
+            await searchPlate();
+            const at = (await plateLayout())!;
+            expect(at).toMatchObject({ width: 560, slots: [0, 1], even: true });
+            // Clear of the pill's focus ring, which stands 2px outside it.
+            expect(at.apart).toBeGreaterThanOrEqual(16);
+            expect(at.inset).toBeGreaterThanOrEqual(8);
+
+            // A picked value changes no pill's place or size.
+            await search("", ["Planet"]);
+            expect(await plateLayout()).toEqual(at);
+            await resetSearch();
+
+            await dragPlate(-100);
+            const wide = (await plateLayout())!;
+            expect(wide).toMatchObject({ width: 660, slots: [0, 1], even: true, magnifierLeft: at.magnifierLeft });
+
+            // Closed and opened again, it has the width it was left at.
+            const toggle = await browser.$(`${PLATE} .search-plate-toggle`);
+            const icon = async (): Promise<number> => (await toggle.getLocation()).x;
+            const open = await icon();
+            await toggle.click();
+            await browser.pause(400);
+            expect(await icon()).toBe(open);
+            await searchPlate();
+            expect((await plateLayout())?.width).toBe(660);
+
+            await dragPlate(400);
+            expect((await plateLayout())?.width).toBe(440);
+            await dragPlate(-600);
+            // The table may be narrower than the widest plate; the plate never runs out of it.
+            const room: number = await browser.execute(
+                (plate: string) => document.querySelector(plate)!.parentElement!.clientWidth,
+                PLATE,
+            );
+            const widest = (await plateLayout())!.width;
+            expect(widest).toBeLessThanOrEqual(880);
+            expect(widest).toBeGreaterThanOrEqual(Math.min(880, room - 40));
+            await dragPlate(600);
+            await dragPlate(-120);
+            expect((await plateLayout())?.width).toBe(560);
         });
     });
 

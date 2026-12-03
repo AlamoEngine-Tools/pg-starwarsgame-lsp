@@ -16,6 +16,7 @@
 
 import * as l10n from "@vscode/l10n";
 import {
+    type CSSProperties,
     type ReactNode,
     useCallback,
     useEffect,
@@ -24,11 +25,16 @@ import {
     useState,
 } from "react";
 
+import { readPanelSize, writePanelSize } from "../../shared/panelLayout";
 import { IconButton } from "./Button";
 import { type ChoiceOption } from "./choice";
 import { ModeSelector } from "./ModeSelector";
 import { type SearchMode } from "./searchPattern";
 import { placePlateField, type PlateFieldPlacement } from "./searchPlateField";
+import { useEdgeResize } from "./useEdgeResize";
+
+/** How wide a plate on a page opens, and how far its left edge may be dragged. */
+const PLATE_WIDTH = { start: 560, min: 440, max: 880 };
 
 /**
  * The three ways a pattern is read, in the wording the localisation search shipped with.
@@ -103,6 +109,12 @@ export interface SearchPlateProps {
     variant?: "floating" | "sticky" | "placed";
 
     /**
+     * Identifies the width an open plate on a page was dragged to, as `<surface>.searchPlate`. Each
+     * editor keeps its own. Without one the plate forgets it.
+     */
+    memoKey?: string;
+
+    /**
      * The field opens beside the plate, to its left and over whatever is there, instead of inside
      * it. For a plate in a dock, whose column is too narrow for a field and its icons on one row.
      */
@@ -113,8 +125,9 @@ export interface SearchPlateProps {
 
     /**
      * The search's dropdown filters, as pills on a line above the field. Shown while the plate is
-     * open and at full length there; the closed plate stays one row, and the filter icon is what
-     * says one of them is set. A plate whose field opens beside it has no such line.
+     * open, in slots of three to a line and as wide as one; the closed plate stays one row, and the
+     * filter icon is what says one of them is set. A plate whose field opens beside it has no such
+     * line.
      */
     pills?: ReactNode;
 }
@@ -147,12 +160,30 @@ export function SearchPlate({
     onReset,
     variant = "floating",
     beside = false,
+    memoKey,
     children,
     pills,
 }: SearchPlateProps): React.JSX.Element {
     const plate = useRef<HTMLDivElement | null>(null);
     const [fieldAt, setFieldAt] = useState<PlateFieldPlacement | null>(null);
     const detached = open && beside;
+    // 'w': the plate stands on a right corner, and dragging left widens it.
+    const { size, handleProps } = useEdgeResize(
+        memoKey === undefined
+            ? PLATE_WIDTH.start
+            : readPanelSize(memoKey, PLATE_WIDTH.start),
+        PLATE_WIDTH.min,
+        PLATE_WIDTH.max,
+        "w",
+        (width) => {
+            if (memoKey !== undefined) {
+                writePanelSize(memoKey, width);
+            }
+        },
+    );
+    /* On a page rather than in a dock: there is room for air, and for a width of the reader's. */
+    const onPage = !beside && variant !== "sticky";
+    const sized = open && onPage;
 
     /* The line above the field: the dropdown filters, and why a pattern does not compile. The
        plate is anchored by its bottom, so the line is added above icons that do not move. */
@@ -231,10 +262,23 @@ export function SearchPlate({
             className={
                 `search-plate ${variant}` +
                 (open ? " open" : "") +
+                (onPage ? " on-page" : "") +
                 (detached ? " beside" : "")
+            }
+            style={
+                sized
+                    ? ({ "--plate-width": `${size}px` } as CSSProperties)
+                    : undefined
             }
             ref={plate}
         >
+            {sized && (
+                <div
+                    className="search-plate-resize"
+                    title={l10n.t("Drag to resize")}
+                    {...handleProps}
+                />
+            )}
             {above && (
                 <div className="search-plate-above">
                     {pills !== undefined && (

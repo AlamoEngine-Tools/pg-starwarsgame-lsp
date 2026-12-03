@@ -193,7 +193,10 @@
   applies it once typing settles, and holds Behaves like and Origin as pills that take several values. The
   search limits what the list holds. A column's filter narrows the rows the table has loaded, without loading
   the list again: the foot says how many rows are shown, loaded and listed, and clears the column filters,
-  and the plate clears the search
+  and the plate clears the search. Every filter pill, those of the translation grid, the credits editor and
+  the story graph too, has a button of its own that clears it alone. The pills have a band of their own over
+  the field, in three slots of one size, and an open plate is widened by its left edge, from 440 to 880 pixels;
+  each editor keeps its width
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
 - **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
   setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,

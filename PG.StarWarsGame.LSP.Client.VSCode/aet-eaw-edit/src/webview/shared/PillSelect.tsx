@@ -19,6 +19,7 @@
 
 import { type Enablement } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { PillClear } from "./PillClear";
 
 export interface PillOption<T extends string | number> {
     value: T;
@@ -46,6 +47,12 @@ export type PillSelectProps<T extends string | number> = Enablement & {
     /** A placement class for the host. Added to the base class, never replacing it. */
     className?: string;
 
+    /**
+     * For a filter: the value that narrows nothing, which its clear button goes back to, and what
+     * that button is called. Away from that value the pill carries the accent.
+     */
+    clear?: { label: string; resting: T };
+
     onPick: (value: T) => void;
 };
 
@@ -56,16 +63,23 @@ export function PillSelect<T extends string | number>({
     options,
     title,
     className,
+    clear,
     disabled,
     disabledReason,
     onPick,
 }: PillSelectProps<T>): React.JSX.Element {
     // The reason REPLACES the title, as on a button: see `Enablement`.
     const says = disabled ? disabledReason : title;
+    const set = clear !== undefined && value !== clear.resting;
 
     return (
-        <label
-            className={["pill-select", className, disabled ? "disabled" : null]
+        <div
+            className={[
+                "pill-select",
+                className,
+                set ? "set" : null,
+                disabled ? "disabled" : null,
+            ]
                 .filter(Boolean)
                 .join(" ")}
             title={says}
@@ -98,6 +112,14 @@ export function PillSelect<T extends string | number>({
                     </option>
                 ))}
             </select>
-        </label>
+            {clear !== undefined && (
+                <PillClear
+                    label={clear.label}
+                    set={set}
+                    pillDisabledReason={disabled ? disabledReason : undefined}
+                    onClear={() => onPick(clear.resting)}
+                />
+            )}
+        </div>
     );
 }

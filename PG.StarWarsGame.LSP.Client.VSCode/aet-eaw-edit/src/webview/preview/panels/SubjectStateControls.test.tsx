@@ -67,7 +67,7 @@ function pillOf(
     axis: "damage" | "detail" | "environment",
 ): string {
     const pill = html.match(
-        new RegExp(`<label class="pill-select ${axis}[\\s\\S]*?</label>`),
+        new RegExp(`<div class="pill-select ${axis}[\\s\\S]*?</div>`),
     )?.[0];
     assert.ok(pill, `no ${axis} pill in ${html}`);
 

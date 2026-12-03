@@ -517,6 +517,7 @@ export function TranslationEditor(): React.JSX.Element {
 
     const searchPlate = (
         <LocSearchPlate
+            memoKey="localisation.searchPlate"
             filter={filter}
             onFilter={setFilter}
             mode={mode}

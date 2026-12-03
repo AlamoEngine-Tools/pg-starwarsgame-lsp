@@ -729,6 +729,7 @@ export function CreditsEditor(): React.JSX.Element {
 
     const searchPlate = (
         <LocSearchPlate
+            memoKey="credits.searchPlate"
             filter={filter}
             onFilter={setFilter}
             mode={mode}

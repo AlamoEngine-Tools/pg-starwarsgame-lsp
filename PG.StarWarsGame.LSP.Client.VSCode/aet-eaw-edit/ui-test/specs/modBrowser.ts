@@ -215,6 +215,84 @@ async function pill(name: "Origin" | "Behaves like"): Promise<void> {
     await button.click();
 }
 
+/** The clear button of one of the plate's pills: what it says and whether it acts. */
+export async function pillClear(name: "Origin" | "Behaves like"): Promise<{ title: string; live: boolean; behindMark: boolean } | null> {
+    await searchPlate();
+    return browser.execute(
+        (plate: string, starts: string) => {
+            const list = document.querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`);
+            const frame = list?.closest(".pill-select");
+            const button = frame?.querySelector<HTMLButtonElement>(".pill-clear");
+            if (!frame || !button) return null;
+            const box = button.getBoundingClientRect();
+            return {
+                title: button.title,
+                live: !button.disabled,
+                behindMark: box.left >= frame.querySelector(".pill-mark")!.getBoundingClientRect().right - 1,
+            };
+        },
+        PLATE,
+        name,
+    );
+}
+
+/** Presses the clear button of one of the plate's pills with the pointer. */
+export async function clearPill(name: "Origin" | "Behaves like"): Promise<void> {
+    await searchPlate();
+    await (await browser.$(`${PLATE} .pill-clear[title="Clear the filter - ${name}"]`)).click();
+    await browser.pause(1_500);
+}
+
+/** How the open plate is laid out: its width, its pills against the three slots, and what is above what. */
+export async function plateLayout(selector = PLATE): Promise<{
+    width: number;
+    /** Each pill's left edge and width as parts of the line it stands on, in slots of three. */
+    slots: number[];
+    even: boolean;
+    /** From the pills' lower edge to the field's upper edge. */
+    apart: number;
+    /** From the plate's left edge to the first pill. */
+    inset: number;
+    magnifierLeft: number;
+} | null> {
+    return browser.execute((plate: string) => {
+        const frame = document.querySelector<HTMLElement>(plate);
+        const line = frame?.querySelector<HTMLElement>(".search-plate-pills");
+        const field = frame?.querySelector<HTMLElement>(".search-plate-field");
+        if (!frame || !line || !field) return null;
+        const box = frame.getBoundingClientRect();
+        const pills = Array.from(line.children).map((pill) => pill.getBoundingClientRect());
+        const style = getComputedStyle(line);
+        const left = line.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+        const inner = line.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const gap = parseFloat(style.columnGap);
+        const slot = (inner - 2 * gap) / 3;
+        return {
+            width: Math.round(box.width),
+            slots: pills.map((pill) => Math.round((pill.left - left) / (slot + gap))),
+            even: pills.every((pill) => Math.abs(pill.width - slot) <= 1),
+            apart: Math.round(field.getBoundingClientRect().top - pills[0].bottom),
+            inset: Math.round(pills[0].left - box.left),
+            magnifierLeft: Math.round(frame.querySelector(".search-plate-toggle")!.getBoundingClientRect().left),
+        };
+    }, selector);
+}
+
+/** Drags the open plate's left edge by so many pixels; left is negative. */
+export async function dragPlate(by: number, selector = PLATE): Promise<void> {
+    const handle = await browser.$(`${selector} .search-plate-resize`);
+    await handle.waitForExist({ timeout: 10_000 });
+    await browser
+        .action("pointer")
+        .move({ origin: handle })
+        .down()
+        .move({ origin: "pointer", x: Math.trunc(by / 2), y: 0 })
+        .move({ origin: "pointer", x: by - Math.trunc(by / 2), y: 0 })
+        .up()
+        .perform();
+    await browser.pause(400);
+}
+
 /** Picks one row of an open pill's list, by how its label starts. */
 async function pick(starts: string): Promise<void> {
     await (

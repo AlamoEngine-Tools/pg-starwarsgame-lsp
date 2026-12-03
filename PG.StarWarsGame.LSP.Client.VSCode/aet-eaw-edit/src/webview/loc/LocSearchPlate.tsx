@@ -21,6 +21,8 @@ import { SearchPlate } from "../shared/SearchPlate";
 export const ALL_FIELDS = "all";
 
 export interface LocSearchPlateProps {
+    /** Which editor's width the plate keeps - see SearchPlate. */
+    memoKey: string;
     filter: string;
     onFilter: (value: string) => void;
     mode: FilterMode;
@@ -78,6 +80,7 @@ export function LocSearchPlate(props: LocSearchPlateProps): React.JSX.Element {
             error={props.error}
             placeholder={props.placeholders[props.mode]}
             title={l10n.t("Search the entries")}
+            memoKey={props.memoKey}
             onPattern={props.onFilter}
             onMode={props.onMode}
             onOpen={setOpen}
@@ -89,11 +92,17 @@ export function LocSearchPlate(props: LocSearchPlateProps): React.JSX.Element {
             pills={
                 <PillSelect
                     icon="searchScope"
-                    className={props.scope === ALL_FIELDS ? undefined : "set"}
                     value={props.scope}
                     shown={scopeLabel}
                     options={scopes}
                     title={l10n.t("Search in - {0}", scopeLabel)}
+                    clear={{
+                        label: l10n.t(
+                            "Clear the filter - {0}",
+                            l10n.t("Search in"),
+                        ),
+                        resting: ALL_FIELDS,
+                    }}
                     onPick={props.onScope}
                 />
             }

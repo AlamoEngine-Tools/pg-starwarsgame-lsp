@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type Enablement } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { PillClear } from "./PillClear";
 
 export interface PillMultiOption {
     value: string;
@@ -38,10 +39,16 @@ export type PillMultiSelectProps = Enablement & {
     /** The tooltip and the list's accessible name: what is picked and what it currently is. */
     title: string;
 
+    /** What the button that takes every pick back is called. */
+    clearLabel: string;
+
     /** The list starts open. For a test: there is no press in a static render. */
     startOpen?: boolean;
 
     onToggle: (value: string) => void;
+
+    /** Takes every pick back. */
+    onClear: () => void;
 };
 
 export function PillMultiSelect({
@@ -50,10 +57,12 @@ export function PillMultiSelect({
     shown,
     options,
     title,
+    clearLabel,
     startOpen = false,
     disabled,
     disabledReason,
     onToggle,
+    onClear,
 }: PillMultiSelectProps): React.JSX.Element {
     const [open, setOpen] = useState(startOpen);
     const frame = useRef<HTMLDivElement>(null);
@@ -132,6 +141,12 @@ export function PillMultiSelect({
                 aria-label={says}
                 disabled={disabled}
                 onClick={() => setOpen(!open)}
+            />
+            <PillClear
+                label={clearLabel}
+                set={values.length > 0}
+                pillDisabledReason={disabled ? disabledReason : undefined}
+                onClear={onClear}
             />
             {listed && (
                 <div

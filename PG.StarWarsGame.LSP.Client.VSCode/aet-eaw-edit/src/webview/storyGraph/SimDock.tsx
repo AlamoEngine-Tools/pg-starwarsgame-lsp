@@ -2065,6 +2065,7 @@ export function TracePanel(props: {
                 error={compileMatcher(query.trim(), mode).error}
                 placeholder={TRACE_PLACEHOLDERS[mode]}
                 title={l10n.t("Filter the trace")}
+                memoKey="storyGraph.simLog.searchPlate"
                 onPattern={setQuery}
                 onMode={setMode}
                 onOpen={setSearchOpen}

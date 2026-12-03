@@ -18,6 +18,7 @@ function pill(props: {
     value?: number;
     disabled?: boolean;
     className?: string;
+    clear?: { label: string; resting: number };
 }): string {
     const enablement: Enablement =
         props.disabled === undefined
@@ -31,6 +32,7 @@ function pill(props: {
             options={LEVELS}
             title="LOD 2 (12 meshes, 1,882 tris)"
             className={props.className}
+            clear={props.clear}
             {...enablement}
             onPick={() => undefined}
         />,
@@ -57,7 +59,7 @@ describe("PillSelect", () => {
 
         assert.match(
             html,
-            /<label class="pill-select" title="LOD 2 \(12 meshes, 1,882 tris\)"/,
+            /<div class="pill-select" title="LOD 2 \(12 meshes, 1,882 tris\)"/,
         );
         assert.match(
             html,
@@ -84,7 +86,7 @@ describe("PillSelect", () => {
 
         assert.match(
             html,
-            /<label class="pill-select disabled" title="Follows the hull"/,
+            /<div class="pill-select disabled" title="Follows the hull"/,
         );
         assert.match(html, /<select[^>]* disabled=""/);
         assert.match(html, /<span class="pill-value">2<\/span>/);
@@ -99,5 +101,33 @@ describe("PillSelect", () => {
 
     it("shows a value the list does not hold as it is", () => {
         assert.match(pill({ value: 5 }), /<span class="pill-value">5<\/span>/);
+    });
+
+    it("has no clear button unless it is a filter with a resting value", () => {
+        assert.doesNotMatch(pill({}), /pill-clear/);
+    });
+
+    it("carries the accent and a live clear button away from its resting value", () => {
+        const html = pill({ clear: { label: "Clear the LOD", resting: 0 } });
+
+        assert.match(html, /class="pill-select set"/);
+        assert.match(
+            html,
+            /<button type="button" class="icon-btn pill-clear" title="Clear the LOD"/,
+        );
+        assert.doesNotMatch(html, /pill-clear"[^>]*disabled/);
+    });
+
+    it("keeps the clear button at its resting value, disabled with the reason", () => {
+        const html = pill({
+            value: 0,
+            clear: { label: "Clear the LOD", resting: 0 },
+        });
+
+        assert.match(html, /class="pill-select"/);
+        assert.match(
+            html,
+            /pill-clear" title="Clear the LOD - nothing is set"[^>]*disabled=""/,
+        );
     });
 });

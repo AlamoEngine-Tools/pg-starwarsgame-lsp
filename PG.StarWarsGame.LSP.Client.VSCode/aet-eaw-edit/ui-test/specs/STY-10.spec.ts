@@ -264,6 +264,15 @@ describe("STY-10", () => {
             const at = await open();
             expect(at?.pills[1]).toEqual({ shown: lifecycle, set: true });
 
+            // The pill's own button clears it alone.
+            const clear = await browser.$(`${PLATE} .pill-clear[title="Clear the filter - Lifecycle"]`);
+            await clear.click();
+            await browser.pause(400);
+            const alone = await open();
+            expect(alone?.pills[1]).toEqual({ shown: "Any lifecycle", set: false });
+            expect(await (await browser.$(FIELD)).getValue()).toBe(all[0].slice(0, 3));
+            await pickPill(1, 1);
+
             // Escape closes the field and nothing else.
             await (await browser.$(FIELD)).click();
             await browser.keys("Escape");

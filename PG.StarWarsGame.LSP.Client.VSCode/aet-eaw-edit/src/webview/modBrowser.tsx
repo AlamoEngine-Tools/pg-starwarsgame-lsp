@@ -2525,6 +2525,7 @@ function ListSearch({
             placeholder={l10n.t("Search by name")}
             title={l10n.t("Search the list")}
             resetLabel={l10n.t("Clear the search")}
+            memoKey="modBrowser.searchPlate"
             onPattern={onPattern}
             onMode={(mode) => onChange({ mode })}
             onOpen={onOpen}
@@ -2551,9 +2552,14 @@ function ListSearch({
                         disabledReason={l10n.t(
                             "Only a game object behaves like a kind",
                         )}
+                        clearLabel={l10n.t(
+                            "Clear the filter - {0}",
+                            l10n.t("Behaves like"),
+                        )}
                         onToggle={(kind) =>
                             onChange({ kinds: toggled(search.kinds, kind) })
                         }
+                        onClear={() => onChange({ kinds: [] })}
                     />
                     <PillMultiSelect
                         icon="origin"
@@ -2564,11 +2570,16 @@ function ListSearch({
                             value: origin,
                             label: originLabel(origin, null, layers),
                         }))}
+                        clearLabel={l10n.t(
+                            "Clear the filter - {0}",
+                            l10n.t("Origin"),
+                        )}
                         onToggle={(origin) =>
                             onChange({
                                 origins: toggled(search.origins, origin),
                             })
                         }
+                        onClear={() => onChange({ origins: [] })}
                     />
                 </>
             }
