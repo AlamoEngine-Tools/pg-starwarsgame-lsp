@@ -35,6 +35,7 @@ import {
     parseEffectiveObjectQuery,
 } from "./effectiveObjectUri";
 import { EncyclopediaPanel } from "./encyclopediaPanel";
+import { TextureViewerPanel } from "./textureViewerPanel";
 import { ModBrowserPanel } from "./modBrowserPanel";
 import {
     ModBrowserOutlineItem,
@@ -1897,6 +1898,7 @@ export async function deactivate(): Promise<void> {
     ModBrowserPanel.disposeAll();
     ModelPreviewPanel.disposeAll();
     ModelInspectorPanel.disposeAll();
+    TextureViewerPanel.disposeAll();
     WhatsNewPanel.disposeAll();
     await stopAllClients();
 }

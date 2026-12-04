@@ -142,11 +142,16 @@ export interface SymbolStoryTarget {
 export interface SymbolAction {
     /**
      * `definition`, `previewUnit`, `encyclopedia`, `effectiveObject`, `previewModel`, `previewClip`
-     * (an animation, on its model) or `reveal`.
+     * (an animation, on its model), `viewTexture` or `reveal`.
      */
     action: string;
     /** Why it is unavailable; null when it is available. */
     reason?: string | null;
+    /**
+     * The entry's default action: the first on its page and in its context menu, ahead of opening
+     * the entry and of going to its definition.
+     */
+    default?: boolean;
 }
 
 /** An entry's preview: its adapter's fixed grid, and every tile placed on it. */

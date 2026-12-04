@@ -44,6 +44,11 @@ public sealed class MegArchiveSet(
 
     public int ArchiveCount => EnsureIndexed().ArchiveCount;
 
+    public bool Contains(string normalizedPath)
+    {
+        return EnsureIndexed().Entries.ContainsKey(normalizedPath);
+    }
+
     public void Invalidate()
     {
         lock (_gate)

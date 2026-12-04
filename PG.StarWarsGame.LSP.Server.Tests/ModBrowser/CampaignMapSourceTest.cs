@@ -96,7 +96,7 @@ public sealed class CampaignMapSourceTest
             .WithKind(new ObjectKindDefinition { Kind = ObjectKindNames.Planet, Behaviors = ["PLANET"] })
             .Build();
         var tags = new Tags();
-        var map = new CampaignMapSource(index, schema, tags);
+        var map = new CampaignMapSource(index, schema, tags, new ListedAssets(index));
         var outlines = new ModBrowserOutlines(
         [
             new IndexOutlineSource(index, schema, tags, new FakeAssets(), new FileHelper(new MockFileSystem()), [],

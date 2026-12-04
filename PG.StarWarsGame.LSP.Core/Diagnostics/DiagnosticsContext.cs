@@ -35,9 +35,15 @@ public record DiagnosticsContext(
     string Locale,
     IReadOnlySet<string>? IconsAwaitingRepack = null,
     IModelTextureIndex? ModelTextures = null,
-    IIconNameIndex? IconNames = null,
+    IGameAssetResolver? Assets = null,
     IEffectiveObjectSource? Objects = null)
 {
+    /// <summary>
+    ///     The resolver's name table: what an asset reference is matched against (#498). Empty where no
+    ///     resolver was given, which only a test that checks no asset does.
+    /// </summary>
+    public AssetNameTable Names => Assets?.Names ?? AssetNameTable.Empty;
+
     /// <summary>
     ///     The server's own texts: the one injected catalogue, which every handler formats through.
     ///     Required, so no context speaks a language the setting does not control (#306);

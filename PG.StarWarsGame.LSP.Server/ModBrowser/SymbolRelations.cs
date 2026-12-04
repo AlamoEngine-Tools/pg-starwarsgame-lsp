@@ -25,14 +25,20 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///     The file on disk an asset or a script is, by its entry id - a game-relative path or a document
 ///     URI; null where none is, as for one that only ships inside the game's archives.
 /// </param>
+/// <param name="inMegaTexture">
+///     Whether an asset is an icon a mega texture packs, by its entry id: an entry of the <c>.mtd</c>, with
+///     no file of its own.
+/// </param>
 public sealed partial class SymbolRelations(
     GameIndex index,
     ISchemaProvider schema,
     IVariantTagSource tags,
     SymbolCatalog catalog,
+    AssetNameTable names,
     Func<string, IReadOnlyList<string>>? proxiesOf = null,
     Func<string, string?>? fileOf = null,
-    Func<string, IEnumerable<SymbolRow>>? loadersOf = null)
+    Func<string, IEnumerable<SymbolRow>>? loadersOf = null,
+    Func<string, bool>? inMegaTexture = null)
 {
     private const string GameObjects = "xml:GameObjectType";
     private const string ReferencedBy = "referencedBy";
@@ -140,13 +146,17 @@ public sealed partial class SymbolRelations(
             [
                 definition, new SymbolAction("previewClip", ModelOf(entry.Name).Any() ? null : "unpaired")
             ],
+            // A texture is looked at: its viewer is what opening one is for, so it comes first.
+            "textures" => [new SymbolAction("viewTexture", null) { Default = true }, definition],
             _ => [definition]
         };
         actions.Add(new SymbolAction("reveal", file is not null
             ? null
-            : entry.Origin == "game"
-                ? "packed"
-                : "notFound"));
+            : inMegaTexture?.Invoke(entry.Id) == true
+                ? "megaTexture"
+                : entry.Origin == "game"
+                    ? "packed"
+                    : "notFound"));
         return actions;
     }
 
@@ -212,7 +222,7 @@ public sealed partial class SymbolRelations(
 
     private IEnumerable<SymbolRow> ClipsOf(SymbolRow model)
     {
-        return ModelAnimationClips.For(index, model.Name)
+        return ModelAnimationClips.For(index, names, model.Name)
             .Select(c => catalog.Find("animations", c) ?? Missing(c, ".ala"));
     }
 

@@ -185,10 +185,11 @@ public sealed class SymbolPreviewsTest
         };
         var schema = Schema();
         var tags = new Tags();
-        var catalog = SymbolCatalog.Build(index, [], [], new SchemaProviderBuilder().Build());
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [],
+            new SchemaProviderBuilder().Build());
         // The model's proxies name the engine effect and one no file holds.
         // The model and the script are files of the project on disk; the engine effect ships packed.
-        var relations = new SymbolRelations(index, schema, tags, catalog,
+        var relations = new SymbolRelations(index, schema, tags, catalog, new ListedAssets(index).Names,
             id => id == Model ? ["P_Engine", "P_Missing"] : [],
             id => id switch
             {

@@ -105,8 +105,9 @@ public sealed class SchemaOutlineTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add(destroyer.Id, [destroyer])
         };
         var schema = Schema();
-        var catalog = SymbolCatalog.Build(index, [s_spaceUnit], [s_damage, s_weather], schema);
-        var relations = new SymbolRelations(index, schema, new NoTags(), catalog);
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, [s_spaceUnit], [s_damage, s_weather],
+            schema);
+        var relations = new SymbolRelations(index, schema, new NoTags(), catalog, new ListedAssets(index).Names);
         return (catalog, relations, new SymbolPreviews(index, relations, null!, null!, null!, _ => null, schema));
     }
 

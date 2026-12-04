@@ -50,7 +50,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
         {
             // A model that does not resolve is ModelFileExistence's business. Following "this model
             // is missing" with "and so is every texture in it" buries the one useful line.
-            if (!AssetFileLookup.Resolves(ctx.Index.AssetFiles, model, ModelExtensions, false))
+            if (ctx.Names.Find(model, ModelExtensions, false) is null)
                 continue;
 
             // One entry per texture, not per sub-mesh: a model binds one skin across many of them,
@@ -74,7 +74,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
                             name), Id: DiagnosticIds.ModelTextureNamedByPath));
 
                 // The game's texture lookup, by the rule an XML texture reference gets (#420).
-                if (AssetFileLookup.Resolve(ctx.Index.AssetFiles, name, TextureRule) is { } found)
+                if (ctx.Names.Find(name, TextureRule.AllowedExtensions, TextureRule.TextureLookup) is { } found)
                 {
                     if (GameTextureName.IsPng(found))
                         results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
@@ -82,8 +82,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
                             Id: DiagnosticIds.TextureIsPng));
 
                     // Emulate, then warn: the game opens the name as written from below a layer's own .dds.
-                    if (AssetFileLookup.UnreachedDds(ctx.Index.AssetFiles, name, found,
-                            TextureRule.AllowedExtensions) is { } dds)
+                    if (ctx.Names.UnreachedDds(name, found, TextureRule.AllowedExtensions) is { } dds)
                         results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
                             ctx.Messages.Format("ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached",
                                 model, name, found, dds), Id: DiagnosticIds.TextureDdsNotReached));
@@ -92,8 +91,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
 
                 results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
                     ctx.Messages.Format("ModelTextureExistence_ModelReferencesTextureWhichWas", model, name)
-                    + AssetFileLookup.UnsearchedTgaHint(ctx.Index.AssetFiles, name, TextureRule.AllowedExtensions,
-                        ctx.Messages)));
+                    + UnsearchedTgaHint.Of(ctx, name, TextureRule.AllowedExtensions)));
             }
         }
 

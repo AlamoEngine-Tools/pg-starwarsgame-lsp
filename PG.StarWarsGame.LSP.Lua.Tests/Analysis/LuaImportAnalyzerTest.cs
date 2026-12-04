@@ -111,11 +111,11 @@ public sealed class LuaImportAnalyzerTest
 
     // ── scripts the game ships (#470) ────────────────────────────
     // The game packs its Lua libraries into its archives, so a mod that requires one carries no copy
-    // of it and no document is indexed for it. The asset catalogue names every script the game ships.
+    // of it and no document is indexed for it. The resolver's name table names every script the game ships.
 
-    private static IAssetFileIndex Shipped(params string[] paths)
+    private static AssetNameTable Shipped(params string[] paths)
     {
-        return new MergedAssetFileIndex(paths);
+        return new AssetNameTable(new MergedAssetFileIndex(paths));
     }
 
     [Fact]

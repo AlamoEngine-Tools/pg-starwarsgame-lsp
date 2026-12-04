@@ -199,7 +199,7 @@ public sealed class StoryPlotsOutlineTest
     private static (ModBrowserOutlines Outlines, StoryOutlineSource Story) Build()
     {
         var index = new FakeGameIndexService(Index());
-        var story = new StoryOutlineSource(new TwoStories(), index, Schema);
+        var story = new StoryOutlineSource(new TwoStories(), index, Schema, new ListedAssets(index));
         var outlines = new ModBrowserOutlines(
         [
             new IndexOutlineSource(index, Schema, new NoTags(), new FakeAssets(), new FileHelper(new MockFileSystem()),

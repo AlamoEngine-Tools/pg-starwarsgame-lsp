@@ -6,6 +6,7 @@ using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
@@ -24,15 +25,15 @@ public sealed class AssetFileExistenceHandlerTest
     private static DiagnosticsContext CtxWith(params string[] paths)
     {
         var index = GameIndex.Empty with { AssetFiles = new MergedAssetFileIndex(paths) };
-        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en")
-            { Messages = TestCatalogues.English };
+        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en",
+            Assets: new ListedAssets(index)) { Messages = TestCatalogues.English };
     }
 
     private static DiagnosticsContext CtxWithIcons(IIconNameIndex icons, params string[] paths)
     {
         var index = GameIndex.Empty with { AssetFiles = new MergedAssetFileIndex(paths) };
         return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en",
-            IconNames: icons) { Messages = TestCatalogues.English };
+            Assets: new ListedAssets(index, icons)) { Messages = TestCatalogues.English };
     }
 
     // ── texture ──────────────────────────────────────────────────────────────
@@ -152,7 +153,8 @@ public sealed class AssetFileExistenceHandlerTest
     {
         var index = new MergedAssetFileIndex([.. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
 
-        var found = AssetFileLookup.Resolve(index, named, AssetKindRules.For(ReferenceKind.TextureFile)!);
+        var rule = AssetKindRules.For(ReferenceKind.TextureFile)!;
+        var found = new AssetNameTable(index).Find(named, rule.AllowedExtensions, rule.TextureLookup);
 
         Assert.Equal(expected?.ToLowerInvariant(), found is null ? null : MergedAssetFileIndex.FileNameOf(found));
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), named);
@@ -255,7 +257,8 @@ public sealed class AssetFileExistenceHandlerTest
     private static DiagnosticsContext CtxLayered(string[] shipped, params (string Path, int? Rank)[] workspace)
     {
         var index = GameIndex.Empty with { AssetFiles = MergedAssetFileIndex.MergeLayered(shipped, workspace) };
-        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en")
+        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en",
+                Assets: new ListedAssets(index))
             { Messages = TestCatalogues.English };
     }
 

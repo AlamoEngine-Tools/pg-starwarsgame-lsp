@@ -1388,6 +1388,12 @@ export interface GetModelTextureParams {
     name: string;
     /** The version of the copy already held, if one is held. */
     have?: string;
+    /**
+     * Whether an icon the mega texture packs answers the name where no file does: a name of the Mod
+     * Browser's list of textures may be one, and comes back as the icon's PNG (#498). A model's shader
+     * asks for files only.
+     */
+    megaTexture?: boolean;
 }
 
 /**

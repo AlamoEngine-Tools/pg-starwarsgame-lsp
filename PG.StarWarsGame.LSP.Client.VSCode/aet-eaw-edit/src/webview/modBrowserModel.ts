@@ -853,9 +853,10 @@ export interface ActionChoice {
 }
 
 /**
- * An entry's menu, in groups: open and go to definition, then what the server says the entry offers,
- * then copying its name. Before the server has answered, go to definition waits for it; a row that
- * is no entry of its own - a missing name, a definition place - offers only its name.
+ * An entry's menu, in groups: its default action alone, where the server names one, then open and go
+ * to definition, then what else the server says the entry offers, then copying its name. Before the
+ * server has answered, go to definition waits for it; a row that is no entry of its own - a missing
+ * name, a definition place - offers only its name.
  */
 export function actionChoices(
     canOpen: boolean,
@@ -890,8 +891,14 @@ export function actionChoices(
         ];
     }
     const definition = actions?.find((a) => a.action === "definition");
-    const offered = (actions ?? []).filter((a) => a.action !== "definition");
+    const defaults = (actions ?? []).filter((a) => a.default === true);
+    const offered = (actions ?? []).filter(
+        (a) => a.action !== "definition" && a.default !== true,
+    );
     return [
+        ...(defaults.length
+            ? [defaults.map((a) => choice(a.action, a.reason))]
+            : []),
         [
             choice("open", open?.reason, "Enter"),
             definition
@@ -917,6 +924,19 @@ export function menuChoices(groups: ActionChoice[][]): ActionChoice[][] {
     return groups
         .map((group) => group.filter((c) => !c.disabled))
         .filter((group) => group.length > 0);
+}
+
+/**
+ * An entry's actions as one row of buttons, in the menu's order less opening the entry, which the row
+ * or the page already is: the default action first, then go to definition, then what else the entry
+ * offers, copying its name last. One that does not apply stays, disabled, with why.
+ */
+export function actionItems(
+    actions: readonly SymbolAction[] | undefined,
+): ActionChoice[] {
+    return actionChoices(true, actions)
+        .flat()
+        .filter((c) => c.action !== "open");
 }
 
 /** A file's size in the unit it is closest to: bytes, then KB and MB, one decimal at most. */
@@ -1374,6 +1394,8 @@ function actionLabel(action: string): string {
             return l10n.t("Preview model");
         case "previewClip":
             return l10n.t("Preview on its model");
+        case "viewTexture":
+            return l10n.t("View texture");
         case "storyGraph":
             return l10n.t("Open story graph");
         case "copyName":
@@ -1386,7 +1408,7 @@ function actionLabel(action: string): string {
 }
 
 /** Why an action is unavailable. */
-function actionReasonLabel(reason: string): string {
+export function actionReasonLabel(reason: string): string {
     switch (reason) {
         case "shipped":
             return l10n.t("Only the game defines it");
@@ -1404,6 +1426,8 @@ function actionReasonLabel(reason: string): string {
             return l10n.t("Not for a planet");
         case "packed":
             return l10n.t("Packed in the game's archives");
+        case "megaTexture":
+            return l10n.t("Packed in the mega texture");
         case "notFound":
             return l10n.t("No file on disk");
         case "notAVariant":

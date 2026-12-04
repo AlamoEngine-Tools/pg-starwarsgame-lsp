@@ -224,7 +224,7 @@ public sealed class PartsSectionBuilder(
                 effective.BoolOf("Remove_Upon_Death"),
                 // Its OWN model's, like a death clone's - a burning piece of debris trails its own
                 // fire, and `Debris_Attached_Particle` is a second, separate effect the XML names.
-                modelRef is null ? [] : AnimationSectionBuilder.AnimationsFor(index, modelRef),
+                modelRef is null ? [] : AnimationSectionBuilder.AnimationsFor(index, assets.Names, modelRef),
                 modelRef is null ? [] : ProxiesOf(modelRef, id, [], problems)));
         }
 

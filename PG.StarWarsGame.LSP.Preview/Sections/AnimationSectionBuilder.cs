@@ -47,9 +47,9 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
     ///         Two of the Gargantuan's turrets were mounted on those bones and went with them.
     ///     </para>
     /// </remarks>
-    public static IReadOnlyList<string> AnimationsFor(GameIndex index, string modelReference)
+    public static IReadOnlyList<string> AnimationsFor(GameIndex index, AssetNameTable names, string modelReference)
     {
-        return ModelAnimationClips.For(index, PreviewModelReference.Normalise(modelReference));
+        return ModelAnimationClips.For(index, names, PreviewModelReference.Normalise(modelReference));
     }
 
     /// <summary>How many unread animation files are named before the rest are counted.</summary>

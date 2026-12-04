@@ -13,6 +13,7 @@ using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Xml.CodeActions;
 using PG.StarWarsGame.LSP.Xml.Tests.Fakes;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.CodeActions;
 
@@ -58,7 +59,7 @@ public sealed class PreviewModelCodeActionProviderTest
                 ["data/art/models/ei_trooper.alo", "data/art/models/ei_snow.alo", "data/art/models/ei_sand.alo"])
         };
         return new PreviewModelCodeActionProvider(TestParseCache.For(host, fileHelper), ModelTagSchema.Build(),
-            new FakeGameIndexService(index), fileHelper, TestCatalogues.English);
+            new FakeGameIndexService(index), new ListedAssets(index), fileHelper, TestCatalogues.English);
     }
 
     private static List<CodeAction> At(int line, int character)

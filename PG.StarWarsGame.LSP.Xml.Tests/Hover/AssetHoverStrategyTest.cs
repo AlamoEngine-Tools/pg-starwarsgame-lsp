@@ -8,6 +8,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.HoverStrategies;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Hover;
 
@@ -35,7 +36,7 @@ public sealed class AssetHoverStrategyTest
                 { AssetFiles = assetFiles };
         return new HoverContext(DocUri, index, schema,
             hapDoc, rootNode!, node ?? new HtmlDocument().DocumentNode,
-            false, line, character, "en", TestCatalogues.English);
+            false, line, character, "en", TestCatalogues.English, new ListedAssets(index));
     }
 
     private static FakeSchemaProvider SchemaWithTag(

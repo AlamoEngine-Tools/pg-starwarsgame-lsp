@@ -320,6 +320,7 @@ public sealed class PreviewSceneBuilderTest
     private static PreviewSceneBuilder Builder(
         GameIndex index, FakeVariantTagSource tags, FakeAssets assets)
     {
+        assets.Listing = index.AssetFiles;
         return new PreviewSceneBuilder(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
             tags, assets, ResxMessageCatalog.Server("en"));
     }

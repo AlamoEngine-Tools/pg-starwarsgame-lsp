@@ -33,18 +33,18 @@ public sealed class IndexOutlineSource(
 
     public IReadOnlyList<SymbolPageSummary> Pages(string outline)
     {
-        return SymbolCatalog.For(index.Current, schema).Outline(outline);
+        return SymbolCatalog.For(index.Current, assets.Names, schema).Outline(outline);
     }
 
     public bool Owns(string page)
     {
-        return SymbolCatalog.For(index.Current, schema).Has(page);
+        return SymbolCatalog.For(index.Current, assets.Names, schema).Has(page);
     }
 
     public GetSymbolPageResult Page(GetSymbolPageParams request)
     {
         var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
+        var catalog = SymbolCatalog.For(current, assets.Names, schema);
         if (request.Parent is not { } parent)
         {
             // A list another source knows more of is described row by row first, then searched,
@@ -71,14 +71,15 @@ public sealed class IndexOutlineSource(
     private SymbolRelations Relations()
     {
         var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
-        return new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),
-            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)));
+        var catalog = SymbolCatalog.For(current, assets.Names, schema);
+        return new SymbolRelations(current, schema, tags, catalog, assets.Names, ModelProxies.For(current, assets),
+            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
+            EntryFiles.InMegaTexture(assets));
     }
 
     public IReadOnlyList<DossierBinding> Binds(string page, string id)
     {
-        if (SymbolCatalog.For(index.Current, schema).Find(page, id) is not { } row) return [];
+        if (SymbolCatalog.For(index.Current, assets.Names, schema).Find(page, id) is not { } row) return [];
 
         // An XML entry is of its type, and a game object of each kind the schema says it behaves
         // as; an asset, a script and a schema element are of the page that lists them.

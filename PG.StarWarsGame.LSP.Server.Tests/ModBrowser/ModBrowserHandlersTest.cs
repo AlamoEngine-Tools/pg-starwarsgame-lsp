@@ -61,7 +61,7 @@ public sealed class ModBrowserHandlersTest
             new IndexOutlineSource(index, schema, new NoTags(), new FakeAssets(), files, [], []),
             new LocalisationOutlineSource(new LocalisationProjectRegistry(), new NoRows(), files,
                 NullLogger<LocalisationOutlineSource>.Instance),
-            new StoryOutlineSource(new StoryBattleFixture.ModelService(), index, schema)
+            new StoryOutlineSource(new StoryBattleFixture.ModelService(), index, schema, new ListedAssets(index))
         ], DossierFilter.None);
     }
 

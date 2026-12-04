@@ -11,7 +11,8 @@ namespace PG.StarWarsGame.LSP.Core.Assets;
 ///     every path template as written - no separator handling, no extension stripping - and the
 ///     templates are each script directory below, in this order, with <c>.lua</c> before
 ///     <c>.lc</c>. The first file that opens is the one loaded. Every template tries the mod
-///     paths, the disk and the archives, so the merged catalog answers for all three at once.
+///     paths, the disk and the archives, so the resolver's name table answers for all three at once
+///     (<see cref="AssetNameTable.ScriptsNamed" />); this holds the search rule it applies.
 ///     <para>
 ///         A game object's <c>Lua_Script</c> and a script's own <c>require</c> are both answered here: a
 ///         <c>require</c> is Lua's lookup of a name over that same search path.
@@ -41,14 +42,13 @@ public static class LuaScriptLookup
     private static readonly string[] Extensions = [".lua", ".lc"];
 
     /// <summary>
-    ///     Every file <paramref name="name" /> would load, in the game's search order; the first is
-    ///     the one it does load. Spelled as the game spells the path, with the name as written.
+    ///     Every path the game tries for <paramref name="name" />, in its search order. Spelled as the
+    ///     game spells the path, with the name as written.
     /// </summary>
-    public static IEnumerable<string> Candidates(IAssetFileIndex index, string name)
+    public static IEnumerable<string> SearchPaths(string name)
     {
         return SearchDirectories
-            .SelectMany(_ => Extensions, (directory, extension) => directory + name + extension)
-            .Where(path => index.Contains(path.ToLowerInvariant()));
+            .SelectMany(_ => Extensions, (directory, extension) => directory + name + extension);
     }
 
     /// <summary>Whether a resolved path is in the GameObject directory or below it.</summary>

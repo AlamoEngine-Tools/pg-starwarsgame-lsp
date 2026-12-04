@@ -527,6 +527,8 @@ public static class ServerConfigurator
                 // What the workspace's own archives HOLD, for the asset catalog. Read once at
                 // startup, unlike the archive set, which reads bytes on demand.
                 services.AddSingleton<IMegEntryReader, MegEntryReader>();
+                // The icon names a project's own mega texture lists, for the asset catalog (#498).
+                services.AddSingleton<IMegaTextureNames, MtdMegaTextureNames>();
                 // Which archives the game loads and in which order, for both of the above.
                 services.AddSingleton<MegArchiveLoadOrder>();
                 services.AddSingleton<IGameAssetResolver, GameAssetResolver>();

@@ -70,6 +70,7 @@ async function main() {
             'src/webview/encyclopediaPreview.tsx',
             'src/webview/modelPreview.tsx',
             'src/webview/modelInspector.tsx',
+            'src/webview/textureViewer.tsx',
             'src/webview/modBrowser.tsx',
             'src/webview/whatsNew.tsx',
         ],

@@ -116,6 +116,9 @@ public sealed class ParticleFileDiagnosticsPublisherTest
 
     private sealed class FakeAssets : IGameAssetResolver, IAssetFileIndex
     {
+        // The resolver lists what this listing holds.
+        public AssetNameTable Names => new(this);
+
         private readonly Dictionary<string, (byte[] Bytes, bool Packed)> _files =
             new(StringComparer.OrdinalIgnoreCase);
 

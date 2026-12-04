@@ -170,14 +170,14 @@ public sealed class HoverUtilityTest
         };
     }
 
-    private static IAssetFileIndex Packed(params string[] paths)
+    private static AssetNameTable Packed(params string[] paths)
     {
-        return MergedAssetFileIndex.Merge(paths, []);
+        return new AssetNameTable(MergedAssetFileIndex.Merge(paths, []));
     }
 
-    private static IAssetFileIndex Loose(params string[] paths)
+    private static AssetNameTable Loose(params string[] paths)
     {
-        return MergedAssetFileIndex.Merge([], paths);
+        return new AssetNameTable(MergedAssetFileIndex.Merge([], paths));
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public sealed class HoverUtilityTest
     {
         var result = HoverUtility.BuildAssetReferenceHover(
             AssetTag(ReferenceKind.TextureFile), "missing.tga",
-            MergedAssetFileIndex.Merge([], []), 0, 0, 11, TestCatalogues.English);
+            Loose(), 0, 0, 11, TestCatalogues.English);
         Assert.Null(result);
     }
 

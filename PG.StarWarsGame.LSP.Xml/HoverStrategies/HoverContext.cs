@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using HtmlAgilityPack;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -23,7 +24,8 @@ public sealed class HoverContext : XmlDocumentHandlerContextBase
         int line,
         int character,
         string locale,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        IGameAssetResolver? assets = null)
         : base(documentUri, index, schema, hapDoc)
     {
         RootNode = rootNode;
@@ -33,7 +35,14 @@ public sealed class HoverContext : XmlDocumentHandlerContextBase
         Character = character;
         Locale = locale;
         Messages = messages;
+        Names = assets?.Names ?? AssetNameTable.Empty;
     }
+
+    /// <summary>
+    ///     The resolver's name table, which an asset reference is matched against (#498). Empty where no
+    ///     resolver was given, which only a test that hovers no asset does.
+    /// </summary>
+    public AssetNameTable Names { get; }
 
     public HtmlNode RootNode { get; }
     public HtmlNode Node { get; }

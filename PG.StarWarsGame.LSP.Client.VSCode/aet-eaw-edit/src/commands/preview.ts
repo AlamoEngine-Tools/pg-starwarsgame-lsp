@@ -14,6 +14,7 @@ import {
 } from "../modelPicker";
 import { ModelPreviewPanel } from "../modelPreviewPanel";
 import { offerShaderSources } from "../shaderSources";
+import { TextureViewerPanel } from "../textureViewerPanel";
 
 import type { HostDeps } from "./host";
 
@@ -41,6 +42,45 @@ async function pickModel(gateway: LspGateway): Promise<string | null> {
     );
     pick.matchOnDescription = true;
     pick.items = modelPickItems(result.models);
+
+    const name = await new Promise<string | null>((resolve) => {
+        pick.onDidAccept(() => {
+            resolve(pickedModelName(pick.activeItems[0], pick.value));
+            pick.hide();
+        });
+        pick.onDidHide(() => resolve(null));
+        pick.show();
+    });
+
+    pick.dispose();
+    return name;
+}
+
+/**
+ * Asks which texture to view, from the Mod Browser's list of textures - the project's own, its
+ * dependencies' and the game's. What was typed is taken too, as the model picker takes it.
+ */
+async function pickTexture(gateway: LspGateway): Promise<string | null> {
+    const result = await gateway.requestOrReport(
+        "aet/getSymbolPage",
+        { page: "textures" },
+        vscode.l10n.t("Could not list textures"),
+    );
+    if (!result) {
+        return null;
+    }
+
+    const pick = vscode.window.createQuickPick<ModelPickItem>();
+    pick.title = vscode.l10n.t("View Texture");
+    pick.placeholder = vscode.l10n.t("Texture file name, e.g. Splash.dds");
+    pick.matchOnDescription = true;
+    pick.items = result.rows.map((row) => ({
+        label: row.name,
+        description:
+            row.origin === "game"
+                ? vscode.l10n.t("Base game")
+                : (row.originName ?? vscode.l10n.t("Project")),
+    }));
 
     const name = await new Promise<string | null>((resolve) => {
         pick.onDidAccept(() => {
@@ -83,6 +123,34 @@ export function register(
                     context.extensionUri,
                     panelProject(projectKey),
                     previewSubjectFor(name),
+                    name,
+                );
+            },
+        ),
+    );
+
+    // The texture viewer (#498): a texture's default action in the Mod Browser, and a command of its own.
+    context.subscriptions.push(
+        vscode.commands.registerCommand(
+            "aet-eaw-edit.lsp.viewTexture",
+            async (nameArg?: string, projectKeyArg?: string) => {
+                const projectKey = projectKeyArg ?? (await commandProjectKey());
+                if (projectKey === null) {
+                    return;
+                }
+                const lsp = gatewayFor(projectKey);
+                if (!lsp.requireRunning()) {
+                    return;
+                }
+
+                const name = nameArg?.trim() || (await pickTexture(lsp));
+                if (!name) {
+                    return;
+                }
+
+                await TextureViewerPanel.show(
+                    context.extensionUri,
+                    panelProject(projectKey),
                     name,
                 );
             },

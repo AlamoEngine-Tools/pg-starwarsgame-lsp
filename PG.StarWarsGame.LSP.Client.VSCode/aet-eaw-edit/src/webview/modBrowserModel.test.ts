@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import {
     actionChoices,
+    actionItems,
     arrangeGroups,
     branchesOf,
     columnTable,
@@ -469,6 +470,33 @@ describe("actionChoices", () => {
         );
     });
 
+    it("puts the entry's default action first, alone in its group, ahead of opening it", () => {
+        assert.deepEqual(
+            summary(
+                actionChoices(true, [
+                    { action: "viewTexture", reason: null, default: true },
+                    { action: "definition", reason: "binary" },
+                    { action: "reveal", reason: "packed" },
+                ]),
+            ),
+            [
+                [["viewTexture", "View texture", null]],
+                [
+                    ["open", "Open", null],
+                    ["definition", "Go to definition", "Not a text file"],
+                ],
+                [
+                    [
+                        "reveal",
+                        "Reveal in File Explorer",
+                        "Packed in the game's archives",
+                    ],
+                ],
+                [["copyName", "Copy name", null]],
+            ],
+        );
+    });
+
     it("names the keys that do the same", () => {
         const [first] = actionChoices(true, []);
         assert.deepEqual(
@@ -523,6 +551,26 @@ describe("actionChoices", () => {
         assert.equal(reasonOf("shipped"), "Only the game defines it");
         assert.equal(reasonOf("binary"), "Not a text file");
         assert.equal(reasonOf("schema"), "Defined by the schema");
+    });
+});
+
+describe("actionItems", () => {
+    it("lines the actions up as the menu has them, without opening the entry", () => {
+        assert.deepEqual(
+            actionItems([
+                { action: "definition", reason: "binary" },
+                { action: "reveal", reason: null },
+                { action: "viewTexture", reason: null, default: true },
+            ]).map((c) => c.action),
+            ["viewTexture", "definition", "reveal", "copyName"],
+        );
+        assert.deepEqual(
+            actionItems([
+                { action: "definition", reason: null },
+                { action: "previewUnit", reason: null },
+            ]).map((c) => c.action),
+            ["definition", "previewUnit", "copyName"],
+        );
     });
 });
 
@@ -623,6 +671,10 @@ describe("the reveal action", () => {
 
     it("says why there is no file to show", () => {
         assert.equal(reveal("packed").reason, "Packed in the game's archives");
+        assert.equal(
+            reveal("megaTexture").reason,
+            "Packed in the mega texture",
+        );
         assert.equal(reveal("notFound").reason, "No file on disk");
     });
 });

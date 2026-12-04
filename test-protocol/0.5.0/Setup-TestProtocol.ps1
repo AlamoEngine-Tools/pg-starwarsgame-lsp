@@ -291,6 +291,14 @@ function Invoke-Extra([string] $testId) {
             python $make tga (Join-Path $dest 'Prv93_Tga.tga') 32
             python $make png (Join-Path $dest 'Prv93_Png.png') 16
             python $make broken (Join-Path $dest 'Prv93_Broken.dds')
+            # A whole mip chain, each level its own colour, for the texture viewer.
+            python $make ddsmips (Join-Path $dest 'Prv93_Mips.dds') 64
+        }
+        'PRV-94' {
+            # The project's own command bar mega texture, packing one button no file holds. It replaces the
+            # game's, so this project lists the game's buttons not at all.
+            $make = Join-Path $here 'make_textures.py'
+            python $make megatexture 'C:\temp\aet-test-PRV-mt\Data\Art\Textures'
         }
     }
 }

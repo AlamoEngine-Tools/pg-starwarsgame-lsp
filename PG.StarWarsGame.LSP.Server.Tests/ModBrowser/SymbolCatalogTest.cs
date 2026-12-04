@@ -79,7 +79,8 @@ public sealed class SymbolCatalogTest
 
     private static SymbolCatalog Catalog()
     {
-        return SymbolCatalog.Build(Index(), Kinds, [], new SchemaProviderBuilder().Build());
+        return SymbolCatalog.Build(Index(), new ListedAssets(Index()).Names, Kinds, [],
+            new SchemaProviderBuilder().Build());
     }
 
     private static GetSymbolPageResult Page(string page, string? query = null, int offset = 0, int limit = 200,
@@ -121,7 +122,8 @@ public sealed class SymbolCatalogTest
             WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create)
         };
 
-        var catalog = SymbolCatalog.Build(index, Kinds, [], new SchemaProviderBuilder().Build());
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, Kinds, [],
+            new SchemaProviderBuilder().Build());
 
         Assert.Equal([new SymbolPageSummary("xml:Campaign", 1)], catalog.Outline(SymbolOutlines.GameData));
         Assert.Equal("Begin", catalog.Find("xml:" + type, "Begin")?.Name);
@@ -146,7 +148,8 @@ public sealed class SymbolCatalogTest
                 .Add("Sarlacc", [.. symbols])
         };
 
-        var catalog = SymbolCatalog.Build(index, Kinds, [], new SchemaProviderBuilder().Build());
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, Kinds, [],
+            new SchemaProviderBuilder().Build());
 
         Assert.Equal("Faction", catalog.Find("xml:Faction", "Sarlacc")!.Type);
         Assert.Equal("GameObjectType", catalog.Find("xml:GameObjectType", "Sarlacc")!.Type);
@@ -260,7 +263,8 @@ public sealed class SymbolCatalogTest
                 .Add(Mod, new DocumentIndex(Mod, 1, [.. symbols], [], LayerRank: 1, LayerName: "Mod")),
             WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create)
         };
-        var catalog = SymbolCatalog.Build(index, Kinds, [], new SchemaProviderBuilder().Build());
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, Kinds, [],
+            new SchemaProviderBuilder().Build());
 
         string[] opened = ["2M_Repulsor_Tank", "2_Warpod", "Alderaan", "A_Wing"];
         Assert.Equal(opened, Names(null));
@@ -297,7 +301,8 @@ public sealed class SymbolCatalogTest
         ];
         var documents = paths.Aggregate(Index().Documents, (known, path) => known.Add(scripts + path,
             new DocumentIndex(scripts + path, 1, [], [], LayerRank: 1, LayerName: "Mod")));
-        var catalog = SymbolCatalog.Build(Index() with { Documents = documents }, Kinds, [],
+        var catalog = SymbolCatalog.Build(Index() with { Documents = documents },
+            new ListedAssets(Index() with { Documents = documents }).Names, Kinds, [],
             new SchemaProviderBuilder().Build());
 
         var outline = catalog.Outline(SymbolOutlines.Scripts).ToDictionary(p => p.Page, p => p.Count);
@@ -339,7 +344,8 @@ public sealed class SymbolCatalogTest
             AssetFiles = MergedAssetFileIndex.Merge(
                 ["data/art/textures/hull.dds", "data/art/textures/glow.tga", "data/art/textures/icon.png"], [])
         };
-        var catalog = SymbolCatalog.Build(index, [], [], new SchemaProviderBuilder().Build());
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [],
+            new SchemaProviderBuilder().Build());
 
         var rows = catalog.Page(new GetSymbolPageParams("textures") { Limit = 200 }).Rows;
 

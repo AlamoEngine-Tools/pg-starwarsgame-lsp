@@ -101,7 +101,9 @@ public sealed class AssetRelationsTest
                 "data/audio/units/tie_speed1_eng.wav",
                 // #420: an effect naming a PNG, a .dds of which only the .tga ships, and a two-dot name.
                 "data/art/models/p_fire.alo", "data/art/textures/fire.png", "data/art/textures/ember.tga",
-                "data/art/textures/spark.dds"
+                "data/art/textures/spark.dds",
+                // An icon only the game's mega texture packs: a bare name, no file of its own.
+                MegaTextureIcon
             ], ["data/art/models/ev_tie.alo", "data/art/models/ev_tie_idle.ala"]),
             ParticleSystems = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "p_smoke.alo", "p_fire.alo"),
             ModelTextures = ImmutableDictionary<string, ImmutableArray<string>>.Empty
@@ -123,7 +125,9 @@ public sealed class AssetRelationsTest
         // The mod's model and its script are files on disk; its idle clip is listed but not found, and
         // everything else ships packed with the game.
         return new SymbolRelations(index, Schema(), _tags,
-            SymbolCatalog.Build(index, [], [s_animationType], new SchemaProviderBuilder().Build()),
+            SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [s_animationType],
+                new SchemaProviderBuilder().Build()),
+            new ListedAssets(index).Names,
             path => path.EndsWith("ev_tie.alo", StringComparison.OrdinalIgnoreCase)
                 ? ["P_Smoke_ALT2", "P_Missing_LOD0"]
                 : [],
@@ -132,9 +136,11 @@ public sealed class AssetRelationsTest
                 "data/art/models/ev_tie.alo" => TieModelFile,
                 TieScript => TieScriptFile,
                 _ => null
-            });
+            },
+            inMegaTexture: id => id == MegaTextureIcon);
     }
 
+    private const string MegaTextureIcon = "i_button_tie.tga";
     private const string TieModelFile = @"C:\work\mod\Data\Art\Models\EV_Tie.alo";
     private const string TieScriptFile = @"C:\work\mod\Data\Scripts\GameObject\TieScript.lua";
 
@@ -143,7 +149,8 @@ public sealed class AssetRelationsTest
     {
         return new ModBrowserOutlines(
         [
-            new IndexOutlineSource(new FakeGameIndexService(Index()), Schema(), _tags, new FakeAssets(),
+            new IndexOutlineSource(new FakeGameIndexService(Index()), Schema(), _tags,
+                new FakeAssets { Listing = Index().AssetFiles },
                 new FileHelper(new MockFileSystem()), [], [])
         ], DossierFilter.None);
     }
@@ -269,7 +276,17 @@ public sealed class AssetRelationsTest
             ActionsOf("models", "ev_tie.alo"));
         Assert.Equal([("definition", "binary"), ("previewModel", null), ("reveal", "packed")],
             ActionsOf("particleSystems", "p_smoke.alo"));
-        Assert.Equal([("definition", "binary"), ("reveal", "packed")], ActionsOf("textures", "tie.tga"));
+        Assert.DoesNotContain(Relations().Node("models", "ev_tie.alo").Actions, a => a.Default);
+    }
+
+    // A texture's first action is its viewer, and the one the page and the menu put first.
+    [Fact]
+    public void ATexture_OpensInTheViewer_ByDefault()
+    {
+        Assert.Equal([("viewTexture", null), ("definition", "binary"), ("reveal", "packed")],
+            ActionsOf("textures", "tie.tga"));
+        Assert.Equal(["viewTexture"],
+            Relations().Node("textures", "tie.tga").Actions.Where(a => a.Default).Select(a => a.Action));
     }
 
     // An animation is worth seeing only on its model: it opens the model preview with itself selected,
@@ -295,6 +312,14 @@ public sealed class AssetRelationsTest
         Assert.Contains(("reveal", null), ActionsOf("luaScripts", "tiescript.lua"));
         Assert.Contains(("reveal", "notFound"), ActionsOf("animations", "ev_tie_idle.ala"));
         Assert.DoesNotContain(ActionsOf("enums", "AnimationType"), a => a.Action == "reveal");
+    }
+
+    // An icon a mega texture packs is an entry of the .mtd, not a file: it says so, whoever ships it.
+    [Fact]
+    public void AnIconAMegaTexturePacks_SaysSo_RatherThanRevealing()
+    {
+        Assert.Null(Relations().Node("textures", MegaTextureIcon).File);
+        Assert.Contains(("reveal", "megaTexture"), ActionsOf("textures", MegaTextureIcon));
     }
 
     // An entry opens into its preview; one whose preview would be its header alone has none, and

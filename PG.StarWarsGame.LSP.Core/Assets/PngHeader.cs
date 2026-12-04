@@ -3,7 +3,7 @@
 
 using System.Buffers.Binary;
 
-namespace PG.StarWarsGame.LSP.Assets.Icons;
+namespace PG.StarWarsGame.LSP.Core.Assets;
 
 /// <summary>
 ///     Reads a PNG's pixel dimensions out of its header.

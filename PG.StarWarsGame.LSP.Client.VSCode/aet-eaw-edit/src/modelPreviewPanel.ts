@@ -669,7 +669,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             type: "texture",
             name,
             request,
-            ...(await fetchTexture(this.project.gateway, name, have)),
+            ...(await fetchTexture(this.project.gateway, name, { have })),
         });
     }
 

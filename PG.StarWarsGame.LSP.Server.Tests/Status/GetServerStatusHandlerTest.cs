@@ -65,14 +65,17 @@ public sealed class GetServerStatusHandlerTest
             new RootsOnly(roots ?? []),
             new FileHelper(fileSystem ?? new MockFileSystem()),
             new StatsOnly(new IndexCacheStats(0, 0, 0, 0), new BoneCatalogStats(0, 0)), [], TestCatalogues.English,
-            new TiersOnly(archives));
+            new TiersOnly(archives, index));
         return handler.Handle(new GetServerStatusParams(), CancellationToken.None);
     }
 
     /// <summary>A resolver that answers only how many archives it reads.</summary>
-    private sealed class TiersOnly(int archives) : IGameAssetResolver
+    private sealed class TiersOnly(int archives, GameIndex? index = null) : IGameAssetResolver
     {
         public GameAssetTiers Tiers => new(1, false, false, archives);
+
+        // The listing the handler counts, as the resolver lists it.
+        public AssetNameTable Names => new(index?.AssetFiles ?? EmptyAssetFileIndex.Instance);
 
         public GameAssetLocation? Locate(string gameRelativePath)
         {
@@ -267,7 +270,7 @@ public sealed class GetServerStatusHandlerTest
             new RootsOnly([], config),
             new FileHelper(new MockFileSystem()),
             indexer ?? new StatsOnly(new IndexCacheStats(1, 1, 5, 2), new BoneCatalogStats(1, 2)),
-            caches ?? [], TestCatalogues.English, new TiersOnly(0));
+            caches ?? [], TestCatalogues.English, new TiersOnly(0, index));
         return handler.Handle(new GetServerStatusParams { Extended = true }, CancellationToken.None);
     }
 

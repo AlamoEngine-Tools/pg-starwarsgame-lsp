@@ -34,7 +34,7 @@ public sealed class ModelAnimationClipsTest
             "data/art/models/ni_mandalorian.alo");
 
         Assert.Equal(["ni_mandalorian_die_00.ala", "ni_mandalorian_move_00.ala"],
-            ModelAnimationClips.For(index, "NI_Mandalorian.alo"));
+            ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), "NI_Mandalorian.alo"));
     }
 
     // The separator matters: Ei_bobafettish_wave is not Boba Fett's.
@@ -45,7 +45,8 @@ public sealed class ModelAnimationClipsTest
             "data/art/models/ei_bobafett_idle_00.ala",
             "data/art/models/ei_bobafettish_wave_00.ala");
 
-        Assert.Equal(["ei_bobafett_idle_00.ala"], ModelAnimationClips.For(index, "EI_BobaFett.alo"));
+        Assert.Equal(["ei_bobafett_idle_00.ala"],
+            ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), "EI_BobaFett.alo"));
     }
 
     // The longest model name prefixing a clip owns it: a hull must not collect its death clone's clips.
@@ -56,8 +57,10 @@ public sealed class ModelAnimationClipsTest
             "data/art/models/rv_gargantuan_idle_00.ala",
             "data/art/models/rv_gargantuan_dc_die_00.ala");
 
-        Assert.Equal(["rv_gargantuan_idle_00.ala"], ModelAnimationClips.For(index, "RV_Gargantuan.alo"));
-        Assert.Equal(["rv_gargantuan_dc_die_00.ala"], ModelAnimationClips.For(index, "RV_Gargantuan_DC.alo"));
+        Assert.Equal(["rv_gargantuan_idle_00.ala"],
+            ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), "RV_Gargantuan.alo"));
+        Assert.Equal(["rv_gargantuan_dc_die_00.ala"],
+            ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), "RV_Gargantuan_DC.alo"));
     }
 
     // An XML value can carry a path with either slash, or no extension at all.
@@ -69,13 +72,15 @@ public sealed class ModelAnimationClipsTest
     {
         var index = Index(["ni_mandalorian.alo"], "data/art/models/ni_mandalorian_die_00.ala");
 
-        Assert.Equal(["ni_mandalorian_die_00.ala"], ModelAnimationClips.For(index, reference));
+        Assert.Equal(["ni_mandalorian_die_00.ala"],
+            ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), reference));
     }
 
     [Fact]
     public void For_is_empty_for_a_blank_reference()
     {
-        Assert.Empty(ModelAnimationClips.For(Index(["a.alo"], "data/art/models/a_die_00.ala"), "  "));
+        var index = Index(["a.alo"], "data/art/models/a_die_00.ala");
+        Assert.Empty(ModelAnimationClips.For(index, new AssetNameTable(index.AssetFiles), "  "));
     }
 
     /// <summary>

@@ -277,7 +277,7 @@ public sealed class DamageSectionBuilder(
             // Its OWN model's clips and effects. Everything else on the wire describes the subject,
             // and a clone is a replacement for it rather than a piece of it.
             clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], model, playsIdle,
-                model is null ? [] : AnimationSectionBuilder.AnimationsFor(index, model),
+                model is null ? [] : AnimationSectionBuilder.AnimationsFor(index, assets.Names, model),
                 model is null ? [] : _parts.ProxiesOf(model, row[1], [], problems),
                 // The clone's OWN scale, read off the resolved clone - variants included - through
                 // the same reader the subject's scale uses.

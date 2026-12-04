@@ -54,16 +54,18 @@ public sealed class SymbolCatalog
     }
 
     /// <summary>The catalog of an index, built on first use and kept as long as the index is.</summary>
-    public static SymbolCatalog For(GameIndex index, ISchemaProvider schema)
+    /// <param name="names">The resolver's name table over the same index, which lists its assets (#498).</param>
+    public static SymbolCatalog For(GameIndex index, AssetNameTable names, ISchemaProvider schema)
     {
-        return index.Derived("symbolCatalog", i => Build(i, schema.AllKinds, schema.AllEnums, schema));
+        return index.Derived("symbolCatalog", i => Build(i, names, schema.AllKinds, schema.AllEnums, schema));
     }
 
     /// <param name="index">The index the catalog is built from.</param>
+    /// <param name="names">The resolver's name table, which lists the assets (#498).</param>
     /// <param name="kinds">The object kinds the schema defines.</param>
     /// <param name="enums">The enums the schema defines.</param>
     /// <param name="schema">The schema whose types and tags the Schema outline lists.</param>
-    public static SymbolCatalog Build(GameIndex index, IReadOnlyList<ObjectKindDefinition> kinds,
+    public static SymbolCatalog Build(GameIndex index, AssetNameTable names, IReadOnlyList<ObjectKindDefinition> kinds,
         IReadOnlyList<EnumDefinition> enums, ISchemaProvider schema)
     {
         var pages = new Dictionary<string, List<SymbolRow>>(StringComparer.Ordinal);
@@ -81,7 +83,7 @@ public sealed class SymbolCatalog
 
         string[] assetPages = ["models", "particleSystems", "animations", "textures", "audio"];
         foreach (var page in assetPages) pages[page] = [];
-        foreach (var (page, row) in AssetRows(index)) Add(pages, page, row);
+        foreach (var (page, row) in AssetRows(index, names)) Add(pages, page, row);
         // Every script is on the scripts' page, which its relations find it by and it opens on; the
         // Scripts outline lists them by the folder they sit in.
         pages["luaScripts"] = [];
@@ -292,22 +294,21 @@ public sealed class SymbolCatalog
     // One row per file name: the game resolves an asset by name, so a second row would open the same
     // file. The project's copy is the one kept, the highest project's of several, as the scene
     // resolves to it; it is named by that project, as an object or a script is.
-    private static IEnumerable<(string Page, SymbolRow Row)> AssetRows(GameIndex index)
+    private static IEnumerable<(string Page, SymbolRow Row)> AssetRows(GameIndex index, AssetNameTable names)
     {
-        var assets = index.AssetFiles;
         IEnumerable<(string Page, string Path)> files =
         [
-            .. assets.GetByExtension(".alo").Select(p =>
+            .. names.Enumerate(".alo").Select(p =>
                 (index.ParticleSystems.Contains(ModelBoneKey.From(p)) ? "particleSystems" : "models", p)),
-            .. assets.GetByExtension(".ala").Select(p => ("animations", p)),
+            .. names.Enumerate(".ala").Select(p => ("animations", p)),
             // Every format the game's texture lookup loads, PNG among them (#420).
-            .. GameTextureName.Extensions.SelectMany(assets.GetByExtension).Select(p => ("textures", p)),
-            .. s_audioExtensions.SelectMany(assets.GetByExtension).Select(p => ("audio", p))
+            .. GameTextureName.Extensions.SelectMany(names.Enumerate).Select(p => ("textures", p)),
+            .. s_audioExtensions.SelectMany(names.Enumerate).Select(p => ("audio", p))
         ];
 
         return files
             .Select(f => (f.Page, Name: MergedAssetFileIndex.FileNameOf(f.Path), f.Path,
-                Shipped: assets.IsPackedAsset(f.Path), Rank: assets.LayerRankOf(f.Path)))
+                Shipped: names.IsShipped(f.Path), Rank: names.LayerOf(f.Path)))
             .OrderBy(f => f.Shipped)
             .ThenByDescending(f => f.Rank ?? -1)
             .DistinctBy(f => (f.Page, f.Name.ToLowerInvariant()))

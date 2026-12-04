@@ -59,6 +59,7 @@ import { TabStrip } from "./shared/TabStrip";
 import {
     ActionChoice,
     actionChoices,
+    actionItems,
     arrangeGroups,
     branchesOf,
     ColumnFilters,
@@ -2389,25 +2390,23 @@ function RowActions({
     if (!row.page || !result) {
         return null;
     }
-    const [[, definition], offered = []] = actionChoices(true, result.actions);
     return (
         <>
-            {[
-                definition,
-                ...offered.filter((c) => c.action !== "copyName"),
-            ].map((c) => (
-                <IconButton
-                    key={c.action}
-                    icon={ACTION_ICONS[c.action] ?? "open"}
-                    title={c.label}
-                    disabled={c.disabled}
-                    disabledReason={`${c.label} - ${c.reason ?? ""}`}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onAct(c.action);
-                    }}
-                />
-            ))}
+            {actionItems(result.actions)
+                .filter((c) => c.action !== "copyName")
+                .map((c) => (
+                    <IconButton
+                        key={c.action}
+                        icon={ACTION_ICONS[c.action] ?? "open"}
+                        title={c.label}
+                        disabled={c.disabled}
+                        disabledReason={`${c.label} - ${c.reason ?? ""}`}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onAct(c.action);
+                        }}
+                    />
+                ))}
             <IconButton
                 icon="moreActions"
                 title={l10n.t("More actions")}

@@ -71,9 +71,11 @@ public sealed class GetSymbolPreviewHandler(
         if (outlines.Preview(request.Page, request.Id) is { } own) return Task.FromResult(own);
 
         var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
-        var relations = new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),
-            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)));
+        var catalog = SymbolCatalog.For(current, assets.Names, schema);
+        var relations = new SymbolRelations(current, schema, tags, catalog, assets.Names,
+            ModelProxies.For(current, assets),
+            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
+            EntryFiles.InMegaTexture(assets));
         return Task.FromResult(new SymbolPreviews(current, relations, texts, diagnostics, fileHelper.FileSystem,
                 ModelProxies.BonesFor(current, assets), schema, config.Current.Locale)
             .Preview(request.Page, request.Id));
@@ -83,7 +85,7 @@ public sealed class GetSymbolPreviewHandler(
 /// <summary>
 ///     The file on disk an entry is: a script's document, or an asset where the asset resolver finds
 ///     it loose - in the project, or in the game's folder. One the resolver finds only inside an
-///     archive has no file of its own.
+///     archive, in the game's listing alone or in a mega texture has no file of its own.
 /// </summary>
 internal static class EntryFiles
 {
@@ -93,9 +95,18 @@ internal static class EntryFiles
         // to the host's file manager, so it is made one clean path of the file system's own.
         return id => id.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
             ? fileHelper.FileUriToPath(id)
-            : assets.Locate(id) is { Tier: not GameAssetTier.Archive } location
+            : assets.Locate(id) is { IsFile: true } location
                 ? fileHelper.FileSystem.Path.GetFullPath(location.ResolvedPath)
                 : null;
+    }
+
+    /// <summary>
+    ///     Whether an entry is an icon a mega texture packs: a bare name, as a <c>.mtd</c> records its icons,
+    ///     that the resolver locates as one. A path is a file, whatever it ends in.
+    /// </summary>
+    public static Func<string, bool> InMegaTexture(IGameAssetResolver assets)
+    {
+        return id => !id.Contains('/') && assets.LocateIcon(id) is not null;
     }
 }
 

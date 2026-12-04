@@ -141,7 +141,8 @@ public sealed class PreviewTerrainModelTest
             Tag("Land_Terrain_Model_Mapping", "Arctic, arctic.alo, Desert, missing.alo"));
 
         var scene = new PreviewSceneBuilder(new FakeGameIndexService(index),
-                new SchemaProviderBuilder().WithTag(Mapping).Build(), tags, new FakeAssets("trooper.alo", "arctic.alo"),
+                new SchemaProviderBuilder().WithTag(Mapping).Build(), tags,
+                new FakeAssets("trooper.alo", "arctic.alo") { Listing = index.AssetFiles },
                 ResxMessageCatalog.Server("en"))
             .BuildForObject("Trooper");
 
@@ -168,7 +169,8 @@ public sealed class PreviewTerrainModelTest
             Tag("Land_Terrain_Model_Mapping", "Arctic, arctic.alo"));
 
         var scene = new PreviewSceneBuilder(new FakeGameIndexService(index),
-                new SchemaProviderBuilder().WithTag(Mapping).Build(), tags, new FakeAssets("trooper.alo", "arctic.alo"),
+                new SchemaProviderBuilder().WithTag(Mapping).Build(), tags,
+                new FakeAssets("trooper.alo", "arctic.alo") { Listing = index.AssetFiles },
                 ResxMessageCatalog.Server("en"))
             .BuildForObject("Trooper");
 
@@ -197,7 +199,8 @@ public sealed class PreviewTerrainModelTest
     {
         return new PreviewSceneBuilder(new FakeGameIndexService(index),
             new SchemaProviderBuilder().WithTag(Mapping).Build(), tags,
-            new FakeAssets("trooper.alo", "trooper_snow.alo", "trooper_sand.alo", "elite_snow.alo"),
+            new FakeAssets("trooper.alo", "trooper_snow.alo", "trooper_sand.alo", "elite_snow.alo")
+                { Listing = index.AssetFiles },
             ResxMessageCatalog.Server("en"));
     }
 

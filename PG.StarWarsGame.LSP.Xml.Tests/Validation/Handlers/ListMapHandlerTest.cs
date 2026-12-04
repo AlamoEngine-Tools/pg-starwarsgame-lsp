@@ -8,6 +8,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
@@ -68,7 +69,8 @@ public sealed class ListMapHandlerTest
 
     private static DiagnosticsContext Ctx(GameIndex? index = null)
     {
-        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index ?? Game, "file:///units.xml", "en")
+        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index ?? Game, "file:///units.xml", "en",
+                Assets: new ListedAssets(index ?? Game))
             { Messages = TestCatalogues.English };
     }
 

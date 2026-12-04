@@ -164,10 +164,17 @@ public sealed record SymbolLocation(string Uri, int Line);
 
 /// <param name="Action">
 ///     <c>definition</c>, <c>previewUnit</c>, <c>encyclopedia</c>, <c>effectiveObject</c> or
-///     <c>previewModel</c>.
+///     <c>previewModel</c>, <c>previewClip</c>, <c>viewTexture</c> or <c>reveal</c>.
 /// </param>
 /// <param name="Reason">Why it is unavailable; null when it is available.</param>
-public sealed record SymbolAction(string Action, string? Reason);
+public sealed record SymbolAction(string Action, string? Reason)
+{
+    /// <summary>
+    ///     The entry's default action: the first on its page and in its context menu, ahead of opening it
+    ///     and of going to its definition. At most one an entry; none for most.
+    /// </summary>
+    public bool Default { get; init; }
+}
 
 /// <summary>Asks for an entry's preview: the tiles its type's adapter shows (#270).</summary>
 [Method("aet/getSymbolPreview", Direction.ClientToServer)]

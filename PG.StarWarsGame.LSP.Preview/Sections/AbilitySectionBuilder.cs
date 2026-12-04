@@ -11,6 +11,7 @@ using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.LSP.Preview.Abilities;
 using PG.StarWarsGame.LSP.Xml.Abilities;
 using PG.StarWarsGame.LSP.Xml.Validation;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -41,7 +42,7 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         IReadOnlyList<PreviewParticle> particles,
         IReadOnlyList<string> animations,
         List<PreviewProblem> problems,
-        IconCatalog? icons = null,
+        IIconLookup? icons = null,
         ILocalisationIndex? localisation = null)
     {
         var declared = UnitAbilityReader.Read(effective.FragmentOf(EncyclopediaTags.UnitAbilitiesData));

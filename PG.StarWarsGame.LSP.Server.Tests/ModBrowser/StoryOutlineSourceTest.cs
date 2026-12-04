@@ -172,7 +172,7 @@ public sealed class StoryOutlineSourceTest
     {
         var index = new FakeGameIndexService(Index());
         var schema = new SchemaProviderBuilder().Build();
-        var story = new StoryOutlineSource(new TwoCampaigns(), index, schema);
+        var story = new StoryOutlineSource(new TwoCampaigns(), index, schema, new ListedAssets(index));
         var outlines = new ModBrowserOutlines(
         [
             new IndexOutlineSource(index, schema, new NoTags(), new FakeAssets(), new FileHelper(new MockFileSystem()),

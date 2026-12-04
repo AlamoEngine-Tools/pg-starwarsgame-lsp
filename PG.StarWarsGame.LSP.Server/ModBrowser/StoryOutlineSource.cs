@@ -5,6 +5,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Story.Discovery;
 using PG.StarWarsGame.LSP.Story.Graph;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
@@ -26,7 +27,8 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 public sealed partial class StoryOutlineSource(
     IStoryModelService models,
     IGameIndexService index,
-    ISchemaProvider schema)
+    ISchemaProvider schema,
+    IGameAssetResolver assets)
     : ISymbolOutlineSource, IScriptLoaders, IRowFacts
 {
     /// <summary>What the page a story and its battles are entries of starts with; the campaign's name follows.</summary>
@@ -375,7 +377,7 @@ public sealed partial class StoryOutlineSource(
 
     private SymbolCatalog Catalog()
     {
-        return SymbolCatalog.For(index.Current, schema);
+        return SymbolCatalog.For(index.Current, assets.Names, schema);
     }
 
     // An object a story names, as the entry Game Data lists; named as missing where none is.

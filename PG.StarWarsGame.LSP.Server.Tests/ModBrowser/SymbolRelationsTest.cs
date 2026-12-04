@@ -163,7 +163,8 @@ public sealed class SymbolRelationsTest
         });
         var schema = Schema();
         return new SymbolRelations(index, schema, tags,
-            SymbolCatalog.Build(index, [], [], new SchemaProviderBuilder().Build()));
+            SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [], new SchemaProviderBuilder().Build()),
+            new ListedAssets(index).Names);
     }
 
     private static Dictionary<string, SymbolRelation> RelationsOf(string id)

@@ -47,6 +47,11 @@ public sealed class FakeAssets(params string[] resolvable) : IGameAssetResolver
 
     public GameAssetTiers Tiers => new(1, false, false, 0);
 
+    /// <summary>The names the resolver lists - what a scene's clips are found among (#498). None unless a test sets them.</summary>
+    public IAssetFileIndex Listing { get; set; } = EmptyAssetFileIndex.Instance;
+
+    public AssetNameTable Names => new(Listing);
+
     public GameAssetLocation? Locate(string gameRelativePath)
     {
         if (_located.TryGetValue(gameRelativePath, out var located))

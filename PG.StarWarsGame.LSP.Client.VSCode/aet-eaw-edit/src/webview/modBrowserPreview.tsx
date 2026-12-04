@@ -29,7 +29,7 @@ import type {
 } from "../protocol/modBrowser";
 import type { GetModelDetailResult } from "../protocol/modelPreview";
 import {
-    actionChoices,
+    actionItems,
     locationLabel,
     originLabel,
     PREVIEW_ACTIONS,
@@ -80,6 +80,7 @@ export const ACTION_ICONS: Record<string, IconName> = {
     previewUnit: "preview3d",
     previewModel: "preview3d",
     previewClip: "preview3d",
+    viewTexture: "texture",
     encyclopedia: "encyclopediaCard",
     effectiveObject: "effectiveObject",
     // A story's graph: the graph proper, opened in a panel of its own.
@@ -706,9 +707,10 @@ function EntryList({
 }
 
 /**
- * The entry's actions as dock tiles, in one order everywhere: go to definition first, the type's
- * own next, copying the name last. One that does not apply stays, disabled, with why. A column
- * beside the grid when there is room for one, a row above it when there is not.
+ * The entry's actions as dock tiles, in one order everywhere (`actionItems`): the type's default
+ * first where it has one, go to definition next, the type's own after, copying the name last. One
+ * that does not apply stays, disabled, with why. A column beside the grid when there is room for one,
+ * a row above it when there is not.
  */
 function Actions({
     actions,
@@ -720,8 +722,7 @@ function Actions({
     /** The column's width, beside the grid; absent when the actions run across above it. */
     width?: number;
 }): React.JSX.Element {
-    const [[, definition], ...groups] = actionChoices(true, actions);
-    const items = [definition, ...groups.flat()];
+    const items = actionItems(actions);
     return (
         <nav
             className="preview-actions"

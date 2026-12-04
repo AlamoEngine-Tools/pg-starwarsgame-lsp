@@ -4,6 +4,7 @@
 using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
@@ -18,7 +19,11 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///     Read from the campaign's and the routes' own tags, every occurrence of each, as the project's
 ///     files write them. A campaign whose definition no file of the project holds names nothing here.
 /// </remarks>
-public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider schema, IVariantTagSource tags)
+public sealed class CampaignMapSource(
+    IGameIndexService index,
+    ISchemaProvider schema,
+    IVariantTagSource tags,
+    IGameAssetResolver assets)
     : ISymbolOutlineSource, IRowFacts
 {
     /// <summary>The page a campaign's map is the entry of, by the campaign's name.</summary>
@@ -145,7 +150,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     {
         return
         [
-            .. SymbolCatalog.For(index.Current, schema).Rows(RouteList)
+            .. SymbolCatalog.For(index.Current, assets.Names, schema).Rows(RouteList)
                 .Select(route => (Route: route.Id, Ends: EndsOf(route.Id)))
                 .Where(r => r.Ends.Any(end => Same(end, planet)))
                 .OrderBy(r => r.Route, StringComparer.OrdinalIgnoreCase)
@@ -200,7 +205,7 @@ public sealed class CampaignMapSource(IGameIndexService index, ISchemaProvider s
     // An object a campaign names, as the entry Game Data lists; named as missing where none is.
     private SymbolRow Object(string name, string type)
     {
-        return SymbolCatalog.For(index.Current, schema).FindObject(name, type) ??
+        return SymbolCatalog.For(index.Current, assets.Names, schema).FindObject(name, type) ??
                new SymbolRow(name, name, type, [], "missing", null, []);
     }
 

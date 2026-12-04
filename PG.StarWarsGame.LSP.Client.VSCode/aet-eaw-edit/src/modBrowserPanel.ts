@@ -35,6 +35,7 @@ const ACTION_COMMANDS: Record<string, { command: string; byName?: true }> = {
     effectiveObject: { command: "aet-eaw-edit.lsp.showEffectiveObject" },
     previewModel: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
     previewClip: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
+    viewTexture: { command: "aet-eaw-edit.lsp.viewTexture", byName: true },
 };
 
 /** The action of a Story and a Battle entry that opens its graph, as the server names it. */
@@ -205,7 +206,10 @@ export class ModBrowserPanel extends WebviewPanelHost<
             typeof msg.name === "string" &&
             msg.name !== ""
         ) {
-            const texture = await fetchTexture(this.project.gateway, msg.name);
+            // An entry of the list of textures may be an icon of the mega texture rather than a file.
+            const texture = await fetchTexture(this.project.gateway, msg.name, {
+                megaTexture: true,
+            });
             this.post({
                 type: "texture",
                 name: msg.name,

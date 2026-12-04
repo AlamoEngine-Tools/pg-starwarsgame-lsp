@@ -5,12 +5,19 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Completion.Providers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Completion.Providers;
 
 public sealed class AssetFileCompletionProviderTest
 {
-    private static readonly AssetFileCompletionProvider Provider = new();
+    private static readonly AssetFileCompletionProvider Provider = new(new ListedAssets(GameIndex.Empty));
+
+    /// <summary>The provider over <paramref name="index" />'s listing, as the resolver serves it.</summary>
+    private static AssetFileCompletionProvider Over(GameIndex index)
+    {
+        return new AssetFileCompletionProvider(new ListedAssets(index));
+    }
 
     private static XmlTagDefinition Tag(ReferenceKind kind)
     {
@@ -65,7 +72,7 @@ public sealed class AssetFileCompletionProviderTest
             "data/art/models/baz.alo",
             "data/audio/hit.wav");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Equal(2, result.Count);
         Assert.Contains(result, p => p.Label == "foo.tga");
@@ -77,7 +84,7 @@ public sealed class AssetFileCompletionProviderTest
     {
         var index = IndexWith("data/art/models/baz.alo", "data/art/textures/foo.tga");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.ModelFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.ModelFile), "", index);
 
         Assert.Single(result);
         Assert.Equal("baz.alo", result[0].Label);
@@ -88,7 +95,7 @@ public sealed class AssetFileCompletionProviderTest
     {
         var index = IndexWith("data/art/textures/foo.tga");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Single(result);
         Assert.Equal("foo.tga", result[0].Label);
@@ -102,7 +109,7 @@ public sealed class AssetFileCompletionProviderTest
             "data/art/textures/unit.tga",
             "data/art/textures/patch/unit.tga");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Equal(2, result.Count);
         Assert.Equal(2, result.Count(p => p.Label == "unit.tga"));
@@ -115,7 +122,7 @@ public sealed class AssetFileCompletionProviderTest
     {
         var index = IndexWith("data/art/textures/foo.tga", "data/art/textures/bar.tga");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "FO", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "FO", index);
 
         Assert.Single(result);
         Assert.Equal("foo.tga", result[0].Label);
@@ -126,7 +133,7 @@ public sealed class AssetFileCompletionProviderTest
     {
         var index = IndexWith("data/art/textures/foo.tga", "data/audio/foo.wav");
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "data/art", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "data/art", index);
 
         Assert.Single(result);
         Assert.Equal("foo.tga", result[0].Label);
@@ -136,7 +143,7 @@ public sealed class AssetFileCompletionProviderTest
     [Fact]
     public void GetProposals_EmptyIndex_ReturnsEmpty()
     {
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", GameIndex.Empty);
+        var result = Over(GameIndex.Empty).GetProposals(Tag(ReferenceKind.TextureFile), "", GameIndex.Empty);
         Assert.Empty(result);
     }
 
@@ -149,7 +156,7 @@ public sealed class AssetFileCompletionProviderTest
             ["data/art/textures/foo.tga"],
             []);
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Single(result);
         Assert.Equal("packed", result[0].Description);
@@ -162,7 +169,7 @@ public sealed class AssetFileCompletionProviderTest
             [],
             ["data/art/textures/foo.tga"]);
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Single(result);
         Assert.Null(result[0].Description);
@@ -175,7 +182,7 @@ public sealed class AssetFileCompletionProviderTest
             ["data/art/textures/packed.tga"],
             ["data/art/textures/loose.tga"]);
 
-        var result = Provider.GetProposals(Tag(ReferenceKind.TextureFile), "", index);
+        var result = Over(index).GetProposals(Tag(ReferenceKind.TextureFile), "", index);
 
         Assert.Equal(2, result.Count);
         Assert.Equal("packed", result.First(p => p.Label == "packed.tga").Description);

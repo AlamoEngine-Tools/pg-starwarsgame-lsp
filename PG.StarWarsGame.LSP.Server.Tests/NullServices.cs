@@ -6,6 +6,7 @@ using PG.StarWarsGame.LSP.Assets.ShipNames;
 using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.ShipNames;
 using PG.StarWarsGame.LSP.Story.Sim;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.Tests;
 
@@ -19,6 +20,36 @@ internal sealed class NoWorkspaceIcons : IWorkspaceIconCatalog
     public Task<IconCatalog?> GetAsync(CancellationToken ct)
     {
         return Task.FromResult<IconCatalog?>(null);
+    }
+}
+
+/// <summary>A workspace whose icon catalog is the one given.</summary>
+internal sealed class FixedWorkspaceIcons(IconCatalog catalog) : IWorkspaceIconCatalog
+{
+    public Task<IconCatalog?> GetAsync(CancellationToken ct)
+    {
+        return Task.FromResult<IconCatalog?>(catalog);
+    }
+}
+
+/// <summary>A resolver whose icons are the workspace catalog given, and nothing else: what the encyclopedia asks.</summary>
+internal sealed class IconAssets(IWorkspaceIconCatalog icons) : IGameAssetResolver
+{
+    public GameAssetTiers Tiers => new(0, false, false, 0);
+
+    public GameAssetLocation? Locate(string gameRelativePath)
+    {
+        return null;
+    }
+
+    public byte[]? Read(string gameRelativePath)
+    {
+        return null;
+    }
+
+    public async Task<IIconLookup?> IconsAsync(CancellationToken ct)
+    {
+        return await icons.GetAsync(ct);
     }
 }
 

@@ -6,6 +6,7 @@ using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
@@ -32,6 +33,7 @@ public sealed class ModelTextureExistenceHandlerTest
     {
         var index = GameIndex.Empty with { AssetFiles = new MergedAssetFileIndex(paths) };
         return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en",
+            Assets: new ListedAssets(index),
             ModelTextures: textures) { Messages = TestCatalogues.English };
     }
 
@@ -219,6 +221,7 @@ public sealed class ModelTextureExistenceHandlerTest
                 [("data/art/textures/hull.dds", 0)])
         };
         var ctx = new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///test.xml", "en",
+            Assets: new ListedAssets(index),
             ModelTextures: new FakeModelTextures("hull.tga")) { Messages = TestCatalogues.English };
 
         var d = Assert.Single(Sut.Handle(fact, ctx));

@@ -221,6 +221,8 @@ const ICONS = {
     effects: IconFlame,
     texture: IconTexture,
     detail: IconStack2,
+    // A picture repeated two by two, to see whether its edges meet.
+    tiled: IconLayoutGrid,
 
     // A break, not a prohibition. This was a crossed-out circle, which is the glyph for OFF - and
     // it was the same glyph the faction palette uses for "no team tint", where it is right. Seen

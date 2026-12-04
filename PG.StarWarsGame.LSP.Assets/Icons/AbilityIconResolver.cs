@@ -1,6 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Assets;
+
 namespace PG.StarWarsGame.LSP.Assets.Icons;
 
 /// <summary>What a lookup could establish about an ability's command-bar icon.</summary>
@@ -68,7 +70,7 @@ public static class AbilityIconResolver
     /// <param name="catalog">The project's icons; <see langword="null" /> when unavailable.</param>
     /// <param name="type">The ability's <c>Type</c>.</param>
     /// <param name="alternateIconName">Its <c>Alternate_Icon_Name</c>, if it declares one.</param>
-    public static AbilityIcon Resolve(IconCatalog? catalog, string type, string? alternateIconName)
+    public static AbilityIcon Resolve(IIconLookup? catalog, string type, string? alternateIconName)
     {
         if (catalog is null || string.IsNullOrWhiteSpace(type))
             return AbilityIcon.Unknown;

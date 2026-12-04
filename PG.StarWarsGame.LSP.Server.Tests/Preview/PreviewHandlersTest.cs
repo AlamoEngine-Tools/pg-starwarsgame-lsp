@@ -5,12 +5,14 @@ using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.LSP.Server.Assets;
+using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Preview;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Preview;
@@ -39,7 +41,7 @@ public sealed class PreviewHandlersTest
     {
         var assets = new StubAssets();
         var handler =
-            new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English, new NoWorkspaceIcons(),
+            new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
                 new PrioritisedModels());
 
         var result = await handler.Handle(new GetPreviewSceneParams(), CancellationToken.None);
@@ -54,7 +56,7 @@ public sealed class PreviewHandlersTest
         var assets = new StubAssets().With("Data/Art/Models/Ev_stardestroyer.alo", [1, 2, 3]);
         var prioritised = new PrioritisedModels();
         var handler =
-            new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English, new NoWorkspaceIcons(),
+            new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
                 prioritised);
 
         var result = await handler.Handle(
@@ -97,7 +99,7 @@ public sealed class PreviewHandlersTest
         var builder = new PreviewSceneBuilder(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
             tags, assets, ResxMessageCatalog.Server("en"));
         var prioritised = new PrioritisedModels();
-        var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English, new NoWorkspaceIcons(),
+        var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English,
             prioritised);
 
         var result = await handler.Handle(
@@ -132,7 +134,7 @@ public sealed class PreviewHandlersTest
         var builder = new PreviewSceneBuilder(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
             tags, assets, ResxMessageCatalog.Server("en"));
         var prioritised = new PrioritisedModels();
-        var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English, new NoWorkspaceIcons(),
+        var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English,
             prioritised);
 
         await handler.Handle(new GetPreviewSceneParams { ObjectId = "Trooper" }, CancellationToken.None);
@@ -178,7 +180,7 @@ public sealed class PreviewHandlersTest
                 ["data/art/models/my_frigate.alo"]),
             ParticleSystems = particleSystems.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase)
         };
-        return new ListModelsHandler(new FakeGameIndexService(index));
+        return new ListModelsHandler(new FakeGameIndexService(index), new ListedAssets(index));
     }
 
     /// <summary>
@@ -653,6 +655,76 @@ public sealed class PreviewHandlersTest
 
         Assert.Null(result.Error);
         Assert.Equal(format, result.Format);
+        Assert.Equal([5, 6, 7], transfers.BytesOf(result.Transfer!));
+    }
+
+    // ── an icon the mega texture packs (#498) ─────────────────────────────────
+
+    /// <summary>The A-wing's button, which EaW ships only inside its command bar's mega texture.</summary>
+    private static readonly byte[] AWingIcon = [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3];
+
+    /// <summary>A resolver whose mega texture packs the A-wing's button, and nothing else.</summary>
+    private static StubAssets MegaTextureWithAWing()
+    {
+        return new StubAssets().WithIcon("i_button_a_wing.tga", AWingIcon);
+    }
+
+    // A name of the Mod Browser's texture list may be an entry of the mega texture rather than a file:
+    // asked for one, the handler serves the icon the resolver's mega texture tier reads, as PNG.
+    [Fact]
+    public async Task GetModelTexture_AnIconOnlyTheMegaTexturePacks_IsServedAsItsPng()
+    {
+        var transfers = new OfferedTransfers();
+
+        var result = await TextureHandler(MegaTextureWithAWing(), transfers)
+            .Handle(new GetModelTextureParams { Name = "i_button_a_wing.tga", MegaTexture = true },
+                CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal("png", result.Format);
+        Assert.Equal(AWingIcon, transfers.BytesOf(result.Transfer!));
+        Assert.NotNull(result.Version);
+    }
+
+    [Fact]
+    public async Task GetModelTexture_AnIconTheClientHolds_IsNotOfferedAgain()
+    {
+        var handler = TextureHandler(MegaTextureWithAWing(), new OfferedTransfers());
+        var first = await handler.Handle(
+            new GetModelTextureParams { Name = "i_button_a_wing.tga", MegaTexture = true }, CancellationToken.None);
+
+        var again = await handler.Handle(
+            new GetModelTextureParams { Name = "i_button_a_wing.tga", MegaTexture = true, Have = first.Version },
+            CancellationToken.None);
+
+        Assert.Null(again.Transfer);
+        Assert.Null(again.Error);
+        Assert.Equal(first.Version, again.Version);
+    }
+
+    // A model's shader names textures the preview finds as files only, as it always has.
+    [Fact]
+    public async Task GetModelTexture_NotAskedForTheMegaTexture_DoesNotLookInIt()
+    {
+        var result = await TextureHandler(MegaTextureWithAWing(), new OfferedTransfers())
+            .Handle(new GetModelTextureParams { Name = "i_button_a_wing.tga" }, CancellationToken.None);
+
+        Assert.Null(result.Transfer);
+        Assert.NotNull(result.Error);
+    }
+
+    // A file of the name is what is served, as before; the mega texture answers only where none does.
+    [Fact]
+    public async Task GetModelTexture_AFileOfTheIconsName_IsServedBeforeTheMegaTexture()
+    {
+        var assets = MegaTextureWithAWing().With("Data/Art/Textures/i_button_a_wing.tga", [5, 6, 7]);
+        var transfers = new OfferedTransfers();
+
+        var result = await TextureHandler(assets, transfers)
+            .Handle(new GetModelTextureParams { Name = "i_button_a_wing.tga", MegaTexture = true },
+                CancellationToken.None);
+
+        Assert.Equal("tga", result.Format);
         Assert.Equal([5, 6, 7], transfers.BytesOf(result.Transfer!));
     }
 
@@ -1211,6 +1283,8 @@ public sealed class PreviewHandlersTest
         private readonly Dictionary<string, (byte[] Bytes, string Resolved)> _files =
             new(StringComparer.OrdinalIgnoreCase);
 
+        private readonly Dictionary<string, byte[]> _icons = new(StringComparer.OrdinalIgnoreCase);
+
         public GameAssetTiers Tiers => new(0, false, false, 0);
 
         public GameAssetLocation? Locate(string gameRelativePath)
@@ -1232,6 +1306,9 @@ public sealed class PreviewHandlersTest
 
         public byte[]? Read(GameAssetLocation location)
         {
+            if (location.Tier == GameAssetTier.MegaTexture)
+                return _icons.GetValueOrDefault(location.ResolvedPath);
+
             if (Disk is null || !Disk.File.Exists(location.ResolvedPath))
                 return Read(location.RequestedPath);
 
@@ -1252,6 +1329,18 @@ public sealed class PreviewHandlersTest
         public StubAssets With(string path, byte[] bytes, string? resolvedAs = null)
         {
             _files[path] = (bytes, resolvedAs ?? path);
+            return this;
+        }
+
+        public GameAssetLocation? LocateIcon(string name)
+        {
+            return _icons.ContainsKey(name) ? new GameAssetLocation(name, name, GameAssetTier.MegaTexture) : null;
+        }
+
+        /// <summary>An icon the resolver's mega texture tier holds, as the PNG it reads.</summary>
+        public StubAssets WithIcon(string name, byte[] png)
+        {
+            _icons[name] = png;
             return this;
         }
     }

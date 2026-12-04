@@ -208,7 +208,16 @@
   down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives
   what the decoded file says: its dimensions, its format with a DDS file's compression, its mip levels and
   whether it has an alpha channel. A DDS, TGA or PNG file opens, loose or packed in the game's archives, and
-  one that no decoder reads says why in the picture's place
+  one that no decoder reads says why in the picture's place. A unit's button the command bar's mega texture
+  packs, such as `i_button_a_wing.tga`, has no file of its own and opens as the icon the mega texture holds,
+  with Reveal in File Explorer disabled as packed in the mega texture; a project that ships its own mega
+  texture lists its own buttons, and not the game's it replaces
+  ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **Texture viewer** - `EaWEdit: View Texture` opens a texture in a panel of its own: every mip level the file
+  ships listed in the dock, the red, green, blue and alpha channels switched on and off, alpha alone drawn as
+  grey, a checkered, black or white ground, the picture tiled two by two, and a stage that zooms with the wheel,
+  pans by dragging and fits on a double click. The texel under the pointer reads out its place, colour and
+  alpha in hex. In the Mod Browser it is a texture's first action and the first item of its context menu
   ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
 - **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
   setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
@@ -226,6 +235,11 @@
 - **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
   shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
   opaque ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **A button a mod's own mega texture lacks is reported missing** - a project's own command bar mega texture
+  replaces the game's, so the game's buttons are not there for it. A reference to one it lacks passed the check
+  on the game's name all the same, while the encyclopedia drew it as missing; it now warns. Every lookup of an
+  asset - the XML checks, hover, completion, the previews, the encyclopedia and the Mod Browser - answers by
+  one set of rules ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
 - **A new search keeps the rows a list has loaded** - a changed pattern, pill or sort, and a refresh, loaded a
   Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as were
   loaded are loaded again ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))
