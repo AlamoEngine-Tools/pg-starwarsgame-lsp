@@ -423,6 +423,8 @@ export function isGenericRelation(relation: string): boolean {
 /**
  * An entry's relations as the rail lists them (#497): its dossier first - what it holds in its place,
  * then its pages and what it names - and last its generic relations, folded into one Relations node.
+ * The fold counts the entries its relations hold, as every other node does; null while one of them
+ * is not counted yet, rather than a sum that falls short.
  */
 export function railRelations<
     T extends {
@@ -430,12 +432,18 @@ export function railRelations<
         inline?: boolean | null;
         count?: number | null;
     },
->(relations: readonly T[]): { dossier: T[]; relations: T[] } {
+>(
+    relations: readonly T[],
+): { dossier: T[]; relations: T[]; count: number | null } {
+    const generic = relations.filter((r) => isGenericRelation(r.relation));
     return {
         dossier: inPlaceFirst(
             relations.filter((r) => !isGenericRelation(r.relation)),
         ),
-        relations: relations.filter((r) => isGenericRelation(r.relation)),
+        relations: generic,
+        count: generic.some((r) => r.count == null)
+            ? null
+            : generic.reduce((sum, r) => sum + (r.count ?? 0), 0),
     };
 }
 

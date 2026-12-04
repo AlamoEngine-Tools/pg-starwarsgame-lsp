@@ -299,7 +299,8 @@ interface FoldNode {
     kind: "fold";
     key: string;
     label: string;
-    count: number;
+    /** The entries its relations hold; null while one of them is not counted yet. */
+    count: number | null;
     entry: EntryNode;
     relations: SymbolRelation[];
 }
@@ -908,7 +909,7 @@ function App(): React.JSX.Element {
         }
         if (node.kind === "entry") {
             // The entry's dossier first; what every entry has, folded into Relations, last.
-            const { dossier, relations } = railRelations(
+            const { dossier, relations, count } = railRelations(
                 nodes[node.key]?.relations ?? [],
             );
             const fold: FoldNode[] =
@@ -918,7 +919,7 @@ function App(): React.JSX.Element {
                               kind: "fold",
                               key: foldKey(node),
                               label: l10n.t("Relations"),
-                              count: relations.length,
+                              count,
                               entry: node,
                               relations,
                           },

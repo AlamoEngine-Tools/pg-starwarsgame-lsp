@@ -1394,6 +1394,30 @@ describe("the campaign view's shape", () => {
         );
     });
 
+    it("counts the entries the Relations fold holds, not its relations", () => {
+        // A texture no model names: one relation, empty - the fold holds nothing.
+        assert.equal(
+            railRelations([{ relation: "referencedBy", count: 0 }]).count,
+            0,
+        );
+        assert.equal(
+            railRelations([
+                { relation: "models", count: 2 },
+                { relation: "referencedBy", count: 3 },
+                { relation: "overrides", count: 1 },
+            ]).count,
+            4,
+        );
+        // A relation not counted yet leaves the fold uncounted rather than short.
+        assert.equal(
+            railRelations([
+                { relation: "usedBy", count: null },
+                { relation: "overrides", count: 1 },
+            ]).count,
+            null,
+        );
+    });
+
     it("sums a campaign set up as the campaign view did", () => {
         const played = (...factions: (string | null)[]) =>
             factions.map((value) => ({ value }));
