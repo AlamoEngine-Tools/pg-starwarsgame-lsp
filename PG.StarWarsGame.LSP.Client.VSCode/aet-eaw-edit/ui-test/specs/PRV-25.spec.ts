@@ -155,7 +155,21 @@ describe("PRV-25", () => {
                 .map((r) => r.cells[0])
                 .find((n) => n.toLowerCase() === "i_button_a_wing.tga")!;
             expect(packed).toBeDefined();
-            // The menu lists only what can be done; the row's own action says why it cannot.
+            // The row's actions are the server's answer for the entry, which arrives a moment after the
+            // row, and a table draws them on its selected row: read the menu only once they are there,
+            // or a menu read too early lacks Reveal for the wrong reason. The menu lists only what can
+            // be done; the row's own action says why it cannot.
+            await selectRow(packed);
+            await browser.waitUntil(
+                async () =>
+                    (await rowActions(packed)).some((a) =>
+                        a.title.startsWith("Reveal in File Explorer"),
+                    ),
+                {
+                    timeout: 60_000,
+                    timeoutMsg: "The packed icon's row drew no Reveal action",
+                },
+            );
             expect(
                 (await contextMenu(packed)).map((m) => m.label),
             ).not.toContain("Reveal in File Explorer");
@@ -172,11 +186,21 @@ describe("PRV-25", () => {
             const loose = (await rows())
                 .map((r) => r.cells[0])
                 .find((n) => n.toLowerCase() === "ev_lambdashuttle_bc.dds")!;
-            expect(
-                (await contextMenu(loose)).find(
-                    (m) => m.label === "Reveal in File Explorer",
-                )?.disabled,
-            ).toBe(false);
+            let reveal: boolean | undefined;
+            await browser
+                .waitUntil(
+                    async () =>
+                        (reveal = (await contextMenu(loose)).find(
+                            (m) => m.label === "Reveal in File Explorer",
+                        )?.disabled) !== undefined,
+                    { timeout: 60_000, interval: 1_000 },
+                )
+                .catch(() => {
+                    throw new Error(
+                        "The loose texture's menu never offered Reveal in File Explorer",
+                    );
+                });
+            expect(reveal).toBe(false);
         });
     });
 });
