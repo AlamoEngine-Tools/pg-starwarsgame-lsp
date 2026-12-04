@@ -141,6 +141,20 @@ public sealed class MegArchiveSetTest
         Assert.Equal([4, 2], archives.TryRead("data/art/textures/packed.dds")!);
     }
 
+    // Existence is asked far more often than bytes (#498): the resolver asks this, not TryRead.
+    [Fact]
+    public void Contains_AnswersForAnEntryOfAnArchive_AndForNoOther()
+    {
+        var fs = new MockFileSystem();
+        fs.AddFile($@"{Project}\Data\MegaFiles.xml", new MockFileData(MegaFiles(@"Data\ModTextures.meg")));
+        WriteMeg(fs, $@"{Project}\Data\ModTextures.meg", (@"DATA\ART\TEXTURES\PACKED.DDS", [4, 2]));
+
+        var archives = Build(fs, null, Project);
+
+        Assert.True(archives.Contains("data/art/textures/packed.dds"));
+        Assert.False(archives.Contains("data/art/textures/loose.dds"));
+    }
+
     /// <summary>
     ///     An archive written again while the server runs (#436). The set keeps what it read of an
     ///     archive's entry table, so until it is told, a new entry is not found - and an old one is

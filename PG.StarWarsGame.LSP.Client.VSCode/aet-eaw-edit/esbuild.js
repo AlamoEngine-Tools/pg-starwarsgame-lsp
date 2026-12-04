@@ -66,12 +66,11 @@ async function main() {
         // browser/iife settings. outdir rather than outfile because there is more than one output.
         entryPoints: [
             'src/webview/storyGraph.tsx',
-            'src/webview/translationEditor.tsx',
-            'src/webview/creditsEditor.tsx',
             'src/webview/creditsPreview.tsx',
             'src/webview/encyclopediaPreview.tsx',
             'src/webview/modelPreview.tsx',
             'src/webview/modelInspector.tsx',
+            'src/webview/textureViewer.tsx',
             'src/webview/modBrowser.tsx',
             'src/webview/whatsNew.tsx',
         ],

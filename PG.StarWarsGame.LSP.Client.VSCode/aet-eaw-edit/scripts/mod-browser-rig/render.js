@@ -4,11 +4,13 @@
 // Runs the BUILT Mod Browser webview (`out/webview/modBrowser.js`, so `node esbuild.js` first)
 // headless, answering its requests from recorded server answers, and plays a scenario of clicks.
 //
-// Usage: `node render.js <scenario.json> [answers.json] [--outline gameData|assets|scripts|schema]`
+// Usage: `node render.js <scenario.json> [answers.json] [--outline gameData|assets|scripts|schema|localisation|story]`
 //
 // A scenario is `[{"click": "<exact text>"}, {"type": "<text>"}, {"wait": <ms>}, ...]`; a click
 // presses the first button, row, cell or tree row whose text is exactly that, a type fills the search
-// form's name, and either takes `"in": "<selector>"` to look only there. `dblclick`, `menu` (a right
+// plate's field, opened first, and either takes `"in": "<selector>"` to look only there. A typed search
+// applies once the typing settles, so a wait follows it. A `check` ticks the box whose label starts with the
+// text. `dblclick`, `menu` (a right
 // click) and `hover` find their target the same way; `{"key": "F12", "on": "<text>"}` presses a key
 // on it, and without `on` on the tree's focused row. Writes `out/<scenario>.png`, prints what the page shows - the rail, the breadcrumb, the
 // open page, an open menu and what the page asked the host to do - and lists every request it had
@@ -26,7 +28,9 @@ const flag = (name) => {
 const outline = flag("--outline") ?? "gameData";
 const [scenarioFile, answersArg] = args;
 if (!scenarioFile) {
-    console.error("usage: node render.js <scenario.json> [answers.json] [--outline gameData|assets|scripts|schema]");
+    console.error(
+        "usage: node render.js <scenario.json> [answers.json] [--outline gameData|assets|scripts|schema|localisation|story]",
+    );
     process.exit(2);
 }
 const answersFile = answersArg ?? path.join(OUT, "answers.json");
@@ -66,12 +70,18 @@ function find(text, scope) {
     const root = scope ? document.querySelector(scope) : document;
     const hit = [...(root?.querySelectorAll("button, tr, th, td, b, [role=treeitem] .label") ?? [])]
         .find((el) => el.textContent.trim() === text)
+        ?? [...(root?.querySelectorAll("button[aria-label]") ?? [])].find((el) => el.getAttribute("aria-label") === text)
         ?? [...(root?.querySelectorAll("[title]") ?? [])].find((el) => el.title === text);
     if (!hit) { window.__MISSES__.push(["click", text]); return null; }
     return hit.closest("button, tr, th, [role=treeitem]") ?? hit;
 }
 function press(text, scope) {
     find(text, scope)?.click();
+}
+function check(text, scope) {
+    const label = [...document.querySelectorAll((scope ?? "") + " label")].find((l) => l.textContent.trim().startsWith(text));
+    if (!label) { window.__MISSES__.push(["click", text]); return; }
+    label.querySelector("input").click();
 }
 // A pointer event at the middle of the target, as the browser would send it.
 function point(type, text, scope) {
@@ -96,7 +106,14 @@ function pressKey(name, text, scope) {
 }
 // React tracks an input's value itself, so the native setter and an input event are what it hears.
 function type(text, scope) {
-    const input = document.querySelector(scope ?? ".search input");
+    // The field is drawn once the press has been taken in, which is after this script has run.
+    const toggle = document.querySelector(".search-plate-toggle");
+    if (scope === undefined && toggle && !document.querySelector(".search-plate-field")) {
+        toggle.click();
+        setTimeout(() => type(text, ".search-plate-field"), 50);
+        return;
+    }
+    const input = document.querySelector(scope ?? ".search-plate-field");
     if (!input) { window.__MISSES__.push(["click", "input " + (scope ?? "")]); return; }
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, text);
     input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -167,6 +184,7 @@ for (const step of SCENARIO) {
     if (step.wait) { at += step.wait; continue; }
     const t = at;
     const run = step.type !== undefined ? () => type(step.type, step.in)
+        : step.check !== undefined ? () => check(step.check, step.in)
         : step.key !== undefined ? () => pressKey(step.key, step.on, step.in)
         : step.dblclick !== undefined ? () => point("dblclick", step.dblclick, step.in)
         : step.menu !== undefined ? () => point("menu", step.menu, step.in)
@@ -195,6 +213,11 @@ const palette = `
 }
 html, body { margin: 0; padding: 0; height: 100%; background: #1f1f1f; color: #cccccc; }
 #root { height: 100%; }
+/* VS Code's own webview scroll bars: without them the rig draws the browser's light ones. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-corner { background-color: var(--vscode-editor-background); }
+::-webkit-scrollbar-thumb { background-color: rgba(121, 121, 121, 0.4); }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(100, 100, 100, 0.7); }
 #rig-report, #rig-misses { display: none; }
 `;
 

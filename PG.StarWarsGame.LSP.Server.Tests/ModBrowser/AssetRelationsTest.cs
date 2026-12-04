@@ -2,9 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
@@ -72,7 +74,7 @@ public sealed class AssetRelationsTest
 
     private readonly Tags _tags = new();
 
-    private SymbolRelations Relations()
+    private static GameIndex Index()
     {
         var tie = new GameSymbol("Tie_Fighter", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 2, 4),
             null);
@@ -99,7 +101,9 @@ public sealed class AssetRelationsTest
                 "data/audio/units/tie_speed1_eng.wav",
                 // #420: an effect naming a PNG, a .dds of which only the .tga ships, and a two-dot name.
                 "data/art/models/p_fire.alo", "data/art/textures/fire.png", "data/art/textures/ember.tga",
-                "data/art/textures/spark.dds"
+                "data/art/textures/spark.dds",
+                // An icon only the game's mega texture packs: a bare name, no file of its own.
+                MegaTextureIcon
             ], ["data/art/models/ev_tie.alo", "data/art/models/ev_tie_idle.ala"]),
             ParticleSystems = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "p_smoke.alo", "p_fire.alo"),
             ModelTextures = ImmutableDictionary<string, ImmutableArray<string>>.Empty
@@ -111,11 +115,19 @@ public sealed class AssetRelationsTest
                 .WithComparers(StringComparer.OrdinalIgnoreCase)
                 .Add("ev_tie.alo", ["P_Smoke_ALT2", "P_Missing_LOD0"])
         };
+        return index;
+    }
+
+    private SymbolRelations Relations()
+    {
+        var index = Index();
         // The model carries two effects; one names a particle system no layer ships.
         // The mod's model and its script are files on disk; its idle clip is listed but not found, and
         // everything else ships packed with the game.
         return new SymbolRelations(index, Schema(), _tags,
-            SymbolCatalog.Build(index, [], [s_animationType], new SchemaProviderBuilder().Build()),
+            SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [s_animationType],
+                new SchemaProviderBuilder().Build()),
+            new ListedAssets(index).Names,
             path => path.EndsWith("ev_tie.alo", StringComparison.OrdinalIgnoreCase)
                 ? ["P_Smoke_ALT2", "P_Missing_LOD0"]
                 : [],
@@ -124,11 +136,123 @@ public sealed class AssetRelationsTest
                 "data/art/models/ev_tie.alo" => TieModelFile,
                 TieScript => TieScriptFile,
                 _ => null
-            });
+            },
+            inMegaTexture: id => id == MegaTextureIcon);
     }
 
+    private const string MegaTextureIcon = "i_button_tie.tga";
     private const string TieModelFile = @"C:\work\mod\Data\Art\Models\EV_Tie.alo";
     private const string TieScriptFile = @"C:\work\mod\Data\Scripts\GameObject\TieScript.lua";
+
+    /// <summary>The same index behind the outlines, where an entry is asked for with its path (#497).</summary>
+    private ModBrowserOutlines Outlines()
+    {
+        return new ModBrowserOutlines(
+        [
+            new IndexOutlineSource(new FakeGameIndexService(Index()), Schema(), _tags,
+                new FakeAssets { Listing = Index().AssetFiles },
+                new FileHelper(new MockFileSystem()), [], [])
+        ], DossierFilter.None);
+    }
+
+    /// <summary>
+    ///     What an asset or a script owns is a page of its dossier (#497): a model's clips, and the
+    ///     model a clip is of. What leads to other entries is a reference - what a model names, what
+    ///     uses it, what loads a script and what a script requires.
+    /// </summary>
+    [Fact]
+    public void AnEntrysOwnLists_ArePages_AndWhatLeadsElsewhereAReference()
+    {
+        var relations = Relations();
+
+        Assert.Equal(
+        [
+            ("animations", SymbolRoles.Page), ("particleSystems", SymbolRoles.Reference),
+            ("textures", SymbolRoles.Reference), ("usedBy", SymbolRoles.Reference)
+        ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal([("model", SymbolRoles.Page)],
+            relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal([("loadedBy", SymbolRoles.Reference), ("requires", SymbolRoles.Reference)],
+            relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Role)));
+    }
+
+    /// <summary>
+    ///     The tree is recursive: an animation reached from its model lists that model, as it does at
+    ///     the root of a dossier of its own. No page is left out because its kind is on the path.
+    /// </summary>
+    [Fact]
+    public void AnAnimationBeneathItsModel_ListsItsModel()
+    {
+        var outlines = Outlines();
+        SymbolStep[] beneathItsModel = [new("models", "ev_tie.alo")];
+
+        var atTheRoot = outlines.Node("animations", "ev_tie_die.ala");
+        var beneath = outlines.Node("animations", "ev_tie_die.ala", beneathItsModel);
+        var model = outlines.Page(new GetSymbolPageParams("animations")
+            { Parent = new SymbolParent("animations", "ev_tie_die.ala", "model"), Path = beneathItsModel });
+
+        Assert.Equal(["model"], atTheRoot.Relations.Select(r => r.Relation));
+        Assert.Equal(["model"], beneath.Relations.Select(r => r.Relation));
+        Assert.Equal(["ev_tie.alo"], model.Rows.Select(r => r.Name));
+    }
+
+    /// <summary>The other way round: a model reached from one of its animations lists its animations again.</summary>
+    [Fact]
+    public void AModelBeneathOneOfItsAnimations_ListsItsAnimations_AndItsReferences()
+    {
+        var outlines = Outlines();
+        SymbolStep[] beneathAnAnimation = [new("animations", "ev_tie_die.ala")];
+
+        var node = outlines.Node("models", "ev_tie.alo", beneathAnAnimation);
+        var animations = outlines.Page(new GetSymbolPageParams("models")
+            { Parent = new SymbolParent("models", "ev_tie.alo", "animations"), Path = beneathAnAnimation });
+
+        Assert.Equal(["animations", "particleSystems", "textures", "usedBy"], node.Relations.Select(r => r.Relation));
+        Assert.Contains(animations.Rows, r => r.Name == "ev_tie_die.ala");
+    }
+
+    /// <summary>A page asked for at the root of its dossier lists what the relation always did.</summary>
+    [Fact]
+    public void AModelsClips_AreListedAsItsPage()
+    {
+        var clips = Outlines().Page(new GetSymbolPageParams("models")
+            { Parent = new SymbolParent("models", "ev_tie.alo", "animations") });
+
+        Assert.Equal(Names(Relations().Rows("models", "ev_tie.alo", "animations")), clips.Rows.Select(r => r.Name));
+        Assert.Equal(2, clips.Total);
+    }
+
+    /// <summary>
+    ///     Each relation names the list its rows are rows of, so they show the columns that list shows
+    ///     at the top: a model's animations the Animations list's, an object's hardpoints the HardPoint
+    ///     list's. What uses an entry, what names it and what it replaces are of several kinds.
+    /// </summary>
+    [Fact]
+    public void EveryRelation_NamesTheListItsRowsAreOf()
+    {
+        var relations = Relations();
+
+        Assert.Equal(
+        [
+            ("animations", "animations"), ("particleSystems", "particleSystems"), ("textures", "textures"),
+            ("usedBy", null)
+        ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("model", "models")],
+            relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("loadedBy", null), ("requires", "luaScripts")],
+            relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal([("values", "enumValues"), ("usedBy", "schemaTags")],
+            relations.Node("enums", "AnimationType").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal(
+        [
+            ("models", "models"), ("particleSystems", "particleSystems"), ("particles", "xml:Particle"),
+            ("sfxEvents", "xml:SFXEvent"), ("speechEvents", "xml:SpeechEvent"), ("hardpoints", "xml:HardPoint"),
+            ("otherReferences", null), ("textures", "textures"), ("luaScript", "luaScripts"),
+            ("referencedBy", null), ("overrides", null)
+        ], relations.Node("xml:GameObjectType", "Tie_Fighter").Relations.Select(r => (r.Relation, r.Lists)));
+        Assert.Equal(("samples", "audio"),
+            relations.Node("xml:SFXEvent", "Unit_Speed_Tie").Relations.Select(r => (r.Relation, r.Lists)).First());
+    }
 
     private static Dictionary<string, SymbolRelation> RelationsOf(SymbolRelations relations, string page, string id)
     {
@@ -142,7 +266,7 @@ public sealed class AssetRelationsTest
 
     private List<(string Action, string? Reason)> ActionsOf(string page, string id)
     {
-        return Relations().Node(page, id).Actions.Select(a => (a.Action, a.Reason)).ToList();
+        return [.. Relations().Node(page, id).Actions.Select(a => (a.Action, a.Reason))];
     }
 
     [Fact]
@@ -152,7 +276,17 @@ public sealed class AssetRelationsTest
             ActionsOf("models", "ev_tie.alo"));
         Assert.Equal([("definition", "binary"), ("previewModel", null), ("reveal", "packed")],
             ActionsOf("particleSystems", "p_smoke.alo"));
-        Assert.Equal([("definition", "binary"), ("reveal", "packed")], ActionsOf("textures", "tie.tga"));
+        Assert.DoesNotContain(Relations().Node("models", "ev_tie.alo").Actions, a => a.Default);
+    }
+
+    // A texture's first action is its viewer, and the one the page and the menu put first.
+    [Fact]
+    public void ATexture_OpensInTheViewer_ByDefault()
+    {
+        Assert.Equal([("viewTexture", null), ("definition", "binary"), ("reveal", "packed")],
+            ActionsOf("textures", "tie.tga"));
+        Assert.Equal(["viewTexture"],
+            Relations().Node("textures", "tie.tga").Actions.Where(a => a.Default).Select(a => a.Action));
     }
 
     // An animation is worth seeing only on its model: it opens the model preview with itself selected,
@@ -180,6 +314,14 @@ public sealed class AssetRelationsTest
         Assert.DoesNotContain(ActionsOf("enums", "AnimationType"), a => a.Action == "reveal");
     }
 
+    // An icon a mega texture packs is an entry of the .mtd, not a file: it says so, whoever ships it.
+    [Fact]
+    public void AnIconAMegaTexturePacks_SaysSo_RatherThanRevealing()
+    {
+        Assert.Null(Relations().Node("textures", MegaTextureIcon).File);
+        Assert.Contains(("reveal", "megaTexture"), ActionsOf("textures", MegaTextureIcon));
+    }
+
     // An entry opens into its preview; one whose preview would be its header alone has none, and
     // says so rather than opening an empty tab.
     [Fact]
@@ -189,7 +331,7 @@ public sealed class AssetRelationsTest
 
         Assert.Equal(new SymbolAction("open", null), relations.Node("models", "ev_tie.alo").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("luaScripts", "tiescript.lua").Open);
-        Assert.Equal(new SymbolAction("open", "noPreview"), relations.Node("textures", "tie.tga").Open);
+        Assert.Equal(new SymbolAction("open", null), relations.Node("textures", "tie.tga").Open);
         Assert.Equal(new SymbolAction("open", "noPreview"), relations.Node("animations", "ev_tie_die.ala").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("enums", "AnimationType").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("xml:GameObjectType", "Tie_Fighter").Open);
@@ -236,7 +378,7 @@ public sealed class AssetRelationsTest
         var rows = Relations().Rows("models", "ev_tie.alo", "particleSystems")!;
 
         Assert.Equal([("p_missing.alo", "missing"), ("p_smoke.alo", "game")], rows.Select(r => (r.Name, r.Origin))
-            .OrderBy(r => r.Item1));
+            .OrderBy(r => r.Name, StringComparer.Ordinal));
     }
 
     [Fact]

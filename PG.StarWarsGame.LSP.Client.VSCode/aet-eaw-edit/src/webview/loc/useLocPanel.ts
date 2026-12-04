@@ -8,7 +8,13 @@
 // translations address entries by key, credits address rows by position - and nothing else here
 // cares which.
 
-import { useCallback, useEffect, useState } from "react";
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useState,
+} from "react";
 
 import { LocProblemDto } from "../../protocol";
 import type {
@@ -18,10 +24,11 @@ import type {
 import { loadDialogGeometry } from "../shared/dialogGeometryStore";
 import { LocRow } from "../loc/locRow";
 import { useDebounced, VALIDATE_DEBOUNCE_MS } from "../shared/useDebounced";
+import { directChannel, type LocChannel } from "./pageChannel";
 import { worstSeverity } from "./validateState";
 
 import { initPanelLayout } from "../shared/panelLayoutBridge";
-import { poster, transport, vscodeApi } from "../shared/vscodeApi";
+import { transport, vscodeApi } from "../shared/vscodeApi";
 import { requestDiscard } from "../shared/discardRequest";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
@@ -29,10 +36,19 @@ import { requestDiscard } from "../shared/discardRequest";
 initPanelLayout(vscodeApi);
 
 /**
- * Sends a message to the panel hosting this webview. The staged commands travel as `unknown`: each
- * editor knows its own command type, and the host never looks inside one.
+ * How a grid reaches its host (#384). The standalone editor's webview is the grid's alone, so the
+ * default is the webview's own transport; a page of the Mod Browser provides its own, which puts
+ * every message in the page's envelope. The staged commands travel as `unknown`: each editor knows
+ * its own command type, and the host never looks inside one.
  */
-export const post = poster<LocalisationEditorToHost<unknown>>();
+export const LocChannelContext = createContext<LocChannel>(
+    directChannel(transport),
+);
+
+/** The channel of the grid this component is part of. */
+export function useLocChannel(): LocChannel {
+    return useContext(LocChannelContext);
+}
 
 /**
  * A validation finding, in the editors' own vocabulary.
@@ -106,6 +122,8 @@ export function useLocPanel<C>(options: {
     /** Messages this editor understands and the shared protocol does not. */
     onMessage?: (message: LocPanelMessage) => void;
 }): LocPanel<C> {
+    const channel = useLocChannel();
+    const post = channel.post;
     const [rows, setRows] = useState<LocRow[]>([]);
     const [languages, setLanguages] = useState<string[]>([]);
     const [ordered, setOrdered] = useState(false);
@@ -128,7 +146,7 @@ export function useLocPanel<C>(options: {
     const { onFileLoaded, onFocusLanguageChanged, onMessage } = options;
 
     useEffect(() => {
-        const stop = transport.listen((data) => {
+        const stop = channel.listen((data) => {
             const msg = data as LocPanelMessage;
 
             switch (msg.type) {
@@ -205,12 +223,12 @@ export function useLocPanel<C>(options: {
         });
         post({ type: "ready" });
         return stop;
-    }, [onFileLoaded, onFocusLanguageChanged, onMessage]);
+    }, [channel, post, onFileLoaded, onFocusLanguageChanged, onMessage]);
 
     // The panel mirrors the queue so it can offer to save if the tab is closed while dirty.
     useEffect(() => {
         post({ type: "pendingSync", commands: queue });
-    }, [queue]);
+    }, [post, queue]);
 
     const { applyStaged, coalesce } = options;
 
@@ -232,7 +250,7 @@ export function useLocPanel<C>(options: {
             type: "validateBatch",
             commands: coalesce(settledQueue),
         });
-    }, [settledQueue, coalesce]);
+    }, [post, settledQueue, coalesce]);
 
     const stage = useCallback(
         (command: C) => {
@@ -253,7 +271,7 @@ export function useLocPanel<C>(options: {
 
     const save = useCallback(() => {
         post({ type: "saveBatch", commands: coalesce(queue) });
-    }, [queue, coalesce]);
+    }, [post, queue, coalesce]);
 
     // Drops what is staged: the file is read again, which clears the queue with the rows it brings.
     // The host is told why, or it would not send an unchanged file a second time.
@@ -263,14 +281,14 @@ export function useLocPanel<C>(options: {
                 post({ type: "fetch", discarded: true });
             }
         });
-    }, [queue]);
+    }, [post, queue]);
 
     const validate = useCallback(() => {
         post({
             type: "validateBatch",
             commands: coalesce(queue),
         });
-    }, [queue, coalesce]);
+    }, [post, queue, coalesce]);
 
     return {
         rows,

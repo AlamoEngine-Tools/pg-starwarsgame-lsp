@@ -59,7 +59,7 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
             if (isList && se.Equals(UnusedSlotMarker, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (AssetFileLookup.Resolve(ctx.Index.AssetFiles, se, AllowedExtensions, TextureLookup) is { } found)
+            if (ctx.Names.Find(se, AllowedExtensions, TextureLookup) is { } found)
             {
                 if (TextureLookup && GameTextureName.IsPng(found))
                     results.Add(AtItem(new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
@@ -68,7 +68,7 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
 
                 // Emulate, then warn: the game opens the name as written from below a layer's own .dds.
                 if (TextureLookup &&
-                    AssetFileLookup.UnreachedDds(ctx.Index.AssetFiles, se, found, AllowedExtensions) is { } dds)
+                    ctx.Names.UnreachedDds(se, found, AllowedExtensions) is { } dds)
                     results.Add(AtItem(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
                         ctx.Messages.Format("TextureDdsNotReached_OpensTheNameAsWritten", se, found, dds),
                         Id: DiagnosticIds.TextureDdsNotReached), fact, isList, offset, length));
@@ -78,16 +78,16 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
             // Only now, with the file lookup already failed, is it worth asking the mega textures.
             // Unresolved references are the rare case, so the cost of opening a .mtd is paid on the
             // path that was about to warn rather than on every reference in the document.
-            if (ResolvesFromMegaTexture && ctx.IconNames?.Contains(se) == true)
+            if (ResolvesFromMegaTexture && ctx.Names.IsIcon(se))
                 continue;
 
-            var alternates = AssetFileLookup.AlternateNames(se, TextureLookup).ToList();
+            var alternates = AssetNameTable.AlternateNames(se, TextureLookup).ToList();
             var alsoChecked = alternates.Count > 0
                 ? ctx.Messages.Format("AssetFileExistence_AlsoChecked",
                     string.Join(", ", alternates.Select(a => $"'{a}'")))
                 : string.Empty;
             var unsearched = TextureLookup
-                ? AssetFileLookup.UnsearchedTgaHint(ctx.Index.AssetFiles, se, AllowedExtensions, ctx.Messages)
+                ? UnsearchedTgaHint.Of(ctx, se, AllowedExtensions)
                 : string.Empty;
             var result = new XmlDiagnosticResult(MissingSeverity,
                 ctx.Messages.Format("AssetFileExistenceHandlerBase_FileWasNotFoundIn",

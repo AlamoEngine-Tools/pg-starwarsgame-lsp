@@ -35,21 +35,12 @@ public sealed class GetStoryPlotsHandler(
             manifestsByFile.TryAdd(manifest.ManifestFile, manifest);
 
         var index = indexService.Current;
-        var setByCampaignOrigin = BuildSetByCampaignOrigin(index);
+        var setByCampaignOrigin = CampaignSets.ByDefinition(index);
 
         // Every indexed .lua document by its file name. Built once here rather than scanned per
         // script: this runs inside campaign x faction x script, and the scan it replaces was over
         // every document in the workspace - on a large mod that is four nested loops deep.
         var luaUrisByFileName = BuildLuaUriIndex(index);
-
-        // The Campaign_Set a campaign belongs to: resolve the campaign object, then look up the set
-        // that records a member at its definition origin (the group index keys set -> members).
-        string? SetForCampaign(FileOrigin? origin)
-        {
-            return origin is not null && setByCampaignOrigin.TryGetValue((origin.Uri, origin.Line), out var set)
-                ? set
-                : null;
-        }
 
         var campaigns = new List<StoryCampaignDto>();
         foreach (var campaign in chain.Campaigns)
@@ -62,6 +53,36 @@ public sealed class GetStoryPlotsHandler(
                 // merged model, and a thread's suspension then read from a chain the player of this
                 // faction never runs.
                 var model = modelService.GetCampaignModel(campaign.Name, faction.Faction);
+
+                manifestsByFile.TryGetValue(faction.ManifestFile, out var contents);
+                List<StoryPlotThreadDto> threads =
+                [
+                    .. (contents?.ActiveThreads ?? []).Select(thread => Thread(thread, false)),
+                    .. (contents?.SuspendedThreads ?? []).Select(thread => Thread(thread, true))
+                ];
+
+                List<StoryLuaScriptDto> luaScripts =
+                [
+                    .. (contents?.LuaScripts ?? []).Select(script =>
+                        new StoryLuaScriptDto(script, ResolveLuaUri(script, luaUrisByFileName)))
+                ];
+                // A battle's plot files and script live in its tactical manifest, which the
+                // faction manifest never lists, so they travel with the battle - name and
+                // document alike.
+                var battles = (model?.Battles ?? [])
+                    .Select(b => new StoryBattleDto(b.Key, b.Label, b.EntryEventIds, b.Rank,
+                        [
+                            .. b.ThreadFiles.Select(file => Thread(file, ResolveUri(file) is { } uri
+                                                                         && model!.SuspendedThreadUris.Contains(uri)))
+                        ],
+                        [
+                            .. b.LuaScripts.Select(script =>
+                                new StoryLuaScriptDto(script, ResolveLuaUri(script, luaUrisByFileName)))
+                        ]))
+                    .ToList();
+                factions.Add(new StoryFactionDto(faction.Faction, faction.ManifestFile,
+                    threads, luaScripts, battles, campaign.AiControl.GetValueOrDefault(faction.Faction)));
+                continue;
 
                 // The model resolved every manifest entry to its document when it was assembled,
                 // case-insensitively as the engine reads files. That is the one resolution: a
@@ -77,32 +98,6 @@ public sealed class GetStoryPlotsHandler(
                     var suspended = listedSuspended && (uri is null || model!.SuspendedThreadUris.Contains(uri));
                     return new StoryPlotThreadDto(file, suspended, uri);
                 }
-
-                manifestsByFile.TryGetValue(faction.ManifestFile, out var contents);
-                var threads = new List<StoryPlotThreadDto>();
-                foreach (var thread in contents?.ActiveThreads ?? [])
-                    threads.Add(Thread(thread, false));
-                foreach (var thread in contents?.SuspendedThreads ?? [])
-                    threads.Add(Thread(thread, true));
-
-                var luaScripts = new List<StoryLuaScriptDto>();
-                foreach (var script in contents?.LuaScripts ?? [])
-                    luaScripts.Add(new StoryLuaScriptDto(
-                        script, ResolveLuaUri(script, luaUrisByFileName)));
-                // A battle's plot files and script live in its tactical manifest, which the
-                // faction manifest never lists, so they travel with the battle - name and
-                // document alike.
-                var battles = (model?.Battles ?? [])
-                    .Select(b => new StoryBattleDto(b.Key, b.Label, b.EntryEventIds, b.Rank,
-                        b.ThreadFiles.Select(file => Thread(file, ResolveUri(file) is { } uri
-                                                                  && model!.SuspendedThreadUris.Contains(uri)))
-                            .ToList(),
-                        b.LuaScripts.Select(script =>
-                                new StoryLuaScriptDto(script, ResolveLuaUri(script, luaUrisByFileName)))
-                            .ToList()))
-                    .ToList();
-                factions.Add(new StoryFactionDto(faction.Faction, faction.ManifestFile,
-                    threads, luaScripts, battles, campaign.AiControl.GetValueOrDefault(faction.Faction)));
             }
 
             // A baseline definition carries a game-relative path the editor cannot open.
@@ -115,6 +110,15 @@ public sealed class GetStoryPlotsHandler(
         }
 
         return new GetStoryPlotsResult(campaigns);
+
+        // The Campaign_Set a campaign belongs to: resolve the campaign object, then look up the set
+        // that records a member at its definition origin (the group index keys set -> members).
+        string? SetForCampaign(FileOrigin? origin)
+        {
+            return origin is not null && setByCampaignOrigin.TryGetValue((origin.Uri, origin.Line), out var set)
+                ? set
+                : null;
+        }
     }
 
     /// <summary>
@@ -134,20 +138,6 @@ public sealed class GetStoryPlotsHandler(
             && string.Equals(m.Membership.MemberTypeName, "Campaign", StringComparison.OrdinalIgnoreCase)
             && m.Membership.MemberOrigin is FileOrigin member
             && member.Uri == definition.Uri && member.Line == definition.Line);
-    }
-
-    // (campaign definition origin) -> Campaign_Set value, derived from the workspace group index
-    // (keyed set -> members). Only Campaign members are considered, so an SFXEvent Overlap_Test
-    // group sharing the mechanism never leaks into the campaign navigator.
-    private static Dictionary<(string Uri, int Line), string> BuildSetByCampaignOrigin(GameIndex index)
-    {
-        var map = new Dictionary<(string, int), string>();
-        foreach (var (set, members) in index.AllGroupMemberships)
-        foreach (var m in members)
-            if (string.Equals(m.MemberTypeName, "Campaign", StringComparison.OrdinalIgnoreCase)
-                && m.MemberOrigin is FileOrigin fo)
-                map[(fo.Uri, fo.Line)] = set;
-        return map;
     }
 
     /// <summary>
@@ -238,9 +228,11 @@ public sealed class SetStoryLayoutHandler(IStoryLayoutStore store)
 {
     public Task<SetStoryLayoutResult> Handle(SetStoryLayoutParams request, CancellationToken ct)
     {
-        store.Set(new StoryModelKey(request.Campaign, request.Faction), request.Entries
-            .Select(e => new StoryLayoutEntry(e.ThreadUri, e.EventName, e.X, e.Y, e.NodeId))
-            .ToList());
+        store.Set(new StoryModelKey(request.Campaign, request.Faction),
+        [
+            .. request.Entries
+                .Select(e => new StoryLayoutEntry(e.ThreadUri, e.EventName, e.X, e.Y, e.NodeId))
+        ]);
         return Task.FromResult(new SetStoryLayoutResult(true));
     }
 }
@@ -255,34 +247,36 @@ public sealed class GetStorySchemaHandler(ISchemaProvider schema)
             Project(schema.GetEnum("StoryRewardType"))));
     }
 
-    private static IReadOnlyList<StoryTypeSchemaDto> Project(EnumDefinition? definition)
+    private static List<StoryTypeSchemaDto> Project(EnumDefinition? definition)
     {
-        var types = new List<StoryTypeSchemaDto>();
-        foreach (var value in definition?.Values ?? [])
-            types.Add(new StoryTypeSchemaDto(
+        return
+        [
+            .. (definition?.Values ?? []).Select(value => new StoryTypeSchemaDto(
                 value.Name,
                 value.Description.GetValueOrDefault("en"),
                 // Ranked, so a client that shows only one note shows the worst. Text resolved to
                 // English here exactly as the description above it is.
-                SchemaNote.Ranked(value.Notes)
-                    .Select(n => new StoryNoteDto(
-                        n.Kind.ToString(), n.Text.GetValueOrDefault("en"), n.Value))
-                    .ToList(),
-                (value.Params ?? (IReadOnlyList<ParamDefinition>)[])
-                .Select(p => new StoryParamSchemaDto(
-                    p.Position,
-                    p.ValueType.ToString(),
-                    p.ReferenceTypeName ?? p.ObjectType?.TypeName,
-                    p.Enum?.Name,
-                    p.Optional,
-                    p.Description.GetValueOrDefault("en"),
-                    p.Enum?.Values.Select(v => v.Name).ToList(),
-                    p.Label.GetValueOrDefault("en")))
-                .ToList(),
+                [
+                    .. SchemaNote.Ranked(value.Notes)
+                        .Select(n => new StoryNoteDto(
+                            n.Kind.ToString(), n.Text.GetValueOrDefault("en"), n.Value))
+                ],
+                [
+                    .. (value.Params ?? (IReadOnlyList<ParamDefinition>)[])
+                    .Select(p => new StoryParamSchemaDto(
+                        p.Position,
+                        p.ValueType.ToString(),
+                        p.ReferenceTypeName ?? p.ObjectType?.TypeName,
+                        p.Enum?.Name,
+                        p.Optional,
+                        p.Description.GetValueOrDefault("en"),
+                        p.Enum?.Values.Select(v => v.Name).ToList(),
+                        p.Label.GetValueOrDefault("en")))
+                ],
                 // English, as the description and every other text here: the schema carries no
                 // other language yet. Null where the schema has not named the type.
-                value.Label.GetValueOrDefault("en")));
-        return types;
+                value.Label.GetValueOrDefault("en")))
+        ];
     }
 }
 
@@ -319,7 +313,7 @@ public sealed class GetStoryParamOptionsHandler(
             ?? proposals.GetProposals(paramDef, string.Empty, indexService.Current)
                 .Select(p => new StoryParamOptionDto(p.Label, p.Detail));
 
-        return Task.FromResult(new GetStoryParamOptionsResult(Matching(candidates, query).Take(limit).ToList()));
+        return Task.FromResult(new GetStoryParamOptionsResult([.. Matching(candidates, query).Take(limit)]));
     }
 
     /// <summary>

@@ -90,7 +90,7 @@ public sealed class PreviewSceneBuilder(
     /// <param name="environment">
     ///     The map environment to assemble a land unit for, or null for its default model.
     /// </param>
-    public PreviewScene BuildForObject(string objectId, IconCatalog? icons = null, string? environment = null)
+    public PreviewScene BuildForObject(string objectId, IIconLookup? icons = null, string? environment = null)
     {
         var index = indexService.Current;
         var resolver = new EffectiveObjectResolver(index, schema, tagSource);
@@ -146,7 +146,7 @@ public sealed class PreviewSceneBuilder(
             .Select(t => t with
             {
                 Resolved = assets.Locate(PreviewModelReference.ModelPath(t.Model)) is not null,
-                Animations = AnimationSectionBuilder.AnimationsFor(index, animationSource ?? t.Model)
+                Animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, animationSource ?? t.Model)
             })
             .ToList();
 
@@ -162,7 +162,7 @@ public sealed class PreviewSceneBuilder(
         // is the OVERRIDE when a unit borrows another model's set. A hull that was not found is the
         // finding; its clips are not a second one.
         var animationModel = animationSource ?? hull ?? string.Empty;
-        var animations = AnimationSectionBuilder.AnimationsFor(index, animationModel);
+        var animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, animationModel);
         if (hull is not null && parts[0].Resolved
                              && AnimationSectionBuilder.UnreadClips(assets, _messages, animationModel, animations) is
                                  { } unread)

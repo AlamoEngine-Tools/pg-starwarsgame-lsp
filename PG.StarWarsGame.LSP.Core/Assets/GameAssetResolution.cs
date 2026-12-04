@@ -19,7 +19,19 @@ public enum GameAssetTier
     BaseGameLoose,
 
     /// <summary>An entry inside one of the MEG archives the game loads.</summary>
-    Archive
+    Archive,
+
+    /// <summary>
+    ///     A file the shipped game holds, known from the baseline's listing alone: no install is configured,
+    ///     so the name exists and its bytes are nowhere to read (#498).
+    /// </summary>
+    Shipped,
+
+    /// <summary>
+    ///     An icon a mega texture packs, an entry of its <c>.mtd</c> rather than a file: the workspace's own
+    ///     mega texture, else the game's (#498). Its bytes are the icon cut from the atlas, as PNG.
+    /// </summary>
+    MegaTexture
 }
 
 /// <summary>Where an asset was found.</summary>
@@ -30,7 +42,15 @@ public enum GameAssetTier
 public sealed record GameAssetLocation(
     string RequestedPath,
     string ResolvedPath,
-    GameAssetTier Tier);
+    GameAssetTier Tier)
+{
+    /// <summary>
+    ///     Whether the location is a file on disk: the workspace's or a game folder's. An archive entry, a
+    ///     name the shipped game lists and an icon of a mega texture are not.
+    /// </summary>
+    public bool IsFile =>
+        Tier is GameAssetTier.Workspace or GameAssetTier.ExpansionLoose or GameAssetTier.BaseGameLoose;
+}
 
 /// <summary>
 ///     Which tiers this workspace can currently resolve from.
@@ -81,6 +101,15 @@ public interface IMegArchiveSet
     byte[]? TryRead(string normalizedPath);
 
     /// <summary>
+    ///     Whether an archive holds <paramref name="normalizedPath" />, without reading the entry: existence
+    ///     is asked far more often than bytes.
+    /// </summary>
+    bool Contains(string normalizedPath)
+    {
+        return TryRead(normalizedPath) is not null;
+    }
+
+    /// <summary>
     ///     Has the archives read again before the next answer: one of them changed on disk, was
     ///     added or was removed.
     /// </summary>
@@ -100,9 +129,19 @@ public sealed class EmptyArchives : IMegArchiveSet
     {
         return null;
     }
+
+    public bool Contains(string normalizedPath)
+    {
+        return false;
+    }
 }
 
-/// <summary>Resolves a game-relative asset path to actual bytes.</summary>
+/// <summary>
+///     The single source of truth for an asset name (#498): whether it exists, where it resolves, from which
+///     tier, and what its bytes are. Nothing answers those past it - <c>AssetLookupBypassTest</c> holds
+///     the code to that, and <c>AssetResolutionAgreementTest</c> holds the resolver to everything the
+///     project's asset listing names.
+/// </summary>
 public interface IGameAssetResolver
 {
     /// <summary>Which tiers are available, and why one is not.</summary>
@@ -129,6 +168,47 @@ public interface IGameAssetResolver
                 return found;
 
         return null;
+    }
+
+    /// <summary>
+    ///     Where the icon <paramref name="name" /> resolves: an entry of the workspace's mega texture, else
+    ///     the game's, matched by name without regard to case; null when no mega texture packs it.
+    /// </summary>
+    /// <remarks>
+    ///     Asked only by lookups that name an icon - an XML icon reference, the Mod Browser's list of
+    ///     textures, the texture viewer. Whether the texture lookup that loads a MODEL's textures reaches a
+    ///     mega texture is not measured, so <see cref="LocateTexture" /> does not ask it.
+    /// </remarks>
+    GameAssetLocation? LocateIcon(string name)
+    {
+        // A resolver with no mega texture to read: a stand-in in a test.
+        return null;
+    }
+
+    /// <summary>
+    ///     The names the project lists and the rules a reference is matched by, answered from memory: what the
+    ///     XML checks, hover and completion ask (#498). See <see cref="AssetNameTable" />.
+    /// </summary>
+    AssetNameTable Names => AssetNameTable.Empty;
+
+    /// <summary>
+    ///     The icons the project's mega textures and icon sources supply, or null when none are available
+    ///     (#498). Built on first use and cached; the mega texture tier reads the same lookup.
+    /// </summary>
+    Task<IIconLookup?> IconsAsync(CancellationToken ct)
+    {
+        // A resolver with no icons to read: a stand-in in a test.
+        return Task.FromResult<IIconLookup?>(null);
+    }
+
+    /// <summary>
+    ///     The paths the archive at <paramref name="archivePath" /> holds, as it spells them: what a changed
+    ///     archive may have changed (#498). None for a file that is no archive or cannot be read.
+    /// </summary>
+    IEnumerable<string> EntriesOf(string archivePath)
+    {
+        // A resolver with no archives to read: a stand-in in a test.
+        return [];
     }
 
     /// <summary>The bytes of <paramref name="gameRelativePath" />, or null when it resolves nowhere.</summary>

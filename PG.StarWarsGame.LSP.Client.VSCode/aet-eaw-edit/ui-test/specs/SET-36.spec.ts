@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columns, editCell, openTextFile, rowTexts, save, saveTitle } from "./locGrid.js";
+import { columns, editCell, openTextPage, rowTexts, save, saveTitle } from "./locGrid.js";
 
 const english = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_ENGLISH.properties";
 const german = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_GERMAN.properties";
@@ -38,7 +38,7 @@ describe("SET-36", () => {
     });
 
     it("saves an edit of two languages into the two files of the set, each changed in its one line", async () => {
-        await openTextFile("Text files", "mastertextfile.properties");
+        await openTextPage("mastertextfile.properties");
         await inNewestWebview(async () => {
             expect(await columns()).toEqual(["Key", "ENGLISH", "GERMAN"]);
             expect(await rowTexts()).toEqual(["TEXT_SET_ALPHA | Alpha | Alfa", "TEXT_SET_BETA | Beta | Beta DE"]);

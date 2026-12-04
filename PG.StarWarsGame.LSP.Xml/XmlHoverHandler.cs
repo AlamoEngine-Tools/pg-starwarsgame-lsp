@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Features;
 using PG.StarWarsGame.LSP.Core.Messages;
@@ -19,6 +20,7 @@ namespace PG.StarWarsGame.LSP.Xml;
 public sealed class XmlHoverHandler : IHoverProvider
 {
     private readonly ILspConfigurationProvider _config;
+    private readonly IGameAssetResolver _assets;
     private readonly IEaWXmlContext _eaWXmlContext;
     private readonly IFileHelper _fileHelper;
     private readonly IGameIndexService _indexService;
@@ -38,7 +40,8 @@ public sealed class XmlHoverHandler : IHoverProvider
         IFileHelper fileHelper,
         IEaWXmlContext eaWXmlContext,
         IEnumerable<IXmlHoverStrategy> strategies,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        IGameAssetResolver assets)
     {
         _parseCache = parseCache;
         _indexService = indexService;
@@ -49,6 +52,7 @@ public sealed class XmlHoverHandler : IHoverProvider
         _eaWXmlContext = eaWXmlContext;
         _strategies = [.. strategies];
         _messages = messages;
+        _assets = assets;
     }
 
     public bool Handles(string documentUri)
@@ -94,7 +98,7 @@ public sealed class XmlHoverHandler : IHoverProvider
         var index = _indexService.Current;
 
         var ctx = new HoverContext(uri, index, _schema, hapDoc, rootNode!, node, isOnTagName,
-            lineIndex, charPos, locale, _messages);
+            lineIndex, charPos, locale, _messages, _assets);
 
         var hover = _strategies.Select(s => s.Handle(ctx)).FirstOrDefault(h => h is not null);
         if (hover is null)

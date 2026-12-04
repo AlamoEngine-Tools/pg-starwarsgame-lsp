@@ -7,12 +7,14 @@ import { inNewestWebview } from "./storyGraph.js";
 import {
     actions,
     contextMenu,
+    menuRowsFill,
     entryHead,
     openOutline,
     openRow,
     panels,
     rail,
     railClick,
+    railChildren,
     railExpand,
     rows,
     search,
@@ -27,11 +29,10 @@ const RELATIONS = [
     "SFX Events",
     "Speech Events",
     "Hardpoints",
-    "Referenced objects",
     "Textures",
     "Lua Script",
-    "References",
-    "Overrides",
+    // What every entry has comes last, folded (#497).
+    "Relations",
 ];
 
 describe("PRV-23", () => {
@@ -56,7 +57,10 @@ describe("PRV-23", () => {
             const at = nodes.findIndex((n) => n.label === "Nebulon_B_Frigate");
             const relations = nodes.slice(at + 1, at + 1 + RELATIONS.length);
             expect(relations.map((n) => n.label)).toEqual(RELATIONS);
-            for (const relation of relations) {
+            await railExpand("Relations", 2);
+            const generic = await railChildren("Relations");
+            expect(generic.map((n) => n.label)).toEqual(["Referenced objects", "References", "Overrides"]);
+            for (const relation of [...relations, ...generic]) {
                 expect(relation.count).toMatch(/^[\d,]+$/);
                 if (relation.label === "Overrides") {
                     expect(relation).toMatchObject({ count: "0", inert: true, title: "Defined once" });
@@ -66,6 +70,8 @@ describe("PRV-23", () => {
             }
 
             const menu = await contextMenu("Nebulon_B_Frigate");
+            // A highlight fills the menu's width and lies over no other item.
+            expect(await menuRowsFill("Nebulon_B_Frigate")).toEqual({ rows: menu.length, full: true, apart: true });
             expect(menu.every((m) => !m.disabled)).toBe(true);
             expect(menu.map((m) => m.label)).not.toContain("Show effective object");
             expect(menu.map((m) => m.label)).toEqual(

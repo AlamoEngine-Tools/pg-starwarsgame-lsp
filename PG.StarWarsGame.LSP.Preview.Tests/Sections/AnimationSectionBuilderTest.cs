@@ -7,6 +7,7 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.LSP.Xml.Validation;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Preview.Tests.Sections;
 
@@ -43,7 +44,7 @@ public sealed class AnimationSectionBuilderTest
     [Fact]
     public void AnimationsFor_IsEmpty_WhenTheIndexKnowsNoClips()
     {
-        Assert.Empty(AnimationSectionBuilder.AnimationsFor(GameIndex.Empty, "RV_NEBULONB.ALO"));
+        Assert.Empty(AnimationSectionBuilder.AnimationsFor(GameIndex.Empty, AssetNameTable.Empty, "RV_NEBULONB.ALO"));
     }
 
     [Fact]

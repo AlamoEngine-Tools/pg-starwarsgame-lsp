@@ -7,7 +7,7 @@
 // foot, read as plain text only, with a clear button among the view tools.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
+import { closeAll, graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
 
 const PLATE = ".canvas-area .search-plate";
 const FIELD = `${PLATE} .search-plate-field`;
@@ -154,6 +154,47 @@ async function pickPill(index: number, row: number): Promise<string> {
     return said;
 }
 
+/** The pin row of a pill's list (#381): its last row, behind a separator - what it says and whether it acts. */
+async function pinRow(index: number): Promise<{ label: string; live: boolean; marked: boolean }> {
+    return browser.execute(
+        (selector: string, at: number) => {
+            const select = document.querySelectorAll<HTMLSelectElement>(`${selector} .search-plate-pills select`)[at];
+            const row = select.options[select.options.length - 1];
+            return {
+                label: (row.textContent ?? "").trim(),
+                live: !row.disabled,
+                marked: select.closest(".pill-select")?.querySelector(".pill-pinned") !== null,
+            };
+        },
+        PLATE,
+        index,
+    );
+}
+
+/** Picks a pill's pin row, as the platform's list does. */
+async function pickPinRow(index: number): Promise<void> {
+    await browser.execute(
+        (selector: string, at: number) => {
+            const select = document.querySelectorAll<HTMLSelectElement>(`${selector} .search-plate-pills select`)[at];
+            const row = select.options[select.options.length - 1];
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, row.value);
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        },
+        PLATE,
+        index,
+    );
+    await browser.pause(1_000);
+}
+
+/** Takes back every pin a pill keeps, with the plate open: a pin left by an earlier run. */
+async function unpinAll(): Promise<void> {
+    for (let at = 0; at < 3; at++) {
+        if ((await pinRow(at)).label === "Unpin") {
+            await pickPinRow(at);
+        }
+    }
+}
+
 /** The same reading of a wildcard the plate gives it: only * and ? are special. */
 function wildcard(pattern: string): RegExp {
     const escaped = pattern
@@ -176,6 +217,7 @@ describe("STY-10", () => {
             // because it lists the same five values in every campaign and this one has no branches.
             await listen();
             await pressIn(`${PLATE} button[title="${OPEN}"]`);
+            await unpinAll();
             await pickPill(1, 1);
             await pickPill(1, 0);
             await browser.waitUntil(
@@ -264,6 +306,15 @@ describe("STY-10", () => {
             const at = await open();
             expect(at?.pills[1]).toEqual({ shown: lifecycle, set: true });
 
+            // The pill's own button clears it alone.
+            const clear = await browser.$(`${PLATE} .pill-clear[title="Clear the filter - Lifecycle"]`);
+            await clear.click();
+            await browser.pause(400);
+            const alone = await open();
+            expect(alone?.pills[1]).toEqual({ shown: "Any lifecycle", set: false });
+            expect(await (await browser.$(FIELD)).getValue()).toBe(all[0].slice(0, 3));
+            await pickPill(1, 1);
+
             // Escape closes the field and nothing else.
             await (await browser.$(FIELD)).click();
             await browser.keys("Escape");
@@ -281,6 +332,47 @@ describe("STY-10", () => {
             expect(back?.pills.every((p) => !p.set)).toBe(true);
             expect(back?.chosen).toBe(REGEX);
             await pressMode(TEXT);
+            await pressIn(`${PLATE} .search-plate-toggle`);
+        });
+    });
+
+    it("pins a pill's pick for the project, opens the next graph at it, and goes back to it (#381)", async () => {
+        const lifecycle = await inNewestWebview(async () => {
+            await pressIn(`${PLATE} button[title="${OPEN}"]`);
+            expect(await pinRow(1)).toEqual({ label: "Pin the selection - nothing picked", live: false, marked: false });
+
+            const picked = await pickPill(1, 1);
+            expect(await pinRow(1)).toEqual({ label: "Pin the selection", live: true, marked: false });
+            await pickPinRow(1);
+            expect(await pinRow(1)).toEqual({ label: "Unpin", live: true, marked: true });
+            const clear = await browser.$(`${PLATE} .pill-clear[title="Lifecycle - at the pin"]`);
+            expect(await clear.isEnabled()).toBe(false);
+            return picked;
+        });
+        await closeAll();
+
+        // A graph opened afterwards starts at the pin.
+        await openStoryGraph("Sandbox_Alderaans_Demise_Rebel", "Rebel");
+        await inNewestWebview(async () => {
+            await graphLoaded();
+            await pressIn(`${PLATE} button[title="${OPEN}"]`);
+            await browser.waitUntil(async () => (await open())?.pills[1].shown === lifecycle, {
+                timeout: 30_000,
+                timeoutMsg: "The graph did not open at the pinned lifecycle",
+            });
+            expect(await pinRow(1)).toMatchObject({ label: "Unpin", marked: true });
+            expect((await plate())?.reset.live).toBe(false);
+
+            // Away from the pin, the pill's own button goes back to it.
+            await pickPill(1, 0);
+            expect(await pinRow(1)).toEqual({ label: "Replace the pin - nothing picked", live: false, marked: true });
+            await pressIn(`${PLATE} .pill-clear[title="Back to the pin - Lifecycle"]`);
+            expect((await open())?.pills[1].shown).toBe(lifecycle);
+
+            // Unpinned, the pill is back at any lifecycle.
+            await pickPinRow(1);
+            expect((await open())?.pills[1]).toEqual({ shown: "Any lifecycle", set: false });
+            expect(await pinRow(1)).toMatchObject({ label: "Pin the selection - nothing picked", marked: false });
             await pressIn(`${PLATE} .search-plate-toggle`);
         });
     });

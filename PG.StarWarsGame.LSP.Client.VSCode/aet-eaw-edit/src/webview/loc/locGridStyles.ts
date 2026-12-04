@@ -29,7 +29,6 @@ export const Shell = styled.div`
     height: 100%;
     display: flex;
     flex-direction: column;
-    /* Containing block for the crawl preview, which covers the whole editor. */
     position: relative;
     color: var(--colour-ink);
     background: var(--colour-editor-ground);
@@ -87,25 +86,11 @@ export const Shell = styled.div`
         bottom: var(--space-16);
     }
 
-    .grid-area {
-        flex: 1;
-        overflow: auto;
-        position: relative;
-        /* Room past the last row, so it can be scrolled out from under the plate. */
+    /* The grid is the shared table. Room past its last row, so that row can be scrolled out from
+       under the plate. */
+
+    .grid-frame .data-table-scroll {
         padding-bottom: calc(var(--space-24) * 2);
-    }
-
-    /* Where a dragged row will land. Pinned to the viewport rather than to the grid, so it stays on
-       the boundary while the list scrolls under it. */
-
-    .drop-indicator {
-        position: fixed;
-        left: 0;
-        right: 0;
-        height: 2px;
-        background: var(--colour-focus);
-        pointer-events: none;
-        z-index: 15;
     }
 
     .step-help {
@@ -115,18 +100,14 @@ export const Shell = styled.div`
         line-height: 1.35;
     }
 
-    /* Why the file on screen is not edited, in the dock header between Save and the validation
-       tag. Held to the room the two leave, so a longer reason is cut short and never pushes them. */
+    /* Why the file on screen is not edited, in full, on the line under the table beside what the
+       table is showing. */
 
-    .dock-header .read-only-note {
+    .grid-footer .read-only-note {
         display: inline-flex;
         align-items: center;
         gap: var(--space-4);
-        max-width: calc(100% - 112px);
-        overflow: hidden;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        font-size: var(--font-size-smaller);
+        margin-left: var(--space-12);
         color: var(--colour-muted);
     }
 
@@ -166,34 +147,10 @@ export const Shell = styled.div`
         text-overflow: ellipsis;
     }
 
-    .grid {
-        display: block;
-    }
+    /* The column picker sits in the cell at the header's end. Positioned so the flyout can hang
+       from it. */
 
-    .head-row {
-        display: grid;
-        /* An item beyond the declared tracks makes a new column, never a new row. Without this a
-           header cell the template did not account for wrapped underneath the first column, which
-           reads as the table having lost its layout. */
-        grid-auto-flow: column;
-        grid-auto-columns: min-content;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        background: var(--colour-panel);
-        border-bottom: var(--space-1) solid var(--colour-line);
-        font-weight: 600;
-    }
-
-    .head-row .cell {
-        padding: var(--space-4) var(--space-8);
-        white-space: nowrap;
-    }
-
-    /* The column picker sits at the right-hand end of the header, above the rows' unused trailing
-       track. Positioned so the flyout can hang from it. */
-
-    .head-row .column-menu {
+    .data-table th.head-end .column-menu {
         position: relative;
         display: flex;
         align-items: center;
@@ -202,7 +159,7 @@ export const Shell = styled.div`
     }
 
     .column-flyout {
-        /* Fixed, not absolute: the header scrolls inside .grid-area, which clips whatever reaches
+        /* Fixed, not absolute: the header scrolls inside the table, which clips whatever reaches
            past its edge - and this is anchored to the rightmost cell. Placed from the gear's viewport
            box when it opens. */
         position: fixed;
@@ -220,11 +177,10 @@ export const Shell = styled.div`
         white-space: nowrap;
     }
 
-    /* The flyout is anchored to a header cell, so it sits inside .grid and inherits the rule that
-       stretches every input in the table to fill its cell. On a checkbox that reserves the whole
-       row and pushes the language name out past the flyout's edge - which is how this ended up
-       looking like a column of checkboxes with the names floating over the dock beside them.
-       Anything else put in the header will need the same undoing. */
+    /* The flyout is anchored to a header cell, so it sits inside the table. Its checkboxes must
+       never take the look of a cell's field: stretched to a whole row, one pushes the language
+       name out past the flyout's edge - which is how this once looked like a column of checkboxes
+       with the names floating over the dock beside them. */
 
     .column-flyout input[type="checkbox"] {
         width: auto;
@@ -249,102 +205,36 @@ export const Shell = styled.div`
         opacity: 0.65;
     }
 
-    /* Sortable headers read as controls, so the affordance is visible before the click rather than
-       being something you have to guess at. */
-
-    .head-row .sortable {
-        display: flex;
-        align-items: center;
-        gap: var(--space-4);
-        cursor: pointer;
-        user-select: none;
-    }
-
-    .head-row .sortable:hover {
-        background: var(--colour-hover);
-    }
-
-    .head-row .sortable:focus-visible {
-        outline: var(--space-1) solid var(--colour-focus);
-        outline-offset: -1px;
-    }
-
-    /* The sorted column is marked by its arrow, not by recolouring the label. An earlier version
-       used the list *selection* foreground here, which assumes the dark accent background a
-       selected row has - on a plain header in a light theme that is white on near-white. */
-
-    .head-row .sorted {
-        font-weight: 700;
-    }
-
-    .head-row svg {
-        width: var(--icon-size-12);
-        height: var(--icon-size-12);
-        opacity: 0.6;
-    }
-
-    .head-row .sorted svg {
-        opacity: 1;
-    }
-
-    .head-row .head-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .rows {
-        position: relative;
-    }
-
-    .data-row {
-        display: grid;
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        align-items: center;
-    }
-
-    .data-row:hover {
-        background: var(--colour-hover);
-    }
-
     /* Rows a validation run had something to say about, tinted by how bad it was. A single red
        outline for everything made a heading with no entries look as broken as a key collision.
        Valid rows are left alone deliberately - tinting them all would say nothing.
 
-       The accent bar is an inset shadow rather than a background, so it survives selection: the
-       selected row still shows what is wrong with it. */
+       The accent bar down the row's leading edge is the shared table's, and survives selection:
+       the selected row still shows what is wrong with it. */
 
-    .data-row.row-sev-error {
+    .grid-frame .data-table tbody tr.row-sev-error td {
         background: color-mix(in srgb, var(--colour-critical) 13%, transparent);
-        box-shadow: inset var(--severity-stripe) 0 0 var(--colour-critical);
     }
 
-    .data-row.row-sev-warning {
+    .grid-frame .data-table tbody tr.row-sev-warning td {
         background: color-mix(
             in srgb,
             var(--colour-data-yellow) 13%,
             transparent
         );
-        box-shadow: inset var(--severity-stripe) 0 0 var(--colour-data-yellow);
     }
 
-    .data-row.row-sev-info {
+    .grid-frame .data-table tbody tr.row-sev-info td {
         background: color-mix(
             in srgb,
             var(--colour-data-blue) 11%,
             transparent
         );
-        box-shadow: inset var(--severity-stripe) 0 0 var(--colour-data-blue);
     }
 
-    .data-row.selected {
-        background: var(--colour-selected-inactive);
-    }
+    /* A cell holds a field, flush in it, so a row does not look like a form. */
 
-    .cell {
-        min-width: 0;
+    .grid-frame .data-table tbody td {
         padding: 0 var(--space-4);
     }
 
@@ -369,7 +259,7 @@ export const Shell = styled.div`
         background: var(--colour-input);
     }
 
-    .grid input {
+    .grid-frame .data-table tbody td input {
         width: 100%;
         border: var(--space-1) solid transparent;
         background: transparent;
@@ -378,11 +268,11 @@ export const Shell = styled.div`
         padding: var(--space-2) var(--space-4);
     }
 
-    .grid input:hover {
+    .grid-frame .data-table tbody td input:hover {
         border-color: var(--colour-line);
     }
 
-    .grid input:focus {
+    .grid-frame .data-table tbody td input:focus {
         outline: none;
         border-color: var(--colour-focus);
         background: var(--colour-input);
@@ -484,7 +374,6 @@ export const Shell = styled.div`
        into - only removed from the row menu. */
 
     .spacer-cell {
-        grid-column: 1 / -1;
         display: flex;
         align-items: center;
         gap: var(--space-8);
@@ -513,8 +402,8 @@ export const Shell = styled.div`
     /* A row that only repeats the layer below is shown dimmed and italic, so when they are on
        screen it stays obvious which lines this file actually changes. */
 
-    .data-row.inherited input,
-    .data-row.inherited select {
+    .data-table tbody tr.inherited input,
+    .data-table tbody tr.inherited select {
         color: var(--colour-faint);
         font-style: italic;
     }

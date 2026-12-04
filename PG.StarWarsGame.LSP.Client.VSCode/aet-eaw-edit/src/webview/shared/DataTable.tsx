@@ -6,8 +6,14 @@
 // what it can do, is the owner's: the table draws, selects and moves focus.
 
 import * as l10n from "@vscode/l10n";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ReactNode, useEffect, useRef, useState } from "react";
 
+import {
+    keyBelongsToField,
+    unsizedWidth,
+    virtualSpacers,
+} from "./dataTableModel";
 import { Icon } from "./Icon";
 import { rowStep } from "./rovingFocus";
 import type { ColumnLayout } from "./tableColumns";
@@ -21,6 +27,16 @@ export interface DataColumn<R> {
     dim?: boolean;
     /** The column's part of the table's width while the reader has sized none; 1 when not given. */
     share?: number;
+    /**
+     * A width in pixels the column keeps while the reader has sized none, whatever the table's own
+     * width: the other columns take what it leaves.
+     */
+    width?: number;
+    /**
+     * The narrowest the column is drawn while the reader has sized none, in pixels. A table whose
+     * columns would be narrower scrolls sideways instead of squeezing them.
+     */
+    minWidth?: number;
 }
 
 export type RowSeverity = "error" | "warning" | "info";
@@ -73,6 +89,46 @@ export interface DataTableProps<R> {
     onMove?: (from: string, to: string) => void;
     /** A column's filter, opened from its header; none for a column without one. */
     filter?: (column: string) => ColumnFilter | undefined;
+    /**
+     * Draws only the rows in view, for a list too long to draw whole (#384). Every row is
+     * `rowHeight` pixels tall; the rows stay in the table's own flow, so its columns stay aligned.
+     */
+    virtual?: { rowHeight: number };
+    /** What a row's owner marks it as: classes of its own, beside the table's. */
+    rowClass?: (row: R) => string | undefined;
+    /** A row's tooltip, for a row that is not inert. */
+    rowTitle?: (row: R) => string | undefined;
+    /** Focus arriving anywhere inside a row - on a field in one of its cells, too. */
+    onFocusWithin?: (row: R) => void;
+    /** A cell at the end of the header, for what acts on the table's own columns. */
+    headEnd?: ReactNode;
+    /** The context menu asked for where there is no row: below the rows, or in a table without any. */
+    onEmptyMenu?: (x: number, y: number) => void;
+    /**
+     * The key of a row to bring into view and put the caret in - one just added. Cleared through
+     * {@link onRevealed}.
+     */
+    reveal?: string | null;
+    onRevealed?: () => void;
+    /**
+     * What a row shows in place of its cells, across the whole row: a row that marks something
+     * rather than holding a record. Undefined for a row drawn cell by cell.
+     */
+    spanning?: (row: R) => ReactNode | undefined;
+    /**
+     * Something dragged over the table. The table forwards the events and draws the line; what is
+     * dropped, and what it means, is the owner's.
+     */
+    drop?: TableDrop;
+}
+
+/** A table's part in a drag: the events over its rows, and where the line is drawn. */
+export interface TableDrop {
+    onOver: (event: React.DragEvent) => void;
+    onDrop: (event: React.DragEvent) => void;
+    onLeave: (event: React.DragEvent) => void;
+    /** Viewport Y of the boundary a drop would land on, or null to draw no line. */
+    lineY: number | null;
 }
 
 /** A column's filter in its header: what it shows when opened, and whether it narrows the rows. */
@@ -86,6 +142,9 @@ export interface ColumnFilter {
 
 /** The narrowest a column is dragged to. */
 const MIN_COLUMN_WIDTH = 48;
+
+/** The width of the cell at the header's end, which holds one icon button. */
+const HEAD_END_WIDTH = 32;
 
 export function DataTable<R>({
     label,
@@ -110,9 +169,20 @@ export function DataTable<R>({
     onResize,
     onMove,
     filter,
+    virtual,
+    rowClass,
+    rowTitle,
+    onFocusWithin,
+    headEnd,
+    onEmptyMenu,
+    reveal,
+    onRevealed,
+    spanning,
+    drop,
 }: DataTableProps<R>): React.JSX.Element {
     const body = useRef<HTMLTableSectionElement>(null);
     const head = useRef<HTMLTableRowElement>(null);
+    const scroll = useRef<HTMLDivElement>(null);
     const [openFilter, setOpenFilter] = useState<{
         column: string;
         x: number;
@@ -123,11 +193,72 @@ export function DataTable<R>({
         : [...columns];
     const widths = layout?.widths ?? {};
     const sized = shown.every((c) => widths[c.key] !== undefined);
+    // Unsized columns share the table's width, but never below their own least: past that the
+    // table is wider than its frame and scrolls sideways.
+    const least =
+        shown.reduce((sum, c) => sum + (c.width ?? c.minWidth ?? 0), 0) +
+        (headEnd !== undefined ? HEAD_END_WIDTH : 0);
+
+    // The rows in view, for a table that draws only those. Asked for always - a hook cannot be
+    // conditional - and switched off for a table that draws every row.
+    const virtualizer = useVirtualizer({
+        count: rows.length,
+        getScrollElement: () => scroll.current,
+        estimateSize: () => virtual?.rowHeight ?? 0,
+        overscan: 12,
+        enabled: virtual !== undefined,
+    });
+    const drawn = virtual ? virtualizer.getVirtualItems() : null;
+    const spacers = drawn
+        ? virtualSpacers(drawn, virtualizer.getTotalSize())
+        : { above: 0, below: 0 };
+    const drawnIndices = drawn
+        ? drawn.map((item) => item.index)
+        : rows.map((_, index) => index);
+    /** Every cell of a row, for a spacer that spans them all. */
+    const cellCount =
+        shown.length + (headEnd !== undefined ? 1 : 0) + (actions ? 1 : 0);
+
+    // Brings a row into view and puts the caret in its first field. Two steps where only the rows
+    // in view are drawn: the row has to be scrolled into range before it exists to be focused.
+    useEffect(() => {
+        if (reveal === null || reveal === undefined) {
+            return;
+        }
+        const position = rows.findIndex((r) => rowKey(r) === reveal);
+        if (position < 0) {
+            return;
+        }
+        if (virtual) {
+            // The least scroll that shows it: centring would move a row added beside one in view
+            // away from the pointer that asked for it.
+            virtualizer.scrollToIndex(position, { align: "auto" });
+        }
+        const timer = window.setTimeout(() => {
+            const row = body.current?.querySelector<HTMLTableRowElement>(
+                `tr[data-row-index="${position}"]`,
+            );
+            const field = row?.querySelector<HTMLElement>("input, select");
+            if (field) {
+                field.focus();
+                if (field instanceof HTMLInputElement) {
+                    field.select();
+                }
+            } else {
+                row?.scrollIntoView({ block: "nearest" });
+                row?.focus();
+            }
+            onRevealed?.();
+        }, 0);
+        return () => window.clearTimeout(timer);
+        // Looked for again whenever the rows change: the row asked for may only arrive with the
+        // next list - a filter that hid it is lifted a moment later. The owner clears the request
+        // through onRevealed once the row was found, so it is never brought into view twice.
+    }, [reveal, rows]);
     // Never sized to the rows: a filter or a sort that changes what is shown must not move the
     // columns. Until the reader drags one, each keeps its share of the table's width.
-    const shareTotal = shown.reduce((sum, c) => sum + (c.share ?? 1), 0);
-    const width = (c: DataColumn<R>): string | number =>
-        sized ? widths[c.key] : `${((c.share ?? 1) / shareTotal) * 100}%`;
+    const width = (c: DataColumn<R>): string | number | undefined =>
+        sized ? widths[c.key] : unsizedWidth(c, shown);
 
     // A drag by a header's edge: every column's width as drawn is taken when it starts, so the
     // others keep theirs once the table lays out at fixed widths.
@@ -190,12 +321,25 @@ export function DataTable<R>({
         row: R,
         index: number,
     ): void => {
+        // A cell edited in place keeps its keys: the arrows move its caret, Enter commits it.
+        if (keyBelongsToField(e.target as HTMLElement)) {
+            return;
+        }
         const to = rowStep(rows.length, index, e.key, page(e.currentTarget));
         if (to !== undefined) {
             e.preventDefault();
-            const target = rowAt(to);
-            target?.focus();
-            target?.scrollIntoView({ block: "nearest" });
+            const focusRow = (): void => {
+                const target = rowAt(to);
+                target?.focus();
+                target?.scrollIntoView({ block: "nearest" });
+            };
+            if (virtual && rowAt(to) === null) {
+                // Not drawn yet: scrolled into range first, focused once it is there.
+                virtualizer.scrollToIndex(to, { align: "auto" });
+                window.setTimeout(focusRow, 0);
+            } else {
+                focusRow();
+            }
             if (inert?.(rows[to]) === undefined) {
                 onSelect?.(rows[to], "keys");
             }
@@ -216,7 +360,26 @@ export function DataTable<R>({
 
     return (
         <div className="data-table-frame">
-            <div className="data-table-scroll">
+            <div
+                className="data-table-scroll"
+                ref={scroll}
+                onDragOver={drop?.onOver}
+                onDrop={drop?.onDrop}
+                onDragLeave={drop?.onLeave}
+                onContextMenu={(e) => {
+                    // Only where the click met no row: a table with nothing in it has no row to
+                    // open a menu on, and the menu may be the only way to add one.
+                    const target = e.target as HTMLElement;
+                    if (
+                        onEmptyMenu &&
+                        target.closest("tbody tr[data-row-index]") === null &&
+                        target.closest("thead") === null
+                    ) {
+                        e.preventDefault();
+                        onEmptyMenu(e.clientX, e.clientY);
+                    }
+                }}
+            >
                 <table
                     className="data-table fixed"
                     aria-label={label}
@@ -228,13 +391,18 @@ export function DataTable<R>({
                                       0,
                                   ),
                               }
-                            : undefined
+                            : least > 0
+                              ? { minWidth: least }
+                              : undefined
                     }
                 >
                     <colgroup>
                         {shown.map((c) => (
                             <col key={c.key} style={{ width: width(c) }} />
                         ))}
+                        {headEnd !== undefined && (
+                            <col style={{ width: HEAD_END_WIDTH }} />
+                        )}
                         {actions && <col style={{ width: 0 }} />}
                     </colgroup>
                     <thead>
@@ -265,19 +433,40 @@ export function DataTable<R>({
                                     onMove={onMove}
                                 />
                             ))}
+                            {headEnd !== undefined && (
+                                <th className="head-end">{headEnd}</th>
+                            )}
                             {actions && <th aria-hidden="true" />}
                         </tr>
                     </thead>
                     <tbody ref={body}>
-                        {rows.map((row, index) => {
+                        {spacers.above > 0 && (
+                            <tr className="spacer" aria-hidden="true">
+                                <td
+                                    colSpan={cellCount}
+                                    style={{ height: spacers.above }}
+                                />
+                            </tr>
+                        )}
+                        {/* Keeps the stripes on the same rows while they scroll: the rows are striped
+                            by their place among the drawn ones, which starts at any row. */}
+                        {drawn !== null &&
+                            (drawnIndices[0] ?? 0) % 2 ===
+                                (spacers.above > 0 ? 0 : 1) && (
+                                <tr className="spacer" aria-hidden="true" />
+                            )}
+                        {drawnIndices.map((index) => {
+                            const row = rows[index];
                             const key = rowKey(row);
                             const reason = inert?.(row);
                             const sev = severity?.(row);
+                            const whole = spanning?.(row);
                             const className =
                                 [
                                     reason === undefined ? null : "inert",
                                     key === selected ? "selected" : null,
                                     sev === undefined ? null : `row-sev-${sev}`,
+                                    rowClass?.(row) || null,
                                 ]
                                     .filter(Boolean)
                                     .join(" ") || undefined;
@@ -285,9 +474,15 @@ export function DataTable<R>({
                                 <tr
                                     key={key}
                                     data-row-index={index}
+                                    data-row-key={key}
                                     tabIndex={index === tabStop ? 0 : -1}
                                     className={className}
-                                    title={reason}
+                                    title={reason ?? rowTitle?.(row)}
+                                    style={
+                                        virtual
+                                            ? { height: virtual.rowHeight }
+                                            : undefined
+                                    }
                                     aria-selected={key === selected}
                                     onClick={() =>
                                         reason === undefined &&
@@ -299,6 +494,7 @@ export function DataTable<R>({
                                     onKeyDown={(e) => onRowKey(e, row, index)}
                                     onMouseEnter={() => onRest?.(row)}
                                     onFocus={() => onRest?.(row)}
+                                    onFocusCapture={() => onFocusWithin?.(row)}
                                     onContextMenu={(e) => {
                                         if (onMenu) {
                                             e.preventDefault();
@@ -311,16 +507,32 @@ export function DataTable<R>({
                                         }
                                     }}
                                 >
-                                    {shown.map((c) => (
+                                    {whole !== undefined ? (
                                         <td
-                                            key={c.key}
-                                            className={
-                                                c.dim ? "dim" : undefined
+                                            className="spanning"
+                                            colSpan={
+                                                shown.length +
+                                                (headEnd !== undefined ? 1 : 0)
                                             }
                                         >
-                                            {c.cell(row)}
+                                            {whole}
                                         </td>
-                                    ))}
+                                    ) : (
+                                        shown.map((c) => (
+                                            <td
+                                                key={c.key}
+                                                className={
+                                                    c.dim ? "dim" : undefined
+                                                }
+                                            >
+                                                {c.cell(row)}
+                                            </td>
+                                        ))
+                                    )}
+                                    {whole === undefined &&
+                                        headEnd !== undefined && (
+                                            <td className="head-end" />
+                                        )}
                                     {actions && (
                                         <td className="row-actions-cell">
                                             <span className="row-actions">
@@ -331,12 +543,28 @@ export function DataTable<R>({
                                 </tr>
                             );
                         })}
+                        {spacers.below > 0 && (
+                            <tr className="spacer" aria-hidden="true">
+                                <td
+                                    colSpan={cellCount}
+                                    style={{ height: spacers.below }}
+                                />
+                            </tr>
+                        )}
                     </tbody>
                 </table>
                 {rows.length === 0 && (
                     <p className="data-table-empty">{empty}</p>
                 )}
             </div>
+            {/* Pinned to the viewport: the boundary it marks is given in viewport coordinates, and
+                the rows under it scroll. */}
+            {drop !== undefined && drop.lineY !== null && (
+                <div
+                    className="data-table-drop-line"
+                    style={{ top: drop.lineY }}
+                />
+            )}
             {openFilter && filter?.(openFilter.column) && (
                 <FilterFlyout
                     x={openFilter.x}

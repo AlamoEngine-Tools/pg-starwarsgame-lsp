@@ -5,6 +5,16 @@
 // come through the shared request relay (common.ts) on MOD_BROWSER_METHODS; these are the rest.
 
 import type { SymbolOutline } from "../modBrowser";
+import type {
+    LocalisationEditorToHost,
+    LocalisationEditorToWebview,
+} from "./localisationEditor";
+
+/**
+ * The type of the envelope a localisation page's messages travel in, both ways (#384): the grid as
+ * a page shares the browser's webview, so its messages name the page they belong to.
+ */
+export const LOCALISATION_ENVELOPE = "localisation";
 
 /** The bundle is listening; the outline can be sent. */
 export interface ModBrowserReady {
@@ -19,6 +29,11 @@ export interface ModBrowserRun {
     name: string;
     /** The entry's type: one name may be objects of several types. */
     objectType?: string | null;
+    /**
+     * The story the entry is, for the action that opens its graph (#385): a campaign faction's
+     * story, or one battle of it. Absent for every entry that is no story.
+     */
+    story?: ModBrowserStoryTarget | null;
 }
 
 /** Opens a file at a line: a row's definition, or a place a preview names. */
@@ -40,12 +55,83 @@ export interface ModBrowserReveal {
     path: string;
 }
 
+/**
+ * A localisation page was picked: its files are to be read as one table. The host answers with
+ * {@link ModBrowserLocalisationOpened} once it knows which editor the files get.
+ */
+export interface ModBrowserOpenLocalisation {
+    type: "openLocalisation";
+    /** The page's key, which names it in every later message. */
+    page: string;
+    /** The page's files, in the order their languages take as columns. */
+    files: string[];
+    /** What the page is called, for the messages about its files. */
+    label: string;
+}
+
+/** A localisation page was left: what is still staged against it is offered for saving. */
+export interface ModBrowserCloseLocalisation {
+    type: "closeLocalisation";
+    page: string;
+}
+
+/** One message of a localisation page's grid to its host, in the page's envelope. */
+export interface ModBrowserLocalisationToHost {
+    type: typeof LOCALISATION_ENVELOPE;
+    page: string;
+    message: LocalisationEditorToHost<unknown>;
+}
+
+/** A story as its graph is opened for it: a campaign faction's, or one battle of it. */
+export interface ModBrowserStoryTarget {
+    campaign: string;
+    faction: string;
+    /** The battle the story is cut down to, by its scope key; absent for the whole story. */
+    scope?: string | null;
+    /** What that battle is listed as. */
+    scopeLabel?: string | null;
+}
+
+/**
+ * An entry the browser is opened at (#386): a list of an outline, then the row and the relation down
+ * to it, each step a row of the list the step before names.
+ */
+export interface ModBrowserTarget {
+    outline: SymbolOutline;
+    /** The outline's list: its page, or a file the page is read from. */
+    list: string;
+    /** The rows down to the entry: the first a row of the list, each next one of a relation of the one before. */
+    steps: ModBrowserTargetStep[];
+}
+
+/** One row on the way to a target, and the relation of the row before that holds it. */
+export interface ModBrowserTargetStep {
+    /** The relation of the row before; absent for a row of the outline's list. */
+    relation?: string;
+    id: string;
+}
+
 export type ModBrowserToHost =
     | ModBrowserReady
     | ModBrowserRun
     | ModBrowserOpenLocation
     | ModBrowserCopy
-    | ModBrowserReveal;
+    | ModBrowserReveal
+    | ModBrowserRequestTexture
+    | ModBrowserOpenLocalisation
+    | ModBrowserCloseLocalisation
+    | ModBrowserLocalisationToHost;
+
+/**
+ * A texture entry's bytes, by its name (#498). Bytes do not ride the relayed JSON requests: the host
+ * collects them off the server's pipe, as the model preview's are.
+ */
+export interface ModBrowserRequestTexture {
+    type: "requestTexture";
+    name: string;
+    /** Echoed in the answer, so the page takes only the answer to its latest request. */
+    request: number;
+}
 
 /** The outline to show: the one the reader picked in the view. */
 export interface ModBrowserOutline {
@@ -58,4 +144,56 @@ export interface ModBrowserRefresh {
     type: "refresh";
 }
 
-export type ModBrowserToWebview = ModBrowserOutline | ModBrowserRefresh;
+/**
+ * How many rows a list opens with and one answer holds, as the setting says (#378): sent before the
+ * first outline, and again whenever the setting changes. Null once the setting is emptied.
+ */
+export interface ModBrowserMaxRows {
+    type: "maxRows";
+    maxRows: number | null;
+}
+
+/** Goes to an entry of the outline just sent (#386), as a command that opened an editor of its own named it. */
+export interface ModBrowserGoTo {
+    type: "goTo";
+    target: ModBrowserTarget;
+}
+
+/** A texture's bytes, or why there are none. */
+export interface ModBrowserTexture {
+    type: "texture";
+    name: string;
+    request: number;
+    /** The extension the file was found under; the bytes pick the decoder. */
+    format: string | null;
+    data: Uint8Array | null;
+    error: string | null;
+}
+
+/**
+ * A localisation page's files are ready to be shown: which of the two editors they get, or why
+ * they cannot be opened.
+ */
+export interface ModBrowserLocalisationOpened {
+    type: "localisationOpened";
+    page: string;
+    /** `text` or `credits`; null when the page could not be opened. */
+    category: string | null;
+    error?: string | null;
+}
+
+/** One message of the host to a localisation page's grid, in the page's envelope. */
+export interface ModBrowserLocalisationToWebview {
+    type: typeof LOCALISATION_ENVELOPE;
+    page: string;
+    message: LocalisationEditorToWebview;
+}
+
+export type ModBrowserToWebview =
+    | ModBrowserOutline
+    | ModBrowserRefresh
+    | ModBrowserMaxRows
+    | ModBrowserGoTo
+    | ModBrowserTexture
+    | ModBrowserLocalisationOpened
+    | ModBrowserLocalisationToWebview;

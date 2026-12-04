@@ -9,8 +9,15 @@
 import { GET_ENCYCLOPEDIA_ENTRY } from "./encyclopedia";
 import { GET_MODEL_DETAIL } from "./modelPreview";
 
-/** The outlines the sidebar picks between. */
-export type SymbolOutline = "gameData" | "assets" | "scripts" | "schema";
+/**
+ * An outline the sidebar picks between, by the key the server names it with (#383). The server
+ * lists its outlines in `GetSymbolOutlineResult.outlines`; the client words the ones it knows -
+ * `gameData`, `assets`, `scripts`, `schema`, `localisation`, `story` - and keeps no list of its own.
+ */
+export type SymbolOutline = string;
+
+/** The outline a browser opens on when none was picked: the game's data. */
+export const DEFAULT_OUTLINE: SymbolOutline = "gameData";
 
 import type { RequestMethod } from "./requests";
 
@@ -18,16 +25,21 @@ export const GET_SYMBOL_OUTLINE = "aet/getSymbolOutline";
 export const GET_SYMBOL_PAGE = "aet/getSymbolPage";
 export const GET_SYMBOL_NODE = "aet/getSymbolNode";
 export const GET_SYMBOL_PREVIEW = "aet/getSymbolPreview";
+/** The project's view state, which keeps the search pills' pins (#381). */
+export const GET_VIEW_STATE = "aet/getViewState";
+export const SET_VIEW_PIN = "aet/setViewPin";
 
 /**
- * The requests the panel's webview may have relayed to its server, and no other: its own four,
- * and the encyclopedia card an object's preview embeds.
+ * The requests the panel's webview may have relayed to its server, and no other: its own four, the
+ * view state its pins are kept in, and the encyclopedia card an object's preview embeds.
  */
 export const MOD_BROWSER_METHODS: readonly RequestMethod[] = [
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_NODE,
     GET_SYMBOL_PREVIEW,
+    GET_VIEW_STATE,
+    SET_VIEW_PIN,
     GET_ENCYCLOPEDIA_ENTRY,
     // A model's tree in its preview, read as the model preview reads it.
     GET_MODEL_DETAIL,
@@ -41,9 +53,23 @@ export interface SymbolParent {
     relation: string;
 }
 
+/**
+ * One entry of a path (#497): an entry picked on the way from a dossier's root down to another. A
+ * row of an outline's list, or of a reference, is a root, and its path starts there.
+ */
+export interface SymbolStep {
+    page: string;
+    id: string;
+}
+
 export interface GetSymbolNodeParams {
     page: string;
     id: string;
+    /**
+     * The entries above this one in its dossier, root first; none when it is the root. Which pages
+     * the entry has depends on them.
+     */
+    path?: SymbolStep[];
 }
 
 /** One relation of an opened entry; a reason says why it lists none. */
@@ -53,6 +79,29 @@ export interface SymbolRelation {
     count?: number | null;
     /** `none`, or `notInModFiles` when the entry's tags are not known. */
     reason?: string | null;
+    /**
+     * How the relation belongs to its entry (#497): a `page` of the entry's dossier, which depends
+     * on the path the entry was reached on, or a `reference`, which never does and whose rows are
+     * each the root of a dossier of their own.
+     */
+    role?: string | null;
+    /**
+     * The list the relation's rows are rows of (#497): the page that lists their kind at the top, or
+     * the key of the list of a kind no list holds at the top - `events`, `flags`. Null for rows of
+     * several kinds. The relation shows the columns that list shows.
+     */
+    lists?: string | null;
+    /**
+     * Whether the relation is a part of its entry: it lists one entry, shown in the relation's
+     * place rather than as a list of one - a campaign's story for a faction.
+     */
+    part?: boolean;
+    /**
+     * Whether the relation's rows are listed in its place (#497): directly beneath its entry, with
+     * no node of the relation between - a campaign's stories, a story's plot files. One that lists
+     * nothing keeps its node, which says why.
+     */
+    inline?: boolean;
 }
 
 /** Where a definition starts. */
@@ -75,17 +124,34 @@ export interface GetSymbolNodeResult {
     open?: SymbolAction | null;
     /** The entry's file on disk, for an asset or a script that has one. */
     file?: string | null;
+    /** The story the entry opens as its page (#385): a campaign faction's, or one battle of it. */
+    story?: SymbolStoryTarget | null;
+}
+
+/** A story, as `aet/getStoryGraph` is asked for it. */
+export interface SymbolStoryTarget {
+    campaign: string;
+    faction: string;
+    /** The battle the story is cut down to, by its scope key; absent for the whole story. */
+    scope?: string | null;
+    /** What that battle is listed as. */
+    scopeLabel?: string | null;
 }
 
 /** One thing that can be done with an entry. */
 export interface SymbolAction {
     /**
      * `definition`, `previewUnit`, `encyclopedia`, `effectiveObject`, `previewModel`, `previewClip`
-     * (an animation, on its model) or `reveal`.
+     * (an animation, on its model), `viewTexture` or `reveal`.
      */
     action: string;
     /** Why it is unavailable; null when it is available. */
     reason?: string | null;
+    /**
+     * The entry's default action: the first on its page and in its context menu, ahead of opening
+     * the entry and of going to its definition.
+     */
+    default?: boolean;
 }
 
 /** An entry's preview: its adapter's fixed grid, and every tile placed on it. */
@@ -177,10 +243,20 @@ export interface GetSymbolOutlineParams {
     outline: SymbolOutline;
 }
 
-/** One page of an outline: `xml:<type>`, `models`, `enums` and the rest. */
+/**
+ * One page of an outline: `xml:<type>`, `models`, `enums` and the rest; `loc:<file path>` for a
+ * localisation file. A story and its battles are entries of `story:<campaign>`, which no outline
+ * lists: they are reached through their campaign and their faction (#497).
+ */
 export interface SymbolPageSummary {
     page: string;
     count: number;
+    /**
+     * The files a page is read from, for a page that is files: a localisation file, or the language
+     * siblings a single-language format spreads one file over, in the order their languages take
+     * as columns. Absent for every other page.
+     */
+    files?: string[] | null;
 }
 
 /** A layer of the project; an origin `layer:N` names one by rank. */
@@ -192,12 +268,16 @@ export interface SymbolLayer {
 export interface GetSymbolOutlineResult {
     pages: SymbolPageSummary[];
     layers: SymbolLayer[];
+    /** Every outline the server serves, by key, in the order a sidebar lists them. */
+    outlines: SymbolOutline[];
 }
 
 export interface GetSymbolPageParams {
     page: string;
-    /** A name to match; names starting with it come first. */
+    /** A name to match; in plain text, names starting with it come first. */
     query?: string;
+    /** How the query is read; none is text. */
+    queryMode?: "text" | "wildcard" | "regex";
     /** Kinds an entry must be one of. */
     kinds?: string[];
     /** Origins an entry must come from: `game`, `project`, `layer:N`. */
@@ -209,9 +289,15 @@ export interface GetSymbolPageParams {
     sort?: string;
     descending?: boolean;
     offset?: number;
+    /** The most rows sent; none sends the whole list. */
     limit?: number;
     /** When set, the page lists this entry's relation. */
     parent?: SymbolParent;
+    /**
+     * The entries above `parent` in its dossier, root first; none when it is the root. What a page
+     * of the dossier lists depends on them.
+     */
+    path?: SymbolStep[];
 }
 
 /** One entry, as the definition the game uses. */
@@ -231,6 +317,21 @@ export interface SymbolRow {
     location?: SymbolLocation | null;
     /** A definition inside packed data - the game's own or a MEG's - with no file to open. */
     packed?: boolean;
+    /**
+     * What the row is listed under, in a list whose rows come in groups (#497): a campaign's
+     * `Campaign_Set`. Absent for a row listed outside every group.
+     */
+    group?: string | null;
+    /**
+     * What a list names the row by, where that is not the entry's own name (#497): a campaign's
+     * story by the faction it is the story of.
+     */
+    listedAs?: string | null;
+    /**
+     * What the row says besides its name and its columns, for a hint on it (#497): a story's plot
+     * manifest, as its campaign writes it.
+     */
+    detail?: string | null;
 }
 
 /** A kind with how many entries of the list are of it. */

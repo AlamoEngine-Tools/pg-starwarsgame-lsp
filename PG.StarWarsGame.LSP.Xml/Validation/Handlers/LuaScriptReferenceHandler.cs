@@ -69,7 +69,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
                     Id: DiagnosticIds.LuaScriptExtension)
             ];
 
-        var candidates = LuaScriptLookup.Candidates(ctx.Index.AssetFiles, name).ToList();
+        var candidates = ctx.Names.ScriptsNamed(name).ToList();
         if (candidates.Count == 0)
             return
             [

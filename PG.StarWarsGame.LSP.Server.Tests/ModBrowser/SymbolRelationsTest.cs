@@ -37,7 +37,15 @@ public sealed class SymbolRelationsTest
         ["SFXEvent_Move"] = Tag("SFXEvent_Move", ReferenceKind.XmlObject, "SFXEvent"),
         ["HardPoints"] = Tag("HardPoints", ReferenceKind.XmlObject, "HardPoint"),
         ["Icon_Name"] = Tag("Icon_Name", ReferenceKind.TextureFile),
-        ["Lua_Script"] = Tag("Lua_Script", ReferenceKind.WorkspaceFile),
+        ["Lua_Script"] = Tag("Lua_Script", ReferenceKind.WorkspaceFile, WorkspaceFileKey.LuaScriptType),
+        // A campaign's tags, as the schema declares them: a plot manifest is a file and no script,
+        // and the set a campaign is listed under is a grouping key and no object.
+        ["Empire_Story_Name"] = Tag("Empire_Story_Name", ReferenceKind.WorkspaceFile, "StoryPlotManifest"),
+        ["Campaign_Set"] = Tag("Campaign_Set", ReferenceKind.XmlObject, "Campaign") with
+        {
+            SemanticType = TagSemanticType.ReferenceGroup
+        },
+        ["Starting_Active_Player"] = Tag("Starting_Active_Player", ReferenceKind.XmlObject, "Faction"),
         ["Max_Speed"] = Tag("Max_Speed", ReferenceKind.None)
     };
 
@@ -79,8 +87,9 @@ public sealed class SymbolRelationsTest
             Object("Unit_Select_SD", 50, "SFXEvent"), Object("HP_Laser_1", 60, "HardPoint"),
             Object("Star_Destroyer_Mk2", 70) with { VariantBaseId = "Star_Destroyer" },
             // A planet whose text defines a body, as the vanilla planets' do.
-            new GameSymbol("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 80, 4),
-                null, null, ["PLANET"])
+            new("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 80, 4),
+                null, null, ["PLANET"]),
+            Object("GC", 90, "Campaign")
         ];
         // The baseline records where the game defines a symbol by its game-relative path (measured
         // on FoC: DATA\XML\SPACEUNITSCAPITAL.XML), which is no document of the project.
@@ -109,7 +118,7 @@ public sealed class SymbolRelationsTest
         ];
         var documents = ImmutableDictionary<string, DocumentIndex>.Empty.Add(Units,
             new DocumentIndex(Units, 1, [.. symbols], [tieUsesSd, tieUsesShipped], LayerRank: 0, LayerName: "Mod"));
-        var definitions = symbols.ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s));
+        var definitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create);
         if (withDependencies)
         {
             documents = documents
@@ -145,11 +154,17 @@ public sealed class SymbolRelationsTest
                 ("Lua_Script", "StarDestroyer"), ("Max_Speed", "2.0")
             ],
             ["Tie_Fighter"] = [("Space_Model_Name", "EV_Missing.alo"), ("Encyclopedia_Text", "TEXT_TIE")],
-            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")]
+            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")],
+            ["GC"] =
+            [
+                ("Empire_Story_Name", "Story_Plots_Empire.xml"), ("Campaign_Set", "Galactic_Conquests"),
+                ("Starting_Active_Player", "Empire")
+            ]
         });
         var schema = Schema();
         return new SymbolRelations(index, schema, tags,
-            SymbolCatalog.Build(index, [], [], new SchemaProviderBuilder().Build()));
+            SymbolCatalog.Build(index, new ListedAssets(index).Names, [], [], new SchemaProviderBuilder().Build()),
+            new ListedAssets(index).Names);
     }
 
     private static Dictionary<string, SymbolRelation> RelationsOf(string id)
@@ -159,7 +174,7 @@ public sealed class SymbolRelationsTest
 
     private static List<(string Action, string? Reason)> ActionsOf(SymbolRelations relations, string id)
     {
-        return relations.Node(Page, id).Actions.Select(a => (a.Action, a.Reason)).ToList();
+        return [.. relations.Node(Page, id).Actions.Select(a => (a.Action, a.Reason))];
     }
 
     [Fact]
@@ -238,8 +253,25 @@ public sealed class SymbolRelationsTest
     {
         var relations = RelationsOf("Star_Destroyer");
 
-        Assert.Equal(new SymbolRelation("speechEvents", 0, "none"), relations["speechEvents"]);
+        Assert.Equal(new SymbolRelation("speechEvents", 0, "none") { Lists = "xml:SpeechEvent" },
+            relations["speechEvents"]);
         Assert.Null(relations["models"].Reason);
+    }
+
+    /// <summary>
+    ///     A campaign's plot manifest is its faction's story, reached through its factions (#497): a
+    ///     file, and no Lua script. The campaign set it is listed under is a grouping key every member
+    ///     writes, and no object any of them names.
+    /// </summary>
+    [Fact]
+    public void ACampaign_NamesNeitherItsPlotManifestAsAScript_NorItsSetAsAnObject()
+    {
+        var relations = Relations();
+
+        var node = relations.Node("xml:Campaign", "GC");
+
+        Assert.Equal(["otherReferences", "referencedBy", "overrides"], node.Relations.Select(r => r.Relation));
+        Assert.Equal(["Empire"], relations.Rows("xml:Campaign", "GC", "otherReferences")!.Select(r => r.Name));
     }
 
     // The baseline holds no tags for this one: what it names is unknown, what names it is not.
@@ -248,7 +280,7 @@ public sealed class SymbolRelationsTest
     {
         var relations = RelationsOf("Shipped_Only");
 
-        Assert.Equal(new SymbolRelation("models", 0, "notInModFiles"), relations["models"]);
+        Assert.Equal(new SymbolRelation("models", 0, "notInModFiles") { Lists = "models" }, relations["models"]);
         Assert.Equal(1, relations["referencedBy"].Count);
     }
 

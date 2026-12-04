@@ -136,7 +136,7 @@ public sealed record GetStoryGraphParams(
     // a battle key (from getStoryPlots' battles) is that battle's own graph with the galaxy as
     // portals. An older client sends none and gets the galactic story.
     string? Scope = null,
-    // How NameFilter is read: "text", "wildcard" or "regex" (see StoryNamePattern). Null is text,
+    // How NameFilter is read: "text", "wildcard" or "regex" (see NamePattern). Null is text,
     // which is what the filter did before it had modes.
     string? NameFilterMode = null) : IRequest<GetStoryGraphResult>;
 

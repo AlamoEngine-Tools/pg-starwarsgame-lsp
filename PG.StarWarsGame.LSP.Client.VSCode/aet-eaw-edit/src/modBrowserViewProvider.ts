@@ -8,7 +8,7 @@ import * as vscode from "vscode";
 
 import type { LspGateway } from "./lsp/lspGateway";
 import type { ProjectTree } from "./projectGroupedTree";
-import type { SymbolOutline } from "./protocol/modBrowser";
+import { DEFAULT_OUTLINE, type SymbolOutline } from "./protocol/modBrowser";
 
 export const OPEN_MOD_BROWSER = "aet-eaw-edit.lsp.openModBrowser";
 
@@ -30,17 +30,38 @@ export class ModBrowserOutlineItem extends vscode.TreeItem {
     }
 }
 
-/** One project's outlines. They are fixed, so there is nothing to fetch. */
+/**
+ * An outline's name and picture in the view. The server names the outlines by key (#383); the words
+ * are the client's, and an outline it has none for is listed by its key.
+ */
+function outlineLook(outline: SymbolOutline): { label: string; icon: string } {
+    switch (outline) {
+        case "gameData":
+            return { label: vscode.l10n.t("Game Data"), icon: "symbol-class" };
+        case "assets":
+            return { label: vscode.l10n.t("Assets"), icon: "file-media" };
+        case "scripts":
+            return { label: vscode.l10n.t("Scripts"), icon: "file-code" };
+        case "schema":
+            return { label: vscode.l10n.t("Schema"), icon: "symbol-enum" };
+        case "localisation":
+            return { label: vscode.l10n.t("Localisation"), icon: "table" };
+        case "story":
+            return { label: vscode.l10n.t("Story"), icon: "type-hierarchy" };
+        default:
+            return { label: outline, icon: "symbol-misc" };
+    }
+}
+
+/**
+ * One project's outlines, as its server names them (#383): the view keeps no list of its own, so a
+ * new outline on the server is a new row here. None are listed until the server has answered.
+ */
 export class ModBrowserViewProvider implements ProjectTree<ModBrowserOutlineItem> {
     static readonly viewId = "aet-eaw-edit.lsp.modBrowser";
 
-    /** The outlines a browser opens on; their summaries are what the panel asks for first. */
-    private static readonly OUTLINES: readonly SymbolOutline[] = [
-        "gameData",
-        "assets",
-        "scripts",
-        "schema",
-    ];
+    /** The outlines the server named, in its order; null until it has. */
+    private _outlines: readonly SymbolOutline[] | null = null;
 
     private readonly _onDidChangeTreeData = new vscode.EventEmitter<
         ModBrowserOutlineItem | undefined
@@ -49,35 +70,19 @@ export class ModBrowserViewProvider implements ProjectTree<ModBrowserOutlineItem
 
     constructor(private readonly lsp: LspGateway) {}
 
-    getChildren(
+    async getChildren(
         element?: ModBrowserOutlineItem,
     ): Promise<ModBrowserOutlineItem[]> {
-        return Promise.resolve(
-            element
-                ? []
-                : [
-                      new ModBrowserOutlineItem(
-                          "gameData",
-                          vscode.l10n.t("Game Data"),
-                          "symbol-class",
-                      ),
-                      new ModBrowserOutlineItem(
-                          "assets",
-                          vscode.l10n.t("Assets"),
-                          "file-media",
-                      ),
-                      new ModBrowserOutlineItem(
-                          "scripts",
-                          vscode.l10n.t("Scripts"),
-                          "file-code",
-                      ),
-                      new ModBrowserOutlineItem(
-                          "schema",
-                          vscode.l10n.t("Schema"),
-                          "symbol-enum",
-                      ),
-                  ],
-        );
+        if (element) {
+            return [];
+        }
+        if (this._outlines === null) {
+            await this._load();
+        }
+        return (this._outlines ?? []).map((outline) => {
+            const look = outlineLook(outline);
+            return new ModBrowserOutlineItem(outline, look.label, look.icon);
+        });
     }
 
     getTreeItem(element: ModBrowserOutlineItem): vscode.TreeItem {
@@ -90,11 +95,13 @@ export class ModBrowserViewProvider implements ProjectTree<ModBrowserOutlineItem
      * are not kept: the panel asks again when it opens, and the server answers from its index.
      */
     async preload(): Promise<void> {
-        if (!this.lsp.isRunning) {
+        await this._load();
+        if (this._outlines === null) {
             return;
         }
+        this._onDidChangeTreeData.fire(undefined);
         await Promise.all(
-            ModBrowserViewProvider.OUTLINES.map((outline) =>
+            this._outlines.map((outline) =>
                 this.lsp.request("aet/getSymbolOutline", { outline }),
             ),
         );
@@ -102,5 +109,21 @@ export class ModBrowserViewProvider implements ProjectTree<ModBrowserOutlineItem
 
     refresh(): void {
         this._onDidChangeTreeData.fire(undefined);
+    }
+
+    /**
+     * Asks which outlines there are. Any outline's answer names them all; the default one is asked
+     * for. Left unknown on a failure, so the next look at the view asks again.
+     */
+    private async _load(): Promise<void> {
+        if (!this.lsp.isRunning) {
+            return;
+        }
+        const outcome = await this.lsp.request("aet/getSymbolOutline", {
+            outline: DEFAULT_OUTLINE,
+        });
+        if (outcome.ok) {
+            this._outlines = outcome.value.outlines;
+        }
     }
 }

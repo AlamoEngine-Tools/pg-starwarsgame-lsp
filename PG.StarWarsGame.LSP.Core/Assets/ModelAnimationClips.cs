@@ -28,7 +28,9 @@ public static partial class ModelAnimationClips
     /// <summary>The clip file names that belong to <paramref name="modelReference" />, in name order.</summary>
     /// <param name="index">Supplies the animation files and the known models.</param>
     /// <param name="modelReference">A model name, with or without a path or extension, in any case.</param>
-    public static IReadOnlyList<string> For(GameIndex index, string modelReference)
+    /// <param name="index">The models' bones, which say which other models' names start this one's.</param>
+    /// <param name="names">The resolver's name table, which lists the clips (#498).</param>
+    public static IReadOnlyList<string> For(GameIndex index, AssetNameTable names, string modelReference)
     {
         var stem = Stem(modelReference);
         if (stem.Length == 0) return [];
@@ -44,8 +46,8 @@ public static partial class ModelAnimationClips
 
         return
         [
-            .. index.AssetFiles
-                .GetByExtension(".ala")
+            .. names
+                .Enumerate(".ala")
                 .Select(Path.GetFileName)
                 .Where(name => name is not null
                                && name.StartsWith(stem + "_", StringComparison.OrdinalIgnoreCase)

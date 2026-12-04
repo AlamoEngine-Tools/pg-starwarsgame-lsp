@@ -105,8 +105,9 @@ public sealed class SchemaOutlineTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add(destroyer.Id, [destroyer])
         };
         var schema = Schema();
-        var catalog = SymbolCatalog.Build(index, [s_spaceUnit], [s_damage, s_weather], schema);
-        var relations = new SymbolRelations(index, schema, new NoTags(), catalog);
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, [s_spaceUnit], [s_damage, s_weather],
+            schema);
+        var relations = new SymbolRelations(index, schema, new NoTags(), catalog, new ListedAssets(index).Names);
         return (catalog, relations, new SymbolPreviews(index, relations, null!, null!, null!, _ => null, schema));
     }
 
@@ -146,6 +147,26 @@ public sealed class SchemaOutlineTest
         Assert.Empty(relations.Rows("schemaTypes", "SFXEvent", "tags")!);
         Assert.Equal([("definition", "schema")],
             relations.Node("schemaTypes", "GameObjectType").Actions.Select(a => (a.Action, a.Reason)));
+    }
+
+    /// <summary>
+    ///     A type's tags and an enum's values are its own, so pages of its dossier (#497); the objects
+    ///     that behave as a kind, and what uses an enum, lead elsewhere and are references.
+    /// </summary>
+    [Fact]
+    public void ASchemaEntrysOwnLists_ArePages_AndWhatLeadsElsewhereAReference()
+    {
+        var (_, relations, _) = Build();
+
+        Assert.Equal(
+            [("tags", SymbolRoles.Page)],
+            relations.Node("schemaTypes", "GameObjectType").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal(
+            [("values", SymbolRoles.Page), ("usedBy", SymbolRoles.Reference)],
+            relations.Node("enums", "DamageType").Relations.Select(r => (r.Relation, r.Role)));
+        Assert.Equal(
+            [("objects", SymbolRoles.Reference)],
+            relations.Node("behaviours", "SpaceUnit").Relations.Select(r => (r.Relation, r.Role)));
     }
 
     [Fact]

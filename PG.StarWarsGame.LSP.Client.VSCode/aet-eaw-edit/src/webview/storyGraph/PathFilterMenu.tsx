@@ -38,8 +38,7 @@ const MenuStyles = createGlobalStyle`
         z-index: 40;
         display: flex;
         flex-direction: column;
-        gap: var(--space-2);
-        padding: var(--space-4);
+        padding: var(--space-4) 0;
         border-radius: var(--radius-6);
         border: var(--space-1) solid var(--colour-hover-widget-line);
         background: var(--colour-hover-widget);
@@ -49,15 +48,17 @@ const MenuStyles = createGlobalStyle`
         font-size: var(--font-size-12);
     }
 
-    /* Icon then label: the icon is what the reader learns to aim at, the label is what teaches it. */
+    /* Icon then label: the icon is what the reader learns to aim at, the label is what teaches it.
+       The whole row of the menu, which is what the highlight fills. */
     .path-menu button {
         display: flex;
         align-items: center;
         gap: var(--space-8);
+        box-sizing: border-box;
         width: 100%;
-        padding: var(--space-4) var(--space-8);
+        padding: var(--space-4) var(--space-12);
         border: none;
-        border-radius: var(--radius-3);
+        border-radius: 0;
         background: transparent;
         color: inherit;
         font: inherit;

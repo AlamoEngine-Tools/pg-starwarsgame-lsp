@@ -51,8 +51,7 @@ public sealed class ShaderSourceResolverTest
             ? null
             : WorkspaceConfiguration.Empty with { AssetRoots = assetRoots });
 
-        var assets = new GameAssetResolver(new FileHelper(fs), config, projects,
-            EmptyArchives.Instance, NullLogger<GameAssetResolver>.Instance);
+        var assets = FileTierResolver.Over(new FileHelper(fs), config, projects, EmptyArchives.Instance);
 
         return new ShaderSourceResolver(new FileHelper(fs), config, assets,
             NullLogger<ShaderSourceResolver>.Instance);

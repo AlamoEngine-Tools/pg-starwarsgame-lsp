@@ -6,6 +6,7 @@ using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -32,17 +33,19 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
     private static readonly string[] ModelExtensions = [".alo"];
 
     private readonly IMessageCatalog _messages;
+    private readonly IGameAssetResolver _assets;
     private readonly IFileHelper _fileHelper;
     private readonly IGameIndexService _indexService;
     private readonly IXmlParseCache _parseCache;
     private readonly ISchemaProvider _schema;
 
     public PreviewModelCodeActionProvider(IXmlParseCache parseCache, ISchemaProvider schema,
-        IGameIndexService indexService, IFileHelper fileHelper, IMessageCatalog messages)
+        IGameIndexService indexService, IGameAssetResolver assets, IFileHelper fileHelper, IMessageCatalog messages)
     {
         _parseCache = parseCache;
         _schema = schema;
         _indexService = indexService;
+        _assets = assets;
         _fileHelper = fileHelper;
         _messages = messages;
     }
@@ -77,7 +80,7 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
         if (string.IsNullOrEmpty(model) || !model.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
             return [];
 
-        var found = AssetFileLookup.Resolves(index.AssetFiles, model, ModelExtensions, false);
+        var found = _assets.Names.Find(model, ModelExtensions, false) is not null;
         return
         [
             new CommandOrCodeAction(new CodeAction

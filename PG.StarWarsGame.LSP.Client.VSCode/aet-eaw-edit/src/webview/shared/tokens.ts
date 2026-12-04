@@ -96,6 +96,9 @@ export const scaleCss = `
        it, and a px step would pin them. 0.85 goes up to -smaller; 0.82 and below go to -smallest. */
     --font-size-smaller: 0.9em;
     --font-size-smallest: 0.8em;
+    /* One step above the body, for a heading that sits in a list's own rows: a list of an outline in
+       the Mod Browser's rail (#497). Relative for the same reason as the two above. */
+    --font-size-larger: 1.08em;
 `;
 
 /**

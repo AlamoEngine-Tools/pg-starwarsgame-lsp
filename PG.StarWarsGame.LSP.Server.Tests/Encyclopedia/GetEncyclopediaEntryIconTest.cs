@@ -10,6 +10,7 @@ using PG.StarWarsGame.LSP.Server.Encyclopedia;
 using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Tests.Assets;
 using System.IO.Abstractions.TestingHelpers;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Encyclopedia;
 
@@ -70,7 +71,7 @@ public sealed class GetEncyclopediaEntryIconTest
 
         var handler = new GetEncyclopediaEntryHandler(
             new FakeGameIndexService(IndexWith(Sym())), new SchemaProviderBuilder().Build(), source, config,
-            catalog, new NoShipNames(), new StubProjects(null), new MockFileSystem());
+            new IconAssets(catalog), new NoShipNames(), new StubProjects(null), new MockFileSystem());
 
         return await handler.Handle(new GetEncyclopediaEntryParams { ObjectId = ObjectId }, default);
     }
@@ -365,7 +366,8 @@ public sealed class GetEncyclopediaEntryIconTest
 
         var handler = new GetEncyclopediaEntryHandler(
             new FakeGameIndexService(IndexWith(Sym(), component)), new SchemaProviderBuilder().Build(),
-            source, config, new WorkspaceIconCatalog(config, icons, new StubProjects(null)), new NoShipNames(),
+            source, config, new IconAssets(new WorkspaceIconCatalog(config, icons, new StubProjects(null))),
+            new NoShipNames(),
             new StubProjects(null), new MockFileSystem());
 
         return await handler.Handle(new GetEncyclopediaEntryParams { ObjectId = ObjectId }, default);

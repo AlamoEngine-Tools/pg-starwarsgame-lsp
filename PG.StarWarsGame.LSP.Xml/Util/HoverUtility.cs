@@ -142,7 +142,7 @@ internal static class HoverUtility
     }
 
     public static Hover? BuildAssetReferenceHover(
-        XmlTagDefinition tag, string rawValue, IAssetFileIndex assetFiles, int line, int col, int length,
+        XmlTagDefinition tag, string rawValue, AssetNameTable names, int line, int col, int length,
         IMessageCatalog messages)
     {
         var value = GamePaths.Forward(rawValue).Trim();
@@ -152,14 +152,9 @@ internal static class HoverUtility
         if (string.IsNullOrEmpty(ext)) return null;
 
         // A texture resolves the way the game looks it up: the name as written, then its first-dot stem
-        // as a .dds (#420). Anything else is the name as written.
-        var matches = new List<string>();
-        foreach (var candidate in tag.ReferenceKind == ReferenceKind.TextureFile
-                     ? GameTextureName.Candidates(value)
-                     : [value])
-            if ((matches = FindMatches(assetFiles, candidate, Path.GetExtension(candidate))).Count > 0)
-                break;
-
+        // as a .dds (#420). Anything else is the name as written. The resolver's rules, so hover finds
+        // what the checks find.
+        var matches = names.FindAll(value, tag.ReferenceKind == ReferenceKind.TextureFile);
         if (matches.Count == 0) return null;
 
         var kindLabel = tag.ReferenceKind switch
@@ -179,7 +174,7 @@ internal static class HoverUtility
         {
             var fullPath = matches[0];
             sb.AppendLine();
-            sb.Append(assetFiles.IsPackedAsset(fullPath)
+            sb.Append(names.IsShipped(fullPath)
                 ? messages.Format("HoverUtility_PackedPath", fullPath)
                 : $"`{fullPath}`");
         }
@@ -187,7 +182,7 @@ internal static class HoverUtility
         {
             sb.AppendLine();
             foreach (var path in matches)
-                sb.AppendLine(assetFiles.IsPackedAsset(path)
+                sb.AppendLine(names.IsShipped(path)
                     ? "- " + messages.Format("HoverUtility_PackedPath", path)
                     : $"- `{path}`");
         }
@@ -201,16 +196,6 @@ internal static class HoverUtility
             }),
             Range = MakeRange(line, col, length)
         };
-    }
-
-    private static List<string> FindMatches(IAssetFileIndex assetFiles, string value, string ext)
-    {
-        return assetFiles.GetByExtension(ext)
-            .Where(p =>
-                p.Equals(value, StringComparison.OrdinalIgnoreCase) ||
-                p.EndsWith("/" + value, StringComparison.OrdinalIgnoreCase) ||
-                Path.GetFileName(p).Equals(value, StringComparison.OrdinalIgnoreCase))
-            .ToList();
     }
 
     private static void AppendPackedOrigin(StringBuilder sb, MegArchiveOrigin meg, IMessageCatalog messages)

@@ -2,7 +2,7 @@
   {"click": "Types", "in": ".rail"},
   {"wait": 600},
   {"type": "GameObjectType"},
-  {"click": "Search", "in": ".search-foot"},
+  {"wait": 600},
   {"wait": 300},
   {"dblclick": "GameObjectType", "in": ".data-table"},
   {"wait": 600}

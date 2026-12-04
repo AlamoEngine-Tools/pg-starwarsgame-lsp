@@ -148,9 +148,114 @@
   Plain text keeps the tick shorthand, `t12` for tick 12; wildcards and regular expressions read a row
   with its tick first, so `^t12 ` asks for that tick
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
+- **Localisation and Story in the Mod Browser** - the Mod Browser view lists two more outlines. Localisation
+  has a list for each localisation file, and the language files of one set are one list. Its page is the
+  translation grid or the credits editor, in the browser's own tab: edits are staged and saved there, and
+  leaving the page with staged changes offers to save them. While the page is a credits file's, the editor
+  title bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
+  ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),
+  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+- **A campaign's story, map and events in the Mod Browser** - the Campaign list of Game Data is grouped by
+  campaign set, in the shape of the Campaign Editor view: a set says how many factions or campaigns it holds,
+  and a campaign under it is named by the faction it is played as. A campaign lists its stories directly
+  beneath it, each as its faction with who plays it; a story lists its plot files, a suspended one marked,
+  its battles in play order, each numbered, and its Lua scripts. A campaign also has its map, with its
+  planets and trade routes. A planet lists the trade routes that end on it; reached through a campaign, that
+  campaign's routes and its starting forces there. A plot file lists its events, and an event what it waits
+  for, what waits for it and the flags, notifications, AI triggers and objects it names. A story lists its
+  flags, notifications and AI triggers, each with the events that set it, read it or listen for it. A faction
+  lists its campaigns, and a campaign reached that way lists that faction's story alone. Story events, flags,
+  notifications and AI triggers are no lists of Game Data any more: a name means one thing per story. The tree
+  is recursive: an entry has the same pages wherever it is reached - an animation beneath its model lists its
+  model, a trade route beneath a planet its two planets - and stops at 50 levels, where an entry stays and
+  does not unfold. A kind's list shows the same columns at the top and beneath an entry, and keeps one column
+  arrangement for both: the Trade Routes list shows each route's two ends, and a planet's starting forces show
+  a unit's type as every list of game objects does. An entry lists its own pages and what it names first, and
+  what every entry has - Referenced objects, References, Loaded by and Overrides - last, folded under
+  Relations. A list of an outline is a band of its own, a size up, and the rail's rows are taller and indented
+  further. The path of the topmost row stays in view while the tree scrolls, as in VS Code's own trees, and
+  Reveal in tree, before the breadcrumb, goes to the open entry in the tree
+  ([#497](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/497))
+- **A story's graph from the Mod Browser** - a story and a battle open as a preview page like every other
+  entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page
+  has the action Open story graph, which opens the story graph on that story or battle
+  ([#385](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/385))
+- **Localisation files and stories open in the Mod Browser** - Open Localisation Editor, the Localisation
+  Editor view's files and the Open choice after a conversion or a new language file open the file's page of
+  the Localisation outline in the project's Mod Browser; a language file of a set opens the set's page, with
+  every language. Open Story Graph and the Campaign Editor view's factions and battles open the story's or the
+  battle's page beneath its campaign, whose action opens the graph. The localisation editor's own tab is gone,
+  and the credits preview commands are offered on the Mod Browser alone
+  ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **One search for every list, and column filters on the table alone** - a Mod Browser list is searched with
+  the search plate of the translation grid and the story graph, on the table's lower right corner, in place of
+  the form below the table. It reads a pattern as plain text, with wildcards or as a regular expression,
+  applies it once typing settles, and holds Behaves like and Origin as pills that take several values. The
+  search limits what the list holds. A column's filter narrows the rows the table has loaded, without loading
+  the list again: the foot says how many rows are shown, loaded and listed, and clears the column filters,
+  and the plate clears the search. Every filter pill, those of the translation grid, the credits editor and
+  the story graph too, has a button of its own that clears it alone. The pills have a band of their own over
+  the field, in three slots of one size, and an open plate is widened by its left edge, from 440 to 880 pixels;
+  each editor keeps its width
+  ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **Pinned search filters** - every pill on a search plate ends its list in a row that pins the pick for the
+  project: Origin and Behaves like in the Mod Browser, Branch, Lifecycle and Plot state in the story graph,
+  and Search in in the translation and credits grids, for example the mod's own origin without the game.
+  Every list, graph or file without a pick of its own starts at the pin, in this session and the next; a pin
+  of a value the view does not have, such as another story's branch, is left out there and kept for the
+  views that have it. A list without a game object is not narrowed by a pinned Behaves like. The pill carries
+  a pin mark, its clear button goes back to the pin and the plate's reset does too. Unpin clears it. The pins
+  are kept in `.aetswg/settings/view.state.json`, a project by its name
+  ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))
+- **A texture opens as its picture in the Mod Browser** - a texture entry opens into a page with its picture
+  down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives
+  what the decoded file says: its dimensions, its format with a DDS file's compression, its mip levels and
+  whether it has an alpha channel. A DDS, TGA or PNG file opens, loose or packed in the game's archives, and
+  one that no decoder reads says why in the picture's place. A unit's button the command bar's mega texture
+  packs, such as `i_button_a_wing.tga`, has no file of its own and opens as the icon the mega texture holds,
+  with Reveal in File Explorer disabled as packed in the mega texture; a project that ships its own mega
+  texture lists its own buttons, and not the game's it replaces
+  ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **Texture viewer** - `EaWEdit: View Texture` opens a texture in a panel of its own: every mip level the file
+  ships listed in the dock, the red, green, blue and alpha channels switched on and off, alpha alone drawn as
+  grey, a checkered, black or white ground, the picture tiled two by two, and a stage that zooms with the wheel,
+  pans by dragging and fits on a double click. The texel under the pointer reads out its place, colour and
+  alpha in hex. In the Mod Browser it is a texture's first action and the first item of its context menu
+  ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
+  setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
+  5000 by default; emptied, every list loads whole, without the two buttons
+  ([#378](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/378))
+- **The localisation and credits editors on the shared table and toolbar** - Add language, Fill language,
+  Convert and Export DAT are buttons of the page toolbar, after Save and Discard; one the file cannot take
+  stays in place, disabled, with the reason. The translation grid has no dock, and the credits editor's dock
+  keeps the content elements. The reason a file is not edited stands on the line under the table. The grid
+  is the table the Mod Browser's lists use, and the credits crawl played full screen covers the whole tab
+  ([#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
 
 ### Fixes
 
+- **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
+  shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
+  opaque ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **A button a mod's own mega texture lacks is reported missing** - a project's own command bar mega texture
+  replaces the game's, so the game's buttons are not there for it. A reference to one it lacks passed the check
+  on the game's name all the same, while the encyclopedia drew it as missing; it now warns. Every lookup of an
+  asset - the XML checks, hover, completion, the previews, the encyclopedia and the Mod Browser - answers by
+  one set of rules ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **A new search keeps the rows a list has loaded** - a changed pattern, pill or sort, and a refresh, loaded a
+  Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as were
+  loaded are loaded again ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))
+- **A menu's highlight fills the menu** - the highlight of an item in the Mod Browser's context menu was as
+  wide as the item's text, and the story graph's path menu left a margin beside it. A row is highlighted from
+  edge to edge ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **The Mod Browser keeps its place when the index changes** - any change of the index, opening a file from
+  the browser among them, folded the tree back and left an open preview on `Loading...`. The rows the tree
+  shows and the previews that are open are asked for again in place
+- **A campaign's plot manifests are no Lua scripts in the Mod Browser** - a campaign listed the files of its
+  `*_Story_Name` tags under Lua Script, as scripts nothing defines, and its `Campaign_Set` among its
+  referenced objects, as a campaign nothing defines. A plot manifest is the story of its faction and is
+  listed as that; a campaign set is no object
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
   switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
   stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip

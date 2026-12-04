@@ -9,6 +9,7 @@ using PG.StarWarsGame.LSP.Assets.Serialization;
 using PG.StarWarsGame.LSP.Core.Project;
 using Rectangle = System.Drawing.Rectangle;
 using Rgba = PG.StarWarsGame.LSP.Assets.Tests.Icons.MegaTextureFixture.Rgba;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Assets.Tests.Icons;
 

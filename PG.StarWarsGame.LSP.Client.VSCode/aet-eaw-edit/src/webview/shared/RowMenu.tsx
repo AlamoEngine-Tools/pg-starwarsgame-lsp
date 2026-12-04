@@ -19,8 +19,11 @@ import { menuStep } from "./rovingFocus";
 export function RowMenuFrame(props: {
     x: number;
     y: number;
-    /** The row the menu was opened on, watched so the menu closes if it scrolls away. */
-    anchorIndex: number;
+    /**
+     * The key of the row the menu was opened on, as its table names it, watched so the menu closes
+     * if the row scrolls away. Empty for a menu opened where there is no row.
+     */
+    anchorKey: string;
     onClose: () => void;
     /**
      * Takes focus on its first enabled item, for a menu opened from the keyboard or from a row that
@@ -29,7 +32,7 @@ export function RowMenuFrame(props: {
     focusFirst?: boolean;
     children: ReactNode;
 }): React.JSX.Element {
-    const { anchorIndex, onClose, focusFirst } = props;
+    const { anchorKey, onClose, focusFirst } = props;
 
     const menuRef = useRef<HTMLDivElement>(null);
     const items = (): HTMLButtonElement[] => [
@@ -93,7 +96,7 @@ export function RowMenuFrame(props: {
                 ? current
                 : next,
         );
-    }, [x, y, anchorIndex]);
+    }, [x, y, anchorKey]);
 
     useEffect(() => {
         const close = (): void => onClose();
@@ -109,10 +112,12 @@ export function RowMenuFrame(props: {
         // closed it again. What matters is whether the menu still points at its row, so the row's
         // own vertical position is what is watched: a real scroll moves it, a blur nudge does not.
         const anchorTop = (): number | null => {
-            const row = document.querySelector(
-                `[data-row-index="${anchorIndex}"]`,
-            );
-            return row === null ? null : row.getBoundingClientRect().top;
+            // Compared, not put into a selector: a key is whatever its table's owner names a row
+            // by, and a translation key may hold any character.
+            const row = [
+                ...document.querySelectorAll<HTMLElement>("[data-row-key]"),
+            ].find((candidate) => candidate.dataset.rowKey === anchorKey);
+            return row === undefined ? null : row.getBoundingClientRect().top;
         };
         const openedAt = anchorTop();
         const onScroll = (): void => {
@@ -135,7 +140,7 @@ export function RowMenuFrame(props: {
             window.removeEventListener("scroll", onScroll, true);
             window.removeEventListener("keydown", onKey);
         };
-    }, [anchorIndex, onClose]);
+    }, [anchorKey, onClose]);
 
     return (
         <div

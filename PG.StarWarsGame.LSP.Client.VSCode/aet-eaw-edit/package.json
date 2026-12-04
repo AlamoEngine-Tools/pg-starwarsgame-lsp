@@ -265,12 +265,12 @@
       "editor/title": [
         {
           "command": "aet-eaw-edit.lsp.previewCreditsCrawl",
-          "when": "activeWebviewPanelId == aetCreditsEditor",
+          "when": "activeWebviewPanelId == aetModBrowser && aet-eaw-edit.creditsCrawl.available",
           "group": "navigation@1"
         },
         {
           "command": "aet-eaw-edit.lsp.previewCreditsCrawlFullScreen",
-          "when": "activeWebviewPanelId == aetCreditsEditor",
+          "when": "activeWebviewPanelId == aetModBrowser && aet-eaw-edit.creditsCrawl.available",
           "group": "navigation@2"
         }
       ],
@@ -534,6 +534,10 @@
         "title": "%command.lsp.previewModel.title%"
       },
       {
+        "command": "aet-eaw-edit.lsp.viewTexture",
+        "title": "%command.lsp.viewTexture.title%"
+      },
+      {
         "command": "aet-eaw-edit.lsp.previewAssembledUnit",
         "title": "%command.lsp.previewAssembledUnit.title%"
       },
@@ -690,6 +694,16 @@
               "%config.editors.storyTypeNames.markdownEnumDescriptions.0%",
               "%config.editors.storyTypeNames.markdownEnumDescriptions.1%"
             ]
+          },
+          "aet-eaw-edit.editors.modBrowserMaxRows": {
+            "order": 7,
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": 5000,
+            "minimum": 1,
+            "markdownDescription": "%config.editors.modBrowserMaxRows.markdownDescription%"
           }
         }
       },

@@ -79,11 +79,12 @@ public sealed class ParticleFileDiagnosticsPublisher : DiagnosticsPublisherBase
 
         var files = 0;
         var flagged = 0;
-        foreach (var path in _indexService.Current.AssetFiles.GetByExtension(".alo"))
+        var names = _assets.Names;
+        foreach (var path in names.Enumerate(".alo"))
         {
             ct.ThrowIfCancellationRequested();
             if (!path.StartsWith(ModelFolder, StringComparison.OrdinalIgnoreCase)
-                || _indexService.Current.AssetFiles.IsPackedAsset(path))
+                || names.IsShipped(path))
                 continue;
 
             var location = _assets.Locate(path);

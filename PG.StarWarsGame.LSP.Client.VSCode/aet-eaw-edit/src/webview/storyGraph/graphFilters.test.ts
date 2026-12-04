@@ -4,7 +4,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { anyFilterSet } from "./graphFilters";
+import {
+    anyFilterSet,
+    awayFromRest,
+    GRAPH_PIN_PATHS,
+    restingGraphFilters,
+} from "./graphFilters";
 
 const none = {
     nameFilter: "",
@@ -40,5 +45,55 @@ describe("anyFilterSet", () => {
 
     it("treats an absent field as unset, since the protocol makes every one optional", () => {
         assert.equal(anyFilterSet({}), false);
+    });
+});
+
+describe("the filter pins (#381)", () => {
+    const options = {
+        branch: ["Rebel_Branch", "Empire_Branch"],
+        lifecycle: ["Inactive", "Armed"],
+        plotState: ["Active", "Suspended"],
+    };
+    const pins: Record<string, string[]> = {
+        [GRAPH_PIN_PATHS.branch]: ["Empire_Branch"],
+        [GRAPH_PIN_PATHS.plotState]: ["Suspended"],
+    };
+    const at = (path: string): string[] | null => pins[path] ?? null;
+
+    it("keeps each pill's pin under a path of its own", () => {
+        assert.deepEqual(GRAPH_PIN_PATHS, {
+            branch: "storyGraph/searchPlate/branch",
+            lifecycle: "storyGraph/searchPlate/lifecycle",
+            plotState: "storyGraph/searchPlate/plotState",
+        });
+    });
+
+    it("rests each pill at its pin, and at nothing without one", () => {
+        assert.deepEqual(restingGraphFilters(at, options), {
+            branch: "Empire_Branch",
+            lifecycle: "",
+            plotState: "Suspended",
+        });
+    });
+
+    it("rests at nothing where the graph has no such branch, keeping the pin for the graphs that do", () => {
+        assert.equal(
+            restingGraphFilters(at, { ...options, branch: ["Rebel_Branch"] })
+                .branch,
+            "",
+        );
+    });
+
+    it("leaves the reset nothing to do at the pins, and something anywhere else", () => {
+        const rest = restingGraphFilters(at, options);
+        const atRest = { ...none, ...rest };
+
+        assert.equal(awayFromRest(atRest, rest), false);
+        assert.equal(awayFromRest({ ...atRest, branch: "" }, rest), true);
+        assert.equal(awayFromRest({ ...atRest, nameFilter: "x" }, rest), true);
+        assert.equal(
+            awayFromRest({ ...atRest, reachableFrom: "Event_1" }, rest),
+            true,
+        );
     });
 });

@@ -325,6 +325,14 @@ public sealed record GetModelTextureParams : IRequest<GetModelTextureResult>
     ///     it holds one. When it is still the version, the reply offers no transfer.
     /// </summary>
     public string? Have { get; init; }
+
+    /// <summary>
+    ///     Whether an icon the mega texture packs answers the name where no file does (#498). A name of
+    ///     the Mod Browser's list of textures may be one - <c>i_button_a_wing.tga</c> is an entry of
+    ///     <c>mt_commandbar.mtd</c>, not a file - and is then served as the PNG the icon catalog cuts
+    ///     from the mega texture. A model's shader asks for files only, as it always has.
+    /// </summary>
+    public bool MegaTexture { get; init; }
 }
 
 /// <summary>

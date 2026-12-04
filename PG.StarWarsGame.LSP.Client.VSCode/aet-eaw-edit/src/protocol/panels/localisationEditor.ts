@@ -1,8 +1,9 @@
 ﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The localisation editor's messages (#208): LocalisationEditorPanel and the two editors it hosts:
-// translationEditor.tsx and creditsEditor.tsx, which share their half through loc/useLocPanel.ts.
+// The localisation grid's messages (#208): LocalisationSession and the two editors it serves, as
+// pages of the Mod Browser (#386) - translationEditorView.tsx and creditsEditorView.tsx, which share
+// their half through loc/useLocPanel.ts.
 //
 // The staged commands are typed by the editor that builds them - a translation addresses an entry by
 // key, a credits row by position - and the host never looks inside one: it mirrors the queue for the

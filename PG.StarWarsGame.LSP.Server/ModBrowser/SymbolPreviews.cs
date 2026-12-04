@@ -26,8 +26,8 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///     <para>
 ///         A tile that is absent for one entry - Problems on a clean one - leaves its cells empty, so
 ///         the same tile is always in the same place; a tile a type never has is not in its layout. A
-///         preview that would be its header alone is none at all: texture, audio, animation and enum
-///         entries have no preview until they have something to show.
+///         preview that would be its header alone is none at all: audio and animation entries have no
+///         preview until they have something to show.
 ///     </para>
 /// </remarks>
 /// <param name="schema">The schema the Schema outline's entries document.</param>
@@ -49,7 +49,7 @@ public sealed class SymbolPreviews(
     /// <summary>The pages whose entries have a preview.</summary>
     private static readonly HashSet<string> s_assetPages = new(StringComparer.Ordinal)
     {
-        "models", "particleSystems", "luaScripts", "schemaTypes", "schemaTags", "behaviours", "enums"
+        "models", "particleSystems", "textures", "luaScripts", "schemaTypes", "schemaTags", "behaviours", "enums"
     };
 
     private static readonly GetSymbolPreviewResult s_none = new(null, []);
@@ -72,6 +72,7 @@ public sealed class SymbolPreviews(
             GameObjects => GameObject(layout, page, entry, node),
             "models" => Model(layout, page, entry, node),
             "particleSystems" => ParticleSystem(layout, page, entry, node),
+            "textures" => Texture(layout, page, entry, node),
             "luaScripts" => LuaScript(layout, page, entry, node),
             "schemaTypes" => SchemaType(layout, page, entry, node),
             "schemaTags" => SchemaTag(layout, entry, node),
@@ -153,6 +154,25 @@ public sealed class SymbolPreviews(
         layout.Put(Entries(page, entry.Id, "textures"), 0, 2, 4, 4);
         layout.Put(Entries(page, entry.Id, UsedBy), 4, 0, 2, 6);
         return "particleSystem";
+    }
+
+    /// <summary>
+    ///     A texture (#498): its header, what the decoded file says about itself and what uses it down
+    ///     the left half; its picture, the page's main content, down the right.
+    /// </summary>
+    /// <remarks>
+    ///     The picture and its facts are read from the file by name, as the model preview reads its
+    ///     textures: the webview decodes the bytes, so the facts are the decoder's and not a second
+    ///     reading of the header here.
+    /// </remarks>
+    private string Texture(Layout layout, string page, SymbolRow entry, GetSymbolNodeResult node)
+    {
+        layout.Grid(6, 6);
+        layout.Put(Header(entry, node), 0, 0, 3, 2);
+        layout.Put(Tile("texture") with { ObjectId = entry.Name }, 0, 2, 3, 2);
+        layout.Put(Entries(page, entry.Id, UsedBy), 0, 4, 3, 2);
+        layout.Put(Tile("picture") with { ObjectId = entry.Name }, 3, 0, 3, 6);
+        return "texture";
     }
 
     /// <summary>A schema type: its header and its documentation on top, its tags under them.</summary>

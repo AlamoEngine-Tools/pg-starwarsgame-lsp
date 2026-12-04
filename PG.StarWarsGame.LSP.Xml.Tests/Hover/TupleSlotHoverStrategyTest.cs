@@ -7,6 +7,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.HoverStrategies;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Hover;
 
@@ -63,7 +64,8 @@ public sealed class TupleSlotHoverStrategyTest
                 ["data/art/models/ei_trooper.alo", "data/art/textures/i_unit.tga"])
         };
         var ctx = new HoverContext("file:///units.xml", index, schema, doc, root!,
-            node ?? new HtmlDocument().DocumentNode, false, 1, character, "en", TestCatalogues.English);
+            node ?? new HtmlDocument().DocumentNode, false, 1, character, "en", TestCatalogues.English,
+            new ListedAssets(index));
 
         return new TupleSlotHoverStrategy().Handle(ctx)?.Contents.MarkupContent?.Value;
     }

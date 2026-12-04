@@ -61,8 +61,7 @@ public sealed class GameAssetResolverTest
                 ]
             });
 
-        return new GameAssetResolver(new FileHelper(fs), config, projects,
-            archives ?? EmptyArchives.Instance, NullLogger<GameAssetResolver>.Instance);
+        return FileTierResolver.Over(new FileHelper(fs), config, projects, archives ?? EmptyArchives.Instance);
     }
 
     private static MockFileSystem FileSystemWith(params string[] paths)

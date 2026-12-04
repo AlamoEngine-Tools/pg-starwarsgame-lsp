@@ -612,6 +612,9 @@ ${tokensCss}
     .row-menu button {
         display: flex;
         gap: var(--space-16);
+        /* The whole row of the menu, in a group of its own too: it is what the highlight fills. */
+        box-sizing: border-box;
+        width: 100%;
         background: transparent;
         color: inherit;
         text-align: left;
@@ -954,6 +957,23 @@ ${tokensCss}
         white-space: nowrap;
     }
     .data-table td.dim { color: var(--colour-muted); }
+    /* What a table that draws only the rows in view leaves out: a spacer above and below them, the
+       height of the rows it stands for and nothing of a row's look. */
+    .data-table tbody tr.spacer td { padding: 0; border: 0; background: none; }
+    /* The cell at the header's end, for what acts on the table's own columns, and the empty cell
+       under it in every row. */
+    .data-table th.head-end, .data-table td.head-end { padding: 0; text-align: center; }
+    /* Where something dragged over the table would land. Pinned to the viewport, not to the table,
+       so it stays on the boundary while the rows scroll under it. */
+    .data-table-drop-line {
+        position: fixed;
+        left: 0;
+        right: 0;
+        height: var(--space-2);
+        background: var(--colour-focus);
+        pointer-events: none;
+        z-index: 15;
+    }
     .data-table tbody tr:nth-child(even) td { background: color-mix(in srgb, currentColor 4%, transparent); }
     .data-table tbody tr:hover td { background: var(--colour-hover); }
     .data-table tbody tr.selected td {
@@ -1613,6 +1633,17 @@ export const pillSelectCss = `
         background: var(--colour-toolbar-hover);
     }
 
+    /* Takes a filter pill back to its resting value - see PillClear. Above the list's press area,
+       which lies over the whole pill, and behind a divider of its own, as the mark is. */
+    .pill-select .icon-btn.pill-clear {
+        position: relative;
+        align-self: stretch;
+        min-width: 0;
+        padding: 0 var(--space-2);
+        border-left: var(--space-1) solid var(--colour-line-strong);
+        border-radius: 0 var(--radius-6) var(--radius-6) 0;
+    }
+
     .pill-select:focus-within {
         outline: var(--space-1) solid var(--colour-focus);
         outline-offset: 1px;
@@ -1628,6 +1659,115 @@ export const pillSelectCss = `
 
     .pill-select.disabled select.pill-list {
         cursor: default;
+    }
+
+    /* Several picks at once - see PillMultiSelect. The press area is a button over the whole pill,
+       and the list it opens is drawn above the pill: the plate it stands on is anchored by its
+       bottom edge. */
+    .pill-select button.pill-list {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+
+    .pill-select.disabled button.pill-list {
+        cursor: default;
+    }
+
+    .pill-select .pill-flyout {
+        position: absolute;
+        z-index: 25;
+        right: 0;
+        bottom: calc(100% + var(--space-4));
+        display: flex;
+        flex-direction: column;
+        max-height: min(320px, 50vh);
+        padding: var(--space-4) 0;
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-6);
+        background: var(--colour-panel);
+        color: var(--colour-ink);
+        white-space: nowrap;
+    }
+
+    /* What is picked stands at the list's end, nearest the field, and the rest scrolls above it. The bar
+       takes its room from the list's width, so the width is measured with it. */
+    .pill-select .pill-rest {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden auto;
+        scrollbar-gutter: stable;
+    }
+
+    .pill-select .pill-picked {
+        flex: none;
+        max-height: min(160px, 25vh);
+        overflow: hidden auto;
+    }
+
+    .pill-select .pill-rest + .pill-picked {
+        margin-top: var(--space-4);
+        padding-top: var(--space-4);
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+
+    /* A row runs from edge to edge, which is what its highlight fills. */
+    .pill-select .pill-flyout .check-field {
+        padding: var(--space-2) var(--space-12);
+    }
+
+    .pill-select .pill-flyout .check-field:hover:not(:has(input:disabled)),
+    .pill-select .pill-flyout .check-field:has(input:focus-visible) {
+        background: var(--colour-hover);
+    }
+
+    .pill-select .pill-flyout .check-field:has(input:disabled) {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    /* The pin row (#381): the list's last row, below a divider, an action rather than a value. It
+       runs from edge to edge as a value's row does, and is pressed while the pick is the pin. */
+    .pill-select .pill-flyout .pill-pin-row {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--space-6);
+        margin-top: var(--space-4);
+        padding: var(--space-4) var(--space-12) var(--space-2);
+        border: 0;
+        border-top: var(--space-1) solid var(--colour-line);
+        background: transparent;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .pill-select .pill-flyout .pill-pin-row:hover:not(:disabled),
+    .pill-select .pill-flyout .pill-pin-row:focus-visible {
+        background: var(--colour-hover);
+    }
+
+    .pill-select .pill-flyout .pill-pin-row[aria-pressed="true"] {
+        color: var(--colour-action);
+    }
+
+    .pill-select .pill-flyout .pill-pin-row:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    /* A pill whose pick is kept for the project carries the pin beside its value. */
+    .pill-select .pill-pinned {
+        display: flex;
+        align-items: center;
+        flex: none;
     }
 `;
 
@@ -2209,19 +2349,53 @@ export const searchPlateCss = `
         bottom: 6px;
     }
 
-    /* Open, a plate that keeps its field inside it takes a width of its own from the corner it
-       stands on. It stood on a list a dock wide when this stretched from edge to edge; on a grid
-       or a canvas that would be a bar across the page. */
-
-    .search-plate.floating.open:not(.beside),
-    .search-plate.placed.open:not(.beside) {
-        width: min(440px, calc(100% - 12px));
-    }
-
     /* Where its host puts it, among other controls on a corner. */
 
     .search-plate.placed {
         position: relative;
+    }
+
+    /* On a page rather than in a dock: controls 24px tall with air around them. Open, the plate has
+       the width its left edge was dragged to, from the corner it stands on, and never more than the
+       page has. It grows its padding OUTWARDS, so the icons stay where they were while closed. */
+
+    .search-plate.on-page {
+        --plate-control: 24px;
+        box-sizing: border-box;
+        padding: var(--space-4);
+    }
+
+    .search-plate.floating.on-page {
+        right: var(--space-12);
+        bottom: var(--space-12);
+    }
+
+    .search-plate.on-page.open {
+        width: min(var(--plate-width), calc(100% - var(--space-16)));
+        margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+        padding: var(--space-8);
+        gap: var(--space-8);
+    }
+
+    .search-plate.on-page .search-plate-icons {
+        gap: var(--space-8);
+    }
+
+    /* On the plate's left edge, as a dock's is. */
+
+    .search-plate .search-plate-resize {
+        position: absolute;
+        top: 0;
+        left: -3px;
+        z-index: 1;
+        width: 6px;
+        height: 100%;
+        cursor: ew-resize;
+    }
+
+    .search-plate .search-plate-resize:hover,
+    .search-plate .search-plate-resize:active {
+        background: var(--colour-sash);
     }
 
     /* At the foot of a scroller it is the last child of: it stays on the scroller's bottom edge
@@ -2288,24 +2462,60 @@ export const searchPlateCss = `
         flex: 1 0 100%;
         display: flex;
         flex-direction: column;
-        gap: var(--space-4);
+        gap: var(--space-8);
         min-width: 0;
     }
 
+    /* A band of its own over the field: three slots of one width, filled from the left, a pill each.
+       A pill is as wide as its slot whatever is picked, so nothing moves with a pick; a fourth takes
+       a line above. The band runs to the plate's edges, and its room takes the focus ring, which
+       stands 2px outside a pill. */
+
     .search-plate .search-plate-pills {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: var(--space-4);
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-8);
+        margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-8)) 0;
+        padding: var(--space-8);
+        border-bottom: var(--space-1) solid var(--colour-line);
     }
 
-    /* At full length here, which is the point of the line - up to a width a name fits in. */
+    .search-plate .search-plate-pills .pill-select {
+        display: flex;
+        gap: var(--space-6);
+        min-width: 0;
+        height: 24px;
+        padding-left: var(--space-8);
+    }
+
+    /* What does not fit its slot is cut; the tooltip and the list have it whole. */
 
     .search-plate .pill-select .pill-value {
-        max-width: 28ch;
+        flex: 1 1 0;
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         text-align: left;
+    }
+
+    .search-plate .search-plate-pills .pill-mark,
+    .search-plate .search-plate-pills .icon-btn.pill-clear {
+        padding: 0 var(--space-4);
+    }
+
+    /* The list opens from its pill's left edge, clear of the plate's; the last slot's from its right,
+       where the page ends. */
+
+    .search-plate .search-plate-pills .pill-flyout {
+        right: auto;
+        left: -1px;
+        bottom: calc(100% + var(--space-12));
+        min-width: 100%;
+    }
+
+    .search-plate .search-plate-pills > :nth-child(3n) .pill-flyout {
+        right: -1px;
+        left: auto;
     }
 
     /* A pill away from its resting value narrows the list. It carries the accent a quick filter
@@ -2323,6 +2533,12 @@ export const searchPlateCss = `
     }
 
     .search-plate .pill-select.set > svg {
+        opacity: 1;
+    }
+
+    .search-plate .pill-select.set .icon-btn.pill-clear {
+        border-left-color: var(--colour-action-ink);
+        color: var(--colour-action-ink);
         opacity: 1;
     }
 
@@ -2354,7 +2570,7 @@ export const searchPlateCss = `
            bottom and its items are centred, the whole icon strip rose 2px under the pointer that
            had just pressed it. Padding goes with it: an input centres its own text once it has a
            height, so the vertical padding was only ever there to make one. */
-        height: 22px;
+        height: var(--plate-control, 22px);
         padding: 0 var(--search-modes-inset) 0 var(--space-8);
         color: var(--colour-input-ink);
         background: var(--colour-input);
@@ -2436,6 +2652,14 @@ export const searchPlateCss = `
         background: var(--colour-action-2-hover);
     }
 
+    .search-plate.on-page .search-plate-modes .mode-selector {
+        gap: var(--space-6);
+    }
+
+    .search-plate.on-page .search-plate-modes .mode-selector button {
+        height: 18px;
+    }
+
     .search-plate .search-plate-modes .mode-selector button.active {
         background: var(--colour-action);
         color: var(--colour-action-ink);
@@ -2459,6 +2683,11 @@ export const searchPlateCss = `
         font-size: var(--font-size-smaller);
         padding: var(--space-2) var(--space-8);
         border-radius: var(--radius-6);
+    }
+
+    .search-plate.on-page .search-plate-icons .icon-btn {
+        box-sizing: border-box;
+        height: var(--plate-control);
     }
 
     /* The filter icon once something is set: the reset. In the warning colour rather than the

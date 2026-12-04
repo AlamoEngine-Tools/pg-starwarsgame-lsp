@@ -246,7 +246,7 @@ public sealed class GetServerStatusHandler(
             recorder.IndexDuration is { } duration ? (long)duration.TotalMilliseconds : null,
             files,
             Symbols(index),
-            Assets(index),
+            Assets(assets.Names),
             Caches(),
             SymbolTypes(index),
             Memory(index));
@@ -318,16 +318,15 @@ public sealed class GetServerStatusHandler(
             index.Localisation.Keys.Count());
     }
 
-    /// <summary>Every extension the asset catalog records, the empty ones included.</summary>
-    private static IReadOnlyList<ServerStatusAssetCountDto> Assets(GameIndex index)
+    /// <summary>Every extension the asset catalog records, the empty ones included, as the resolver lists them.</summary>
+    private static IReadOnlyList<ServerStatusAssetCountDto> Assets(AssetNameTable names)
     {
         return MegAssetCatalogBuilder.KnownAssetExtensions
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(extension =>
             {
-                var paths = index.AssetFiles.GetByExtension(extension).ToList();
-                return new ServerStatusAssetCountDto(extension, paths.Count,
-                    paths.Count(index.AssetFiles.IsPackedAsset));
+                var paths = names.Enumerate(extension).ToList();
+                return new ServerStatusAssetCountDto(extension, paths.Count, paths.Count(names.IsShipped));
             })
             .ToList();
     }
@@ -430,7 +429,7 @@ public sealed class GetServerStatusHandler(
                                                              && files.ProjectFiles == 0)
             warnings.Add(messages.Format("ServerStatus_ProjectFiles"));
 
-        if (!index.AssetFiles.GetByExtension(".alo").Any())
+        if (!assets.Names.Enumerate(".alo").Any())
             warnings.Add(messages.Format("ServerStatus_AssetCatalogNoModels"));
 
         return warnings;

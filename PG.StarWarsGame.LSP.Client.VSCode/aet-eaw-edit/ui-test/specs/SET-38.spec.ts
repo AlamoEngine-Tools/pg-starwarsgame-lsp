@@ -7,8 +7,8 @@
 // and a checkbox.
 import { browser, expect } from "@wdio/globals";
 import { serverReady, tabLabels } from "../protocol.js";
-import { inNewestWebview } from "./storyGraph.js";
-import { openTextFile, rowTexts } from "./locGrid.js";
+import { closeAll, inNewestWebview } from "./storyGraph.js";
+import { openTextPage, rowTexts } from "./locGrid.js";
 
 const PLATE = ".grid-column .search-plate";
 const FIELD = `${PLATE} .search-plate-field`;
@@ -33,7 +33,7 @@ interface Plate {
 async function plate(): Promise<Plate | null> {
     return browser.execute((selector: string) => {
         const el = document.querySelector<HTMLElement>(selector);
-        const grid = document.querySelector(".grid-area");
+        const grid = document.querySelector(".grid-frame .data-table-scroll");
         if (!el || !grid) return null;
         const box = el.getBoundingClientRect();
         const area = grid.getBoundingClientRect();
@@ -125,20 +125,26 @@ async function pickScope(row: string): Promise<void> {
 describe("SET-38", () => {
     before(async () => {
         await serverReady();
-        await openTextFile("Text files", "mastertextfile_english.dat");
-        await browser.waitUntil(async () => (await tabLabels()).includes("Loc: mastertextfile_english.dat"), {
+        await openTextPage("mastertextfile_english.dat");
+        await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), {
             timeout: 60_000,
         });
         // The Inherited count arrives once the file is compared with the game's, and widens its button;
         // the icons are measured after that, so a moved magnifier means the plate moved it.
         await inNewestWebview(async () => {
             await (await browser.$(`${PLATE} .search-plate-count`)).waitForExist({ timeout: 120_000 });
+            // A Search in pin left by an earlier run is taken back first (#381).
+            await pressIcon(OPEN);
+            if ((await open())?.scope.rows.at(-1) === "Unpin") {
+                await pickScope("Unpin");
+            }
+            await pressIcon("Close the search");
         });
     });
 
     it("stands on the grid's lower right corner, one row while closed, and leaves the dock without a search", async () => {
         await inNewestWebview(async () => {
-            await (await browser.$(".grid-area")).waitForExist({ timeout: 60_000 });
+            await (await browser.$(".grid-frame .data-table-scroll")).waitForExist({ timeout: 60_000 });
             const closed = await plate();
             expect(closed).not.toBeNull();
             expect(closed?.field).toBe(false);
@@ -165,7 +171,12 @@ describe("SET-38", () => {
             await pressIcon(OPEN);
             const at = await open();
             expect(at?.marks).toEqual(["ab", "*?", ".*"]);
-            expect(at?.scope).toEqual({ shown: "All fields", set: false, rows: ["All fields", "Key only", "ENGLISH"] });
+            // The last row, behind a separator, pins the pick (#381); nothing is picked to pin.
+            expect(at?.scope).toEqual({
+                shown: "All fields",
+                set: false,
+                rows: ["All fields", "Key only", "ENGLISH", "Pin the selection - nothing picked"],
+            });
             expect(at?.pillsAboveField).toBe(true);
             expect((await plate())?.magnifierLeft).toBe(before?.magnifierLeft);
         });
@@ -197,6 +208,15 @@ describe("SET-38", () => {
             const inKeys = await rowTexts();
             expect(inKeys.length).toBeGreaterThan(0);
             expect(inKeys.every((r) => r.split(" | ")[0].toUpperCase().includes("FIGHTER"))).toBe(true);
+
+            // The pill's own button takes the scope back and leaves the pattern.
+            const clear = await browser.$(`${PLATE} .pill-clear`);
+            expect(await clear.getAttribute("title")).toBe("Clear the filter - Search in");
+            await clear.click();
+            await browser.pause(500);
+            expect(await open()).toMatchObject({ value: "fighter", scope: { shown: "All fields", set: false } });
+            expect(await clear.isEnabled()).toBe(false);
+            await pickScope("Key only");
 
             expect((await plate())?.reset).toEqual({ title: "Clear all filters - fighter", live: true });
             await pressReset();
@@ -231,6 +251,49 @@ describe("SET-38", () => {
             expect((await open())?.value).toBe("^TEXT_UNIT");
             await pressMode(TEXT);
             await pressReset();
+            await pressIcon("Close the search");
+        });
+    });
+
+    it("pins a Search in pick for the project, opens the file again at it, and goes back to it (#381)", async () => {
+        const pinned = (): Promise<boolean> => browser.$(`${PLATE} .search-plate-pills .pill-pinned`).isExisting();
+        await inNewestWebview(async () => {
+            await pressIcon(OPEN);
+            await pickScope("Key only");
+            expect((await open())?.scope.rows.at(-1)).toBe("Pin the selection");
+            await pickScope("Pin the selection");
+            expect((await open())?.scope).toMatchObject({ shown: "Key only", set: true });
+            expect((await open())?.scope.rows.at(-1)).toBe("Unpin");
+            expect(await pinned()).toBe(true);
+            expect(await (await browser.$(`${PLATE} .pill-clear`)).getAttribute("title")).toBe("Search in - at the pin");
+            expect((await plate())?.reset.live).toBe(false);
+            await pressIcon("Close the search");
+        });
+        await closeAll();
+
+        // The file opened again starts at the pin.
+        await openTextPage("mastertextfile_english.dat");
+        await inNewestWebview(async () => {
+            await (await browser.$(`${PLATE} .search-plate-count`)).waitForExist({ timeout: 120_000 });
+            await pressIcon(OPEN);
+            await browser.waitUntil(async () => (await open())?.scope.shown === "Key only", {
+                timeout: 30_000,
+                timeoutMsg: "The file did not open at the pinned scope",
+            });
+
+            // Away from the pin, the pill's own button goes back to it.
+            await pickScope("All fields");
+            const clear = await browser.$(`${PLATE} .pill-clear`);
+            expect(await clear.getAttribute("title")).toBe("Back to the pin - Search in");
+            await clear.click();
+            await browser.pause(500);
+            expect((await open())?.scope.shown).toBe("Key only");
+
+            // Unpinned, the pill is back at every column.
+            await pickScope("Unpin");
+            expect((await open())?.scope).toMatchObject({ shown: "All fields", set: false });
+            expect((await open())?.scope.rows.at(-1)).toBe("Pin the selection - nothing picked");
+            expect(await pinned()).toBe(false);
             await pressIcon("Close the search");
         });
     });
