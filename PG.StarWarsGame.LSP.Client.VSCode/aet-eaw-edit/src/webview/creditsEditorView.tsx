@@ -46,7 +46,12 @@ import {
 import { BaselineRow, toBaselineRows } from "./translationInherited";
 import { languageCopyValues } from "./loc/languageCopy";
 import { LocTile, LocTileGrid } from "./loc/LocTile";
-import { LocSearchPlate } from "./loc/LocSearchPlate";
+import {
+    ALL_FIELDS,
+    CREDITS_SEARCH_IN_PIN,
+    LocSearchPlate,
+} from "./loc/LocSearchPlate";
+import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
 import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
@@ -96,7 +101,6 @@ export function CreditsEditor(): React.JSX.Element {
     // What the box shows is immediate; what the grid applies waits for typing to settle.
     const appliedFilter = useDebounced(filter, FILTER_DEBOUNCE_MS);
     const [mode, setMode] = useState<FilterMode>("text");
-    const [scope, setScope] = useState("all");
     // Set when the crawl is playing over the editor itself, which is what the full-screen button
     // does; the plain preview button opens a panel beside instead.
     const [previewing, setPreviewing] = useState(false);
@@ -180,6 +184,15 @@ export function CreditsEditor(): React.JSX.Element {
         discard,
         validate,
     } = panel;
+
+    // Which column the search reads: where the project's pin says, where this file has that column.
+    const scopePick = usePinnedPick(
+        CREDITS_SEARCH_IN_PIN,
+        l10n.t("Search in"),
+        ALL_FIELDS,
+        (value) => value === "key" || languages.includes(value),
+    );
+    const scope = scopePick.value;
 
     /**
      * Inserts a row and takes the user to it.
@@ -417,8 +430,12 @@ export function CreditsEditor(): React.JSX.Element {
     // See the translation editor: hiding the column the search is scoped to would leave the grid
     // filtered by something the user can no longer see.
     const onColumnHidden = useCallback(
-        (language: string) => setScope((s) => (s === language ? "all" : s)),
-        [],
+        (language: string) => {
+            if (scope === language) {
+                scopePick.pick(ALL_FIELDS);
+            }
+        },
+        [scope, scopePick.pick],
     );
 
     // No focusLanguage: a credits set is never opened one language at a time, since credits stay
@@ -735,7 +752,9 @@ export function CreditsEditor(): React.JSX.Element {
             mode={mode}
             onMode={setMode}
             scope={scope}
-            onScope={setScope}
+            resting={scopePick.resting}
+            pin={scopePick.pin}
+            onScope={scopePick.pick}
             languages={languages}
             error={rowFilter.error}
             placeholders={PLACEHOLDERS}

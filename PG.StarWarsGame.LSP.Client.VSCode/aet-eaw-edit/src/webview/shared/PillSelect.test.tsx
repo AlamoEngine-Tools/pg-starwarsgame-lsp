@@ -19,6 +19,8 @@ function pill(props: {
     disabled?: boolean;
     className?: string;
     clear?: { label: string; resting: number };
+    /** The value pinned, null for none; absent on a pill that keeps no pin. */
+    pinned?: number | null;
 }): string {
     const enablement: Enablement =
         props.disabled === undefined
@@ -33,6 +35,16 @@ function pill(props: {
             title="LOD 2 (12 meshes, 1,882 tris)"
             className={props.className}
             clear={props.clear}
+            pin={
+                props.pinned === undefined
+                    ? undefined
+                    : {
+                          value: props.pinned,
+                          name: "LOD",
+                          onPin: () => undefined,
+                          onUnpin: () => undefined,
+                      }
+            }
             {...enablement}
             onPick={() => undefined}
         />,
@@ -129,5 +141,54 @@ describe("PillSelect", () => {
             html,
             /pill-clear" title="Clear the LOD - nothing is set"[^>]*disabled=""/,
         );
+    });
+
+    describe("with a pin (#381)", () => {
+        const clear = { label: "Clear the LOD", resting: 0 };
+        /** The pin's row: the last of the list, behind a separator. */
+        const row = (html: string): string =>
+            /<hr\/><option[^>]*>[^<]*<\/option><\/select>/.exec(html)?.[0] ??
+            "";
+
+        it("has no pin row on a pill that keeps no pin", () => {
+            assert.doesNotMatch(pill({ clear }), /<hr/);
+        });
+
+        it("offers the pick as the last row of the list, behind a separator", () => {
+            const html = row(pill({ clear, pinned: null }));
+
+            assert.match(html, />Pin the selection</);
+            assert.doesNotMatch(html, /disabled=""/);
+        });
+
+        it("has nothing to pin at the value that narrows nothing, and says so", () => {
+            const html = row(pill({ value: 0, clear, pinned: null }));
+
+            assert.match(html, /disabled=""/);
+            assert.match(html, />Pin the selection - nothing picked</);
+        });
+
+        it("unpins at the pin, and marks the pill", () => {
+            const html = pill({ value: 2, clear, pinned: 2 });
+
+            assert.match(row(html), />Unpin</);
+            assert.match(
+                html,
+                /<span class="pill-pinned" aria-hidden="true"><svg/,
+            );
+            assert.match(
+                html,
+                /pill-clear" title="LOD - at the pin"[^>]*disabled=""/,
+            );
+        });
+
+        it("replaces the pin away from it, and its clear button goes back to it", () => {
+            const html = pill({ value: 0, clear, pinned: 2 });
+
+            assert.match(row(html), />Replace the pin - nothing picked</);
+            assert.match(row(html), /disabled=""/);
+            assert.match(html, /pill-clear" title="Back to the pin - LOD"/);
+            assert.doesNotMatch(html, /pill-clear"[^>]*disabled/);
+        });
     });
 });

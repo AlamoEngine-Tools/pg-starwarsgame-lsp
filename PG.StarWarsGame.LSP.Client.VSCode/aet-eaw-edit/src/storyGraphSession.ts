@@ -54,6 +54,9 @@ export interface StoryGraphSessionOwner {
 /** Parameter completion, which the graph asks for through its owner's request relay. */
 export const STORY_GRAPH_RELAY_METHODS: readonly RequestMethod[] = [
     "aet/getStoryParamOptions",
+    // The project's view state, which keeps the filter pills' pins (#381).
+    "aet/getViewState",
+    "aet/setViewPin",
 ];
 
 /**
@@ -138,12 +141,14 @@ export class StoryGraphSession {
     }
 
     /** A completion request is for this session's campaign faction, which only the host knows. */
-    relayParams(params: unknown): unknown {
-        return {
-            ...(params as object),
-            campaign: this._target.campaign,
-            faction: this._target.faction,
-        };
+    relayParams(method: string, params: unknown): unknown {
+        return method === "aet/getStoryParamOptions"
+            ? {
+                  ...(params as object),
+                  campaign: this._target.campaign,
+                  faction: this._target.faction,
+              }
+            : params;
     }
 
     /** Where this session's staged batches are checked and saved: its project's server and editor. */

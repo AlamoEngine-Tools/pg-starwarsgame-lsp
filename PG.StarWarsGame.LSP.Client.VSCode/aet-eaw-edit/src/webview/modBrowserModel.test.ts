@@ -44,6 +44,7 @@ import {
     opensOutline,
     awayFromRest,
     ORIGIN_PIN_PATH,
+    KINDS_PIN_PATH,
     originsOfPin,
     pinnedOrigins,
     restingFilter,
@@ -1782,5 +1783,24 @@ describe("the Origin pill's pin (#381)", () => {
         assert.ok(awayFromRest({ ...rest, query: "x" }, rest));
         assert.ok(awayFromRest({ ...rest, kinds: ["Hero"] }, rest));
         assert.ok(!awayFromRest(NO_FILTER, restingFilter(null)));
+    });
+
+    it("keeps a Behaves like pick under its own path, and starts every list at it", () => {
+        assert.equal(KINDS_PIN_PATH, "modBrowser/searchPlate/behavesLike");
+
+        const rest = restingFilter(["layer:2"], ["HeroUnit"]);
+
+        assert.deepEqual(rest, {
+            ...NO_FILTER,
+            origins: ["layer:2"],
+            kinds: ["HeroUnit"],
+        });
+        assert.deepEqual(restingFilter(null, ["HeroUnit"]), {
+            ...NO_FILTER,
+            kinds: ["HeroUnit"],
+        });
+        assert.ok(!awayFromRest(rest, rest));
+        assert.ok(awayFromRest({ ...rest, kinds: [] }, rest));
+        assert.ok(awayFromRest({ ...rest, kinds: ["SpaceUnit"] }, rest));
     });
 });

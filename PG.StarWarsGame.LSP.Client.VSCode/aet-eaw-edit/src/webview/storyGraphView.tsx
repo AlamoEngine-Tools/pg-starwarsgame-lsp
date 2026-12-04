@@ -150,6 +150,8 @@ import {
     TracePanel,
 } from "./storyGraph/SimDock";
 import { createRequester, type Requester } from "./shared/hostRequest";
+import { useViewPinStore } from "./shared/viewPins";
+import { awayFromRest, restingGraphFilters } from "./storyGraph/graphFilters";
 import { type StoryGraphChannel } from "./storyGraph/channel";
 import { PageToolbar } from "./shared/PageToolbar";
 import { requestDiscard } from "./shared/discardRequest";
@@ -3390,6 +3392,8 @@ export function StoryGraph(props: {
 }): React.JSX.Element {
     const [host] = useState(() => props.channel);
     const [request] = useState(() => createRequester(host));
+    /** The filter pills' pins, as the project's view state keeps them (#381). */
+    const pins = useViewPinStore(request);
     const post = host.post;
     const sendSim = (method: string, args?: Record<string, unknown>): void =>
         post({ type: "sim", method, args });
@@ -3417,6 +3421,10 @@ export function StoryGraph(props: {
     // request and a full rebuild, so a typed word must ask once, at the end of it (#131).
     const [nameDraft, setNameDraft] = useState("");
     const [branches, setBranches] = useState<string[]>([]);
+    /** Whether a graph has said which branches the campaign has, which a branch's pin waits for. */
+    const [branchesKnown, setBranchesKnown] = useState(false);
+    /** Whether the graph has been taken to its pins once, which it is when it opens. */
+    const pinsApplied = useRef(false);
     // The branches the graph on screen actually draws, for the colour key - not the campaign-wide
     // facet list above, which also names branches the current filter is hiding.
     const [branchEntries, setBranchEntries] = useState<BranchKeyEntry[]>([]);
@@ -4173,6 +4181,7 @@ export function StoryGraph(props: {
                     filtersRef.current.branch,
                 ),
             );
+            setBranchesKnown(true);
             setThreads(
                 facetList(
                     facets.threads,
@@ -4608,11 +4617,43 @@ export function StoryGraph(props: {
         setFilter({ nameFilter: settledName });
     }, [settledName]);
 
+    /** Where the pinned filters rest: at their pins where this graph has the value, at nothing otherwise. */
+    const resting = restingGraphFilters(pins.at, {
+        branch: branches,
+        lifecycle: LIFECYCLES,
+        plotState: PLOT_STATES,
+    });
+
+    // The graph opens at its pins: once, when they and the campaign's branches are known, and only
+    // while nothing has been filtered yet.
+    useEffect(() => {
+        if (!pins.loaded || !branchesKnown || pinsApplied.current) {
+            return;
+        }
+        pinsApplied.current = true;
+        const now = filtersRef.current;
+        const untouched = !awayFromRest(now, {
+            branch: "",
+            lifecycle: "",
+            plotState: "",
+        });
+        if (untouched && awayFromRest(now, resting)) {
+            fetchGraph({ ...now, ...resting });
+        }
+    }, [
+        pins.loaded,
+        branchesKnown,
+        resting.branch,
+        resting.lifecycle,
+        resting.plotState,
+    ]);
+
     const clearFilters = (): void => {
         setNameDraft("");
         // The mode stays: it is how the reader types patterns, not something that narrows the graph.
         fetchGraph({
             ...EMPTY_FILTERS,
+            ...resting,
             nameFilterMode: filtersRef.current.nameFilterMode,
         });
     };
@@ -4828,6 +4869,8 @@ export function StoryGraph(props: {
                                     onDraft={setNameDraft}
                                     onFilter={setFilter}
                                     onReset={clearFilters}
+                                    resting={resting}
+                                    pins={pins}
                                     branches={branches}
                                     lifecycles={LIFECYCLES}
                                     plotStates={PLOT_STATES}

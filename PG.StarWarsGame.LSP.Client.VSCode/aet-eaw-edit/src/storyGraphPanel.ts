@@ -39,7 +39,7 @@ export class StoryGraphPanel extends WebviewPanelHost<
 
     private readonly _session: StoryGraphSession;
 
-    /** Parameter completion, which the webview asks for through the shared request relay. */
+    /** Parameter completion and the filter pills' pins, which the webview asks for through the shared request relay. */
     protected override readonly relayMethods: readonly RequestMethod[] =
         STORY_GRAPH_RELAY_METHODS;
 
@@ -146,8 +146,8 @@ export class StoryGraphPanel extends WebviewPanelHost<
     }
 
     /** A completion request is for this panel's campaign faction, which the session knows. */
-    protected override relayParams(_method: string, params: unknown): unknown {
-        return this._session.relayParams(params);
+    protected override relayParams(method: string, params: unknown): unknown {
+        return this._session.relayParams(method, params);
     }
 
     protected async onMessage(msg: StoryGraphToHost): Promise<void> {

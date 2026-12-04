@@ -198,11 +198,14 @@
   the field, in three slots of one size, and an open plate is widened by its left edge, from 440 to 880 pixels;
   each editor keeps its width
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
-- **A pinned Origin filter** - the Origin pill's list ends in a row that pins the origins picked for the
-  project, for example the mod's own without the game. Every Mod Browser list without a pick of its own starts
-  at the pin, in this session and the next; the pill carries a pin mark, its clear button goes back to the pin
-  and the plate's reset does too. Unpin clears it. The pin is kept in `.aetswg/settings/view.state.json`, a
-  project by its name
+- **Pinned search filters** - every pill on a search plate ends its list in a row that pins the pick for the
+  project: Origin and Behaves like in the Mod Browser, Branch, Lifecycle and Plot state in the story graph,
+  and Search in in the translation and credits grids, for example the mod's own origin without the game.
+  Every list, graph or file without a pick of its own starts at the pin, in this session and the next; a pin
+  of a value the view does not have, such as another story's branch, is left out there and kept for the
+  views that have it. A list without a game object is not narrowed by a pinned Behaves like. The pill carries
+  a pin mark, its clear button goes back to the pin and the plate's reset does too. Unpin clears it. The pins
+  are kept in `.aetswg/settings/view.state.json`, a project by its name
   ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))
 - **A texture opens as its picture in the Mod Browser** - a texture entry opens into a page with its picture
   down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives

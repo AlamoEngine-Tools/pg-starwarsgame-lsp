@@ -54,4 +54,38 @@ public sealed class SymbolPageFilterTest
     {
         Assert.Single(Page(limit).Rows);
     }
+
+    // A pinned Behaves like pick (#381) is sent with every list; only a list that holds a game object
+    // is narrowed by it, so a list of textures is not emptied by a kind none of them can be.
+    [Fact]
+    public void Kinds_NarrowNothing_InAListWithoutAGameObject()
+    {
+        IReadOnlyList<SymbolRow> textures =
+        [
+            new("w_a.dds", "w_a.dds", null, [], "game", null, []),
+            new("w_b.dds", "w_b.dds", null, [], "game", null, [])
+        ];
+
+        var page = SymbolPageFilter.Apply(textures, new GetSymbolPageParams("textures") { Kinds = ["HeroUnit"] },
+            ["HeroUnit"]);
+
+        Assert.Equal(2, page.Total);
+        Assert.Empty(page.Kinds);
+    }
+
+    [Fact]
+    public void Kinds_NarrowAListThatHoldsAGameObject()
+    {
+        IReadOnlyList<SymbolRow> mixed =
+        [
+            new("Hero", "Hero", "GameObjectType", ["HeroUnit"], "game", null, []),
+            new("Fighter", "Fighter", "GameObjectType", ["SpaceUnit"], "game", null, []),
+            new("w_a.dds", "w_a.dds", null, [], "game", null, [])
+        ];
+
+        var page = SymbolPageFilter.Apply(mixed, new GetSymbolPageParams("references") { Kinds = ["HeroUnit"] },
+            ["HeroUnit", "SpaceUnit"]);
+
+        Assert.Equal("Hero", Assert.Single(page.Rows).Name);
+    }
 }

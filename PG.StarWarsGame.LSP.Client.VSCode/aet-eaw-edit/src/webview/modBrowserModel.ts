@@ -1481,6 +1481,12 @@ export function filterActive(filter: SearchFilter): boolean {
 export const ORIGIN_PIN_PATH = "modBrowser/searchPlate/origin";
 
 /**
+ * The UI path the Behaves like pill's pin is kept under (#381). The server narrows only a list that
+ * holds a game object by it, so every list can start at it.
+ */
+export const KINDS_PIN_PATH = "modBrowser/searchPlate/behavesLike";
+
+/**
  * Origins as a pin keeps them: a project by its name, which survives a change to the projects' order
  * that a rank does not. One the workspace no longer has is left out.
  */
@@ -1530,10 +1536,17 @@ export function samePick(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The search a list starts at and the plate's reset goes back to: nothing narrowed, but the pinned
- * origins when there are some (#381).
+ * origins and kinds when there are some (#381).
  */
-export function restingFilter(pinned: readonly string[] | null): SearchFilter {
-    return pinned === null ? NO_FILTER : { ...NO_FILTER, origins: [...pinned] };
+export function restingFilter(
+    origins: readonly string[] | null,
+    kinds: readonly string[] | null = null,
+): SearchFilter {
+    return {
+        ...NO_FILTER,
+        origins: [...(origins ?? [])],
+        kinds: [...(kinds ?? [])],
+    };
 }
 
 /**
@@ -1546,7 +1559,7 @@ export function awayFromRest(
 ): boolean {
     return (
         filter.query !== "" ||
-        filter.kinds.length > 0 ||
+        !samePick(filter.kinds, resting.kinds) ||
         !samePick(filter.origins, resting.origins)
     );
 }

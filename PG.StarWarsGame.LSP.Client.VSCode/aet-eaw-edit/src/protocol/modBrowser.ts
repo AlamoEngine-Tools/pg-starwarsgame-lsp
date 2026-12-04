@@ -25,7 +25,7 @@ export const GET_SYMBOL_OUTLINE = "aet/getSymbolOutline";
 export const GET_SYMBOL_PAGE = "aet/getSymbolPage";
 export const GET_SYMBOL_NODE = "aet/getSymbolNode";
 export const GET_SYMBOL_PREVIEW = "aet/getSymbolPreview";
-/** The project's view state, which keeps the Origin pill's pin (#381). */
+/** The project's view state, which keeps the search pills' pins (#381). */
 export const GET_VIEW_STATE = "aet/getViewState";
 export const SET_VIEW_PIN = "aet/setViewPin";
 

@@ -31,8 +31,6 @@ import {
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_PREVIEW,
-    GET_VIEW_STATE,
-    SET_VIEW_PIN,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
     GetSymbolPageParams,
@@ -87,6 +85,8 @@ import {
     NO_COLUMN_FILTERS,
     NO_FILTER,
     ORIGIN_PIN_PATH,
+    KINDS_PIN_PATH,
+    samePick,
     originsOfPin,
     pinnedOrigins,
     restingFilter,
@@ -158,6 +158,7 @@ import { whenCurrent } from "./shared/whenCurrent";
 import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
+import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
 import { poster, transport, vscodeApi } from "./shared/vscodeApi";
 import { readTexture, type TextureReading } from "./texture/textureReading";
 import { textureCanvasCss } from "./texture/textureCanvasCss";
@@ -560,10 +561,12 @@ function App(): React.JSX.Element {
     const shownOutline = useRef<SymbolOutline | null>(null);
     const [summary, setSummary] = useState<GetSymbolOutlineResult | null>(null);
     /**
-     * The Origin pill's pin, as the project's view state keeps it - projects by name (#381). Every list
-     * without a pick of its own starts at it.
+     * The pills' pins, as the project's view state keeps them (#381): the Origin pill's projects by
+     * name, the Behaves like pill's kinds. Every list without a pick of its own starts at them.
      */
-    const [originPin, setOriginPin] = useState<string[] | null>(null);
+    const pins = useViewPinStore(request);
+    const originPin = pins.at(ORIGIN_PIN_PATH);
+    const kindsPin = pins.at(KINDS_PIN_PATH);
     /** The outline the summary is of: a target waits for its own outline's (#386). */
     const [summaryOf, setSummaryOf] = useState<SymbolOutline | null>(null);
     /** An entry a command asked the browser to go to, until the outline it is in is listed. */
@@ -699,16 +702,6 @@ function App(): React.JSX.Element {
         [summary],
     );
 
-    // The pin is the project's, read once: the panel belongs to one project for its whole life.
-    useEffect(() => {
-        void request(GET_VIEW_STATE, {}).then((state) =>
-            setOriginPin(
-                state?.pins.find((p) => p.path === ORIGIN_PIN_PATH)?.values ??
-                    null,
-            ),
-        );
-    }, []);
-
     useEffect(() => {
         if (outline === null) {
             return;
@@ -798,7 +791,7 @@ function App(): React.JSX.Element {
     /** The pinned origins, as the pill's values; null while nothing is pinned. */
     const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
     /** The search a list without one of its own is at, and the plate's reset goes back to. */
-    const resting = restingFilter(originsPinned);
+    const resting = restingFilter(originsPinned, kindsPin);
     const filter = (list && filters[list.key]) ?? resting;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -1534,11 +1527,18 @@ function App(): React.JSX.Element {
     /** Keeps the list's origins as the project's pin, or lets the pin go and the list with it (#381). */
     const setPin = (origins: readonly string[] | null): void => {
         const values = origins === null ? null : pinnedOrigins(origins, layers);
-        setOriginPin(values);
         if (origins === null) {
             applySearch(list.key, { origins: [] });
         }
-        void request(SET_VIEW_PIN, { path: ORIGIN_PIN_PATH, values });
+        pins.set(ORIGIN_PIN_PATH, values);
+    };
+
+    /** Keeps the list's kinds as the project's pin, or lets the pin go and the list with it (#381). */
+    const setKindsPin = (kinds: readonly string[] | null): void => {
+        if (kinds === null) {
+            applySearch(list.key, { kinds: [] });
+        }
+        pins.set(KINDS_PIN_PATH, kinds);
     };
 
     const applyColumnFilters = (next: ColumnFilters): void =>
@@ -1823,253 +1823,271 @@ function App(): React.JSX.Element {
             : null;
 
     return (
-        <Shell
-            style={
-                {
-                    "--rail-width": `${railWidth.size}px`,
-                } as React.CSSProperties
-            }
-        >
-            <div className="rail-frame">
-                <nav
-                    ref={railRef}
-                    className="rail"
-                    role="tree"
-                    aria-label={l10n.t("Lists")}
-                    onKeyDown={onRailKey}
-                >
-                    {branchesOf(railRows).map(renderBranch)}
-                </nav>
-                <div
-                    className="resize-handle-e"
-                    title={l10n.t("Drag to resize")}
-                    {...railWidth.handleProps}
-                />
-            </div>
-            <main className="page">
-                <TabStrip
-                    label={l10n.t("Open entries")}
-                    home={list.label}
-                    tabs={tabs.previews.map((t) => ({
-                        key: t.key,
-                        label: t.item.row.name,
-                        pinned: t.pinned,
-                    }))}
-                    active={tabs.active}
-                    onHome={() => setTabs((known) => showTable(known))}
-                    onSelect={(key) =>
-                        setTabs((known) => ({ ...known, active: key }))
-                    }
-                    onPin={(key) => setTabs((known) => pinTab(known, key))}
-                    onClose={(key) => setTabs((known) => closeTab(known, key))}
-                />
-                <header className="crumbs">
-                    <IconButton
-                        icon="revealInTree"
-                        title={l10n.t("Reveal in tree")}
-                        onClick={() =>
-                            void revealInTree(
-                                activeTab ??
-                                    (selectedRow !== null && current
-                                        ? current
-                                        : list),
-                            )
+        <ViewPinsProvider pins={pins}>
+            <Shell
+                style={
+                    {
+                        "--rail-width": `${railWidth.size}px`,
+                    } as React.CSSProperties
+                }
+            >
+                <div className="rail-frame">
+                    <nav
+                        ref={railRef}
+                        className="rail"
+                        role="tree"
+                        aria-label={l10n.t("Lists")}
+                        onKeyDown={onRailKey}
+                    >
+                        {branchesOf(railRows).map(renderBranch)}
+                    </nav>
+                    <div
+                        className="resize-handle-e"
+                        title={l10n.t("Drag to resize")}
+                        {...railWidth.handleProps}
+                    />
+                </div>
+                <main className="page">
+                    <TabStrip
+                        label={l10n.t("Open entries")}
+                        home={list.label}
+                        tabs={tabs.previews.map((t) => ({
+                            key: t.key,
+                            label: t.item.row.name,
+                            pinned: t.pinned,
+                        }))}
+                        active={tabs.active}
+                        onHome={() => setTabs((known) => showTable(known))}
+                        onSelect={(key) =>
+                            setTabs((known) => ({ ...known, active: key }))
+                        }
+                        onPin={(key) => setTabs((known) => pinTab(known, key))}
+                        onClose={(key) =>
+                            setTabs((known) => closeTab(known, key))
                         }
                     />
-                    {crumbs.map((node, i) => (
-                        <span key={node.key} className="crumb-step">
-                            {i > 0 && <Separator />}
-                            {i < crumbs.length - 1 ? (
-                                <button
-                                    type="button"
-                                    className="crumb"
-                                    onClick={() =>
-                                        node.kind === "list"
-                                            ? select(node)
-                                            : openEntry(node)
-                                    }
-                                >
-                                    {nodeName(node)}
-                                </button>
-                            ) : (
-                                <b>{nodeName(node)}</b>
-                            )}
-                        </span>
-                    ))}
-                    {/* How much of a list is loaded. Not for a localisation file's list: its page
-                        is the grid, which counts its own rows on the line under its table. */}
-                    {!activeTab && !localisation && (
-                        <span className="end">
-                            {l10n.t(
-                                "{0} of {1}",
-                                rows.length.toLocaleString(),
-                                total.toLocaleString(),
-                            )}
-                        </span>
-                    )}
-                </header>
-                {activeTab ? (
-                    <TabContent
-                        node={activeTab}
-                        preview={previews[tabKey(activeTab)]}
-                        result={nodes[activeTab.key] ?? null}
-                        layers={layers}
-                        onOpen={openEntry}
-                        onAct={(action) => void act(action, activeTab)}
-                    />
-                ) : localisation ? (
-                    <div className="loc-page">
-                        <LocalisationPage
-                            page={list.page}
-                            files={
-                                summary.pages.find((p) => p.page === list.page)
-                                    ?.files ?? []
+                    <header className="crumbs">
+                        <IconButton
+                            icon="revealInTree"
+                            title={l10n.t("Reveal in tree")}
+                            onClick={() =>
+                                void revealInTree(
+                                    activeTab ??
+                                        (selectedRow !== null && current
+                                            ? current
+                                            : list),
+                                )
                             }
-                            label={list.label}
                         />
-                    </div>
-                ) : (
-                    <ListPage
-                        label={list.label}
-                        rows={filteredRows(rows, columnFilter)}
-                        loaded={rows.length}
-                        total={total}
-                        loading={loading}
-                        layers={layers}
-                        selectedId={selectedRow}
-                        nodeOf={(row) => nodes[entryOf(list, row).key]}
-                        onHover={(row) => void fetchNode(entryOf(list, row))}
-                        onSelect={(row, via) => {
-                            const entry = entryOf(list, row);
-                            select(entry);
-                            // A click is a choice of that entry, so its relations open beneath it in
-                            // the rail; the keys only pass over rows, and opening every one they pass
-                            // would unfold the whole list.
-                            if (via === "click") {
-                                expand(entry, true);
+                        {crumbs.map((node, i) => (
+                            <span key={node.key} className="crumb-step">
+                                {i > 0 && <Separator />}
+                                {i < crumbs.length - 1 ? (
+                                    <button
+                                        type="button"
+                                        className="crumb"
+                                        onClick={() =>
+                                            node.kind === "list"
+                                                ? select(node)
+                                                : openEntry(node)
+                                        }
+                                    >
+                                        {nodeName(node)}
+                                    </button>
+                                ) : (
+                                    <b>{nodeName(node)}</b>
+                                )}
+                            </span>
+                        ))}
+                        {/* How much of a list is loaded. Not for a localisation file's list: its page
+                        is the grid, which counts its own rows on the line under its table. */}
+                        {!activeTab && !localisation && (
+                            <span className="end">
+                                {l10n.t(
+                                    "{0} of {1}",
+                                    rows.length.toLocaleString(),
+                                    total.toLocaleString(),
+                                )}
+                            </span>
+                        )}
+                    </header>
+                    {activeTab ? (
+                        <TabContent
+                            node={activeTab}
+                            preview={previews[tabKey(activeTab)]}
+                            result={nodes[activeTab.key] ?? null}
+                            layers={layers}
+                            onOpen={openEntry}
+                            onAct={(action) => void act(action, activeTab)}
+                        />
+                    ) : localisation ? (
+                        <div className="loc-page">
+                            <LocalisationPage
+                                page={list.page}
+                                files={
+                                    summary.pages.find(
+                                        (p) => p.page === list.page,
+                                    )?.files ?? []
+                                }
+                                label={list.label}
+                            />
+                        </div>
+                    ) : (
+                        <ListPage
+                            label={list.label}
+                            rows={filteredRows(rows, columnFilter)}
+                            loaded={rows.length}
+                            total={total}
+                            loading={loading}
+                            layers={layers}
+                            selectedId={selectedRow}
+                            nodeOf={(row) => nodes[entryOf(list, row).key]}
+                            onHover={(row) =>
+                                void fetchNode(entryOf(list, row))
                             }
-                        }}
-                        onAct={(action, row) =>
-                            void act(action, entryOf(list, row))
-                        }
-                        onMenu={(x, y, row, index) =>
-                            openMenu(x, y, entryOf(list, row), index)
-                        }
-                        onMore={() =>
-                            void load(list, filter, sort, rows.length)
-                        }
-                        onAll={() =>
-                            void load(list, filter, sort, rows.length, Infinity)
-                        }
-                        whole={maxRows === null}
-                        sort={sort ?? null}
-                        onSort={(next) =>
-                            setSorts((known) => {
-                                const rest = { ...known };
-                                delete rest[list.key];
-                                return next
-                                    ? { ...rest, [list.key]: next }
-                                    : rest;
-                            })
-                        }
-                        columnKeys={listColumns(
-                            kindOf(list),
-                            list.parent?.relation,
-                            list.role,
-                        )}
-                        valueLabel={valueColumnLabel(
-                            kindOf(list),
-                            list.parent?.relation,
-                        )}
-                        groupLabel={groupColumnLabel(list.parent?.relation)}
-                        valueOf={(row) =>
-                            rowValueLabel(list.parent?.relation, row)
-                        }
-                        layout={readColumnLayout(
-                            columnTable(kindOf(list)),
-                            listColumns(
+                            onSelect={(row, via) => {
+                                const entry = entryOf(list, row);
+                                select(entry);
+                                // A click is a choice of that entry, so its relations open beneath it in
+                                // the rail; the keys only pass over rows, and opening every one they pass
+                                // would unfold the whole list.
+                                if (via === "click") {
+                                    expand(entry, true);
+                                }
+                            }}
+                            onAct={(action, row) =>
+                                void act(action, entryOf(list, row))
+                            }
+                            onMenu={(x, y, row, index) =>
+                                openMenu(x, y, entryOf(list, row), index)
+                            }
+                            onMore={() =>
+                                void load(list, filter, sort, rows.length)
+                            }
+                            onAll={() =>
+                                void load(
+                                    list,
+                                    filter,
+                                    sort,
+                                    rows.length,
+                                    Infinity,
+                                )
+                            }
+                            whole={maxRows === null}
+                            sort={sort ?? null}
+                            onSort={(next) =>
+                                setSorts((known) => {
+                                    const rest = { ...known };
+                                    delete rest[list.key];
+                                    return next
+                                        ? { ...rest, [list.key]: next }
+                                        : rest;
+                                })
+                            }
+                            columnKeys={listColumns(
                                 kindOf(list),
                                 list.parent?.relation,
                                 list.role,
+                            )}
+                            valueLabel={valueColumnLabel(
+                                kindOf(list),
+                                list.parent?.relation,
+                            )}
+                            groupLabel={groupColumnLabel(list.parent?.relation)}
+                            valueOf={(row) =>
+                                rowValueLabel(list.parent?.relation, row)
+                            }
+                            layout={readColumnLayout(
+                                columnTable(kindOf(list)),
+                                listColumns(
+                                    kindOf(list),
+                                    list.parent?.relation,
+                                    list.role,
+                                ),
+                            )}
+                            onResize={(widths) => {
+                                for (const [key, width] of Object.entries(
+                                    widths,
+                                )) {
+                                    writeColumnWidth(
+                                        columnTable(kindOf(list)),
+                                        key,
+                                        width,
+                                    );
+                                }
+                                setColumnsMoved((n) => n + 1);
+                            }}
+                            onMove={(from, to) => {
+                                const table = columnTable(kindOf(list));
+                                writeColumnOrder(
+                                    table,
+                                    moveColumn(
+                                        readColumnLayout(
+                                            table,
+                                            listColumns(
+                                                kindOf(list),
+                                                list.parent?.relation,
+                                                list.role,
+                                            ),
+                                        ).order,
+                                        from,
+                                        to,
+                                    ),
+                                );
+                                setColumnsMoved((n) => n + 1);
+                            }}
+                            filter={(column) =>
+                                filterOfColumn(
+                                    column,
+                                    columnFilter,
+                                    applyColumnFilters,
+                                )
+                            }
+                            filtered={columnFiltersActive(columnFilter)}
+                            onClearFilters={() =>
+                                applyColumnFilters(NO_COLUMN_FILTERS)
+                            }
+                            search={
+                                <ListSearch
+                                    open={searchOpen}
+                                    onOpen={setSearchOpen}
+                                    pattern={drafts[list.key] ?? filter.query}
+                                    search={filter}
+                                    resting={resting}
+                                    pinned={originsPinned}
+                                    kindsPinned={kindsPin}
+                                    kinds={kinds}
+                                    layers={layers}
+                                    onPattern={typePattern}
+                                    onChange={(patch) =>
+                                        applySearch(list.key, patch)
+                                    }
+                                    onPin={() => setPin(filter.origins)}
+                                    onUnpin={() => setPin(null)}
+                                    onPinKinds={() => setKindsPin(filter.kinds)}
+                                    onUnpinKinds={() => setKindsPin(null)}
+                                    onReset={resetSearch}
+                                />
+                            }
+                        />
+                    )}
+                </main>
+                {menu && (
+                    <EntryMenu
+                        menu={menu}
+                        choices={menuChoices(
+                            actionChoices(
+                                !!menu.node.row.page,
+                                nodes[menu.node.key]?.actions,
+                                nodes[menu.node.key]?.open,
                             ),
                         )}
-                        onResize={(widths) => {
-                            for (const [key, width] of Object.entries(widths)) {
-                                writeColumnWidth(
-                                    columnTable(kindOf(list)),
-                                    key,
-                                    width,
-                                );
-                            }
-                            setColumnsMoved((n) => n + 1);
-                        }}
-                        onMove={(from, to) => {
-                            const table = columnTable(kindOf(list));
-                            writeColumnOrder(
-                                table,
-                                moveColumn(
-                                    readColumnLayout(
-                                        table,
-                                        listColumns(
-                                            kindOf(list),
-                                            list.parent?.relation,
-                                            list.role,
-                                        ),
-                                    ).order,
-                                    from,
-                                    to,
-                                ),
-                            );
-                            setColumnsMoved((n) => n + 1);
-                        }}
-                        filter={(column) =>
-                            filterOfColumn(
-                                column,
-                                columnFilter,
-                                applyColumnFilters,
-                            )
-                        }
-                        filtered={columnFiltersActive(columnFilter)}
-                        onClearFilters={() =>
-                            applyColumnFilters(NO_COLUMN_FILTERS)
-                        }
-                        search={
-                            <ListSearch
-                                open={searchOpen}
-                                onOpen={setSearchOpen}
-                                pattern={drafts[list.key] ?? filter.query}
-                                search={filter}
-                                resting={resting}
-                                pinned={originsPinned}
-                                kinds={kinds}
-                                layers={layers}
-                                onPattern={typePattern}
-                                onChange={(patch) =>
-                                    applySearch(list.key, patch)
-                                }
-                                onPin={() => setPin(filter.origins)}
-                                onUnpin={() => setPin(null)}
-                                onReset={resetSearch}
-                            />
-                        }
+                        onAct={(action) => void act(action, menu.node)}
+                        onClose={closeMenu}
                     />
                 )}
-            </main>
-            {menu && (
-                <EntryMenu
-                    menu={menu}
-                    choices={menuChoices(
-                        actionChoices(
-                            !!menu.node.row.page,
-                            nodes[menu.node.key]?.actions,
-                            nodes[menu.node.key]?.open,
-                        ),
-                    )}
-                    onAct={(action) => void act(action, menu.node)}
-                    onClose={closeMenu}
-                />
-            )}
-        </Shell>
+            </Shell>
+        </ViewPinsProvider>
     );
 }
 
@@ -2575,12 +2593,15 @@ function ListSearch({
     search,
     resting,
     pinned,
+    kindsPinned,
     kinds,
     layers,
     onPattern,
     onChange,
     onPin,
     onUnpin,
+    onPinKinds,
+    onUnpinKinds,
     onReset,
 }: {
     open: boolean;
@@ -2588,10 +2609,12 @@ function ListSearch({
     /** The pattern as typed, which the search takes once the typing settles. */
     pattern: string;
     search: SearchFilter;
-    /** The search the list rests at: nothing, or the pinned origins (#381). */
+    /** The search the list rests at: nothing, or the pinned origins and kinds (#381). */
     resting: SearchFilter;
     /** The pinned origins; null while nothing is pinned. */
     pinned: string[] | null;
+    /** The pinned kinds; null while nothing is pinned. */
+    kindsPinned: string[] | null;
     /** Every kind the server counted over the list; none for a list without game objects. */
     kinds: SymbolKindCount[];
     layers: GetSymbolOutlineResult["layers"];
@@ -2599,6 +2622,8 @@ function ListSearch({
     onChange: (patch: Partial<SearchFilter>) => void;
     onPin: () => void;
     onUnpin: () => void;
+    onPinKinds: () => void;
+    onUnpinKinds: () => void;
     onReset: () => void;
 }): React.JSX.Element {
     const picked = (
@@ -2618,13 +2643,17 @@ function ListSearch({
         (origin) => originLabel(origin, null, layers),
         l10n.t("{0} origins", search.origins.length),
     );
+    // A list without a game object behaves like no kind: the server narrows it by none, the pinned
+    // ones included, so the pill shows none and is disabled. A pick of the reader's own stays, to be
+    // taken back.
+    const noKinds = kinds.length === 0 && samePick(search.kinds, resting.kinds);
+    const kindsShown = noKinds ? [] : search.kinds;
     const behaves = picked(
-        search.kinds,
+        kindsShown,
         l10n.t("All kinds"),
         (kind) => kind,
-        l10n.t("{0} kinds", search.kinds.length),
+        l10n.t("{0} kinds", kindsShown.length),
     );
-    const noKinds = kinds.length === 0 && search.kinds.length === 0;
     return (
         <SearchPlate
             open={open}
@@ -2645,7 +2674,7 @@ function ListSearch({
                 <>
                     <PillMultiSelect
                         icon="behaviour"
-                        values={search.kinds}
+                        values={kindsShown}
                         shown={behaves}
                         title={l10n.t(
                             "{0} - {1}",
@@ -2667,10 +2696,16 @@ function ListSearch({
                             "Clear the filter - {0}",
                             l10n.t("Behaves like"),
                         )}
+                        pin={{
+                            values: kindsPinned,
+                            name: l10n.t("Behaves like"),
+                            onPin: onPinKinds,
+                            onUnpin: onUnpinKinds,
+                        }}
                         onToggle={(kind) =>
                             onChange({ kinds: toggled(search.kinds, kind) })
                         }
-                        onClear={() => onChange({ kinds: [] })}
+                        onClear={() => onChange({ kinds: kindsPinned ?? [] })}
                     />
                     <PillMultiSelect
                         icon="origin"

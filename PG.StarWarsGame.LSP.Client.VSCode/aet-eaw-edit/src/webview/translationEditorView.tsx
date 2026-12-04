@@ -23,7 +23,12 @@ import { LocPageToolbar } from "./loc/LocPageToolbar";
 import { useLocColumns } from "./loc/useLocColumns";
 import { LocGridMessage, LocGridShell } from "./loc/LocGridShell";
 import { EditMenuItem } from "./loc/readOnly";
-import { LocSearchPlate } from "./loc/LocSearchPlate";
+import {
+    ALL_FIELDS,
+    LocSearchPlate,
+    TRANSLATIONS_SEARCH_IN_PIN,
+} from "./loc/LocSearchPlate";
+import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
 import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
@@ -81,7 +86,6 @@ export function TranslationEditor(): React.JSX.Element {
     // What the box shows is immediate; what the grid applies waits for typing to settle.
     const appliedFilter = useDebounced(filter, FILTER_DEBOUNCE_MS);
     const [mode, setMode] = useState<FilterMode>("text");
-    const [scope, setScope] = useState("all");
     // View order only. Null is the order the file has on disk.
     const [sort, setSort] = useState<SortState | null>(null);
     // What the layers below this file already say. Entries merely repeating it are hidden by
@@ -161,6 +165,15 @@ export function TranslationEditor(): React.JSX.Element {
         discard,
         validate,
     } = panel;
+
+    // Which column the search reads: where the project's pin says, where this file has that column.
+    const scopePick = usePinnedPick(
+        TRANSLATIONS_SEARCH_IN_PIN,
+        l10n.t("Search in"),
+        ALL_FIELDS,
+        (value) => value === "key" || languages.includes(value),
+    );
+    const scope = scopePick.value;
 
     /** Adds a fully formed entry from the dialog. Position is never asked for. */
     const addEntry = useCallback(
@@ -312,8 +325,12 @@ export function TranslationEditor(): React.JSX.Element {
     // user can no longer see - the results would look arbitrary - so the scope goes back to
     // everything.
     const onColumnHidden = useCallback(
-        (language: string) => setScope((s) => (s === language ? "all" : s)),
-        [],
+        (language: string) => {
+            if (scope === language) {
+                scopePick.pick(ALL_FIELDS);
+            }
+        },
+        [scope, scopePick.pick],
     );
 
     const { hidden, shownLanguages, toggleLanguage, materialise } =
@@ -523,7 +540,9 @@ export function TranslationEditor(): React.JSX.Element {
             mode={mode}
             onMode={setMode}
             scope={scope}
-            onScope={setScope}
+            resting={scopePick.resting}
+            pin={scopePick.pin}
+            onScope={scopePick.pick}
             languages={languages}
             error={rowFilter.error}
             placeholders={PLACEHOLDERS}

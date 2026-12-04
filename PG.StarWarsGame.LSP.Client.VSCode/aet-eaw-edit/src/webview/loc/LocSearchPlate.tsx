@@ -9,16 +9,26 @@
 // reading a pattern; which column the pattern is read in is a pill on the line above the field;
 // the editor's own toggles sit beside the magnifier. Closing the field leaves all of it in force,
 // and the filter icon is the reset.
+//
+// The Search in pill keeps a pin (#381), each editor its own: a pick pinned for the project is where
+// every file of that editor starts, and the pill's clear button and the reset go back to it.
 
 import * as l10n from "@vscode/l10n";
 import { type ReactNode, useState } from "react";
 
 import { type FilterMode } from "../locFilter";
-import { PillSelect } from "../shared/PillSelect";
+import { PillSelect, type PillSelectPin } from "../shared/PillSelect";
 import { SearchPlate } from "../shared/SearchPlate";
 
 /** The scope a search starts in: every column. */
 export const ALL_FIELDS = "all";
+
+/** The UI path the translation grid's Search in pick is pinned under. */
+export const TRANSLATIONS_SEARCH_IN_PIN =
+    "modBrowser/translations/searchPlate/searchIn";
+
+/** The UI path the credits grid's Search in pick is pinned under. */
+export const CREDITS_SEARCH_IN_PIN = "modBrowser/credits/searchPlate/searchIn";
 
 export interface LocSearchPlateProps {
     /** Which editor's width the plate keeps - see SearchPlate. */
@@ -29,6 +39,10 @@ export interface LocSearchPlateProps {
     onMode: (mode: FilterMode) => void;
     scope: string;
     onScope: (scope: string) => void;
+    /** Where the scope rests: every column, or the pin. */
+    resting: string;
+    /** The Search in pick kept for the project; absent where the editor keeps no pins. */
+    pin?: PillSelectPin<string>;
     languages: string[];
     /** Why the pattern will not compile. */
     error?: string;
@@ -74,7 +88,7 @@ export function LocSearchPlate(props: LocSearchPlateProps): React.JSX.Element {
             mode={props.mode}
             filtered={
                 props.filter !== "" ||
-                props.scope !== ALL_FIELDS ||
+                props.scope !== props.resting ||
                 (props.toggled ?? false)
             }
             error={props.error}
@@ -86,7 +100,7 @@ export function LocSearchPlate(props: LocSearchPlateProps): React.JSX.Element {
             onOpen={setOpen}
             onReset={() => {
                 props.onFilter("");
-                props.onScope(ALL_FIELDS);
+                props.onScope(props.resting);
                 props.onResetToggles?.();
             }}
             pills={
@@ -103,6 +117,7 @@ export function LocSearchPlate(props: LocSearchPlateProps): React.JSX.Element {
                         ),
                         resting: ALL_FIELDS,
                     }}
+                    pin={props.pin}
                     onPick={props.onScope}
                 />
             }
