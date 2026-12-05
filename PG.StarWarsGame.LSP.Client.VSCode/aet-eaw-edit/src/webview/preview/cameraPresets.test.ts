@@ -9,7 +9,9 @@ import {
     nextPresetName,
     poseFromPreset,
     presetFromPose,
+    presetToBind,
     renamePreset,
+    updatePreset,
 } from "./cameraPresets";
 import { type CameraPreset } from "../../shared/viewerSettings";
 
@@ -220,5 +222,64 @@ describe("renamePreset", () => {
         const presets = [preset({ id: "a", name: "A" })];
 
         assert.equal(renamePreset(presets, "a", "   ")[0].name, "A");
+    });
+});
+
+describe("updatePreset", () => {
+    const presets = [
+        preset({ id: "a", name: "Front", distance: 3, pitch: 0, yaw: 0 }),
+        preset({ id: "b", name: "Hero shot", bone: "B_Head" }),
+    ];
+    // Straight above the centre, two radii out.
+    const above = { x: 0, y: 20, z: 0 };
+
+    it("takes the camera's current view into the one preset (#501)", () => {
+        const updated = updatePreset(presets, "b", above, sphere);
+
+        assert.equal(Math.round(updated[1].distance * 1000) / 1000, 2);
+        assert.equal(Math.round(updated[1].pitch), 90);
+        assert.deepEqual(updated[0], presets[0]);
+    });
+
+    it("keeps its id, so a binding to it keeps working, and its name and bone", () => {
+        const updated = updatePreset(presets, "b", above, sphere)[1];
+
+        assert.equal(updated.id, "b");
+        assert.equal(updated.name, "Hero shot");
+        assert.equal(updated.bone, "B_Head");
+    });
+
+    it("leaves the list as it is for an id it does not hold", () => {
+        assert.deepEqual(updatePreset(presets, "gone", above, sphere), presets);
+    });
+});
+
+describe("presetToBind", () => {
+    const presets = [
+        preset({ id: "a", name: "A" }),
+        preset({ id: "b", name: "B" }),
+        preset({ id: "c", name: "C" }),
+    ];
+
+    it("binds the preset picked, whichever one it is (#500)", () => {
+        assert.equal(presetToBind(presets, "a", null)?.id, "a");
+        assert.equal(presetToBind(presets, "b", "c")?.id, "b");
+    });
+
+    it("offers the preset the subject opens with when none is picked", () => {
+        assert.equal(presetToBind(presets, null, "b")?.id, "b");
+    });
+
+    it("offers the newest preset when none is picked and none is bound", () => {
+        assert.equal(presetToBind(presets, null, null)?.id, "c");
+    });
+
+    it("forgets a pick or a binding whose preset was deleted", () => {
+        assert.equal(presetToBind(presets, "gone", "b")?.id, "b");
+        assert.equal(presetToBind(presets, "gone", "gone too")?.id, "c");
+    });
+
+    it("has nothing to bind without a preset", () => {
+        assert.equal(presetToBind([], "a", "b"), undefined);
     });
 });

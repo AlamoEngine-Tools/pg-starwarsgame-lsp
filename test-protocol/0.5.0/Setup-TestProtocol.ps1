@@ -15,7 +15,8 @@
     launch.json.aet-off), LUA-27 and LUA-28 (their launch.json), LUA-34 (stages the bundled executables and
     packs the win32-x64 VSIX to C:\temp\aet-vscode\LUA-34-vsix - minutes, so not part of a full set-up).
 
-    Also done here: PRJ-17 and PRJ-18 copy the archives they read, LUA-25 copies the schema and edits its
+    Also done here: PRJ-17 and PRJ-18 copy the archives they read, PRJ-30 makes the junction its window
+    opens the projects through, LUA-25 copies the schema and edits its
     Find_Player annotation, PRV-36 generates its two particle files, PRV-45 copies a model, its twin and
     their textures from the local game workspace, PRV-46 copies a model and its textures from there too,
     PRV-56 copies a model from there and generates a TGA texture for it, PRV-58 copies two models from
@@ -97,6 +98,10 @@ function Invoke-Extra([string] $testId) {
         'PRJ-15' {
             $beta = 'C:\temp\aet-test-PRJ-multi\beta\beta.pgproj'
             if (Test-Path $beta) { Move-Item $beta "$beta.off" -Force }
+        }
+        'PRJ-30' {
+            # The window opens both projects through a junction to the folder that holds them.
+            New-Item -ItemType Junction -Path 'C:\temp\aet-test-PRJ-link\linked' -Target 'C:\temp\aet-test-PRJ-link\real' -Force | Out-Null
         }
         'PRJ-17' {
             python (Join-Path $here 'make_archive.py') 'C:\temp\aet-test-PRJ-meg\Data\ScratchScripts.meg'

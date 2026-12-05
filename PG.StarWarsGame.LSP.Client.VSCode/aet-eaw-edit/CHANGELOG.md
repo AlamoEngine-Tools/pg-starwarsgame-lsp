@@ -4,6 +4,11 @@
 
 ### Features
 
+- **A camera preset updated to the current view** - each camera preset row in the model preview carries an
+  Update button that takes the camera's current position and angle into the preset, where it had to be
+  deleted and made again. The preset keeps its name, so Opens with still applies it to everything bound to it.
+  New camera preset is a `+` glyph under the rows' own actions
+  ([#501](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/501))
 - **Turret handles on hover, in every lens** - pointing at a turret in the model preview draws its yaw and pitch
   handles in Model, Animation and Gameplay, a skinned turret included, and every turret that turns gets them,
   one whose weapon declares no range too. A knob is taken anywhere inside it as drawn, never less than 14px,
@@ -272,6 +277,14 @@
   `*_Story_Name` tags under Lua Script, as scripts nothing defines, and its `Campaign_Set` among its
   referenced objects, as a campaign nothing defines. A plot manifest is the story of its faction and is
   listed as that; a campaign set is no object
+- **Opens with binds the camera preset picked** - with more than one camera preset, the bind buttons under
+  Opens with always bound the newest, so a unit could only open with the last preset made. A list beside the
+  buttons picks the preset to bind; it shows the preset the subject already opens with, or else the newest.
+  The list is disabled, with the reason, when there is no preset or nothing to bind one to. The camera
+  flyout is drawn tighter: smaller buttons, the row actions side by side, less space between controls
+  ([#500](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/500))
+- **A field with a list in the theme's colours** - a field that searches its own list of options, such as the
+  encyclopedia preview's Screen field, drew white in a dark theme. It takes the theme's input colours
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
   switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
   stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip

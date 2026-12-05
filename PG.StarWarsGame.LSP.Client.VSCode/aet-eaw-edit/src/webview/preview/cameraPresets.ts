@@ -127,6 +127,45 @@ export function nextPresetName(presets: readonly CameraPreset[]): string {
     }
 }
 
+/**
+ * The preset the bind buttons bind: the one picked, else the one the subject opens with, else the
+ * newest. A pick or a binding whose preset was deleted counts as none.
+ */
+export function presetToBind(
+    presets: readonly CameraPreset[],
+    picked: string | null,
+    bound: string | null,
+): CameraPreset | undefined {
+    return (
+        presets.find((p) => p.id === picked) ??
+        presets.find((p) => p.id === bound) ??
+        presets[presets.length - 1]
+    );
+}
+
+/**
+ * The presets with one set to the camera's current view. Only the shot changes: the id stays, so
+ * a binding to the preset keeps working, and so do its name and bone.
+ */
+export function updatePreset(
+    presets: readonly CameraPreset[],
+    id: string,
+    position: Vec3,
+    sphere: BoundingSphere,
+): CameraPreset[] {
+    return presets.map((p) => {
+        if (p.id !== id) {
+            return p;
+        }
+        const { distance, pitch, yaw } = presetFromPose(
+            p.name,
+            position,
+            sphere,
+        );
+        return { ...p, distance, pitch, yaw };
+    });
+}
+
 /** The presets with one renamed, trimmed; an empty name keeps the old one. */
 export function renamePreset(
     presets: readonly CameraPreset[],

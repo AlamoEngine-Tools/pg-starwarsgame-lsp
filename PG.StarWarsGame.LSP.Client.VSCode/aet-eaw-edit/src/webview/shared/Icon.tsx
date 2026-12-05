@@ -120,6 +120,7 @@ import {
     IconRadar,
     IconRefresh,
     IconRepeat,
+    IconReplace,
     IconRoute,
     IconRuler,
     IconSchema,
@@ -335,6 +336,8 @@ const ICONS = {
     decrement: IconMinus,
     // Editing a name in place.
     rename: IconPencil,
+    // Replacing what is saved by what is on screen now, keeping the name and what refers to it.
+    overwrite: IconReplace,
     remove: IconTrash,
     copy: IconClipboardCopy,
     save: IconDeviceFloppy,

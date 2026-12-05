@@ -60,6 +60,7 @@ export function CameraFlyout({
 }: CameraFlyoutProps): React.JSX.Element {
     return (
         <StageFlyout
+            className="camera-flyout"
             title={l10n.t("Camera")}
             anchor={flyouts.cameraPillRef}
             ref={flyouts.cameraRef}
