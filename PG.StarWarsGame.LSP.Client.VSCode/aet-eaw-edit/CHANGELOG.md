@@ -283,10 +283,6 @@
   The list is disabled, with the reason, when there is no preset or nothing to bind one to. The camera
   flyout is drawn tighter: smaller buttons, the row actions side by side, less space between controls
   ([#500](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/500))
-- **A project folder behind a junction or link is served** - with more than one project in the window, a
-  project folder reached through a junction or a symbolic link got no diagnostics, references, hovers or
-  panels: the project was served under the link's target, and VS Code opens the files under the link. Only
-  the spelling is now taken from the disk; the folder stays where the window opened it
 - **A field with a list in the theme's colours** - a field that searches its own list of options, such as the
   encyclopedia preview's Screen field, drew white in a dark theme. It takes the theme's input colours
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
