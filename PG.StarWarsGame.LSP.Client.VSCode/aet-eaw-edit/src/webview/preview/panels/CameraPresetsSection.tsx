@@ -26,6 +26,7 @@ import {
     presetFromPose,
     presetToBind,
     renamePreset,
+    updatePreset,
 } from "../cameraPresets";
 import {
     type CameraBinding,
@@ -152,6 +153,28 @@ export function CameraPresetsSection({
                             </Button>
                         )}
                         <IconButton
+                            icon="overwrite"
+                            title={l10n.t(
+                                "Update {0} to the current view",
+                                saved.name,
+                            )}
+                            onClick={() => {
+                                const viewport = viewportRef.current;
+                                if (viewport === null) {
+                                    return;
+                                }
+
+                                setCameraPresets((current) =>
+                                    updatePreset(
+                                        current,
+                                        saved.id,
+                                        viewport.cameraPosition,
+                                        viewport.subjectSphere,
+                                    ),
+                                );
+                            }}
+                        />
+                        <IconButton
                             icon="rename"
                             title={l10n.t("Rename {0}", saved.name)}
                             onClick={() => setRenamingPreset(saved.id)}
@@ -190,27 +213,29 @@ export function CameraPresetsSection({
                     </ViewRow>
                 ))}
 
-                <Button
-                    onClick={() => {
-                        const viewport = viewportRef.current;
-                        if (viewport === null) {
-                            return;
-                        }
+                {/* A glyph like the rows' own actions, under their column. */}
+                <ViewRow className="preset-add">
+                    <IconButton
+                        icon="add"
+                        title={l10n.t("New camera preset")}
+                        onClick={() => {
+                            const viewport = viewportRef.current;
+                            if (viewport === null) {
+                                return;
+                            }
 
-                        // Named after the first free number rather than prompting; the
-                        // row's pencil renames it in place.
-                        const saved = presetFromPose(
-                            nextPresetName(cameraPresets),
-                            viewport.cameraPosition,
-                            viewport.subjectSphere,
-                        );
+                            // Named after the first free number rather than prompting; the
+                            // row's pencil renames it in place.
+                            const saved = presetFromPose(
+                                nextPresetName(cameraPresets),
+                                viewport.cameraPosition,
+                                viewport.subjectSphere,
+                            );
 
-                        setCameraPresets((current) => [...current, saved]);
-                    }}
-                >
-                    <Icon name="add" />
-                    {l10n.t("New camera preset")}
-                </Button>
+                            setCameraPresets((current) => [...current, saved]);
+                        }}
+                    />
+                </ViewRow>
             </div>
 
             <Field

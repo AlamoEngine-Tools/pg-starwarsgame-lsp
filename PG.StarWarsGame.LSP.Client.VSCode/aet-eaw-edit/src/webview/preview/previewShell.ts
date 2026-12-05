@@ -1013,6 +1013,10 @@ export const Shell = styled.div`
         flex-wrap: nowrap;
     }
 
+    .preset-list .preset-add {
+        justify-content: flex-end;
+    }
+
     .preset-name,
     .preset-apply {
         flex: 1 1 0;

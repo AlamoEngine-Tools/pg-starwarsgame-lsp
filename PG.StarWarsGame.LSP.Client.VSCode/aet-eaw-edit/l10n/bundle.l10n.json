@@ -1240,6 +1240,7 @@
   "Kept in radii, not game units, so one preset frames a trooper and a Star Destroyer the same way. Copy as Lua works the distance out for the model on screen.": "Kept in radii, not game units, so one preset frames a trooper and a Star Destroyer the same way. Copy as Lua works the distance out for the model on screen.",
   "Preset name": "Preset name",
   "Frame this model the way {0} does: {1} radii out, pitch {2}, yaw {3}": "Frame this model the way {0} does: {1} radii out, pitch {2}, yaw {3}",
+  "Update {0} to the current view": "Update {0} to the current view",
   "Rename {0}": "Rename {0}",
   "Copy as Lua - Set_Cinematic_Camera_Key, distance for the model on screen": "Copy as Lua - Set_Cinematic_Camera_Key, distance for the model on screen",
   "Delete {0}": "Delete {0}",
