@@ -638,6 +638,65 @@ function unpacked(
     return applyAddressing(texture, width, height);
 }
 
+/**
+ * A 32-bit RGB DDS whose fourth byte is padding (X8R8G8B8), unpacked to opaque RGBA in the shape the
+ * DDS loader returns; null for any other file. three.js's loader takes 32 bits only with an alpha mask
+ * and refuses this layout, which two of FoC's shipped screens use (#498).
+ */
+function paddedRgbDds(bytes: Uint8Array): {
+    width: number;
+    height: number;
+    format: number;
+    mipmaps: { data: Uint8Array; width: number; height: number }[];
+} | null {
+    if (bytes.length < 128) {
+        return null;
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const at = (offset: number): number => view.getUint32(offset, true);
+    const RGB = 0x40;
+    const FOURCC = 0x4;
+    const ALPHA_PIXELS = 0x1;
+    const MIPMAP_COUNT = 0x20000;
+    const flags = at(80);
+    if (
+        (flags & RGB) === 0 ||
+        (flags & (FOURCC | ALPHA_PIXELS)) !== 0 ||
+        at(88) !== 32 ||
+        at(92) !== 0xff0000 ||
+        at(96) !== 0xff00 ||
+        at(100) !== 0xff ||
+        at(104) !== 0
+    ) {
+        return null;
+    }
+
+    const height = at(12);
+    const width = at(16);
+    const levels = at(8) & MIPMAP_COUNT ? Math.max(1, at(28)) : 1;
+    const mipmaps: { data: Uint8Array; width: number; height: number }[] = [];
+    let offset = 128;
+    for (let level = 0, w = width, h = height; level < levels; level++) {
+        const texels = w * h;
+        if (offset + texels * 4 > bytes.length) {
+            return null;
+        }
+        const data = new Uint8Array(texels * 4);
+        for (let i = 0; i < texels; i++) {
+            const from = offset + i * 4;
+            data[i * 4] = bytes[from + 2];
+            data[i * 4 + 1] = bytes[from + 1];
+            data[i * 4 + 2] = bytes[from];
+            data[i * 4 + 3] = 255;
+        }
+        mipmaps.push({ data, width: w, height: h });
+        offset += texels * 4;
+        w = Math.max(1, w >> 1);
+        h = Math.max(1, h >> 1);
+    }
+    return { width, height, format: THREE.RGBAFormat, mipmaps };
+}
+
 function decodeContent(
     bytes: Uint8Array,
     content: TextureContent,
@@ -645,7 +704,8 @@ function decodeContent(
     const buffer = bufferOf(bytes);
 
     if (content === "dds") {
-        const parsed = new DDSLoader().parse(buffer, true);
+        const parsed =
+            paddedRgbDds(bytes) ?? new DDSLoader().parse(buffer, true);
 
         // Not every .dds is compressed - the loader hands back a plain pixel format for the
         // uncompressed ones, and a CompressedTexture cannot carry those.

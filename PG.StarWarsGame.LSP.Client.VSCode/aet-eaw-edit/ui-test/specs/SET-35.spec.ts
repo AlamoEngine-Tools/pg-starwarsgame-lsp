@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { notifications, serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columns, contentTiles, editCell, openTextFile, save, saveTitle } from "./locGrid.js";
+import { columns, contentTiles, editCell, openTextPage, save, saveTitle } from "./locGrid.js";
 
 const credits = "C:\\temp\\aet-test-SET-credits\\Data\\Text\\CreditsText.csv";
 const nothingStaged = "Save - nothing is staged";
@@ -30,7 +30,7 @@ describe("SET-35", () => {
 
     it("saves the edited line into the credits file and changes nothing else in it", async () => {
         const expected = original.replace("HEADER,Lead Designer", "HEADER,Lead Writer");
-        await openTextFile("Credits files", "CreditsText.csv");
+        await openTextPage("CreditsText.csv");
         await inNewestWebview(async () => {
             expect(await columns()).toEqual(["Format", "ENGLISH"]);
             // The line kinds of a credits file that is edited, each with the token it becomes.

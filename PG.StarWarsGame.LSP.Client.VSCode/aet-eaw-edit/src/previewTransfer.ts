@@ -147,6 +147,56 @@ export function standsUnchanged(
 /** What `collectTransfer` connects with; a test hands in its own. */
 export type TransferConnect = (pipe: string) => net.Socket;
 
+/** What a model or texture reply comes to for a webview. */
+export interface TransferPayload {
+    data: Uint8Array | null;
+    error: string | null;
+    version: string | null;
+    unchanged: boolean;
+}
+
+/**
+ * What a model or texture reply comes to for a webview: the bytes, the word that its copy still
+ * stands, or why there is neither.
+ *
+ * The reply names a transfer; the bytes come over the server's pipe, never off the disk here. A pipe
+ * that drops is said like any other asset that did not load. Shared by every panel that shows a
+ * model's or a texture's bytes, so each says the same thing about the same failure.
+ */
+export async function transferPayload(
+    have: string | undefined,
+    reply: {
+        transfer?: PreviewTransfer | null;
+        version?: string | null;
+        error?: string | null;
+    },
+    collect: (transfer: PreviewTransfer) => Promise<Uint8Array> = (transfer) =>
+        collectTransfer(transfer),
+): Promise<TransferPayload> {
+    const version = reply.version ?? null;
+    let error = reply.error ?? null;
+
+    // The server says the copy stands: nothing is collected.
+    if (standsUnchanged(have, reply)) {
+        return { data: null, error: null, version, unchanged: true };
+    }
+
+    let data: Uint8Array | null = null;
+    const transfer = reply.transfer ?? null;
+    if (transfer !== null) {
+        try {
+            data = await collect(transfer);
+        } catch (failure) {
+            error =
+                failure instanceof PreviewTransferError
+                    ? failure.message
+                    : String(failure);
+        }
+    }
+
+    return { data, error, version, unchanged: false };
+}
+
 /**
  * Collects one transfer's bytes from the server's pipe.
  *

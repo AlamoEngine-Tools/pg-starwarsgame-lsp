@@ -10,6 +10,8 @@ namespace PG.StarWarsGame.LSP.Core.Symbols;
 ///     Merges an object with its <c>Variant_Of_Existing_Type</c> base chain into a single effective object.
 ///     Source-agnostic: workspace tags come from the injected <see cref="IVariantTagSource" /> and shadow
 ///     baseline tags from <see cref="BaselineIndex.ObjectTags" />. Detects cycles in the base chain.
+///     An object that copies a preset (<see cref="TagSemanticType.PresetCopy" />, <c>SFXEvent.Use_Preset</c>)
+///     is composed the way the engine parses it instead: the preset's tags, then its own after the copy.
 /// </summary>
 public sealed class EffectiveObjectResolver : IEffectiveObjectSource
 {
@@ -58,6 +60,9 @@ public sealed class EffectiveObjectResolver : IEffectiveObjectSource
     /// </summary>
     public EffectiveObject Resolve(GameSymbol root)
     {
+        if (TagsFor(root).Any(IsPresetCopy))
+            return ResolvePreset(root);
+
         var (chain, cyclic, cycleAt) = BuildChain(root);
 
         // Apply innermost base first so derived layers override; preserve first-seen tag order.
@@ -120,6 +125,147 @@ public sealed class EffectiveObjectResolver : IEffectiveObjectSource
 
         return new EffectiveObject(root.Id, root.TypeName, true, cyclic, cycleAt,
             chain.Select(c => c.Id).ToImmutableArray(), tags);
+    }
+
+    // ── presets: a copy at the tag ───────────────────────────────────────────
+
+    private bool IsPresetCopy(VariantTag tag)
+    {
+        return _schema.GetTag(tag.TagName)?.SemanticType == TagSemanticType.PresetCopy;
+    }
+
+    private bool IsPresetFlag(VariantTag tag)
+    {
+        return _schema.GetTag(tag.TagName)?.SemanticType == TagSemanticType.PresetFlag;
+    }
+
+    /// <summary>
+    ///     The effective object of an object that copies a preset, as the engine parses it: the tags are
+    ///     read in order into one object, the copy tag replaces everything read so far with the preset,
+    ///     and every tag after it is read on top - a single value replacing the copy's, a list following
+    ///     its repeat rule. Measured in the 2024 engine.
+    /// </summary>
+    /// <remarks>
+    ///     The engine copies from events already registered when the copy tag is parsed, so a preset
+    ///     defined later in load order is not found there. The load order of SFX event files is not
+    ///     modelled here: a preset is found wherever the index has it. The shipped games hold no such
+    ///     forward reference (measured on eaw/ and foc/: 0).
+    /// </remarks>
+    private EffectiveObject ResolvePreset(GameSymbol root)
+    {
+        var chain = new List<string>();
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? cycleAt = null;
+        var items = PresetLayers(root, visited, chain, ref cycleAt);
+
+        var state = new Dictionary<string, Accum>(StringComparer.OrdinalIgnoreCase);
+        var order = new List<string>();
+        foreach (var (layerId, tag) in items)
+        {
+            if (EngineTagValue.WritesNothing(tag.Value, tag.Fragment))
+                continue;
+
+            var schemaTag = _schema.GetTag(tag.TagName);
+            if (!state.TryGetValue(tag.TagName, out var earlier))
+            {
+                order.Add(tag.TagName);
+                state[tag.TagName] = new Accum(tag.TagName, tag.Value, tag.Fragment, layerId, tag.Origin,
+                    VariantMode.Replace, false, null);
+                continue;
+            }
+
+            state[tag.TagName] = ReadAgain(earlier, layerId, tag, schemaTag?.RepeatMode ?? RepeatMode.REPLACE,
+                schemaTag?.MultipleAllowed ?? false);
+        }
+
+        var single = chain.Count == 1;
+        var tags = order
+            .SelectMany(key => state[key].Occurrences is { } occurrences
+                ? occurrences.Select(o => ToEffectiveTag(o, root.Id, single))
+                : [ToEffectiveTag(state[key], root.Id, single)])
+            .ToImmutableArray();
+
+        return new EffectiveObject(root.Id, root.TypeName, true, cycleAt is not null, cycleAt,
+            [.. chain], tags) { CopiesPreset = true };
+    }
+
+    /// <summary>
+    ///     The tags the engine reads into <paramref name="symbol" />, each with the object it was written
+    ///     in: the tags of the preset its last copy that resolves names - without the preset's own flag,
+    ///     which the copy does not carry - then its own after that copy. With no copy that resolves, its
+    ///     own tags as written. Copy tags are metadata and are left out.
+    /// </summary>
+    private List<(string LayerId, VariantTag Tag)> PresetLayers(GameSymbol symbol, HashSet<string> visited,
+        List<string> chain, ref string? cycleAt)
+    {
+        visited.Add(symbol.Id);
+        chain.Add(symbol.Id);
+        var tags = TagsFor(symbol);
+
+        for (var i = tags.Count - 1; i >= 0; i--)
+        {
+            if (!IsPresetCopy(tags[i]))
+                continue;
+
+            var preset = symbol.TypeName is null
+                ? _index.Resolve(tags[i].Value.Trim())
+                : _index.ResolveOfType(tags[i].Value.Trim(), symbol.TypeName);
+            if (preset is null)
+                continue;
+
+            if (visited.Contains(preset.Id))
+            {
+                cycleAt ??= preset.Id;
+                continue;
+            }
+
+            var copied = PresetLayers(preset, visited, chain, ref cycleAt)
+                .Where(item => !IsPresetFlag(item.Tag));
+            var after = tags.Skip(i + 1).Where(t => !IsPresetCopy(t)).Select(t => (symbol.Id, t));
+            return [.. copied, .. after];
+        }
+
+        return [.. tags.Where(t => !IsPresetCopy(t)).Select(t => (symbol.Id, t))];
+    }
+
+    /// <summary>
+    ///     A tag read again onto a value already there. In the same object it is a repeat: a list gains
+    ///     its entries, a single value is replaced, and the first occurrence keeps the provenance. Read
+    ///     after a copy it is the object's own write over the preset's, so it carries the object as its
+    ///     origin and the preset's value as the one it displaced.
+    /// </summary>
+    private static Accum ReadAgain(Accum earlier, string layerId, VariantTag tag, RepeatMode repeatMode,
+        bool multipleAllowed)
+    {
+        var sameLayer = string.Equals(earlier.OriginObjectId, layerId, StringComparison.OrdinalIgnoreCase);
+
+        if (repeatMode == RepeatMode.ADD && multipleAllowed)
+        {
+            var occurrence = new Accum(tag.TagName, tag.Value, tag.Fragment, layerId, tag.Origin,
+                VariantMode.Merge, !sameLayer || earlier.EverInBase, earlier.Value);
+            if (earlier.Occurrences is { } occurrences)
+            {
+                occurrences.Add(occurrence);
+                return earlier;
+            }
+
+            return earlier with { Occurrences = [earlier, occurrence] };
+        }
+
+        if (repeatMode == RepeatMode.ADD)
+        {
+            var merged = MergeValues(earlier.Value, tag.Value);
+            var fragment = $"<{tag.TagName}>{merged}</{tag.TagName}>";
+            return sameLayer
+                ? earlier with { Value = merged, Fragment = fragment }
+                : new Accum(tag.TagName, merged, fragment, layerId, tag.Origin, VariantMode.Merge, true,
+                    earlier.Value);
+        }
+
+        return sameLayer
+            ? earlier with { Value = tag.Value, Fragment = tag.Fragment, Origin = tag.Origin }
+            : new Accum(tag.TagName, tag.Value, tag.Fragment, layerId, tag.Origin, VariantMode.Replace, true,
+                earlier.Value);
     }
 
     private (List<GameSymbol> Chain, bool Cyclic, string? CycleAt) BuildChain(GameSymbol root)

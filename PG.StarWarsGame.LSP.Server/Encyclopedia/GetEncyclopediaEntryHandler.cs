@@ -13,6 +13,7 @@ using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Project;
 using PG.StarWarsGame.LSP.Server.ShipNames;
 using PG.StarWarsGame.LSP.Xml.Abilities;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.Encyclopedia;
 
@@ -39,10 +40,9 @@ public sealed class GetEncyclopediaEntryHandler
     /// </summary>
     private const string FallbackSource = "Fallback";
 
-    // Resolving the workspace root and asking for its catalog is shared with the XML diagnostics
-    // and the model preview - see WorkspaceIconCatalog, which is also where the bug lived that had
-    // this asking DI for a concrete type nothing registers.
-    private readonly IWorkspaceIconCatalog _catalog;
+    // The icons come from the resolver, the one source of truth for an asset name (#498): the mega
+    // texture tier the Mod Browser's texture page reads is the same lookup.
+    private readonly IGameAssetResolver _assets;
     private readonly ILspConfigurationProvider _config;
 
     // Only to ask whether a project ships the conventional mega texture, which decides whether its
@@ -61,7 +61,7 @@ public sealed class GetEncyclopediaEntryHandler
 
     public GetEncyclopediaEntryHandler(IGameIndexService indexService, ISchemaProvider schema,
         IVariantTagSource tagSource, ILspConfigurationProvider config,
-        IWorkspaceIconCatalog catalog,
+        IGameAssetResolver assets,
         IShipNameCatalogProvider shipNames,
         IModProjectReloadService projects,
         IFileSystem fileSystem)
@@ -70,7 +70,7 @@ public sealed class GetEncyclopediaEntryHandler
         _schema = schema;
         _tagSource = tagSource;
         _config = config;
-        _catalog = catalog;
+        _assets = assets;
         _shipNames = shipNames;
         _projects = projects;
         _fileSystem = fileSystem;
@@ -184,12 +184,12 @@ public sealed class GetEncyclopediaEntryHandler
     ///     reason. Fetched once per request and shared by the portrait, the ability slots and the
     ///     Against panels.
     /// </summary>
-    private Task<IconCatalog?> GetCatalogAsync(CancellationToken ct)
+    private Task<IIconLookup?> GetCatalogAsync(CancellationToken ct)
     {
-        return _catalog.GetAsync(ct);
+        return _assets.IconsAsync(ct);
     }
 
-    private static EncyclopediaIcon? ResolveIcon(IconCatalog? catalog, EffectiveObject effective)
+    private static EncyclopediaIcon? ResolveIcon(IIconLookup? catalog, EffectiveObject effective)
     {
         var iconName = effective.ValueOf(EncyclopediaTags.IconName);
         if (catalog is null || string.IsNullOrEmpty(iconName))
@@ -270,7 +270,7 @@ public sealed class GetEncyclopediaEntryHandler
     ///     null per field when that entry is absent - the client keeps its CSS rendition either way,
     ///     so this can only improve the card, never break it.
     /// </summary>
-    private static EncyclopediaChrome? ResolveChrome(IconCatalog? catalog, EncyclopediaLayout layout)
+    private static EncyclopediaChrome? ResolveChrome(IIconLookup? catalog, EncyclopediaLayout layout)
     {
         if (catalog is null)
             return null;
@@ -315,7 +315,7 @@ public sealed class GetEncyclopediaEntryHandler
     }
 
     private static EncyclopediaImage? ResolveAbilityIcon(
-        IconCatalog? catalog, string type, string? alternateIconName)
+        IIconLookup? catalog, string type, string? alternateIconName)
     {
         // The rules themselves live in AbilityIconResolver, shared with the model preview's
         // Gameplay lens: two copies of this precedence would be two places for it to drift.
@@ -336,7 +336,7 @@ public sealed class GetEncyclopediaEntryHandler
     }
 
     private static IReadOnlyList<EncyclopediaAbility> ResolveAbilities(
-        EffectiveObject effective, IconCatalog? catalog)
+        EffectiveObject effective, IIconLookup? catalog)
     {
         // Through the shared reader. This walked the block with its own HAP pass until the preview
         // needed the same list, and two walkers is two places for "which child names the type" to
@@ -369,7 +369,7 @@ public sealed class GetEncyclopediaEntryHandler
     ///     name still shows one.
     /// </summary>
     private static IReadOnlyList<EncyclopediaReference> ResolveReferences(
-        EffectiveObjectResolver resolver, ILocalisationIndex loca, IconCatalog? catalog, string? rawValue)
+        EffectiveObjectResolver resolver, ILocalisationIndex loca, IIconLookup? catalog, string? rawValue)
     {
         if (string.IsNullOrWhiteSpace(rawValue))
             return [];

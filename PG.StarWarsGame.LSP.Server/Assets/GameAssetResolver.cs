@@ -4,7 +4,9 @@
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
+using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Assets;
@@ -35,18 +37,31 @@ namespace PG.StarWarsGame.LSP.Server.Assets;
 ///         <c>.dds</c> is the texture lookup's, <see cref="IGameAssetResolver.LocateTexture" /> by
 ///         <see cref="GameTextureName.Candidates" /> (#420).
 ///     </para>
+///     <para>
+///         With no install configured, a file the shipped game holds still EXISTS - the baseline lists it -
+///         and resolves in the <see cref="GameAssetTier.Shipped" /> tier, without bytes. An icon a mega
+///         texture packs resolves in the <see cref="GameAssetTier.MegaTexture" /> tier, through
+///         <see cref="LocateIcon" /> only (#498).
+///     </para>
 /// </remarks>
 public sealed class GameAssetResolver(
     IFileHelper fileHelper,
     ILspConfigurationProvider config,
     IModProjectReloadService? projects,
     IMegArchiveSet archives,
+    IMegEntryReader archiveEntries,
+    IGameIndexService index,
+    IIconNameIndex iconNames,
+    IWorkspaceIconCatalog icons,
     ILogger<GameAssetResolver> logger) : IGameAssetResolver
 {
     /// <summary>
     ///     The directories a <c>.pgproj</c> can name as asset roots, as game-relative prefixes.
     /// </summary>
     private static readonly string[] AssetRootPrefixes = ["data/art/", "data/audio/"];
+
+    /// <summary>The name table over the listing it was built from; a new listing gets a new table.</summary>
+    private HeldNames? _names;
 
     public GameAssetTiers Tiers => new(
         WorkspaceRoots().Count,
@@ -75,7 +90,7 @@ public sealed class GameAssetResolver(
         if (game is { } gameDirectory && fileHelper.FindInWorkspace([gameDirectory.Root], normalized) is { } inGame)
             return new GameAssetLocation(gameRelativePath, inGame, gameDirectory.Tier);
 
-        if (archives.TryRead(normalized) is not null)
+        if (archives.Contains(normalized))
             return new GameAssetLocation(gameRelativePath, normalized, GameAssetTier.Archive);
 
         // The base game folder as the expansion's fallback: consulted only once the archives missed.
@@ -83,7 +98,44 @@ public sealed class GameAssetResolver(
             && fileHelper.FindInWorkspace([fallbackDirectory.Root], normalized) is { } inFallback)
             return new GameAssetLocation(gameRelativePath, inFallback, fallbackDirectory.Tier);
 
+        // No install to read the shipped game from: the baseline's listing says what it holds. With an
+        // install, the install answers and a name it lacks does not exist.
+        if (game is null && index.Current.AssetFiles.IsPackedAsset(normalized))
+            return new GameAssetLocation(gameRelativePath, normalized, GameAssetTier.Shipped);
+
         return null;
+    }
+
+    public AssetNameTable Names
+    {
+        get
+        {
+            var listing = index.Current.AssetFiles;
+            if (_names is { } held && ReferenceEquals(held.Listing, listing))
+                return held.Table;
+
+            var table = new AssetNameTable(listing, iconNames);
+            _names = new HeldNames(listing, table);
+            return table;
+        }
+    }
+
+    public async Task<IIconLookup?> IconsAsync(CancellationToken ct)
+    {
+        return await icons.GetAsync(ct);
+    }
+
+    public IEnumerable<string> EntriesOf(string archivePath)
+    {
+        return archiveEntries.EnumerateEntryPaths(archivePath);
+    }
+
+    public GameAssetLocation? LocateIcon(string name)
+    {
+        var file = GameTextureName.FileName(name);
+        return !string.IsNullOrEmpty(file) && iconNames.Contains(file)
+            ? new GameAssetLocation(name, file, GameAssetTier.MegaTexture)
+            : null;
     }
 
     public byte[]? Read(string gameRelativePath)
@@ -94,8 +146,19 @@ public sealed class GameAssetResolver(
 
     public byte[]? Read(GameAssetLocation location)
     {
-        if (location.Tier == GameAssetTier.Archive)
-            return archives.TryRead(location.ResolvedPath);
+        switch (location.Tier)
+        {
+            case GameAssetTier.Archive:
+                return archives.TryRead(location.ResolvedPath);
+            // Listed, and nothing to read it from.
+            case GameAssetTier.Shipped:
+                return null;
+            // The catalog cuts the icon from whichever mega texture the workspace reads. It is built once and
+            // cached; the wait is the one IIconNameIndex already makes on the same catalog.
+            case GameAssetTier.MegaTexture:
+                return IconsAsync(CancellationToken.None).GetAwaiter().GetResult()
+                    ?.Resolve(location.ResolvedPath)?.Png;
+        }
 
         try
         {
@@ -189,4 +252,6 @@ public sealed class GameAssetResolver(
             ? (baseDirectory, null)
             : ((expansion, GameAssetTier.ExpansionLoose), baseDirectory);
     }
+
+    private sealed record HeldNames(IAssetFileIndex Listing, AssetNameTable Table);
 }

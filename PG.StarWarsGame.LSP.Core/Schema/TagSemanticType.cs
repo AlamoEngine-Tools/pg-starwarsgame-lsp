@@ -110,5 +110,22 @@ public enum TagSemanticType
     ///     consumer looks slot 0 up as an object type and requires a planet. So slot 0 resolves
     ///     against the tag's own <c>referenceType</c>, never against the Faction pool.
     /// </summary>
-    PlanetValuePair
+    PlanetValuePair,
+
+    /// <summary>
+    ///     The enclosing object becomes a copy of the object the value names, of its own type, at the
+    ///     tag's place in the object: every tag before it is discarded, a single value after it replaces
+    ///     the copy's, and a list tag after it follows its repeat rule against the copy's. The object
+    ///     keeps its own name. A second such tag copies again. Used by <c>SFXEvent.Use_Preset</c>.
+    ///     Measured in the 2024 engine: the copy is made while the event is parsed, from events already
+    ///     registered, and a name that resolves to nothing leaves the event as parsed so far.
+    /// </summary>
+    PresetCopy,
+
+    /// <summary>
+    ///     Marks an object as a preset to copy from. A copy made through a <see cref="PresetCopy" /> tag
+    ///     does not carry it: the engine clears it on the copy, and only a tag written after the copy
+    ///     sets it again. Used by <c>SFXEvent.Is_Preset</c>.
+    /// </summary>
+    PresetFlag
 }

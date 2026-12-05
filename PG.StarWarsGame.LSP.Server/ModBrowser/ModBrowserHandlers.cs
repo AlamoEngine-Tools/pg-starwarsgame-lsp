@@ -10,64 +10,43 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Xml;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
 /// <summary>
-///     Serves an outline's pages with their counts, and the project's layers (#270).
+///     Serves an outline's pages with their counts, the project's layers (#270) and the outlines
+///     there are (#383).
 /// </summary>
 public sealed class GetSymbolOutlineHandler(
-    IGameIndexService index,
-    ISchemaProvider schema,
+    ModBrowserOutlines outlines,
     IProjectLayerMap layers)
     : IJsonRpcRequestHandler<GetSymbolOutlineParams, GetSymbolOutlineResult>
 {
     public Task<GetSymbolOutlineResult> Handle(GetSymbolOutlineParams request, CancellationToken cancellationToken)
     {
-        var catalog = SymbolCatalog.For(index.Current, schema);
-        return Task.FromResult(new GetSymbolOutlineResult(catalog.Outline(request.Outline),
-            layers.Layers.Select(l => new SymbolLayer(l.Rank, l.Name)).ToList()));
+        return Task.FromResult(new GetSymbolOutlineResult(outlines.Pages(request.Outline),
+            [.. layers.Layers.Select(l => new SymbolLayer(l.Rank, l.Name))]) { Outlines = outlines.Keys });
     }
 }
 
 /// <summary>Serves one page of entries, or one relation of an entry, filtered and paged (#270).</summary>
-public sealed class GetSymbolPageHandler(
-    IGameIndexService index,
-    ISchemaProvider schema,
-    IVariantTagSource tags,
-    IGameAssetResolver assets)
+public sealed class GetSymbolPageHandler(ModBrowserOutlines outlines)
     : IJsonRpcRequestHandler<GetSymbolPageParams, GetSymbolPageResult>
 {
     public Task<GetSymbolPageResult> Handle(GetSymbolPageParams request, CancellationToken cancellationToken)
     {
-        var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
-        if (request.Parent is not { } parent) return Task.FromResult(catalog.Page(request));
-
-        var rows = new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets))
-            .Rows(parent.Page, parent.Id, parent.Relation);
-        return Task.FromResult(catalog.Filter(rows ?? [], request));
+        return Task.FromResult(outlines.Page(request));
     }
 }
 
 /// <summary>Serves one entry, opened: its row and its relations, counted (#270).</summary>
-public sealed class GetSymbolNodeHandler(
-    IGameIndexService index,
-    ISchemaProvider schema,
-    IVariantTagSource tags,
-    IGameAssetResolver assets,
-    IFileHelper fileHelper)
+public sealed class GetSymbolNodeHandler(ModBrowserOutlines outlines)
     : IJsonRpcRequestHandler<GetSymbolNodeParams, GetSymbolNodeResult>
 {
     public Task<GetSymbolNodeResult> Handle(GetSymbolNodeParams request, CancellationToken cancellationToken)
     {
-        var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
-        return Task.FromResult(new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),
-                EntryFiles.For(assets, fileHelper))
-            .Node(request.Page, request.Id));
+        return Task.FromResult(outlines.Node(request.Page, request.Id, request.Path));
     }
 }
 
@@ -80,15 +59,23 @@ public sealed class GetSymbolPreviewHandler(
     IFileHelper fileHelper,
     IDocumentTextSource texts,
     IXmlDiagnosticsCollector diagnostics,
-    ILspConfigurationProvider config)
+    ILspConfigurationProvider config,
+    IEnumerable<IScriptLoaders> scriptLoaders,
+    ModBrowserOutlines outlines)
     : IJsonRpcRequestHandler<GetSymbolPreviewParams, GetSymbolPreviewResult>
 {
     public Task<GetSymbolPreviewResult> Handle(GetSymbolPreviewParams request, CancellationToken cancellationToken)
     {
+        // A source with a page of its own for the entry answers; every other entry is the index's,
+        // previewed by the adapter of its type.
+        if (outlines.Preview(request.Page, request.Id) is { } own) return Task.FromResult(own);
+
         var current = index.Current;
-        var catalog = SymbolCatalog.For(current, schema);
-        var relations = new SymbolRelations(current, schema, tags, catalog, ModelProxies.For(current, assets),
-            EntryFiles.For(assets, fileHelper));
+        var catalog = SymbolCatalog.For(current, assets.Names, schema);
+        var relations = new SymbolRelations(current, schema, tags, catalog, assets.Names,
+            ModelProxies.For(current, assets),
+            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
+            EntryFiles.InMegaTexture(assets));
         return Task.FromResult(new SymbolPreviews(current, relations, texts, diagnostics, fileHelper.FileSystem,
                 ModelProxies.BonesFor(current, assets), schema, config.Current.Locale)
             .Preview(request.Page, request.Id));
@@ -98,7 +85,7 @@ public sealed class GetSymbolPreviewHandler(
 /// <summary>
 ///     The file on disk an entry is: a script's document, or an asset where the asset resolver finds
 ///     it loose - in the project, or in the game's folder. One the resolver finds only inside an
-///     archive has no file of its own.
+///     archive, in the game's listing alone or in a mega texture has no file of its own.
 /// </summary>
 internal static class EntryFiles
 {
@@ -108,9 +95,18 @@ internal static class EntryFiles
         // to the host's file manager, so it is made one clean path of the file system's own.
         return id => id.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
             ? fileHelper.FileUriToPath(id)
-            : assets.Locate(id) is { Tier: not GameAssetTier.Archive } location
+            : assets.Locate(id) is { IsFile: true } location
                 ? fileHelper.FileSystem.Path.GetFullPath(location.ResolvedPath)
                 : null;
+    }
+
+    /// <summary>
+    ///     Whether an entry is an icon a mega texture packs: a bare name, as a <c>.mtd</c> records its icons,
+    ///     that the resolver locates as one. A path is a file, whatever it ends in.
+    /// </summary>
+    public static Func<string, bool> InMegaTexture(IGameAssetResolver assets)
+    {
+        return id => !id.Contains('/') && assets.LocateIcon(id) is not null;
     }
 }
 
@@ -151,7 +147,7 @@ internal static class ModelProxies
         try
         {
             var model = AloModelReader.Read(bytes);
-            return new ModelRead(model.Proxies.Select(p => p.Name).ToList(), model.Bones.Count);
+            return new ModelRead([.. model.Proxies.Select(p => p.Name)], model.Bones.Count);
         }
         catch
         {

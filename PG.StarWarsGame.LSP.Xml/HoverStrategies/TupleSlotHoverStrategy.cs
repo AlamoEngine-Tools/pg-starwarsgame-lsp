@@ -44,7 +44,7 @@ internal sealed class TupleSlotHoverStrategy : IXmlHoverStrategy
                 ReferenceKind.Enum => EnumHover(item, ctx.Locale, ctx.Messages, line, column),
                 ReferenceKind.ModelFile or ReferenceKind.TextureFile or ReferenceKind.AudioFile
                     or ReferenceKind.MapFile => HoverUtility.BuildAssetReferenceHover(
-                        tagDef with { ReferenceKind = item.Slot.ReferenceKind }, item.Text, ctx.Index.AssetFiles,
+                        tagDef with { ReferenceKind = item.Slot.ReferenceKind }, item.Text, ctx.Names,
                         line, column, item.Text.Length, ctx.Messages),
                 _ => null
             };

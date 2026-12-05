@@ -107,4 +107,31 @@ describe("panel projects", () => {
             /const pendingProjectGateway = new RoutedLspGateway\(\s*\(\) =>\s*\(?clients\.size === 1 \? primaryClient\(\)\?\.gateway : undefined\)?,/,
         );
     });
+
+    // A localisation file and a story are opened in their project's Mod Browser (#386): the
+    // standalone localisation editor is gone, and the story graph is the editor a story's page opens.
+    it("opens a localisation file and a story in the Mod Browser alone", () => {
+        const files = (dir) =>
+            fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+                const full = path.join(dir, entry.name);
+                return entry.isDirectory() ? files(full) : /\.tsx?$/.test(entry.name) ? [full] : [];
+            });
+        const texts = files(src).map((file) => ({ file: path.relative(src, file), text: fs.readFileSync(file, "utf8") }));
+        const root = path.join(src, "..");
+        const manifest = fs.readFileSync(path.join(root, "package.json"), "utf8");
+        const bundles = fs.readFileSync(path.join(root, "esbuild.js"), "utf8");
+
+        const retired = /\bLocalisationEditorPanel\b|\baetCreditsEditor\b|\baetTranslationEditor\b/;
+        assert.deepEqual(texts.filter((t) => retired.test(t.text)).map((t) => t.file), []);
+        assert.doesNotMatch(manifest, retired);
+        assert.doesNotMatch(bundles, /translationEditor\.tsx|creditsEditor\.tsx/);
+
+        // The graph opens a battle's graph from its own; nothing else opens one but a story's page.
+        assert.deepEqual(
+            texts
+                .filter((t) => /\bStoryGraphPanel\.show\(/.test(t.text))
+                .map((t) => t.file),
+            ["modBrowserPanel.ts", "storyGraphPanel.ts"],
+        );
+    });
 });

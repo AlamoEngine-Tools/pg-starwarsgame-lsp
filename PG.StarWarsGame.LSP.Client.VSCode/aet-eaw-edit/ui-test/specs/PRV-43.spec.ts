@@ -53,7 +53,9 @@ async function clip(): Promise<Clip | null> {
 /** The play button of the card labelled `label`: whether it reads as pressed, and which glyph it draws. */
 async function card(label: string): Promise<Card> {
     return browser.execute((name: string) => {
-        const button = document.querySelector(`.anim-card .anim-play[aria-label="${name}"]`);
+        const button = document.querySelector(
+            `.play-card .play-card-button[aria-label="${name}"]`,
+        );
         return {
             pressed: button?.getAttribute("aria-pressed") ?? null,
             glyph: button?.querySelector("svg")?.getAttribute("class") ?? "",
@@ -64,7 +66,10 @@ async function card(label: string): Promise<Card> {
 async function press(selector: string): Promise<void> {
     const element = await browser.$(selector);
     await element.waitForExist({ timeout: 30_000 });
-    await browser.execute((e) => (e as unknown as HTMLElement).click(), element);
+    await browser.execute(
+        (e) => (e as unknown as HTMLElement).click(),
+        element,
+    );
     await browser.pause(600);
 }
 
@@ -72,7 +77,9 @@ async function untilEnded(): Promise<void> {
     await browser.waitUntil(
         async () => {
             const now = await clip();
-            return now !== null && !now.running && now.time >= now.duration - 1e-3;
+            return (
+                now !== null && !now.running && now.time >= now.duration - 1e-3
+            );
         },
         { timeout: 30_000, timeoutMsg: "The clip did not run to its end" },
     );
@@ -89,7 +96,8 @@ describe("PRV-43", () => {
         await command("aet-eaw-edit.lsp.previewAssembledUnit", "Stormtrooper");
         const seen = await inNewestWebview(async () => {
             await press('button.rotary-pos[title^="Animation"]');
-            const chokedeath = '.anim-card .anim-play[aria-label="Chokedeath"]';
+            const chokedeath =
+                '.play-card .play-card-button[aria-label="Chokedeath"]';
 
             // A card ran to its end, and pressed again.
             await press(chokedeath);
@@ -108,13 +116,21 @@ describe("PRV-43", () => {
             const resumed = await clip();
 
             // A take ran to its end, and pressed again.
-            const take = '.anim-card .anim-take[title="ei_trooper_die_00"]';
+            const take = '.play-card .anim-take[title="ei_trooper_die_00"]';
             await press(take);
             await untilEnded();
             await press(take);
             const takeAgain = await clip();
 
-            return { ended, again, before, paused, pausedCard, resumed, takeAgain };
+            return {
+                ended,
+                again,
+                before,
+                paused,
+                pausedCard,
+                resumed,
+                takeAgain,
+            };
         });
         console.log(`PRV-43 ${JSON.stringify(seen)}`);
 

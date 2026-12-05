@@ -7,6 +7,7 @@ import type { AnimationTransport } from "../useAnimationTransport";
 import * as l10n from "@vscode/l10n";
 import { DockSection } from "../../shared/DockSection";
 import { Icon } from "../../shared/Icon";
+import { PlayCard } from "../../shared/PlayCard";
 import { AnimationTile } from "../AnimationTile";
 
 export interface AnimationsSectionProps {
@@ -36,28 +37,14 @@ export function AnimationsSection({
                                             The rest pose is a card of the clips' own shape, its stop
                                             in their play column. It was a row half their height
                                             with its glyph beside the name (#294, review). */}
-                    <div
-                        className={
-                            "anim-card" +
-                            (player.animation === null ? " active" : "")
-                        }
-                    >
-                        <button
-                            type="button"
-                            className="anim-play"
-                            aria-pressed={player.animation === null}
-                            aria-label={l10n.t("Rest pose")}
-                            title={l10n.t("Stop - show the rest pose")}
-                            onClick={() => player.setAnimation(null)}
-                        >
-                            <Icon name="stop" size={16} />
-                        </button>
-                        <span className="anim-card-body">
-                            <span className="anim-name">
-                                {l10n.t("Rest pose")}
-                            </span>
-                        </span>
-                    </div>
+                    <PlayCard
+                        name={l10n.t("Rest pose")}
+                        title={l10n.t("Stop - show the rest pose")}
+                        icon="stop"
+                        active={player.animation === null}
+                        pressed={player.animation === null}
+                        onPress={() => player.setAnimation(null)}
+                    />
 
                     {/* Family, then action, then its takes.
 

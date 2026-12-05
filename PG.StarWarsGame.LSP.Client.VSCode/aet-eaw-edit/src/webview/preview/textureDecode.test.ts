@@ -197,4 +197,27 @@ describe("decodeTexture", () => {
         assert.equal(texture.generateMipmaps, true);
         assert.equal(texture.mipmaps.length, 0);
     });
+
+    // Measured on FoC's shipped textures (#498): two 1024x768 screens are 32-bit RGB with no alpha
+    // mask, X8R8G8B8, which three.js's DDS loader refuses. The fourth byte is padding, so every texel
+    // is opaque.
+    it("decodes a 32-bit DDS with no alpha mask, every texel opaque", () => {
+        const file = uncompressedDds(2, 2);
+        const header = new Int32Array(file.buffer, 0, 32);
+        header[20] = 0x40; // RGB, no alpha pixels
+        header[26] = 0;
+        // Level 0's first texel, stored blue, green, red, padding.
+        file.set([30, 20, 10, 0], 128);
+
+        const texture = decodeTexture(file, "dds");
+
+        assert.ok(texture !== null);
+        const levels = texture.mipmaps as { data: Uint8Array; width: number }[];
+        assert.deepEqual(
+            levels.map((level) => level.width),
+            [2, 1],
+        );
+        assert.deepEqual([...levels[0].data.subarray(0, 4)], [10, 20, 30, 255]);
+        assert.equal(levels[1].data[3], 255);
+    });
 });

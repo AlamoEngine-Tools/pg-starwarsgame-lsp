@@ -25,10 +25,15 @@ describe("PRV-34", () => {
             expect(game.tags).toEqual([]);
             await selectRow(GAME_ONLY);
             await railExpand(GAME_ONLY, 1);
-            const relations = await railChildren(GAME_ONLY);
-            for (const relation of relations.filter((r) => TAG_RELATIONS.includes(r.label)))
+            await railExpand("Relations", 2);
+            const folded = await railChildren("Relations");
+            expect(folded.map((r) => r.label)).toContain("Referenced objects");
+            for (const relation of [...(await railChildren(GAME_ONLY)), ...folded].filter((r) => TAG_RELATIONS.includes(r.label)))
                 expect(relation).toMatchObject({ inert: true, title: "Not in the mod's files" });
-            expect(relations.find((r) => r.label === "Overrides")).toMatchObject({ inert: true, title: "Defined once" });
+            expect(folded.find((r) => r.label === "Overrides")).toMatchObject({
+                inert: true,
+                title: "Defined once",
+            });
             await openRow(GAME_ONLY);
             expect((await actions()).find((a) => a.label === "Go to definition")).toMatchObject({
                 disabled: true,

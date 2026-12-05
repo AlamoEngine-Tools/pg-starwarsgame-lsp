@@ -48,12 +48,45 @@ public sealed class AssetCatalogBuilderTest
     }
 
     private static AssetCatalogBuilder Build(MockFileSystem fs, IGameIndexService svc,
-        IMegEntryReader? megReader = null)
+        IMegEntryReader? megReader = null, IMegaTextureNames? megaTextures = null)
     {
         var fh = new FileHelper(fs);
         return new AssetCatalogBuilder(fh, svc, new FakeLspConfigurationProvider(),
-            megReader ?? NoMegEntries.Instance, new MegArchiveLoadOrder(fh),
+            megReader ?? NoMegEntries.Instance, megaTextures ?? NoMegaTextureNames.Instance,
+            new MegArchiveLoadOrder(fh),
             NullLogger<AssetCatalogBuilder>.Instance);
+    }
+
+    private sealed class FakeMegaTextureNames(string mtdPath, params string[] names) : IMegaTextureNames
+    {
+        public IReadOnlyList<string> NamesIn(string path)
+        {
+            // Either separator, as the library's reader opens either.
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(mtdPath), StringComparison.OrdinalIgnoreCase)
+                ? names
+                : [];
+        }
+    }
+
+    // #498: a project's own mega texture packs icons no file holds, as the game's does; the listing names
+    // them as the baseline names the game's - bare and lowercase - so the Mod Browser lists them too.
+    [Fact]
+    public void Apply_ListsTheIconsAProjectsOwnMegaTexturePacks_WithTheProjectsRank()
+    {
+        var root = Root("ws");
+        var mtd = Path.Combine(root, "data", "art", "textures", "mt_commandbar.mtd");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [mtd] = new([0]),
+            [Path.Combine(root, "data", "art", "textures", "mt_commandbar.tga")] = new([0])
+        });
+        var svc = new FakeGameIndexService();
+
+        Build(fs, svc, megaTextures: new FakeMegaTextureNames(mtd, "I_BUTTON_OWN_WING.TGA"))
+            .Apply(AssetProject(root, Path.Combine(root, "data", "art")));
+
+        Assert.True(svc.Current.AssetFiles.Contains("i_button_own_wing.tga"));
+        Assert.Equal(0, svc.Current.AssetFiles.LayerRankOf("i_button_own_wing.tga"));
     }
 
     private sealed class FakeMegEntryReader(params (string Path, IReadOnlyList<string> Entries)[] archives)

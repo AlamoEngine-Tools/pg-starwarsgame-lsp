@@ -29,7 +29,7 @@ import type {
 } from "../protocol/modBrowser";
 import type { GetModelDetailResult } from "../protocol/modelPreview";
 import {
-    actionChoices,
+    actionItems,
     locationLabel,
     originLabel,
     PREVIEW_ACTIONS,
@@ -55,6 +55,11 @@ import { Icon, IconName, SeverityMark } from "./shared/Icon";
 import { Panel } from "./shared/Panel";
 import { problemLook, problemTag } from "./shared/problemLook";
 import { TreeRow } from "./shared/TreeRow";
+import { SoundCanvas } from "./sound/SoundCanvas";
+import { channelsLabel, durationLabel, rateLabel } from "./sound/soundModel";
+import type { SoundReading } from "./sound/soundReading";
+import { TextureCanvas } from "./texture/TextureCanvas";
+import type { TextureReading } from "./texture/textureReading";
 
 /** What the preview asks of the panel around it. */
 export interface PreviewHandlers {
@@ -68,6 +73,10 @@ export interface PreviewHandlers {
     card: (objectId: string, width: number) => ReactNode;
     /** A model's detail - its bones, meshes and proxies - from its project's server. */
     modelDetail: (model: string) => Promise<GetModelDetailResult | null>;
+    /** A texture's reading by its name, shared by its Picture and Texture tiles (#498). */
+    texture: (name: string) => Promise<TextureReading>;
+    /** A sound's reading by its path, shared by its Waveform and Sound tiles (#499). */
+    sound: (path: string) => Promise<SoundReading>;
 }
 
 /** The icon each action shows. */
@@ -76,8 +85,12 @@ export const ACTION_ICONS: Record<string, IconName> = {
     previewUnit: "preview3d",
     previewModel: "preview3d",
     previewClip: "preview3d",
+    viewTexture: "texture",
+    playSound: "waveform",
     encyclopedia: "encyclopediaCard",
     effectiveObject: "effectiveObject",
+    // A story's graph: the graph proper, opened in a panel of its own.
+    storyGraph: "flow",
     copyName: "copy",
     reveal: "reveal",
 };
@@ -214,6 +227,38 @@ function Tile({
                     model={tile.objectId}
                     place={place}
                     load={handlers.modelDetail}
+                />
+            ) : null;
+        case "picture":
+            return tile.objectId ? (
+                <PicturePanel
+                    name={tile.objectId}
+                    place={place}
+                    load={handlers.texture}
+                />
+            ) : null;
+        case "texture":
+            return tile.objectId ? (
+                <TextureFactsPanel
+                    name={tile.objectId}
+                    place={place}
+                    load={handlers.texture}
+                />
+            ) : null;
+        case "waveform":
+            return tile.objectId ? (
+                <WaveformPanel
+                    path={tile.objectId}
+                    place={place}
+                    load={handlers.sound}
+                />
+            ) : null;
+        case "sound":
+            return tile.objectId ? (
+                <SoundFactsPanel
+                    path={tile.objectId}
+                    place={place}
+                    load={handlers.sound}
                 />
             ) : null;
         case "entries":
@@ -493,6 +538,156 @@ function Problems({
  * same nesting and the same subtrees folded at first - read from the model by its project's server.
  * To look, not to act: the eyes and the inspector are the model preview's, a click away.
  */
+/** A texture's reading, asked for when its tile opens; undefined until it arrives. */
+function useTextureReading(
+    name: string,
+    load: (name: string) => Promise<TextureReading>,
+): TextureReading | undefined {
+    const [reading, setReading] = useState<TextureReading | undefined>();
+    useEffect(() => {
+        let live = true;
+        setReading(undefined);
+        void load(name).then((result) => {
+            if (live) {
+                setReading(result);
+            }
+        });
+        return () => {
+            live = false;
+        };
+    }, [name, load]);
+    return reading;
+}
+
+/** A texture's picture, fitted to the tile over a checkered ground (#498). */
+function PicturePanel({
+    name,
+    place,
+    load,
+}: {
+    name: string;
+    place: React.CSSProperties;
+    load: (name: string) => Promise<TextureReading>;
+}): React.JSX.Element {
+    const reading = useTextureReading(name, load);
+    return (
+        <Panel title={l10n.t("Picture")} flush style={place}>
+            <TextureCanvas reading={reading} />
+        </Panel>
+    );
+}
+
+/** What the decoded file says about itself: its dimensions, format, mip levels and alpha channel. */
+function TextureFactsPanel({
+    name,
+    place,
+    load,
+}: {
+    name: string;
+    place: React.CSSProperties;
+    load: (name: string) => Promise<TextureReading>;
+}): React.JSX.Element {
+    const reading = useTextureReading(name, load);
+    const facts = reading?.facts ?? null;
+    return (
+        <Panel title={l10n.t("Texture")} style={place}>
+            {reading === undefined ? null : facts === null ? (
+                <p className="empty">{l10n.t("Not readable")}</p>
+            ) : (
+                <dl className="kv-rows">
+                    <dt>{l10n.t("Dimensions")}</dt>
+                    <dd className="number">
+                        {l10n.t("{0} x {1}", facts.width, facts.height)}
+                    </dd>
+                    <dt>{l10n.t("Format")}</dt>
+                    <dd>{facts.format}</dd>
+                    <dt>{l10n.t("Mip levels")}</dt>
+                    <dd className="number">{facts.mips.toLocaleString()}</dd>
+                    <dt>{l10n.t("Alpha channel")}</dt>
+                    <dd>{facts.alpha ? l10n.t("Yes") : l10n.t("No")}</dd>
+                </dl>
+            )}
+        </Panel>
+    );
+}
+
+/** A sound's reading, asked for when its tile opens; undefined until it arrives. */
+function useSoundReading(
+    path: string,
+    load: (path: string) => Promise<SoundReading>,
+): SoundReading | undefined {
+    const [reading, setReading] = useState<SoundReading | undefined>();
+    useEffect(() => {
+        let live = true;
+        setReading(undefined);
+        void load(path).then((result) => {
+            if (live) {
+                setReading(result);
+            }
+        });
+        return () => {
+            live = false;
+        };
+    }, [path, load]);
+    return reading;
+}
+
+/** A sound's waveform across the page (#499). It plays nothing: the sound player does. */
+function WaveformPanel({
+    path,
+    place,
+    load,
+}: {
+    path: string;
+    place: React.CSSProperties;
+    load: (path: string) => Promise<SoundReading>;
+}): React.JSX.Element {
+    const reading = useSoundReading(path, load);
+    return (
+        <Panel title={l10n.t("Waveform")} flush style={place}>
+            <SoundCanvas reading={reading} />
+        </Panel>
+    );
+}
+
+/** What the decoded file says about itself: its length, sample rate, channels and encoding. */
+function SoundFactsPanel({
+    path,
+    place,
+    load,
+}: {
+    path: string;
+    place: React.CSSProperties;
+    load: (path: string) => Promise<SoundReading>;
+}): React.JSX.Element {
+    const reading = useSoundReading(path, load);
+    const facts = reading?.facts ?? null;
+    return (
+        <Panel title={l10n.t("Sound")} style={place}>
+            {reading === undefined ? null : facts === null ? (
+                <p className="empty">{l10n.t("Not readable")}</p>
+            ) : (
+                <dl className="kv-rows">
+                    <dt>{l10n.t("Duration")}</dt>
+                    <dd className="number">
+                        {facts.duration === null
+                            ? l10n.t("Not playable")
+                            : durationLabel(facts.duration)}
+                    </dd>
+                    <dt>{l10n.t("Sample rate")}</dt>
+                    <dd className="number">{rateLabel(facts.sampleRate)}</dd>
+                    <dt>{l10n.t("Channels")}</dt>
+                    <dd>{channelsLabel(facts.channels)}</dd>
+                    <dt>{l10n.t("Encoding")}</dt>
+                    <dd>{facts.encoding}</dd>
+                    <dt>{l10n.t("File size")}</dt>
+                    <dd className="number">{fileSize(facts.size)}</dd>
+                </dl>
+            )}
+        </Panel>
+    );
+}
+
 function ModelTreePanel({
     model,
     place,
@@ -611,9 +806,10 @@ function EntryList({
 }
 
 /**
- * The entry's actions as dock tiles, in one order everywhere: go to definition first, the type's
- * own next, copying the name last. One that does not apply stays, disabled, with why. A column
- * beside the grid when there is room for one, a row above it when there is not.
+ * The entry's actions as dock tiles, in one order everywhere (`actionItems`): the type's default
+ * first where it has one, go to definition next, the type's own after, copying the name last. One
+ * that does not apply stays, disabled, with why. A column beside the grid when there is room for one,
+ * a row above it when there is not.
  */
 function Actions({
     actions,
@@ -625,8 +821,7 @@ function Actions({
     /** The column's width, beside the grid; absent when the actions run across above it. */
     width?: number;
 }): React.JSX.Element {
-    const [[, definition], ...groups] = actionChoices(true, actions);
-    const items = [definition, ...groups.flat()];
+    const items = actionItems(actions);
     return (
         <nav
             className="preview-actions"

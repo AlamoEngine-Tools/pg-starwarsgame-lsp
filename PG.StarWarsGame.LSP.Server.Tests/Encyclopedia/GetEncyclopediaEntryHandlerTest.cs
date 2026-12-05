@@ -57,7 +57,7 @@ public sealed class GetEncyclopediaEntryHandlerTest
         return new GetEncyclopediaEntryHandler(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
             source,
             config ?? new FakeLspConfigurationProvider(),
-            new NoWorkspaceIcons(), new NoShipNames(), new StubProjects(null), new MockFileSystem());
+            new IconAssets(new NoWorkspaceIcons()), new NoShipNames(), new StubProjects(null), new MockFileSystem());
     }
 
     private static VariantTag Tag(string name, string value)

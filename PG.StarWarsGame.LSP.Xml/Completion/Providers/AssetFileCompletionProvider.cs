@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -13,7 +14,8 @@ namespace PG.StarWarsGame.LSP.Xml.Completion.Providers;
 ///     <see cref="Core.Assets.IAssetFileIndex" />, filtered by the extensions allowed for the tag's
 ///     <see cref="ReferenceKind" /> and prefix-filtered against the token being typed.
 /// </summary>
-public sealed class AssetFileCompletionProvider : IXmlCompletionProvider
+/// <summary>The asset files of a reference's kind, as the resolver lists them (#498).</summary>
+public sealed class AssetFileCompletionProvider(IGameAssetResolver assets) : IXmlCompletionProvider
 {
     public bool CanHandle(XmlTagDefinition tag)
     {
@@ -27,15 +29,16 @@ public sealed class AssetFileCompletionProvider : IXmlCompletionProvider
             return [];
 
         var partial = GamePaths.Forward(partialValue);
+        var names = assets.Names;
 
         return extensions
-            .SelectMany(index.AssetFiles.GetByExtension)
+            .SelectMany(names.Enumerate)
             .Where(path => Matches(path, partial))
             .Select(path =>
             {
                 var slash = path.LastIndexOf('/');
                 var fileName = slash >= 0 ? path[(slash + 1)..] : path;
-                var isPacked = index.AssetFiles.IsPackedAsset(path);
+                var isPacked = names.IsShipped(path);
                 return new ValueProposal
                 {
                     Label = fileName,

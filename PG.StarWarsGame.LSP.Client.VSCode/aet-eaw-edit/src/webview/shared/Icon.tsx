@@ -34,6 +34,7 @@ import {
     IconAsterisk,
     IconAtom,
     IconAxisX,
+    IconBell,
     IconBolt,
     IconBone,
     IconBook,
@@ -66,10 +67,13 @@ import {
     IconEyeDotted,
     IconFileCode,
     IconFilter,
+    IconFolder,
     IconFolderOpen,
+    IconFolders,
     IconFilterOff,
     IconFlag,
     IconFlame,
+    IconFocus2,
     IconGauge,
     IconGitBranch,
     IconGift,
@@ -81,6 +85,7 @@ import {
     IconHistory,
     IconId,
     IconInfoCircle,
+    IconLanguage,
     IconLayersUnion,
     IconLayoutGrid,
     IconLink,
@@ -98,6 +103,7 @@ import {
     IconPerspective,
     IconPhoto,
     IconPin,
+    IconPinned,
     IconPlanet,
     IconPlayerPause,
     IconPlayerPlay,
@@ -126,6 +132,7 @@ import {
     IconSparkles,
     IconStack2,
     IconStackBack,
+    IconStackFront,
     IconStairsUp,
     IconSun,
     IconSunHigh,
@@ -143,6 +150,7 @@ import {
     IconUsers,
     IconView360,
     IconVolume,
+    IconWaveSine,
     IconWind,
     IconWorld,
     IconX,
@@ -188,6 +196,10 @@ import {
     IconTrophy,
     IconUserPlus,
     IconUserX,
+    IconRobot,
+    IconRoute2,
+    IconUser,
+    IconUserCircle,
     IconZoomIn,
     IconZoomOut,
 } from "@tabler/icons-react";
@@ -210,6 +222,10 @@ const ICONS = {
     effects: IconFlame,
     texture: IconTexture,
     detail: IconStack2,
+    // A picture repeated two by two, to see whether its edges meet.
+    tiled: IconLayoutGrid,
+    // A sound's waveform: the sound player (#499). Not `audio`, which is the kind of entry listed.
+    waveform: IconWaveSine,
 
     // A break, not a prohibition. This was a crossed-out circle, which is the glyph for OFF - and
     // it was the same glyph the faction palette uses for "no team tint", where it is right. Seen
@@ -329,6 +345,10 @@ const ICONS = {
     moreActions: IconDots,
     /** Keeps a preview tab open, so the next entry opened gets a tab of its own. */
     pin: IconPin,
+    /** Pins a filter's pick for the project, the value its clear button goes back to (#381). */
+    pinSelection: IconPin,
+    /** A filter whose pick is pinned for the project. */
+    pinnedSelection: IconPinned,
     /** The column a table is sorted by, and which way. */
     sortAscending: IconArrowUp,
     sortDescending: IconArrowDown,
@@ -346,6 +366,8 @@ const ICONS = {
     definition: IconFileCode,
     /** Shows a file in the operating system's file manager. */
     reveal: IconFolderOpen,
+    /** Goes to where the open entry is in the tree beside it: a reticle, but not `target`'s crosshair. */
+    revealInTree: IconFocus2,
     expanded: IconChevronDown,
     collapsed: IconChevronRight,
     // A band that folds away upwards and opens downwards - the dock's header. The chevron points
@@ -384,6 +406,8 @@ const ICONS = {
     searchScope: IconColumns,
     // Entries that only repeat the layer below this file - the localisation search's quick filter.
     layerBelow: IconStackBack,
+    // Which layer an entry comes from - the Mod Browser's search and its column filter.
+    origin: IconStackFront,
     // The story graph's three dropdown filters: a branch of the story, an event's lifecycle, and
     // whether the faction's manifest runs a plot or holds it suspended.
     branch: IconGitBranch,
@@ -418,6 +442,21 @@ const ICONS = {
     mediaCompletes: IconMessageCheck,
     // The tint that shows which edges the story has run along.
     flow: IconRoute,
+    map: IconMap,
+    tradeRoute: IconRoute2,
+    rolePlayer: IconUser,
+    roleHuman: IconUserCircle,
+    roleAi: IconRobot,
+    // What a story holds besides its battles (#497). A plot file is a file, drawn as one; a
+    // notification is what a script raises for an event to hear; an AI trigger is what an event
+    // sets for the AI to read, so it is the AI's glyph.
+    plotFile: IconFileCode,
+    notification: IconBell,
+    aiTrigger: IconRobot,
+    // A campaign set, as the campaign view drew it: a folder of the campaigns that share it. The
+    // plain folder holds the campaigns of no set.
+    campaignSet: IconFolders,
+    folder: IconFolder,
     // Stepping INTO a battle's own graph from its node, and back OUT to the campaign event that
     // opens it. A pair of plain arrows: the two are a direction of travel between graphs.
     openSubgraph: IconArrowRight,
@@ -477,6 +516,11 @@ const ICONS = {
     behaviour: IconActivity,
     // One value of an enum.
     enumValue: IconPoint,
+    // The Localisation outline's files and their keys: texts in several languages.
+    localisation: IconLanguage,
+    // The Story outline's campaigns and their factions' stories: the world a story plays in, as
+    // `world` is on the story graph.
+    campaign: IconWorld,
     // What a story event type is, on its tile in the story graph's palette: one glyph per kind
     // of thing that happened. Events that are one thing under two names share one. The events
     // that are about a planet, a flag, credits, speech or a script take the story's own marks

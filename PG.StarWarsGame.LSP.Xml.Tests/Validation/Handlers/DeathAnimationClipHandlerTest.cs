@@ -8,6 +8,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
@@ -53,7 +54,10 @@ public sealed class DeathAnimationClipHandlerTest
             AssetFiles = new MergedAssetFileIndex(files)
         };
 
-        return XmlHandlerTestFixtures.EmptyCtx with { Index = index, Objects = new FakeObjects("Clone", tags) };
+        return XmlHandlerTestFixtures.EmptyCtx with
+        {
+            Index = index, Assets = new ListedAssets(index), Objects = new FakeObjects("Clone", tags)
+        };
     }
 
     [Fact]

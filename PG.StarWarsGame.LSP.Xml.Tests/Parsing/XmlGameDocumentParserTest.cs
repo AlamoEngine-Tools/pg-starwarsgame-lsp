@@ -1096,6 +1096,28 @@ public sealed class XmlGameDocumentParserTest
         Assert.Equal("SpaceUnit", reference.ExpectedTypeName); // enclosing object's type, not GameObjectType
     }
 
+    /// <summary>
+    ///     An SFX event that copies a preset names it on the symbol: the last copy tag's, since a later
+    ///     copy replaces whatever an earlier one brought (#499, measured in the 2024 engine).
+    /// </summary>
+    [Fact]
+    public async Task ParseAsync_PresetCopy_Tag_Sets_PresetId_FromTheLastCopy()
+    {
+        var schema = new SchemaProviderBuilder().Build();
+        schema.Add(Type("SFXEvent"));
+        schema.Add(RefTag("Use_Preset", "SFXEvent") with { SemanticType = TagSemanticType.PresetCopy });
+        var registry = new FakeFileTypeRegistry();
+        registry.Register("sfx.xml", ["SFXEvent"]);
+
+        var result = await Build(schema, registry).ParseAsync("file:///sfx.xml",
+            """<SFXEvents><SFXEvent Name="E"><Use_Preset>P1</Use_Preset><Use_Preset> P2 </Use_Preset></SFXEvent></SFXEvents>""",
+            1, TestContext.Current.CancellationToken);
+
+        var sym = Assert.Single(result.Symbols);
+        Assert.Equal("P2", sym.PresetId);
+        Assert.Null(sym.VariantBaseId);
+    }
+
     // ── behaviours on the symbol ────────────────────────────────────────────
     //
     // A behaviour answers what an object IS, so kind-filtered completion reads it for every

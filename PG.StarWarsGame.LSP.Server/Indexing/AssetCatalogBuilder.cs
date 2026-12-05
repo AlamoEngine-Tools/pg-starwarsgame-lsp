@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -23,16 +24,18 @@ public sealed class AssetCatalogBuilder
     private readonly IGameIndexService _indexService;
     private readonly ILogger<AssetCatalogBuilder> _logger;
     private readonly IMegEntryReader _megEntries;
+    private readonly IMegaTextureNames _megaTextures;
     private readonly MegArchiveLoadOrder _megLoadOrder;
 
     public AssetCatalogBuilder(IFileHelper fileHelper, IGameIndexService indexService,
-        ILspConfigurationProvider configProvider, IMegEntryReader megEntries, MegArchiveLoadOrder megLoadOrder,
-        ILogger<AssetCatalogBuilder> logger)
+        ILspConfigurationProvider configProvider, IMegEntryReader megEntries, IMegaTextureNames megaTextures,
+        MegArchiveLoadOrder megLoadOrder, ILogger<AssetCatalogBuilder> logger)
     {
         _fileHelper = fileHelper;
         _indexService = indexService;
         _configProvider = configProvider;
         _megEntries = megEntries;
+        _megaTextures = megaTextures;
         _megLoadOrder = megLoadOrder;
         _logger = logger;
     }
@@ -104,12 +107,35 @@ public sealed class AssetCatalogBuilder
             }
         }
 
+        // A project's own mega texture packs icons no file holds. The baseline names the game's by the
+        // .mtd's entries, bare and lowercase; a project's are named the same way, with its rank (#498).
+        // The .mtd the icon catalog reads, and only where its atlas is there too, as the catalog requires.
+        var ownMegaTexture = false;
+        foreach (var layer in config.Layers.Where(l => l.ProjectDirectory is not null))
+        {
+            var settings = layer.Icons ?? IconProjectSettings.Default;
+            var mtd = _fileHelper.FileSystem.Path.Combine(layer.ProjectDirectory!, settings.MtdPath);
+            var atlas = _fileHelper.FileSystem.Path.Combine(layer.ProjectDirectory!, settings.TexturePath);
+            if (!_fileHelper.FileSystem.File.Exists(mtd) || !_fileHelper.FileSystem.File.Exists(atlas))
+                continue;
+
+            ownMegaTexture = true;
+            foreach (var name in _megaTextures.NamesIn(mtd))
+                if (name.Trim() is { Length: > 0 } icon)
+                    workspace.Add((icon.ToLowerInvariant(), layer.Rank));
+        }
+
+        // A metafile overrides and never merges: a project's own mega texture REPLACES the game's, so the
+        // game's icons - the baseline's bare names, which are .mtd entries - are not there to list. The
+        // icon catalog draws by the same rule.
+        IEnumerable<string> shipped = ownMegaTexture ? baseline.Where(path => path.Contains('/')) : baseline;
+
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(
                 "Asset catalog: {Workspace} workspace asset(s) ({Packed} from MEG archives) merged with {Baseline} baseline asset(s)",
                 workspace.Count, packed, baseline.Count);
 
-        _indexService.ApplyAssetFiles(MergedAssetFileIndex.MergeLayered(baseline, workspace));
+        _indexService.ApplyAssetFiles(MergedAssetFileIndex.MergeLayered(shipped, workspace));
     }
 
     /// <summary>The rank of the project whose folder holds <paramref name="path" />, the deepest one first.</summary>

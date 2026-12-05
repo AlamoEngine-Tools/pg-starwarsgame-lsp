@@ -57,10 +57,10 @@ internal static class SlotItemChecks
                 ctx.Messages.Format("SlotItemChecks_IsNotAValidModel", value, slot.Label, tag.Tag),
                 Id: DiagnosticIds.TupleSlotModelFileFormat);
 
-        if (AssetFileLookup.Resolve(ctx.Index.AssetFiles, value, rule) is { } found)
+        if (ctx.Names.Find(value, rule.AllowedExtensions, rule.TextureLookup) is { } found)
         {
             if (rule.TextureLookup &&
-                AssetFileLookup.UnreachedDds(ctx.Index.AssetFiles, value, found, rule.AllowedExtensions) is { } dds)
+                ctx.Names.UnreachedDds(value, found, rule.AllowedExtensions) is { } dds)
                 return new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
                     ctx.Messages.Format("TextureDdsNotReached_OpensTheNameAsWritten", value, found, dds),
                     Id: DiagnosticIds.TextureDdsNotReached);
@@ -71,13 +71,13 @@ internal static class SlotItemChecks
                 : null;
         }
 
-        if (rule.ResolvesFromMegaTexture && ctx.IconNames?.Contains(value) == true)
+        if (rule.ResolvesFromMegaTexture && ctx.Names.IsIcon(value))
             return null;
 
         return new XmlDiagnosticResult(rule.MissingSeverity,
             ctx.Messages.Format("SlotItemChecks_FileWasNotFoundIn", ctx.Messages.Format(rule.NounKey), value)
             + (rule.TextureLookup
-                ? AssetFileLookup.UnsearchedTgaHint(ctx.Index.AssetFiles, value, rule.AllowedExtensions, ctx.Messages)
+                ? UnsearchedTgaHint.Of(ctx, value, rule.AllowedExtensions)
                 : string.Empty),
             Id: slot.ReferenceKind == ReferenceKind.ModelFile
                 ? DiagnosticIds.TupleSlotModelFileExistence

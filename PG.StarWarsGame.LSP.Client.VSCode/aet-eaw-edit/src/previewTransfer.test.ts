@@ -15,6 +15,7 @@ import {
     TRANSFER_OK,
     TRANSFER_UNKNOWN,
     TransferFrame,
+    transferPayload,
     transferRequest,
 } from "./previewTransfer";
 
@@ -143,6 +144,43 @@ test("a transfer is collected: the id goes out, the bytes come back", async () =
     } finally {
         server.close();
     }
+});
+
+test("a payload is the transfer's bytes, the word that the copy stands, or why there is neither", async () => {
+    const transfer = { pipe: "p", id, length: 3, format: "dds" };
+    const bytes = new Uint8Array([1, 2, 3]);
+
+    assert.deepEqual(
+        await transferPayload(
+            undefined,
+            { transfer, version: "v2" },
+            async () => bytes,
+        ),
+        { data: bytes, error: null, version: "v2", unchanged: false },
+    );
+    assert.deepEqual(
+        await transferPayload("v1", { version: "v1" }, async () => bytes),
+        { data: null, error: null, version: "v1", unchanged: true },
+    );
+    assert.deepEqual(
+        await transferPayload(undefined, { transfer }, async () => {
+            throw new PreviewTransferError("The pipe closed");
+        }),
+        {
+            data: null,
+            error: "The pipe closed",
+            version: null,
+            unchanged: false,
+        },
+    );
+    assert.deepEqual(
+        await transferPayload(
+            undefined,
+            { error: "Not found" },
+            async () => bytes,
+        ),
+        { data: null, error: "Not found", version: null, unchanged: false },
+    );
 });
 
 test("a large transfer arrives whole", async () => {

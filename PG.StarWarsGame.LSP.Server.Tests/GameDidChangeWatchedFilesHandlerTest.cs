@@ -82,6 +82,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
                 new IndexFingerprints(schemaProvider, new LuaApiSchemaProvider([]), registry, fileHelper),
                 NullLogger<DocumentIndexer>.Instance),
             new AssetCatalogBuilder(fileHelper, idx, new FakeLspConfigurationProvider(), NoMegEntries.Instance,
+                NoMegaTextureNames.Instance,
                 new MegArchiveLoadOrder(fileHelper), NullLogger<AssetCatalogBuilder>.Instance),
             new ModelCatalogBuilder(fileHelper, idx, new NullModelBoneCatalogCache(),
                 NullLogger<ModelCatalogBuilder>.Instance),

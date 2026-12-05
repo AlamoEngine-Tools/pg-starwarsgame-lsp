@@ -66,19 +66,19 @@ public sealed class GetProjectileHandler(
 ///     catalog scan that already reads every file records which they are, and those are left out
 ///     (#270). One no scan has seen is offered.
 /// </remarks>
-public sealed class ListModelsHandler(IGameIndexService indexService)
+public sealed class ListModelsHandler(IGameIndexService indexService, IGameAssetResolver assets)
     : IJsonRpcRequestHandler<ListModelsParams, ListModelsResult>
 {
     private const string ModelFolder = "data/art/models/";
 
     public Task<ListModelsResult> Handle(ListModelsParams request, CancellationToken cancellationToken)
     {
-        var assets = indexService.Current.AssetFiles;
+        var names = assets.Names;
         var particleSystems = indexService.Current.ParticleSystems;
-        var models = assets.GetByExtension(".alo")
+        var models = names.Enumerate(".alo")
             .Where(p => p.StartsWith(ModelFolder, StringComparison.OrdinalIgnoreCase))
             .Where(p => !particleSystems.Contains(ModelBoneKey.From(p)))
-            .Select(p => new PreviewModelEntry(MergedAssetFileIndex.FileNameOf(p), assets.IsPackedAsset(p)))
+            .Select(p => new PreviewModelEntry(MergedAssetFileIndex.FileNameOf(p), names.IsShipped(p)))
             // A name in two subfolders is one entry: the scene resolves by name, so a second row
             // would open the same model. The project's copy is the one kept, as it is the one the
             // scene will resolve to.
@@ -96,7 +96,6 @@ public sealed class GetPreviewSceneHandler(
     PreviewSceneBuilder builder,
     IGameAssetResolver assets,
     IMessageCatalog messages,
-    IWorkspaceIconCatalog icons,
     IPreviewCacheBuilder previewCache)
     : IJsonRpcRequestHandler<GetPreviewSceneParams, GetPreviewSceneResult>
 {
@@ -154,7 +153,7 @@ public sealed class GetPreviewSceneHandler(
         {
             // Only an object has ability rows to put icons on, so only this path pays for the
             // catalog - opening a bare .alo or an .ala never touches it.
-            var catalog = await icons.GetAsync(cancellationToken);
+            var catalog = await assets.IconsAsync(cancellationToken);
             return new GetPreviewSceneResult(
                 WithReticleIcons(builder.BuildForObject(request.ObjectId, catalog, request.Environment)));
         }

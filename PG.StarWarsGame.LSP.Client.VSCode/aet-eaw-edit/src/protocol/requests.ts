@@ -55,6 +55,10 @@ import type {
     GetProjectileResult,
     GetShaderSourceParams,
     GetShaderSourceResult,
+    GetSfxEventParams,
+    GetSfxEventResult,
+    GetSoundParams,
+    GetSoundResult,
     GetSubMeshGeometryParams,
     GetSubMeshGeometryResult,
     ListModelsResult,
@@ -79,6 +83,8 @@ import type {
     ResolveReferenceParams,
     ResolveReferenceResult,
     SetWorkspaceSettingsParams,
+    SetViewPinParams,
+    ViewStateDto,
     WorkspaceSettingsDto,
 } from "./workspace";
 
@@ -136,6 +142,8 @@ interface NamedRequests {
     >;
     "aet/getWorkspaceSettings": Request<NoParams, WorkspaceSettingsDto>;
     "aet/setWorkspaceSettings": Request<SetWorkspaceSettingsParams, unknown>;
+    "aet/getViewState": Request<NoParams, ViewStateDto>;
+    "aet/setViewPin": Request<SetViewPinParams, ViewStateDto>;
     "aet/getEffectiveObject": Request<
         { objectId: string; typeName?: string | null },
         GetEffectiveObjectResult
@@ -232,6 +240,8 @@ interface NamedRequests {
         GetModelTextureParams,
         GetModelTextureResult
     >;
+    "aet/getSound": Request<GetSoundParams, GetSoundResult>;
+    "aet/getSfxEvent": Request<GetSfxEventParams, GetSfxEventResult>;
     "aet/clearPreviewCache": Request<NoParams, { removed: number }>;
     "aet/cancelPreviewCacheBuild": Request<NoParams, unknown>;
 

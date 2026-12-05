@@ -55,7 +55,8 @@ public sealed class XmlHoverHandlerTest
                 config,
                 NullLogger<XmlHoverHandler>.Instance,
                 new FileHelper(new MockFileSystem()), ctx ?? new AllowAllEaWContext(),
-                strategies, messages ?? TestCatalogues.English),
+                strategies, messages ?? TestCatalogues.English,
+                new ListedAssets(indexService ?? new FakeGameIndexService())),
             host, schema, config);
     }
 

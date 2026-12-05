@@ -182,7 +182,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (variantRef is not null) references.Add(variantRef);
                 symbols.Add(new GameSymbol(id, GameSymbolKind.XmlObject, typeDef.TypeName,
                     new FileOrigin(documentUri, node.Line - 1, col), null, variantBaseId,
-                    CollectBehaviors(node), CollectFlags(node, flagTags)));
+                    CollectBehaviors(node), CollectFlags(node, flagTags), PresetOf(node)));
             }
         }
 
@@ -222,6 +222,25 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
         }
 
         return (null, null);
+    }
+
+    /// <summary>
+    ///     The preset an object copies (a tag with <see cref="TagSemanticType.PresetCopy" />,
+    ///     <c>SFXEvent.Use_Preset</c>), or null: the last copy tag's name, since a later copy replaces
+    ///     whatever an earlier one brought. Its reference is emitted with the object's other references.
+    /// </summary>
+    private string? PresetOf(HtmlNode objectNode)
+    {
+        string? preset = null;
+        foreach (var child in objectNode.ChildNodes.Where(n => n.NodeType == HtmlNodeType.Element))
+        {
+            if (_schema.GetTag(child.Name)?.SemanticType != TagSemanticType.PresetCopy) continue;
+
+            var name = child.InnerText.Trim();
+            if (name.Length > 0) preset = name;
+        }
+
+        return preset;
     }
 
     /// <summary>

@@ -282,6 +282,33 @@ function Invoke-Extra([string] $testId) {
             if (Test-Path $source) { Copy-Item $source $dest -Force }
             else { Write-Warning "PRV-61: $source not found; $dest is missing." }
         }
+        'PRV-93' {
+            # A texture of each format at its own size, and a DDS cut off in its header: every one generated, so
+            # no game file is part of the fixture.
+            $dest = 'C:\temp\aet-test-PRV-tex\Data\Art\Textures'
+            $make = Join-Path $here 'make_textures.py'
+            python $make dds (Join-Path $dest 'Prv93_Dds.dds') 64
+            python $make tga (Join-Path $dest 'Prv93_Tga.tga') 32
+            python $make png (Join-Path $dest 'Prv93_Png.png') 16
+            python $make broken (Join-Path $dest 'Prv93_Broken.dds')
+            # A whole mip chain, each level its own colour, for the texture viewer.
+            python $make ddsmips (Join-Path $dest 'Prv93_Mips.dds') 64
+        }
+        'PRV-94' {
+            # The project's own command bar mega texture, packing one button no file holds. It replaces the
+            # game's, so this project lists the game's buttons not at all.
+            $make = Join-Path $here 'make_textures.py'
+            python $make megatexture 'C:\temp\aet-test-PRV-mt\Data\Art\Textures'
+        }
+        'PRV-95' {
+            # A WAV tone, a silent MP3 and a WAV whose codec nothing decodes: every one generated, so no game file
+            # is part of the fixture.
+            $dest = 'C:\temp\aet-test-PRV-snd\Data\Audio\SFX'
+            $make = Join-Path $here 'make_sounds.py'
+            python $make wav (Join-Path $dest 'Prv95_Tone.wav') 3
+            python $make mp3 (Join-Path $dest 'Prv95_Silence.mp3') 3
+            python $make unplayable (Join-Path $dest 'Prv95_Unplayable.wav')
+        }
     }
 }
 

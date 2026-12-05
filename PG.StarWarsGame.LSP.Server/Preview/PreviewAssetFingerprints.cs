@@ -109,7 +109,7 @@ public sealed class PreviewAssetFingerprints(IGameAssetResolver assets, IFileHel
 
     public string? StampOf(GameAssetLocation location)
     {
-        if (location.Tier == GameAssetTier.Archive)
+        if (!location.IsFile)
             return null;
 
         try

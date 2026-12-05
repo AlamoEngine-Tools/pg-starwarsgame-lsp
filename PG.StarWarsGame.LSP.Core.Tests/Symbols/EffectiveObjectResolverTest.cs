@@ -692,6 +692,159 @@ public sealed class EffectiveObjectResolverTest
         Assert.Equal(fragment, TagNamed(result, "Unit_Abilities_Data").Fragment);
     }
 
+    // ── presets: a copy at the tag (SFXEvent.Use_Preset, #499) ───────────────
+    //
+    // Measured in the 2024 engine: at the copy tag the event becomes a copy of the preset, keeping its
+    // own name; tags before it are discarded; a single value after it replaces the copy's; a list tag
+    // after it follows its repeat rule against the copy's; the preset flag is not carried over; a name
+    // that resolves to nothing leaves the event as parsed.
+
+    private static FakeSchema PresetSchema()
+    {
+        return new FakeSchema()
+            .WithSemantic("Use_Preset", TagSemanticType.PresetCopy)
+            .WithSemantic("Is_Preset", TagSemanticType.PresetFlag)
+            .WithRepeat("Samples", RepeatMode.ADD);
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_TakesThePresetsTags_ButNotItsFlag()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Is_Preset", "Yes"), Tag("Priority", "3"), Tag("Samples", "a.wav"))
+            .With("E", Tag("Use_Preset", "P"), Tag("Max_Volume", "80"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.Equal(["E", "P"], result.Chain);
+        Assert.True(result.CopiesPreset);
+        Assert.Equal("3", TagNamed(result, "Priority").Value);
+        Assert.Equal(VariantProvenance.Inherited, TagNamed(result, "Priority").Provenance);
+        Assert.Equal("P", TagNamed(result, "Priority").OriginObjectId);
+        Assert.Equal("a.wav", TagNamed(result, "Samples").Value);
+        Assert.Equal(VariantProvenance.Added, TagNamed(result, "Max_Volume").Provenance);
+        Assert.DoesNotContain(result.Tags, t => t.TagName == "Is_Preset");
+        Assert.DoesNotContain(result.Tags, t => t.TagName == "Use_Preset");
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_DiscardsTheTagsWrittenBeforeIt()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Priority", "3"))
+            .With("E", Tag("Samples", "x.wav"), Tag("Use_Preset", "P"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.DoesNotContain(result.Tags, t => t.TagName == "Samples");
+        Assert.Equal("3", TagNamed(result, "Priority").Value);
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_ASingleValueAfterIt_ReplacesTheCopys()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Priority", "3"))
+            .With("E", Tag("Use_Preset", "P"), Tag("Priority", "5"));
+
+        var priority = TagNamed(Resolver(index, source, PresetSchema()).Resolve("E"), "Priority");
+
+        Assert.Equal("5", priority.Value);
+        Assert.Equal(VariantProvenance.Overridden, priority.Provenance);
+        Assert.Equal("3", priority.BaseValue);
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_AListAfterIt_AppendsToTheCopys()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Samples", "a.wav"))
+            .With("E", Tag("Use_Preset", "P"), Tag("Samples", "b.wav"));
+
+        var samples = TagNamed(Resolver(index, source, PresetSchema()).Resolve("E"), "Samples");
+
+        Assert.Equal("a.wav, b.wav", samples.Value);
+        Assert.Equal(VariantProvenance.Merged, samples.Provenance);
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_TheFlagWrittenAfterIt_IsTheEventsOwn()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Is_Preset", "Yes"))
+            .With("E", Tag("Use_Preset", "P"), Tag("Is_Preset", "Yes"));
+
+        var flag = TagNamed(Resolver(index, source, PresetSchema()).Resolve("E"), "Is_Preset");
+
+        Assert.Equal(VariantProvenance.Added, flag.Provenance);
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_APresetOfAPreset_IsCopiedWhole()
+    {
+        var index = WorkspaceIndex(Sym("Q"), Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("Q", Tag("Priority", "1"))
+            .With("P", Tag("Use_Preset", "Q"), Tag("Max_Volume", "50"), Tag("Is_Preset", "Yes"))
+            .With("E", Tag("Use_Preset", "P"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.Equal(["E", "P", "Q"], result.Chain);
+        Assert.Equal("Q", TagNamed(result, "Priority").OriginObjectId);
+        Assert.Equal("P", TagNamed(result, "Max_Volume").OriginObjectId);
+        Assert.DoesNotContain(result.Tags, t => t.TagName == "Is_Preset");
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_ANameThatResolvesToNothing_LeavesTheEventAsParsed()
+    {
+        var index = WorkspaceIndex(Sym("E"));
+        var source = new FakeTagSource()
+            .With("E", Tag("Samples", "x.wav"), Tag("Use_Preset", "NOPE"), Tag("Priority", "2"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.Equal(["E"], result.Chain);
+        Assert.Equal("x.wav", TagNamed(result, "Samples").Value);
+        Assert.Equal("2", TagNamed(result, "Priority").Value);
+        Assert.DoesNotContain(result.Tags, t => t.TagName == "Use_Preset");
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_ASecondCopy_DiscardsEverythingBeforeIt()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("Q"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Priority", "3"))
+            .With("Q", Tag("Max_Volume", "40"))
+            .With("E", Tag("Use_Preset", "P"), Tag("Samples", "x.wav"), Tag("Use_Preset", "Q"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.Equal(["E", "Q"], result.Chain);
+        Assert.Equal(["Max_Volume"], result.Tags.Select(t => t.TagName));
+    }
+
+    [Fact]
+    public void Resolve_PresetCopy_ACycle_StopsAndSaysWhere()
+    {
+        var index = WorkspaceIndex(Sym("P"), Sym("E"));
+        var source = new FakeTagSource()
+            .With("P", Tag("Use_Preset", "E"), Tag("Priority", "3"))
+            .With("E", Tag("Use_Preset", "P"));
+
+        var result = Resolver(index, source, PresetSchema()).Resolve("E");
+
+        Assert.True(result.Cyclic);
+        Assert.Equal("E", result.CycleObjectId);
+    }
+
     // ── fakes ────────────────────────────────────────────────────────────────
 
     private sealed class FakeTagSource : IVariantTagSource
@@ -766,6 +919,14 @@ public sealed class EffectiveObjectResolverTest
                 Tag = tag, ValueType = XmlValueType.TypeReference,
                 ReferenceKind = ReferenceKind.XmlObject, SemanticType = TagSemanticType.VariantParent
             };
+            return this;
+        }
+
+        public FakeSchema WithSemantic(string tag, TagSemanticType semantic)
+        {
+            var existing = _tags.GetValueOrDefault(tag)
+                           ?? new XmlTagDefinition { Tag = tag, ValueType = XmlValueType.NameReference };
+            _tags[tag] = existing with { SemanticType = semantic };
             return this;
         }
     }

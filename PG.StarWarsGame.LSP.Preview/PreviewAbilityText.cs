@@ -5,6 +5,7 @@ using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Preview;
 
@@ -44,7 +45,7 @@ public static class PreviewAbilityText
         PreviewAbility ability,
         string? alternateNameKey,
         string? alternateIconName,
-        IconCatalog? icons,
+        IIconLookup? icons,
         ILocalisationIndex? localisation,
         IList<PreviewProblem> problems,
         string? alternateDescriptionKey,
@@ -80,7 +81,7 @@ public static class PreviewAbilityText
     }
 
     private static string? Icon(
-        PreviewAbility ability, string? alternateIconName, IconCatalog? icons,
+        PreviewAbility ability, string? alternateIconName, IIconLookup? icons,
         IList<PreviewProblem> problems,
         IMessageCatalog messages)
     {

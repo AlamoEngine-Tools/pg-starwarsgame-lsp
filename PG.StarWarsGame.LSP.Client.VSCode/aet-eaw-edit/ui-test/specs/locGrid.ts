@@ -1,11 +1,39 @@
-// The localisation and credits grids, as the SET and PRJ tests read them. All but openTextFile run inside the
-// grid's webview.
+// The localisation and credits grids, as the SET and PRJ tests read them. All but the two openers run inside
+// the grid's webview. The grid is the shared table (#384), inside the grid's frame.
 import { browser } from "@wdio/globals";
+import { openOutline, rail, railClick } from "./modBrowser.js";
+import { inNewestWebview } from "./storyGraph.js";
+
+/** The grid's table. */
+export const GRID = ".grid-frame table.data-table";
+
+/** The grid's rows as drawn - the ones in view, since the table draws no others. */
+export const GRID_ROWS = `${GRID} tbody tr[data-row-key]`;
+
+/** What the grid scrolls in. */
+export const GRID_SCROLL = ".grid-frame .data-table-scroll";
 
 /**
- * Opens a file under the Localisation Editor view by its path of tree labels, as a reader does. Walked by
- * row level: the view expands its rows by itself, and a project and its own layer share a name, so the
- * page object's openItem picked the layer row 'Alpha' for the project row 'Alpha'.
+ * Opens a localisation file's grid where the grid is shown (#384): as the page of the file's list in the
+ * Mod Browser's Localisation outline. The file is named as the outline lists it - a set of language files
+ * by the set's name - and the project only where the window runs several.
+ */
+export async function openTextPage(file: string, project?: string): Promise<void> {
+    await openOutline("Localisation", project);
+    await inNewestWebview(async () => {
+        await browser.waitUntil(
+            async () => (await rail()).some((n) => n.depth === 0 && n.label.toLowerCase() === file.toLowerCase()),
+            { timeout: 120_000, timeoutMsg: `The Localisation outline lists no '${file}'` },
+        );
+        await railClick(file);
+    });
+}
+
+/**
+ * Opens a file under the Localisation Editor view by its path of tree labels, as a reader does - the way
+ * into the grid's own tab, which the tests of that view's projects and layers take. Walked by row level:
+ * the view expands its rows by itself, and a project and its own layer share a name, so the page object's
+ * openItem picked the layer row 'Alpha' for the project row 'Alpha'.
  */
 export async function openTextFile(...labels: string[]): Promise<void> {
     const workbench = await browser.getWorkbench();
@@ -73,15 +101,17 @@ export async function treeRows(): Promise<{ label: string; level: number }[]> {
 
 /** The grid's column headers - a sortable text grid's and an ordered credits grid's alike. */
 export async function columns(): Promise<string[]> {
-    await (await browser.$(".head-row")).waitForExist({ timeout: 120_000 });
-    return browser.execute(() =>
-        Array.from(document.querySelectorAll(".head-row > .cell:not(.column-menu)")).map((c) => (c.textContent ?? "").trim()),
+    await (await browser.$(`${GRID} thead`)).waitForExist({ timeout: 120_000 });
+    return browser.execute(
+        (grid: string) =>
+            Array.from(document.querySelectorAll(`${grid} thead th[data-column] .th-label`)).map((c) => (c.textContent ?? "").trim()),
+        GRID,
     );
 }
 
 /** Whether the header offers sorting, as a text grid's does and an ordered credits grid's does not. */
 export async function sortable(): Promise<boolean> {
-    return browser.execute(() => document.querySelector(".head-row .cell.sortable") !== null);
+    return browser.execute((grid: string) => document.querySelector(`${grid} thead th.sortable`) !== null, GRID);
 }
 
 /** The content tiles a credits file offers: label and badge. */
@@ -101,12 +131,14 @@ export async function footer(): Promise<string> {
 
 /** Every row drawn, its cells joined with ' | ' - an input cell (a key, a value) by its value. */
 export async function rowTexts(): Promise<string[]> {
-    return browser.execute(() =>
-        Array.from(document.querySelectorAll(".rows .data-row")).map((r) =>
-            Array.from(r.querySelectorAll(".cell"))
-                .map((c) => (c.querySelector("input")?.value ?? c.textContent ?? "").trim())
-                .join(" | "),
-        ),
+    return browser.execute(
+        (rows: string) =>
+            Array.from(document.querySelectorAll(rows)).map((r) =>
+                Array.from(r.querySelectorAll("td:not(.head-end)"))
+                    .map((c) => (c.querySelector("input")?.value ?? c.textContent ?? "").trim())
+                    .join(" | "),
+            ),
+        GRID_ROWS,
     );
 }
 
@@ -162,14 +194,28 @@ export async function columnChoices(): Promise<string[]> {
     return choices;
 }
 
-/** Presses a dock tile by its label. */
-export async function pressTile(label: string): Promise<void> {
+/**
+ * The page toolbar's buttons after Save and Discard - what the page does to its file - by the name each
+ * tooltip starts with, and whether it can be pressed.
+ */
+export async function fileActions(): Promise<Record<string, boolean>> {
+    return browser.execute(() =>
+        Object.fromEntries(
+            Array.from(document.querySelectorAll<HTMLButtonElement>(".page-toolbar-start button"))
+                .filter((b) => !b.classList.contains("toolbar-save") && !b.classList.contains("toolbar-discard"))
+                .map((b) => [(b.getAttribute("title") ?? "").split(" - ")[0], !b.disabled]),
+        ),
+    );
+}
+
+/** Presses one of the page toolbar's file actions, by the name its tooltip starts with. */
+export async function pressAction(label: string): Promise<void> {
     await browser.execute((name: string) => {
-        const tile = Array.from(document.querySelectorAll<HTMLButtonElement>(".dock-tile")).find(
-            (t) => (t.querySelector(".tile-label")?.textContent ?? "").trim() === name,
+        const action = Array.from(document.querySelectorAll<HTMLButtonElement>(".page-toolbar-start button")).find(
+            (b) => (b.getAttribute("title") ?? "").startsWith(`${name} - `),
         );
-        if (!tile) throw new Error(`No tile '${name}'`);
-        tile.click();
+        if (!action) throw new Error(`No file action '${name}'`);
+        action.click();
     }, label);
 }
 
@@ -182,9 +228,9 @@ export async function editCell(key: string, value: string, column = 1): Promise<
     await browser.waitUntil(
         async () =>
             browser.execute(
-                (wanted: string, at: number) => {
-                    for (const row of Array.from(document.querySelectorAll(".rows .data-row"))) {
-                        const cells = Array.from(row.querySelectorAll(".cell"));
+                (wanted: string, at: number, rows: string) => {
+                    for (const row of Array.from(document.querySelectorAll(rows))) {
+                        const cells = Array.from(row.querySelectorAll("td:not(.head-end)"));
                         const keyField = cells[0]?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
                         const keyText = (keyField?.value ?? cells[0]?.textContent ?? "").trim();
                         if (keyText !== wanted) continue;
@@ -198,6 +244,7 @@ export async function editCell(key: string, value: string, column = 1): Promise<
                 },
                 key,
                 column,
+                GRID_ROWS,
             ),
         { timeout: 60_000, timeoutMsg: `No row '${key}' with a language cell` },
     );

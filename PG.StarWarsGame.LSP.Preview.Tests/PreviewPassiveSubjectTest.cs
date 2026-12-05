@@ -197,7 +197,8 @@ public sealed class PreviewPassiveSubjectTest
             .With("Debris", Tag("Space_Model_Name", "Ev_stardestroyer_dead.alo"));
 
         return new PreviewSceneBuilder(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
-                tags, new PreviewSceneParticleTest.DirectoryAssets(models!), ResxMessageCatalog.Server("en"))
+                tags, new PreviewSceneParticleTest.DirectoryAssets(models!) { Listing = index.AssetFiles },
+                ResxMessageCatalog.Server("en"))
             .BuildForObject("Ship");
     }
 
@@ -217,7 +218,9 @@ public sealed class PreviewPassiveSubjectTest
         var tags = extra(new FakeVariantTagSource().With("Ship", shipTags));
 
         return new PreviewSceneBuilder(new FakeGameIndexService(index), new SchemaProviderBuilder().Build(),
-            tags, new FakeAssets("Ev_stardestroyer.alo"), ResxMessageCatalog.Server("en")).BuildForObject("Ship");
+                tags, new FakeAssets("Ev_stardestroyer.alo") { Listing = index.AssetFiles },
+                ResxMessageCatalog.Server("en"))
+            .BuildForObject("Ship");
     }
 
     private static GameSymbol Sym(string id, string typeName)

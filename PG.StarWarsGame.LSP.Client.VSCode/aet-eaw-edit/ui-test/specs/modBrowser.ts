@@ -3,8 +3,26 @@ import { browser } from "@wdio/globals";
 import { clickViewItem } from "../protocol.js";
 
 /** Opens a project's browser on an outline, as a click in the Mod Browser view does - under the project's row when several run. */
-export async function openOutline(outline: "Game Data" | "Assets" | "Scripts" | "Schema", project?: string): Promise<void> {
+export async function openOutline(
+    outline: "Game Data" | "Assets" | "Scripts" | "Schema" | "Localisation" | "Story",
+    project?: string,
+): Promise<void> {
     await (project === undefined ? clickViewItem("Mod Browser", outline) : clickViewItem("Mod Browser", project, outline));
+}
+
+/** The setting that says how many rows a list loads (#378). */
+export const MAX_ROWS = "aet-eaw-edit.editors.modBrowserMaxRows";
+
+/** Sets how many rows a list loads: a number, null for an emptied setting, "default" for one not set. Outside the panel. */
+export async function setMaxRows(value: number | null | "default"): Promise<void> {
+    await browser.executeWorkbench(
+        (vscode, key: string, to: number | null | "default") =>
+            vscode.workspace
+                .getConfiguration()
+                .update(key, to === "default" ? undefined : to, vscode.ConfigurationTarget.Global),
+        MAX_ROWS,
+        value,
+    );
 }
 
 /** Waits until the table lists rows, bringing the table's own tab forward if an entry's is in front. */
@@ -51,16 +69,33 @@ export async function rows(): Promise<TableRow[]> {
     );
 }
 
-/** The table's foot: its count line, and the Load more button. */
-export async function foot(): Promise<{ text: string; more: { disabled: boolean; title: string } }> {
+/** What the table's foot offers by name, in order: its icon buttons have none. */
+export async function footButtons(): Promise<string[]> {
+    return browser.execute(() =>
+        Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button"))
+            .map((b) => (b.textContent ?? "").trim())
+            .filter((label) => label !== ""),
+    );
+}
+
+/** The table's foot: its count line, and the Load more and Load all buttons. */
+export async function foot(): Promise<{
+    text: string;
+    more: { disabled: boolean; title: string };
+    all: { disabled: boolean; title: string };
+}> {
     return browser.execute(() => {
-        // By its label, not its place: the foot's first button is Clear all filters.
-        const button = Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button")).find(
-            (b) => (b.textContent ?? "").trim() === "Load more",
-        );
+        // By its label, not its place: the foot holds the clear control and the search plate as well.
+        const button = (label: string): { disabled: boolean; title: string } => {
+            const found = Array.from(document.querySelectorAll<HTMLButtonElement>(".data-table-foot button")).find(
+                (b) => (b.textContent ?? "").trim() === label,
+            );
+            return { disabled: found?.disabled ?? true, title: found?.getAttribute("title") ?? "" };
+        };
         return {
             text: (document.querySelector(".data-table-foot span")?.textContent ?? "").trim(),
-            more: { disabled: button?.disabled ?? true, title: button?.getAttribute("title") ?? "" },
+            more: button("Load more"),
+            all: button("Load all"),
         };
     });
 }
@@ -160,41 +195,225 @@ export async function railDoubleClick(label: string, depth?: number): Promise<vo
     await node.doubleClick();
 }
 
-/** Opens the search form if it is folded. */
-async function searchForm(): Promise<void> {
-    if (!(await (await browser.$("#mb-name")).isExisting())) {
-        await (await browser.$("button.search-head")).click();
+/** The list's search plate, on the table's lower right corner. */
+export const PLATE = ".data-table-foot .search-plate";
+
+/** Opens the search plate's field if it is closed. */
+export async function searchPlate(): Promise<void> {
+    const field = await browser.$(`${PLATE} .search-plate-field`);
+    if (!(await field.isExisting())) {
+        await (await browser.$(`${PLATE} .search-plate-toggle`)).click();
     }
-    await (await browser.$("#mb-name")).waitForExist({ timeout: 10_000 });
+    await field.waitForExist({ timeout: 10_000 });
 }
 
-/** Searches the list by name, with the Behaves like tags pressed that are named. */
-export async function search(name: string, kinds: string[] = [], origins: string[] = []): Promise<void> {
-    await searchForm();
-    await (await browser.$("button=Reset")).click();
-    await (await browser.$("#mb-name")).setValue(name);
-    for (const kind of kinds) {
-        await (await browser.$(`//button[contains(@class,'tag') and starts-with(normalize-space(), '${kind} (')]`)).click();
-    }
-    for (const origin of origins) {
-        await (await browser.$(`(//div[contains(@class,'search-grid')]/span[contains(@class,'tag-row')])[last()]/button[normalize-space()='${origin}']`)).click();
-    }
-    await (await browser.$("button=Search")).click();
+/** Opens or closes the list of one of the plate's pills. */
+async function pill(name: "Origin" | "Behaves like"): Promise<void> {
+    await searchPlate();
+    const button = await browser.$(`${PLATE} button.pill-list[aria-label^="${name} - "]`);
+    await button.waitForExist({ timeout: 10_000 });
+    await button.click();
+}
+
+/** The clear button of one of the plate's pills: what it says and whether it acts. */
+export async function pillClear(name: "Origin" | "Behaves like"): Promise<{ title: string; live: boolean; behindMark: boolean } | null> {
+    await searchPlate();
+    return browser.execute(
+        (plate: string, starts: string) => {
+            const list = document.querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`);
+            const frame = list?.closest(".pill-select");
+            const button = frame?.querySelector<HTMLButtonElement>(".pill-clear");
+            if (!frame || !button) return null;
+            const box = button.getBoundingClientRect();
+            return {
+                title: button.title,
+                live: !button.disabled,
+                behindMark: box.left >= frame.querySelector(".pill-mark")!.getBoundingClientRect().right - 1,
+            };
+        },
+        PLATE,
+        name,
+    );
+}
+
+/** Presses the clear button of one of the plate's pills with the pointer. */
+export async function clearPill(name: "Origin" | "Behaves like"): Promise<void> {
+    await searchPlate();
+    await (await browser.$(`${PLATE} .pill-clear[title="Clear the filter - ${name}"]`)).click();
     await browser.pause(1_500);
 }
 
-/** The Behaves like tags of the search form. */
+/** How the open plate is laid out: its width, its pills against the three slots, and what is above what. */
+export async function plateLayout(selector = PLATE): Promise<{
+    width: number;
+    /** Each pill's left edge and width as parts of the line it stands on, in slots of three. */
+    slots: number[];
+    even: boolean;
+    /** From the pills' lower edge to the field's upper edge. */
+    apart: number;
+    /** From the plate's left edge to the first pill. */
+    inset: number;
+    magnifierLeft: number;
+} | null> {
+    return browser.execute((plate: string) => {
+        const frame = document.querySelector<HTMLElement>(plate);
+        const line = frame?.querySelector<HTMLElement>(".search-plate-pills");
+        const field = frame?.querySelector<HTMLElement>(".search-plate-field");
+        if (!frame || !line || !field) return null;
+        const box = frame.getBoundingClientRect();
+        const pills = Array.from(line.children).map((pill) => pill.getBoundingClientRect());
+        const style = getComputedStyle(line);
+        const left = line.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+        const inner = line.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const gap = parseFloat(style.columnGap);
+        const slot = (inner - 2 * gap) / 3;
+        return {
+            width: Math.round(box.width),
+            slots: pills.map((pill) => Math.round((pill.left - left) / (slot + gap))),
+            even: pills.every((pill) => Math.abs(pill.width - slot) <= 1),
+            apart: Math.round(field.getBoundingClientRect().top - pills[0].bottom),
+            inset: Math.round(pills[0].left - box.left),
+            magnifierLeft: Math.round(frame.querySelector(".search-plate-toggle")!.getBoundingClientRect().left),
+        };
+    }, selector);
+}
+
+/** Drags the open plate's left edge by so many pixels; left is negative. */
+export async function dragPlate(by: number, selector = PLATE): Promise<void> {
+    const handle = await browser.$(`${selector} .search-plate-resize`);
+    await handle.waitForExist({ timeout: 10_000 });
+    await browser
+        .action("pointer")
+        .move({ origin: handle })
+        .down()
+        .move({ origin: "pointer", x: Math.trunc(by / 2), y: 0 })
+        .move({ origin: "pointer", x: by - Math.trunc(by / 2), y: 0 })
+        .up()
+        .perform();
+    await browser.pause(400);
+}
+
+/** Picks one row of an open pill's list, by how its label starts. */
+async function pick(starts: string): Promise<void> {
+    await (
+        await browser.$(`//div[contains(@class,'pill-flyout')]//label[contains(@class,'check-field')][starts-with(normalize-space(), '${starts}')]`)
+    ).click();
+}
+
+/** Puts the search back to nothing. */
+export async function resetSearch(): Promise<void> {
+    const reset = await browser.$(`${PLATE} .search-plate-reset`);
+    if (await reset.isEnabled()) {
+        await reset.click();
+        await browser.pause(1_000);
+    }
+}
+
+/** Searches the list by name, with the kinds and the origins picked that are named. */
+export async function search(name: string, kinds: string[] = [], origins: string[] = []): Promise<void> {
+    await resetSearch();
+    await searchPlate();
+    if (name !== "") {
+        await (await browser.$(`${PLATE} .search-plate-field`)).setValue(name);
+    }
+    if (kinds.length > 0) {
+        await pill("Behaves like");
+        for (const kind of kinds) {
+            await pick(`${kind} (`);
+        }
+        await pill("Behaves like");
+    }
+    if (origins.length > 0) {
+        await pill("Origin");
+        for (const origin of origins) {
+            await pick(origin);
+        }
+        await pill("Origin");
+    }
+    await browser.pause(1_500);
+}
+
+/** Types a pattern into the plate's field and keeps every other part of the search as it is. */
+export async function typePattern(text: string): Promise<void> {
+    await searchPlate();
+    await (await browser.$(`${PLATE} .search-plate-field`)).setValue(text);
+    await browser.pause(1_500);
+}
+
+/** Picks the entries of one pill whose labels start so, and keeps every other part of the search as it is. */
+export async function pickInPill(name: "Origin" | "Behaves like", starts: string[]): Promise<void> {
+    await pill(name);
+    for (const entry of starts) {
+        await pick(entry);
+    }
+    await pill(name);
+    await browser.pause(1_500);
+}
+
+/** What one of the plate's pills shows as its value. */
+export async function pillValue(name: "Origin" | "Behaves like"): Promise<string | null> {
+    await searchPlate();
+    return browser.execute(
+        (plate: string, starts: string) =>
+            document
+                .querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`)
+                ?.closest(".pill-select")
+                ?.querySelector(".pill-value")
+                ?.textContent?.trim() ?? null,
+        PLATE,
+        name,
+    );
+}
+
+/** The pin row at the foot of a pill's list (#381): what it says, whether it acts, and whether the pick is the pin. */
+export async function pinRow(
+    name: "Origin" | "Behaves like",
+): Promise<{ label: string; live: boolean; pressed: boolean; title: string; marked: boolean } | null> {
+    await pill(name);
+    const read = await browser.execute(
+        (plate: string, starts: string) => {
+            const frame = document.querySelector(`${plate} button.pill-list[aria-label^="${starts} - "]`)?.closest(".pill-select");
+            const row = frame?.querySelector<HTMLButtonElement>(".pill-flyout .pill-pin-row");
+            if (!frame || !row) return null;
+            return {
+                label: (row.textContent ?? "").trim(),
+                live: !row.disabled,
+                pressed: row.getAttribute("aria-pressed") === "true",
+                title: row.title,
+                marked: frame.querySelector(".pill-pinned") !== null,
+            };
+        },
+        PLATE,
+        name,
+    );
+    await pill(name);
+    return read;
+}
+
+/** Presses the pin row of a pill's list. */
+export async function pressPinRow(name: "Origin" | "Behaves like"): Promise<void> {
+    await pill(name);
+    await (await browser.$(`${PLATE} .pill-flyout .pill-pin-row`)).click();
+    await pill(name);
+    await browser.pause(1_500);
+}
+
+/** The rows of the plate's Behaves like pill. */
 export async function kindTags(): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
-    await searchForm();
-    return browser.execute(() => {
-        const row = document.querySelector(".search-grid .tag-row");
-        return Array.from(row?.querySelectorAll("button.tag") ?? []).map((b) => ({
-            label: (b.textContent ?? "").trim(),
-            disabled: (b as HTMLButtonElement).disabled,
-            title: b.getAttribute("title") ?? "",
-            pressed: b.getAttribute("aria-pressed") === "true",
-        }));
-    });
+    await pill("Behaves like");
+    const listed = await browser.execute(() =>
+        Array.from(document.querySelectorAll(".pill-flyout .check-field")).map((row) => {
+            const box = row.querySelector("input")!;
+            return {
+                label: (row.textContent ?? "").trim(),
+                disabled: box.disabled,
+                title: row.getAttribute("title") ?? "",
+                pressed: box.checked,
+            };
+        }),
+    );
+    await pill("Behaves like");
+    return listed;
 }
 
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -340,6 +559,64 @@ export async function railMenu(label: string, depth?: number): Promise<MenuItem[
 export async function railMenuPick(label: string, item: string, depth?: number): Promise<void> {
     await menuOf(railNode(label, depth), false);
     await (await browser.$(`//*[@role='menuitem'][normalize-space(text())='${item}']`)).click();
+}
+
+/**
+ * How the rows of an open list take its width: whether each runs from edge to edge of the block it stands
+ * in, each block as wide as the list, and whether none lies over the next - what a row's highlight is
+ * drawn on.
+ */
+export async function rowsFill(list: string, row: string): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    return browser.execute(
+        (listSelector: string, rowSelector: string) => {
+            const frame = document.querySelector<HTMLElement>(listSelector)!;
+            const inner = (el: HTMLElement) => ({
+                left: el.getBoundingClientRect().left + el.clientLeft,
+                width: el.clientWidth,
+            });
+            const list = inner(frame);
+            const rows = Array.from(frame.querySelectorAll<HTMLElement>(rowSelector));
+            const boxes = rows.map((r) => r.getBoundingClientRect());
+            return {
+                rows: boxes.length,
+                full: rows.every((r, at) => {
+                    const block = r.parentElement!;
+                    const own = inner(block);
+                    return (
+                        Math.abs(own.left - list.left) < 1 &&
+                        Math.abs(block.offsetWidth - list.width) < 1 &&
+                        Math.abs(boxes[at].left - own.left) < 1 &&
+                        Math.abs(boxes[at].width - own.width) < 1
+                    );
+                }),
+                // Within a block: a row scrolled out of a block still has a box past its edge.
+                apart: boxes.every(
+                    (b, at) =>
+                        at === 0 ||
+                        rows[at].parentElement !== rows[at - 1].parentElement ||
+                        b.top >= boxes[at - 1].bottom - 0.5,
+                ),
+            };
+        },
+        list,
+        row,
+    );
+}
+
+/** Opens the context menu of a table row and says how its items take its width. */
+export async function menuRowsFill(name: string): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    await menuOf(rowOf(name), false);
+    const fill = await rowsFill(".row-menu", '[role="menuitem"]');
+    await browser.keys("Escape");
+    return fill;
+}
+
+/** Opens the list of one of the plate's pills and says how its rows take its width. */
+export async function pillRowsFill(name: "Origin" | "Behaves like"): Promise<{ rows: number; full: boolean; apart: boolean }> {
+    await pill(name);
+    const fill = await rowsFill(".pill-flyout", ".check-field");
+    await pill(name);
+    return fill;
 }
 
 async function menuOf(selector: string, close = true): Promise<MenuItem[]> {

@@ -35,6 +35,8 @@ import {
     parseEffectiveObjectQuery,
 } from "./effectiveObjectUri";
 import { EncyclopediaPanel } from "./encyclopediaPanel";
+import { TextureViewerPanel } from "./textureViewerPanel";
+import { SoundPlayerPanel } from "./soundPlayerPanel";
 import { ModBrowserPanel } from "./modBrowserPanel";
 import {
     ModBrowserOutlineItem,
@@ -54,7 +56,6 @@ import {
 } from "./settingsRestart";
 import { RestartCoordinator } from "./restartCoordinator";
 import { type Stores, createStores } from "./stores";
-import { LocalisationEditorPanel } from "./localisationEditorPanel";
 import {
     LocalisationNavigatorViewProvider,
     LocTreeItem,
@@ -1241,9 +1242,10 @@ function startProjectClient(
     lspClient.onNotification("aet/localisationIndexUpdated", () => {
         logLine("Localisation index updated - refreshing localisation views.");
         localisationNavigatorProvider?.refresh(viewKey(project));
-        // Open tabs decide for themselves whether to re-read: one with staged edits must not be
-        // reloaded out from under the user. The notification fires on our own saves too.
-        LocalisationEditorPanel.invalidateAll(project.spec.key);
+        // The Mod Browser's localisation pages decide for themselves whether to re-read: one with
+        // staged edits must not be reloaded out from under the user. The notification fires on our
+        // own saves too.
+        ModBrowserPanel.invalidateLocalisation(project.spec.key);
     });
 
     lspClient.onNotification(
@@ -1892,12 +1894,13 @@ export async function deactivate(): Promise<void> {
     logLine("Extension deactivated.");
     statusItem?.hide();
     StoryGraphPanel.disposeAll();
-    LocalisationEditorPanel.disposeAll();
     CreditsPreviewPanel.disposeAll();
     EncyclopediaPanel.disposeAll();
     ModBrowserPanel.disposeAll();
     ModelPreviewPanel.disposeAll();
     ModelInspectorPanel.disposeAll();
+    TextureViewerPanel.disposeAll();
+    SoundPlayerPanel.disposeAll();
     WhatsNewPanel.disposeAll();
     await stopAllClients();
 }

@@ -6,6 +6,7 @@ using Loretta.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using PG.StarWarsGame.LSP.Core;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
@@ -33,6 +34,7 @@ namespace PG.StarWarsGame.LSP.Lua.Diagnostics;
 public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
 {
     private readonly ILuaAnalyzer _analyzer;
+    private readonly IGameAssetResolver _assets;
 
     // The analyzer's latest findings per document, already mapped to this server's ids.
     private readonly ConcurrentDictionary<string, IReadOnlyList<LspDiagnostic>> _analyzerFindings =
@@ -66,9 +68,11 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         IProjectLayerMap layerMap,
         ServerOptions options,
         IGlobalSuppressionStore globalSuppressions,
-        ILuaAnalyzer analyzer)
+        ILuaAnalyzer analyzer,
+        IGameAssetResolver assets)
         : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
     {
+        _assets = assets;
         _fileHelper = fileHelper;
         _schemaProvider = schemaProvider;
         _logger = logger;
@@ -173,7 +177,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
 
         CollectReferenceErrors(uri, index, diagnostics, _messages);
         diagnostics.AddRange(LuaImportAnalyzer.Analyze(uri, parsed.Tree, index.Documents, _fileHelper, _messages,
-            index.AssetFiles));
+            _assets.Names));
         diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider, _fileHelper,
             _messages));
         diagnostics.AddRange(LuaUpvalueAnalyzer.Analyze(parsed.Tree, uri, _messages));

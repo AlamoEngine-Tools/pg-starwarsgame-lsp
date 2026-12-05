@@ -25,40 +25,43 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///     The file on disk an asset or a script is, by its entry id - a game-relative path or a document
 ///     URI; null where none is, as for one that only ships inside the game's archives.
 /// </param>
-public sealed class SymbolRelations(
+/// <param name="inMegaTexture">
+///     Whether an asset is an icon a mega texture packs, by its entry id: an entry of the <c>.mtd</c>, with
+///     no file of its own.
+/// </param>
+public sealed partial class SymbolRelations(
     GameIndex index,
     ISchemaProvider schema,
     IVariantTagSource tags,
     SymbolCatalog catalog,
+    AssetNameTable names,
     Func<string, IReadOnlyList<string>>? proxiesOf = null,
-    Func<string, string?>? fileOf = null)
+    Func<string, string?>? fileOf = null,
+    Func<string, IEnumerable<SymbolRow>>? loadersOf = null,
+    Func<string, bool>? inMegaTexture = null)
 {
     private const string GameObjects = "xml:GameObjectType";
     private const string ReferencedBy = "referencedBy";
     private const string Overrides = "overrides";
     private const string UsedBy = "usedBy";
+
+    // The keys of the relations an asset, a script and a schema element have. Named here and never
+    // written where a relation says its key: a literal there reads as a key of the message catalogue.
+    private const string Animations = "animations";
+    private const string Model = "model";
+    private const string Values = "values";
+    private const string Tags = "tags";
+    private const string ModelParticles = "particleSystems";
+    private const string Textures = "textures";
+    private const string LoadedBy = "loadedBy";
+    private const string Requires = "requires";
+    private const string Objects = "objects";
     private static readonly char[] s_separators = [',', ' ', '\t', '\n', '\r'];
 
     // Which objects name each asset: every object's tags, read once per index on the first request
     // that needs it, never on open (about 830 ms on the EaW tree - measured in code comments). Kept
     // on the index snapshot under this key (#311).
     private const string AssetUsersKey = "assetUsers";
-
-    /// <summary>The relations an asset, a script or an enum opens into, by page.</summary>
-    private static readonly Dictionary<string, string[]> s_assetRelations = new(StringComparer.Ordinal)
-    {
-        ["models"] = ["animations", "particleSystems", "textures", UsedBy],
-        ["particleSystems"] = ["textures", UsedBy],
-        ["animations"] = ["model"],
-        ["textures"] = [UsedBy],
-        ["audio"] = [UsedBy],
-        ["luaScripts"] = ["loadedBy", "requires"],
-        ["enums"] = ["values", UsedBy],
-        ["enumValues"] = [UsedBy],
-        ["schemaTypes"] = ["tags"],
-        ["schemaTags"] = [],
-        ["behaviours"] = ["objects"]
-    };
 
     /// <summary>Whether a page lists the schema's own elements: no file of their own, nothing to reveal.</summary>
     private static bool IsSchema(string page)
@@ -80,11 +83,13 @@ public sealed class SymbolRelations(
         {
             // An enum, a type, a tag and a behaviour are the schema's, no file of their own.
             var file = IsSchema(page) ? null : fileOf?.Invoke(entry.Id);
-            return new GetSymbolNodeResult(entry, (s_assetRelations.GetValueOrDefault(page) ?? [])
-                .Select(r => NeedsEveryObject(page, r) && !index.HasDerived(AssetUsersKey)
-                    ? new SymbolRelation(r, null, null)
-                    : Counted(r, AssetRows(page, entry, r).Count, "none"))
-                .ToList())
+            return new GetSymbolNodeResult(entry,
+            [
+                .. RelationsOf(page)
+                    .Select(r => r is IndexReference { NeedsEveryObject: true } && !index.HasDerived(AssetUsersKey)
+                        ? new SymbolRelation(r.Key, null, null) { Role = r.Role, Lists = r.Lists }
+                        : Counted(r, RowsOf(r, entry).Count, "none"))
+            ])
             {
                 Location = page == "luaScripts" ? new SymbolLocation(entry.Id, 0) : null,
                 Actions = AssetActions(page, entry, file),
@@ -95,12 +100,13 @@ public sealed class SymbolRelations(
 
         var (named, known) = TagRelations(entry);
         var keys = page == GameObjects
-            ? s_objectRelations
-            : named.Where(r => r.Value.Count > 0).Select(r => r.Key).ToArray();
+            ? s_objectRelations.AsEnumerable()
+            : named.Where(r => r.Value.Count > 0).Select(r => r.Key);
         var relations = keys
-            .Select(k => Counted(k, named.GetValueOrDefault(k)?.Count ?? 0, known ? "none" : "notInModFiles"))
-            .Append(Counted(ReferencedBy, ReferencingObjects(entry).Count(), "none"))
-            .Append(Counted(Overrides, OverrideRows(entry).Count, "definedOnce"))
+            .Select(k => Counted(new NamedByTags(this, k), named.GetValueOrDefault(k)?.Count ?? 0,
+                known ? "none" : "notInModFiles"))
+            .Append(Counted(new ObjectsNamingIt(this), ReferencingObjects(entry).Count(), "none"))
+            .Append(Counted(new OverriddenDefinitions(this), OverrideRows(entry).Count, "definedOnce"))
             .ToList();
         var defined = WorkspaceDefinition(entry);
         var shipped = index.ShippedSymbols.TryGetValue(entry.Id, out var shippedOfId)
@@ -114,7 +120,7 @@ public sealed class SymbolRelations(
         {
             Location = location,
             VariantOf = winner?.VariantBaseId,
-            Actions = ObjectActions(winner, location, page == GameObjects)
+            Actions = ObjectActions(winner, location, page == GameObjects, entry.Type, defined is not null)
         };
     }
 
@@ -140,36 +146,51 @@ public sealed class SymbolRelations(
             [
                 definition, new SymbolAction("previewClip", ModelOf(entry.Name).Any() ? null : "unpaired")
             ],
+            // A texture is looked at: its viewer is what opening one is for, so it comes first.
+            "textures" => [new SymbolAction("viewTexture", null) { Default = true }, definition],
+            // A sound is listened to: its player comes first (#499).
+            "audio" => [new SymbolAction("playSound", null) { Default = true }, definition],
             _ => [definition]
         };
         actions.Add(new SymbolAction("reveal", file is not null
             ? null
-            : entry.Origin == "game"
-                ? "packed"
-                : "notFound"));
+            : inMegaTexture?.Invoke(entry.Id) == true
+                ? "megaTexture"
+                : entry.Origin == "game"
+                    ? "packed"
+                    : "notFound"));
         return actions;
     }
 
     // The code lens set, on the lenses' own rules. Assembling a unit and drawing its encyclopedia
-    // card are a game object's; another type does not get them at all, rather than disabled.
-    private List<SymbolAction> ObjectActions(GameSymbol? winner, SymbolLocation? location, bool gameObject)
+    // card are a game object's; another type does not get them at all, rather than disabled. An SFX
+    // event is listened to, so the sound player comes first (#499); the public baseline holds no tags of
+    // a shipped event, so one the project does not define has no samples known to play.
+    private List<SymbolAction> ObjectActions(GameSymbol? winner, SymbolLocation? location, bool gameObject,
+        string? type, bool definedInWorkspace)
     {
+        var sfxEvent = string.Equals(type, Preview.GetSfxEventHandler.SfxEventType,
+            StringComparison.OrdinalIgnoreCase);
+        var inherits = !string.IsNullOrEmpty(winner?.VariantBaseId) || !string.IsNullOrEmpty(winner?.PresetId);
         List<SymbolAction> actions =
         [
-            new SymbolAction("definition", location is null ? "shipped" : null),
-            new SymbolAction("previewUnit", winner is not null && TacticalModels.Declared(index, tags, winner)
+            new("definition", location is null ? "shipped" : null),
+            new("previewUnit", winner is not null && TacticalModels.Declared(index, tags, winner)
                 ? null
                 : "noModel"),
-            new SymbolAction("encyclopedia", winner is null || !EncyclopediaTags.DefinesBody(index, tags, winner)
+            new("encyclopedia", winner is null || !EncyclopediaTags.DefinesBody(index, tags, winner)
                 ? "noEncyclopedia"
                 : EncyclopediaTags.HasCard(index, tags, winner, schema.GetKind(ObjectKindNames.Planet))
                     ? null
                     : "planet"),
-            new SymbolAction("effectiveObject", string.IsNullOrEmpty(winner?.VariantBaseId) ? "notAVariant" : null)
+            new("effectiveObject", inherits ? null : sfxEvent ? "copiesNoPreset" : "notAVariant")
         ];
-        return gameObject
-            ? actions
-            : actions.Where(a => a.Action is not ("previewUnit" or "encyclopedia")).ToList();
+        if (!gameObject)
+            actions = [.. actions.Where(a => a.Action is not ("previewUnit" or "encyclopedia"))];
+        if (sfxEvent)
+            actions.Insert(0, new SymbolAction("playSound", definedInWorkspace ? null : "gameSamples")
+                { Default = true });
+        return actions;
     }
 
     // An entry is one type's object: a same-named object of another type is another entry.
@@ -190,77 +211,95 @@ public sealed class SymbolRelations(
     {
         if (catalog.Find(page, id) is not { } entry) return null;
         if (!page.StartsWith("xml:", StringComparison.Ordinal))
-            return s_assetRelations.TryGetValue(page, out var relations) && relations.Contains(relation)
-                ? AssetRows(page, entry, relation)
+            return RelationsOf(page).FirstOrDefault(r => r.Key == relation) is { } found
+                ? RowsOf(found, entry)
                 : null;
 
         switch (relation)
         {
             case ReferencedBy:
-                return ReferencingObjects(entry)
-                    .Select(o => catalog.FindObject(o.Id, o.Type) ?? Missing(o.Id, null)).ToList();
+                return new ObjectsNamingIt(this).Rows(entry);
             case Overrides:
-                return OverrideRows(entry);
+                return new OverriddenDefinitions(this).Rows(entry);
         }
 
         var (named, _) = TagRelations(entry);
         if (!named.TryGetValue(relation, out var targets) && !s_objectRelations.Contains(relation)) return null;
-        return (targets ?? []).Select(t => RowOf(relation, t.Name, t.Type)).ToList();
+        return NamedRows(relation, targets ?? []);
     }
 
-    private static bool NeedsEveryObject(string page, string relation)
+    // What each relation of an asset, a script or a schema element lists. Each is asked for by the
+    // class that is the relation - a page or a reference, in SymbolRelations.Relations.cs.
+
+    private IEnumerable<SymbolRow> ClipsOf(SymbolRow model)
     {
-        return relation == UsedBy && page is "models" or "particleSystems" or "textures" or "audio";
+        return ModelAnimationClips.For(index, names, model.Name)
+            .Select(c => catalog.Find("animations", c) ?? Missing(c, ".ala"));
     }
 
-    private List<SymbolRow> AssetRows(string page, SymbolRow entry, string relation)
+    // A proxy names its particle system with the level tags the engine strips before loading.
+    private IEnumerable<SymbolRow> ParticleSystemsOf(SymbolRow model)
     {
-        IEnumerable<SymbolRow> rows = (page, relation) switch
-        {
-            ("models", "animations") => ModelAnimationClips.For(index, entry.Name)
-                .Select(c => catalog.Find("animations", c) ?? Missing(c, ".ala")),
-            // A proxy names its particle system with the level tags the engine strips before loading.
-            ("models", "particleSystems") => (proxiesOf?.Invoke(entry.Id) ?? [])
-                .Select(p => ModelLevelTag.Strip(p) + ".alo")
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(p => catalog.Find("particleSystems", p) ?? Missing(p.ToLowerInvariant(), ".alo")),
-            // By the file name the game looks up: a baseline built before #292 still carries the
-            // shipped particle systems' absolute texture names.
-            (_, "textures") => index.ModelTextures.GetValueOrDefault(ModelBoneKey.From(entry.Name), [])
-                .Select(GameTextureName.FileName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(t => Texture(t) ?? Missing(t, null)),
-            ("animations", "model") => ModelOf(entry.Name),
-            ("enums", UsedBy) => TagsTypedWith(entry.Name),
-            ("luaScripts", "loadedBy") => ObjectsReferencing(WorkspaceFileKey.Create(WorkspaceFileKey.LuaScriptType,
-                entry.Name)),
-            ("luaScripts", "requires") => (index.Documents.GetValueOrDefault(entry.Id)?.RequireArgs ?? [])
-                .Select(a => catalog.Find("luaScripts", WithExtension(a, ".lua")) ?? Missing(a, ".lua")),
-            ("textures", UsedBy) => ModelsNaming(entry.Name).Concat(Users(entry.Name)),
-            ("schemaTypes", "tags") => catalog.Rows("schemaTags")
-                .Where(r => r.Id.StartsWith(entry.Id + "/", StringComparison.Ordinal)),
-            ("enums", "values") => catalog.Rows("enumValues")
-                .Where(r => r.Id.StartsWith(entry.Id + "/", StringComparison.Ordinal)),
-            // A value's users, as the parser records each tag holding it - rename's own references.
-            ("enumValues", UsedBy) => ObjectsReferencing("enum:" + entry.Id),
-            ("behaviours", "objects") => catalog.Rows(GameObjects)
-                .Where(r => r.Kinds.Contains(entry.Name, StringComparer.OrdinalIgnoreCase)),
-            ("particleSystems", UsedBy) => ModelsCarrying(entry.Name).Concat(Users(entry.Name)),
-            (_, UsedBy) => Users(entry.Name),
-            _ => []
-        };
-        return rows.DistinctBy(r => r.Id).ToList();
+        return (proxiesOf?.Invoke(model.Id) ?? [])
+            .Select(p => ModelLevelTag.Strip(p) + ".alo")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(p => catalog.Find("particleSystems", p) ?? Missing(p.ToLowerInvariant(), ".alo"));
+    }
+
+    // By the file name the game looks up: a baseline built before #292 still carries the shipped
+    // particle systems' absolute texture names.
+    private IEnumerable<SymbolRow> TexturesOf(SymbolRow asset)
+    {
+        return index.ModelTextures.GetValueOrDefault(ModelBoneKey.From(asset.Name), [])
+            .Select(GameTextureName.FileName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(t => Texture(t) ?? Missing(t, null));
+    }
+
+    private IEnumerable<SymbolRow> LoadersOf(SymbolRow script)
+    {
+        // The objects whose tags name it, then what else attaches it: a story's plots, a battle's.
+        return ObjectsReferencing(WorkspaceFileKey.Create(WorkspaceFileKey.LuaScriptType, script.Name))
+            .Concat(loadersOf?.Invoke(script.Name) ?? []);
+    }
+
+    private IEnumerable<SymbolRow> RequiredBy(SymbolRow script)
+    {
+        return (index.Documents.GetValueOrDefault(script.Id)?.RequireArgs ?? [])
+            .Select(a => catalog.Find("luaScripts", WithExtension(a, ".lua")) ?? Missing(a, ".lua"));
+    }
+
+    // An enum's values and a type's tags are rows of their own, by ids that start with their owner's.
+    private IEnumerable<SymbolRow> OwnedBy(SymbolRow owner, string page)
+    {
+        return catalog.Rows(page).Where(r => r.Id.StartsWith(owner.Id + "/", StringComparison.Ordinal));
+    }
+
+    private IEnumerable<SymbolRow> ObjectsOf(SymbolRow kind)
+    {
+        return catalog.Rows(GameObjects)
+            .Where(r => r.Kinds.Contains(kind.Name, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private List<SymbolRow> NamedRows(string relation, IEnumerable<(string Name, string? Type)> targets)
+    {
+        return [.. targets.Select(t => RowOf(relation, t.Name, t.Type))];
+    }
+
+    private List<SymbolRow> ObjectsNaming(SymbolRow entry)
+    {
+        return [.. ReferencingObjects(entry).Select(o => catalog.FindObject(o.Id, o.Type) ?? Missing(o.Id, null))];
+    }
+
+    private SymbolRow? Entry(string page, string id)
+    {
+        return catalog.Find(page, id);
     }
 
     // The tags typed with an enum, as the tag pages they are on each type that has them; a schema
     // that lists no types names them as tags alone.
     private IEnumerable<SymbolRow> TagsTypedWith(string enumName)
     {
-        bool Takes(XmlTagDefinition tag)
-        {
-            return string.Equals(tag.Enum?.Name, enumName, StringComparison.OrdinalIgnoreCase);
-        }
-
         var pages = schema.AllObjectTypes
             .SelectMany(t => schema.GetTagsForType(t.TypeName).Where(Takes)
                 .Select(tag => catalog.Find("schemaTags", t.TypeName + "/" + tag.Tag)))
@@ -269,6 +308,11 @@ public sealed class SymbolRelations(
         return pages.Count > 0
             ? pages
             : schema.AllTags.Where(Takes).Select(t => new SymbolRow(t.Tag, t.Tag, "tag", [], "schema", null, []));
+
+        bool Takes(XmlTagDefinition tag)
+        {
+            return string.Equals(tag.Enum?.Name, enumName, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     // The model an animation belongs to: the longest model name its own name starts with.
@@ -363,9 +407,12 @@ public sealed class SymbolRelations(
             .Distinct().Order(ObjectOrder);
     }
 
-    private static SymbolRelation Counted(string relation, int count, string emptyReason)
+    // A relation as an entry lists it. There is no listing one without the class that is the
+    // relation, so each says whether it is a page or a reference.
+    private static SymbolRelation Counted(IDossierRelation relation, int count, string emptyReason)
     {
-        return new SymbolRelation(relation, count, count == 0 ? emptyReason : null);
+        return new SymbolRelation(relation.Key, count, count == 0 ? emptyReason : null)
+            { Role = relation.Role, Lists = relation.Lists, Inline = relation.IsInline };
     }
 
     // The entries an object's tags name, by relation, each once; and whether its tags are known.
@@ -379,6 +426,9 @@ public sealed class SymbolRelations(
         foreach (var tag in effective.Tags)
         {
             if (schema.GetTag(tag.TagName) is not { } definition) continue;
+            // A grouping key - a campaign's Campaign_Set - is a value every member writes, and names
+            // no object.
+            if (definition.SemanticType == TagSemanticType.ReferenceGroup) continue;
             var tokens = tag.Value.Split(s_separators, StringSplitOptions.RemoveEmptyEntries);
             for (var i = 0; i < tokens.Length; i++)
             {
@@ -407,7 +457,12 @@ public sealed class SymbolRelations(
                 : "models",
             ReferenceKind.TextureFile => "textures",
             ReferenceKind.AudioFile => "samples",
-            ReferenceKind.WorkspaceFile => "luaScript",
+            // A file of the project by its type. A campaign's plot manifest is no script: it is
+            // the story of the faction it is named for, which the campaign lists as such (#497).
+            ReferenceKind.WorkspaceFile => string.Equals(type, WorkspaceFileKey.LuaScriptType,
+                StringComparison.OrdinalIgnoreCase)
+                ? "luaScript"
+                : null,
             ReferenceKind.XmlObject => type switch
             {
                 "Particle" => "particles",
@@ -416,6 +471,25 @@ public sealed class SymbolRelations(
                 "HardPoint" => "hardpoints",
                 _ => "otherReferences"
             },
+            _ => null
+        };
+    }
+
+    /// <summary>
+    ///     The list the rows of a relation <see cref="RelationOf" /> names are rows of; null for
+    ///     <c>otherReferences</c>, which names objects of any type.
+    /// </summary>
+    private static string? ListOfTagRelation(string relation)
+    {
+        return relation switch
+        {
+            "models" or "particleSystems" or "textures" => relation,
+            "samples" => "audio",
+            "luaScript" => "luaScripts",
+            "particles" => "xml:Particle",
+            "sfxEvents" => "xml:SFXEvent",
+            "speechEvents" => "xml:SpeechEvent",
+            "hardpoints" => "xml:HardPoint",
             _ => null
         };
     }
@@ -473,7 +547,7 @@ public sealed class SymbolRelations(
     {
         if (!index.Documents.TryGetValue(reference.DocumentUri, out var document)) return null;
         var symbol = document.Symbols
-            .Where(s => s.Kind == GameSymbolKind.XmlObject && s.Origin is FileOrigin fo && fo.Line <= reference.Line)
+            .Where(s => s is { Kind: GameSymbolKind.XmlObject, Origin: FileOrigin fo } && fo.Line <= reference.Line)
             .MaxBy(s => ((FileOrigin)s.Origin).Line);
         if (symbol is null) return null;
         // An ability defined inside an object (OWNER$Ability) is indexed on its own; the reference is
@@ -492,24 +566,25 @@ public sealed class SymbolRelations(
     // one inside packed data - a MEG's, the game's - is marked so.
     private List<SymbolRow> OverrideRows(SymbolRow entry)
     {
-        var rows = new List<SymbolRow>();
-        foreach (var definition in index.DefinitionsOf(entry.Id, entry.Type)
-                     .Where(s => s.Kind == GameSymbolKind.XmlObject && s.Origin is FileOrigin))
-        {
-            var origin = (FileOrigin)definition.Origin;
-            var layer = index.Documents.GetValueOrDefault(origin.Uri)?.LayerName;
-            rows.Add(new SymbolRow(origin.Uri + "#" + origin.Line,
-                $"{origin.Uri[(origin.Uri.LastIndexOf('/') + 1)..]}:{origin.Line + 1}", definition.TypeName, [],
-                "layer:" + index.LayerRankOf(definition), layer, [])
+        var rows = index.DefinitionsOf(entry.Id, entry.Type)
+            .Where(s => s is { Kind: GameSymbolKind.XmlObject, Origin: FileOrigin })
+            .Select(definition =>
             {
-                Location = origin.IsNavigable ? new SymbolLocation(origin.Uri, origin.Line) : null,
-                Packed = !origin.IsNavigable
-            });
-        }
+                var origin = (FileOrigin)definition.Origin;
+                var layer = index.Documents.GetValueOrDefault(origin.Uri)?.LayerName;
+                return new SymbolRow(origin.Uri + "#" + origin.Line,
+                    $"{origin.Uri[(origin.Uri.LastIndexOf('/') + 1)..]}:{origin.Line + 1}", definition.TypeName, [],
+                    "layer:" + index.LayerRankOf(definition), layer, [])
+                {
+                    Location = origin.IsNavigable ? new SymbolLocation(origin.Uri, origin.Line) : null,
+                    Packed = !origin.IsNavigable
+                };
+            })
+            .ToList();
 
         if (index.ShippedSymbols.TryGetValue(entry.Id, out var shippedOfId) && shippedOfId.FirstOrDefault(s =>
                 s.Kind == GameSymbolKind.XmlObject && OfEntryType(s, entry)) is { } shipped)
             rows.Add(new SymbolRow(entry.Id, entry.Id, shipped.TypeName, [], "game", null, []) { Packed = true });
-        return rows.Skip(1).ToList();
+        return [.. rows.Skip(1)];
     }
 }

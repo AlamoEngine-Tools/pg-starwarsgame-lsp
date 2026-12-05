@@ -56,7 +56,7 @@ public sealed class GetEncyclopediaEntryShipNamesTest
 
         var handler = new GetEncyclopediaEntryHandler(
             new FakeGameIndexService(GameIndex.Empty with { WorkspaceDefinitions = defs }),
-            new SchemaProviderBuilder().Build(), source, config, new NoWorkspaceIcons(), shipNames,
+            new SchemaProviderBuilder().Build(), source, config, new IconAssets(new NoWorkspaceIcons()), shipNames,
             new StubProjects(null), new MockFileSystem());
 
         return await handler.Handle(new GetEncyclopediaEntryParams { ObjectId = ObjectId }, default);
@@ -146,7 +146,7 @@ public sealed class GetEncyclopediaEntryShipNamesTest
             {
                 WorkspaceDefinitions = defs, Baseline = baseline
             }),
-            new SchemaProviderBuilder().Build(), source, config, new NoWorkspaceIcons(), stub,
+            new SchemaProviderBuilder().Build(), source, config, new IconAssets(new NoWorkspaceIcons()), stub,
             new StubProjects(null), new MockFileSystem());
 
         var result = await handler.Handle(new GetEncyclopediaEntryParams { ObjectId = ObjectId },

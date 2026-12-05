@@ -1,6 +1,6 @@
 [
   {"type": "Star_Destroyer"},
-  {"click": "Search", "in": ".search-foot"},
+  {"wait": 600},
   {"wait": 300},
   {"click": "Star_Destroyer", "in": ".rail"},
   {"wait": 400},

@@ -47,13 +47,14 @@ describe("PRV-35", () => {
 
             await selectRow("Acclamator_Assault_Ship");
             await railExpand("Acclamator_Assault_Ship", 1);
-            expect((await railChildren("Acclamator_Assault_Ship")).find((n) => n.label === "Overrides")?.count).toBe("2");
-            await railExpand("Overrides", 2);
+            await railExpand("Relations", 2);
+            expect((await railChildren("Relations")).find((n) => n.label === "Overrides")?.count).toBe("2");
+            await railExpand("Overrides", 3);
             const overrides = await railChildren("Overrides");
             expect(overrides.map((n) => n.label)).toEqual(["PrvBaseUnits.xml:3", "Acclamator_Assault_Ship"]);
             expect(overrides[1]).toMatchObject({ inert: true, title: "Packed - no file to open" });
 
-            await railDoubleClick("PrvBaseUnits.xml:3", 3);
+            await railDoubleClick("PrvBaseUnits.xml:3", 4);
         });
         await editorAt(/aet-prv-ovr\\base\\Data\\XML\\PrvBaseUnits\.xml$/i, 3);
     });
@@ -68,7 +69,8 @@ describe("PRV-35", () => {
             expect((await rows()).find((r) => r.cells[0] === "Prv_Base_Only")?.cells[3]).toBe("PRV Base");
             await selectRow("Prv_Base_Only");
             await railExpand("Prv_Base_Only", 1);
-            expect((await railChildren("Prv_Base_Only")).find((n) => n.label === "Overrides")).toMatchObject({
+            await railExpand("Relations", 2);
+            expect((await railChildren("Relations")).find((n) => n.label === "Overrides")).toMatchObject({
                 inert: true,
                 title: "Defined once",
             });

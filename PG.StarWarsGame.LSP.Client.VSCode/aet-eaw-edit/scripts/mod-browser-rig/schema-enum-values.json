@@ -2,7 +2,7 @@
   {"click": "Enums", "in": ".rail"},
   {"wait": 600},
   {"type": "DamageType"},
-  {"click": "Search", "in": ".search-foot"},
+  {"wait": 600},
   {"wait": 300},
   {"click": "DamageType", "in": ".rail"},
   {"wait": 600},

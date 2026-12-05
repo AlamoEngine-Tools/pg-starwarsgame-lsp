@@ -58,7 +58,7 @@ public sealed class LuaDiagnosticsPublisherTest
     {
         return new LuaDiagnosticsPublisher(sink, indexService, workspaceHost, fileHelper, schema, logger,
             parseCache, messages, new ProjectLayerMap(fileHelper), TestServerOptions.Immediate,
-            new FakeGlobalSuppressionStore(), analyzer);
+            new FakeGlobalSuppressionStore(), analyzer, new ListedAssets(indexService));
     }
 
     // ── the analyzer's findings, folded in (#153) ───────────────────────────

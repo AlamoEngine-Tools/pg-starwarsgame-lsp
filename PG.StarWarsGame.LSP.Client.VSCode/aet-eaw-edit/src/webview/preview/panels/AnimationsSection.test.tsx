@@ -42,7 +42,7 @@ function library(animation: string | null): string {
 /** The rest pose's entry: everything from the element that holds it to that element's end. */
 function restPose(html: string): string {
     const card = html.match(
-        /<div class="anim-card[^"]*">(?:(?!<div class="anim-card)[\s\S])*?Rest pose[\s\S]*?<\/div>/,
+        /<div class="play-card[^"]*">(?:(?!<div class="play-card)[\s\S])*?Rest pose[\s\S]*?<\/div>/,
     )?.[0];
     assert.ok(card, `no rest pose card in ${html}`);
 
@@ -55,22 +55,22 @@ describe("AnimationsSection, the rest pose (#294)", () => {
 
         assert.match(
             card,
-            /<button type="button" class="anim-play"[^>]*title="Stop - show the rest pose"/,
+            /<button type="button" class="play-card-button"[^>]*title="Stop - show the rest pose"/,
         );
         assert.match(
             card,
-            /<span class="anim-card-body"><span class="anim-name">Rest pose<\/span><\/span>/,
+            /<span class="play-card-body"><span class="play-card-name">Rest pose<\/span><\/span>/,
         );
     });
 
     it("reads as the current one while no clip is", () => {
         assert.match(
             restPose(library(null)),
-            /^<div class="anim-card active">/,
+            /^<div class="play-card active">/,
         );
         assert.match(
             restPose(library("ei_trooper_idle_00")),
-            /^<div class="anim-card">/,
+            /^<div class="play-card">/,
         );
     });
 });

@@ -7,6 +7,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
@@ -49,7 +50,8 @@ public sealed class TupleSlotHandlerTest
     private static DiagnosticsContext WithModels(params string[] paths)
     {
         var index = GameIndex.Empty with { AssetFiles = MergedAssetFileIndex.Merge([], paths) };
-        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///units.xml", "en")
+        return new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///units.xml", "en",
+                Assets: new ListedAssets(index))
             { Messages = TestCatalogues.English };
     }
 
@@ -125,7 +127,8 @@ public sealed class TupleSlotHandlerTest
             AssetFiles = MergedAssetFileIndex.MergeLayered(["data/art/textures/i_unit.tga"],
                 [("data/art/textures/i_unit.dds", 0)])
         };
-        var ctx = new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///units.xml", "en")
+        var ctx = new DiagnosticsContext(new SchemaProviderBuilder().Build(), index, "file:///units.xml", "en",
+                Assets: new ListedAssets(index))
             { Messages = TestCatalogues.English };
 
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Icon, "i_unit.tga"), ctx));

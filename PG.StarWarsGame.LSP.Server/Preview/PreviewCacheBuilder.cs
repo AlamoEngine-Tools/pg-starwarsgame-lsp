@@ -107,7 +107,7 @@ public sealed class PreviewCacheBuilder(
     IModelGlbConverter converter,
     IPreviewCacheLocation cacheLocation,
     IFileHelper fileHelper,
-    IMegEntryReader archives,
+    IGameAssetResolver assets,
     IPreviewBuildProgress progress,
     ILogger<PreviewCacheBuilder> logger) : IPreviewCacheBuilder, IDisposable
 {
@@ -211,7 +211,7 @@ public sealed class PreviewCacheBuilder(
         var clips = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
             if (path.EndsWith(".meg", StringComparison.OrdinalIgnoreCase))
-                foreach (var entry in archives.EnumerateEntryPaths(path))
+                foreach (var entry in assets.EntriesOf(path))
                     Sort(entry);
             else
                 Sort(path);
@@ -221,14 +221,14 @@ public sealed class PreviewCacheBuilder(
         // A clip is converted INTO its models, so a changed clip is a change to each model a plain
         // open offers it with. The name narrows the candidates; the scene's own rule decides.
         if (clips.Count > 0)
-            foreach (var model in current.AssetFiles.GetByExtension(".alo").Select(Path.GetFileName))
+            foreach (var model in assets.Names.Enumerate(".alo").Select(Path.GetFileName))
             {
                 if (model is null || models.Contains(model))
                     continue;
 
                 var stem = Path.GetFileNameWithoutExtension(model) + "_";
                 if (clips.Any(clip => clip.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
-                    && ModelAnimationClips.For(current, model).Any(clips.Contains))
+                    && ModelAnimationClips.For(current, assets.Names, model).Any(clips.Contains))
                     models.Add(model);
             }
 
@@ -238,7 +238,7 @@ public sealed class PreviewCacheBuilder(
                 // A particle system shares the extension and is no model; the index knows which.
                 .Where(model => !current.ParticleSystems.Contains(model))
                 .Order(StringComparer.OrdinalIgnoreCase)
-                .Select(model => new PreviewBuildItem(model, ModelAnimationClips.For(current, model)))
+                .Select(model => new PreviewBuildItem(model, ModelAnimationClips.For(current, assets.Names, model)))
         ]);
         return;
 
@@ -319,7 +319,7 @@ public sealed class PreviewCacheBuilder(
                 if (current.ParticleSystems.Contains(name) || !seen.Add(name))
                     continue;
 
-                var clips = ModelAnimationClips.For(current, name);
+                var clips = ModelAnimationClips.For(current, assets.Names, name);
                 items.Add(new PreviewBuildItem(name, clips));
 
                 // And without them. A unit that attaches this model as a part offers it the

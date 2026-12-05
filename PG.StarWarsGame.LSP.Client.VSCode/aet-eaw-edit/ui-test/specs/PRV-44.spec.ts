@@ -26,7 +26,9 @@ async function turn(): Promise<Turn> {
                         turretAims: Map<string, { yaw: number }>;
                         turretHandleNodes: Map<string, { yaw: { bone: Node } }>;
                     };
-                    animation: { active: { restPose: Map<Node, { quaternion: Q }> } };
+                    animation: {
+                        active: { restPose: Map<Node, { quaternion: Q }> };
+                    };
                 };
             }
         ).aetDebugViewport;
@@ -43,12 +45,25 @@ async function turn(): Promise<Turn> {
 async function spot(kind: "bone" | "knob"): Promise<{ x: number; y: number }> {
     return browser.execute(
         (id: string, k: string) => {
-            type V3 = { project(c: unknown): V3; clone(): V3; x: number; y: number };
-            type Node = { getWorldPosition(v: V3): V3; position: { constructor: new () => V3 } };
+            type V3 = {
+                project(c: unknown): V3;
+                clone(): V3;
+                x: number;
+                y: number;
+            };
+            type Node = {
+                getWorldPosition(v: V3): V3;
+                position: { constructor: new () => V3 };
+            };
             const v = (
                 window as unknown as {
                     aetDebugViewport: {
-                        turret: { turretHandleNodes: Map<string, { yaw: { bone: Node; knob: Node } }> };
+                        turret: {
+                            turretHandleNodes: Map<
+                                string,
+                                { yaw: { bone: Node; knob: Node } }
+                            >;
+                        };
                         camera: unknown;
                         canvas: HTMLCanvasElement;
                     };
@@ -59,7 +74,10 @@ async function spot(kind: "bone" | "knob"): Promise<{ x: number; y: number }> {
             (k === "knob" ? nodes.knob : nodes.bone).getWorldPosition(p);
             const ndc = p.clone().project(v.camera);
             const rect = v.canvas.getBoundingClientRect();
-            return { x: Math.round(ndc.x * 0.5 * rect.width), y: Math.round(-ndc.y * 0.5 * rect.height) };
+            return {
+                x: Math.round(ndc.x * 0.5 * rect.width),
+                y: Math.round(-ndc.y * 0.5 * rect.height),
+            };
         },
         turret,
         kind,
@@ -69,7 +87,10 @@ async function spot(kind: "bone" | "knob"): Promise<{ x: number; y: number }> {
 async function press(selector: string): Promise<void> {
     const element = await browser.$(selector);
     await element.waitForExist({ timeout: 120_000 });
-    await browser.execute((e) => (e as unknown as HTMLElement).click(), element);
+    await browser.execute(
+        (e) => (e as unknown as HTMLElement).click(),
+        element,
+    );
     await browser.pause(1_000);
 }
 
@@ -79,7 +100,10 @@ describe("PRV-44", () => {
     });
 
     it("keeps a turned turret's turn and rest through a clip", async () => {
-        await command("aet-eaw-edit.lsp.previewAssembledUnit", "Gargantuan_Battle_Platform");
+        await command(
+            "aet-eaw-edit.lsp.previewAssembledUnit",
+            "Gargantuan_Battle_Platform",
+        );
         const seen = await inNewestWebview(async () => {
             await press('button.rotary-pos[title^="Model"]');
             await browser.waitUntil(
@@ -88,19 +112,35 @@ describe("PRV-44", () => {
                         (id: string) =>
                             (
                                 window as unknown as {
-                                    aetDebugViewport?: { turret: { turretHandleNodes: Map<string, unknown> } };
+                                    aetDebugViewport?: {
+                                        turret: {
+                                            turretHandleNodes: Map<
+                                                string,
+                                                unknown
+                                            >;
+                                        };
+                                    };
                                 }
-                            ).aetDebugViewport?.turret.turretHandleNodes.has(id) ?? false,
+                            ).aetDebugViewport?.turret.turretHandleNodes.has(
+                                id,
+                            ) ?? false,
                         turret,
                     ),
-                { timeout: 120_000, timeoutMsg: "The turret's handles were not built" },
+                {
+                    timeout: 120_000,
+                    timeoutMsg: "The turret's handles were not built",
+                },
             );
             await browser.pause(6_000);
 
             // Point at the turret so its handles draw, then drag its yaw knob.
             const canvas = await browser.$("canvas");
             const bone = await spot("bone");
-            await browser.action("pointer").move({ origin: canvas, x: bone.x, y: bone.y }).pause(300).perform();
+            await browser
+                .action("pointer")
+                .move({ origin: canvas, x: bone.x, y: bone.y })
+                .pause(300)
+                .perform();
             await browser.pause(300);
             const knob = await spot("knob");
             await browser
@@ -117,7 +157,7 @@ describe("PRV-44", () => {
             const turned = await turn();
 
             await press('button.rotary-pos[title^="Animation"]');
-            await press('.anim-card .anim-play[aria-label="Idle"]');
+            await press('.play-card .play-card-button[aria-label="Idle"]');
             await browser.pause(2_500);
             const during = await turn();
             await press(".anim-list button");

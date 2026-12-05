@@ -32,7 +32,11 @@ public sealed record GameSymbol(
     // EMPTY means the object was inspected and has none. NULL means nobody looked - a baseline
     // built before flags - and a kind that rests on one then answers Unknown rather than "no",
     // because putting an error on every shipped hero is the worse way to be wrong.
-    [property: Key(7)] string[]? Flags = null
+    [property: Key(7)] string[]? Flags = null,
+    // The preset this object copies (SFXEvent.Use_Preset, a tag with the PresetCopy semantic), or
+    // null: the last copy tag's name, since a later copy replaces whatever an earlier one brought.
+    // Whether it resolves is the index's question. Additive key, as the two above.
+    [property: Key(8)] string? PresetId = null
 )
 {
     /// <summary>
@@ -57,6 +61,7 @@ public sealed record GameSymbol(
                && Equals(Origin, other.Origin)
                && Description == other.Description
                && VariantBaseId == other.VariantBaseId
+               && PresetId == other.PresetId
                && SameTokens(Behaviors, other.Behaviors)
                && SameTokens(Flags, other.Flags);
     }
@@ -70,6 +75,7 @@ public sealed record GameSymbol(
         hash.Add(Origin);
         hash.Add(Description);
         hash.Add(VariantBaseId);
+        hash.Add(PresetId);
         AddTokens(ref hash, Behaviors);
         AddTokens(ref hash, Flags);
         return hash.ToHashCode();

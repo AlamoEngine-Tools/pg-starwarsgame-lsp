@@ -12,11 +12,7 @@ import * as vscode from "vscode";
 
 import { ModelInspectorPanel } from "./modelInspectorPanel";
 import { PanelProject, projectSubjectKey } from "./panelProject";
-import {
-    GET_MODEL_DETAIL,
-    PreviewTransfer,
-    PreviewSourceFile,
-} from "./protocol/modelPreview";
+import { GET_MODEL_DETAIL, PreviewSourceFile } from "./protocol/modelPreview";
 import type {
     ModelPreviewRequestGlb,
     ModelPreviewSaveCapture,
@@ -24,11 +20,8 @@ import type {
     ModelPreviewToWebview,
 } from "./protocol/panels/modelPreview";
 import { handoffFile, launchDetached } from "./externalTool";
-import {
-    collectTransfer,
-    PreviewTransferError,
-    standsUnchanged,
-} from "./previewTransfer";
+import { transferPayload } from "./previewTransfer";
+import { fetchTexture } from "./textureFetch";
 import { revealDefinition } from "./revealDefinition";
 import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
@@ -576,55 +569,11 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             attachToPartId: message.attachToPartId,
             attachBone: message.attachBone,
             animations: result.ok ? result.value.animations : [],
-            ...(await this.payloadOf(
+            ...(await transferPayload(
                 message.have,
                 result.ok ? result.value : { error: result.message },
             )),
         });
-    }
-
-    /**
-     * What a model or texture reply comes to for the webview: the bytes, the word that its copy
-     * still stands, or why there is neither.
-     *
-     * The reply names a transfer; the bytes come over the server's pipe, never off the disk here.
-     * A pipe that drops is said in the preview like any other asset that did not load.
-     */
-    private async payloadOf(
-        have: string | undefined,
-        reply: {
-            transfer?: PreviewTransfer | null;
-            version?: string | null;
-            error?: string | null;
-        },
-    ): Promise<{
-        data: Uint8Array | null;
-        error: string | null;
-        version: string | null;
-        unchanged: boolean;
-    }> {
-        const version = reply.version ?? null;
-        let error = reply.error ?? null;
-
-        // The server says the copy stands: nothing is collected.
-        if (standsUnchanged(have, reply)) {
-            return { data: null, error: null, version, unchanged: true };
-        }
-
-        let data: Uint8Array | null = null;
-        const transfer = reply.transfer ?? null;
-        if (transfer !== null) {
-            try {
-                data = await collectTransfer(transfer);
-            } catch (failure) {
-                error =
-                    failure instanceof PreviewTransferError
-                        ? failure.message
-                        : String(failure);
-            }
-        }
-
-        return { data, error, version, unchanged: false };
     }
 
     /**
@@ -716,20 +665,11 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             return;
         }
 
-        const result = await this.project.gateway.request(
-            "aet/getModelTexture",
-            { name, have },
-        );
-
         this.post({
             type: "texture",
             name,
             request,
-            format: result.ok ? (result.value.format ?? null) : null,
-            ...(await this.payloadOf(
-                have,
-                result.ok ? result.value : { error: result.message },
-            )),
+            ...(await fetchTexture(this.project.gateway, name, { have })),
         });
     }
 

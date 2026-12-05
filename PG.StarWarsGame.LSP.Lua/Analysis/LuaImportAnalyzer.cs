@@ -24,10 +24,10 @@ internal static class LuaImportAnalyzer
 
     public static IReadOnlyList<LspDiagnostic> Analyze(
         string documentUri, string text, IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper,
-        IMessageCatalog messages, IAssetFileIndex? shippedScripts = null)
+        IMessageCatalog messages, AssetNameTable? names = null)
     {
         return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), documents, fileHelper,
-            messages, shippedScripts ?? EmptyAssetFileIndex.Instance);
+            messages, names ?? AssetNameTable.Empty);
     }
 
     /// <summary>The unresolved requires of a script.</summary>
@@ -36,14 +36,14 @@ internal static class LuaImportAnalyzer
     /// <param name="documents">Every indexed document: the project's and its dependencies'.</param>
     /// <param name="fileHelper">The URI normalization of the server.</param>
     /// <param name="messages">The message catalogue.</param>
-    /// <param name="shippedScripts">
-    ///     The asset catalogue, which names every script the game ships. The game packs its Lua
-    ///     libraries into its archives, so a mod that requires one carries no copy of it and no document
-    ///     is indexed for it - the game loads it all the same.
+    /// <param name="names">
+    ///     The resolver's name table, which names every script the game ships (#498). The game packs its
+    ///     Lua libraries into its archives, so a mod that requires one carries no copy of it and no
+    ///     document is indexed for it - the game loads it all the same.
     /// </param>
     public static IReadOnlyList<LspDiagnostic> Analyze(
         string documentUri, SyntaxTree tree, IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper, IMessageCatalog messages, IAssetFileIndex shippedScripts)
+        IFileHelper fileHelper, IMessageCatalog messages, AssetNameTable names)
     {
         var root = tree.GetRoot();
         var diagnostics = new List<LspDiagnostic>();
@@ -60,7 +60,7 @@ internal static class LuaImportAnalyzer
             // An unresolved absolute require is a real error, unless the game ships a script of that name
             // where it searches for one.
             if (resolved is null && !LuaRequireResolver.IsRelative(requireArg) &&
-                !LuaScriptLookup.Candidates(shippedScripts, requireArg).Any())
+                !names.ScriptsNamed(requireArg).Any())
                 diagnostics.Add(BuildDiagnostic(call, requireArg, messages));
         }
 

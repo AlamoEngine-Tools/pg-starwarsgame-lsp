@@ -1,8 +1,9 @@
 // PRJ-09: encyclopedia and story graph panels are one per project, titled with it, and do not follow
-// the editor.
+// the editor. A story graph opens from its story's page in the project's Mod Browser (#386).
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { command, eaw, EAW, foc, FOC, openFile, projectsReady, tabLabels } from "../protocol.js";
+import { openStoryGraph } from "./storyGraph.js";
 
 describe("PRJ-09", () => {
     before(async () => {
@@ -30,13 +31,14 @@ describe("PRJ-09", () => {
     });
 
     it("opens one story graph per project, titled with it", async () => {
-        // The command takes the project of the editor in front.
-        for (const folder of [eaw, foc]) {
+        // The command takes the project of the editor in front. The story is one each game lists: FoC does
+        // not load the campaign file the EaW sandbox is declared in.
+        for (const [folder, campaign] of [
+            [eaw, "Sandbox_Alderaans_Demise_Rebel"],
+            [foc, "Sandbox_Clusters_Rebel"],
+        ]) {
             await openFile(path.join(folder, "Data", "Xml", "Spaceunitscapital.xml"));
-            await command("aet-eaw-edit.lsp.openStoryGraph", {
-                campaignName: "Sandbox_Alderaans_Demise_Rebel",
-                factionName: "Rebel",
-            });
+            await openStoryGraph(campaign, "Rebel");
             await browser.pause(3_000);
         }
         let stories: string[] = [];
@@ -45,6 +47,6 @@ describe("PRJ-09", () => {
             { timeout: 60_000, timeoutMsg: `Story tabs ${JSON.stringify(stories)}` },
         );
         expect(stories.filter((t) => t.startsWith("Story - Sandbox_Alderaans_Demise_Rebel - ") && t.endsWith(` - ${EAW}`))).toHaveLength(1);
-        expect(stories.filter((t) => t.startsWith("Story - Sandbox_Alderaans_Demise_Rebel - ") && t.endsWith(` - ${FOC}`))).toHaveLength(1);
+        expect(stories.filter((t) => t.startsWith("Story - Sandbox_Clusters_Rebel - ") && t.endsWith(` - ${FOC}`))).toHaveLength(1);
     });
 });

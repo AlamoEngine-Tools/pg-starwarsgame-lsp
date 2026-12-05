@@ -64,7 +64,7 @@ public sealed class ModelSceneBuilder(
             : [];
 
         // A model that was not found is the finding; its clips are not a second one.
-        var animations = AnimationSectionBuilder.AnimationsFor(index, modelReference);
+        var animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, modelReference);
         if (resolved && AnimationSectionBuilder.UnreadClips(assets, messages, modelReference, animations) is { } unread)
             problems.Add(unread);
 

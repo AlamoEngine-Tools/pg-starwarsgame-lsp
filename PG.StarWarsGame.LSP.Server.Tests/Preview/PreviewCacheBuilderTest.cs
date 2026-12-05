@@ -12,6 +12,7 @@ using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Tests.Assets;
+using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Preview;
 
@@ -70,7 +71,8 @@ public sealed class PreviewCacheBuilderTest
                 : null;
 
             return new PreviewCacheBuilder(new FakeGameIndexService(index), new StubProjects(config), Cache,
-                Converter, new FixedLocation(ReadDirectory), new FileHelper(Files), new ArchiveEntries(Archives),
+                Converter, new FixedLocation(ReadDirectory), new FileHelper(Files),
+                new ListedAssets(index) { Entries = new ArchiveEntries(Archives).EnumerateEntryPaths },
                 Progress,
                 NullLogger<PreviewCacheBuilder>.Instance);
         }

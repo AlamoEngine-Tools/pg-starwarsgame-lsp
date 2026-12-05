@@ -325,6 +325,14 @@ public sealed record GetModelTextureParams : IRequest<GetModelTextureResult>
     ///     it holds one. When it is still the version, the reply offers no transfer.
     /// </summary>
     public string? Have { get; init; }
+
+    /// <summary>
+    ///     Whether an icon the mega texture packs answers the name where no file does (#498). A name of
+    ///     the Mod Browser's list of textures may be one - <c>i_button_a_wing.tga</c> is an entry of
+    ///     <c>mt_commandbar.mtd</c>, not a file - and is then served as the PNG the icon catalog cuts
+    ///     from the mega texture. A model's shader asks for files only, as it always has.
+    /// </summary>
+    public bool MegaTexture { get; init; }
 }
 
 /// <summary>
@@ -354,3 +362,72 @@ public sealed record GetModelTextureResult(
     PreviewTransfer? Transfer,
     string? Error = null,
     string? Version = null);
+
+/// <summary>Request for one sound's bytes (#499).</summary>
+[Method("aet/getSound", Direction.ClientToServer)]
+public sealed record GetSoundParams : IRequest<GetSoundResult>
+{
+    /// <summary>The sound's game-relative path, as the Mod Browser lists it.</summary>
+    public string Path { get; init; } = string.Empty;
+
+    /// <summary>
+    ///     The <see cref="GetSoundResult.Version" /> of the copy the client already holds, if it holds one.
+    ///     When it is still the version, the reply offers no transfer.
+    /// </summary>
+    public string? Have { get; init; }
+}
+
+/// <summary>Result of <c>aet/getSound</c>: the file's bytes undecoded, which the webview's audio decoder reads.</summary>
+/// <param name="Format">The extension of the file found, without the dot - <c>wav</c> or <c>mp3</c>.</param>
+/// <param name="Transfer">Where the client collects the bytes, or null when the sound did not resolve.</param>
+/// <param name="Version">The hash of the file's bytes, as for a texture.</param>
+public sealed record GetSoundResult(
+    string? Format,
+    PreviewTransfer? Transfer,
+    string? Error = null,
+    string? Version = null);
+
+/// <summary>Request for what an SFX event plays (#499): its effective lists, presets copied.</summary>
+[Method("aet/getSfxEvent", Direction.ClientToServer)]
+public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
+{
+    /// <summary>The event's name.</summary>
+    public string Name { get; init; } = string.Empty;
+}
+
+/// <summary>
+///     Result of <c>aet/getSfxEvent</c>: the event's effective sample lists, each in the order written with
+///     its repeats, its text keys, and the two switches the play rules read.
+/// </summary>
+/// <param name="Found">Whether an SFX event of the name exists.</param>
+/// <param name="Name">The event's name.</param>
+/// <param name="Reason">Why nothing is listed: the event is not found, or its tags are not known.</param>
+/// <param name="Presets">The presets the event copies, nearest first; empty when it copies none.</param>
+/// <param name="Localize">The event's <c>Localize</c>: its <c>Text_ID</c> entries are checked at load.</param>
+/// <param name="PlaySequentially">The event's <c>Play_Sequentially</c>: samples play in turn, not drawn.</param>
+/// <param name="PreSamples">The <c>Pre_Samples</c>, of which at most one plays before the primary.</param>
+/// <param name="Samples">The <c>Samples</c>, of which one plays.</param>
+/// <param name="PostSamples">The <c>Post_Samples</c>, of which at most one plays after the primary.</param>
+/// <param name="TextIds">The <c>Text_ID</c> keys, in the order written.</param>
+public sealed record GetSfxEventResult(
+    bool Found,
+    string Name,
+    string? Reason,
+    IReadOnlyList<string> Presets,
+    bool Localize,
+    bool PlaySequentially,
+    IReadOnlyList<string> PreSamples,
+    IReadOnlyList<string> Samples,
+    IReadOnlyList<string> PostSamples,
+    IReadOnlyList<string> TextIds)
+{
+    /// <summary>
+    ///     The text of each sample, in the order of <see cref="Samples" />: <c>Text_ID</c> entry i beside
+    ///     sample i, as Petroglyph's own tool pairs them. Empty unless the event is localized and the two
+    ///     lists are as long as the game's load check wants; the game plays no text from it.
+    /// </summary>
+    public IReadOnlyList<SampleText> SampleTexts { get; init; } = [];
+}
+
+/// <summary>A sample's text: its <c>Text_ID</c> key, and the text the project's localisation holds for it.</summary>
+public sealed record SampleText(string Key, string? Text);

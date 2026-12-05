@@ -8,6 +8,7 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Preview;
+using PG.StarWarsGame.LSP.Server.Icons;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
 
@@ -221,6 +222,11 @@ public sealed class GetModelTextureHandler(
     /// </summary>
     private const string TextureDirectory = "Data/Art/Textures/";
 
+    /// <summary>The format an icon of a mega texture is served in: the resolver reads it as PNG.</summary>
+    private const string IconFormat = "png";
+
+    private readonly PreviewAssetOffer _offer = new(fingerprints, fileHelper, transfers, logger);
+
     public Task<GetModelTextureResult> Handle(
         GetModelTextureParams request, CancellationToken cancellationToken)
     {
@@ -232,56 +238,28 @@ public sealed class GetModelTextureHandler(
         // Resolved ONCE, by the game's texture lookup (#420). The location says the ACTUAL extension -
         // a .tga reference routinely resolves to a .dds - and the same location is what is read, where
         // this used to resolve the name a second time to read it. The client decodes by the bytes.
-        var location = assets.LocateTexture(TextureDirectory + name);
-        if (location is null)
+        // Where no file answers and the caller names an icon - an entry of the Mod Browser's list of
+        // textures - the resolver's mega texture tier does (#498). A listed name with no install to read
+        // it from is said as missing, with what the resolver could read from.
+        var location = assets.LocateTexture(TextureDirectory + name)
+                       ?? (request.MegaTexture ? assets.LocateIcon(name) : null);
+        if (location is null || location.Tier == GameAssetTier.Shipped)
             return Task.FromResult(new GetModelTextureResult(null, null,
                 messages.Format("PreviewHandlers_TextureWasNotFound", name,
                     UnsearchedTga(name) + assets.Tiers.Explain(messages))));
 
-        var format = Path.GetExtension(location.ResolvedPath).TrimStart('.').ToLowerInvariant();
+        return Task.FromResult(Serve(name, location, request.Have));
+    }
 
-        // The version is the hash of the file's bytes. A loose file is read for it ONCE: after
-        // that its stamp answers, until the stamp moves or the watcher reports the file - a file
-        // written over with the same length and write time has the stamp of the one it replaced.
-        // An archive entry has no stamp and is read every time.
-        var identity = fingerprints.Identify(location);
-        if (identity is null)
-            return Task.FromResult(new GetModelTextureResult(null, null,
-                messages.Format("PreviewHandlers_TextureResolvedButCouldNot", name)));
-
-        // The client's copy stands: nothing is offered, so nothing is held or sent.
-        if (identity.Hash == request.Have)
-            return Task.FromResult(new GetModelTextureResult(format, null, null, identity.Hash));
-
-        try
-        {
-            // A loose file is streamed from disk when the client collects it, so its bytes are not
-            // held here in between. It is the modder's own file and stays theirs while it is read:
-            // opened so that it can be written, replaced or deleted under the reader. What the
-            // client gets of a file changed mid-read is replaced by the refresh that change causes.
-            if (LooseFile(location) is { } file)
-                return Task.FromResult(new GetModelTextureResult(format,
-                    transfers.Offer(format, file.Length, () => fileHelper.FileSystem.File.Open(file.Path,
-                        FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)),
-                    null, identity.Hash));
-
-            // An archive entry has no file to stream, so its bytes are held until they are collected.
-            var bytes = identity.Bytes();
-            if (bytes is null)
-                return Task.FromResult(new GetModelTextureResult(null, null,
-                    messages.Format("PreviewHandlers_TextureResolvedButCouldNot", name)));
-
-            return Task.FromResult(new GetModelTextureResult(format,
-                transfers.Offer(format, bytes.LongLength, () => new MemoryStream(bytes, false)), null,
-                identity.Hash));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // The transfer channel could not be opened, so there is nowhere to collect it from.
-            logger.LogWarning(e, "Texture {Texture} could not be offered on the transfer channel", name);
-            return Task.FromResult(new GetModelTextureResult(null, null,
-                messages.Format("PreviewHandlers_TextureResolvedButCouldNot", name)));
-        }
+    private GetModelTextureResult Serve(string name, GameAssetLocation location, string? have)
+    {
+        var format = location.Tier == GameAssetTier.MegaTexture
+            ? IconFormat
+            : Path.GetExtension(location.ResolvedPath).TrimStart('.').ToLowerInvariant();
+        return _offer.Offer(name, location, format, have) is { } offered
+            ? new GetModelTextureResult(format, offered.Transfer, null, offered.Version)
+            : new GetModelTextureResult(null, null,
+                messages.Format("PreviewHandlers_TextureResolvedButCouldNot", name));
     }
 
     /// <summary>
@@ -293,23 +271,5 @@ public sealed class GetModelTextureHandler(
         return GameTextureName.UnsearchedTga(name) is { } tga && assets.Locate(TextureDirectory + tga) is not null
             ? messages.Format("AssetFileExistence_GameDoesNotLookForTga", tga) + " "
             : string.Empty;
-    }
-
-    /// <summary>The file a location names and its length, or null for an archive entry or a file that is not there.</summary>
-    private (string Path, long Length)? LooseFile(GameAssetLocation location)
-    {
-        if (location.Tier == GameAssetTier.Archive)
-            return null;
-
-        try
-        {
-            var info = fileHelper.FileSystem.FileInfo.New(location.ResolvedPath);
-            return info.Exists ? (location.ResolvedPath, info.Length) : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
-                                      or NotSupportedException)
-        {
-            return null;
-        }
     }
 }

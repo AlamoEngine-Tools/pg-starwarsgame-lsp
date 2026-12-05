@@ -5,7 +5,8 @@
 
 import * as vscode from "vscode";
 
-import { StoryGraphPanel } from "../storyGraphPanel";
+import { ModBrowserPanel } from "../modBrowserPanel";
+import { storyTarget } from "../modBrowserTarget";
 import { type StoryGraphTarget, graphTargets } from "../storyGraphTarget";
 import { setNameProblem } from "../storyNavigatorModel";
 import {
@@ -35,11 +36,12 @@ export function register(
             "aet-eaw-edit.lsp.refreshStoryNavigator",
             () => storyNavigatorProvider?.refresh(),
         ),
-        // Opens the read-only story graph panel. Invoked with the campaign tree item (inline icon
-        // in the navigator) or without arguments from the command palette (quick-picks a campaign).
-        // A graph is one campaign FACTION, so the tree offers this on its faction node and hands
-        // both halves over. The palette has no node to hand over, so it asks - once, over a flat
-        // list of every pair, rather than a campaign prompt followed by a faction prompt.
+        // Opens a story's page in the project's Mod Browser, beneath its campaign (#386): the graph
+        // is that page's action. Invoked with the campaign tree item (inline icon in the navigator)
+        // or without arguments from the command palette (quick-picks a campaign). A story is one
+        // campaign FACTION, so the tree offers this on its faction node and hands both halves over.
+        // The palette has no node to hand over, so it asks - once, over a flat list of every pair,
+        // rather than a campaign prompt followed by a faction prompt.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openStoryGraph",
             async (arg?: StoryTreeItem) => {
@@ -56,7 +58,7 @@ export function register(
                 }
 
                 // A battle node carries its key in fileName and its name in the label; it opens the
-                // battle's own graph, the sub-graph the galactic one shows as a portal.
+                // battle's own page, beneath its story.
                 let target: StoryGraphTarget | undefined =
                     arg?.campaignName && arg?.factionName
                         ? {
@@ -107,12 +109,12 @@ export function register(
                     target = picked?.target;
                 }
                 if (target) {
-                    StoryGraphPanel.show(
-                        target,
+                    const to = storyTarget(target);
+                    ModBrowserPanel.show(
                         context.extensionUri,
                         panelProject(projectKey),
-                        undefined,
-                        false,
+                        to.outline,
+                        to,
                     );
                 }
             },

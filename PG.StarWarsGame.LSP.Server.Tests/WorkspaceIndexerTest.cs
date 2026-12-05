@@ -43,6 +43,7 @@ public sealed class WorkspaceIndexerTest
                 new IndexFingerprints(schema, new LuaApiSchemaProvider([]), registry, fh),
                 NullLogger<DocumentIndexer>.Instance),
             new AssetCatalogBuilder(fh, svc, new FakeLspConfigurationProvider(), NoMegEntries.Instance,
+                NoMegaTextureNames.Instance,
                 new MegArchiveLoadOrder(fh), NullLogger<AssetCatalogBuilder>.Instance),
             new ModelCatalogBuilder(fh, svc, new NullModelBoneCatalogCache(), NullLogger<ModelCatalogBuilder>.Instance),
             new DynamicEnumCatalogBuilder(fh, svc, schema, NullLogger<DynamicEnumCatalogBuilder>.Instance));

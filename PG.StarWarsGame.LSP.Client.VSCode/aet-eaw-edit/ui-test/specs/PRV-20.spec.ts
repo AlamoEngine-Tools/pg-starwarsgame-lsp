@@ -1,27 +1,105 @@
-// PRV-20: the Mod Browser view's four outlines open one panel; its table pages 200 rows at a time.
+// PRV-20: the Mod Browser view's outlines, as the server names them, open one panel; its lists open with as many rows as the
+// setting aet-eaw-edit.editors.modBrowserMaxRows says, Load more adds as many, and Load all asks for the rest (#378).
 import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { client } from "../paths.js";
-import { serverReady, tabLabels, viewItems } from "../protocol.js";
+import { serverReady, settingsFound, tabLabels, viewItems } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columns, foot, openOutline, rail, railClick, rows, tableReady } from "./modBrowser.js";
+import {
+    columns,
+    foot,
+    footButtons,
+    MAX_ROWS,
+    openOutline,
+    rail,
+    railChildren,
+    railClick,
+    railExpand,
+    rows,
+    search,
+    selectRow,
+    setMaxRows,
+    tableReady,
+} from "./modBrowser.js";
+
+/** How many rows a list opens with unless the setting says otherwise. */
+const DEFAULT_ROWS = 5_000;
+
+const size = (list: { count: string }): number => Number(list.count.replace(/\D/g, ""));
+
+/** The foot of a list with no column filter. */
+const showing = (loaded: number, total: number): string =>
+    `Showing ${loaded.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`;
+
+/** Waits until the foot reads that many rows. Run inside the panel. */
+async function footReads(loaded: number, total: number): Promise<void> {
+    await browser.waitUntil(async () => (await foot()).text === showing(loaded, total), {
+        timeout: 60_000,
+        timeoutMsg: `The foot did not read '${showing(loaded, total)}'`,
+    });
+}
+
+/** The outline's longest list, but for one by its label. Run inside the panel. */
+async function longestList(except?: string): Promise<{ label: string; count: string }> {
+    const lists = (await rail()).filter(
+        (n) => n.depth === 0 && !n.label.endsWith(" more") && !n.inert && n.label !== except,
+    );
+    return lists.reduce((a, b) => (size(b) > size(a) ? b : a));
+}
 
 const browserTabs = async (): Promise<string[]> => (await tabLabels()).filter((t) => t.startsWith("Mod Browser"));
+
+/** How the rail draws the first row a predicate on its label picks: its height, colour and font weight. */
+const drawn = (label: string, depth: number): Promise<{ height: number; colour: string; weight: string } | null> =>
+    browser.execute(
+        (wanted: string, at: number) => {
+            const row = Array.from(document.querySelectorAll<HTMLElement>('nav.rail [role="treeitem"]')).find(
+                (n) =>
+                    n.querySelectorAll(".guide").length === at &&
+                    (n.querySelector(".label")?.textContent ?? "").trim().endsWith(wanted),
+            );
+            if (!row) return null;
+            const style = getComputedStyle(row);
+            return { height: row.offsetHeight, colour: style.color, weight: style.fontWeight };
+        },
+        label,
+        depth,
+    );
 
 describe("PRV-20", () => {
     before(async () => {
         await serverReady();
     });
 
-    it("lists four outlines and declares no feature flag", async () => {
-        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema"]);
+    after(async () => {
+        await setMaxRows("default");
+    });
+
+    it("lists the server's outlines and declares no feature flag", async () => {
+        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema", "Localisation", "Story"]);
         const manifest = JSON.parse(fs.readFileSync(path.join(client, "package.json"), "utf8"));
         const keys = manifest.contributes.configuration.flatMap((c: any) => Object.keys(c.properties ?? {}));
         expect(keys).not.toContain("aet-eaw-edit.features.tools.modBrowser");
     });
 
     it("opens one panel on Game Data and pages the game objects", async () => {
+        await setMaxRows(200);
+        // First: the paging below loads every row, and leaves no more row to look at.
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await railClick("Game Objects");
+            await tableReady();
+            const list = await drawn("Game Objects", 0);
+            const more = await drawn(" more", 1);
+            expect(list).toMatchObject({ height: 32, weight: "600" });
+            // A list's more row is a row, not a second band (#497).
+            expect(more).toMatchObject({ height: 24 });
+            expect(more?.weight).not.toBe("600");
+            expect(more?.colour).not.toBe(list?.colour);
+        });
+
         await openOutline("Game Data");
         await browser.waitUntil(async () => (await browserTabs()).length === 1, { timeout: 30_000 });
         expect(await browserTabs()).toEqual(["Mod Browser"]);
@@ -53,7 +131,126 @@ describe("PRV-20", () => {
             const names = (await rows()).map((r) => r.cells[0]);
             expect(names.length).toBe(total);
             expect(new Set(names.map((n) => n.toUpperCase())).size).toBe(names.length);
+
+            // An empty list in Relations is disabled, and not drawn like the live one beside it (#497).
+            await search("Nebulon_B_Frigate");
+            await selectRow("Nebulon_B_Frigate");
+            await railExpand("Nebulon_B_Frigate", 1);
+            await railExpand("Relations", 2);
+            const folded = await railChildren("Relations");
+            expect(folded.find((n) => n.label === "Overrides")).toMatchObject({ inert: true });
+            expect(folded.find((n) => n.label === "References")).toMatchObject({ inert: false });
+            expect((await drawn("Overrides", 3))?.colour).not.toBe((await drawn("References", 3))?.colour);
         });
+    });
+
+    it("draws what an entry's Relations hold as live rows, and only what is empty as disabled", async () => {
+        await setMaxRows("default");
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await railClick("Game Objects");
+            await search("Attacker Entry Position");
+            await selectRow("Attacker Entry Position");
+            await railExpand("Attacker Entry Position", 1);
+            await railExpand("Relations", 2);
+            const ink = await browser.execute(() => getComputedStyle(document.querySelector("nav.rail")!).color);
+            const held = await railChildren("Relations");
+            expect(held.filter((n) => !n.inert).map((n) => n.label)).toEqual(expect.arrayContaining(["References", "Referenced objects"]));
+            expect((await drawn("Relations", 2))?.colour).toBe(ink);
+            for (const list of held) {
+                const { colour } = (await drawn(list.label, 3))!;
+                expect({ label: list.label, live: colour === ink }).toEqual({ label: list.label, live: !list.inert });
+            }
+            await search("");
+        });
+    });
+
+    it("opens a list with the setting's rows and loads everything it holds at once", async () => {
+        await setMaxRows("default");
+        await openOutline("Assets");
+        await inNewestWebview(async () => {
+            await tableReady();
+            // More rows than the setting's default.
+            const longest = await longestList();
+            const total = size(longest);
+            expect(total).toBeGreaterThan(DEFAULT_ROWS);
+            await railClick(longest.label);
+            await footReads(DEFAULT_ROWS, total);
+            expect((await foot()).all).toEqual({ disabled: false, title: "" });
+
+            await (await browser.$("button=Load all")).click();
+            await footReads(total, total);
+            expect((await rows()).length).toBe(total);
+            expect((await foot()).all).toEqual({ disabled: true, title: "Everything is loaded" });
+            expect((await foot()).more).toEqual({ disabled: true, title: "Everything is loaded" });
+        });
+    });
+
+    it("loads by the setting's most rows, in the open panel, and whole without Load more once it is emptied", async () => {
+        await setMaxRows("default");
+        await openOutline("Game Data");
+        let total = 0;
+        await inNewestWebview(async () => {
+            await tableReady();
+            total = size((await rail()).find((n) => n.depth === 0 && n.label === "Game Objects")!);
+            await railClick("Game Objects");
+            await footReads(Math.min(DEFAULT_ROWS, total), total);
+            expect(await footButtons()).toEqual(["Load more", "Load all"]);
+        });
+
+        await setMaxRows(50);
+        await inNewestWebview(async () => {
+            await footReads(50, total);
+            await (await browser.$("button=Load more")).click();
+            await footReads(100, total);
+        });
+
+        await setMaxRows(null);
+        await inNewestWebview(async () => {
+            await footReads(total, total);
+            expect((await rows()).length).toBe(total);
+            expect(await footButtons()).toEqual([]);
+            // Another list opens whole as well.
+            const other = await longestList("Game Objects");
+            expect(size(other)).toBeGreaterThan(200);
+            await railClick(other.label);
+            await footReads(size(other), size(other));
+            await railClick("Game Objects");
+            await footReads(total, total);
+        });
+
+        await setMaxRows("default");
+        await inNewestWebview(async () => {
+            await browser.waitUntil(async () => (await footButtons()).length > 0, {
+                timeout: 30_000,
+                timeoutMsg: "The default did not bring the buttons back",
+            });
+            await footReads(Math.min(DEFAULT_ROWS, total), total);
+            expect(await footButtons()).toEqual(["Load more", "Load all"]);
+        });
+    });
+
+    it("is emptied by clearing the setting's box on the settings page", async () => {
+        await setMaxRows("default");
+        expect(await settingsFound(`@id:${MAX_ROWS}`)).toBe(1);
+        const box = await browser.$(".settings-editor .setting-item .setting-item-control input");
+        await box.waitForExist({ timeout: 30_000 });
+        expect(await box.getValue()).toBe("5000");
+        await box.click();
+        await browser.keys(["Control", "a"]);
+        await browser.keys("Backspace");
+        // By get: inspect leaves a stored null out.
+        const stored = (): Promise<string> =>
+            browser.executeWorkbench(
+                (vscode, key: string) => String(vscode.workspace.getConfiguration().get(key)),
+                MAX_ROWS,
+            );
+        await browser.waitUntil(async () => (await stored()) === "null", {
+            timeout: 20_000,
+            timeoutMsg: "The cleared box did not store the empty value",
+        });
+        await setMaxRows("default");
     });
 
     it("reuses the panel for another outline", async () => {

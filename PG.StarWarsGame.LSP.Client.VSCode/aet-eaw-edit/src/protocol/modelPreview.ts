@@ -1388,6 +1388,12 @@ export interface GetModelTextureParams {
     name: string;
     /** The version of the copy already held, if one is held. */
     have?: string;
+    /**
+     * Whether an icon the mega texture packs answers the name where no file does: a name of the Mod
+     * Browser's list of textures may be one, and comes back as the icon's PNG (#498). A model's shader
+     * asks for files only.
+     */
+    megaTexture?: boolean;
 }
 
 /**
@@ -1411,4 +1417,57 @@ export interface GetModelTextureResult {
      * error says the copy asked with still stands.
      */
     version?: string | null;
+}
+
+// ── aet/getSound ─────────────────────────────────────────────────────────────
+
+export interface GetSoundParams {
+    /** The sound's game-relative path, as the Mod Browser lists it. */
+    path: string;
+    /** The version of the copy already held, if one is held. */
+    have?: string;
+}
+
+/** A sound, undecoded (#499): the webview's audio decoder reads it. */
+export interface GetSoundResult {
+    /** `wav` or `mp3`, without the dot. */
+    format?: string | null;
+    /** Where the file's bytes are collected, or absent when the sound did not resolve. */
+    transfer?: PreviewTransfer | null;
+    error?: string | null;
+    /** As for a texture: a reply with a version, no transfer and no error says the copy held stands. */
+    version?: string | null;
+}
+
+// ── aet/getSfxEvent ──────────────────────────────────────────────────────────
+
+export interface GetSfxEventParams {
+    /** The event's name. */
+    name: string;
+}
+
+/**
+ * What an SFX event plays (#499): its effective sample lists - presets copied as the engine copies them -
+ * each in the order written with its repeats, its text keys and the two switches the play rules read.
+ */
+export interface GetSfxEventResult {
+    found: boolean;
+    name: string;
+    /** Why nothing is listed: the event is not found, or its tags are not known. */
+    reason?: string | null;
+    /** The presets the event copies, nearest first. */
+    presets: string[];
+    /** Its `Text_ID` entries are checked at load. */
+    localize: boolean;
+    /** Its samples play in turn rather than being drawn. */
+    playSequentially: boolean;
+    preSamples: string[];
+    samples: string[];
+    postSamples: string[];
+    textIds: string[];
+    /**
+     * Each sample's text, in the order of `samples`: `Text_ID` entry i beside sample i. Empty unless the
+     * event is localized and both lists are as long; the game plays no text from it.
+     */
+    sampleTexts?: { key: string; text?: string | null }[];
 }

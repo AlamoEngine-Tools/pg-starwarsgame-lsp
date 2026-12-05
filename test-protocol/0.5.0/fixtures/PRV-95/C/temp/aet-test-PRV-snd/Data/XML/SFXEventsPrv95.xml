@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<SFXEventList>
+<!-- PRV-95 (#499): an event that copies a preset that plays its samples in turn, with two samples, their
+     two text keys and one post sample. -->
+<SFXEvent Name="Prv95_Preset">
+<Is_Preset>Yes</Is_Preset>
+<Play_Sequentially>Yes</Play_Sequentially>
+</SFXEvent>
+<SFXEvent Name="Prv95_Blast">
+<Use_Preset>Prv95_Preset</Use_Preset>
+<Samples>Prv95_Tone.wav, Prv95_Silence.mp3</Samples>
+<Post_Samples>Prv95_Unplayable.wav</Post_Samples>
+<Localize>Yes</Localize>
+<Text_ID>TEXT_SFX_PRV95_TONE, TEXT_SFX_PRV95_SILENCE</Text_ID>
+</SFXEvent>
+</SFXEventList>

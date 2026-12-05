@@ -11,6 +11,7 @@ import {
     ModBrowserViewProvider,
     OPEN_MOD_BROWSER,
 } from "../modBrowserViewProvider";
+import { DEFAULT_OUTLINE } from "../protocol/modBrowser";
 
 import type { HostDeps } from "./host";
 
@@ -42,7 +43,7 @@ export function register(
                 ModBrowserPanel.show(
                     context.extensionUri,
                     project,
-                    arg?.outline ?? "gameData",
+                    arg?.outline ?? DEFAULT_OUTLINE,
                 );
             },
         ),

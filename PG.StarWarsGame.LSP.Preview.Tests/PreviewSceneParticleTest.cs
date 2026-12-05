@@ -110,6 +110,11 @@ public sealed class PreviewSceneParticleTest
     {
         public GameAssetTiers Tiers => new(1, false, false, 0);
 
+        /// <summary>The names the resolver lists, which a scene's clips are found among (#498).</summary>
+        public IAssetFileIndex Listing { get; init; } = EmptyAssetFileIndex.Instance;
+
+        public AssetNameTable Names => new(Listing);
+
         public GameAssetLocation? Locate(string gameRelativePath)
         {
             var full = Resolve(gameRelativePath);

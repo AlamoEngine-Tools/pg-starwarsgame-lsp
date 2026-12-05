@@ -809,6 +809,33 @@
       "aet-eaw-edit.lsp.source.baseGameDirectory": "{eaw}"
     }
   },
+  "PRV-87": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-88": {
+    "open": "C:\\temp\\aet-test-SET-set"
+  },
+  "PRV-89": {
+    "open": "C:\\temp\\aet-test-SET-set"
+  },
+  "PRV-90": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-91": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-92": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-93": {
+    "open": "C:\\temp\\aet-test-PRV-tex"
+  },
+  "PRV-94": {
+    "open": "C:\\temp\\aet-test-PRV-mt"
+  },
+  "PRV-95": {
+    "open": "C:\\temp\\aet-test-PRV-snd"
+  },
   "STY-12": {
     "open": "{repo}\\eaw",
     "settings": {

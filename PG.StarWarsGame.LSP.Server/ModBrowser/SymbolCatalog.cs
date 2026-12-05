@@ -4,6 +4,7 @@
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Server.Story;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
@@ -19,7 +20,6 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 public sealed class SymbolCatalog
 {
     private const string GameObjectType = GameTypeNames.GameObjectType;
-    private const int MostPerPage = 1000;
 
     private static readonly string[] s_audioExtensions = [".wav", ".mp3"];
 
@@ -54,30 +54,36 @@ public sealed class SymbolCatalog
     }
 
     /// <summary>The catalog of an index, built on first use and kept as long as the index is.</summary>
-    public static SymbolCatalog For(GameIndex index, ISchemaProvider schema)
+    /// <param name="names">The resolver's name table over the same index, which lists its assets (#498).</param>
+    public static SymbolCatalog For(GameIndex index, AssetNameTable names, ISchemaProvider schema)
     {
-        return index.Derived("symbolCatalog", i => Build(i, schema.AllKinds, schema.AllEnums, schema));
+        return index.Derived("symbolCatalog", i => Build(i, names, schema.AllKinds, schema.AllEnums, schema));
     }
 
     /// <param name="index">The index the catalog is built from.</param>
+    /// <param name="names">The resolver's name table, which lists the assets (#498).</param>
     /// <param name="kinds">The object kinds the schema defines.</param>
     /// <param name="enums">The enums the schema defines.</param>
     /// <param name="schema">The schema whose types and tags the Schema outline lists.</param>
-    public static SymbolCatalog Build(GameIndex index, IReadOnlyList<ObjectKindDefinition> kinds,
+    public static SymbolCatalog Build(GameIndex index, AssetNameTable names, IReadOnlyList<ObjectKindDefinition> kinds,
         IReadOnlyList<EnumDefinition> enums, ISchemaProvider schema)
     {
         var pages = new Dictionary<string, List<SymbolRow>>(StringComparer.Ordinal);
 
         foreach (var row in XmlRows(index, kinds))
             Add(pages, "xml:" + row.Type, row);
+        // A story's events and what they name are entries of their story (#497): one name is one
+        // thing per story, so a list of every story's is a list of nothing. Their pages stay, for
+        // an object that names one.
         var xmlPages = pages.Keys
+            .Where(p => !OfAStory(p["xml:".Length..]))
             .OrderBy(p => p == "xml:" + GameObjectType ? 0 : 1)
             .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         string[] assetPages = ["models", "particleSystems", "animations", "textures", "audio"];
         foreach (var page in assetPages) pages[page] = [];
-        foreach (var (page, row) in AssetRows(index)) Add(pages, page, row);
+        foreach (var (page, row) in AssetRows(index, names)) Add(pages, page, row);
         // Every script is on the scripts' page, which its relations find it by and it opens on; the
         // Scripts outline lists them by the folder they sit in.
         pages["luaScripts"] = [];
@@ -91,40 +97,49 @@ public sealed class SymbolCatalog
 
         // An enum by whether it is built in or read from the game's files; its values each a row of
         // their own, the enum's children.
-        pages["enums"] = enums
-            .Select(e => new SymbolRow(e.Name, e.Name, EnumValueList.KindKey(e.Kind), [], "game", null, [], "enums"))
-            .ToList();
-        pages["enumValues"] = enums
-            .SelectMany(e => EnumValueList.Of(index, e).Select(v =>
+        pages["enums"] =
+        [
+            .. enums.Select(e =>
+                new SymbolRow(e.Name, e.Name, EnumValueList.KindKey(e.Kind), [], "game", null, [], "enums"))
+        ];
+        pages["enumValues"] =
+        [
+            .. enums.SelectMany(e => EnumValueList.Of(index, e).Select(v =>
                 new SymbolRow(e.Name + "/" + v.Name, v.Name, e.Name, [], v.Origin, null, [], "enumValues")
                     { Value = v.EngineValue }))
-            .ToList();
+        ];
         // The schema's types, each tag of each type - a tag by its type and name, as a tag name means
         // something else on another type - and the behaviours.
         var types = schema.AllObjectTypes;
-        pages["schemaTypes"] = types
-            .Select(t => new SymbolRow(t.TypeName, t.TypeName, null, [], "game", null, [], "schemaTypes"))
-            .ToList();
-        pages["schemaTags"] = types
-            .SelectMany(t => schema!.GetTagsForType(t.TypeName).Select(tag => new SymbolRow(
+        pages["schemaTypes"] =
+        [
+            .. types.Select(t => new SymbolRow(t.TypeName, t.TypeName, null, [], "game", null, [], "schemaTypes"))
+        ];
+        pages["schemaTags"] =
+        [
+            .. types.SelectMany(t => schema.GetTagsForType(t.TypeName).Select(tag => new SymbolRow(
                 t.TypeName + "/" + tag.Tag, tag.Tag, tag.ValueType.ToString(), [], "game", null, [], "schemaTags")))
-            .ToList();
-        pages["behaviours"] = kinds
-            .DistinctBy(k => k.Kind, StringComparer.OrdinalIgnoreCase)
-            .Select(k => new SymbolRow(k.Kind, k.Kind, null, [], "game", null, [], "behaviours"))
-            .ToList();
+        ];
+        pages["behaviours"] =
+        [
+            .. kinds.DistinctBy(k => k.Kind, StringComparer.OrdinalIgnoreCase)
+                .Select(k => new SymbolRow(k.Kind, k.Kind, null, [], "game", null, [], "behaviours"))
+        ];
 
         foreach (var rows in pages.Values)
             rows.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
 
         return new SymbolCatalog(pages, new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-        {
-            [SymbolOutlines.GameData] = xmlPages,
-            [SymbolOutlines.Assets] = assetPages,
-            [SymbolOutlines.Scripts] = scriptPages,
-            [SymbolOutlines.Schema] = ["schemaTypes", "enums", "behaviours"]
-        }, kinds.Select(k => k.Kind).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.OrdinalIgnoreCase).ToList());
+            {
+                [SymbolOutlines.GameData] = xmlPages,
+                [SymbolOutlines.Assets] = assetPages,
+                [SymbolOutlines.Scripts] = scriptPages,
+                [SymbolOutlines.Schema] = ["schemaTypes", "enums", "behaviours"]
+            },
+            [
+                .. kinds.Select(k => k.Kind).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.OrdinalIgnoreCase)
+            ]);
     }
 
     /// <summary>An outline's pages with their counts; none for an outline that does not exist.</summary>
@@ -135,11 +150,21 @@ public sealed class SymbolCatalog
             : [];
     }
 
+    /// <summary>
+    ///     Whether a page is the catalog's: one it holds, listed by an outline or not, or an XML
+    ///     type's - a type no object is of still has a page, an empty one.
+    /// </summary>
+    public bool Has(string page)
+    {
+        return page.StartsWith("xml:", StringComparison.Ordinal) || _pages.ContainsKey(page);
+    }
+
     /// <summary>One page, filtered and paged; empty for a page that does not exist.</summary>
     public GetSymbolPageResult Page(GetSymbolPageParams request)
     {
-        if (!_pages.TryGetValue(request.Page, out var rows)) return new GetSymbolPageResult([], 0);
-        return Filter(rows, request);
+        return _pages.TryGetValue(request.Page, out var rows)
+            ? Filter(rows, request)
+            : new GetSymbolPageResult([], 0);
     }
 
     /// <summary>The row an entry of a page is listed as, by its id or name; null when there is none.</summary>
@@ -180,85 +205,21 @@ public sealed class SymbolCatalog
     /// <summary>Every XML object's row, on every page.</summary>
     public IEnumerable<SymbolRow> Objects => _xmlById.Values.SelectMany(rows => rows);
 
+    // Whether a type is a story's own: an event - as its plot file's type indexes it, and by its
+    // name - a flag, a notification or an AI trigger.
+    private static bool OfAStory(string type)
+    {
+        return StoryReferenceTypes.IsStorySymbolType(type) ||
+               string.Equals(type, StoryReferenceTypes.ThreadFileTypeName, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
-    ///     Rows filtered by the request's query, kinds and origins, and paged; with every kind counted
-    ///     over the rows the query and origins leave, when the list holds a game object.
+    ///     Rows filtered and paged as every Mod Browser list is, with the kinds a game object of this
+    ///     catalog can be.
     /// </summary>
     public GetSymbolPageResult Filter(IReadOnlyList<SymbolRow> rows, GetSymbolPageParams request)
     {
-        IEnumerable<SymbolRow> matching = rows;
-        if (request.Origins is { Count: > 0 } origins)
-            matching = matching.Where(r => origins.Contains(r.Origin, StringComparer.Ordinal));
-        if (!string.IsNullOrWhiteSpace(request.Query))
-        {
-            var query = request.Query.Trim();
-            matching = matching
-                .Where(r => r.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(r => r.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
-        }
-
-        var unkinded = matching.ToList();
-        var filtered = request.Kinds is { Count: > 0 } kinds
-            ? [.. unkinded.Where(r => r.Kinds.Any(k => kinds.Contains(k, StringComparer.OrdinalIgnoreCase)))]
-            : unkinded;
-        if (request.Sort is { } column) filtered = Sorted(filtered, column, request.Descending);
-        var slice = filtered
-            .Skip(Math.Max(0, request.Offset))
-            .Take(Math.Clamp(request.Limit, 1, MostPerPage))
-            .ToList();
-        return new GetSymbolPageResult(slice, filtered.Count) { Kinds = KindCounts(rows, unkinded) };
-    }
-
-    // A column's order, ties by name. Text columns sort in the plain character order, case folded -
-    // the order a list opens with and its ids are kept in; a culture comparison let an underscore
-    // slide past the letters, so a sorted column disagreed with the unsorted list (#382). Origins
-    // run from the project's own layer down to the game's - the leafiest layer first - and a name
-    // nothing defines last; an unknown column keeps the list's.
-    private static List<SymbolRow> Sorted(List<SymbolRow> rows, string column, bool descending)
-    {
-        Func<SymbolRow, string>? text = column switch
-        {
-            "name" => r => r.Name,
-            "type" => r => r.Type ?? string.Empty,
-            "kinds" => r => string.Join(",", r.Kinds),
-            "value" => r => r.Value ?? string.Empty,
-            _ => null
-        };
-        IOrderedEnumerable<SymbolRow> ordered;
-        if (text is not null)
-            ordered = descending
-                ? rows.OrderByDescending(text, StringComparer.OrdinalIgnoreCase)
-                : rows.OrderBy(text, StringComparer.OrdinalIgnoreCase);
-        else if (column == "origin")
-            ordered = descending
-                ? rows.OrderByDescending(r => OriginRank(r.Origin))
-                : rows.OrderBy(r => OriginRank(r.Origin));
-        else
-            return rows;
-        return [.. ordered.ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
-    }
-
-    private static int OriginRank(string origin)
-    {
-        return origin switch
-        {
-            "project" => int.MinValue,
-            "game" => int.MaxValue - 1,
-            "missing" => int.MaxValue,
-            _ when origin.StartsWith("layer:", StringComparison.Ordinal) &&
-                   int.TryParse(origin.AsSpan("layer:".Length), out var rank) => -rank,
-            _ => int.MaxValue - 2
-        };
-    }
-
-    private IReadOnlyList<SymbolKindCount> KindCounts(IReadOnlyList<SymbolRow> rows, List<SymbolRow> matching)
-    {
-        if (!rows.Any(r => string.Equals(r.Type, GameObjectType, StringComparison.OrdinalIgnoreCase))) return [];
-        var counts = matching
-            .SelectMany(r => r.Kinds)
-            .GroupBy(k => k, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
-        return [.. _kinds.Select(k => new SymbolKindCount(k, counts.GetValueOrDefault(k)))];
+        return SymbolPageFilter.Apply(rows, request, _kinds);
     }
 
     // A row opens on the page it is listed on, unless it names its own: a script listed under its
@@ -274,14 +235,13 @@ public sealed class SymbolCatalog
     {
         var ids = new HashSet<string>(index.WorkspaceDefinitions.Keys, StringComparer.Ordinal);
         ids.UnionWith(index.ShippedSymbols.Keys);
+        var campaignSets = CampaignSets.ByDefinition(index);
 
-        foreach (var id in ids)
+        // An ability's own name inside an object (MY_UNIT$Medic_Healing) is not an entry of its own.
+        foreach (var id in ids.Where(id => !id.Contains(GameIndex.OwnerScopeSeparator)))
         {
-            // An ability's own name inside an object (MY_UNIT$Medic_Healing) is not an entry of its own.
-            if (id.Contains(GameIndex.OwnerScopeSeparator)) continue;
-
             var workspace = index.WorkspaceDefinitions.TryGetValue(id, out var definitions)
-                ? definitions.Where(symbol => symbol.Kind == GameSymbolKind.XmlObject && symbol.Origin is FileOrigin)
+                ? definitions.Where(symbol => symbol is { Kind: GameSymbolKind.XmlObject, Origin: FileOrigin })
                     .OrderByDescending(index.LayerRankOf)
                     .ToList()
                 : [];
@@ -304,7 +264,14 @@ public sealed class SymbolCatalog
                 if (shippedOfType is not null) origins.Add(("game", null));
 
                 yield return new SymbolRow(id, id, type, KindsOf(index, winner, kinds), origins[0].Key,
-                    origins[0].Name, origins.Skip(1).Select(o => o.Key).ToList());
+                    origins[0].Name, [.. origins.Skip(1).Select(o => o.Key)])
+                {
+                    // A campaign is listed under the campaign set its definition is a member of (#497).
+                    Group = winner.Origin is FileOrigin written &&
+                            string.Equals(type, "Campaign", StringComparison.OrdinalIgnoreCase)
+                        ? campaignSets.GetValueOrDefault((written.Uri, written.Line))
+                        : null
+                };
             }
         }
     }
@@ -316,32 +283,32 @@ public sealed class SymbolCatalog
         return ("layer:" + index.LayerRankOf(symbol), document?.LayerName);
     }
 
-    private static IReadOnlyList<string> KindsOf(GameIndex index, GameSymbol symbol,
+    private static List<string> KindsOf(GameIndex index, GameSymbol symbol,
         IReadOnlyList<ObjectKindDefinition> kinds)
     {
-        if (!string.Equals(symbol.TypeName, GameObjectType, StringComparison.OrdinalIgnoreCase)) return [];
-        return kinds.Where(k => ObjectKinds.Match(index, symbol, k) == KindMatch.Yes).Select(k => k.Kind).ToList();
+        return string.Equals(symbol.TypeName, GameObjectType, StringComparison.OrdinalIgnoreCase)
+            ? [.. kinds.Where(k => ObjectKinds.Match(index, symbol, k) == KindMatch.Yes).Select(k => k.Kind)]
+            : [];
     }
 
     // One row per file name: the game resolves an asset by name, so a second row would open the same
     // file. The project's copy is the one kept, the highest project's of several, as the scene
     // resolves to it; it is named by that project, as an object or a script is.
-    private static IEnumerable<(string Page, SymbolRow Row)> AssetRows(GameIndex index)
+    private static IEnumerable<(string Page, SymbolRow Row)> AssetRows(GameIndex index, AssetNameTable names)
     {
-        var assets = index.AssetFiles;
         IEnumerable<(string Page, string Path)> files =
         [
-            .. assets.GetByExtension(".alo").Select(p =>
+            .. names.Enumerate(".alo").Select(p =>
                 (index.ParticleSystems.Contains(ModelBoneKey.From(p)) ? "particleSystems" : "models", p)),
-            .. assets.GetByExtension(".ala").Select(p => ("animations", p)),
+            .. names.Enumerate(".ala").Select(p => ("animations", p)),
             // Every format the game's texture lookup loads, PNG among them (#420).
-            .. GameTextureName.Extensions.SelectMany(assets.GetByExtension).Select(p => ("textures", p)),
-            .. s_audioExtensions.SelectMany(assets.GetByExtension).Select(p => ("audio", p))
+            .. GameTextureName.Extensions.SelectMany(names.Enumerate).Select(p => ("textures", p)),
+            .. s_audioExtensions.SelectMany(names.Enumerate).Select(p => ("audio", p))
         ];
 
         return files
             .Select(f => (f.Page, Name: MergedAssetFileIndex.FileNameOf(f.Path), f.Path,
-                Shipped: assets.IsPackedAsset(f.Path), Rank: assets.LayerRankOf(f.Path)))
+                Shipped: names.IsShipped(f.Path), Rank: names.LayerOf(f.Path)))
             .OrderBy(f => f.Shipped)
             .ThenByDescending(f => f.Rank ?? -1)
             .DistinctBy(f => (f.Page, f.Name.ToLowerInvariant()))

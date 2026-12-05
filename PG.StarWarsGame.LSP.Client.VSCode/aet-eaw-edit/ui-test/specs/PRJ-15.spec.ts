@@ -1,4 +1,5 @@
-// PRJ-15: a localisation tab opened while one project ran keeps its project when a second starts, and saves to it.
+// PRJ-15: a localisation file opened while one project ran - in that project's Mod Browser (#386) - keeps its
+// project when a second starts, and saves to it.
 // The setup leaves beta.pgproj renamed to beta.pgproj.off, so Alpha runs alone at first.
 import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
@@ -8,7 +9,7 @@ import { editCell, openTextFile, save, saveTitle } from "./locGrid.js";
 
 const root = "C:\\temp\\aet-test-PRJ-multi";
 const alphaCsv = `${root}\\alpha\\Data\\Text\\MasterTextFile.csv`;
-const locTab = async (): Promise<string | undefined> => (await tabLabels()).find((t) => t.startsWith("Loc: "));
+const locTab = async (): Promise<string | undefined> => (await tabLabels()).find((t) => t.startsWith("Mod Browser"));
 
 describe("PRJ-15", () => {
     before(async () => {

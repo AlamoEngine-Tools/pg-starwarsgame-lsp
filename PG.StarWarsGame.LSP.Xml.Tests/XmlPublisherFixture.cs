@@ -66,7 +66,7 @@ internal static class XmlPublisherFixture
             TestServerOptions.Immediate,
             new FakeIconRepackStatusProvider(),
             new FakeModelTextureIndex(),
-            new FakeIconNameIndex(),
+            new ListedAssets(indexService, new FakeIconNameIndex()),
             messages ?? TestCatalogues.English);
     }
 

@@ -40,7 +40,10 @@ describe("PRV-26", () => {
             await search("Pgbase");
             await selectRow("Pgbase.lua");
             await railExpand("Pgbase.lua", 1);
-            expect((await railChildren("Pgbase.lua")).map((n) => n.label)).toEqual(["Loaded by", "Requires"]);
+            // What it requires is its own; who loads it is what every entry has, folded last (#497).
+            expect((await railChildren("Pgbase.lua")).map((n) => n.label)).toEqual(["Requires", "Relations"]);
+            await railExpand("Relations", 2);
+            expect((await railChildren("Relations")).map((n) => n.label)).toEqual(["Loaded by"]);
 
             await openRow("Pgbase.lua");
             const head = await entryHead();

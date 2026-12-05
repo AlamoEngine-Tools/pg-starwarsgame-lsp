@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { writePanelSize } from "../../shared/panelLayout";
 import { SearchPlate, type SearchPlateProps } from "./SearchPlate";
 
 const noop = (): void => undefined;
@@ -34,10 +35,21 @@ const filterButton = (html: string): string =>
     /<button[^>]*search-plate-reset[^>]*>.*?<\/button>/.exec(html)?.[0] ?? "";
 
 describe("SearchPlate", () => {
+    it("names the search its reset clears, for a list that is also filtered elsewhere", () => {
+        const named = filterButton(
+            plate({ filtered: true, resetLabel: "Clear the search" }),
+        );
+        assert.match(named, /title="Clear the search"/);
+        assert.match(
+            filterButton(plate({ resetLabel: "Clear the search" })),
+            /title="Clear the search - nothing is set"/,
+        );
+    });
+
     it("is a magnifier, the list's own toggles and the filter icon while closed, with no field", () => {
         const html = plate();
 
-        assert.match(html, /^<div class="search-plate floating">/);
+        assert.match(html, /^<div class="search-plate floating on-page">/);
         assert.doesNotMatch(html, /<input/);
         assert.match(
             html,
@@ -70,7 +82,7 @@ describe("SearchPlate", () => {
         const button = filterButton(html);
 
         assert.doesNotMatch(html, /<input/);
-        assert.match(html, /^<div class="search-plate floating">/);
+        assert.match(html, /^<div class="search-plate floating on-page">/);
         assert.match(button, /search-plate-reset set/);
         assert.doesNotMatch(button, /disabled/);
         assert.match(button, /title="Clear all filters - HP_"/);
@@ -89,10 +101,10 @@ describe("SearchPlate", () => {
     it("opens its field before the icons, which stay one group", () => {
         const html = plate({ open: true, pattern: "elapsed" });
 
-        assert.match(html, /^<div class="search-plate floating open">/);
+        assert.match(html, /^<div class="search-plate floating open on-page"/);
         assert.match(
             html,
-            /^<div[^>]*><div class="search-plate-box[^"]*">.*<\/div><div class="search-plate-icons">/,
+            /^<div[^>]*><div class="search-plate-resize"[^>]*><\/div><div class="search-plate-box[^"]*">.*<\/div><div class="search-plate-icons">/,
         );
         assert.match(html, /<input[^>]*class="search-plate-field"/);
         assert.match(html, /value="elapsed"/);
@@ -188,7 +200,7 @@ describe("SearchPlate", () => {
     it("takes its place from its host when placed", () => {
         assert.match(
             plate({ variant: "placed" }),
-            /^<div class="search-plate placed">/,
+            /^<div class="search-plate placed on-page">/,
         );
     });
 
@@ -203,9 +215,43 @@ describe("SearchPlate", () => {
 
         assert.match(
             open,
-            /^<div class="search-plate floating open"><div class="search-plate-above"><div class="search-plate-pills"><span class="a-pill">All fields<\/span><\/div><\/div><div class="search-plate-box">/,
+            /<div class="search-plate-above"><div class="search-plate-pills"><span class="a-pill">All fields<\/span><\/div><\/div><div class="search-plate-box">/,
         );
         assert.doesNotMatch(plate({ pills }), /a-pill|search-plate-above/);
+    });
+
+    /** The width is the reader's: 560px until dragged by the plate's left edge, and kept. */
+    it("opens on a page 560px wide, dragged wider by its left edge", () => {
+        const open = plate({ open: true, memoKey: "test.searchPlate" });
+
+        assert.match(open, /^<div[^>]*style="--plate-width:560px"/);
+        assert.match(
+            open,
+            /<div class="search-plate-resize" title="Drag to resize"/,
+        );
+        assert.match(
+            plate({ open: true, variant: "placed" }),
+            /search-plate-resize/,
+        );
+    });
+
+    it("opens at the width it was dragged to", () => {
+        writePanelSize("test.searchPlate", 700);
+
+        assert.match(
+            plate({ open: true, memoKey: "test.searchPlate" }),
+            /style="--plate-width:700px"/,
+        );
+    });
+
+    it("has no width to drag while closed, in a dock or beside one", () => {
+        for (const html of [
+            plate(),
+            plate({ open: true, beside: true }),
+            plate({ open: true, variant: "sticky" }),
+        ]) {
+            assert.doesNotMatch(html, /search-plate-resize|--plate-width/);
+        }
     });
 
     /**

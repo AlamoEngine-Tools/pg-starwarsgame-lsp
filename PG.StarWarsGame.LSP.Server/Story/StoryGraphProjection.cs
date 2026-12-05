@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Server.Symbols;
 using PG.StarWarsGame.LSP.Story.Graph;
 using PG.StarWarsGame.LSP.Story.Model;
 
@@ -49,7 +50,7 @@ internal static class StoryGraphProjection
     ///     caller.
     /// </param>
     /// <param name="nameFilterMode">
-    ///     How <paramref name="nameFilter" /> is read - see <see cref="StoryNamePattern" />. Null is
+    ///     How <paramref name="nameFilter" /> is read - see <see cref="NamePattern" />. Null is
     ///     plain text.
     /// </param>
     public static GetStoryGraphResult Project(
@@ -58,7 +59,7 @@ internal static class StoryGraphProjection
         string? scope = null, Func<string?, string?>? readOnlyOwner = null,
         string? nameFilterMode = null)
     {
-        var nameAnswers = StoryNamePattern.Compile(nameFilter, nameFilterMode);
+        var nameAnswers = NamePattern.Compile(nameFilter, nameFilterMode);
         // The scope decides which nodes a panel can show at all; the filters below then choose
         // among them. Lifecycles and reachability still come from the WHOLE graph, because a
         // battle's event is armed by the same campaign whichever panel shows it.
