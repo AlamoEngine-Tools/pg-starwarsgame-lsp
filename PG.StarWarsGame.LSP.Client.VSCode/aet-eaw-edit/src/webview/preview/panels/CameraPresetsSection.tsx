@@ -3,13 +3,19 @@
 
 // Camera > Camera presets: saved shots, their names, and the objects that open on them.
 
-import type { Dispatch, SetStateAction, RefObject } from "react";
+import {
+    useState,
+    type Dispatch,
+    type SetStateAction,
+    type RefObject,
+} from "react";
 import * as l10n from "@vscode/l10n";
 import { type PreviewScene } from "../../../protocol/modelPreview";
 import { InfoBadge } from "../../shared/InfoBadge";
 import { Button, IconButton } from "../../shared/Button";
 import { DockSection } from "../../shared/DockSection";
 import { Field } from "../../shared/Field";
+import { SelectField } from "../../shared/SelectField";
 import { ViewRow } from "../../shared/ViewRow";
 import { Icon } from "../../shared/Icon";
 import { type PreviewViewport } from "../viewport";
@@ -18,7 +24,9 @@ import {
     nextPresetName,
     poseFromPreset,
     presetFromPose,
+    presetToBind,
     renamePreset,
+    updatePreset,
 } from "../cameraPresets";
 import {
     type CameraBinding,
@@ -59,6 +67,15 @@ export function CameraPresetsSection({
     toggleSection,
     viewportRef,
 }: CameraPresetsSectionProps): React.JSX.Element {
+    // The preset picked to bind. Held here, not saved: it is the choice of the moment, and the
+    // binding it makes is what is saved.
+    const [picked, setPicked] = useState<string | null>(null);
+    const toBind = presetToBind(
+        cameraPresets,
+        picked,
+        boundRule?.presetId ?? null,
+    );
+
     return (
         <DockSection
             id="camera.shots"
@@ -136,6 +153,28 @@ export function CameraPresetsSection({
                             </Button>
                         )}
                         <IconButton
+                            icon="overwrite"
+                            title={l10n.t(
+                                "Update {0} to the current view",
+                                saved.name,
+                            )}
+                            onClick={() => {
+                                const viewport = viewportRef.current;
+                                if (viewport === null) {
+                                    return;
+                                }
+
+                                setCameraPresets((current) =>
+                                    updatePreset(
+                                        current,
+                                        saved.id,
+                                        viewport.cameraPosition,
+                                        viewport.subjectSphere,
+                                    ),
+                                );
+                            }}
+                        />
+                        <IconButton
                             icon="rename"
                             title={l10n.t("Rename {0}", saved.name)}
                             onClick={() => setRenamingPreset(saved.id)}
@@ -174,27 +213,29 @@ export function CameraPresetsSection({
                     </ViewRow>
                 ))}
 
-                <Button
-                    onClick={() => {
-                        const viewport = viewportRef.current;
-                        if (viewport === null) {
-                            return;
-                        }
+                {/* A glyph like the rows' own actions, under their column. */}
+                <ViewRow className="preset-add">
+                    <IconButton
+                        icon="add"
+                        title={l10n.t("New camera preset")}
+                        onClick={() => {
+                            const viewport = viewportRef.current;
+                            if (viewport === null) {
+                                return;
+                            }
 
-                        // Named after the first free number rather than prompting; the
-                        // row's pencil renames it in place.
-                        const saved = presetFromPose(
-                            nextPresetName(cameraPresets),
-                            viewport.cameraPosition,
-                            viewport.subjectSphere,
-                        );
+                            // Named after the first free number rather than prompting; the
+                            // row's pencil renames it in place.
+                            const saved = presetFromPose(
+                                nextPresetName(cameraPresets),
+                                viewport.cameraPosition,
+                                viewport.subjectSphere,
+                            );
 
-                        setCameraPresets((current) => [...current, saved]);
-                    }}
-                >
-                    <Icon name="add" />
-                    {l10n.t("New camera preset")}
-                </Button>
+                            setCameraPresets((current) => [...current, saved]);
+                        }}
+                    />
+                </ViewRow>
             </div>
 
             <Field
@@ -213,29 +254,55 @@ export function CameraPresetsSection({
                 }
                 value={
                     boundRule === null
-                        ? "nothing"
+                        ? l10n.t("Nothing")
                         : (cameraPresets.find(
                               (p) => p.id === boundRule.presetId,
-                          )?.name ?? "a deleted preset")
+                          )?.name ?? l10n.t("Deleted preset"))
                 }
             >
-                {/* Bind the LAST camera preset: with no preset there is nothing to bind, and picking
-                which one belongs in a list rather than in three buttons. */}
+                {/* Which preset the buttons bind: a list, since a roster can have any number of
+                presets (#500). Disabled rather than left out on a model with nothing to bind to. */}
+                <SelectField
+                    value={toBind?.id ?? ""}
+                    options={cameraPresets.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                    }))}
+                    onChange={setPicked}
+                    ariaLabel={l10n.t("Camera preset to bind")}
+                    title={
+                        cameraPresets.length === 0
+                            ? l10n.t("No camera preset to bind")
+                            : bindTargets.length === 0
+                              ? l10n.t("Nothing to bind a camera preset to")
+                              : l10n.t("Camera preset to bind")
+                    }
+                    disabled={
+                        cameraPresets.length === 0 || bindTargets.length === 0
+                    }
+                />
                 {bindTargets.map((target) => (
                     <Button
                         key={target.kind}
-                        title={l10n.t(
-                            "Open every {0} with {1}",
-                            target.what,
-                            cameraPresets.length === 0
-                                ? "a camera preset"
-                                : cameraPresets[cameraPresets.length - 1].name,
-                        )}
-                        disabled={cameraPresets.length === 0}
+                        title={
+                            toBind === undefined
+                                ? l10n.t(
+                                      "Open every {0} with a camera preset",
+                                      target.what,
+                                  )
+                                : l10n.t(
+                                      "Open every {0} with {1}",
+                                      target.what,
+                                      toBind.name,
+                                  )
+                        }
+                        disabled={toBind === undefined}
                         disabledReason={l10n.t("No camera preset to bind")}
                         onClick={() => {
-                            const preset =
-                                cameraPresets[cameraPresets.length - 1];
+                            const preset = toBind;
+                            if (preset === undefined) {
+                                return;
+                            }
                             setCameraBindings((current) => [
                                 // Replacing rather than appending: two rules of one kind on the same
                                 // value would leave the second permanently unreachable, since the first
@@ -263,12 +330,16 @@ export function CameraPresetsSection({
 
                 {boundRule !== null && (
                     <Button
-                        title={l10n.t(
-                            "Stop opening {0} with a camera preset",
+                        title={
                             boundRule.kind === "object"
-                                ? "this object"
-                                : `every ${boundRule.value}`,
-                        )}
+                                ? l10n.t(
+                                      "Stop opening this object with a camera preset",
+                                  )
+                                : l10n.t(
+                                      "Stop opening every {0} with a camera preset",
+                                      boundRule.value,
+                                  )
+                        }
                         onClick={() =>
                             setCameraBindings((current) =>
                                 current.filter((b) => b.id !== boundRule.id),

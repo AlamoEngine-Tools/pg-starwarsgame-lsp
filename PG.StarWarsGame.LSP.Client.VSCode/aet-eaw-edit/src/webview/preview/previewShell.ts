@@ -9,6 +9,7 @@
 import styled from "styled-components";
 
 import {
+    comboboxCss,
     detailsFlyoutCss,
     dockBodyCss,
     dockChromeCss,
@@ -32,6 +33,7 @@ export const Shell = styled.div`
     ${dockBodyCss}
     ${dockOverviewCss}
     ${problemsPanelCss}
+    ${comboboxCss}
 
     height: 100%;
     display: flex;
@@ -908,6 +910,68 @@ export const Shell = styled.div`
         line-height: 1.45;
     }
 
+    /* The camera flyout is drawn tighter than the others: a column of presets with four actions
+       each and a stack of bind buttons, at the spacing above, ran to a panel that read as padding
+       around controls. Icons in a row touch, as a toolbar's do; the name keeps a gap before them. */
+
+    .stage-flyout.camera-flyout .stage-flyout-head {
+        padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8);
+    }
+
+    .stage-flyout.camera-flyout .stage-flyout-body {
+        gap: var(--space-12);
+        padding: var(--space-8);
+    }
+
+    .stage-flyout.camera-flyout .dock-section {
+        gap: var(--space-4);
+        margin-bottom: 0;
+    }
+
+    .stage-flyout.camera-flyout .dock-section-body {
+        gap: var(--space-8);
+    }
+
+    .stage-flyout.camera-flyout .field,
+    .stage-flyout.camera-flyout .view-row {
+        gap: var(--space-4);
+    }
+
+    .stage-flyout.camera-flyout .preset-list {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
+    .stage-flyout.camera-flyout .preset-list .view-row {
+        gap: 0;
+    }
+
+    .stage-flyout.camera-flyout .preset-apply,
+    .stage-flyout.camera-flyout .preset-name {
+        margin-right: var(--space-4);
+    }
+
+    .stage-flyout.camera-flyout .icon-btn {
+        min-width: 22px;
+        height: 22px;
+        padding: 0 var(--space-4);
+    }
+
+    .stage-flyout.camera-flyout .btn,
+    .stage-flyout.camera-flyout .field .btn {
+        padding: var(--space-2) var(--space-8);
+    }
+
+    .stage-flyout.camera-flyout .mode-selector button {
+        padding: var(--space-1) var(--space-4);
+        line-height: 1.4;
+    }
+
+    .stage-flyout.camera-flyout .integer-field input {
+        padding: var(--space-2) var(--space-6);
+    }
+
     /* The controls themselves. Nothing gave these any padding, so a number sat hard against the
        left edge of its box. Not applied to the stage plates - the stage-chrome select is a 22px
        control on the stage edge and sets its own. */
@@ -1009,6 +1073,10 @@ export const Shell = styled.div`
 
     .preset-list .view-row {
         flex-wrap: nowrap;
+    }
+
+    .preset-list .preset-add {
+        justify-content: flex-end;
     }
 
     .preset-name,
