@@ -234,8 +234,11 @@
   sound or an SFX event; in the Mod Browser it is the first action of both and the first item of their context
   menu. The stage stacks a clip a sound, each with an overview of the whole sound whose window is dragged to
   scroll and by its edges to zoom, its own time ruler and its own zoom; Reset view shows every clip whole on one
-  time axis. The dock holds a card a sound with its facts, in the shape of the animation cards, and the
-  animation player's transport with a volume slider. An SFX event's lists are read with its `Use_Preset`
+  time axis. Several clips keep one fixed height each under their list's heading - Pre samples, Samples, Post
+  samples - and the stage scrolls through them. The dock holds a card a sound with its facts, in the shape of
+  the animation cards, and the animation player's transport with a volume slider. Pressing a clip, or a card
+  anywhere but its play button, selects the sound without playing it; the stage and the dock then scroll to
+  it. An SFX event's lists are read with its `Use_Preset`
   applied as the game applies it, and its Event card plays it as the game picks: one pre sample, one sample and
   one post sample in turn, drawn at random each play or, with `Play_Sequentially`, in order. For a localized
   event the text its `Text_ID` entry names stands under each sample's clip. The sound stops when the player

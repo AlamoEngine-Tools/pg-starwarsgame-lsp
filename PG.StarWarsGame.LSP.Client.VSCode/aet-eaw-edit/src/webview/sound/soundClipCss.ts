@@ -3,7 +3,8 @@
 
 /**
  * A clip on the sound player's stage: the map with its window, the ruler and the waveform with its name
- * and zoom pill. Clips share the stage's height; the one the transport plays is marked.
+ * and zoom pill. A lone clip takes the stage's height; several each keep one fixed height, framed, and the
+ * stage scrolls through them. The one the transport plays is marked.
  */
 export const soundClipCss = `
     .sound-clip {
@@ -12,6 +13,17 @@ export const soundClipCss = `
         display: flex;
         flex-direction: column;
         gap: var(--space-4);
+    }
+    .several .sound-clip {
+        flex: none;
+        padding: var(--space-8);
+        border: var(--space-1) solid var(--colour-line);
+        border-radius: var(--radius-6);
+        /* Scrolled to, a clip stops below its list's pinned heading rather than under it. */
+        scroll-margin-top: 28px;
+    }
+    .several .sound-clip.selected {
+        border-color: var(--colour-action);
     }
     .clip-map {
         position: relative;
@@ -60,8 +72,12 @@ export const soundClipCss = `
         min-height: 0;
         border-radius: var(--radius-3);
     }
+    /* One height for every waveform of a subject of several, whatever their number. */
+    .several .clip-wave {
+        flex: none;
+        height: 96px;
+    }
     .several .selected .clip-wave {
-        outline: var(--space-1) solid var(--colour-action);
         background: color-mix(in srgb, var(--colour-action) 8%, transparent);
     }
     .clip-label {

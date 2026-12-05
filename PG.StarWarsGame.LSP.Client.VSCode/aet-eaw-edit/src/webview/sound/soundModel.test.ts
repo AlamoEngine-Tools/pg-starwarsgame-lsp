@@ -12,6 +12,7 @@ import {
     headerFacts,
     peaks,
     playheadAt,
+    roleGroups,
     rulerTicks,
     volumeGain,
     volumeLabel,
@@ -221,5 +222,48 @@ describe("volume", () => {
     it("reads the slider as a percentage", () => {
         assert.equal(volumeLabel(0.5), "50%");
         assert.equal(volumeLabel(0), "0%");
+    });
+});
+
+describe("roleGroups (#499)", () => {
+    const sound = (role: "pre" | "main" | "post") => ({ role });
+
+    it("groups an event's sounds by list, in the order a play takes them, keeping each sound's index", () => {
+        assert.deepEqual(
+            roleGroups([
+                sound("pre"),
+                sound("pre"),
+                sound("main"),
+                sound("post"),
+                sound("post"),
+                sound("post"),
+            ]),
+            [
+                { role: "pre", indices: [0, 1] },
+                { role: "main", indices: [2] },
+                { role: "post", indices: [3, 4, 5] },
+            ],
+        );
+    });
+
+    it("leaves out an empty pre or post list and keeps the primary list even when empty", () => {
+        assert.deepEqual(roleGroups([sound("main"), sound("main")]), [
+            { role: "main", indices: [0, 1] },
+        ]);
+        assert.deepEqual(roleGroups([sound("pre")]), [
+            { role: "pre", indices: [0] },
+            { role: "main", indices: [] },
+        ]);
+        assert.deepEqual(roleGroups([]), [{ role: "main", indices: [] }]);
+    });
+
+    it("keeps a repeated sound once per slot, as the engine lists it", () => {
+        assert.deepEqual(
+            roleGroups([sound("pre"), sound("pre"), sound("pre")]),
+            [
+                { role: "pre", indices: [0, 1, 2] },
+                { role: "main", indices: [] },
+            ],
+        );
     });
 });

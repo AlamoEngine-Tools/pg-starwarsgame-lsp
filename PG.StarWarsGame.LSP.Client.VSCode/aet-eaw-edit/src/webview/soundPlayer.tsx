@@ -49,7 +49,7 @@ import { alignedViews, type ClipView } from "./sound/clipView";
 import { soundCanvasCss } from "./sound/soundCanvasCss";
 import { SoundClip } from "./sound/SoundClip";
 import { soundClipCss } from "./sound/soundClipCss";
-import { cardFacts, volumeLabel } from "./sound/soundModel";
+import { cardFacts, roleGroups, volumeLabel } from "./sound/soundModel";
 import { readSound, type SoundReading } from "./sound/soundReading";
 import { subjectFacts, subjectKindLabel } from "./sound/subjectFacts";
 import { pickPlay, type Positions, START } from "./sound/eventPick";
@@ -84,7 +84,8 @@ const Shell = styled.div`
         min-height: 0;
     }
 
-    /* The stage: one clip a sound, sharing its height. */
+    /* The stage: one clip a sound. A lone clip fills it; several keep one height each, under their
+       list's heading, and the stage scrolls. */
     .sound-stage {
         position: relative;
         flex: 1;
@@ -94,6 +95,21 @@ const Shell = styled.div`
         flex-direction: column;
         gap: var(--space-12);
         padding: var(--space-8) var(--space-12) var(--space-12);
+        background: var(--colour-panel);
+    }
+    .sound-stage.several {
+        overflow-y: auto;
+        padding-top: 0;
+    }
+    .sound-stage .dock-section-body {
+        gap: var(--space-16);
+    }
+    /* A list's heading stays at the top while its clips scroll under it. */
+    .sound-stage .dock-section-title {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: var(--space-8) 0;
         background: var(--colour-panel);
     }
     .sound-ruler {
@@ -172,12 +188,12 @@ const Shell = styled.div`
     }
 `;
 
-/** The lists an SFX event plays from, in the order a play takes them; a sound file is one primary. */
-const ROLES: { role: SoundRole; title: () => string }[] = [
-    { role: "pre", title: () => l10n.t("Pre samples") },
-    { role: "main", title: () => l10n.t("Samples") },
-    { role: "post", title: () => l10n.t("Post samples") },
-];
+/** The heading of each list an SFX event plays from, on the stage and in the dock. */
+const ROLE_TITLES: Record<SoundRole, () => string> = {
+    pre: () => l10n.t("Pre samples"),
+    main: () => l10n.t("Samples"),
+    post: () => l10n.t("Post samples"),
+};
 
 /**
  * The reading of every sound of the subject, read again when the subject changes: each clip draws its
@@ -232,19 +248,24 @@ function FactLine({ facts }: { facts: string[] }): React.JSX.Element {
     );
 }
 
-/** A sound's card: its play button, its name and its facts, or why it does not play. */
+/**
+ * A sound's card: its play button, its name and its facts, or why it does not play. Its body selects the
+ * sound's clip without playing it.
+ */
 function SoundCard({
     name,
     reading,
     active,
     running,
     onPress,
+    onSelect,
 }: {
     name: string;
     reading: SoundReading | undefined;
     active: boolean;
     running: boolean;
     onPress: () => void;
+    onSelect: () => void;
 }): React.JSX.Element {
     return (
         <PlayCard
@@ -252,10 +273,12 @@ function SoundCard({
             title={
                 running ? l10n.t("Pause {0}", name) : l10n.t("Play {0}", name)
             }
+            selectTitle={l10n.t("Go to {0}", name)}
             icon={running ? "pause" : "play"}
             active={active}
             pressed={running}
             onPress={onPress}
+            onSelect={onSelect}
         >
             {reading?.facts &&
                 cardFacts(reading.facts).map((line, l) => (
@@ -368,6 +391,59 @@ function App(): React.JSX.Element {
             playback.play();
         }
     };
+    const groups = roleGroups(sounds);
+
+    /** Sound `i`'s clip on the stage: pressing it anywhere selects it without playing it. */
+    const clip = (i: number): React.JSX.Element => {
+        const sound = sounds[i];
+        return (
+            <SoundClip
+                key={`${i}:${sound.path}`}
+                name={sound.name}
+                reading={readings[i]}
+                view={viewOf(i)}
+                text={
+                    sound.text
+                        ? (sound.text.text ??
+                          l10n.t("{0} - no text", sound.text.key))
+                        : null
+                }
+                selected={i === index}
+                position={i === index && playable ? playback.position : null}
+                onSelect={() => setIndex(i)}
+                onSeek={(seconds) => {
+                    if (i === index) {
+                        playback.seek(seconds);
+                    } else {
+                        pendingSeek.current = seconds;
+                    }
+                }}
+                onView={(view) => setView(i, view)}
+            />
+        );
+    };
+
+    // The stage and the dock follow the selected sound, wherever it was selected from: the clip and the
+    // card are scrolled into view, each list moving only as far as it must. Both list the sounds in the
+    // groups' order, which is how the selected one is found in each.
+    const stageRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const at = groups.flatMap(({ indices }) => indices).indexOf(index);
+        if (at < 0) {
+            return;
+        }
+        const options: ScrollIntoViewOptions = {
+            block: "nearest",
+            behavior: "smooth",
+        };
+        stageRef.current
+            ?.querySelectorAll(".sound-clip")
+            [at]?.scrollIntoView(options);
+        document
+            .querySelectorAll(".sound-samples .play-card")
+            [at]?.scrollIntoView(options);
+    }, [index, subject]);
+
     const atEnd =
         !playback.loop &&
         playback.duration > 0 &&
@@ -500,39 +576,24 @@ function App(): React.JSX.Element {
                             : "sound-stage"
                     }
                     data-playing={playback.playing ? "true" : "false"}
+                    ref={stageRef}
                 >
                     {subject?.reason && (
                         <p className="sound-reason">{subject.reason}</p>
                     )}
-                    {sounds.map((sound, i) => (
-                        <SoundClip
-                            key={`${i}:${sound.path}`}
-                            name={sound.name}
-                            reading={readings[i]}
-                            view={viewOf(i)}
-                            text={
-                                sound.text
-                                    ? (sound.text.text ??
-                                      l10n.t("{0} - no text", sound.text.key))
-                                    : null
-                            }
-                            selected={i === index}
-                            position={
-                                i === index && playable
-                                    ? playback.position
-                                    : null
-                            }
-                            onSelect={() => setIndex(i)}
-                            onSeek={(seconds) => {
-                                if (i === index) {
-                                    playback.seek(seconds);
-                                } else {
-                                    pendingSeek.current = seconds;
-                                }
-                            }}
-                            onView={(view) => setView(i, view)}
-                        />
-                    ))}
+                    {sounds.length > 1
+                        ? groups
+                              .filter(({ indices }) => indices.length > 0)
+                              .map(({ role, indices }) => (
+                                  <DockSection
+                                      key={role}
+                                      title={ROLE_TITLES[role]()}
+                                      count={indices.length}
+                                  >
+                                      {indices.map(clip)}
+                                  </DockSection>
+                              ))
+                        : sounds.map((_, i) => clip(i))}
                 </div>
 
                 <RightDock
@@ -625,39 +686,30 @@ function App(): React.JSX.Element {
                                     </div>
                                 </DockSection>
                             )}
-                            {ROLES.map(({ role, title }) => {
-                                const of = sounds
-                                    .map((sound, i) => ({ sound, i }))
-                                    .filter(({ sound }) => sound.role === role);
-                                // A file and most events have no pre or post samples: those
-                                // lists are left out rather than listed empty.
-                                if (of.length === 0 && role !== "main") {
-                                    return null;
-                                }
-                                return (
-                                    <DockSection
-                                        key={role}
-                                        title={title()}
-                                        count={of.length}
-                                    >
-                                        <div className="sound-cards">
-                                            {of.map(({ sound, i }) => (
-                                                <SoundCard
-                                                    key={`${i}:${sound.path}`}
-                                                    name={sound.name}
-                                                    reading={readings[i]}
-                                                    active={i === index}
-                                                    running={
-                                                        i === index &&
-                                                        playback.playing
-                                                    }
-                                                    onPress={() => pressCard(i)}
-                                                />
-                                            ))}
-                                        </div>
-                                    </DockSection>
-                                );
-                            })}
+                            {groups.map(({ role, indices }) => (
+                                <DockSection
+                                    key={role}
+                                    title={ROLE_TITLES[role]()}
+                                    count={indices.length}
+                                >
+                                    <div className="sound-cards sound-samples">
+                                        {indices.map((i) => (
+                                            <SoundCard
+                                                key={`${i}:${sounds[i].path}`}
+                                                name={sounds[i].name}
+                                                reading={readings[i]}
+                                                active={i === index}
+                                                running={
+                                                    i === index &&
+                                                    playback.playing
+                                                }
+                                                onPress={() => pressCard(i)}
+                                                onSelect={() => setIndex(i)}
+                                            />
+                                        ))}
+                                    </div>
+                                </DockSection>
+                            ))}
                             {detailsOpen && subject && (
                                 <DetailsFlyout
                                     title={subject.name}
