@@ -272,6 +272,11 @@
   `*_Story_Name` tags under Lua Script, as scripts nothing defines, and its `Campaign_Set` among its
   referenced objects, as a campaign nothing defines. A plot manifest is the story of its faction and is
   listed as that; a campaign set is no object
+- **Opens with binds the camera preset picked** - with more than one camera preset, the bind buttons under
+  Opens with always bound the newest, so a unit could only open with the last preset made. A list beside the
+  buttons picks the preset to bind; it shows the preset the subject already opens with, or else the newest.
+  The list is disabled, with the reason, when there is no preset or nothing to bind one to
+  ([#500](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/500))
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
   switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
   stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip

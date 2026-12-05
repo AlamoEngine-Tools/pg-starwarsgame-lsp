@@ -127,6 +127,22 @@ export function nextPresetName(presets: readonly CameraPreset[]): string {
     }
 }
 
+/**
+ * The preset the bind buttons bind: the one picked, else the one the subject opens with, else the
+ * newest. A pick or a binding whose preset was deleted counts as none.
+ */
+export function presetToBind(
+    presets: readonly CameraPreset[],
+    picked: string | null,
+    bound: string | null,
+): CameraPreset | undefined {
+    return (
+        presets.find((p) => p.id === picked) ??
+        presets.find((p) => p.id === bound) ??
+        presets[presets.length - 1]
+    );
+}
+
 /** The presets with one renamed, trimmed; an empty name keeps the old one. */
 export function renamePreset(
     presets: readonly CameraPreset[],

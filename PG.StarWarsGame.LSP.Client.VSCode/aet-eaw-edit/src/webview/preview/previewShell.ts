@@ -9,6 +9,7 @@
 import styled from "styled-components";
 
 import {
+    comboboxCss,
     detailsFlyoutCss,
     dockBodyCss,
     dockChromeCss,
@@ -33,6 +34,7 @@ export const Shell = styled.div`
     ${dockBodyCss}
     ${dockOverviewCss}
     ${problemsPanelCss}
+    ${comboboxCss}
 
     height: 100%;
     display: flex;
