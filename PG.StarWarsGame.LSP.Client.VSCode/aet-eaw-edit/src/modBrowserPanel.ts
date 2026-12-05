@@ -21,6 +21,7 @@ import {
     type ModBrowserToWebview,
 } from "./protocol/panels/modBrowser";
 import { StoryGraphPanel } from "./storyGraphPanel";
+import { fetchSound } from "./soundFetch";
 import { fetchTexture } from "./textureFetch";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
@@ -36,6 +37,7 @@ const ACTION_COMMANDS: Record<string, { command: string; byName?: true }> = {
     previewModel: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
     previewClip: { command: "aet-eaw-edit.lsp.previewModel", byName: true },
     viewTexture: { command: "aet-eaw-edit.lsp.viewTexture", byName: true },
+    playSound: { command: "aet-eaw-edit.lsp.playSound" },
 };
 
 /** The action of a Story and a Battle entry that opens its graph, as the server names it. */
@@ -217,6 +219,21 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 format: texture.format,
                 data: texture.data,
                 error: texture.error,
+            });
+        }
+        // A sound entry's waveform and facts (#499): its bytes by its path, as a texture's by its name.
+        if (
+            msg.type === "requestSound" &&
+            typeof msg.path === "string" &&
+            msg.path !== ""
+        ) {
+            const sound = await fetchSound(this.project.gateway, msg.path);
+            this.post({
+                type: "sound",
+                path: msg.path,
+                request: msg.request,
+                data: sound.data,
+                error: sound.error,
             });
         }
         // An entry's file, as its project's server found it on disk, shown in the file manager.

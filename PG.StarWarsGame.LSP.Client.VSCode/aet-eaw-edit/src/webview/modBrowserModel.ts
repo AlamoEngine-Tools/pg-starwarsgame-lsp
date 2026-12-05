@@ -441,7 +441,7 @@ export function railRelations<
             relations.filter((r) => !isGenericRelation(r.relation)),
         ),
         relations: generic,
-        count: generic.some((r) => r.count == null)
+        count: generic.some((r) => r.count === null || r.count === undefined)
             ? null
             : generic.reduce((sum, r) => sum + (r.count ?? 0), 0),
     };
@@ -1404,6 +1404,8 @@ function actionLabel(action: string): string {
             return l10n.t("Preview on its model");
         case "viewTexture":
             return l10n.t("View texture");
+        case "playSound":
+            return l10n.t("Play sound");
         case "storyGraph":
             return l10n.t("Open story graph");
         case "copyName":
@@ -1440,6 +1442,10 @@ export function actionReasonLabel(reason: string): string {
             return l10n.t("No file on disk");
         case "notAVariant":
             return l10n.t("Not a variant");
+        case "copiesNoPreset":
+            return l10n.t("Copies no preset");
+        case "gameSamples":
+            return l10n.t("Samples not in the baseline");
         case "noPreview":
             return l10n.t("No preview for this type");
         default:

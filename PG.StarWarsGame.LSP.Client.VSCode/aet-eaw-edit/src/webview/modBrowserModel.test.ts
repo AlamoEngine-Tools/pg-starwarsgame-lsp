@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import {
     actionChoices,
     actionItems,
+    actionReasonLabel,
     arrangeGroups,
     branchesOf,
     columnTable,
@@ -496,6 +497,34 @@ describe("actionChoices", () => {
                 [["copyName", "Copy name", null]],
             ],
         );
+    });
+
+    it("puts a sound's player first, as its default action (#499)", () => {
+        assert.deepEqual(
+            summary(
+                actionChoices(true, [
+                    { action: "playSound", reason: null, default: true },
+                    { action: "definition", reason: "binary" },
+                ]),
+            )[0],
+            [["playSound", "Play sound", null]],
+        );
+    });
+
+    it("says why a shipped SFX event does not play, and why one shows no effective object (#499)", () => {
+        assert.deepEqual(
+            summary(
+                actionChoices(true, [
+                    {
+                        action: "playSound",
+                        reason: "gameSamples",
+                        default: true,
+                    },
+                ]),
+            )[0],
+            [["playSound", "Play sound", "Samples not in the baseline"]],
+        );
+        assert.equal(actionReasonLabel("copiesNoPreset"), "Copies no preset");
     });
 
     it("names the keys that do the same", () => {

@@ -25,7 +25,9 @@ public static class EffectiveObjectXmlRenderer
             .AppendLine(" -->");
 
         if (obj.Chain.Length > 1)
-            sb.Append("<!-- ").Append(messages.Format("EffectiveObject_Chain", string.Join(" -> ", obj.Chain)))
+            sb.Append("<!-- ")
+                .Append(messages.Format(obj.CopiesPreset ? "EffectiveObject_PresetChain" : "EffectiveObject_Chain",
+                    string.Join(" -> ", obj.Chain)))
                 .AppendLine(" -->");
 
         if (obj.Cyclic)
@@ -35,7 +37,7 @@ public static class EffectiveObjectXmlRenderer
 
         foreach (var tag in obj.Tags)
         {
-            var note = ProvenanceNote(tag, messages);
+            var note = obj.CopiesPreset ? PresetNote(tag, messages) : ProvenanceNote(tag, messages);
             if (note is not null)
                 sb.Append("    <!-- ").Append(note).AppendLine(" -->");
             foreach (var line in tag.Fragment.Split('\n'))
@@ -61,6 +63,27 @@ public static class EffectiveObjectXmlRenderer
                 ? messages.Format("EffectiveObject_MergedWithBase")
                 : messages.Format("EffectiveObject_MergedWithBaseContributes", Describe(displaced)),
             VariantProvenance.Added => messages.Format("EffectiveObject_AddedByVariant"),
+            _ => null
+        };
+    }
+
+    /// <summary>
+    ///     A tag's note in an object that copies a preset: copied from the preset, written after the copy
+    ///     over the preset's value, appended to the preset's list, or added after the copy.
+    /// </summary>
+    private static string? PresetNote(EffectiveTag tag, IMessageCatalog messages)
+    {
+        var displaced = string.IsNullOrWhiteSpace(tag.BaseValue) ? null : tag.BaseValue;
+        return tag.Provenance switch
+        {
+            VariantProvenance.Inherited => messages.Format("EffectiveObject_CopiedFrom", tag.OriginObjectId),
+            VariantProvenance.Overridden => displaced is null
+                ? messages.Format("EffectiveObject_OverridesPreset")
+                : messages.Format("EffectiveObject_OverridesPresetWas", Describe(displaced)),
+            VariantProvenance.Merged => displaced is null
+                ? messages.Format("EffectiveObject_AppendsToPreset")
+                : messages.Format("EffectiveObject_AppendsToPresetContributes", Describe(displaced)),
+            VariantProvenance.Added => messages.Format("EffectiveObject_AddedAfterCopy"),
             _ => null
         };
     }

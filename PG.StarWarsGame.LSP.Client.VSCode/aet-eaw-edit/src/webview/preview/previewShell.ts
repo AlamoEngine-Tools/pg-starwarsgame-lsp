@@ -14,6 +14,7 @@ import {
     dockChromeCss,
     dockHeaderCss,
     dockOverviewCss,
+    playCardCss,
     playerCss,
     problemsPanelCss,
     rightDockCss,
@@ -1595,65 +1596,8 @@ export const Shell = styled.div`
         gap: var(--space-4);
     }
 
-    .anim-card {
-        display: flex;
-        align-items: center;
-        gap: var(--space-8);
-        padding: var(--space-8) var(--space-8);
-        border: var(--space-1) solid var(--colour-line-strong);
-        border-radius: var(--radius-6);
-        background: var(--colour-panel);
-    }
-
-    .anim-card:hover {
-        background: var(--colour-hover);
-    }
-
-    .anim-card.active {
-        border-color: var(--colour-action);
-        background: color-mix(in srgb, var(--colour-action) 22%, transparent);
-    }
-
-    /* Its own column, so it is centred across BOTH rows rather than sitting beside the name. */
-
-    .anim-play {
-        flex: 0 0 auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        height: 28px;
-        padding: 0;
-        border: none;
-        border-radius: var(--radius-3);
-        background: none;
-        color: inherit;
-        cursor: pointer;
-    }
-
-    .anim-play:hover {
-        background: var(--colour-toolbar-hover);
-    }
-
-    .anim-play svg {
-        flex-shrink: 0;
-        opacity: 0.85;
-    }
-
-    /* min-width 0, or a long action name refuses to wrap and pushes the card wider than the dock. */
-
-    .anim-card-body {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        gap: var(--space-2);
-        min-width: 0;
-    }
-
-    .anim-name {
-        text-align: left;
-        overflow-wrap: anywhere;
-    }
+    /* The card itself is shared chrome (playCardCss), the sound player's sounds being cards too. */
+    ${playCardCss}
 
     /* WRAPS, where the tile scrolled. Nine idle takes fit on one line at full width and a model
        with thirty gets a second - which is readable, and a scrollbar over thirty was not. */

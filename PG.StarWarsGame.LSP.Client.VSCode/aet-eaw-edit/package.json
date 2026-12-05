@@ -538,6 +538,10 @@
         "title": "%command.lsp.viewTexture.title%"
       },
       {
+        "command": "aet-eaw-edit.lsp.playSound",
+        "title": "%command.lsp.playSound.title%"
+      },
+      {
         "command": "aet-eaw-edit.lsp.previewAssembledUnit",
         "title": "%command.lsp.previewAssembledUnit.title%"
       },

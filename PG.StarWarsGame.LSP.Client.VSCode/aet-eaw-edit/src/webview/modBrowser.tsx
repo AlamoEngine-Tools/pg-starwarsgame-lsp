@@ -161,7 +161,9 @@ import { createRequester } from "./shared/hostRequest";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
 import { poster, transport, vscodeApi } from "./shared/vscodeApi";
 import { readTexture, type TextureReading } from "./texture/textureReading";
+import { readSound, type SoundReading } from "./sound/soundReading";
 import { textureCanvasCss } from "./texture/textureCanvasCss";
+import { soundCanvasCss } from "./sound/soundCanvasCss";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
@@ -232,6 +234,49 @@ function loadTexture(name: string): Promise<TextureReading> {
     textureReadings.set(key, reading);
     while (textureReadings.size > TEXTURE_READINGS_KEPT) {
         textureReadings.delete(textureReadings.keys().next().value!);
+    }
+    return reading;
+}
+
+const SOUND_READINGS_KEPT = 8;
+const soundReadings = new Map<string, Promise<SoundReading>>();
+let soundRequests = 0;
+
+/**
+ * A sound's reading for its Waveform and Sound tiles (#499): its bytes from the host, decoded once for
+ * both. The newest few are kept, as textures' are.
+ */
+function loadSound(path: string): Promise<SoundReading> {
+    const key = path.toLowerCase();
+    const held = soundReadings.get(key);
+    if (held !== undefined) {
+        return held;
+    }
+
+    const request = ++soundRequests;
+    const reading = new Promise<SoundReading>((resolve) => {
+        const stop = transport.listen((data) => {
+            const msg = data as ModBrowserToWebview;
+            if (msg.type !== "sound" || msg.request !== request) {
+                return;
+            }
+            stop();
+            if (msg.data) {
+                void readSound(msg.data).then(resolve);
+            } else {
+                resolve({
+                    audio: null,
+                    facts: null,
+                    reason: msg.error ?? l10n.t("No file found"),
+                });
+            }
+        });
+        post({ type: "requestSound", path, request });
+    });
+
+    soundReadings.set(key, reading);
+    while (soundReadings.size > SOUND_READINGS_KEPT) {
+        soundReadings.delete(soundReadings.keys().next().value!);
     }
     return reading;
 }
@@ -669,6 +714,7 @@ function App(): React.JSX.Element {
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
                 textureReadings.clear();
+                soundReadings.clear();
                 setRefreshed((n) => n + 1);
             }
             // The setting changed: what was loaded is asked for again by its new number. The first
@@ -2507,6 +2553,7 @@ function TabContent({
                 ),
                 modelDetail: loadModelDetail,
                 texture: loadTexture,
+                sound: loadSound,
             }}
         />
     );
@@ -2748,6 +2795,7 @@ const Shell = styled.div`
     ${searchPlateCss}
     ${problemsPanelCss}
     ${textureCanvasCss}
+    ${soundCanvasCss}
 
     display: grid;
     grid-template-columns: var(--rail-width, 260px) minmax(0, 1fr);

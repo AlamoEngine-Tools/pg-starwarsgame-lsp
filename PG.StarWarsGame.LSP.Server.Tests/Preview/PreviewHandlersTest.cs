@@ -658,6 +658,72 @@ public sealed class PreviewHandlersTest
         Assert.Equal([5, 6, 7], transfers.BytesOf(result.Transfer!));
     }
 
+    // ── the sound endpoint (#499) ─────────────────────────────────────────────
+
+    private static GetSoundHandler SoundHandler(StubAssets assets, OfferedTransfers transfers)
+    {
+        var files = new FileHelper(new MockFileSystem());
+        return new GetSoundHandler(assets, new PreviewAssetFingerprints(assets, files), files, transfers,
+            TestCatalogues.English, NullLogger<GetSoundHandler>.Instance);
+    }
+
+    // A sound is asked for by the path the Mod Browser lists it under, and served undecoded, in its file's
+    // format: the webview's audio decoder reads it.
+    [Theory]
+    [InlineData("data/audio/sfx/blast.wav", "wav")]
+    [InlineData("data/audio/speech/english/line.mp3", "mp3")]
+    public async Task GetSound_ServesTheListedFileUndecoded_InItsFormat(string path, string format)
+    {
+        var assets = new StubAssets().With(path, [5, 6, 7]);
+        var transfers = new OfferedTransfers();
+
+        var result = await SoundHandler(assets, transfers)
+            .Handle(new GetSoundParams { Path = path }, CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal(format, result.Format);
+        Assert.Equal([5, 6, 7], transfers.BytesOf(result.Transfer!));
+        Assert.NotNull(result.Version);
+    }
+
+    [Fact]
+    public async Task GetSound_TheCopyTheClientHolds_IsNotSentAgain()
+    {
+        const string path = "data/audio/sfx/blast.wav";
+        var handler = SoundHandler(new StubAssets().With(path, [5, 6, 7]), new OfferedTransfers());
+
+        var first = await handler.Handle(new GetSoundParams { Path = path }, CancellationToken.None);
+        var again = await handler.Handle(new GetSoundParams { Path = path, Have = first.Version },
+            CancellationToken.None);
+
+        Assert.Null(again.Transfer);
+        Assert.Null(again.Error);
+        Assert.Equal(first.Version, again.Version);
+    }
+
+    [Fact]
+    public async Task GetSound_APathNoTierHolds_SaysTheSoundWasNotFound()
+    {
+        var result = await SoundHandler(new StubAssets(), new OfferedTransfers())
+            .Handle(new GetSoundParams { Path = "data/audio/sfx/missing.wav" }, CancellationToken.None);
+
+        Assert.Null(result.Transfer);
+        Assert.StartsWith("Sound 'data/audio/sfx/missing.wav' was not found.", result.Error);
+    }
+
+    [Fact]
+    public async Task GetSound_WhenTheTransferChannelCannotBeOpened_SaysTheSoundCouldNotBeRead()
+    {
+        const string path = "data/audio/sfx/blast.wav";
+        var handler = SoundHandler(new StubAssets().With(path, [5, 6, 7]),
+            new OfferedTransfers { Fails = new IOException("no pipe") });
+
+        var result = await handler.Handle(new GetSoundParams { Path = path }, CancellationToken.None);
+
+        Assert.Null(result.Transfer);
+        Assert.Equal("Sound 'data/audio/sfx/blast.wav' resolved but could not be read.", result.Error);
+    }
+
     // ── an icon the mega texture packs (#498) ─────────────────────────────────
 
     /// <summary>The A-wing's button, which EaW ships only inside its command bar's mega texture.</summary>

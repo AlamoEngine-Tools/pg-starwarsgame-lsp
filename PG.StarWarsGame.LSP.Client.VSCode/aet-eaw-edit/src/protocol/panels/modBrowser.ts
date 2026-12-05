@@ -118,6 +118,7 @@ export type ModBrowserToHost =
     | ModBrowserCopy
     | ModBrowserReveal
     | ModBrowserRequestTexture
+    | ModBrowserRequestSound
     | ModBrowserOpenLocalisation
     | ModBrowserCloseLocalisation
     | ModBrowserLocalisationToHost;
@@ -129,6 +130,14 @@ export type ModBrowserToHost =
 export interface ModBrowserRequestTexture {
     type: "requestTexture";
     name: string;
+    /** Echoed in the answer, so the page takes only the answer to its latest request. */
+    request: number;
+}
+
+/** A sound entry's bytes, by its path (#499), collected off the server's pipe as a texture's are. */
+export interface ModBrowserRequestSound {
+    type: "requestSound";
+    path: string;
     /** Echoed in the answer, so the page takes only the answer to its latest request. */
     request: number;
 }
@@ -170,6 +179,15 @@ export interface ModBrowserTexture {
     error: string | null;
 }
 
+/** A sound's bytes, or why there are none. */
+export interface ModBrowserSound {
+    type: "sound";
+    path: string;
+    request: number;
+    data: Uint8Array | null;
+    error: string | null;
+}
+
 /**
  * A localisation page's files are ready to be shown: which of the two editors they get, or why
  * they cannot be opened.
@@ -195,5 +213,6 @@ export type ModBrowserToWebview =
     | ModBrowserMaxRows
     | ModBrowserGoTo
     | ModBrowserTexture
+    | ModBrowserSound
     | ModBrowserLocalisationOpened
     | ModBrowserLocalisationToWebview;

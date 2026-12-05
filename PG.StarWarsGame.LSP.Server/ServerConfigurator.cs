@@ -199,6 +199,8 @@ public static class ServerConfigurator
             .WithHandler<GetModelDetailHandler>()
             .WithHandler<GetSubMeshGeometryHandler>()
             .WithHandler<GetModelTextureHandler>()
+            .WithHandler<GetSoundHandler>()
+            .WithHandler<GetSfxEventHandler>()
             .WithHandler<GetParticleSystemHandler>()
             .WithHandler<GetProjectileHandler>()
             .WithHandler<GetShaderSourceHandler>()

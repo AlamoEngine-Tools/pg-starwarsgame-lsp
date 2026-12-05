@@ -459,8 +459,29 @@
   <data name="EffectiveObject_AddedByVariant" xml:space="preserve">
     <value>added by variant</value>
   </data>
+  <data name="EffectiveObject_AddedAfterCopy" xml:space="preserve">
+    <value>added after the copy</value>
+  </data>
+  <data name="EffectiveObject_AppendsToPreset" xml:space="preserve">
+    <value>appends to the preset</value>
+  </data>
+  <data name="EffectiveObject_AppendsToPresetContributes" xml:space="preserve">
+    <value>appends to the preset - preset contributes {0}</value>
+  </data>
   <data name="EffectiveObject_Chain" xml:space="preserve">
     <value>variant chain: {0}</value>
+  </data>
+  <data name="EffectiveObject_CopiedFrom" xml:space="preserve">
+    <value>copied from {0}</value>
+  </data>
+  <data name="EffectiveObject_OverridesPreset" xml:space="preserve">
+    <value>overrides the preset</value>
+  </data>
+  <data name="EffectiveObject_OverridesPresetWas" xml:space="preserve">
+    <value>overrides the preset - was {0}</value>
+  </data>
+  <data name="EffectiveObject_PresetChain" xml:space="preserve">
+    <value>preset chain: {0}</value>
   </data>
   <data name="EffectiveObject_Cyclic" xml:space="preserve">
     <value>WARNING: Cyclic inheritance detected at {0}</value>
@@ -1647,6 +1668,18 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="PreviewHandlers_ProjectileNotDefinedThisProject" xml:space="preserve">
     <value>Projectile '{0}' is not defined in this project.</value>
+  </data>
+  <data name="PreviewHandlers_SfxEventNotFound" xml:space="preserve">
+    <value>SFX event '{0}' was not found.</value>
+  </data>
+  <data name="PreviewHandlers_SfxEventTagsNotKnown" xml:space="preserve">
+    <value>The samples of the game's SFX event '{0}' are not known: The baseline holds the game's names only.</value>
+  </data>
+  <data name="PreviewHandlers_SoundResolvedButCouldNot" xml:space="preserve">
+    <value>Sound '{0}' resolved but could not be read.</value>
+  </data>
+  <data name="PreviewHandlers_SoundWasNotFound" xml:space="preserve">
+    <value>Sound '{0}' was not found. {1}</value>
   </data>
   <data name="PreviewHandlers_TextureResolvedButCouldNot" xml:space="preserve">
     <value>Texture '{0}' resolved but could not be read.</value>
@@ -2874,6 +2907,9 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="VariantCodeLens_Variant" xml:space="preserve">
     <value>1 variant</value>
+  </data>
+  <data name="VariantCodeLens_PresetShowEffectiveObject" xml:space="preserve">
+    <value>^ Copies preset {0} - show effective object</value>
   </data>
   <data name="VariantCodeLens_VariantShowEffectiveObject" xml:space="preserve">
     <value>^ Variant of {0} - show effective object</value>

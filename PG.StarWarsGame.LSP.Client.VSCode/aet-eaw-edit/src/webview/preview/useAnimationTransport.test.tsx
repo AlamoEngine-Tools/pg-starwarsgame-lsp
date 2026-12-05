@@ -137,6 +137,6 @@ describe("AnimationTile", () => {
         // Ended or paused: still the current clip, but nothing is playing.
         assert.match(tile(false), /aria-pressed="false"/);
         assert.match(tile(false), /player-play/);
-        assert.match(tile(false), /anim-card active/);
+        assert.match(tile(false), /play-card active/);
     });
 });

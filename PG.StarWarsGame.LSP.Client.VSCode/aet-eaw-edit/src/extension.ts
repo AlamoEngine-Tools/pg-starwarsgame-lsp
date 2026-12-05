@@ -36,6 +36,7 @@ import {
 } from "./effectiveObjectUri";
 import { EncyclopediaPanel } from "./encyclopediaPanel";
 import { TextureViewerPanel } from "./textureViewerPanel";
+import { SoundPlayerPanel } from "./soundPlayerPanel";
 import { ModBrowserPanel } from "./modBrowserPanel";
 import {
     ModBrowserOutlineItem,
@@ -1899,6 +1900,7 @@ export async function deactivate(): Promise<void> {
     ModelPreviewPanel.disposeAll();
     ModelInspectorPanel.disposeAll();
     TextureViewerPanel.disposeAll();
+    SoundPlayerPanel.disposeAll();
     WhatsNewPanel.disposeAll();
     await stopAllClients();
 }

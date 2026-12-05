@@ -17,7 +17,7 @@
 // name on the top row, left aligned; the takes on the bottom row, left aligned and filling right.
 
 import * as l10n from "@vscode/l10n";
-import { Icon } from "../shared/Icon";
+import { PlayCard } from "../shared/PlayCard";
 import { type AnimationAction } from "./animationNames";
 
 export function AnimationTile({
@@ -45,50 +45,42 @@ export function AnimationTile({
     const several = action.takes.length > 1;
 
     return (
-        <div className={"anim-card" + (mine ? " active" : "")}>
-            <button
-                type="button"
-                className="anim-play"
-                aria-pressed={advancing}
-                aria-label={action.label}
-                title={
-                    several
-                        ? l10n.t(
-                              "Play {0} - a take at random each time round, as the game does",
-                              action.label,
-                          )
-                        : l10n.t("Play {0}", action.label)
-                }
-                onClick={() => onPress(action)}
-            >
-                <Icon name={advancing ? "pause" : "play"} size={16} />
-            </button>
-
-            <span className="anim-card-body">
-                <span className="anim-name">{action.label}</span>
-
-                {/* The takes, only where there is a choice. 385 of the 1718 shipped model+action
-                    pairs have one; the other 1333 would get a row holding a single chip that says
-                    what the name above it already said. */}
-                {several && (
-                    <span className="anim-takes">
-                        {action.takes.map((take) => (
-                            <button
-                                key={take.name}
-                                type="button"
-                                className={
-                                    "anim-take" +
-                                    (playing === take.name ? " active" : "")
-                                }
-                                title={take.name}
-                                onClick={() => onPressTake(take.name)}
-                            >
-                                {take.label}
-                            </button>
-                        ))}
-                    </span>
-                )}
-            </span>
-        </div>
+        <PlayCard
+            name={action.label}
+            title={
+                several
+                    ? l10n.t(
+                          "Play {0} - a take at random each time round, as the game does",
+                          action.label,
+                      )
+                    : l10n.t("Play {0}", action.label)
+            }
+            icon={advancing ? "pause" : "play"}
+            active={mine}
+            pressed={advancing}
+            onPress={() => onPress(action)}
+        >
+            {/* The takes, only where there is a choice. 385 of the 1718 shipped model+action
+                pairs have one; the other 1333 would get a row holding a single chip that says
+                what the name above it already said. */}
+            {several && (
+                <span className="anim-takes">
+                    {action.takes.map((take) => (
+                        <button
+                            key={take.name}
+                            type="button"
+                            className={
+                                "anim-take" +
+                                (playing === take.name ? " active" : "")
+                            }
+                            title={take.name}
+                            onClick={() => onPressTake(take.name)}
+                        >
+                            {take.label}
+                        </button>
+                    ))}
+                </span>
+            )}
+        </PlayCard>
     );
 }

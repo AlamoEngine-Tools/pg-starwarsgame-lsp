@@ -1433,6 +1433,73 @@ export const playerCss = `
 `;
 
 /**
+ * A card for something that plays (PlayCard): the model preview's animation actions and the sound
+ * player's sounds. Full width; the play button in a column of its own, so it is centred across every
+ * row of the card rather than sitting beside the name; the current one marked in the action colour.
+ */
+export const playCardCss = `
+    .play-card {
+        display: flex;
+        align-items: center;
+        gap: var(--space-8);
+        padding: var(--space-8) var(--space-8);
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-6);
+        background: var(--colour-panel);
+    }
+    .play-card:hover {
+        background: var(--colour-hover);
+    }
+    .play-card.active {
+        border-color: var(--colour-action);
+        background: color-mix(in srgb, var(--colour-action) 22%, transparent);
+    }
+    .play-card-button {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: none;
+        border-radius: var(--radius-3);
+        background: none;
+        color: inherit;
+        cursor: pointer;
+    }
+    .play-card-button:hover {
+        background: var(--colour-toolbar-hover);
+    }
+    .play-card-button svg {
+        flex-shrink: 0;
+        opacity: 0.85;
+    }
+    /* min-width 0, or a long name refuses to wrap and pushes the card wider than the dock. */
+    .play-card-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+    .play-card-name {
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+    .play-card-detail {
+        color: var(--colour-muted);
+        font-family: var(--font-family-code);
+        font-size: var(--font-size-smallest);
+        overflow-wrap: anywhere;
+    }
+    /* One fact of a detail line: the line breaks between facts, never inside one. */
+    .play-card-detail .fact {
+        white-space: nowrap;
+    }
+`;
+
+/**
  * The rotary mode switch.
  *
  * Shared because the switch itself is shared: the story graph had it first and the model preview

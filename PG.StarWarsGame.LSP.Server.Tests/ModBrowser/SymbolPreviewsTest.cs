@@ -168,7 +168,8 @@ public sealed class SymbolPreviewsTest
                 .Add(Units, new DocumentIndex(Units, 1, [.. symbols], [], LayerRank: 0, LayerName: "Mod"))
                 .Add(Script, new DocumentIndex(Script, 1, [], [], ["PGStateMachine"], LayerRank: 0, LayerName: "Mod")),
             WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s)),
-            AssetFiles = MergedAssetFileIndex.Merge([Model, Engine, Idle, Crowded, "data/art/textures/sd.dds"], []),
+            AssetFiles = MergedAssetFileIndex.Merge([Model, Engine, Idle, Crowded, "data/art/textures/sd.dds", Blast],
+                []),
             // The model's three bones and two textures, one of which no file holds - the other is
             // named as a .tga the project ships as a .dds, which the game takes for the same texture;
             // the engine effect's one texture.
@@ -370,6 +371,27 @@ public sealed class SymbolPreviewsTest
         // The model that names it as the .tga the game takes for it, and the effect that names it.
         Assert.Equal("usedBy", preview.Tiles.Single(t => t.Kind == "entries").Relation);
         Assert.Equal(2, preview.Tiles.Single(t => t.Kind == "entries").Count);
+    }
+
+    private const string Blast = "data/audio/sfx/blast.wav";
+
+    // A sound's waveform runs the page's width under its header; what the decoded file says about itself
+    // and what uses it sit side by side under that. The webview reads both from the file by its path (#499):
+    // the tile holds no control, the sound player plays it.
+    [Fact]
+    public void ASound_ShowsItsWaveformAcrossThePage_ItsFactsAndUsersUnderIt()
+    {
+        var preview = Previews().Preview("audio", Blast);
+
+        Assert.Equal("sound", preview.Adapter);
+        Assert.Equal((6, 4), (preview.Columns, preview.Rows));
+        Assert.Equal(
+            [("identity", 0, 0, 6, 1), ("waveform", 0, 1, 6, 1), ("sound", 0, 2, 3, 2), ("entries", 3, 2, 3, 2)],
+            Layout(preview));
+        Assert.Equal([Blast, Blast],
+            preview.Tiles.Where(t => t.Kind is "waveform" or "sound").Select(t => t.ObjectId));
+        Assert.Equal("usedBy", preview.Tiles.Single(t => t.Kind == "entries").Relation);
+        Assert.True(SymbolPreviews.HasPreview("audio"));
     }
 
     [Fact]

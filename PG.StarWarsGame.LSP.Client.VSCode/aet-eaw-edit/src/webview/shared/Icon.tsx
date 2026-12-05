@@ -150,6 +150,7 @@ import {
     IconUsers,
     IconView360,
     IconVolume,
+    IconWaveSine,
     IconWind,
     IconWorld,
     IconX,
@@ -223,6 +224,8 @@ const ICONS = {
     detail: IconStack2,
     // A picture repeated two by two, to see whether its edges meet.
     tiled: IconLayoutGrid,
+    // A sound's waveform: the sound player (#499). Not `audio`, which is the kind of entry listed.
+    waveform: IconWaveSine,
 
     // A break, not a prohibition. This was a crossed-out circle, which is the glyph for OFF - and
     // it was the same glyph the faction palette uses for "no team tint", where it is right. Seen

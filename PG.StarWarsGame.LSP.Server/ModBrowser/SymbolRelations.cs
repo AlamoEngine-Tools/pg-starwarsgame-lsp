@@ -120,7 +120,7 @@ public sealed partial class SymbolRelations(
         {
             Location = location,
             VariantOf = winner?.VariantBaseId,
-            Actions = ObjectActions(winner, location, page == GameObjects)
+            Actions = ObjectActions(winner, location, page == GameObjects, entry.Type, defined is not null)
         };
     }
 
@@ -148,6 +148,8 @@ public sealed partial class SymbolRelations(
             ],
             // A texture is looked at: its viewer is what opening one is for, so it comes first.
             "textures" => [new SymbolAction("viewTexture", null) { Default = true }, definition],
+            // A sound is listened to: its player comes first (#499).
+            "audio" => [new SymbolAction("playSound", null) { Default = true }, definition],
             _ => [definition]
         };
         actions.Add(new SymbolAction("reveal", file is not null
@@ -161,9 +163,15 @@ public sealed partial class SymbolRelations(
     }
 
     // The code lens set, on the lenses' own rules. Assembling a unit and drawing its encyclopedia
-    // card are a game object's; another type does not get them at all, rather than disabled.
-    private List<SymbolAction> ObjectActions(GameSymbol? winner, SymbolLocation? location, bool gameObject)
+    // card are a game object's; another type does not get them at all, rather than disabled. An SFX
+    // event is listened to, so the sound player comes first (#499); the public baseline holds no tags of
+    // a shipped event, so one the project does not define has no samples known to play.
+    private List<SymbolAction> ObjectActions(GameSymbol? winner, SymbolLocation? location, bool gameObject,
+        string? type, bool definedInWorkspace)
     {
+        var sfxEvent = string.Equals(type, Preview.GetSfxEventHandler.SfxEventType,
+            StringComparison.OrdinalIgnoreCase);
+        var inherits = !string.IsNullOrEmpty(winner?.VariantBaseId) || !string.IsNullOrEmpty(winner?.PresetId);
         List<SymbolAction> actions =
         [
             new("definition", location is null ? "shipped" : null),
@@ -175,11 +183,14 @@ public sealed partial class SymbolRelations(
                 : EncyclopediaTags.HasCard(index, tags, winner, schema.GetKind(ObjectKindNames.Planet))
                     ? null
                     : "planet"),
-            new("effectiveObject", string.IsNullOrEmpty(winner?.VariantBaseId) ? "notAVariant" : null)
+            new("effectiveObject", inherits ? null : sfxEvent ? "copiesNoPreset" : "notAVariant")
         ];
-        return gameObject
-            ? actions
-            : [.. actions.Where(a => a.Action is not ("previewUnit" or "encyclopedia"))];
+        if (!gameObject)
+            actions = [.. actions.Where(a => a.Action is not ("previewUnit" or "encyclopedia"))];
+        if (sfxEvent)
+            actions.Insert(0, new SymbolAction("playSound", definedInWorkspace ? null : "gameSamples")
+                { Default = true });
+        return actions;
     }
 
     // An entry is one type's object: a same-named object of another type is another entry.

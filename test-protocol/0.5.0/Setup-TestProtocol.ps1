@@ -300,6 +300,15 @@ function Invoke-Extra([string] $testId) {
             $make = Join-Path $here 'make_textures.py'
             python $make megatexture 'C:\temp\aet-test-PRV-mt\Data\Art\Textures'
         }
+        'PRV-95' {
+            # A WAV tone, a silent MP3 and a WAV whose codec nothing decodes: every one generated, so no game file
+            # is part of the fixture.
+            $dest = 'C:\temp\aet-test-PRV-snd\Data\Audio\SFX'
+            $make = Join-Path $here 'make_sounds.py'
+            python $make wav (Join-Path $dest 'Prv95_Tone.wav') 3
+            python $make mp3 (Join-Path $dest 'Prv95_Silence.mp3') 3
+            python $make unplayable (Join-Path $dest 'Prv95_Unplayable.wav')
+        }
     }
 }
 

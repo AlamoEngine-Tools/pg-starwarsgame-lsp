@@ -26,6 +26,8 @@ export interface TransportBarProps {
     middle?: ReactNode;
     /** The speed: what it reads, and the slider that sets it. */
     speed: { readout: ReactNode; slider: ReactNode };
+    /** The volume, after the speed: what it reads, and the slider that sets it. Omitted where nothing sounds. */
+    volume?: { readout: ReactNode; slider: ReactNode };
 }
 
 export function TransportBar({
@@ -34,6 +36,7 @@ export function TransportBar({
     clock,
     middle,
     speed,
+    volume,
 }: TransportBarProps): React.JSX.Element {
     return (
         <div
@@ -51,6 +54,11 @@ export function TransportBar({
             <Field label={l10n.t("Speed")} value={speed.readout}>
                 {speed.slider}
             </Field>
+            {volume !== undefined && (
+                <Field label={l10n.t("Volume")} value={volume.readout}>
+                    {volume.slider}
+                </Field>
+            )}
         </div>
     );
 }

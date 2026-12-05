@@ -27,10 +27,16 @@ type Recorded = Window & { __prv71?: Read };
 
 async function renderer(id: "game" | "default"): Promise<void> {
     await browser.execute((wanted: string) => {
-        const group = Array.from(document.querySelectorAll('[role="radiogroup"]')).find(
-            (g) => g.getAttribute("aria-label") === "Which renderer draws the model",
+        const group = Array.from(
+            document.querySelectorAll('[role="radiogroup"]'),
+        ).find(
+            (g) =>
+                g.getAttribute("aria-label") ===
+                "Which renderer draws the model",
         );
-        const option = Array.from(group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []).find((b) =>
+        const option = Array.from(
+            group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [],
+        ).find((b) =>
             (b.textContent ?? b.title).trim().toLowerCase().startsWith(wanted),
         );
         option?.click();
@@ -55,9 +61,19 @@ async function read(): Promise<void> {
                 };
             }
         ).aetDebugViewport;
-        const bones = [...v.animation.active.restPose.keys()].filter((node) => node.isBone === true);
-        const file = new Map(bones.map((bone) => [bone, [...bone.matrixWorld.elements]]));
-        const seen: Read = { bones: bones.length, plays: [], frames: 0, atFilePose: [], restingBones: 0 };
+        const bones = [...v.animation.active.restPose.keys()].filter(
+            (node) => node.isBone === true,
+        );
+        const file = new Map(
+            bones.map((bone) => [bone, [...bone.matrixWorld.elements]]),
+        );
+        const seen: Read = {
+            bones: bones.length,
+            plays: [],
+            frames: 0,
+            atFilePose: [],
+            restingBones: 0,
+        };
         (window as Recorded).__prv71 = seen;
 
         // The engine's shaders take their matrices here, once a frame, before the frame is drawn.
@@ -69,7 +85,11 @@ async function read(): Promise<void> {
                 for (const bone of bones) {
                     const now = bone.matrixWorld.elements;
                     const then = file.get(bone)!;
-                    if (now.every((value, i) => Math.abs(value - then[i]) < 1e-5)) {
+                    if (
+                        now.every(
+                            (value, i) => Math.abs(value - then[i]) < 1e-5,
+                        )
+                    ) {
                         resting++;
                     }
                 }
@@ -106,7 +126,10 @@ describe("PRV-71", () => {
                     browser.execute(() => {
                         const v = (
                             window as unknown as {
-                                aetDebugViewport?: { parts: Map<string, unknown>; animationNames: string[] };
+                                aetDebugViewport?: {
+                                    parts: Map<string, unknown>;
+                                    animationNames: string[];
+                                };
                             }
                         ).aetDebugViewport;
                         return (
@@ -116,7 +139,11 @@ describe("PRV-71", () => {
                             document.querySelector(".load-cover") === null
                         );
                     }),
-                { timeout: 180_000, interval: 500, timeoutMsg: "The Ewok did not finish loading" },
+                {
+                    timeout: 180_000,
+                    interval: 500,
+                    timeoutMsg: "The Ewok did not finish loading",
+                },
             );
 
             // The game's own shaders: they are handed their matrices by the preview, a frame at a time.
@@ -128,18 +155,27 @@ describe("PRV-71", () => {
                         () =>
                             (
                                 window as unknown as {
-                                    aetDebugViewport: { materials: { translated: Map<unknown, unknown> } };
+                                    aetDebugViewport: {
+                                        materials: {
+                                            translated: Map<unknown, unknown>;
+                                        };
+                                    };
                                 }
                             ).aetDebugViewport.materials.translated.size > 0,
                     ),
-                { timeout: 120_000, interval: 500, timeoutMsg: "The Ewok was never drawn through the game's shaders" },
+                {
+                    timeout: 120_000,
+                    interval: 500,
+                    timeoutMsg:
+                        "The Ewok was never drawn through the game's shaders",
+                },
             );
             await pause(1_500);
             await read();
 
             await press('button.rotary-pos[title^="Animation"]');
             await pause(500);
-            await press('.anim-card .anim-play[aria-label="Idle"]');
+            await press('.play-card .play-card-button[aria-label="Idle"]');
             await pause(25_000);
             return browser.execute(() => (window as Recorded).__prv71!);
         });

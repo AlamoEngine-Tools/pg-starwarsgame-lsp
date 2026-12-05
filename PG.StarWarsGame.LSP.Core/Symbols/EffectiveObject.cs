@@ -36,6 +36,12 @@ public sealed record EffectiveObject(
 )
 {
     /// <summary>
+    ///     The object copies a preset (<c>SFXEvent.Use_Preset</c>) rather than being a variant: its chain
+    ///     is the presets it copies, and its tags are the copy's with its own written over them.
+    /// </summary>
+    public bool CopiesPreset { get; init; }
+
+    /// <summary>
     ///     The trimmed value of a scalar tag, or null when the object does not carry one. Tag names
     ///     match case-insensitively, and a repeated tag gives its last value - the write the engine
     ///     keeps. An empty element writes no value, so it reads as the tag not being there.

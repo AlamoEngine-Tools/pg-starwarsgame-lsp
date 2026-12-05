@@ -55,6 +55,9 @@ import { Icon, IconName, SeverityMark } from "./shared/Icon";
 import { Panel } from "./shared/Panel";
 import { problemLook, problemTag } from "./shared/problemLook";
 import { TreeRow } from "./shared/TreeRow";
+import { SoundCanvas } from "./sound/SoundCanvas";
+import { channelsLabel, durationLabel, rateLabel } from "./sound/soundModel";
+import type { SoundReading } from "./sound/soundReading";
 import { TextureCanvas } from "./texture/TextureCanvas";
 import type { TextureReading } from "./texture/textureReading";
 
@@ -72,6 +75,8 @@ export interface PreviewHandlers {
     modelDetail: (model: string) => Promise<GetModelDetailResult | null>;
     /** A texture's reading by its name, shared by its Picture and Texture tiles (#498). */
     texture: (name: string) => Promise<TextureReading>;
+    /** A sound's reading by its path, shared by its Waveform and Sound tiles (#499). */
+    sound: (path: string) => Promise<SoundReading>;
 }
 
 /** The icon each action shows. */
@@ -81,6 +86,7 @@ export const ACTION_ICONS: Record<string, IconName> = {
     previewModel: "preview3d",
     previewClip: "preview3d",
     viewTexture: "texture",
+    playSound: "waveform",
     encyclopedia: "encyclopediaCard",
     effectiveObject: "effectiveObject",
     // A story's graph: the graph proper, opened in a panel of its own.
@@ -237,6 +243,22 @@ function Tile({
                     name={tile.objectId}
                     place={place}
                     load={handlers.texture}
+                />
+            ) : null;
+        case "waveform":
+            return tile.objectId ? (
+                <WaveformPanel
+                    path={tile.objectId}
+                    place={place}
+                    load={handlers.sound}
+                />
+            ) : null;
+        case "sound":
+            return tile.objectId ? (
+                <SoundFactsPanel
+                    path={tile.objectId}
+                    place={place}
+                    load={handlers.sound}
                 />
             ) : null;
         case "entries":
@@ -583,6 +605,83 @@ function TextureFactsPanel({
                     <dd className="number">{facts.mips.toLocaleString()}</dd>
                     <dt>{l10n.t("Alpha channel")}</dt>
                     <dd>{facts.alpha ? l10n.t("Yes") : l10n.t("No")}</dd>
+                </dl>
+            )}
+        </Panel>
+    );
+}
+
+/** A sound's reading, asked for when its tile opens; undefined until it arrives. */
+function useSoundReading(
+    path: string,
+    load: (path: string) => Promise<SoundReading>,
+): SoundReading | undefined {
+    const [reading, setReading] = useState<SoundReading | undefined>();
+    useEffect(() => {
+        let live = true;
+        setReading(undefined);
+        void load(path).then((result) => {
+            if (live) {
+                setReading(result);
+            }
+        });
+        return () => {
+            live = false;
+        };
+    }, [path, load]);
+    return reading;
+}
+
+/** A sound's waveform across the page (#499). It plays nothing: the sound player does. */
+function WaveformPanel({
+    path,
+    place,
+    load,
+}: {
+    path: string;
+    place: React.CSSProperties;
+    load: (path: string) => Promise<SoundReading>;
+}): React.JSX.Element {
+    const reading = useSoundReading(path, load);
+    return (
+        <Panel title={l10n.t("Waveform")} flush style={place}>
+            <SoundCanvas reading={reading} />
+        </Panel>
+    );
+}
+
+/** What the decoded file says about itself: its length, sample rate, channels and encoding. */
+function SoundFactsPanel({
+    path,
+    place,
+    load,
+}: {
+    path: string;
+    place: React.CSSProperties;
+    load: (path: string) => Promise<SoundReading>;
+}): React.JSX.Element {
+    const reading = useSoundReading(path, load);
+    const facts = reading?.facts ?? null;
+    return (
+        <Panel title={l10n.t("Sound")} style={place}>
+            {reading === undefined ? null : facts === null ? (
+                <p className="empty">{l10n.t("Not readable")}</p>
+            ) : (
+                <dl className="kv-rows">
+                    <dt>{l10n.t("Duration")}</dt>
+                    <dd className="number">
+                        {facts.duration === null
+                            ? l10n.t("Not playable")
+                            : durationLabel(facts.duration)}
+                    </dd>
+                    <dt>{l10n.t("Sample rate")}</dt>
+                    <dd className="number">{rateLabel(facts.sampleRate)}</dd>
+                    <dt>{l10n.t("Channels")}</dt>
+                    <dd>{channelsLabel(facts.channels)}</dd>
+                    <dt>{l10n.t("Encoding")}</dt>
+                    <dd>{facts.encoding}</dd>
+                    <dt>{l10n.t("File size")}</dt>
+                    <dd className="number">{fileSize(facts.size)}</dd>
                 </dl>
             )}
         </Panel>

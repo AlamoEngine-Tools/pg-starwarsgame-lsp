@@ -52,6 +52,32 @@ public sealed class EffectiveObjectXmlRendererTest
         Assert.Contains("merged with base", xml);
     }
 
+    /// <summary>
+    ///     An SFX event that copies a preset is no variant: its notes name the copy, not a base (#499).
+    /// </summary>
+    [Fact]
+    public void Render_APresetCopy_SpeaksOfThePresetAndTheCopy()
+    {
+        var obj = new EffectiveObject("E", "SFXEvent", true, false, null, ["E", "P"],
+        [
+            Tag("Priority", "3", VariantProvenance.Inherited, "P"),
+            new EffectiveTag("Max_Volume", "80", "<Max_Volume>80</Max_Volume>", VariantProvenance.Overridden,
+                "E", null, "50"),
+            Tag("Samples", "a.wav, b.wav", VariantProvenance.Merged, "E"),
+            Tag("Min_Volume", "60", VariantProvenance.Added, "E")
+        ]) { CopiesPreset = true };
+
+        var xml = EffectiveObjectXmlRenderer.Render(obj, TestCatalogues.English);
+
+        Assert.Contains("preset chain: E -> P", xml);
+        Assert.Contains("copied from P", xml);
+        Assert.Contains("overrides the preset - was 50", xml);
+        Assert.Contains("appends to the preset", xml);
+        Assert.Contains("added after the copy", xml);
+        Assert.DoesNotContain("variant", xml);
+        Assert.DoesNotContain("base", xml);
+    }
+
     // ── the replaced value is reported here rather than inline in the editor (#73) ───────────
 
     [Fact]

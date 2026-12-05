@@ -49,7 +49,8 @@ public sealed class SymbolPreviews(
     /// <summary>The pages whose entries have a preview.</summary>
     private static readonly HashSet<string> s_assetPages = new(StringComparer.Ordinal)
     {
-        "models", "particleSystems", "textures", "luaScripts", "schemaTypes", "schemaTags", "behaviours", "enums"
+        "models", "particleSystems", "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "behaviours",
+        "enums"
     };
 
     private static readonly GetSymbolPreviewResult s_none = new(null, []);
@@ -73,6 +74,7 @@ public sealed class SymbolPreviews(
             "models" => Model(layout, page, entry, node),
             "particleSystems" => ParticleSystem(layout, page, entry, node),
             "textures" => Texture(layout, page, entry, node),
+            "audio" => Sound(layout, page, entry, node),
             "luaScripts" => LuaScript(layout, page, entry, node),
             "schemaTypes" => SchemaType(layout, page, entry, node),
             "schemaTags" => SchemaTag(layout, entry, node),
@@ -173,6 +175,24 @@ public sealed class SymbolPreviews(
         layout.Put(Entries(page, entry.Id, UsedBy), 0, 4, 3, 2);
         layout.Put(Tile("picture") with { ObjectId = entry.Name }, 3, 0, 3, 6);
         return "texture";
+    }
+
+    /// <summary>
+    ///     A sound (#499): its header, its waveform across the page under it, and what the decoded file says
+    ///     about itself beside what uses it. The waveform holds no control: the sound player plays it.
+    /// </summary>
+    /// <remarks>
+    ///     Both are read from the file by its path, the entry's id: a sound is listed where it lies, so its
+    ///     path is what finds it. The webview decodes the bytes, so the facts are the decoder's.
+    /// </remarks>
+    private string Sound(Layout layout, string page, SymbolRow entry, GetSymbolNodeResult node)
+    {
+        layout.Grid(6, 4);
+        layout.Put(Header(entry, node), 0, 0, 6, 1);
+        layout.Put(Tile("waveform") with { ObjectId = entry.Id }, 0, 1, 6, 1);
+        layout.Put(Tile("sound") with { ObjectId = entry.Id }, 0, 2, 3, 2);
+        layout.Put(Entries(page, entry.Id, UsedBy), 3, 2, 3, 2);
+        return "sound";
     }
 
     /// <summary>A schema type: its header and its documentation on top, its tags under them.</summary>

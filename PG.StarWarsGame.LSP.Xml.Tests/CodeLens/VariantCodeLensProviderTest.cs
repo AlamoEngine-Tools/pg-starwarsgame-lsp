@@ -70,4 +70,18 @@ public sealed class VariantCodeLensProviderTest
         var p = Sym("P");
         Assert.Null(Provider().Handle(Ctx(p, IndexWith(p))));
     }
+
+    [Fact]
+    public void Handle_PresetCopySymbol_EmitsShowEffectiveLens()
+    {
+        var e = new GameSymbol("E", GameSymbolKind.XmlObject, "SFXEvent",
+            new FileOrigin("file:///sfx.xml", 3, 0), null, PresetId: "P");
+        var lens = Provider().Handle(Ctx(e, IndexWith(e)));
+
+        Assert.NotNull(lens);
+        Assert.Equal(VariantCodeLensProvider.ShowEffectiveCommand, lens.Command!.Name);
+        Assert.Contains("Copies preset P", lens.Command.Title);
+        Assert.Equal("E", (string)lens.Command.Arguments![0]!);
+        Assert.Equal("SFXEvent", (string?)lens.Command.Arguments[2]);
+    }
 }

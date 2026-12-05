@@ -85,6 +85,7 @@ public sealed class SymbolRelationsTest
             Object("Star_Destroyer", 3), Object("Tie_Fighter", 20), Object("Tie_Fighter$Tractor_Beam", 22),
             Object("Proton_Explosion", 40, "Particle"),
             Object("Unit_Select_SD", 50, "SFXEvent"), Object("HP_Laser_1", 60, "HardPoint"),
+            Object("Unit_Select_Copy", 52, "SFXEvent") with { PresetId = "Unit_Select_SD" },
             Object("Star_Destroyer_Mk2", 70) with { VariantBaseId = "Star_Destroyer" },
             // A planet whose text defines a body, as the vanilla planets' do.
             new("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 80, 4),
@@ -103,6 +104,10 @@ public sealed class SymbolRelationsTest
                 .Add("Shipped_Only", [
                     new GameSymbol("Shipped_Only", GameSymbolKind.XmlObject, "GameObjectType",
                         new FileOrigin(@"DATA\XML\UNITS.XML", 12, 4), null)
+                ])
+                .Add("Shipped_Sfx", [
+                    new GameSymbol("Shipped_Sfx", GameSymbolKind.XmlObject, "SFXEvent",
+                        new FileOrigin(@"DATA\XML\SFXEVENTS.XML", 7, 4), null)
                 ])
         };
         var tieUsesSd =
@@ -209,12 +214,29 @@ public sealed class SymbolRelationsTest
     }
 
     // Assembling a unit and its encyclopedia card mean nothing to an SFX event, so they are not on
-    // its list at all; what does apply stays, disabled with its reason when unavailable.
+    // its list at all; what does apply stays, disabled with its reason when unavailable. An event is
+    // listened to: the sound player comes first (#499).
     [Fact]
     public void AnObjectOfAnotherType_OffersOnlyTheActionsThatApplyToIt()
     {
-        Assert.Equal([("definition", null), ("effectiveObject", "notAVariant")],
+        Assert.Equal([("playSound", null), ("definition", null), ("effectiveObject", "copiesNoPreset")],
             Relations().Node("xml:SFXEvent", "Unit_Select_SD").Actions.Select(a => (a.Action, a.Reason)));
+    }
+
+    [Fact]
+    public void AnSfxEventThatCopiesAPreset_ShowsItsEffectiveObject()
+    {
+        Assert.Contains(("effectiveObject", null),
+            Relations().Node("xml:SFXEvent", "Unit_Select_Copy").Actions.Select(a => (a.Action, a.Reason)));
+    }
+
+    // The public baseline holds the game's names, not their tags: a shipped event's samples are not known.
+    [Fact]
+    public void AShippedSfxEvent_CannotBePlayed_AndSaysWhy()
+    {
+        var actions = Relations().Node("xml:SFXEvent", "Shipped_Sfx").Actions.Select(a => (a.Action, a.Reason));
+
+        Assert.Contains(("playSound", "gameSamples"), actions);
     }
 
     [Fact]

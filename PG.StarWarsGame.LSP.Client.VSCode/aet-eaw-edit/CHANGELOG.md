@@ -222,6 +222,22 @@
   pans by dragging and fits on a double click. The texel under the pointer reads out its place, colour and
   alpha in hex. In the Mod Browser it is a texture's first action and the first item of its context menu
   ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
+- **A sound or an SFX event plays in the sound player** - a WAV or MP3 entry, loose or packed in the game's
+  archives, opens into a page with its waveform across the top and, under it, the Sound tile with what the
+  decoded file says: its length, sample rate, channels, encoding and file size. A file no decoder plays opens
+  with its facts and the reason in the waveform's place. `EaWEdit: Play Sound` opens the sound player for a
+  sound or an SFX event; in the Mod Browser it is the first action of both and the first item of their context
+  menu. The stage stacks a clip a sound, each with an overview of the whole sound whose window is dragged to
+  scroll and by its edges to zoom, its own time ruler and its own zoom; Reset view shows every clip whole on one
+  time axis. The dock holds a card a sound with its facts, in the shape of the animation cards, and the
+  animation player's transport with a volume slider. An SFX event's lists are read with its `Use_Preset`
+  applied as the game applies it, and its Event card plays it as the game picks: one pre sample, one sample and
+  one post sample in turn, drawn at random each play or, with `Play_Sequentially`, in order. For a localized
+  event the text its `Text_ID` entry names stands under each sample's clip. The sound stops when the player
+  shows another subject or its tab closes. The game's own SFX events do not play: the baseline holds their names
+  only. Show Effective Object shows an SFX event with its preset applied, and a code lens on an event that
+  copies a preset opens it
+  ([#499](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/499))
 - **Load all in the Mod Browser's lists** - next to Load more, a button loads what is left of the list. The
   setting `aet-eaw-edit.editors.modBrowserMaxRows` is the number of rows a list opens with and Load more adds,
   5000 by default; emptied, every list loads whole, without the two buttons

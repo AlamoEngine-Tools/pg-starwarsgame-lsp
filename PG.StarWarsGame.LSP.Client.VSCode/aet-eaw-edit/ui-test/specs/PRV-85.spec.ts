@@ -12,11 +12,28 @@ type Debug = Window & {
 };
 
 /** The clip the viewport is playing and whether it advances. Run inside the preview. */
-async function clipState(): Promise<{ time: number; duration: number; running: boolean; hull: string }> {
+async function clipState(): Promise<{
+    time: number;
+    duration: number;
+    running: boolean;
+    hull: string;
+}> {
     return browser.execute(() => {
         const v = (window as Debug).aetDebugViewport;
-        const progress = v.animationProgress() as { time: number; duration: number; running: boolean };
-        const hull = [...(v.parts as Map<string, { root: { userData: Record<string, unknown> } }>).keys()][0] ?? "";
+        const progress = v.animationProgress() as {
+            time: number;
+            duration: number;
+            running: boolean;
+        };
+        const hull =
+            [
+                ...(
+                    v.parts as Map<
+                        string,
+                        { root: { userData: Record<string, unknown> } }
+                    >
+                ).keys(),
+            ][0] ?? "";
         return { ...progress, hull };
     });
 }
@@ -25,7 +42,10 @@ async function clipState(): Promise<{ time: number; duration: number; running: b
 async function press(selector: string): Promise<void> {
     const element = await browser.$(selector);
     await element.waitForExist({ timeout: 30_000 });
-    await browser.execute((e) => (e as unknown as HTMLElement).click(), element);
+    await browser.execute(
+        (e) => (e as unknown as HTMLElement).click(),
+        element,
+    );
     await browser.pause(600);
 }
 
@@ -42,61 +62,99 @@ describe("PRV-85", () => {
                 async () =>
                     browser.execute(() => {
                         const v = (window as Debug).aetDebugViewport;
-                        return v !== undefined && v.parts.size > 0 && v.animationNames.length > 0;
+                        return (
+                            v !== undefined &&
+                            v.parts.size > 0 &&
+                            v.animationNames.length > 0
+                        );
                     }),
-                { timeout: 120_000, timeoutMsg: "The Stormtrooper or its clips did not load" },
+                {
+                    timeout: 120_000,
+                    timeoutMsg: "The Stormtrooper or its clips did not load",
+                },
             );
 
             // The Animation lens, then the Idle card's play button, as a reader presses them.
             await press('button.rotary-pos[title^="Animation"]');
-            await press('.anim-card .anim-play[aria-label="Idle"]');
+            await press('.play-card .play-card-button[aria-label="Idle"]');
             await browser.waitUntil(async () => (await clipState()).running, {
                 timeout: 30_000,
                 timeoutMsg: "The clip did not start",
             });
 
             await browser.execute(() => {
-                (window as unknown as { __prv85Scenes?: number }).__prv85Scenes = 0;
+                (
+                    window as unknown as { __prv85Scenes?: number }
+                ).__prv85Scenes = 0;
                 window.addEventListener("message", (event: MessageEvent) => {
-                    const message = event.data as { type?: string; partId?: string } | null;
+                    const message = event.data as {
+                        type?: string;
+                        partId?: string;
+                    } | null;
                     if (message?.type === "glb" && message.partId === "hull") {
-                        (window as unknown as { __prv85Scenes: number }).__prv85Scenes++;
+                        (window as unknown as { __prv85Scenes: number })
+                            .__prv85Scenes++;
                     }
                 });
-                const select = document.querySelector<HTMLSelectElement>(".pill-select.environment select")!;
-                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "Arctic");
+                const select = document.querySelector<HTMLSelectElement>(
+                    ".pill-select.environment select",
+                )!;
+                Object.getOwnPropertyDescriptor(
+                    HTMLSelectElement.prototype,
+                    "value",
+                )!.set!.call(select, "Arctic");
                 select.dispatchEvent(new Event("change", { bubbles: true }));
             });
 
             await browser.waitUntil(
                 async () =>
                     (await browser.execute(
-                        () => (window as unknown as { __prv85Scenes?: number }).__prv85Scenes ?? 0,
+                        () =>
+                            (window as unknown as { __prv85Scenes?: number })
+                                .__prv85Scenes ?? 0,
                     )) > 0,
-                { timeout: 60_000, timeoutMsg: "The snow model did not arrive" },
+                {
+                    timeout: 60_000,
+                    timeoutMsg: "The snow model did not arrive",
+                },
             );
             await browser.pause(1_500);
 
             const after = await clipState();
-            const active = await browser.execute(() => document.querySelectorAll(".anim-card.active").length);
+            const active = await browser.execute(
+                () => document.querySelectorAll(".play-card.active").length,
+            );
             const panel = await browser.execute(() => ({
-                lens: document.querySelector("button.rotary-pos.active")?.getAttribute("title"),
-                cards: document.querySelectorAll(".anim-card").length,
-                transport: (document.querySelector(".player")?.textContent ?? "").trim(),
-                buttons: [...document.querySelectorAll(".player button")].map((b) => b.getAttribute("title")),
+                lens: document
+                    .querySelector("button.rotary-pos.active")
+                    ?.getAttribute("title"),
+                cards: document.querySelectorAll(".play-card").length,
+                transport: (
+                    document.querySelector(".player")?.textContent ?? ""
+                ).trim(),
+                buttons: [...document.querySelectorAll(".player button")].map(
+                    (b) => b.getAttribute("title"),
+                ),
             }));
-            console.log("PRV-85 after the switch: " + JSON.stringify({ ...after, active, panel }));
+            console.log(
+                "PRV-85 after the switch: " +
+                    JSON.stringify({ ...after, active, panel }),
+            );
 
             await press('button.rotary-pos[title^="Animation"]');
             const back = {
                 ...(await clipState()),
                 active: await browser.execute(() =>
-                    [...document.querySelectorAll(".anim-card.active .anim-play")].map((b) =>
-                        b.getAttribute("aria-label"),
-                    ),
+                    [
+                        ...document.querySelectorAll(
+                            ".play-card.active .play-card-button",
+                        ),
+                    ].map((b) => b.getAttribute("aria-label")),
                 ),
             };
-            console.log("PRV-85 back in the Animation lens: " + JSON.stringify(back));
+            console.log(
+                "PRV-85 back in the Animation lens: " + JSON.stringify(back),
+            );
 
             // The panel still names the clip, and the mixer is playing it on the new model.
             expect(active).toBe(1);
@@ -114,20 +172,30 @@ describe("PRV-85", () => {
                     }
                     const style = getComputedStyle(element);
                     return {
-                        height: Math.round(element.getBoundingClientRect().height),
+                        height: Math.round(
+                            element.getBoundingClientRect().height,
+                        ),
                         border: style.borderTopWidth,
                         radius: style.borderTopLeftRadius,
                         paddingTop: style.paddingTop,
                         playWidth: Math.round(
-                            element.querySelector(".anim-play")?.getBoundingClientRect().width ?? 0,
+                            element
+                                .querySelector(".play-card-button")
+                                ?.getBoundingClientRect().width ?? 0,
                         ),
                     };
                 };
                 // Found by what it says, so the old row and a card are measured alike.
-                const marked = document.querySelector('[title="Stop - show the rest pose"]');
-                const rest = marked?.closest(".anim-card") ?? marked;
-                const oneTake = [...document.querySelectorAll(".anim-card")].find(
-                    (card) => card.querySelector(".anim-takes") === null && card !== rest,
+                const marked = document.querySelector(
+                    '[title="Stop - show the rest pose"]',
+                );
+                const rest = marked?.closest(".play-card") ?? marked;
+                const oneTake = [
+                    ...document.querySelectorAll(".play-card"),
+                ].find(
+                    (card) =>
+                        card.querySelector(".anim-takes") === null &&
+                        card !== rest,
                 );
                 return { rest: box(rest), clip: box(oneTake ?? null) };
             });

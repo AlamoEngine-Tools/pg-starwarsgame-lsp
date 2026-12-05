@@ -23,6 +23,7 @@
   "command.lsp.previewCreditsCrawlFullScreen.title": "EaWEdit: Play Credits Crawl Full Screen",
   "command.lsp.previewModel.title": "EaWEdit: Preview Model",
   "command.lsp.viewTexture.title": "EaWEdit: View Texture",
+  "command.lsp.playSound.title": "EaWEdit: Play Sound",
   "command.lsp.refreshLocalisationNavigator.title": "EaWEdit: Refresh Localisation Files",
   "command.lsp.refreshStoryNavigator.title": "EaWEdit: Refresh Story Navigator",
   "command.lsp.reloadProject.title": "EaWEdit: Reload Mod Project",

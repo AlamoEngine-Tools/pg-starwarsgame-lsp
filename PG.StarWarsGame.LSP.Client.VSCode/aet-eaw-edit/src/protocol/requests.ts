@@ -55,6 +55,10 @@ import type {
     GetProjectileResult,
     GetShaderSourceParams,
     GetShaderSourceResult,
+    GetSfxEventParams,
+    GetSfxEventResult,
+    GetSoundParams,
+    GetSoundResult,
     GetSubMeshGeometryParams,
     GetSubMeshGeometryResult,
     ListModelsResult,
@@ -236,6 +240,8 @@ interface NamedRequests {
         GetModelTextureParams,
         GetModelTextureResult
     >;
+    "aet/getSound": Request<GetSoundParams, GetSoundResult>;
+    "aet/getSfxEvent": Request<GetSfxEventParams, GetSfxEventResult>;
     "aet/clearPreviewCache": Request<NoParams, { removed: number }>;
     "aet/cancelPreviewCacheBuild": Request<NoParams, unknown>;
 

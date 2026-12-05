@@ -12,7 +12,8 @@ namespace PG.StarWarsGame.LSP.Xml.CodeLens;
 
 /// <summary>
 ///     Emits a code lens on variant objects ("▲ variant of BASE - show effective object", which triggers the
-///     effective-object view) and on base objects ("N variants").
+///     effective-object view), on objects that copy a preset ("copies preset P - show effective object",
+///     SFXEvent.Use_Preset) and on base objects ("N variants").
 /// </summary>
 internal sealed class VariantCodeLensProvider : IXmlCodeLensProvider
 {
@@ -33,6 +34,20 @@ internal sealed class VariantCodeLensProvider : IXmlCodeLensProvider
                     Name = ShowEffectiveCommand,
                     // The id, no project (the command asks for the active one), and the type: one id
                     // may name objects of several types.
+                    Arguments = JArray.FromObject(new object?[] { ctx.Symbol.Id, null, ctx.Symbol.TypeName })
+                }
+            };
+        }
+
+        if (!string.IsNullOrEmpty(ctx.Symbol.PresetId))
+        {
+            return new LspCodeLens
+            {
+                Range = range,
+                Command = new Command
+                {
+                    Title = ctx.Messages.Format("VariantCodeLens_PresetShowEffectiveObject", ctx.Symbol.PresetId),
+                    Name = ShowEffectiveCommand,
                     Arguments = JArray.FromObject(new object?[] { ctx.Symbol.Id, null, ctx.Symbol.TypeName })
                 }
             };

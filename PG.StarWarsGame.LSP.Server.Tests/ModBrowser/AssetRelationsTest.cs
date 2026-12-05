@@ -289,6 +289,16 @@ public sealed class AssetRelationsTest
             Relations().Node("textures", "tie.tga").Actions.Where(a => a.Default).Select(a => a.Action));
     }
 
+    // A sound is listened to: its player is what opening one is for, so it comes first (#499).
+    [Fact]
+    public void ASound_OpensInThePlayer_ByDefault()
+    {
+        Assert.Equal([("playSound", null), ("definition", "binary"), ("reveal", "packed")],
+            ActionsOf("audio", "tie_speed1_eng.wav"));
+        Assert.Equal(["playSound"],
+            Relations().Node("audio", "tie_speed1_eng.wav").Actions.Where(a => a.Default).Select(a => a.Action));
+    }
+
     // An animation is worth seeing only on its model: it opens the model preview with itself selected,
     // where a model pairs with it by name.
     [Fact]

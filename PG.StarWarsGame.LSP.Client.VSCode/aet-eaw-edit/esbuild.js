@@ -71,6 +71,7 @@ async function main() {
             'src/webview/modelPreview.tsx',
             'src/webview/modelInspector.tsx',
             'src/webview/textureViewer.tsx',
+            'src/webview/soundPlayer.tsx',
             'src/webview/modBrowser.tsx',
             'src/webview/whatsNew.tsx',
         ],
