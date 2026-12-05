@@ -159,8 +159,11 @@
 - **Opens with binds the camera preset picked** - with more than one camera preset, the bind buttons under
   Opens with always bound the newest, so a unit could only open with the last preset made. A list beside the
   buttons picks the preset to bind; it shows the preset the subject already opens with, or else the newest.
-  The list is disabled, with the reason, when there is no preset or nothing to bind one to
+  The list is disabled, with the reason, when there is no preset or nothing to bind one to. The camera
+  flyout is drawn tighter: smaller buttons, the row actions side by side, less space between controls
   ([#500](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/500))
+- **A field with a list in the theme's colours** - a field that searches its own list of options, such as the
+  encyclopedia preview's Screen field, drew white in a dark theme. It takes the theme's input colours
 - **A clip and the lens survive a refresh of the unit preview** - a refresh, after a saved edit or a
   switch of the map environment, put the preview back in the Model lens and stopped the clip: the model
   stood in its file pose while the panel went on naming the clip as playing. The lens stays, and the clip
