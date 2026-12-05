@@ -83,6 +83,7 @@ import {
     statusText,
 } from "./projectClientPlan";
 import { isInside, pathKey } from "./pathKey";
+import { onDiskSpelling } from "./onDiskSpelling";
 import {
     logFolderOf,
     logStoreOf,
@@ -1463,7 +1464,7 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     const specs = clientSpecs(
         discovery,
         folders,
-        onDiskSpelling,
+        (directory) => onDiskSpelling(directory),
         (folder) => isModFolder(folder, subdirectories, files),
         subdirectories,
     );
@@ -1578,15 +1579,6 @@ async function offerProjectFile(folder: string): Promise<void> {
     await vscode.window.showTextDocument(
         vscode.Uri.file(outcome.value.projectFile),
     );
-}
-
-/** A directory as the disk spells it, so a document selector matches VS Code's spelling. */
-function onDiskSpelling(directory: string): string {
-    try {
-        return fs.realpathSync.native(directory).replace(/\\/g, "/");
-    } catch {
-        return directory;
-    }
 }
 
 /** The subdirectories of a directory, or undefined when it cannot be read. */

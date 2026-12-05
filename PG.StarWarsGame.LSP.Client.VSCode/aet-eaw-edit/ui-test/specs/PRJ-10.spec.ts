@@ -1,7 +1,8 @@
 // PRJ-10: a file first opened at a location the server supplied keeps its on-disk spelling and gets findings
 // and hovers.
+import path from "node:path";
 import { browser, expect } from "@wdio/globals";
-import { EAW, projectsReady } from "../protocol.js";
+import { eaw, EAW, projectsReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 import { openOutline, railClick, search, selectRow, tableReady } from "./modBrowser.js";
 
@@ -36,7 +37,9 @@ describe("PRJ-10", () => {
             { timeout: 30_000, timeoutMsg: "F12 opened no Spaceunitscapital.xml" },
         );
         expect(at.line).toBe(392);
-        expect(at.path).toMatch(/\\PG\.StarWarsGame\.LSP\\eaw\\Data\\Xml\\Spaceunitscapital\.xml$/);
+        // Under the window's own eaw folder, whatever the checkout is called, and spelled as the disk does.
+        expect(at.path.toLowerCase()).toBe(path.join(eaw, "Data", "Xml", "Spaceunitscapital.xml").toLowerCase());
+        expect(at.path).toMatch(/\\eaw\\Data\\Xml\\Spaceunitscapital\.xml$/);
 
         // Edited in the very document the editor holds, so the finding is for that document's URI.
         const found: { message: string; source: string }[] = await browser.executeWorkbench(async (vscode) => {

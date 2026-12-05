@@ -693,6 +693,9 @@
   "PRJ-29": {
     "open": "{repo}\\eaw-foc.code-workspace"
   },
+  "PRJ-30": {
+    "open": "C:\\temp\\aet-test-PRJ-link\\link.code-workspace"
+  },
   "SET-32": {
     "open": "{repo}\\eaw",
     "settings": {

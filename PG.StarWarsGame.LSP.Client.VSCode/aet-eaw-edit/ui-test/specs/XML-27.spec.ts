@@ -12,7 +12,8 @@ const focSuppressions = path.join(foc, ".aetswg", "suppressions.json");
 const CODE = "aetswg-012-3003";
 
 describe("XML-27", () => {
-    const kept = { eaw: "", foc: "" };
+    // Null until read: a setup that fails before reading must not write an empty file over either.
+    const kept: { eaw: string | null; foc: string | null } = { eaw: null, foc: null };
 
     before(async () => {
         await projectsReady(2);
@@ -30,7 +31,7 @@ describe("XML-27", () => {
 
         const entries = (text: string): { id: string; reason: string }[] =>
             Object.values(JSON.parse(text)).find((v) => Array.isArray(v)) as { id: string; reason: string }[];
-        const before = entries(kept.eaw);
+        const before = entries(kept.eaw!);
         expect(entries(fs.readFileSync(eawSuppressions, "utf8"))).toEqual([
             ...before,
             { id: CODE, reason: "suppressed from the editor" },
@@ -39,7 +40,7 @@ describe("XML-27", () => {
     });
 
     after(() => {
-        fs.writeFileSync(eawSuppressions, kept.eaw);
-        fs.writeFileSync(focSuppressions, kept.foc);
+        if (kept.eaw !== null) fs.writeFileSync(eawSuppressions, kept.eaw);
+        if (kept.foc !== null) fs.writeFileSync(focSuppressions, kept.foc);
     });
 });
