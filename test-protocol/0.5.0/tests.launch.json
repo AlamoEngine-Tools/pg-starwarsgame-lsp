@@ -814,5 +814,8 @@
     "settings": {
       "aet-eaw-edit.experimental.storySimulator": true
     }
+  },
+  "PRV-96": {
+    "open": "{repo}\\eaw"
   }
 }

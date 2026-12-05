@@ -9,6 +9,7 @@ import {
     nextPresetName,
     poseFromPreset,
     presetFromPose,
+    presetToBind,
     renamePreset,
 } from "./cameraPresets";
 import { type CameraPreset } from "../../shared/viewerSettings";
@@ -220,5 +221,35 @@ describe("renamePreset", () => {
         const presets = [preset({ id: "a", name: "A" })];
 
         assert.equal(renamePreset(presets, "a", "   ")[0].name, "A");
+    });
+});
+
+describe("presetToBind", () => {
+    const presets = [
+        preset({ id: "a", name: "A" }),
+        preset({ id: "b", name: "B" }),
+        preset({ id: "c", name: "C" }),
+    ];
+
+    it("binds the preset picked, whichever one it is (#500)", () => {
+        assert.equal(presetToBind(presets, "a", null)?.id, "a");
+        assert.equal(presetToBind(presets, "b", "c")?.id, "b");
+    });
+
+    it("offers the preset the subject opens with when none is picked", () => {
+        assert.equal(presetToBind(presets, null, "b")?.id, "b");
+    });
+
+    it("offers the newest preset when none is picked and none is bound", () => {
+        assert.equal(presetToBind(presets, null, null)?.id, "c");
+    });
+
+    it("forgets a pick or a binding whose preset was deleted", () => {
+        assert.equal(presetToBind(presets, "gone", "b")?.id, "b");
+        assert.equal(presetToBind(presets, "gone", "gone too")?.id, "c");
+    });
+
+    it("has nothing to bind without a preset", () => {
+        assert.equal(presetToBind([], "a", "b"), undefined);
     });
 });
