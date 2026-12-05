@@ -1976,10 +1976,23 @@ export const comboboxCss = `
         display: flex;
     }
 
+    /* In the theme's input colours, which a webview's own stylesheet need not set: left to the
+       browser, the field came out white in a dark theme - the encyclopedia's Screen field and the
+       camera flyout's preset to bind. */
     .suggest input {
         width: 100%;
         min-width: 0;
+        box-sizing: border-box;
+        padding: var(--space-2) var(--space-6);
+        background: var(--colour-input);
+        color: var(--colour-input-ink);
+        border: var(--space-1) solid var(--colour-input-line);
+        border-radius: var(--radius-3);
+        font-family: var(--font-family-ui);
+        font-size: var(--font-size-body);
+        outline: none;
     }
+    .suggest input:focus { border-color: var(--colour-focus); }
 
     /* The leading glyph sits inside the field; the text starts after it. */
     .suggest-icon {
