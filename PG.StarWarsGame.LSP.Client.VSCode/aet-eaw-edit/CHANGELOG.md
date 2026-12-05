@@ -4,6 +4,11 @@
 
 ### Features
 
+- **A camera preset updated to the current view** - each camera preset row in the model preview carries an
+  Update button that takes the camera's current position and angle into the preset, where it had to be
+  deleted and made again. The preset keeps its name, so Opens with still applies it to everything bound to it.
+  New camera preset is a `+` glyph under the rows' own actions
+  ([#501](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/501))
 - **Turret handles on hover, in every lens** - pointing at a turret in the model preview draws its yaw and pitch
   handles in Model, Animation and Gameplay, a skinned turret included, and every turret that turns gets them,
   one whose weapon declares no range too. A knob is taken anywhere inside it as drawn, never less than 14px,

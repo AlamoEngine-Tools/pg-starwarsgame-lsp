@@ -70,12 +70,13 @@ async function look(from: string): Promise<void> {
     await browser.pause(500);
 }
 
-/** Presses a button by its text. Run inside the preview. */
+/** Presses a button by its text or, failing that, its tooltip. Run inside the preview. */
 async function button(text: string): Promise<void> {
     const found = await browser.execute((wanted: string) => {
-        const target = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-            (b) => (b.textContent ?? "").trim() === wanted,
-        );
+        const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button"));
+        const target =
+            buttons.find((b) => (b.textContent ?? "").trim() === wanted) ??
+            buttons.find((b) => b.getAttribute("title") === wanted);
         target?.click();
         return target !== undefined;
     }, text);

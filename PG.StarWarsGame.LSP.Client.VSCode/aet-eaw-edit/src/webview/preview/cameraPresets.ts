@@ -143,6 +143,29 @@ export function presetToBind(
     );
 }
 
+/**
+ * The presets with one set to the camera's current view. Only the shot changes: the id stays, so
+ * a binding to the preset keeps working, and so do its name and bone.
+ */
+export function updatePreset(
+    presets: readonly CameraPreset[],
+    id: string,
+    position: Vec3,
+    sphere: BoundingSphere,
+): CameraPreset[] {
+    return presets.map((p) => {
+        if (p.id !== id) {
+            return p;
+        }
+        const { distance, pitch, yaw } = presetFromPose(
+            p.name,
+            position,
+            sphere,
+        );
+        return { ...p, distance, pitch, yaw };
+    });
+}
+
 /** The presets with one renamed, trimmed; an empty name keeps the old one. */
 export function renamePreset(
     presets: readonly CameraPreset[],
