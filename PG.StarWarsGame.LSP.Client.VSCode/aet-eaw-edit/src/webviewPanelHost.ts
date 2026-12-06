@@ -176,14 +176,28 @@ export abstract class WebviewPanelHost<
             vscode.Uri.joinPath(extensionUri, "out", "codicons", "codicon.css"),
         );
 
-        this.panel.webview.html = buildWebviewHtml(
-            scriptUri,
-            codiconUri,
-            this.panel.webview.cspSource,
-            spec.bodyStyle,
-            spec.allowBlobImages,
-            this.project.stores.panelLayout.read(),
-        );
+        // The dock widths are baked into the page, and they live in the user's document, which only
+        // the server reads. So the page is built once that document has been read: built before, the
+        // first panel after a restart opened at the default widths and saved them back on the first
+        // drag. If the server never answers, the wait ends with the gateway's and the defaults stand.
+        let disposed = false;
+        this.panel.onDidDispose(() => {
+            disposed = true;
+        });
+        const build = (): void => {
+            if (disposed) {
+                return;
+            }
+            this.panel.webview.html = buildWebviewHtml(
+                scriptUri,
+                codiconUri,
+                this.panel.webview.cspSource,
+                spec.bodyStyle,
+                spec.allowBlobImages,
+                this.project.stores.panelLayout.read(),
+            );
+        };
+        void this.project.stores.loaded().then(build, build);
 
         this.onDidDispose = this.panel.onDidDispose;
         this._applyTitle();
