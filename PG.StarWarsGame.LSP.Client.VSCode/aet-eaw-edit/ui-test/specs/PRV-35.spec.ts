@@ -42,7 +42,7 @@ describe("PRV-35", () => {
             await tableReady();
             await search("Acclamator");
             const row = (await rows()).find((r) => r.cells[0] === "Acclamator_Assault_Ship")!;
-            expect(row.cells[3]).toBe("PRV Mod");
+            expect(row.byColumn.Origin).toBe("PRV Mod");
             expect(row.tags).toEqual(["Overrides - PRV Base"]);
 
             await selectRow("Acclamator_Assault_Ship");
@@ -66,7 +66,7 @@ describe("PRV-35", () => {
             await railClick("Game Objects");
             await tableReady();
             await search("Prv_Base_Only");
-            expect((await rows()).find((r) => r.cells[0] === "Prv_Base_Only")?.cells[3]).toBe("PRV Base");
+            expect((await rows()).find((r) => r.cells[0] === "Prv_Base_Only")?.byColumn.Origin).toBe("PRV Base");
             await selectRow("Prv_Base_Only");
             await railExpand("Prv_Base_Only", 1);
             await railExpand("Relations", 2);

@@ -423,6 +423,36 @@ public sealed record GameIndex(
     }
 
     /// <summary>
+    ///     The factions <paramref name="symbol" /> belongs to (#286): its own <c>Affiliation</c>
+    ///     names, or - when it declares none - those of the nearest variant base that does. Empty
+    ///     when no object in the chain declares one, the chain breaks or it loops.
+    /// </summary>
+    /// <remarks>
+    ///     The tag carries no <c>variantMode</c> in the schema and so replaces on a variant: a variant
+    ///     that declares its own has only its own, as <see cref="EffectiveObjectResolver" /> reads it.
+    /// </remarks>
+    public ImmutableArray<string> AffiliationOf(GameSymbol symbol)
+    {
+        var current = symbol;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        while (true)
+        {
+            if (current.Affiliation is { Length: > 0 } own)
+                return [.. own];
+
+            if (string.IsNullOrEmpty(current.VariantBaseId) || !seen.Add(current.Id))
+                return [];
+
+            var next = VariantBaseOf(current);
+            if (next is null)
+                return [];
+
+            current = next;
+        }
+    }
+
+    /// <summary>
     ///     The definition of <paramref name="id" /> for a caller that does not know its type: the
     ///     winner in the id space of the type the highest project layer defines it as.
     /// </summary>

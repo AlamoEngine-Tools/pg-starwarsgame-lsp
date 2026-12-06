@@ -25,10 +25,10 @@ public sealed class SymbolCatalogTest
     ];
 
     private static GameSymbol Xml(string id, string type, string uri, string[]? behaviors = null,
-        string[]? flags = null)
+        string[]? flags = null, string[]? affiliation = null, string? variantOf = null)
     {
-        return new GameSymbol(id, GameSymbolKind.XmlObject, type, new FileOrigin(uri, 0, null), null,
-            Behaviors: behaviors, Flags: flags);
+        return new GameSymbol(id, GameSymbolKind.XmlObject, type, new FileOrigin(uri, 0, null), null, variantOf,
+            behaviors, flags, Affiliation: affiliation);
     }
 
     private static GameSymbol Shipped(string id, string type)
@@ -49,8 +49,8 @@ public sealed class SymbolCatalogTest
         ];
         GameSymbol[] mod =
         [
-            Xml("Core_Frigate", "GameObjectType", Mod, ["SPACE_UNIT"]),
-            Xml("Hero_Ship", "GameObjectType", Mod, ["INFANTRY"], ["Is_Named_Hero"])
+            Xml("Core_Frigate", "GameObjectType", Mod, ["SPACE_UNIT"], affiliation: ["Rebel"]),
+            Xml("Hero_Ship", "GameObjectType", Mod, ["INFANTRY"], ["Is_Named_Hero"], ["Empire", "Rebel", "EMPIRE"])
         ];
         var baseline = BaselineIndex.Empty with
         {
@@ -84,10 +84,14 @@ public sealed class SymbolCatalogTest
     }
 
     private static GetSymbolPageResult Page(string page, string? query = null, int offset = 0, int limit = 200,
-        IReadOnlyList<string>? kinds = null, IReadOnlyList<string>? origins = null)
+        IReadOnlyList<string>? kinds = null, IReadOnlyList<string>? origins = null,
+        IReadOnlyList<string>? factions = null, string? sort = null)
     {
         return Catalog().Page(new GetSymbolPageParams(page)
-            { Query = query, Offset = offset, Limit = limit, Kinds = kinds, Origins = origins });
+        {
+            Query = query, Offset = offset, Limit = limit, Kinds = kinds, Origins = origins, Factions = factions,
+            Sort = sort
+        });
     }
 
     [Fact]
@@ -177,6 +181,84 @@ public sealed class SymbolCatalogTest
 
         Assert.Equal(["SpaceUnit"], rows["Core_Frigate"].Kinds);
         Assert.Equal(["Hero"], rows["Hero_Ship"].Kinds);
+    }
+
+    /// <summary>
+    ///     A game object's factions (#286): its <c>Affiliation</c> names, each once whatever its case
+    ///     and however often the tag repeats it, in the order written. None for an object without one.
+    /// </summary>
+    [Fact]
+    public void AGameObjectRow_CarriesItsFactions_EachOnce()
+    {
+        var rows = Page("xml:GameObjectType").Rows.ToDictionary(r => r.Name);
+
+        Assert.Equal(["Empire", "Rebel"], rows["Hero_Ship"].Factions);
+        Assert.Equal(["Rebel"], rows["Core_Frigate"].Factions);
+        Assert.Empty(rows["Star_Destroyer"].Factions);
+    }
+
+    /// <summary>A variant without an affiliation of its own shows its base's (#286); one with its own shows that.</summary>
+    [Fact]
+    public void AVariantRow_WithoutAnAffiliation_CarriesItsBasesFactions()
+    {
+        GameSymbol[] symbols =
+        [
+            Xml("Base_Ship", "GameObjectType", Mod, affiliation: ["Empire"]),
+            Xml("Plain_Variant", "GameObjectType", Mod, variantOf: "Base_Ship"),
+            Xml("Own_Variant", "GameObjectType", Mod, affiliation: ["Pirates"], variantOf: "Base_Ship")
+        ];
+        var index = GameIndex.Empty with
+        {
+            Documents = ImmutableDictionary<string, DocumentIndex>.Empty
+                .Add(Mod, new DocumentIndex(Mod, 1, [.. symbols], [], LayerRank: 1, LayerName: "Mod")),
+            WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, ImmutableArray.Create)
+        };
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, Kinds, [],
+            new SchemaProviderBuilder().Build());
+
+        var rows = catalog.Page(new GetSymbolPageParams("xml:GameObjectType")).Rows.ToDictionary(r => r.Name);
+
+        Assert.Equal(["Empire"], rows["Plain_Variant"].Factions);
+        Assert.Equal(["Pirates"], rows["Own_Variant"].Factions);
+    }
+
+    [Fact]
+    public void TheFactionFilter_KeepsTheObjectsOfAnyFactionPicked_InAnyCase()
+    {
+        Assert.Equal(["Hero_Ship"], Page("xml:GameObjectType", factions: ["empire"]).Rows.Select(r => r.Name));
+        Assert.Equal(["Core_Frigate", "Hero_Ship"],
+            Page("xml:GameObjectType", factions: ["Rebel", "Empire"]).Rows.Select(r => r.Name));
+    }
+
+    /// <summary>
+    ///     Every faction an object of the list names is counted over the other filters, the faction
+    ///     filter left out, as the kinds are over every filter but their own (#286).
+    /// </summary>
+    [Fact]
+    public void AGameObjectPage_CountsEveryFaction_OverEveryFilterButItsOwn()
+    {
+        Assert.Equal([new SymbolFactionCount("Empire", 1), new SymbolFactionCount("Rebel", 2)],
+            Page("xml:GameObjectType").Factions);
+        Assert.Equal([new SymbolFactionCount("Empire", 1), new SymbolFactionCount("Rebel", 2)],
+            Page("xml:GameObjectType", factions: ["Empire"]).Factions);
+        Assert.Equal([new SymbolFactionCount("Empire", 0), new SymbolFactionCount("Rebel", 1)],
+            Page("xml:GameObjectType", kinds: ["SpaceUnit"]).Factions);
+        Assert.Equal([new SymbolKindCount("Hero", 1), new SymbolKindCount("SpaceUnit", 0)],
+            Page("xml:GameObjectType", factions: ["Empire"]).Kinds);
+    }
+
+    [Fact]
+    public void APageWithoutGameObjects_HasNoFactions()
+    {
+        Assert.Empty(Page("xml:SFXEvent").Factions);
+        Assert.Empty(Page("models").Factions);
+    }
+
+    [Fact]
+    public void TheFactionsColumn_Sorts()
+    {
+        Assert.Equal(["Star_Destroyer", "Hero_Ship", "Core_Frigate"],
+            Page("xml:GameObjectType", sort: "factions").Rows.Select(r => r.Name));
     }
 
     [Fact]

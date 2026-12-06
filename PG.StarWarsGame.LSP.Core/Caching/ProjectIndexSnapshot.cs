@@ -41,7 +41,10 @@ public sealed class ProjectIndexSnapshot
     // (ExactCase, SerializedReference key 8). Appended, so an older snapshot reads it as false.
     // One bump per release, not per change: within a cycle, clear local caches when parser output
     // changes; only the difference between two releases reaches anyone.
-    public const int CurrentSchemaVersion = 10;
+    // 11 = 0.6.0: a game-object symbol carries the preset it copies (GameSymbol.PresetId, #499) and
+    // its own affiliation (GameSymbol.Affiliation, #286). A 0.5.x snapshot has neither, so every
+    // cached object would show no faction until its file changed.
+    public const int CurrentSchemaVersion = 11;
 
     [Key(0)] public int SchemaVersion { get; set; }
 

@@ -48,7 +48,7 @@ describe("PRV-23", () => {
             await tableReady();
             await search("Nebulon_B_Frigate");
             const row = (await rows()).find((r) => r.cells[0] === "Nebulon_B_Frigate")!;
-            expect(row.cells[3]).toBe(EAW);
+            expect(row.byColumn.Origin).toBe(EAW);
             expect(row.tags).toEqual([]);
 
             await selectRow("Nebulon_B_Frigate");

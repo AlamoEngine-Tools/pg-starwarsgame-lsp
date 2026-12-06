@@ -12,6 +12,8 @@ import {
     branchesOf,
     columnTable,
     columnFiltersActive,
+    factionChoices,
+    FACTIONS_PIN_PATH,
     factLabel,
     fileSize,
     filterActive,
@@ -29,6 +31,7 @@ import {
     listKind,
     listedInPlace,
     loadedKindCounts,
+    loadedFactionCounts,
     MAX_TREE_DEPTH,
     nextOffset,
     NO_COLUMN_FILTERS,
@@ -144,6 +147,7 @@ describe("the Schema outline", () => {
             "name",
             "type",
             "kinds",
+            "factions",
             "origin",
         ]);
         assert.deepEqual(listColumns("models", "models"), [
@@ -214,11 +218,12 @@ describe("the columns of a kind", () => {
     });
 
     // What a relation says of a row besides what the row is: a unit's count in a planet's starting
-    // forces and the faction that starts with it, beside the columns every game object shows.
+    // forces and the faction that starts with it, beside the columns every game object shows - its
+    // affiliation among them, which is not the faction that starts with it.
     it("adds what a relation says of each row to its kind's columns", () => {
         assert.deepEqual(
             listColumns("xml:GameObjectType", "startingForces", "page"),
-            ["name", "value", "group", "type", "kinds", "origin"],
+            ["name", "value", "group", "type", "kinds", "factions", "origin"],
         );
         assert.equal(
             valueColumnLabel("xml:GameObjectType", "startingForces"),
@@ -429,6 +434,50 @@ describe("kindChoices", () => {
         assert.deepEqual(
             kindChoices(kinds, ["Hero"]).map((c) => c.disabled),
             [false, false],
+        );
+    });
+});
+
+// #286: the Faction pill offers what the server counted, and keeps a pick the list names none of.
+describe("factionChoices", () => {
+    const factions = [
+        { faction: "Empire", count: 12 },
+        { faction: "Pirates", count: 0 },
+    ];
+
+    it("offers every faction the server counted, with its count", () => {
+        assert.deepEqual(
+            factionChoices(factions, []).map((c) => [c.faction, c.label]),
+            [
+                ["Empire", "Empire (12)"],
+                ["Pirates", "Pirates (0)"],
+            ],
+        );
+    });
+
+    it("disables a faction the list holds none of, unless it is picked", () => {
+        assert.deepEqual(
+            factionChoices(factions, []).map((c) => c.disabled),
+            [false, true],
+        );
+        assert.deepEqual(
+            factionChoices(factions, ["pirates"]).map((c) => c.disabled),
+            [false, false],
+        );
+    });
+
+    it("offers a pick the list names nowhere, so it can be taken back", () => {
+        assert.deepEqual(
+            factionChoices(factions, ["Hutts"]).map((c) => [
+                c.faction,
+                c.label,
+                c.disabled,
+            ]),
+            [
+                ["Empire", "Empire (12)", false],
+                ["Pirates", "Pirates (0)", true],
+                ["Hutts", "Hutts (0)", false],
+            ],
         );
     });
 });
@@ -782,14 +831,24 @@ describe("filterActive", () => {
     it("is false for the empty search", () => {
         assert.equal(filterActive(NO_FILTER), false);
         assert.equal(
-            filterActive({ query: "", mode: "text", kinds: [], origins: [] }),
+            filterActive({
+                query: "",
+                mode: "text",
+                kinds: [],
+                factions: [],
+                origins: [],
+            }),
             false,
         );
     });
 
-    it("is true once a name, a kind or an origin narrows the rows", () => {
+    it("is true once a name, a kind, a faction or an origin narrows the rows", () => {
         assert.equal(filterActive({ ...NO_FILTER, query: "Star" }), true);
         assert.equal(filterActive({ ...NO_FILTER, kinds: ["HeroUnit"] }), true);
+        assert.equal(
+            filterActive({ ...NO_FILTER, factions: ["Empire"] }),
+            true,
+        );
         assert.equal(filterActive({ ...NO_FILTER, origins: ["game"] }), true);
     });
 
@@ -800,11 +859,15 @@ describe("filterActive", () => {
 
 // #387: a column filter is the table's own, over the rows it has loaded.
 describe("the column filters", () => {
-    const row = (name: string, kinds: string[], origin: string) =>
-        ({ id: name, name, kinds, origin, overrides: [] }) as never;
+    const row = (
+        name: string,
+        kinds: string[],
+        origin: string,
+        factions?: string[],
+    ) => ({ id: name, name, kinds, origin, overrides: [], factions }) as never;
     const rows = [
-        row("Star_Destroyer", ["SpaceUnit", "Hero"], "game"),
-        row("Hero_Ship", ["Hero"], "layer:1"),
+        row("Star_Destroyer", ["SpaceUnit", "Hero"], "game", ["Empire"]),
+        row("Hero_Ship", ["Hero"], "layer:1", ["EMPIRE", "Rebel"]),
         row("Core_Frigate", ["SpaceUnit"], "layer:0"),
     ];
     const names = (filters: Partial<typeof NO_COLUMN_FILTERS>) =>
@@ -841,6 +904,35 @@ describe("the column filters", () => {
         assert.deepEqual(names({ kinds: ["Hero"], origins: ["game"] }), [
             "Star_Destroyer",
         ]);
+    });
+
+    it("keep the rows of any faction picked, without case (#286)", () => {
+        assert.deepEqual(names({ factions: ["empire"] }), [
+            "Star_Destroyer",
+            "Hero_Ship",
+        ]);
+        assert.deepEqual(names({ factions: ["Rebel"], kinds: ["Hero"] }), [
+            "Hero_Ship",
+        ]);
+        assert.equal(
+            columnFiltersActive({ ...NO_COLUMN_FILTERS, factions: ["Rebel"] }),
+            true,
+        );
+    });
+
+    it("count each faction over the loaded rows, in the server's order (#286)", () => {
+        assert.deepEqual(
+            loadedFactionCounts(rows, [
+                { faction: "Empire", count: 40 },
+                { faction: "Pirates", count: 3 },
+                { faction: "Rebel", count: 30 },
+            ]),
+            [
+                { faction: "Empire", count: 2 },
+                { faction: "Pirates", count: 0 },
+                { faction: "Rebel", count: 1 },
+            ],
+        );
     });
 
     it("count each kind over the loaded rows, in the server's order", () => {
@@ -1831,5 +1923,16 @@ describe("the Origin pill's pin (#381)", () => {
         assert.ok(!awayFromRest(rest, rest));
         assert.ok(awayFromRest({ ...rest, kinds: [] }, rest));
         assert.ok(awayFromRest({ ...rest, kinds: ["SpaceUnit"] }, rest));
+    });
+
+    it("keeps a Faction pick under its own path, and starts every list at it (#286)", () => {
+        assert.equal(FACTIONS_PIN_PATH, "modBrowser/searchPlate/faction");
+
+        const rest = restingFilter(null, null, ["Empire"]);
+
+        assert.deepEqual(rest, { ...NO_FILTER, factions: ["Empire"] });
+        assert.ok(!awayFromRest(rest, rest));
+        assert.ok(awayFromRest({ ...rest, factions: [] }, rest));
+        assert.ok(awayFromRest({ ...rest, factions: ["Rebel"] }, rest));
     });
 });

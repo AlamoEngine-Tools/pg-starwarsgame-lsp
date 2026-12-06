@@ -108,7 +108,7 @@ describe("PRV-20", () => {
             await tableReady();
             await railClick("Game Objects");
             await tableReady();
-            expect(await columns()).toEqual(["Name", "Type", "Behaves like", "Origin"]);
+            expect(await columns()).toEqual(["Name", "Type", "Behaves like", "Affiliation", "Origin"]);
 
             const lists = (await rail()).filter((n) => n.depth === 0 && !n.label.endsWith(" more"));
             expect(lists.length).toBeGreaterThan(5);

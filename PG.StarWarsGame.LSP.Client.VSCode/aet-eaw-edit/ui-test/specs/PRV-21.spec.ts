@@ -96,7 +96,7 @@ describe("PRV-21", () => {
     it("clears one pill by its own button and leaves the rest of the search", async () => {
         await inNewestWebview(async () => {
             await search("a", ["Planet"]);
-            const origin = (await rows())[0].cells[3];
+            const origin = (await rows())[0].byColumn.Origin;
             await search("a", ["Planet"], [origin]);
             const count = async (): Promise<number> => Number(/of ([\d,]+)/.exec((await foot()).text)![1].replace(/,/g, ""));
             const planets = await count();
@@ -126,7 +126,7 @@ describe("PRV-21", () => {
             await resetSearch();
             await searchPlate();
             const at = (await plateLayout())!;
-            expect(at).toMatchObject({ width: 560, slots: [0, 1], even: true });
+            expect(at).toMatchObject({ width: 560, slots: [0, 1, 2], even: true });
             // Clear of the pill's focus ring, which stands 2px outside it.
             expect(at.apart).toBeGreaterThanOrEqual(16);
             expect(at.inset).toBeGreaterThanOrEqual(8);
@@ -138,7 +138,7 @@ describe("PRV-21", () => {
 
             await dragPlate(-100);
             const wide = (await plateLayout())!;
-            expect(wide).toMatchObject({ width: 660, slots: [0, 1], even: true, magnifierLeft: at.magnifierLeft });
+            expect(wide).toMatchObject({ width: 660, slots: [0, 1, 2], even: true, magnifierLeft: at.magnifierLeft });
 
             // Closed and opened again, it has the width it was left at.
             const toggle = await browser.$(`${PLATE} .search-plate-toggle`);

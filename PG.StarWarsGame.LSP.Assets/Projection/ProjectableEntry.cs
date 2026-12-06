@@ -27,11 +27,22 @@ namespace PG.StarWarsGame.LSP.Assets.Projection;
 ///     The tracked boolean tags that are true on this object. Empty means inspected and none set;
 ///     null means nobody looked, which a kind resting on a flag must not read as "no".
 /// </param>
+/// <param name="Affiliation">
+///     The factions the object declares itself (#286), read by <see cref="GameObjectFactsReader" />
+///     like <paramref name="Behaviors" />. Null when it declares none; the projector then falls back
+///     to <paramref name="Tags" />.
+/// </param>
+/// <param name="VariantBaseId">
+///     The object it is a variant of, read by <see cref="GameObjectFactsReader" />. The projector
+///     prefers the variant tag among <paramref name="Tags" /> when those are captured.
+/// </param>
 public readonly record struct ProjectableEntry(
     string Name,
     string ClassificationName,
     XmlLocationInfo Location,
     IReadOnlyList<BaselineTag>? Tags = null,
     string[]? Behaviors = null,
-    string[]? Flags = null
+    string[]? Flags = null,
+    string[]? Affiliation = null,
+    string? VariantBaseId = null
 );

@@ -67,12 +67,18 @@ public sealed record GetSymbolPageParams(string Page) : IRequest<GetSymbolPageRe
     /// <summary>Kinds an entry must be one of; none filters nothing.</summary>
     public IReadOnlyList<string>? Kinds { get; init; }
 
+    /// <summary>
+    ///     Factions a game object must be affiliated with, one of them at least, compared without case
+    ///     (#286); none filters nothing.
+    /// </summary>
+    public IReadOnlyList<string>? Factions { get; init; }
+
     /// <summary>Origins an entry must come from (<c>game</c>, <c>project</c>, <c>layer:N</c>); none filters nothing.</summary>
     public IReadOnlyList<string>? Origins { get; init; }
 
     /// <summary>
-    ///     The column the entries are sorted by - <c>name</c>, <c>type</c>, <c>kinds</c> or <c>origin</c> -
-    ///     before the page is cut; none keeps the list's own order.
+    ///     The column the entries are sorted by - <c>name</c>, <c>type</c>, <c>kinds</c>, <c>factions</c>
+    ///     or <c>origin</c> - before the page is cut; none keeps the list's own order.
     /// </summary>
     public string? Sort { get; init; }
 
@@ -345,12 +351,23 @@ public sealed record GetSymbolPageResult(IReadOnlyList<SymbolRow> Rows, int Tota
     ///     list without game objects.
     /// </summary>
     public IReadOnlyList<SymbolKindCount> Kinds { get; init; } = [];
+
+    /// <summary>
+    ///     Every faction a game object of the list names, by name, with how many entries of it match
+    ///     every filter but the faction filter (#286). None for a list without game objects.
+    /// </summary>
+    public IReadOnlyList<SymbolFactionCount> Factions { get; init; } = [];
 }
 
 /// <param name="Kind">The kind's name.</param>
 /// <param name="Count">How many entries of the list are of it.</param>
 [PublicAPI]
 public sealed record SymbolKindCount(string Kind, int Count);
+
+/// <param name="Faction">The faction's name, as the first object of the list to name it writes it.</param>
+/// <param name="Count">How many entries of the list are affiliated with it.</param>
+[PublicAPI]
+public sealed record SymbolFactionCount(string Faction, int Count);
 
 /// <summary>One entry, as the definition the game uses.</summary>
 /// <param name="Id">What the entry is looked up by: an object's name, an asset's path, a script's URI.</param>
@@ -373,6 +390,13 @@ public sealed record SymbolRow(
 {
     /// <summary>An enum value's value - what the engine uses for it - beside its name, the key XML writes.</summary>
     public string? Value { get; init; }
+
+    /// <summary>
+    ///     The factions a game object is affiliated with (#286), each once, in the order its
+    ///     <c>Affiliation</c> writes them - its base's for a variant with none of its own. None for
+    ///     any other entry.
+    /// </summary>
+    public IReadOnlyList<string> Factions { get; init; } = [];
 
     /// <summary>Where an overridden definition is, for a go-to; null for one no editor can open.</summary>
     public SymbolLocation? Location { get; init; }

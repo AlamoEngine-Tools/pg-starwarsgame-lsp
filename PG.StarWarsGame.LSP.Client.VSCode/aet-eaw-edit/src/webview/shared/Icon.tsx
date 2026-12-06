@@ -189,6 +189,7 @@ import {
     IconPointer,
     IconRocket,
     IconShield,
+    IconShieldHalf,
     IconShieldX,
     IconShoppingCart,
     IconSpy,
@@ -411,6 +412,9 @@ const ICONS = {
     layerBelow: IconStackBack,
     // Which layer an entry comes from - the Mod Browser's search and its column filter.
     origin: IconStackFront,
+    // The factions a game object is affiliated with - the Mod Browser's search (#286). A
+    // heraldic shield, halved: an allegiance, where the story's whole `guard` shield is a defence.
+    affiliation: IconShieldHalf,
     // The story graph's three dropdown filters: a branch of the story, an event's lifecycle, and
     // whether the faction's manifest runs a plot or holds it suspended.
     branch: IconGitBranch,

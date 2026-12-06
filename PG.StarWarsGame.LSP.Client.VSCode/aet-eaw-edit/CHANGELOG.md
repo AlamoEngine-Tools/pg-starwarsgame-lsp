@@ -278,6 +278,11 @@
   tag's group, and each name checked on its own and marked where it stands. `Render_Mode`, `Terrain`, a
   hardpoint's `Type`, `Activation_Style` and the random story lists gain both; none of their values in the
   shipped games is off the list ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+- **A game object's affiliation in the Mod Browser** - the Game Objects list has an Affiliation column with
+  the factions each object's `Affiliation` names, each once, and the search plate an Affiliation pill that
+  keeps the objects of any faction picked, with a pin like the other two. A variant without an affiliation of
+  its own shows its base's, the game's own variants included. The column's filter narrows the loaded rows
+  ([#286](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/286))
 
 ### Fixes
 
