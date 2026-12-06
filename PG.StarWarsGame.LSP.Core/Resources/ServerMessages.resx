@@ -399,15 +399,6 @@
   <data name="DisallowedOrOperator_DoesNotSupportOrEvery" xml:space="preserve">
     <value>&lt;{0}&gt; does not support '|' (OR) - every listed value is required (AND only). This engine only supports OR-expressions on tags explicitly documented for it (e.g. Required_Special_Structures).</value>
   </data>
-  <data name="DocumentMigrator_DoesNotTerminate" xml:space="preserve">
-    <value>the migration chain does not terminate</value>
-  </data>
-  <data name="DocumentMigrator_NoMigration" xml:space="preserve">
-    <value>version {0} has no migration leading to {1}</value>
-  </data>
-  <data name="DocumentMigrator_Overshoot" xml:space="preserve">
-    <value>the chain ended at {0}, past the {1} this build writes</value>
-  </data>
   <data name="DuplicateDefinition_AlsoDefinedIn" xml:space="preserve">
     <value>'{0}' is also defined in {1}.</value>
   </data>
@@ -1933,6 +1924,9 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="Sidecar_EmptyDefaultsAreUse" xml:space="preserve">
     <value>'{0}' is empty. Defaults are in use.</value>
   </data>
+  <data name="Sidecar_HoldsNewerObject" xml:space="preserve">
+    <value>'{0}' was written by a newer version of aet-eaw-edit: {1}. The file has been left untouched; updating the extension reads it again.</value>
+  </data>
   <data name="Sidecar_HoldsNotDefaultsAreUse" xml:space="preserve">
     <value>'{0}' holds '{1}', not '{2}'. Defaults are in use.</value>
   </data>
@@ -2676,6 +2670,18 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="TupleSlotHover_Enum" xml:space="preserve">
     <value>enum</value>
+  </data>
+  <data name="TypeMigrator_ForeignNamespace" xml:space="preserve">
+    <value>An object of type '{0}' declares version '{1}', which is not a version of '{2}'</value>
+  </data>
+  <data name="TypeMigrator_Newer" xml:space="preserve">
+    <value>An object of type '{0}' is version {1}, which this version of aet-eaw-edit does not understand (it writes {2})</value>
+  </data>
+  <data name="TypeMigrator_UnknownType" xml:space="preserve">
+    <value>The type '{0}' is unknown to this version of aet-eaw-edit</value>
+  </data>
+  <data name="TypeMigrator_UnreadableVersion" xml:space="preserve">
+    <value>An object of type '{0}' declares an unreadable version '{1}'</value>
   </data>
   <data name="TypeReferenceList_Noun" xml:space="preserve">
     <value>type reference list</value>

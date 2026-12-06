@@ -60,8 +60,8 @@ public sealed class StoryLayoutStore : IStoryLayoutStore
     {
         _keys = new ProjectDocumentKeys(reloadService, fileHelper);
         _store = new SidecarStore<StoryLayoutDocument.Payload>(
-            "story-layout.json", StoryLayoutDocument.TypeName, StoryLayoutDocument.Version,
-            StoryLayoutDocument.MigrationsUsing(_keys.NodeKeyForBaseName, BucketKey),
+            "story-layout.json", StoryLayoutDocument.TypeName,
+            StoryLayoutDocument.InventoryUsing(_keys.NodeKeyForBaseName, BucketKey),
             new AetswgSidecarLocator(reloadService), fileHelper, logger,
             () => new StoryLayoutDocument.Payload(), messages);
     }

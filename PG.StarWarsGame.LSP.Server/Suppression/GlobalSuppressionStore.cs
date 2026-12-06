@@ -62,8 +62,8 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
         _logger = logger;
         _locator = new AetswgSidecarLocator(reloadService);
         _store = new SidecarStore<SuppressionsDocument.Payload>(
-            "suppressions.json", SuppressionsDocument.TypeName, SuppressionsDocument.Version,
-            SuppressionsDocument.Migrations, _locator, fileHelper, logger,
+            "suppressions.json", SuppressionsDocument.TypeName, SuppressionsDocument.Inventory,
+            _locator, fileHelper, logger,
             SuppressionsDocument.Default, _messages);
     }
 

@@ -9,16 +9,16 @@ using PG.StarWarsGame.LSP.Core.Project;
 namespace PG.StarWarsGame.LSP.Server.Project;
 
 /// <summary>
-///     The <c>.pgproj</c> migration chain.
+///     The <c>.pgproj</c> type migrations.
 ///     <para>
 ///         When the next one lands: add it here, bump <see cref="PgprojFormat.Current" />, and give
-///         it a <see cref="IDocumentMigration.UserNotice" /> if the change needs anything of the
+///         it a <see cref="ITypeMigration.UserNotice" /> if the change needs anything of the
 ///         user. That notice is what the proposal says.
 ///     </para>
 /// </summary>
 public static class PgprojMigrations
 {
-    public static readonly IReadOnlyList<IDocumentMigration> All = [new StampInitialIdentity(), new NameTheGame()];
+    public static readonly IReadOnlyList<ITypeMigration> All = [new StampInitialIdentity(), new NameTheGame()];
 
     /// <summary>The version the files written before the target game carried.</summary>
     private static readonly TypeVersion IdentityOnly = TypeVersion.Of(PgprojFormat.Current.Namespace, 1);
@@ -38,7 +38,7 @@ public static class PgprojMigrations
     ///     </para>
     ///     <para>
     ///         It is also what makes an unversioned file readable at all: the store and the loader
-    ///         adopt one only while a migration from zero exists. When every project in the wild
+    ///         adopt one only while an adopting step exists. When every project in the wild
     ///         carries its identity and this is retired, an unstamped file stops being adopted and
     ///         starts being refused, which is the intended end state.
     ///     </para>
@@ -47,11 +47,11 @@ public static class PgprojMigrations
     ///         so running it twice is running it once.
     ///     </para>
     /// </remarks>
-    private sealed class StampInitialIdentity : IDocumentMigration
+    private sealed class StampInitialIdentity : ITypeMigration
     {
         public string TypeName => PgprojFormat.TypeName;
-        public TypeVersion From => TypeVersion.Zero(PgprojFormat.Current.Namespace);
         public TypeVersion To => IdentityOnly;
+        public bool AdoptsUnversioned => true;
 
         /// <summary>
         ///     Nothing is asked of the user beyond agreeing to the write: no setting moves, no path
@@ -77,10 +77,9 @@ public static class PgprojMigrations
     ///     It only fills a gap. A value already there - written by hand ahead of the format - is the
     ///     author's and stays, so running it twice is running it once.
     /// </remarks>
-    private sealed class NameTheGame : IDocumentMigration
+    private sealed class NameTheGame : ITypeMigration
     {
         public string TypeName => PgprojFormat.TypeName;
-        public TypeVersion From => IdentityOnly;
         public TypeVersion To => PgprojFormat.Current;
 
         /// <summary>An Empire at War mod has to change the value, so the proposal says how.</summary>
@@ -92,7 +91,6 @@ public static class PgprojMigrations
 
             if (!root.ContainsKey("game"))
                 root["game"] = TargetGameNames.Of(TargetGames.Default);
-            root["_typeVersion"] = To.ToString();
             return root;
         }
     }

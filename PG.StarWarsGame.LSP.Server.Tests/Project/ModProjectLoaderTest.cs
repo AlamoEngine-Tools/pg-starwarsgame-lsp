@@ -76,6 +76,18 @@ public sealed class ModProjectLoaderTest
         Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
     }
 
+    // The format's own check reads a version with spaces around it; so does every step after it, so
+    // a project that loaded before this release keeps loading (#504 C-1).
+    [Fact]
+    public void Load_TypeVersionWithSpacesAround_StillLoads()
+    {
+        var loader = BuildWith(
+            """{ "_typeVersion": "aetswg-1.0.0 ", "name": "Mod", "game": "foc" }""", out _, null,
+            [.. PgprojMigrations.All]);
+
+        Assert.Equal("Mod", loader.Load(ProjectPath).Name);
+    }
+
     // ── migrating on read ────────────────────────────────────────────────────
 
     // The project is brought forward in memory every time it is read, whether or not anybody ever
@@ -133,15 +145,32 @@ public sealed class ModProjectLoaderTest
         Assert.Empty(sink.Calls);
     }
 
-    // A gap in the chain is a bug in our registration. Loading the project at a version whose shape
-    // it does not have would paper over it - and this file is the one everything else is read from.
+    // A version with no step of its own is not a gap: the shape did not move there, so the project
+    // waits for its type's next step.
     [Fact]
-    public void Load_OlderVersionWithNoMigrationForIt_Refuses()
+    public void Load_OlderVersionWithNoStepOfItsOwn_IsMigratedByTheNextStep()
     {
         var loader = BuildWith(
-            """{ "_typeVersion": "aetswg-0.1.0", "name": "Mod" }""", out _, migrations: new RenameToName());
+            """{ "_typeVersion": "aetswg-0.1.0", "renamedName": "From Further Back", "game": "foc" }""", out _,
+            migrations: new RenameToName());
 
-        Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
+        Assert.Equal("From Further Back", loader.Load(ProjectPath).Name);
+    }
+
+    // Any object in the project may carry a type. One this build has never heard of was written by a
+    // newer one, and reading around it would hand the rest of the server a project it cannot place.
+    [Fact]
+    public void Load_NestedObjectOfAnUnknownType_Refuses()
+    {
+        var loader = BuildWith(
+            $$"""
+              { "_typeVersion": "{{PgprojFormat.Current}}", "name": "Mod", "game": "foc",
+                "extra": { "_type": "aetswg.FromTheFuture", "_typeVersion": "aetswg-1.0.0" } }
+              """, out _, migrations: new RenameToName());
+
+        var error = Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
+
+        Assert.Contains("aetswg.FromTheFuture", error.Message, StringComparison.Ordinal);
     }
 
     // ── the initial typing of the project file ───────────────────────────────
@@ -1097,7 +1126,7 @@ public sealed class ModProjectLoaderTest
     /// <summary>A loader with a chain and a sink, for the migrate-on-read tests.</summary>
     private static ModProjectLoader BuildWith(
         string json, out MockFileSystem fs, IPgprojMigrationSink? sink = null,
-        params IDocumentMigration[] migrations)
+        params ITypeMigration[] migrations)
     {
         fs = new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -1108,11 +1137,10 @@ public sealed class ModProjectLoaderTest
             ResxMessageCatalog.Server("en"));
     }
 
-    /// <summary>A fixture step: version 0.9.0 called the project's name something else.</summary>
-    private sealed class RenameToName : IDocumentMigration
+    /// <summary>A fixture step: versions before the current one called the project's name something else.</summary>
+    private sealed class RenameToName : ITypeMigration
     {
         public string TypeName => PgprojFormat.TypeName;
-        public TypeVersion From => TypeVersion.Of("aetswg", 0, 9);
         public TypeVersion To => PgprojFormat.Current;
         public CatalogueText UserNotice => new("StoryLayout_DroppedPositions", 1);
 

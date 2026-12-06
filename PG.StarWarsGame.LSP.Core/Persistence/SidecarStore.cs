@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -16,16 +17,44 @@ namespace PG.StarWarsGame.LSP.Core.Persistence;
 /// </summary>
 internal static class SidecarJson
 {
-    public static readonly JsonSerializerOptions Options = new()
+    /// <summary>
+    ///     The options for one inventory's documents: every instance of a registered class is written
+    ///     with its <c>_type</c> and <c>_typeVersion</c> first, so a nested object keeps the identity
+    ///     the next read places it by. Reading ignores the two fields; the migrator has used them by then.
+    /// </summary>
+    public static JsonSerializerOptions For(MigrationInventory inventory)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
-    };
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(typeInfo => Stamp(typeInfo, inventory));
+        return new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true,
+            TypeInfoResolver = resolver
+        };
+    }
+
+    private static void Stamp(JsonTypeInfo typeInfo, MigrationInventory inventory)
+    {
+        if (typeInfo.Kind != JsonTypeInfoKind.Object
+            || !inventory.TryGetRegistration(typeInfo.Type, out var registration))
+            return;
+
+        var typeName = registration.TypeName;
+        var version = registration.Current.ToString();
+        var typeField = typeInfo.CreateJsonPropertyInfo(typeof(string), "_type");
+        typeField.Get = _ => typeName;
+        var versionField = typeInfo.CreateJsonPropertyInfo(typeof(string), "_typeVersion");
+        versionField.Get = _ => version;
+
+        typeInfo.Properties.Insert(0, typeField);
+        typeInfo.Properties.Insert(1, versionField);
+    }
 }
 
 /// <summary>
 ///     A versioned JSON document under the project's <c>.aetswg/</c> directory: read through its
-///     migration chain, written back with its envelope, cached in memory, and degrading to
+///     type migrations, written back with its envelope, cached in memory, and degrading to
 ///     memory-only when there is no project to hold a file.
 ///     <para>
 ///         Every sidecar hand-rolled its own copy of "cache it, degrade without a .pgproj, treat a
@@ -47,10 +76,11 @@ public sealed class SidecarStore<T> where T : class
     private readonly IFileHelper _fileHelper;
     private readonly string _fileName;
     private readonly object _gate = new();
+    private readonly MigrationInventory _inventory;
+    private readonly JsonSerializerOptions _json;
     private readonly ISidecarLocator _locator;
     private readonly ILogger _logger;
     private readonly IMessageCatalog _messages;
-    private readonly IReadOnlyList<IDocumentMigration> _migrations;
     private readonly string _typeName;
 
     private SidecarLoad<T>? _cache;
@@ -58,22 +88,29 @@ public sealed class SidecarStore<T> where T : class
     /// <summary>Set when a load refused a newer file. Blocks every write for the session - see TrySave.</summary>
     private bool _writesBlocked;
 
+    /// <summary>
+    ///     A store for the document <paramref name="typeName" />. The inventory registers it and every
+    ///     typed object it holds, with their steps.
+    /// </summary>
     public SidecarStore(
         string fileName,
         string typeName,
-        TypeVersion current,
-        IReadOnlyList<IDocumentMigration> migrations,
+        MigrationInventory inventory,
         ISidecarLocator locator,
         IFileHelper fileHelper,
         ILogger logger,
         Func<T> createDefault,
         IMessageCatalog messages)
     {
+        if (!inventory.TryGetCurrent(typeName, out var current))
+            throw new InvalidOperationException($"The inventory for '{fileName}' does not register '{typeName}'.");
+
         _messages = messages;
         _fileName = fileName;
         _typeName = typeName;
         _current = current;
-        _migrations = migrations;
+        _inventory = inventory;
+        _json = SidecarJson.For(inventory);
         _locator = locator;
         _fileHelper = fileHelper;
         _logger = logger;
@@ -102,28 +139,33 @@ public sealed class SidecarStore<T> where T : class
     {
         lock (_gate)
         {
-            if (_writesBlocked)
-            {
-                error = _messages.Format("Sidecar_WasWrittenByNewerVersion", _fileName);
-                return false;
-            }
+            return SaveLocked(value, out error);
+        }
+    }
 
-            _cache = new SidecarLoad<T>(value, SidecarStatus.Loaded, null, []);
+    private bool SaveLocked(T value, out string? error)
+    {
+        if (_writesBlocked)
+        {
+            error = _messages.Format("Sidecar_WasWrittenByNewerVersion", _fileName);
+            return false;
+        }
 
-            var path = _locator.TryLocate(_fileName);
-            if (path is null) return Ok(out error); // no project: the session keeps it, disk never sees it
+        _cache = new SidecarLoad<T>(value, SidecarStatus.Loaded, null, []);
 
-            try
-            {
-                WriteLocked(path, value, _current);
-                return Ok(out error);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not persist '{File}' - the change stays in memory", _fileName);
-                error = _messages.Format("Sidecar_CouldNotWrite", _fileName, ex.Message);
-                return false;
-            }
+        var path = _locator.TryLocate(_fileName);
+        if (path is null) return Ok(out error); // no project: the session keeps it, disk never sees it
+
+        try
+        {
+            WriteLocked(path, value, _current);
+            return Ok(out error);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not persist '{File}' - the change stays in memory", _fileName);
+            error = _messages.Format("Sidecar_CouldNotWrite", _fileName, ex.Message);
+            return false;
         }
 
         static bool Ok(out string? error)
@@ -162,51 +204,43 @@ public sealed class SidecarStore<T> where T : class
             return Defaulted(_messages.Format("Sidecar_HoldsNotDefaultsAreUse", _fileName, declaredType, _typeName));
 
         var rawVersion = (string?)envelope?[VersionField];
-        TypeVersion version;
         if (rawVersion is null)
         {
             // A document carrying no identity is NOT a document at version zero waiting to be
             // migrated. It is read as one only during the INITIAL typing of this document - the
-            // window in which a migration from zero exists, because that migration is precisely
-            // what an unversioned file is for. Once that handler retires, a file with no identity
+            // window in which an adopting step exists, because that step is precisely what an
+            // unversioned file is for. Once that step retires, a file with no identity
             // is one we cannot place, and adopting it would mean guessing which shape it holds.
-            if (!DocumentMigrator.HasInitialMigration(_typeName, _current, _migrations))
+            if (!_inventory.AdoptsUnversioned(_typeName))
                 return Defaulted(
                     _messages.Format("Sidecar_DeclaresNoSoThereNo", _fileName, TypeField, VersionField));
-
-            version = TypeVersion.Zero(_current.Namespace);
         }
-        else if (!TypeVersion.TryParse(rawVersion, out version))
+        else if (!TypeVersion.TryParse(rawVersion, out var version))
         {
             return Defaulted(_messages.Format("Sidecar_DeclaresUnreadableVersionDefaultsAre", _fileName, rawVersion));
         }
-
-        if (!string.Equals(version.Namespace, _current.Namespace, StringComparison.Ordinal))
+        else if (!string.Equals(version.Namespace, _current.Namespace, StringComparison.Ordinal))
+        {
             return Defaulted(
                 _messages.Format("Sidecar_DeclaresVersionWhichNotVersion", _fileName, version, _current.Namespace));
-
-        var order = version.CompareTo(_current);
-        if (order > 0)
+        }
+        else if (version.CompareTo(_current) > 0)
         {
             // Enforced upgrading: a document from the future cannot be migrated backwards, and
             // guessing at it would be a downgrade dressed up as a read.
-            _writesBlocked = true;
-            return new SidecarLoad<T>(_createDefault(), SidecarStatus.RefusedNewer,
-                _messages.Format("Sidecar_VersionWhichThisVersionAet", _fileName, version.Version, _current.Version),
-                []);
+            return RefusedNewer(
+                _messages.Format("Sidecar_VersionWhichThisVersionAet", _fileName, version.Version, _current.Version));
         }
 
-        IReadOnlyList<string> notices = [];
-        if (order < 0)
-        {
-            var migration = DocumentMigrator.Run(document, _typeName, version, _current, _migrations, _messages);
-            if (migration.Document is null)
-                return Defaulted(
-                    _messages.Format("Sidecar_CouldNotBeBroughtForward", _fileName, migration.Failure));
+        // Run whatever the outermost version says: an object nested in a current document can still
+        // be behind its own type, and one newer than this build refuses the document all the same.
+        var migration = TypeMigrator.Run(document, _typeName, _inventory, _messages);
+        if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
+            return RefusedNewer(_messages.Format("Sidecar_HoldsNewerObject", _fileName, migration.Failure));
+        if (migration.Outcome == TypeMigrationOutcome.Failed)
+            return Defaulted(_messages.Format("Sidecar_CouldNotBeBroughtForward", _fileName, migration.Failure));
 
-            document = migration.Document;
-            notices = migration.Notices;
-        }
+        document = migration.Document!;
 
         // Whatever it started as, a migrated document has to end up as an object: that is what
         // carries the envelope and what T deserializes from.
@@ -219,7 +253,7 @@ public sealed class SidecarStore<T> where T : class
         {
             migrated.Remove(TypeField);
             migrated.Remove(VersionField);
-            value = migrated.Deserialize<T>(SidecarJson.Options);
+            value = migrated.Deserialize<T>(_json);
         }
         catch (Exception ex)
         {
@@ -228,9 +262,10 @@ public sealed class SidecarStore<T> where T : class
         }
 
         if (value is null) return Defaulted(_messages.Format("Sidecar_EmptyDefaultsAreUse", _fileName));
-        if (order == 0) return new SidecarLoad<T>(value, SidecarStatus.Loaded, null, []);
+        if (migration.Outcome == TypeMigrationOutcome.Unchanged)
+            return new SidecarLoad<T>(value, SidecarStatus.Loaded, null, []);
 
-        // Migrated: persist the new shape now, so the next read is a plain load and the chain does
+        // Migrated: persist the new shape now, so the next read is a plain load and the steps do
         // not have to keep working for a version nobody writes any more.
         try
         {
@@ -241,13 +276,13 @@ public sealed class SidecarStore<T> where T : class
             _logger.LogWarning(ex, "Migrated '{File}' could not be written back", _fileName);
         }
 
-        return new SidecarLoad<T>(value, SidecarStatus.Migrated, null, notices);
+        return new SidecarLoad<T>(value, SidecarStatus.Migrated, null, migration.Notices);
     }
 
     private void WriteLocked(string path, T value, TypeVersion version)
     {
         var fs = _fileHelper.FileSystem;
-        var node = JsonSerializer.SerializeToNode(value, SidecarJson.Options)?.AsObject()
+        var node = JsonSerializer.SerializeToNode(value, _json)?.AsObject()
                    ?? throw new JsonException($"{typeof(T).Name} did not serialize to a JSON object");
 
         // Envelope first, so a person opening the file reads what it is before what it holds.
@@ -264,9 +299,16 @@ public sealed class SidecarStore<T> where T : class
         // Written through a temp file, as the index cache is: a half-written sidecar reads as
         // damage, and damage means defaults, which is how a layout would be lost to a crash.
         var temp = path + ".tmp";
-        fs.File.WriteAllText(temp, stamped.ToJsonString(SidecarJson.Options));
+        fs.File.WriteAllText(temp, stamped.ToJsonString(_json));
         if (fs.File.Exists(path)) fs.File.Delete(path);
         fs.File.Move(temp, path);
+    }
+
+    /// <summary>Refuses a file this build is too old for, and blocks every write - see TrySave.</summary>
+    private SidecarLoad<T> RefusedNewer(string message)
+    {
+        _writesBlocked = true;
+        return new SidecarLoad<T>(_createDefault(), SidecarStatus.RefusedNewer, message, []);
     }
 
     private SidecarLoad<T> Defaulted(string? message)

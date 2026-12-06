@@ -70,6 +70,12 @@
   it names. Every output channel and the log file write the home directory as `~`. The `aetswg-*.log`
   files left in a project by an earlier version can be deleted
   ([#461](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/461))
+- **A version for every object in a saved file** - any object inside a file under `.aetswg/` or in a
+  `.pgproj` may carry its own `_type` and `_typeVersion`, and is brought forward by the steps of its own
+  type wherever it sits in the file. A file at a version with no step of its own loads as it is and
+  waits for the next step, where it used to fall back to the defaults. A file holding an object newer
+  than this version of the extension, or of a type it does not know, is not read and not written
+  ([#504](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/504))
 - **A battle's play order on the campaign graph** - a battle's stand-in on the galactic story graph says
   where the battle comes in the order of play, `Battle 2 of 9`, in the words the Story navigator uses. The
   automatic layout puts the stand-ins in that order, an earlier battle's left of a later one's, on the first

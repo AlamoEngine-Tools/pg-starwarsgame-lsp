@@ -365,8 +365,8 @@ public static class ServerConfigurator
                 services.AddSingleton<WorkspaceIndexer>();
                 services.AddSingleton<IWorkspaceIndexer>(sp => sp.GetRequiredService<WorkspaceIndexer>());
 
-                // A factory only for the migration chain, which is a value and not a service; the
-                // loader has one constructor, so the sink and the chain cannot be skipped.
+                // A factory only for the type migrations, which are a value and not a service; the
+                // loader has one constructor, so the sink and the steps cannot be skipped.
                 services.AddSingleton<ModProjectLoader>(sp => new ModProjectLoader(
                     sp.GetRequiredService<IFileHelper>(),
                     sp.GetRequiredService<ILogger<ModProjectLoader>>(),

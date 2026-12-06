@@ -41,7 +41,9 @@ public static class WorkspaceSettingsDocument
     public static readonly DocumentShapePin Shape = new(
         TypeName, Version, "d6f035c085149ab369b8a80f00f4a9345f87ef5729e12c53a67030374c4f269b");
 
-    public static readonly IReadOnlyList<IDocumentMigration> Migrations = [new AdoptUnversionedFile()];
+    /// <summary>The document's type and its steps.</summary>
+    public static readonly MigrationInventory Inventory =
+        new([new TypeRegistration(TypeName, Version)], [new AdoptUnversionedFile()]);
 
     /// <summary>
     ///     Version zero is the same three properties without an envelope, so this adopts the file
@@ -53,13 +55,13 @@ public static class WorkspaceSettingsDocument
     ///         they set.
     ///     </para>
     /// </summary>
-    private sealed class AdoptUnversionedFile : IDocumentMigration
+    private sealed class AdoptUnversionedFile : ITypeMigration
     {
         // The interface member returns the outer constant it is named after; hiding it is the point.
         // ReSharper disable once MemberHidesStaticFromOuterClass
         public string TypeName => WorkspaceSettingsDocument.TypeName;
-        public TypeVersion From => TypeVersion.Zero("aetswg");
         public TypeVersion To => Version;
+        public bool AdoptsUnversioned => true;
         public CatalogueText? UserNotice => null;
 
         public JsonNode Migrate(JsonNode document)
@@ -94,7 +96,7 @@ public sealed class WorkspaceSettingsStore : IWorkspaceSettingsStore
     {
         _store = new SidecarStore<WorkspaceSettings>(
             "settings/workspace.settings.json", WorkspaceSettingsDocument.TypeName,
-            WorkspaceSettingsDocument.Version, WorkspaceSettingsDocument.Migrations,
+            WorkspaceSettingsDocument.Inventory,
             new AetswgSidecarLocator(reloadService), fileHelper, logger,
             () => new WorkspaceSettings(), messages);
     }
