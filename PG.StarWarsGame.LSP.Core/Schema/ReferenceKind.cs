@@ -41,14 +41,12 @@ public enum ReferenceKind
     /// <summary>Localisation string key (TEXT_xxx format).</summary>
     LocalisationKey,
 
-    /// <summary>Enum value - either a dynamic XML enum (see <see cref="XmlTagDefinition.Enum" />) or a hardcoded C++ enum.</summary>
-    Enum,
-
     /// <summary>
-    ///     Each space/comma-separated token must exist in a <see cref="HardcodedReferenceSet" />.
-    ///     See <see cref="XmlTagDefinition.HardcodedSet" /> for the resolved set.
+    ///     Enum value, of the enum <see cref="XmlTagDefinition.Enum" /> resolves: schema-fixed or harvested
+    ///     from game data. On a tag that names members by name, every token (see <see cref="EnumTokens" />).
+    ///     Schema 3.0.0 folded the hardcoded sets, a reference kind of their own until then, into it (#503).
     /// </summary>
-    HardcodedSet,
+    Enum,
 
     /// <summary>Reference kind cannot be classified; LSP skips validation for this tag.</summary>
     Unknown

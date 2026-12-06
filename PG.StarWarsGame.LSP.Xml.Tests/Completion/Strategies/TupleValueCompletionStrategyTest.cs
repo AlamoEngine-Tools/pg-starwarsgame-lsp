@@ -157,17 +157,22 @@ public sealed class TupleValueCompletionStrategyTest
     // ── AbilitySfxMap ──────────────────────────────────────────────────────────
 
     [Fact]
-    public void AbilitySfxMap_Slot0_QueriesAbilityTypeHardcodedSet()
+    public void AbilitySfxMap_Slot0_QueriesAbilityTypeEnum()
     {
         var schema = new SchemaProviderBuilder().Build();
-        schema.Add(new HardcodedReferenceSet { Name = "AbilityType" });
-        var completion = new CapturingCompletionProvider();
-        var strategy = Strategy(schema, new CapturingProposals(), completion);
+        schema.Add(new EnumDefinition
+        {
+            Name = "AbilityType", Kind = EnumKind.SchemaFixed,
+            Values = [new EnumValueDefinition { Name = "HUNT" }]
+        });
+        var proposals = new CapturingProposals();
+        var strategy = Strategy(schema, proposals, new CapturingCompletionProvider());
 
-        _ = strategy.Handle(Ctx(Tag("X", XmlValueType.AbilitySfxMap), 0)).ToList();
+        _ = strategy.Handle(Ctx(Tag("X", XmlValueType.AbilitySfxMap), 0, "HU", schema)).ToList();
 
-        Assert.Equal(ReferenceKind.HardcodedSet, completion.LastTag?.ReferenceKind);
-        Assert.Equal("AbilityType", completion.LastTag?.HardcodedSet?.Name);
+        Assert.Equal(XmlValueType.DynamicEnumValue, proposals.LastValueType);
+        Assert.Equal("AbilityType", proposals.LastTag?.Enum?.Name);
+        Assert.Equal("HU", proposals.LastPartialValue);
     }
 
     [Fact]

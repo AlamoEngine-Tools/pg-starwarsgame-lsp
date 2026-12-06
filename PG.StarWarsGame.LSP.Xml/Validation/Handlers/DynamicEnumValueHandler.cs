@@ -4,19 +4,73 @@
 using System.Text.RegularExpressions;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
+using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
-public sealed partial class DynamicEnumValueHandler : NamedEnumValueHandlerBase
+/// <summary>
+///     A value that names a member of an enum: an enum value tag, and every tag that names schema-fixed
+///     enum members by name, one or a list (see <see cref="EnumTokens" />). One handler, so one id says
+///     "not a member of its enum" wherever the value sits.
+/// </summary>
+/// <remarks>
+///     The named members were the hardcoded sets' until schema 3.0.0, under
+///     <see cref="DiagnosticIds.UnknownHardcodedSetValue" /> and
+///     <see cref="DiagnosticIds.DeprecatedHardcodedSetValue" />, both retired (#503). Such a token is
+///     checked against the tag's value groups and placed on itself, not on the whole list.
+/// </remarks>
+public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlTagValueFact>
 {
     private static readonly char[] ValueSeparators = ['|', ','];
 
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.DynamicEnumValue;
 
-    protected override XmlValueType TargetType => XmlValueType.DynamicEnumValue;
+    public override XmlValueType? HandledValueType => XmlValueType.DynamicEnumValue;
 
-    protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
+    protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
+    {
+        if (fact.Tag.ValueType == XmlValueType.DynamicEnumValue) return HandleValue(fact, ctx);
+        return EnumTokens.Applies(fact.Tag) ? HandleTokens(fact, ctx) : [];
+    }
+
+    /// <summary>
+    ///     Every token the tag does not accept as written: unknown to the enum or ruled out by the tag's
+    ///     value groups is an error, a member the schema marks deprecated a warning. The engine reads
+    ///     these names from a table compiled into it, so a misspelling is a name it cannot resolve.
+    /// </summary>
+    private static IEnumerable<XmlDiagnosticResult> HandleTokens(XmlTagValueFact fact, DiagnosticsContext ctx)
+    {
+        var tag = fact.Tag;
+        var accepted = new Dictionary<string, EnumValueDefinition>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in EnumTokens.Accepted(tag))
+            accepted.TryAdd(value.Name, value);
+
+        foreach (var (offset, token) in EnumTokens.Split(tag, fact.RawValue))
+        {
+            XmlDiagnosticResult result;
+            if (!accepted.TryGetValue(token, out var member))
+                result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                    ctx.Messages.Format("DynamicEnumValue_IsNotAKnownValue", token, tag.Enum!.Name, tag.Tag),
+                    Id: DiagnosticIds.DynamicEnumValue);
+            else if (member.Notes.Has(SchemaNoteKind.Deprecated))
+                result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                    ctx.Messages.Format("EnumToken_Deprecated", token),
+                    Id: DiagnosticIds.EnumValueDeprecated);
+            else
+                continue;
+
+            var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+            yield return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = token.Length };
+        }
+    }
+
+    private static HashSet<string>? GetValidValues(EnumDefinition? enumDef, DiagnosticsContext ctx)
+    {
+        return EnumValueSets.GetValidValues(enumDef, ctx);
+    }
+
+    private static IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
         var trimmed = fact.RawValue.Trim();
         if (string.IsNullOrEmpty(trimmed))

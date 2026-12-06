@@ -134,12 +134,7 @@ public sealed class AbilitySubObjectTypeRegistrationTest
             .Select(f => YamlSchemaParser.ParseEnumFile(File.ReadAllText(f)))
             .ToList();
 
-        var hardcoded = Directory
-            .GetFiles(Path.Combine(root, "hardcoded"), "*.yaml")
-            .Select(f => YamlSchemaParser.ParseHardcodedSetFile(File.ReadAllText(f)))
-            .ToList();
-
-        return new SchemaIndex(tagsByType, types, enums, hardcoded);
+        return new SchemaIndex(tagsByType, types, enums);
     }
 
     private static string? FindSchemaRoot()

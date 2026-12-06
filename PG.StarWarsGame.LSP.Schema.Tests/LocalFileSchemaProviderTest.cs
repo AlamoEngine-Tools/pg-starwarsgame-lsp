@@ -42,7 +42,6 @@ public sealed class LocalFileSchemaProviderTest : IDisposable
         string? tagsYaml2 = null, string? tagsFileName2 = null,
         string? typesYaml = null,
         string? enumsYaml = null, string? enumsFileName = "enum.yaml",
-        string? hardcodedYaml = null, string? hardcodedFileName = "set.yaml",
         string? kindsYaml = null)
     {
         if (kindsYaml is not null)
@@ -69,13 +68,6 @@ public sealed class LocalFileSchemaProviderTest : IDisposable
             var enumsDir = Path.Combine(_tempDir, "enums");
             Directory.CreateDirectory(enumsDir);
             File.WriteAllText(Path.Combine(enumsDir, enumsFileName!), enumsYaml);
-        }
-
-        if (hardcodedYaml is not null)
-        {
-            var hardcodedDir = Path.Combine(_tempDir, "hardcoded");
-            Directory.CreateDirectory(hardcodedDir);
-            File.WriteAllText(Path.Combine(hardcodedDir, hardcodedFileName!), hardcodedYaml);
         }
 
         // Constructor calls Load(); explicit call here ensures we re-read after all files are written
@@ -535,52 +527,53 @@ public sealed class LocalFileSchemaProviderTest : IDisposable
         Assert.Null(tag.ValidationOverride);
     }
 
-    // ── Hardcoded reference set loading ─────────────────────────────────────
+    // ── Engine name lists: enums with value groups ──────────────────────────
 
+    /// <summary>
+    ///     A behaviour module or an ability type is a schema-fixed enum member since schema 3.0.0 (#503);
+    ///     a value keeps its groups and a tag its value group, on a name tag as on an enum value tag.
+    /// </summary>
     [Fact]
-    public void ParseHardcodedSetFile_LoadedFromHardcodedDirectory()
-    {
-        const string hardcodedYaml = """
-                                     name: AbilityClass
-                                     values:
-                                       - name: Combat_Bonus_Ability
-                                       - name: Lucky_Shot_Attack_Ability
-                                     """;
-
-        using var provider = CreateAndLoad(hardcodedYaml: hardcodedYaml);
-
-        var set = provider.AllHardcodedSets.FirstOrDefault(s => s.Name == "AbilityClass");
-        Assert.NotNull(set);
-        Assert.Contains(set.Values, v => v.Name == "Combat_Bonus_Ability");
-        Assert.Contains(set.Values, v => v.Name == "Lucky_Shot_Attack_Ability");
-    }
-
-    [Fact]
-    public void ParseTagFile_HardcodedSetReference_ResolvedToSet()
+    public void ParseTagFile_NameReferenceToAnEnum_ResolvesTheEnumWithItsGroups()
     {
         const string tagsYaml = """
                                 tags:
-                                  - tag: Type
+                                  - tag: Primary_Locomotor_Name
                                     type: NameReference
-                                    referenceKind: hardcodedSet
-                                    referenceType: AbilityType
+                                    referenceKind: enum
+                                    enumName: BehaviorModule
+                                    valueGroup: Locomotor
                                 """;
-        const string hardcodedYaml = """
-                                     name: AbilityType
-                                     values:
-                                       - name: HUNT
-                                       - name: FORCE_CLOAK
-                                     """;
+        const string enumsYaml = """
+                                 name: BehaviorModule
+                                 values:
+                                   - name: WALK_LOCOMOTOR
+                                     groups: [Locomotor]
+                                   - name: SELECTABLE
+                                 """;
 
-        using var provider = CreateAndLoad(tagsYaml, hardcodedYaml: hardcodedYaml);
+        using var provider = CreateAndLoad(tagsYaml, enumsYaml: enumsYaml);
 
-        var tag = provider.GetTag("Type");
+        var tag = provider.GetTag("Primary_Locomotor_Name");
         Assert.NotNull(tag);
-        Assert.Equal(ReferenceKind.HardcodedSet, tag.ReferenceKind);
-        Assert.NotNull(tag.HardcodedSet);
-        Assert.Equal("AbilityType", tag.HardcodedSet.Name);
-        Assert.Contains(tag.HardcodedSet.Values, v => v.Name == "HUNT");
-        Assert.Contains(tag.HardcodedSet.Values, v => v.Name == "FORCE_CLOAK");
+        Assert.Equal(ReferenceKind.Enum, tag.ReferenceKind);
+        Assert.Equal(["Locomotor"], tag.ValueGroups);
+        Assert.Equal(EnumKind.SchemaFixed, tag.Enum?.Kind);
+        Assert.Equal(["Locomotor"], tag.Enum!.Values.Single(v => v.Name == "WALK_LOCOMOTOR").Groups);
+    }
+
+    /// <summary>A <c>hardcoded/</c> directory left from a schema older than 3.0.0 is no category any more.</summary>
+    [Fact]
+    public void Load_AHardcodedDirectory_IsNotRead()
+    {
+        var hardcodedDir = Path.Combine(_tempDir, "hardcoded");
+        Directory.CreateDirectory(hardcodedDir);
+        File.WriteAllText(Path.Combine(hardcodedDir, "AbilityType.yaml"),
+            "name: AbilityType\nvalues:\n  - name: HUNT\n");
+
+        using var provider = CreateAndLoad();
+
+        Assert.Null(provider.GetEnum("AbilityType"));
     }
 
     [Fact]

@@ -24,17 +24,7 @@ public sealed class NameReferenceHandler : SingleValueTypeHandlerBase
                     Id: DiagnosticIds.NameReferenceEmpty)
             ];
 
-        if (fact.Tag.ReferenceKind == ReferenceKind.HardcodedSet && fact.Tag.HardcodedSet is { } set)
-        {
-            var known = set.Values.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!known.Contains(trimmed))
-                return
-                [
-                    new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
-                        ctx.Messages.Format("NameReference_IsNotAKnownValue", trimmed, set.Name, fact.Tag.Tag))
-                ];
-        }
-
+        // A name of a schema-fixed enum member is DynamicEnumValueHandler's to judge, with the tag's value groups.
         return [];
     }
 }

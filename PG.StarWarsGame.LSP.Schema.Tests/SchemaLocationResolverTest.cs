@@ -48,7 +48,7 @@ public sealed class SchemaLocationResolverTest
     [Fact]
     public async Task AnExplicitUrl_WinsWithoutAskingForReleases()
     {
-        var (resolver, fake) = Build(_ => ReleasesResponse("v2.1.0"), EmptyCache());
+        var (resolver, fake) = Build(_ => ReleasesResponse("v3.1.0"), EmptyCache());
 
         var location = await resolver.ResolveAsync(Repository, "https://example.test/schema/eaw/",
             TestContext.Current.CancellationToken);
@@ -60,25 +60,25 @@ public sealed class SchemaLocationResolverTest
     [Fact]
     public async Task AResolvedRelease_IsReadFromItsTag()
     {
-        var (resolver, _) = Build(_ => ReleasesResponse("v2.1.0", "v2.2.0"), EmptyCache());
+        var (resolver, _) = Build(_ => ReleasesResponse("v3.1.0", "v3.2.0"), EmptyCache());
 
         var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(new SchemaLocation(
-            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/tags/v2.2.0/eaw/",
-            "v2.2.0", SchemaOrigin.Release), location);
+            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/tags/v3.2.0/eaw/",
+            "v3.2.0", SchemaOrigin.Release), location);
     }
 
     [Fact]
     public async Task NoReleaseReachable_FallsBackToTheCachedTag()
     {
-        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), CacheWithTag("v2.1.0"));
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), CacheWithTag("v3.1.0"));
 
         var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(new SchemaLocation(
-            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/tags/v2.1.0/eaw/",
-            "v2.1.0", SchemaOrigin.CachedRelease), location);
+            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/tags/v3.1.0/eaw/",
+            "v3.1.0", SchemaOrigin.CachedRelease), location);
     }
 
     // Before the first release exists, or offline on a first start, the server still gets the
@@ -98,7 +98,7 @@ public sealed class SchemaLocationResolverTest
     [Fact]
     public async Task ABlankExplicitUrl_CountsAsNone()
     {
-        var (resolver, _) = Build(_ => ReleasesResponse("v2.1.0"), EmptyCache());
+        var (resolver, _) = Build(_ => ReleasesResponse("v3.1.0"), EmptyCache());
 
         var location = await resolver.ResolveAsync(Repository, "  ", TestContext.Current.CancellationToken);
 

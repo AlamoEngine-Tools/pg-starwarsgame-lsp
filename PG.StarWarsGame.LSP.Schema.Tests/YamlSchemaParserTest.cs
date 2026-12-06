@@ -442,10 +442,10 @@ public sealed class YamlSchemaParserTest
         Assert.Empty(YamlSchemaParser.ParseTypeFile(yaml));
     }
 
-    // ── ParseHardcodedSetFile ───────────────────────────────────────────────
+    // ── ParseEnumFile: an engine name list, groups and all (#503) ───────────
 
     [Fact]
-    public void ParseHardcodedSetFile_AllFields_MappedCorrectly()
+    public void ParseEnumFile_EngineNameList_AllFields_MappedCorrectly()
     {
         const string yaml = """
                             name: BehaviorModule
@@ -467,7 +467,7 @@ public sealed class YamlSchemaParserTest
                                   - land
                             """;
 
-        var set = YamlSchemaParser.ParseHardcodedSetFile(yaml);
+        var set = YamlSchemaParser.ParseEnumFile(yaml);
 
         Assert.Equal("BehaviorModule", set.Name);
         Assert.Equal("Known C++ behaviour module names.", set.Description["en"]);
@@ -481,7 +481,7 @@ public sealed class YamlSchemaParserTest
     }
 
     [Fact]
-    public void ParseHardcodedSetFile_MinimalEntry_DefaultsApplied()
+    public void ParseEnumFile_EngineNameList_MinimalEntry_DefaultsApplied()
     {
         const string yaml = """
                             name: BehaviorModule
@@ -489,7 +489,7 @@ public sealed class YamlSchemaParserTest
                               - name: GenericTransport
                             """;
 
-        var set = YamlSchemaParser.ParseHardcodedSetFile(yaml);
+        var set = YamlSchemaParser.ParseEnumFile(yaml);
 
         Assert.Equal("BehaviorModule", set.Name);
         Assert.Empty(set.Notes);
@@ -502,14 +502,14 @@ public sealed class YamlSchemaParserTest
     }
 
     [Fact]
-    public void ParseHardcodedSetFile_EmptyValues_ReturnsEmptyList()
+    public void ParseEnumFile_EngineNameList_EmptyValues_ReturnsEmptyList()
     {
         const string yaml = """
                             name: BehaviorModule
                             values: []
                             """;
 
-        var set = YamlSchemaParser.ParseHardcodedSetFile(yaml);
+        var set = YamlSchemaParser.ParseEnumFile(yaml);
 
         Assert.Equal("BehaviorModule", set.Name);
         Assert.Empty(set.Values);

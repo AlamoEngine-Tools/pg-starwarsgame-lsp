@@ -8,6 +8,9 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 public sealed class AbilitySfxMapHandler : CommaSeparatedPairHandlerBase
 {
+    /// <summary>The enum the first field of the pair names a member of.</summary>
+    public const string AbilityTypeEnum = "AbilityType";
+
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.AbilitySfxMap;
 
@@ -28,11 +31,9 @@ public sealed class AbilitySfxMapHandler : CommaSeparatedPairHandlerBase
         var sfxEventName = parts[1].Trim();
         var results = new List<XmlDiagnosticResult>();
 
-        var abilityTypeSet = ctx.Schema.AllHardcodedSets
-            .FirstOrDefault(s => s.Name.Equals("AbilityType", StringComparison.OrdinalIgnoreCase));
-        if (abilityTypeSet is not null)
+        if (ctx.Schema.GetEnum(AbilityTypeEnum) is { } abilityTypes)
         {
-            var known = abilityTypeSet.Values.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var known = abilityTypes.Values.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!known.Contains(abilityCode))
                 results.Add(AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
                     ctx.Messages.Format("AbilitySfxMap_IsNotAKnownAbilitytype", abilityCode, fact.Tag.Tag),

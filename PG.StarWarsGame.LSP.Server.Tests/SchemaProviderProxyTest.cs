@@ -51,7 +51,6 @@ public sealed class SchemaProviderProxyTest
         Assert.Empty(proxy.AllTags);
         Assert.Empty(proxy.AllObjectTypes);
         Assert.Empty(proxy.AllEnums);
-        Assert.Empty(proxy.AllHardcodedSets);
         Assert.Empty(proxy.AllMetafiles);
         Assert.Null(proxy.GetTag("Anything"));
         Assert.Empty(proxy.GetAllTagDefinitions("Anything"));

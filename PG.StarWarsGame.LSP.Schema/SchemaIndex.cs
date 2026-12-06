@@ -26,7 +26,6 @@ public sealed class SchemaIndex
         IEnumerable<(string typeName, IReadOnlyList<RawTagDefinition> tags)> tagsByType,
         IEnumerable<GameObjectTypeDefinition> types,
         IEnumerable<RawEnumDefinition> enums,
-        IEnumerable<HardcodedReferenceSet>? hardcodedSets = null,
         IEnumerable<MetafileDefinition>? metafiles = null,
         IEnumerable<ObjectKindDefinition>? kinds = null,
         IEnumerable<ScannedDirectoryDefinition>? scannedDirectories = null,
@@ -50,9 +49,6 @@ public sealed class SchemaIndex
         foreach (var kind in kinds ?? [])
             _kinds[kind.Kind] = kind;
 
-        AllHardcodedSets = hardcodedSets?.ToArray() ?? [];
-        var hardcodedByName = AllHardcodedSets.ToDictionary(s => s.Name, StringComparer.OrdinalIgnoreCase);
-
         // Phase 1: resolve enums (params may reference types - types are already indexed above).
         // A param may also name another ENUM (a story event's filter or compare method), which is
         // resolved through _enums and so has to be there already: the first pass registers every
@@ -63,10 +59,10 @@ public sealed class SchemaIndex
         foreach (var rawEnum in rawEnums)
             _enums[rawEnum.Name] = ResolveEnum(rawEnum);
 
-        // Phase 2: resolve tags (may reference types, hardcoded sets, and enums - all indexed above)
+        // Phase 2: resolve tags (may reference types and enums - both indexed above)
         foreach (var (typeName, rawTags) in tagsByType)
         {
-            var resolved = rawTags.Select(raw => ResolveTag(raw, hardcodedByName)).ToArray();
+            var resolved = rawTags.Select(ResolveTag).ToArray();
             foreach (var tag in resolved)
             {
                 _tags.TryAdd(tag.Tag, tag);
@@ -96,8 +92,6 @@ public sealed class SchemaIndex
     public IReadOnlyList<ReferenceTypeDefinition> AllReferenceTypes { get; }
 
     public IReadOnlyList<EnumDefinition> AllEnums { get; }
-
-    public IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets { get; }
 
     public IReadOnlyList<MetafileDefinition> AllMetafiles { get; }
 
@@ -138,7 +132,7 @@ public sealed class SchemaIndex
         return _enums.TryGetValue(enumName, out var def) ? def : null;
     }
 
-    private XmlTagDefinition ResolveTag(RawTagDefinition raw, Dictionary<string, HardcodedReferenceSet> hardcodedByName)
+    private XmlTagDefinition ResolveTag(RawTagDefinition raw)
     {
         return new XmlTagDefinition
         {
@@ -148,9 +142,6 @@ public sealed class SchemaIndex
             ReferenceTypeName = raw.ReferenceType,
             ObjectType = raw.ReferenceKind == ReferenceKind.XmlObject && raw.ReferenceType is not null
                 ? _types.GetValueOrDefault(raw.ReferenceType)
-                : null,
-            HardcodedSet = raw.ReferenceKind == ReferenceKind.HardcodedSet && raw.ReferenceType is not null
-                ? hardcodedByName.GetValueOrDefault(raw.ReferenceType)
                 : null,
             Enum = raw.ReferenceKind == ReferenceKind.Enum && raw.EnumName is not null
                 ? _enums.GetValueOrDefault(raw.EnumName)
@@ -285,7 +276,6 @@ public sealed class SchemaIndex
         }
 
         public IReadOnlyList<EnumDefinition> AllEnums => [];
-        public IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets => [];
         public IReadOnlyList<MetafileDefinition> AllMetafiles => [];
     }
 }

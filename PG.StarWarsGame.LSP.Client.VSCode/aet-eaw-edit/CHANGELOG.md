@@ -272,6 +272,12 @@
   keeps the content elements. The reason a file is not edited stands on the line under the table. The grid
   is the table the Mod Browser's lists use, and the credits crawl played full screen covers the whole tab
   ([#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+- **Every tag naming an engine list is completed and checked by name** - the behaviour modules, ability types
+  and ability classes are enums of the schema like every other list compiled into the engine. Every tag that
+  names members of such a list, one or several, gets what the behaviour tags had: completion narrowed to the
+  tag's group, and each name checked on its own and marked where it stands. `Render_Mode`, `Terrain`, a
+  hardpoint's `Type`, `Activation_Style` and the random story lists gain both; none of their values in the
+  shipped games is off the list ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
 
 ### Fixes
 
@@ -636,6 +642,20 @@
   actions, line kinds, **Add language**, **Fill language** and **Save** are disabled and say
   `Convert to CSV or XML to edit`, and the dock's header says it once in full
   ([#339](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/339))
+
+### Diagnostic IDs
+
+- **Retired** - `Engine3` (`aetswg-011-0003`) and `Engine4` (`aetswg-011-0004`), a behaviour module or ability
+  type the schema does not know or marks deprecated: such a name reports `Enums9` (`aetswg-002-0009`) or
+  `Structure14` (`aetswg-006-0014`), as a member of any enum does. The numbers are never reused
+  ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+
+### Breaking changes
+
+- **Schema 3.0.0** - the server reads schema 3.x only. The hardcoded sets are enums, and the `hardcodedSet`
+  reference kind is gone ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+- **`aetswg-011-0003` and `aetswg-011-0004` suppressions** - silence nothing; the findings show under the enum IDs
+  above
 
 ## 0.5.2
 

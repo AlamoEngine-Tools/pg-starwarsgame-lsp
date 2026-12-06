@@ -110,13 +110,13 @@ public sealed class SchemaBootstrapperTest
     public async Task LoadAsync_DefaultSource_ReadsTheNewestReleaseFromItsTag()
     {
         var recorder = new ServerStatusRecorder();
-        var handler = ReleaseServer("""[{ "tag_name": "v2.1.0" }, { "tag_name": "v2.2.0" }]""");
+        var handler = ReleaseServer("""[{ "tag_name": "v3.1.0" }, { "tag_name": "v3.2.0" }]""");
         var bootstrapper = Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _,
             "", recorder);
 
         await bootstrapper.LoadAsync(CancellationToken.None);
 
-        Assert.Contains(handler.Urls, u => u.EndsWith("/refs/tags/v2.2.0/eaw/_index.json"));
+        Assert.Contains(handler.Urls, u => u.EndsWith("/refs/tags/v3.2.0/eaw/_index.json"));
         Assert.Equal(StatusSchemaSource.Release, recorder.SchemaSource);
         // First load with an empty cache: rebuilt from the network.
         Assert.False(recorder.SchemaFromCache);
@@ -126,12 +126,12 @@ public sealed class SchemaBootstrapperTest
     [Fact]
     public async Task LoadAsync_DefaultSource_ReadsTheLuaApiFromTheSameTag()
     {
-        var handler = ReleaseServer("""[{ "tag_name": "v2.2.0" }]""");
+        var handler = ReleaseServer("""[{ "tag_name": "v3.2.0" }]""");
         var bootstrapper = Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _, "");
 
         await bootstrapper.LoadAsync(CancellationToken.None);
 
-        Assert.Contains(handler.Urls, u => u.EndsWith("/refs/tags/v2.2.0/lua/api.d.lua"));
+        Assert.Contains(handler.Urls, u => u.EndsWith("/refs/tags/v3.2.0/lua/api.d.lua"));
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class SchemaBootstrapperTest
     [Fact]
     public async Task LoadAsync_ExplicitUrl_NeverAsksForReleases()
     {
-        var handler = ReleaseServer("""[{ "tag_name": "v2.2.0" }]""");
+        var handler = ReleaseServer("""[{ "tag_name": "v3.2.0" }]""");
         var bootstrapper = Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _);
 
         await bootstrapper.LoadAsync(CancellationToken.None);

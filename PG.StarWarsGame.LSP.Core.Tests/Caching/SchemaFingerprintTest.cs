@@ -142,7 +142,6 @@ public sealed class SchemaFingerprintTest
         public IReadOnlyList<XmlTagDefinition> AllTags => tags;
         public IReadOnlyList<GameObjectTypeDefinition> AllObjectTypes => [];
         public IReadOnlyList<EnumDefinition> AllEnums => enums ?? [];
-        public IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets => [];
         public IReadOnlyList<MetafileDefinition> AllMetafiles => metafiles ?? [];
 
         public IReadOnlyList<ScannedDirectoryDefinition> AllScannedDirectories => scannedDirectories ?? [];

@@ -8,8 +8,8 @@ namespace PG.StarWarsGame.LSP.Xml.Completion.Strategies;
 
 /// <summary>
 ///     Positional completion for comma-separated tuple value types (e.g. <c>HardPointSfxMap</c>,
-///     <c>UnitSpawnTable</c>). Each such type has a shape - which slot holds an enum, a hardcoded
-///     set, an object reference, or a free-form value with no completion source. The fixed-shape
+///     <c>UnitSpawnTable</c>). Each such type has a shape - which slot holds an enum, an object
+///     reference, or a free-form value with no completion source. The fixed-shape
 ///     types are hardcoded here; a TupleList reads its slots from the schema. This strategy looks up
 ///     that shape per (ValueType, <see cref="TagValueCompletionContext.TupleSlotIndex" />)
 ///     and queries the same registries <see cref="StandardValueCompletionStrategy" /> uses, via a
@@ -44,7 +44,7 @@ internal sealed class TupleValueCompletionStrategy : IXmlTagValueCompletionStrat
             },
             XmlValueType.AbilitySfxMap => ctx.TupleSlotIndex switch
             {
-                0 => HardcodedSetValues(ctx, "AbilityType"),
+                0 => EnumValues(ctx, "AbilityType"),
                 _ => ObjectReference(ctx, "SFXEvent")
             },
             XmlValueType.ConditionalSfxEvent => ctx.TupleSlotIndex switch
@@ -143,19 +143,6 @@ internal sealed class TupleValueCompletionStrategy : IXmlTagValueCompletionStrat
             ReferenceKind = ReferenceKind.Enum, Enum = enumDef
         };
         return _proposals.GetProposals(XmlValueType.DynamicEnumValue, synthetic, ctx.PartialValue);
-    }
-
-    private IReadOnlyList<ValueProposal> HardcodedSetValues(TagValueCompletionContext ctx, string setName)
-    {
-        var set = _schema.AllHardcodedSets.FirstOrDefault(s => s.Name == setName);
-        if (set is null) return [];
-
-        var synthetic = new XmlTagDefinition
-        {
-            Tag = ctx.TagDef!.Tag, ValueType = ctx.TagDef.ValueType,
-            ReferenceKind = ReferenceKind.HardcodedSet, HardcodedSet = set
-        };
-        return _completion.GetProposals(synthetic, ctx.PartialValue, ctx.Index);
     }
 
     private IReadOnlyList<ValueProposal> ObjectReference(TagValueCompletionContext ctx, string typeName)

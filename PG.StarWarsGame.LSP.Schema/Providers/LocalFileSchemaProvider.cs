@@ -68,7 +68,6 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
         var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
         var types = new List<GameObjectTypeDefinition>();
         var enums = new List<RawEnumDefinition>();
-        var hardcodedSets = new List<HardcodedReferenceSet>();
         var kinds = new List<ObjectKindDefinition>();
         var referenceTypes = new List<ReferenceTypeDefinition>();
 
@@ -85,10 +84,6 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
             else if (parts.Length == 2 && parts[0].Equals("enums", StringComparison.OrdinalIgnoreCase))
             {
                 enums.Add(YamlSchemaParser.ParseEnumFile(_fileSystem.File.ReadAllText(file), _logger));
-            }
-            else if (parts.Length == 2 && parts[0].Equals("hardcoded", StringComparison.OrdinalIgnoreCase))
-            {
-                hardcodedSets.Add(YamlSchemaParser.ParseHardcodedSetFile(_fileSystem.File.ReadAllText(file)));
             }
             else if (parts.Length == 1 && parts[0].Equals("types.yaml", StringComparison.OrdinalIgnoreCase))
             {
@@ -113,13 +108,13 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
             ? (IReadOnlyList<ScannedDirectoryDefinition>)[]
             : YamlSchemaParser.ParseScannedDirectories(metaYaml);
 
-        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories,
+        Publish(new SchemaIndex(tagsByType, types, enums, metafiles, kinds, scannedDirectories,
             referenceTypes));
 
         _logger.LogInformation(
-            "Schema loaded: {TagCount} tags across {TypeCount} types, {KindCount} kinds, {EnumCount} enums, {HardcodedCount} hardcoded set(s), {ScannedCount} scanned director(ies) from {Path}",
+            "Schema loaded: {TagCount} tags across {TypeCount} types, {KindCount} kinds, {EnumCount} enums, {ScannedCount} scanned director(ies) from {Path}",
             Current.AllTags.Count, Current.AllObjectTypes.Count, Current.AllKinds.Count, Current.AllEnums.Count,
-            Current.AllHardcodedSets.Count, Current.AllScannedDirectories.Count, _rootPath);
+            Current.AllScannedDirectories.Count, _rootPath);
     }
 
     /// <summary>

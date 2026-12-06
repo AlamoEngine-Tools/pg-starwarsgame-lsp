@@ -23,9 +23,6 @@ public record XmlTagDefinition
     /// </summary>
     public string? ReferenceTypeName { get; init; }
 
-    /// <summary>Non-null when ReferenceKind is HardcodedSet - the resolved hardcoded reference set.</summary>
-    public HardcodedReferenceSet? HardcodedSet { get; init; }
-
     /// <summary>Non-null when ReferenceKind is Enum - the resolved enum definition.</summary>
     public EnumDefinition? Enum { get; init; }
 
@@ -55,10 +52,11 @@ public record XmlTagDefinition
     public TagSemanticType SemanticType { get; init; }
 
     /// <summary>
-    ///     Ordered list of group keys restricting which hardcoded-set or enum values are valid for this tag.
+    ///     Ordered list of group keys restricting which enum values are valid for this tag.
     ///     Empty means "no restriction." When non-empty, completion providers rank values by their position
     ///     in this list (first group = highest priority) and diagnostics reject values that belong to none
-    ///     of the listed groups (values with empty <see cref="HardcodedReferenceSetValue.Groups" /> are always accepted).
+    ///     of the listed groups (values with empty <see cref="EnumValueDefinition.Groups" /> are always accepted).
+    ///     See <see cref="EnumTokens" />.
     /// </summary>
     public IReadOnlyList<string> ValueGroups { get; init; } = [];
 

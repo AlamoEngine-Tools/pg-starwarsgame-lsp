@@ -23,7 +23,6 @@ public sealed class FakeSchemaProvider : ISchemaProvider
     private readonly List<EnumDefinition> _enums = [];
     private readonly Dictionary<string, EnumDefinition> _enumsByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<XmlTagDefinition> _firstDeclarations = [];
-    private readonly List<HardcodedReferenceSet> _hardcodedSets = [];
     private readonly List<ObjectKindDefinition> _kinds = [];
     private readonly Dictionary<string, ObjectKindDefinition> _kindsByName = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<MetafileDefinition> _metafiles = [];
@@ -41,7 +40,6 @@ public sealed class FakeSchemaProvider : ISchemaProvider
     public IReadOnlyList<XmlTagDefinition> AllTags => _firstDeclarations;
     public IReadOnlyList<GameObjectTypeDefinition> AllObjectTypes => _types;
     public IReadOnlyList<EnumDefinition> AllEnums => _enums;
-    public IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets => _hardcodedSets;
     public IReadOnlyList<MetafileDefinition> AllMetafiles => _metafiles;
     public IReadOnlyList<ScannedDirectoryDefinition> AllScannedDirectories => _scannedDirectories;
     public IReadOnlyList<ObjectKindDefinition> AllKinds => _kinds;
@@ -130,15 +128,6 @@ public sealed class FakeSchemaProvider : ISchemaProvider
         return this;
     }
 
-    public FakeSchemaProvider Add(HardcodedReferenceSet set)
-    {
-        var existing = _hardcodedSets.FindIndex(s => s.Name.Equals(set.Name, StringComparison.OrdinalIgnoreCase));
-        if (existing >= 0)
-            _hardcodedSets[existing] = set;
-        else
-            _hardcodedSets.Add(set);
-        return this;
-    }
 
     public FakeSchemaProvider Add(MetafileDefinition metafile)
     {

@@ -26,10 +26,10 @@ public sealed class SchemaVersionGateTest
     // ── in range ─────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData("2.0.0")]
-    [InlineData("2.0.5")]
-    [InlineData("2.4.0")]
-    [InlineData("2.99.99")]
+    [InlineData("3.0.0")]
+    [InlineData("3.0.5")]
+    [InlineData("3.4.0")]
+    [InlineData("3.99.99")]
     public void VersionInRange_IsSupported(string version)
     {
         var result = SchemaVersionGate.Check(version);
@@ -43,8 +43,8 @@ public sealed class SchemaVersionGateTest
     // The case the gate exists for. A newer MAJOR means the server would misread files, so it
     // loads nothing at all rather than emitting diagnostics it cannot stand behind.
     [Theory]
-    [InlineData("3.0.0")]
-    [InlineData("3.3.1")]
+    [InlineData("4.0.0")]
+    [InlineData("4.3.1")]
     [InlineData("11.0.0")]
     public void NewerMajor_IsUnsupported_AndBlocksLoading(string version)
     {
@@ -62,7 +62,7 @@ public sealed class SchemaVersionGateTest
     [Fact]
     public void OlderMinor_LoadsWithAWarning()
     {
-        var result = SchemaVersionGate.Check("2.0.0", ">=2.1.0 <3.0.0");
+        var result = SchemaVersionGate.Check("3.0.0", ">=3.1.0 <4.0.0");
 
         Assert.Equal(SchemaVersionCompatibility.OutOfRange, result.Compatibility);
         Assert.True(result.CanLoad);
@@ -72,6 +72,7 @@ public sealed class SchemaVersionGateTest
     // files' shape changed, not that they hold fewer tags, so such a schema cannot be read at all -
     // loading it would fail in the middle of parsing, which is what this gate exists to prevent.
     [Theory]
+    [InlineData("2.3.1")]
     [InlineData("1.99.99")]
     [InlineData("0.9.0")]
     public void OlderMajor_IsRefused(string version)
@@ -119,11 +120,11 @@ public sealed class SchemaVersionGateTest
     // ── prerelease ───────────────────────────────────────────────────────────
 
     // A prerelease of an unsupported major must not slip through: npm range semantics exclude
-    // prereleases unless the range itself names one, and 2.0.0-rc.1 is still major 2.
+    // prereleases unless the range itself names one, and 4.0.0-rc.1 is still major 4.
     [Fact]
     public void PrereleaseOfNewerMajor_IsUnsupported()
     {
-        var result = SchemaVersionGate.Check("3.0.0-rc.1");
+        var result = SchemaVersionGate.Check("4.0.0-rc.1");
 
         Assert.Equal(SchemaVersionCompatibility.Unsupported, result.Compatibility);
         Assert.False(result.CanLoad);
@@ -135,16 +136,16 @@ public sealed class SchemaVersionGateTest
     [Fact]
     public void UnsupportedMessage_NamesBothVersionsAndTheRemedy()
     {
-        var result = SchemaVersionGate.Check("3.0.0");
+        var result = SchemaVersionGate.Check("4.0.0");
 
-        Assert.Contains("3.0.0", result.Message);
-        Assert.Contains(">=2.0.0 <3.0.0", result.Message);
+        Assert.Contains("4.0.0", result.Message);
+        Assert.Contains(">=3.0.0 <4.0.0", result.Message);
         Assert.Contains("update", result.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void SupportedResult_HasNoMessage()
     {
-        Assert.Empty(SchemaVersionGate.Check("2.2.3").Message);
+        Assert.Empty(SchemaVersionGate.Check("3.2.3").Message);
     }
 }

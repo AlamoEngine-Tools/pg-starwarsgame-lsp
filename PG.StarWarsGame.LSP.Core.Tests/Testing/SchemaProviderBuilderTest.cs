@@ -33,7 +33,6 @@ public sealed class SchemaProviderBuilderTest
         Assert.Empty(schema.AllTags);
         Assert.Empty(schema.AllObjectTypes);
         Assert.Empty(schema.AllEnums);
-        Assert.Empty(schema.AllHardcodedSets);
         Assert.Empty(schema.AllMetafiles);
         Assert.Empty(schema.AllScannedDirectories);
         Assert.Empty(schema.AllKinds);
@@ -118,19 +117,16 @@ public sealed class SchemaProviderBuilderTest
     }
 
     [Fact]
-    public void WithHardcodedSet_WithMetafile_WithScannedDirectory_AreListed()
+    public void WithMetafile_WithScannedDirectory_AreListed()
     {
-        var set = new HardcodedReferenceSet { Name = "Factions" };
         var metafile =
             new MetafileDefinition("Data/XML/GameObjectFiles.xml", MetafileType.FileRegistry, ["GameObject"]);
         var scanned = new ScannedDirectoryDefinition("Data/XML/AI/", ["AI"]);
         var schema = new SchemaProviderBuilder()
-            .WithHardcodedSet(set)
             .WithMetafile(metafile)
             .WithScannedDirectory(scanned)
             .Build();
 
-        Assert.Equal([set], schema.AllHardcodedSets);
         Assert.Equal([metafile], schema.AllMetafiles);
         Assert.Equal([scanned], schema.AllScannedDirectories);
     }
