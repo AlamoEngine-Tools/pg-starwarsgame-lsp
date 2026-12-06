@@ -1,0 +1,207 @@
+// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for details.
+
+using JetBrains.Annotations;
+using PG.StarWarsGame.LSP.Core.Persistence;
+
+namespace PG.StarWarsGame.LSP.Server.Persistence;
+
+/// <summary>
+///     The data objects the panels keep between sessions, each a typed object of its own (#505).
+///     <para>
+///         Eclipse Scout's pairing: each class here has a TypeScript counterpart in the client's
+///         <c>src/protocol/dataObjects.ts</c> under the same <c>_type</c>, and
+///         <c>DataObjectMappingTest</c> holds the two lists to each other. The server owns what makes
+///         an object durable - its version, its steps and its shape pin; the client builds and reads
+///         it.
+///     </para>
+///     <para>
+///         Each is stored at the UI path of the element it belongs to, inside a view state document
+///         (project tier, shared or personal) or the user state document. A change to one object's
+///         shape bumps that object's version and fails its own pin, and no document's.
+///     </para>
+/// </summary>
+public static class ViewDataObjects
+{
+    private static readonly TypeVersion V1 = TypeVersion.Of("aetswg", 1);
+
+    /// <summary>Every data object, by type name, with the version this build writes and its class.</summary>
+    public static readonly IReadOnlyList<TypeRegistration> All =
+    [
+        new("aetswg.DialogPlacement", V1, typeof(DialogPlacement)),
+        new("aetswg.DockSize", V1, typeof(DockSize)),
+        new("aetswg.PreviewRoom", V1, typeof(PreviewRoom)),
+        new("aetswg.WeaponBench", V1, typeof(WeaponBench)),
+        new("aetswg.PreviewFaction", V1, typeof(PreviewFaction)),
+        new("aetswg.EncyclopediaScreen", V1, typeof(EncyclopediaScreen))
+    ];
+
+    /// <summary>Each object's shape at its version. See <see cref="DocumentSignature" />.</summary>
+    public static readonly IReadOnlyList<DocumentShapePin> Shapes =
+    [
+        new("aetswg.DialogPlacement", V1, "e4967211484722ca93029657b97e4157acf4ad00d58af1c831c0cac281ffd00d"),
+        new("aetswg.DockSize", V1, "46d97e597c074b5a2a06a4b375b95f6dcf102023189837dcc257fff8be5e1457"),
+        new("aetswg.PreviewRoom", V1, "146cfeea69d6580cb683347eaad3e8a02396e3c6576af83bef14ec47c0d657a8"),
+        new("aetswg.WeaponBench", V1, "5c5dbe44483120cc7d89e51d862e0d274257f6f6747c11d378ebdf4320c78652"),
+        new("aetswg.PreviewFaction", V1, "8fbbf9aec914bc46a5d2dc4aebf2aabe39530a6510a4a84d6b358b5e6ad70752"),
+        new("aetswg.EncyclopediaScreen", V1, "fac40621fa189945e641df7265f1e62cda122c542cfd53cc3565ee6ecc4f1dec")
+    ];
+}
+
+/// <summary>Where a dialog was last placed: its corner as a share of the room around it, and its size.</summary>
+[PublicAPI]
+public sealed record DialogPlacement
+{
+    public double XRatio { get; init; }
+    public double YRatio { get; init; }
+    public double Width { get; init; }
+    public double Height { get; init; }
+}
+
+/// <summary>How wide a dock is.</summary>
+[PublicAPI]
+public sealed record DockSize
+{
+    public double Width { get; init; }
+}
+
+/// <summary>The screen the encyclopedia card is drawn for.</summary>
+[PublicAPI]
+public sealed record EncyclopediaScreen
+{
+    public int Width { get; init; }
+    public int Height { get; init; }
+}
+
+/// <summary>The faction a preview tints with, by name, or a colour chosen by hand as <c>#rrggbb</c>.</summary>
+[PublicAPI]
+public sealed record PreviewFaction
+{
+    public string? Faction { get; init; }
+    public string? CustomColour { get; init; }
+}
+
+/// <summary>The weapon built in the preview's attacker panel, and the ones saved by name.</summary>
+[PublicAPI]
+public sealed record WeaponBench
+{
+    public Attacker Attacker { get; init; } = new();
+    public List<AttackerPreset> Presets { get; init; } = [];
+}
+
+/// <summary>A weapon, by the projectile fields that decide what a hit touches and how far a blast reaches.</summary>
+[PublicAPI]
+public record Attacker
+{
+    public double Damage { get; init; }
+    public string DamageType { get; init; } = string.Empty;
+    public bool Shield { get; init; }
+    public bool Energy { get; init; }
+    public bool Hitpoint { get; init; }
+    public double BlastDamage { get; init; }
+    public double BlastRange { get; init; }
+    public bool BlastDropoff { get; init; }
+    public int BlastDropoffTiers { get; init; }
+}
+
+/// <summary>A weapon saved under a name, to recall it by.</summary>
+[PublicAPI]
+public sealed record AttackerPreset : Attacker
+{
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+}
+
+/// <summary>
+///     The preview's room: what is drawn around the subject, the lights, the camera shots and the
+///     toggles. One for the person, across every project.
+/// </summary>
+[PublicAPI]
+public sealed record PreviewRoom
+{
+    public bool Grid { get; init; }
+    public bool Floor { get; init; }
+    public double FloorLevel { get; init; }
+    public bool Wireframe { get; init; }
+    public bool Heat { get; init; }
+    public bool HeatDebug { get; init; }
+    public bool Bloom { get; init; }
+
+    /// <summary><c>flat</c>, <c>starfield</c> or <c>sky</c>.</summary>
+    public string Background { get; init; } = "flat";
+
+    public double DrawDistance { get; init; }
+    public PreviewLightRig Lights { get; init; } = new();
+    public List<PreviewCameraPreset> CameraPresets { get; init; } = [];
+    public List<string> CollapsedPanels { get; init; } = [];
+    public List<PreviewCameraBinding> CameraBindings { get; init; } = [];
+    public PreviewWind Wind { get; init; } = new();
+    public double WeatherIntensity { get; init; }
+    public bool Skeleton { get; init; }
+    public string BoneLabels { get; init; } = string.Empty;
+    public bool FireArcs { get; init; }
+    public bool EffectShaders { get; init; }
+    public bool Particles { get; init; }
+    public double ParticleSpeed { get; init; }
+    public string CameraPreset { get; init; } = string.Empty;
+}
+
+/// <summary>The three directional lights, the ambient term, the specular colour and the shadow multiplier.</summary>
+[PublicAPI]
+public sealed record PreviewLightRig
+{
+    public PreviewDirectionalLight Sun { get; init; } = new();
+    public PreviewDirectionalLight Fill1 { get; init; } = new();
+    public PreviewDirectionalLight Fill2 { get; init; } = new();
+    public PreviewAmbientLight Ambient { get; init; } = new();
+    public double[] Specular { get; init; } = [1, 1, 1];
+    public double[] Shadow { get; init; } = [1, 1, 1];
+}
+
+[PublicAPI]
+public sealed record PreviewDirectionalLight
+{
+    public double Azimuth { get; init; }
+    public double Elevation { get; init; }
+    public double[] Colour { get; init; } = [1, 1, 1];
+    public double Intensity { get; init; }
+}
+
+[PublicAPI]
+public sealed record PreviewAmbientLight
+{
+    public double[] Colour { get; init; } = [1, 1, 1];
+    public double Intensity { get; init; }
+}
+
+/// <summary>A camera shot saved by name; the distance is relative to the subject's radius.</summary>
+[PublicAPI]
+public sealed record PreviewCameraPreset
+{
+    public string Id { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public double Distance { get; init; }
+    public double Pitch { get; init; }
+    public double Yaw { get; init; }
+    public string? Bone { get; init; }
+}
+
+/// <summary>Which camera shot a subject opens with: by object, by type or by category.</summary>
+[PublicAPI]
+public sealed record PreviewCameraBinding
+{
+    public string Id { get; init; } = string.Empty;
+
+    /// <summary><c>object</c>, <c>type</c> or <c>category</c>.</summary>
+    public string Kind { get; init; } = string.Empty;
+
+    public string Value { get; init; } = string.Empty;
+    public string PresetId { get; init; } = string.Empty;
+}
+
+[PublicAPI]
+public sealed record PreviewWind
+{
+    public double Heading { get; init; }
+    public double Speed { get; init; }
+}

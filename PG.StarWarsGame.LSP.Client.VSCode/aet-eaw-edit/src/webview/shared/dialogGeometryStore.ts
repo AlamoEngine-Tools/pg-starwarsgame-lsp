@@ -21,11 +21,11 @@ import { StoredGeometry } from "../../shared/modalGeometry";
  * cheapest way to notice two dialogs sharing one.
  */
 export const DIALOG_IDS = {
-    addLanguage: "loc.add-language",
-    fillLanguage: "loc.fill-language",
-    convertFormat: "loc.convert-format",
-    exportDat: "loc.export-dat",
-    addTranslation: "loc.add-translation",
+    addLanguage: "localisation/dialog/add-language",
+    fillLanguage: "localisation/dialog/fill-language",
+    convertFormat: "localisation/dialog/convert-format",
+    exportDat: "localisation/dialog/export-dat",
+    addTranslation: "localisation/dialog/add-translation",
 } as const;
 
 let remembered = new Map<string, StoredGeometry>();

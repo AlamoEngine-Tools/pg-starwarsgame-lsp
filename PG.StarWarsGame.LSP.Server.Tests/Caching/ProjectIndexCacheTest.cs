@@ -281,7 +281,7 @@ public sealed class ProjectIndexCacheTest
     [Fact]
     public void EnsureGitHygiene_EverythingAlreadyListed_ChangesNothing()
     {
-        var existing = "# custom\nindices/\nbones/\npreview/\n";
+        var existing = "# custom\nindices/\nbones/\npreview/\nlocal/\n";
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
             { [AetswgDir + "/.gitignore"] = new(existing) });
         var cache = Build(fs);
@@ -325,6 +325,17 @@ public sealed class ProjectIndexCacheTest
 
         var lines = fs.File.ReadAllText(AetswgDir + "/.gitignore").Split('\n');
         Assert.Single(lines, l => l.Trim() == "bones/");
+    }
+
+    // The personal view state is one person's, so it stays out of the team's version control (#505).
+    [Fact]
+    public void EnsureGitHygiene_ListsThePersonalViewState()
+    {
+        var fs = new MockFileSystem();
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.Contains("local/", fs.File.ReadAllText(AetswgDir + "/.gitignore").Split('\n'));
     }
 
     /// <summary>

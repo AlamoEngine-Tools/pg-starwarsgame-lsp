@@ -72,6 +72,7 @@ public sealed class SidecarStore<T> where T : class
     private const string VersionField = "_typeVersion";
 
     private readonly Func<T> _createDefault;
+    private readonly ICrossProcessLock _crossProcessLock;
     private readonly TypeVersion _current;
     private readonly IFileHelper _fileHelper;
     private readonly string _fileName;
@@ -91,6 +92,10 @@ public sealed class SidecarStore<T> where T : class
     /// <summary>
     ///     A store for the document <paramref name="typeName" />. The inventory registers it and every
     ///     typed object it holds, with their steps.
+    ///     <para>
+    ///         The lock serializes <see cref="Update" /> with every other process that writes the same
+    ///         file; leave it out for a file only one process writes.
+    ///     </para>
     /// </summary>
     public SidecarStore(
         string fileName,
@@ -100,7 +105,8 @@ public sealed class SidecarStore<T> where T : class
         IFileHelper fileHelper,
         ILogger logger,
         Func<T> createDefault,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        ICrossProcessLock? crossProcessLock = null)
     {
         if (!inventory.TryGetCurrent(typeName, out var current))
             throw new InvalidOperationException($"The inventory for '{fileName}' does not register '{typeName}'.");
@@ -115,6 +121,7 @@ public sealed class SidecarStore<T> where T : class
         _fileHelper = fileHelper;
         _logger = logger;
         _createDefault = createDefault;
+        _crossProcessLock = crossProcessLock ?? new NullCrossProcessLock();
     }
 
     /// <summary>Reads the document, migrating it forward if it is behind. Never throws.</summary>
@@ -123,6 +130,49 @@ public sealed class SidecarStore<T> where T : class
         lock (_gate)
         {
             return _cache ??= ReadLocked();
+        }
+    }
+
+    /// <summary>
+    ///     Reads the document again, for a file another process may have written since. Without a
+    ///     project there is no file, and the session's value stands.
+    /// </summary>
+    public SidecarLoad<T> Reload()
+    {
+        lock (_gate)
+        {
+            var path = _locator.TryLocate(_fileName);
+            if (path is null) return _cache ??= ReadLocked();
+
+            // Under the lock the writers hold: outside it a read can meet the file mid-replace.
+            using (_crossProcessLock.Acquire(path))
+            {
+                return _cache = ReadLocked();
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Applies <paramref name="update" /> to the document as the file holds it NOW, and writes the
+    ///     result - the re-read and the write under one cross-process lock named for the file.
+    ///     <para>
+    ///         For a file several processes write: an update applied to what this process read at
+    ///         startup would drop whatever another one wrote since. Refused, like
+    ///         <see cref="TrySave" />, while a newer file is on disk.
+    ///     </para>
+    /// </summary>
+    public bool Update(Func<T, T> update, out string? error)
+    {
+        lock (_gate)
+        {
+            var path = _locator.TryLocate(_fileName);
+            if (path is null) return SaveLocked(update((_cache ??= ReadLocked()).Value), out error);
+
+            using (_crossProcessLock.Acquire(path))
+            {
+                _cache = ReadLocked();
+                return SaveLocked(update(_cache.Value), out error);
+            }
         }
     }
 
@@ -300,8 +350,9 @@ public sealed class SidecarStore<T> where T : class
         // damage, and damage means defaults, which is how a layout would be lost to a crash.
         var temp = path + ".tmp";
         fs.File.WriteAllText(temp, stamped.ToJsonString(_json));
-        if (fs.File.Exists(path)) fs.File.Delete(path);
-        fs.File.Move(temp, path);
+        // Replaced in one move: a delete first left an instant with no file, which a reader took for
+        // "nothing stored yet".
+        fs.File.Move(temp, path, true);
     }
 
     /// <summary>Refuses a file this build is too old for, and blocks every write - see TrySave.</summary>

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { MementoScope } from "./mementoSlot";
+import type { StateGateway } from "./savedState";
 import { DEFAULT_ENCYCLOPEDIA_SCREEN } from "./shared/encyclopediaScreens";
 import { DEFAULT_PROJECT_SETTINGS } from "./shared/projectSettings";
 import {
@@ -29,25 +30,35 @@ function memento(initial: Record<string, unknown> = {}) {
     return { values, scope };
 }
 
-function stores() {
+/** A server that never comes: everything a store is asked stays in memory, as in a window with no project. */
+const offline = {
+    whenReady: () => new Promise<boolean>(() => {}),
+    request: () => new Promise(() => {}),
+} as unknown as StateGateway;
+
+function stores(project = "d:/mods/a/a.pgproj") {
     const global = memento();
     const workspace = memento();
     return {
         global: global.values,
         workspace: workspace.values,
-        stores: createStores(global.scope, workspace.scope),
+        stores: createStores(global.scope, workspace.scope).project(
+            project,
+            offline,
+        ),
     };
 }
 
 describe("stores", () => {
     /**
-     * A value written under another key, or into the other memento, is a value every existing
-     * install loses on the update.
+     * The three values read before any project exists stay where they always were; a value written
+     * under another key is a value every existing install loses on the update. Nothing else writes a
+     * memento any more - the other five went to the server's documents (#505).
      */
-    it("keeps every value under the key and in the memento it always had", () => {
+    it("keeps only the three window values in the mementos, under their keys", () => {
         const { stores: s, global, workspace } = stores();
 
-        saveDialogGeometry(s, "credits", {
+        saveDialogGeometry(s, "localisation/dialog/add-language", {
             xRatio: 0.1,
             yRatio: 0.2,
             width: 400,
@@ -62,39 +73,18 @@ describe("stores", () => {
         s.whatsNewSeenVersion.save("0.6.0");
 
         assert.deepEqual([...global.keys()].sort(), [
-            "aet-eaw-edit.encyclopediaScreen",
-            "aet-eaw-edit.panelLayout",
-            "aet-eaw-edit.previewViewerSettings",
             "aet-eaw-edit.projectOfferDeclined",
             "whatsNew.seenVersion",
         ]);
         assert.deepEqual([...workspace.keys()].sort(), [
             "aet-eaw-edit.chosenProject",
-            "aet-eaw-edit.dialogGeometry",
-            "aet-eaw-edit.previewProjectSettings.byProject",
         ]);
     });
 });
 
 describe("project settings", () => {
-    it("keeps one project's settings apart from another's in the same window", () => {
-        const { stores: s } = stores();
-
-        saveProjectSettings(s, "d:/mods/a/a.pgproj", { faction: "Empire" });
-        saveProjectSettings(s, "d:/mods/b/b.pgproj", { faction: "Rebel" });
-
-        assert.equal(
-            readProjectSettings(s, "d:/mods/a/a.pgproj").faction,
-            "Empire",
-        );
-        assert.equal(
-            readProjectSettings(s, "d:/mods/b/b.pgproj").faction,
-            "Rebel",
-        );
-    });
-
     it("answers a project that stored nothing with the defaults", () => {
-        const { stores: s } = stores();
+        const { stores: s } = stores("d:/mods/c/c.pgproj");
 
         assert.deepEqual(
             readProjectSettings(s, "d:/mods/c/c.pgproj"),
@@ -140,18 +130,6 @@ describe("dialog geometry", () => {
 
         assert.deepEqual(s.dialogGeometry.read(), { credits: placed });
     });
-
-    it("never hands back a broken placement that was stored", () => {
-        const workspace = memento({
-            "aet-eaw-edit.dialogGeometry": {
-                credits: placed,
-                convert: { xRatio: 0, yRatio: 0, width: "wide", height: 1 },
-            },
-        });
-        const s = createStores(memento().scope, workspace.scope);
-
-        assert.deepEqual(s.dialogGeometry.read(), { credits: placed });
-    });
 });
 
 describe("panel layout", () => {
@@ -180,6 +158,45 @@ describe("encyclopedia screen", () => {
 });
 
 describe("window values", () => {
+    // A panel reads what it shows once the documents have been read, so it never starts from defaults
+    // it would then save back over what is stored.
+    it("says when a project's documents have been read", async () => {
+        const global = memento();
+        const answering = {
+            whenReady: () => Promise.resolve(true),
+            request: (method: string) =>
+                Promise.resolve({
+                    ok: true,
+                    value:
+                        method === "aet/getUserState"
+                            ? {
+                                  docks: [
+                                      {
+                                          path: "story/dock",
+                                          value: { width: 222 },
+                                      },
+                                  ],
+                                  rooms: [],
+                                  screens: [],
+                              }
+                            : {
+                                  pins: [],
+                                  dialogs: [],
+                                  weaponBenches: [],
+                                  factions: [],
+                              },
+                }),
+        } as unknown as StateGateway;
+        const s = createStores(global.scope, memento().scope).project(
+            "d:/mods/a/a.pgproj",
+            answering,
+        );
+
+        await s.loaded();
+
+        assert.equal(s.panelLayout.read()["story.dock"], 222);
+    });
+
     it("has no chosen project and no seen version until one is stored", () => {
         const { stores: s } = stores();
 

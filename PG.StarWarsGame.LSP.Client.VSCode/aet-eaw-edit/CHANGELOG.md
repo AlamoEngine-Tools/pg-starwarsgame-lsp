@@ -76,6 +76,15 @@
   waits for the next step, where it used to fall back to the defaults. A file holding an object newer
   than this version of the extension, or of a type it does not know, is not read and not written
   ([#504](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/504))
+- **Panel state in versioned files** - each dock's width, the model preview's room and the encyclopedia's
+  screen are kept in `~/.aetswg/settings/user.state.json`, shared by every project and every window.
+  Where each localisation dialog was placed and the model preview's weapon bench and faction are kept per
+  project in `.aetswg/local/view.state.json`, which the generated `.aetswg/.gitignore` keeps out of
+  version control. The values an earlier version stored are carried over on the first start; the old
+  dialog placements belonged to the whole window, so every project of the window takes them over the
+  first time it opens. The chosen project, the declined project file offers and the last What's New
+  page stay where they were: they are read before any project exists
+  ([#505](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/505))
 - **A battle's play order on the campaign graph** - a battle's stand-in on the galactic story graph says
   where the battle comes in the order of play, `Battle 2 of 9`, in the words the Story navigator uses. The
   automatic layout puts the stand-ins in that order, an earlier battle's left of a later one's, on the first

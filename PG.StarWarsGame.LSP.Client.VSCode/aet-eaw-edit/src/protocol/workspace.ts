@@ -2,8 +2,17 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // Workspace-wide requests that belong to no single editor. Mirrors
-// PG.StarWarsGame.LSP.Server/WorkspaceSettingsHandlers.cs, ViewStateHandlers.cs,
+// PG.StarWarsGame.LSP.Server/WorkspaceSettingsHandlers.cs, ViewStateHandlers.cs, UserStateStore.cs,
 // Variants/GetEffectiveObjectParams.cs and Project/AdoptModProjectHandler.cs.
+
+import type {
+    DialogPlacementDo,
+    DockSizeDo,
+    EncyclopediaScreenDo,
+    PreviewFactionDo,
+    PreviewRoomDo,
+    WeaponBenchDo,
+} from "./dataObjects";
 
 // ── aet/adoptModProject ──────────────────────────────────────────────────────
 
@@ -40,7 +49,7 @@ export interface SetWorkspaceSettingsParams {
     showChapterLanes?: boolean;
 }
 
-// ── aet/getViewState / aet/setViewPin ────────────────────────────────────────
+// ── aet/getViewState / aet/setViewPin / aet/setViewEntry ─────────────────────
 
 /** The UI path a pin is kept under, and the pick it keeps (#381). */
 export interface ViewPinDto {
@@ -48,15 +57,59 @@ export interface ViewPinDto {
     values: string[];
 }
 
-/** What the panels keep for the project between sessions (.aetswg), each by the UI path of its element. */
+/** One element's state at its UI path - a list entry, so no serializer recases the path. */
+export interface ViewEntryDto<T> {
+    path: string;
+    value: T;
+}
+
+/**
+ * What the panels keep for the project between sessions (.aetswg), each by the UI path of its
+ * element. The same shape for the shared document and the personal one.
+ */
 export interface ViewStateDto {
     pins: ViewPinDto[];
+    dialogs: ViewEntryDto<DialogPlacementDo>[];
+    weaponBenches: ViewEntryDto<WeaponBenchDo>[];
+    factions: ViewEntryDto<PreviewFactionDo>[];
+}
+
+/** Reads the personal document when `local`, else the shared one. */
+export interface GetViewStateParams {
+    local?: boolean;
 }
 
 /** Pins a pick at a UI path; no values unpins it. */
 export interface SetViewPinParams {
     path: string;
     values: string[] | null;
+    local?: boolean;
+}
+
+/** Keeps one element's state at its UI path; no value removes it. At most one value. */
+export interface SetViewEntryParams {
+    local: boolean;
+    path: string;
+    dialog: DialogPlacementDo | null;
+    weaponBench: WeaponBenchDo | null;
+    faction: PreviewFactionDo | null;
+}
+
+// ── aet/getUserState / aet/setUserEntry ──────────────────────────────────────
+
+/** What follows the person across every project (~/.aetswg), each by the UI path of its element. */
+export interface UserStateDto {
+    docks: ViewEntryDto<DockSizeDo>[];
+    rooms: ViewEntryDto<PreviewRoomDo>[];
+    screens: ViewEntryDto<EncyclopediaScreenDo>[];
+}
+
+/** Keeps one element's state at its UI path; no value removes it. At most one value. */
+export interface SetUserEntryParams {
+    path: string;
+    dock: DockSizeDo | null;
+    room: PreviewRoomDo | null;
+    screen: EncyclopediaScreenDo | null;
 }
 
 // ── aet/getEffectiveObject - variant inheritance preview ─────────────────────

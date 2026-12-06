@@ -218,6 +218,9 @@ public static class ServerConfigurator
             .WithHandler<SetWorkspaceSettingsHandler>()
             .WithHandler<GetViewStateHandler>()
             .WithHandler<SetViewPinHandler>()
+            .WithHandler<SetViewEntryHandler>()
+            .WithHandler<GetUserStateHandler>()
+            .WithHandler<SetUserEntryHandler>()
             .WithHandler<GetStoryLayoutHandler>()
             .WithHandler<SetStoryLayoutHandler>()
             .WithHandler<StorySimStartHandler>()
@@ -312,6 +315,12 @@ public static class ServerConfigurator
                         GlobalSuppressionStore>();
                 services.AddSingleton<IWorkspaceSettingsStore, WorkspaceSettingsStore>();
                 services.AddSingleton<IViewStateStore, ViewStateStore>();
+                // In the user's home, beside the baseline caches: what follows the person across projects.
+                // A test run names another home (UserHome), so no spec starts from another's state.
+                services.AddSingleton<IUserStateStore>(sp => new UserStateStore(
+                    UserHome.Directory(),
+                    sp.GetRequiredService<IFileHelper>(), sp.GetRequiredService<ICrossProcessLock>(),
+                    sp.GetRequiredService<ILogger<UserStateStore>>(), sp.GetRequiredService<IMessageCatalog>()));
                 // What the simulator's world may name: the index's symbols. A factory only for the
                 // delegate that tells the client a session moved on.
                 services.AddSingleton<IStoryWorldSymbols, IndexWorldSymbols>();

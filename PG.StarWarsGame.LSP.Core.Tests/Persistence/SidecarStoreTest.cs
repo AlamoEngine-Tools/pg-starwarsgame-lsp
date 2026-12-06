@@ -25,11 +25,18 @@ public sealed class SidecarStoreTest
     }
 
     private static SidecarStore<TestDocument> StoreWith(
-        MockFileSystem fs, MigrationInventory inventory, string? path = SidecarPath)
+        MockFileSystem fs, MigrationInventory inventory, string? path = SidecarPath,
+        ICrossProcessLock? crossProcessLock = null)
     {
         return new SidecarStore<TestDocument>(
             "test-document.json", TypeName, inventory, new FixedLocator(path),
-            new FileHelper(fs), NullLogger.Instance, () => new TestDocument(), ResxMessageCatalog.Server("en"));
+            new FileHelper(fs), NullLogger.Instance, () => new TestDocument(), ResxMessageCatalog.Server("en"),
+            crossProcessLock);
+    }
+
+    private static MigrationInventory Plain()
+    {
+        return new MigrationInventory([new TypeRegistration(TypeName, TypeVersion.Of("aetswg", 1))], []);
     }
 
     /// <summary>The document at 1.0.0 holding a list of typed items at <paramref name="itemCurrent" />.</summary>
@@ -424,6 +431,79 @@ public sealed class SidecarStoreTest
         Assert.Null(loaded.Message);
     }
 
+    // ── several writers ──────────────────────────────────────────────────────
+
+    // Several servers write one user document. An update applied to what this process read at
+    // startup would drop whatever another one wrote since; it is applied to the file as it is now.
+    [Fact]
+    public void Update_AppliesToTheFileAsItIsNowNotToWhatWasRead()
+    {
+        var fs = new MockFileSystem();
+        var mine = StoreWith(fs, Plain());
+        var theirs = StoreWith(fs, Plain());
+        mine.Load();
+        theirs.Update(d => d with { Entries = [.. d.Entries, "theirs"] }, out _);
+
+        Assert.True(mine.Update(d => d with { Entries = [.. d.Entries, "mine"] }, out _));
+
+        var written = JsonNode.Parse(fs.File.ReadAllText(SidecarPath))!.AsObject();
+        Assert.Equal(["theirs", "mine"], written["entries"]!.AsArray().Select(n => (string?)n));
+    }
+
+    // The re-read and the write happen under one cross-process lock, named for the file.
+    [Fact]
+    public void Update_HoldsTheCrossProcessLockForTheFileAcrossReadAndWrite()
+    {
+        var fs = new MockFileSystem();
+        var held = new RecordingLock(fs);
+        var store = StoreWith(fs, Plain(), crossProcessLock: held);
+
+        store.Update(d => d with { Title = "t" }, out _);
+
+        var (name, existedWhenTaken, existedWhenReleased) = Assert.Single(held.Holds);
+        Assert.Equal(SidecarPath, name);
+        Assert.False(existedWhenTaken);
+        Assert.True(existedWhenReleased);
+    }
+
+    // Refuse-newer holds for an update as for a save: nothing writes over a file this build cannot read.
+    [Fact]
+    public void Update_OnANewerFile_IsRefusedAndLeavesTheFileAlone()
+    {
+        const string original = """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-9.0.0" }""";
+        var fs = WithFile(original);
+        var store = StoreWith(fs, Plain());
+
+        Assert.False(store.Update(d => d with { Title = "t" }, out var error));
+
+        Assert.NotNull(error);
+        Assert.Equal(original, fs.File.ReadAllText(SidecarPath));
+    }
+
+    [Fact]
+    public void Reload_SeesWhatAnotherWriterSaved()
+    {
+        var fs = new MockFileSystem();
+        var mine = StoreWith(fs, Plain());
+        mine.Load();
+        StoreWith(fs, Plain()).TrySave(new TestDocument { Title = "theirs" }, out _);
+
+        Assert.Equal("theirs", mine.Reload().Value.Title);
+    }
+
+    // Another process replaces the file under the lock; a read outside it can meet the file held
+    // open by a reader, or missing for an instant. So a reload reads under the same lock.
+    [Fact]
+    public void Reload_ReadsUnderTheCrossProcessLock()
+    {
+        var fs = WithFile("""{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "title": "t" }""");
+        var held = new RecordingLock(fs);
+
+        StoreWith(fs, Plain(), crossProcessLock: held).Reload();
+
+        Assert.Equal(SidecarPath, Assert.Single(held.Holds).Name);
+    }
+
     // ── no project ───────────────────────────────────────────────────────────
 
     // Without a .pgproj there is nowhere to put the file, so the store keeps the value for the
@@ -460,6 +540,26 @@ public sealed class SidecarStoreTest
         public string? TryLocate(string fileName)
         {
             return path;
+        }
+    }
+
+    /// <summary>Records each hold: the name, and whether the file existed when taken and when released.</summary>
+    private sealed class RecordingLock(MockFileSystem fs) : ICrossProcessLock
+    {
+        public List<(string Name, bool ExistedWhenTaken, bool ExistedWhenReleased)> Holds { get; } = [];
+
+        public IDisposable Acquire(string name)
+        {
+            var existed = fs.File.Exists(name);
+            return new Release(() => Holds.Add((name, existed, fs.File.Exists(name))));
+        }
+
+        private sealed class Release(Action onRelease) : IDisposable
+        {
+            public void Dispose()
+            {
+                onRelease();
+            }
         }
     }
 

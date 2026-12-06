@@ -27,6 +27,12 @@ if (process.env.AET_UI_FIRST !== "") {
     fs.rmSync(storagePath, { recursive: true, force: true });
 }
 const partFile = path.join(import.meta.dirname, "specs", spec.replace(/\.spec\.ts$/, ".json"));
+
+// The user state (dock widths, the preview's room) lives in a home directory, not in the profile: given
+// the real home, one spec's saved state was the next one's starting state, and the run wrote into the
+// developer's own home. Each spec gets a home of its own beside its profile; the parts of one spec share
+// it, as a window reload would. Read by the server - see UserHome.cs.
+process.env.AETSWG_USER_HOME = path.join(storagePath, "home");
 const part: { open?: string; settings?: Record<string, unknown> } = fs.existsSync(partFile) ? readJson(partFile) : {};
 const open = part.open !== undefined ? uiOpen({ open: part.open }) : uiOpen(launch);
 

@@ -252,6 +252,10 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             case "ready":
                 // The room first, so the viewport is set up the way the reader left it before any
                 // geometry lands - otherwise the grid and the lights visibly snap a frame later.
+                // After the documents are read: the room and the weapon bench live in the server's
+                // documents (#505), and the webview saves them back WHOLE, so a room sent before they
+                // were read would be a default that the first toggle writes over the stored one.
+                await this.project.stores.loaded();
                 this.post({
                     type: "viewerSettings",
                     settings: this.project.stores.viewerSettings.read(),

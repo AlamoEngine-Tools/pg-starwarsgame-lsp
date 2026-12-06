@@ -80,10 +80,14 @@ import type {
     AdoptModProjectParams,
     AdoptModProjectResult,
     GetEffectiveObjectResult,
+    GetViewStateParams,
     ResolveReferenceParams,
     ResolveReferenceResult,
+    SetUserEntryParams,
+    SetViewEntryParams,
     SetWorkspaceSettingsParams,
     SetViewPinParams,
+    UserStateDto,
     ViewStateDto,
     WorkspaceSettingsDto,
 } from "./workspace";
@@ -142,8 +146,11 @@ interface NamedRequests {
     >;
     "aet/getWorkspaceSettings": Request<NoParams, WorkspaceSettingsDto>;
     "aet/setWorkspaceSettings": Request<SetWorkspaceSettingsParams, unknown>;
-    "aet/getViewState": Request<NoParams, ViewStateDto>;
+    "aet/getViewState": Request<GetViewStateParams, ViewStateDto>;
     "aet/setViewPin": Request<SetViewPinParams, ViewStateDto>;
+    "aet/setViewEntry": Request<SetViewEntryParams, ViewStateDto>;
+    "aet/getUserState": Request<NoParams, UserStateDto>;
+    "aet/setUserEntry": Request<SetUserEntryParams, UserStateDto>;
     "aet/getEffectiveObject": Request<
         { objectId: string; typeName?: string | null },
         GetEffectiveObjectResult
