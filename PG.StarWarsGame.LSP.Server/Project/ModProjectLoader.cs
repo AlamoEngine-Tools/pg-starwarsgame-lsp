@@ -386,6 +386,14 @@ public sealed class ModProjectLoader
         // own, and one this build cannot place refuses the file everything else is read from.
         var migration = TypeMigrator.Run(document, PgprojFormat.TypeName, _inventory, _messages);
         if (migration.Outcome == TypeMigrationOutcome.Unchanged) return document;
+
+        // A nested object this build cannot place was written by a newer one: the same answer as a
+        // newer project, so the author is told to update rather than that the file is broken.
+        if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
+            throw new ModProjectLoadException(
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName, migration.Failure),
+                problem: ProjectProblem.UnsupportedVersion);
+
         if (migration.Document is not JsonObject migrated)
             throw new ModProjectLoadException(
                 _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure));

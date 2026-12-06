@@ -49,6 +49,7 @@ public sealed class ModProjectLoaderTest
 
         Assert.Contains("99.0.0", error.Message, StringComparison.Ordinal);
         Assert.Contains("mymod.pgproj", error.Message, StringComparison.Ordinal);
+        Assert.Equal(ProjectProblem.UnsupportedVersion, error.Problem);
     }
 
     // JSON allows a repeated property and System.Text.Json only objects on first access, as an
@@ -171,6 +172,25 @@ public sealed class ModProjectLoaderTest
         var error = Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
 
         Assert.Contains("aetswg.FromTheFuture", error.Message, StringComparison.Ordinal);
+        Assert.Equal(ProjectProblem.UnsupportedVersion, error.Problem);
+    }
+
+    // A nested object of a type this build knows, written by a newer build, is the same case as a
+    // newer project: the author is told to update the extension, not that the file is broken.
+    [Fact]
+    public void Load_NestedObjectNewerThanThisBuild_RefusesAsAnUnsupportedVersion()
+    {
+        var loader = BuildWith(
+            $$"""
+              { "_typeVersion": "{{PgprojFormat.Current}}", "name": "Mod", "game": "foc",
+                "extra": { "_type": "{{PgprojFormat.TypeName}}", "_typeVersion": "aetswg-99.0.0" } }
+              """, out _, migrations: new RenameToName());
+
+        var error = Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
+
+        Assert.Contains("99.0.0", error.Message, StringComparison.Ordinal);
+        Assert.Contains("mymod.pgproj", error.Message, StringComparison.Ordinal);
+        Assert.Equal(ProjectProblem.UnsupportedVersion, error.Problem);
     }
 
     // ── the initial typing of the project file ───────────────────────────────

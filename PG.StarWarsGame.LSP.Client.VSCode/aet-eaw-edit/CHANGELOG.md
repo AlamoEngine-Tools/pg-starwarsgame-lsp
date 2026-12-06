@@ -74,7 +74,8 @@
   `.pgproj` may carry its own `_type` and `_typeVersion`, and is brought forward by the steps of its own
   type wherever it sits in the file. A file at a version with no step of its own loads as it is and
   waits for the next step, where it used to fall back to the defaults. A file holding an object newer
-  than this version of the extension, or of a type it does not know, is not read and not written
+  than this version of the extension, or of a type it does not know, is not read and not written; a
+  `.pgproj` holding one is reported as needing a newer version of the extension, as a newer `.pgproj` is
   ([#504](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/504))
 - **Panel state in versioned files** - each dock's width, the model preview's room and the encyclopedia's
   screen are kept in `~/.aetswg/settings/user.state.json`, shared by every project and every window.
