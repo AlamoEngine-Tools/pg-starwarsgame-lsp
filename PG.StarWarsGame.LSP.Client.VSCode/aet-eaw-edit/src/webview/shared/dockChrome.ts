@@ -1483,6 +1483,19 @@ export const playCardCss = `
         gap: var(--space-2);
         min-width: 0;
     }
+    /* A body that selects is a button that keeps the body's look: the whole rest of the card is its
+       target, so the card is current without playing. */
+    button.play-card-body {
+        align-self: stretch;
+        justify-content: center;
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
     .play-card-name {
         text-align: left;
         overflow-wrap: anywhere;

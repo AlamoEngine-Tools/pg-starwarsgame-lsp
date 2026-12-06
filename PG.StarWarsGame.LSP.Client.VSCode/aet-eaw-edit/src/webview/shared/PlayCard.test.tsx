@@ -38,6 +38,26 @@ describe("PlayCard (#499)", () => {
         assert.match(html, /player-pause/);
     });
 
+    it("makes its body a button of its own when it selects, apart from the play button", () => {
+        const html = renderToStaticMarkup(
+            <PlayCard
+                name="Example_Blast_01.wav"
+                title="Play Example_Blast_01.wav"
+                selectTitle="Go to Example_Blast_01.wav"
+                icon="play"
+                active={false}
+                pressed={false}
+                onPress={() => undefined}
+                onSelect={() => undefined}
+            />,
+        );
+        assert.match(
+            html,
+            /<button type="button" class="play-card-body" title="Go to Example_Blast_01\.wav"><span class="play-card-name">Example_Blast_01\.wav<\/span><\/button>/,
+        );
+        assert.equal(html.match(/<button /g)?.length, 2);
+    });
+
     it("holds the name on its first row and what the host gives it below", () => {
         assert.match(
             card(false, false, "WAV - 22,050 Hz - Mono - 1.82 s"),

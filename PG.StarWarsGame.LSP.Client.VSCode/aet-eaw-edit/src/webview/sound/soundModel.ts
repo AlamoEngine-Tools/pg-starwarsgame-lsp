@@ -9,6 +9,7 @@
 
 import * as l10n from "@vscode/l10n";
 
+import type { SoundRole } from "../../protocol/panels/soundPlayer";
 import { fileSize } from "../modBrowserModel";
 
 /** What a sound's header says: read without decoding, so a file no decoder plays still has its facts. */
@@ -302,4 +303,27 @@ export function volumeGain(volume: number): number {
 /** `50%`: where the volume slider stands. */
 export function volumeLabel(volume: number): string {
     return l10n.t("{0}%", Math.round(volume * 100));
+}
+
+/** The lists an SFX event plays from, in the order a play takes them; a sound file is one primary. */
+export const ROLE_ORDER: readonly SoundRole[] = ["pre", "main", "post"];
+
+/** One list of a subject's sounds: its role and the indices of its sounds in the subject. */
+export interface RoleGroup {
+    role: SoundRole;
+    indices: number[];
+}
+
+/**
+ * A subject's sounds by list, in the order a play takes them, for the stage and the dock alike. A repeated
+ * sound keeps one slot per listing, as the engine appends without deduplicating. A file and most events
+ * have no pre or post samples: those lists are left out rather than shown empty; the primary list stays.
+ */
+export function roleGroups(
+    sounds: readonly { role: SoundRole }[],
+): RoleGroup[] {
+    return ROLE_ORDER.map((role) => ({
+        role,
+        indices: sounds.flatMap((sound, i) => (sound.role === role ? [i] : [])),
+    })).filter((group) => group.indices.length > 0 || group.role === "main");
 }

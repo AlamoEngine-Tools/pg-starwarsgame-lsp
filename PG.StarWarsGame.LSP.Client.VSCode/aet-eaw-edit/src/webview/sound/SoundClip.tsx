@@ -38,7 +38,7 @@ export interface SoundClipProps {
     selected: boolean;
     /** Where the playhead stands, in seconds of this clip; null while another clip is selected. */
     position: number | null;
-    /** Pressed on the waveform: this clip becomes the one played. */
+    /** Pressed anywhere on the clip: this clip becomes the one played, without playing it. */
     onSelect: () => void;
     onSeek: (seconds: number) => void;
     onView: (view: ClipView) => void;
@@ -154,6 +154,12 @@ export function SoundClip({
         <div
             className={selected ? "sound-clip selected" : "sound-clip"}
             data-clip={name}
+            // In the capture phase: the map's drags stop the press from bubbling.
+            onPointerDownCapture={(e) => {
+                if (e.button === 0 && !selected) {
+                    onSelect();
+                }
+            }}
         >
             <div
                 className="clip-map"
