@@ -123,6 +123,31 @@ public sealed class HttpSchemaProviderTest
         Assert.Single(provider.GetTagsForType("GameObjectType"));
     }
 
+    [Fact]
+    public async Task LoadAsync_ReferenceTypesFromTheManifest_AreIndexed()
+    {
+        var manifest = new
+        {
+            tags = Array.Empty<string>(), types = Array.Empty<string>(), references = new[] { "references.yaml" }
+        };
+        const string referencesYaml = """
+                                      referenceTypes:
+                                        - name: StoryFlag
+                                          description:
+                                            en: "A story flag."
+                                      """;
+
+        var (provider, _) = Build(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                ? JsonResponse(manifest)
+                : YamlResponse(referencesYaml));
+
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("A story flag.", provider.GetReferenceType("StoryFlag")?.Description["en"]);
+        Assert.Single(provider.AllReferenceTypes);
+    }
+
     // HTTP is the path the shipped extension takes, so a category that loads from disk but not
     // from the manifest would be dead in production while every local test stayed green.
     [Fact]

@@ -75,6 +75,13 @@ public sealed class SchemaProviderProxy : LateBindingProxy<ISchemaProvider>, ISc
         return Inner.GetKind(kindName);
     }
 
+    public IReadOnlyList<ReferenceTypeDefinition> AllReferenceTypes => Inner.AllReferenceTypes;
+
+    public ReferenceTypeDefinition? GetReferenceType(string name)
+    {
+        return Inner.GetReferenceType(name);
+    }
+
     protected override void OnConfigured(ISchemaProvider inner)
     {
         // Forward SchemaRefreshed from the real provider to our stored delegates.

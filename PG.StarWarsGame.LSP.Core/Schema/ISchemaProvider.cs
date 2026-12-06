@@ -34,6 +34,13 @@ public interface ISchemaProvider
     IReadOnlyList<ObjectKindDefinition> AllKinds => [];
 
     /// <summary>
+    ///     The names from <c>references.yaml</c> a <c>referenceType</c> may give that are no type and no
+    ///     kind: the story's flags, event names, branches. Default empty for the same reason as
+    ///     <see cref="AllKinds" />.
+    /// </summary>
+    IReadOnlyList<ReferenceTypeDefinition> AllReferenceTypes => [];
+
+    /// <summary>
     ///     A task that completes when the provider has finished its initial load and is ready for queries.
     ///     Providers that load synchronously (e.g. <c>LocalFileSchemaProvider</c>) return
     ///     <see cref="Task.CompletedTask" /> so callers can await without blocking.
@@ -44,6 +51,12 @@ public interface ISchemaProvider
 
     /// <summary>The kind of that name, or null. Kind names are compared case-insensitively.</summary>
     ObjectKindDefinition? GetKind(string kindName)
+    {
+        return null;
+    }
+
+    /// <summary>The reference type of that name, or null. Names are compared case-insensitively.</summary>
+    ReferenceTypeDefinition? GetReferenceType(string name)
     {
         return null;
     }

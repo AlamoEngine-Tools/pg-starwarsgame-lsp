@@ -283,12 +283,28 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
             }
         }
 
+        // Last, after the metafiles: the order the files are fetched in is the order the cache hashes
+        // them in when the manifest carries no baselineHash, and the manifest's order puts them last.
+        var referenceTypes = new List<ReferenceTypeDefinition>();
+        foreach (var path in manifest.References)
+        {
+            var (parsed, raw) = await FetchYamlAsync(path, YamlSchemaParser.ParseReferenceTypeFile, ct);
+            if (parsed is null)
+                referenceTypes.AddRange(Current.AllReferenceTypes);
+            else
+                referenceTypes.AddRange(parsed);
+
+            if (raw is not null)
+                fetchedFiles.Add((path, raw));
+        }
+
         _rawTagFallbacks.Clear();
         foreach (var (tn, tags) in tagsByType)
             _rawTagFallbacks[tn] = tags;
         _rawEnumFallbacks = [.. enums];
 
-        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories));
+        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories,
+            referenceTypes));
         _readyTcs.TrySetResult();
 
         _cache.Update(indexJson, fetchedFiles, manifest.BaselineHash, _releaseTag);

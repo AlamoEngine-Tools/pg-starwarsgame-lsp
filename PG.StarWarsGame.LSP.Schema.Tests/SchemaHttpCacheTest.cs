@@ -242,6 +242,33 @@ public sealed class SchemaHttpCacheTest
         Assert.NotEmpty(index.AllMetafiles);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RoundTrip_LoadsReferenceTypesFromDisk(bool withBaselineHash)
+    {
+        const string referencesYaml = """
+                                      referenceTypes:
+                                        - name: StoryFlag
+                                          description:
+                                            en: "A story flag."
+                                      """;
+        var fs = new MockFileSystem();
+        var cache = BuildCache(fs);
+        var manifest = new SchemaManifest
+        {
+            Tags = ["tags/Unit.yaml"],
+            References = ["references.yaml"],
+            BaselineHash = withBaselineHash ? "roundtriphash" : null
+        };
+
+        cache.Update("{}", [("tags/Unit.yaml", TagYaml), ("references.yaml", referencesYaml)],
+            manifest.BaselineHash);
+
+        Assert.True(cache.TryLoad("{}", manifest, out var index));
+        Assert.Equal("StoryFlag", Assert.Single(index.AllReferenceTypes).Name);
+    }
+
     // ── TryLoadText / UpdateText ─────────────────────────────────────────────
 
     [Fact]

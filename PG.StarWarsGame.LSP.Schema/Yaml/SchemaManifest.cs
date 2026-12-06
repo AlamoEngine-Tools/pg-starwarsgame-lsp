@@ -24,10 +24,16 @@ public sealed class SchemaManifest
     public List<string> Meta { get; set; } = [];
 
     /// <summary>
-    ///     SHA-256 of all YAML file contents listed in this manifest (in declaration order:
-    ///     Tags, Types, Enums, Hardcoded, Meta). When present, <see cref="Cache.SchemaHttpCache" />
-    ///     uses this value for a fast single-compare cache validation instead of re-reading
-    ///     every cached YAML file from disk.
+    ///     Reference type files (<c>references.yaml</c>): the names a referenceType may give that are
+    ///     no type and no kind. Absent from a schema older than #457.
+    /// </summary>
+    public List<string> References { get; set; } = [];
+
+    /// <summary>
+    ///     SHA-256 of all YAML file contents listed in this manifest, as committed (in declaration order:
+    ///     Tags, Types, Kinds, Enums, Hardcoded, Meta, References). When present,
+    ///     <see cref="Cache.SchemaHttpCache" /> uses this value for a fast single-compare cache validation
+    ///     instead of re-reading every cached YAML file from disk.
     /// </summary>
     public string? BaselineHash { get; set; }
 }

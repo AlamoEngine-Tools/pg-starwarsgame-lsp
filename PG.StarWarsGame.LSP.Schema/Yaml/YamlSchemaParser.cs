@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Schema.Yaml.YamlKind;
+using PG.StarWarsGame.LSP.Schema.Yaml.YamlReferenceType;
 using PG.StarWarsGame.LSP.Schema.Yaml.YamlType;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -202,6 +203,20 @@ internal static class YamlSchemaParser
                 Behaviors = entry.Behaviors,
                 Flags = entry.Flags,
                 MemberOf = entry.MemberOf,
+                Description = entry.Description,
+                Notes = ReadNotes(entry.Notes)
+            });
+        return result;
+    }
+
+    public static List<ReferenceTypeDefinition> ParseReferenceTypeFile(string yaml)
+    {
+        var file = Deserializer.Deserialize<YamlReferenceTypeFile>(yaml);
+        var result = new List<ReferenceTypeDefinition>(file.ReferenceTypes.Count);
+        foreach (var entry in file.ReferenceTypes)
+            result.Add(new ReferenceTypeDefinition
+            {
+                Name = entry.Name,
                 Description = entry.Description,
                 Notes = ReadNotes(entry.Notes)
             });
