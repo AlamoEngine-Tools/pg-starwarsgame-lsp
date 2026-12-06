@@ -299,9 +299,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlFactProducer, XmlCloakFactProducer>();
         services.AddSingleton<IXmlFactProducer, XmlIonStunEffectFactProducer>();
         services.AddSingleton<IXmlFactProducer, StoryFactProducer>();
-        services.AddSingleton<IXmlFactProducer, HardcodedSetValueFactProducer>();
         services.AddSingleton<IXmlFactProducer, DamageTypeTailFactProducer>();
-        services.AddSingleton<IXmlDiagnosticsHandler, HardcodedSetValueHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, DamageTypesIncompleteHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, DamageTypeOutOfOrderHandler>();
 
@@ -314,7 +312,7 @@ public static class XmlLanguageServiceExtensions
 
         // Completion providers - add IXmlCompletionProvider implementations here for index-aware completion
         services.AddSingleton<IXmlCompletionProvider, GameObjectReferenceCompletionProvider>();
-        services.AddSingleton<IXmlCompletionProvider, HardcodedSetCompletionProvider>();
+        services.AddSingleton<IXmlCompletionProvider, EnumTokenCompletionProvider>();
         services.AddSingleton<IXmlCompletionProvider, LocalisationKeyCompletionProvider>();
         services.AddSingleton<IXmlCompletionProvider, AssetFileCompletionProvider>();
 

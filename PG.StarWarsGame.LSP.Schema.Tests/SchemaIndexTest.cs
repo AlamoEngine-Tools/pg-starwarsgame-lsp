@@ -243,27 +243,7 @@ public sealed class SchemaIndexTest
         var index = Build([("SomeType", [raw])], [faction]);
 
         Assert.Same(faction, index.GetTag("Affiliation")!.ObjectType);
-        Assert.Null(index.GetTag("Affiliation")!.HardcodedSet);
         Assert.Null(index.GetTag("Affiliation")!.Enum);
-    }
-
-    [Fact]
-    public void SchemaIndex_ResolvesHardcodedSet()
-    {
-        var set = new HardcodedReferenceSet { Name = "PlayerSide" };
-        var raw = new RawTagDefinition
-        {
-            Tag = "Side",
-            ValueType = XmlValueType.NameReference,
-            ReferenceKind = ReferenceKind.HardcodedSet,
-            ReferenceType = "PlayerSide"
-        };
-
-        var index = new SchemaIndex([("SomeType", [raw])], [], [], [set]);
-
-        Assert.Same(set, index.GetTag("Side")!.HardcodedSet);
-        Assert.Null(index.GetTag("Side")!.ObjectType);
-        Assert.Null(index.GetTag("Side")!.Enum);
     }
 
     [Fact]
@@ -286,7 +266,6 @@ public sealed class SchemaIndexTest
 
         Assert.Equal("SFXEventType", index.GetTag("Event_Type")!.Enum?.Name);
         Assert.Null(index.GetTag("Event_Type")!.ObjectType);
-        Assert.Null(index.GetTag("Event_Type")!.HardcodedSet);
     }
 
     [Fact]

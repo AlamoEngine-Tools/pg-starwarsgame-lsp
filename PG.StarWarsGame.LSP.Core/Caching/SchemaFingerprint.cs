@@ -91,14 +91,6 @@ public static class SchemaFingerprint
             sb.Append('\n');
         }
 
-        foreach (var set in schema.AllHardcodedSets.OrderBy(s => s.Name, StringComparer.Ordinal))
-        {
-            sb.Append("set:").Append(set.Name);
-            foreach (var v in set.Values.OrderBy(v => v.Name, StringComparer.Ordinal))
-                sb.Append('|').Append(v.Name);
-            sb.Append('\n');
-        }
-
         return ContentHasher.Hash(sb.ToString()).ToString("x16");
     }
 }

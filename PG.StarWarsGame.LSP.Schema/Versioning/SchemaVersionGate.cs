@@ -73,7 +73,7 @@ public sealed record SchemaVersionCheck(
 public static class SchemaVersionGate
 {
     /// <summary>npm-style range of schema contract versions this server implements.</summary>
-    public const string SupportedRange = ">=2.0.0 <3.0.0";
+    public const string SupportedRange = ">=3.0.0 <4.0.0";
 
     /// <summary>
     ///     Highest MAJOR covered by <see cref="SupportedRange" />. Declared separately because a
@@ -81,7 +81,7 @@ public static class SchemaVersionGate
     ///     have opposite outcomes. <c>SchemaVersionGateTest.SupportedRange_AgreesWith_HighestSupportedMajor</c>
     ///     keeps them in step.
     /// </summary>
-    public const int HighestSupportedMajor = 2;
+    public const int HighestSupportedMajor = 3;
 
     public static SchemaVersionCheck Check(string? declaredVersion, string supportedRange = SupportedRange)
     {

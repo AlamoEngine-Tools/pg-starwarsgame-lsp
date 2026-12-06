@@ -308,12 +308,12 @@ public sealed class HttpSchemaProviderTest
         Assert.True(provider.ReadyAsync.IsCompleted);
     }
 
-    private static string ManifestJson(string schemaVersion = "2.1.0")
+    private static string ManifestJson(string schemaVersion = "3.1.0")
     {
         return JsonSerializer.Serialize(new { schemaVersion, tags = new[] { "tags/Unit.yaml" } });
     }
 
-    private static SchemaHttpCache CacheHolding(string tag, string schemaVersion = "2.1.0")
+    private static SchemaHttpCache CacheHolding(string tag, string schemaVersion = "3.1.0")
     {
         var cache = new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
             NullLogger<SchemaHttpCache>.Instance);
@@ -326,10 +326,10 @@ public sealed class HttpSchemaProviderTest
     [Fact]
     public async Task LoadAsync_CachedTagMatches_LoadsWithoutAnyRequest()
     {
-        var cache = CacheHolding("v2.1.0");
+        var cache = CacheHolding("v3.1.0");
         var provider = new HttpSchemaProvider(
             new HttpClient(new FakeFailingHttpHandler(new HttpRequestException("offline"))),
-            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance, "v2.1.0");
+            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance, "v3.1.0");
 
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
@@ -341,28 +341,28 @@ public sealed class HttpSchemaProviderTest
     [Fact]
     public async Task LoadAsync_CachedTagDiffers_FetchesAndRecordsTheNewTag()
     {
-        var cache = CacheHolding("v2.1.0");
+        var cache = CacheHolding("v3.1.0");
         var fake = new FakeHttpMessageHandler(req =>
             req.RequestUri!.AbsolutePath.EndsWith("_index.json")
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("2.2.0")) }
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("3.2.0")) }
                 : YamlResponse(MassYaml));
         var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
-            NullLogger<HttpSchemaProvider>.Instance, "v2.2.0");
+            NullLogger<HttpSchemaProvider>.Instance, "v3.2.0");
 
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(fake.Requests);
-        Assert.Equal("v2.2.0", cache.CachedTag);
-        Assert.Equal("2.2.0", provider.LastVersionCheck?.DeclaredVersion);
+        Assert.Equal("v3.2.0", cache.CachedTag);
+        Assert.Equal("3.2.0", provider.LastVersionCheck?.DeclaredVersion);
     }
 
     [Fact]
     public async Task LoadAsync_WithoutATag_LeavesNoTagInTheCache()
     {
-        var cache = CacheHolding("v2.1.0");
+        var cache = CacheHolding("v3.1.0");
         var fake = new FakeHttpMessageHandler(req =>
             req.RequestUri!.AbsolutePath.EndsWith("_index.json")
-                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("2.3.0")) }
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("3.3.0")) }
                 : YamlResponse(MassYaml));
         var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
             NullLogger<HttpSchemaProvider>.Instance);

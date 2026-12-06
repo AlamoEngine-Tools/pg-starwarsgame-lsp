@@ -1618,14 +1618,19 @@ public sealed class XmlGameDocumentParserTest
     }
 
     [Fact]
-    public async Task ParseAsync_TypeReferenceList_With_HardcodedSet_ReferenceKind_Does_Not_Emit_Reference()
+    public async Task ParseAsync_TypeReferenceList_Of_A_SchemaFixed_Enum_Does_Not_Emit_Reference()
     {
         var schema = new SchemaProviderBuilder().Build();
         var tag = new XmlTagDefinition
         {
             Tag = "Behavior",
             ValueType = XmlValueType.TypeReferenceList,
-            ReferenceKind = ReferenceKind.HardcodedSet
+            ReferenceKind = ReferenceKind.Enum,
+            Enum = new EnumDefinition
+            {
+                Name = "BehaviorModule", Kind = EnumKind.SchemaFixed,
+                Values = [new EnumValueDefinition { Name = "SELECTABLE" }]
+            }
         };
         schema.Add(tag);
 

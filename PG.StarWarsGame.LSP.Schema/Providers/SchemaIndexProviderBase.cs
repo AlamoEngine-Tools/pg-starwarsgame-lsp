@@ -67,8 +67,6 @@ public abstract class SchemaIndexProviderBase : ISchemaProvider
 
     public IReadOnlyList<EnumDefinition> AllEnums => _current.AllEnums;
 
-    public IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets => _current.AllHardcodedSets;
-
     public IReadOnlyList<MetafileDefinition> AllMetafiles => _current.AllMetafiles;
 
     public IReadOnlyList<ScannedDirectoryDefinition> AllScannedDirectories => _current.AllScannedDirectories;

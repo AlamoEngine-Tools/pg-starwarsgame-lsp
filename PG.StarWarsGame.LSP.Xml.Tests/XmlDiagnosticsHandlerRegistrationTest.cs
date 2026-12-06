@@ -337,7 +337,9 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // 163 -> 164: CloakKeepsPartsHandler (#449). The parts a cloak neither hides nor shows.
         // 164 -> 165: IonEffectsNeverHiddenHandler. The ion stun effects a type without the
         // ION_STUN_EFFECT behaviour draws from the start.
-        const int expectedHandlerCount = 165;
+        // 165 -> 164: HardcodedSetValueHandler retired (#503). The hardcoded sets are schema-fixed
+        // enums, and DynamicEnumValueHandler checks every tag naming enum members token by token.
+        const int expectedHandlerCount = 164;
 
         Assert.Equal(expectedHandlerCount, RegisteredHandlerTypes().Count);
     }
@@ -346,8 +348,9 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
     ///     The publisher runs the producers in registration order, and that order is the order the
     ///     diagnostics come out in - so it is pinned here, as the publisher's own phases had it before
     ///     the producers became one collection (#307): the document's facts, the index's, the variant
-    ///     chain's, the layers', the hardpoints', the damage stages', the cloaks', the story's, then the two rules
-    ///     that used to run after dispatch.
+    ///     chain's, the layers', the hardpoints', the damage stages', the cloaks', the story's, then the damage
+    ///     type rule that used to run after dispatch. The hardcoded-set rule beside it became a handler of
+    ///     the document's own facts (#503).
     /// </summary>
     [Fact]
     public void FactProducers_AreRegisteredInThePublishersOrder()
@@ -364,8 +367,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         [
             typeof(XmlDocumentFactProducer), typeof(XmlIndexFactProducer), typeof(XmlVariantFactProducer),
             typeof(XmlHardpointFactProducer), typeof(XmlDamageStageFactProducer), typeof(XmlCloakFactProducer),
-            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(HardcodedSetValueFactProducer),
-            typeof(DamageTypeTailFactProducer)
+            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(DamageTypeTailFactProducer)
         ], producers);
     }
 

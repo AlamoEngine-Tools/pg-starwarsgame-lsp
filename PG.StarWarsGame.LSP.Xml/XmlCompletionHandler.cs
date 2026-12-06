@@ -234,9 +234,10 @@ public sealed class XmlCompletionHandler : CompletionHandlerBase
 
     private static bool HasCompletions(XmlTagDefinition tagDef)
     {
-        return tagDef.ReferenceKind is ReferenceKind.XmlObject or ReferenceKind.HardcodedSet
+        return tagDef.ReferenceKind is ReferenceKind.XmlObject
                    or ReferenceKind.LocalisationKey or ReferenceKind.TextureFile or ReferenceKind.ModelFile
                    or ReferenceKind.AudioFile or ReferenceKind.MapFile or ReferenceKind.BoneName ||
+               EnumTokens.Applies(tagDef) ||
                tagDef.ValueType is XmlValueType.Boolean or XmlValueType.DynamicEnumValue ||
                TupleValueTypes.Contains(tagDef.ValueType);
     }

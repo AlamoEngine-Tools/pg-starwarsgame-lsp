@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Schema.Tests;
 public sealed class SchemaReleaseResolverTest
 {
     private const string Repository = "AlamoEngine-Tools/eaw-schema";
-    private const string Range = ">=2.0.0 <3.0.0";
+    private const string Range = ">=3.0.0 <4.0.0";
 
     private static object Release(string tag, bool draft = false, bool prerelease = false)
     {
@@ -46,40 +46,40 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task TheHighestReleaseInRange_Wins()
     {
-        var release = await ResolveAsync(Release("v2.1.0"), Release("v2.2.0"), Release("v2.0.5"));
+        var release = await ResolveAsync(Release("v3.1.0"), Release("v3.2.0"), Release("v3.0.5"));
 
-        Assert.Equal("v2.2.0", release?.Tag);
-        Assert.Equal("2.2.0", release?.Version.ToString());
+        Assert.Equal("v3.2.0", release?.Tag);
+        Assert.Equal("3.2.0", release?.Version.ToString());
     }
 
     [Fact]
     public async Task ANewerMajor_IsSkipped()
     {
-        var release = await ResolveAsync(Release("v3.0.0"), Release("v2.1.0"));
+        var release = await ResolveAsync(Release("v4.0.0"), Release("v3.1.0"));
 
-        Assert.Equal("v2.1.0", release?.Tag);
+        Assert.Equal("v3.1.0", release?.Tag);
     }
 
     [Fact]
     public async Task AnOlderMajorOnly_ResolvesNothing()
     {
-        Assert.Null(await ResolveAsync(Release("v1.9.0")));
+        Assert.Null(await ResolveAsync(Release("v2.9.0")));
     }
 
     [Fact]
     public async Task ADraft_IsSkipped()
     {
-        var release = await ResolveAsync(Release("v2.3.0", true), Release("v2.1.0"));
+        var release = await ResolveAsync(Release("v3.3.0", true), Release("v3.1.0"));
 
-        Assert.Equal("v2.1.0", release?.Tag);
+        Assert.Equal("v3.1.0", release?.Tag);
     }
 
     [Fact]
     public async Task AReleaseMarkedPrerelease_IsSkipped()
     {
-        var release = await ResolveAsync(Release("v2.3.0", prerelease: true), Release("v2.1.0"));
+        var release = await ResolveAsync(Release("v3.3.0", prerelease: true), Release("v3.1.0"));
 
-        Assert.Equal("v2.1.0", release?.Tag);
+        Assert.Equal("v3.1.0", release?.Tag);
     }
 
     // A tag can carry a prerelease suffix without the release being flagged as one; the suffix
@@ -87,29 +87,29 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task APrereleaseSuffix_IsSkippedEvenWhenTheReleaseIsNotFlagged()
     {
-        var release = await ResolveAsync(Release("v2.3.0-rc.1"), Release("v2.1.0"));
+        var release = await ResolveAsync(Release("v3.3.0-rc.1"), Release("v3.1.0"));
 
-        Assert.Equal("v2.1.0", release?.Tag);
+        Assert.Equal("v3.1.0", release?.Tag);
     }
 
     [Theory]
     [InlineData("latest")]
-    [InlineData("v2.1")]
-    [InlineData("schema-2.1.0")]
-    [InlineData("v2.1.0.4")]
+    [InlineData("v3.1")]
+    [InlineData("schema-3.1.0")]
+    [InlineData("v3.1.0.4")]
     public async Task AMalformedTag_IsSkipped(string tag)
     {
-        var release = await ResolveAsync(Release(tag), Release("v2.0.0"));
+        var release = await ResolveAsync(Release(tag), Release("v3.0.0"));
 
-        Assert.Equal("v2.0.0", release?.Tag);
+        Assert.Equal("v3.0.0", release?.Tag);
     }
 
     [Fact]
     public async Task ATagWithoutThePrefix_IsAccepted()
     {
-        var release = await ResolveAsync(Release("2.1.0"));
+        var release = await ResolveAsync(Release("3.1.0"));
 
-        Assert.Equal("2.1.0", release?.Tag);
+        Assert.Equal("3.1.0", release?.Tag);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task ACallerCancellation_IsNotSwallowed()
     {
-        var (resolver, _) = Build(_ => Releases(Release("v2.1.0")));
+        var (resolver, _) = Build(_ => Releases(Release("v3.1.0")));
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -169,7 +169,7 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task TheRequest_ListsTheRepositorysReleases()
     {
-        var (resolver, fake) = Build(_ => Releases(Release("v2.1.0")));
+        var (resolver, fake) = Build(_ => Releases(Release("v3.1.0")));
 
         await resolver.ResolveAsync(Repository, ct: TestContext.Current.CancellationToken);
 
@@ -182,7 +182,7 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task TheRequest_CarriesAUserAgentAndTheGitHubMediaType()
     {
-        var (resolver, fake) = Build(_ => Releases(Release("v2.1.0")));
+        var (resolver, fake) = Build(_ => Releases(Release("v3.1.0")));
 
         await resolver.ResolveAsync(Repository, ct: TestContext.Current.CancellationToken);
 
@@ -195,10 +195,10 @@ public sealed class SchemaReleaseResolverTest
     [Fact]
     public async Task TheDefaultRange_IsTheGatesRange()
     {
-        var (resolver, _) = Build(_ => Releases(Release("v3.0.0"), Release("v2.4.1")));
+        var (resolver, _) = Build(_ => Releases(Release("v4.0.0"), Release("v3.4.1")));
 
         var release = await resolver.ResolveAsync(Repository, ct: TestContext.Current.CancellationToken);
 
-        Assert.Equal("v2.4.1", release?.Tag);
+        Assert.Equal("v3.4.1", release?.Tag);
     }
 }

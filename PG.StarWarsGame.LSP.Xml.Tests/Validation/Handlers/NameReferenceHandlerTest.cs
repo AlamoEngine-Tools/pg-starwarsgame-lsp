@@ -42,61 +42,26 @@ public sealed class NameReferenceHandlerTest
         Assert.Empty(results);
     }
 
-    // ── HardcodedSet validation ──────────────────────────────────────────────
-
-    private static XmlTagDefinition HardcodedTag(HardcodedReferenceSet set)
-    {
-        return new XmlTagDefinition
-        {
-            Tag = "Type",
-            ValueType = XmlValueType.NameReference,
-            ReferenceKind = ReferenceKind.HardcodedSet,
-            HardcodedSet = set
-        };
-    }
-
-    private static HardcodedReferenceSet AbilityTypeSet(params string[] names)
-    {
-        return new HardcodedReferenceSet
-        {
-            Name = "AbilityType",
-            Values = names.Select(n => new HardcodedReferenceSetValue { Name = n }).ToList()
-        };
-    }
-
-    [Theory]
-    [InlineData("HUNT")]
-    [InlineData("hunt")]
-    [InlineData("Force_Cloak")]
-    public void HardcodedSet_KnownValue_ReturnsNoDiagnostics(string value)
-    {
-        var tag = HardcodedTag(AbilityTypeSet("HUNT", "Force_Cloak", "DEFEND"));
-        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
-        Assert.Empty(results);
-    }
-
+    /// <summary>
+    ///     A name of a schema-fixed enum member is <see cref="DynamicEnumValueHandler" />'s to judge, with the
+    ///     tag's value groups; this check reporting it too gave one misspelling two errors (#503).
+    /// </summary>
     [Fact]
-    public void HardcodedSet_UnknownValue_ReturnsError()
-    {
-        var tag = HardcodedTag(AbilityTypeSet("HUNT", "DEFEND"));
-        var results = Sut
-            .Handle(XmlHandlerTestFixtures.MakeFact(tag, "UNKNOWN_ABILITY"), XmlHandlerTestFixtures.EmptyCtx).ToList();
-        var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
-    }
-
-    [Fact]
-    public void HardcodedSet_NoSet_ReturnsNoDiagnostics()
+    public void AnUnknownEnumMemberName_IsNotThisChecksToReport()
     {
         var tag = new XmlTagDefinition
         {
             Tag = "Type",
             ValueType = XmlValueType.NameReference,
-            ReferenceKind = ReferenceKind.HardcodedSet,
-            HardcodedSet = null
+            ReferenceKind = ReferenceKind.Enum,
+            Enum = new EnumDefinition
+            {
+                Name = "AbilityType", Kind = EnumKind.SchemaFixed,
+                Values = [new EnumValueDefinition { Name = "HUNT" }]
+            }
         };
-        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "ANYTHING"), XmlHandlerTestFixtures.EmptyCtx)
-            .ToList();
-        Assert.Empty(results);
+
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "UNKNOWN_ABILITY"),
+            XmlHandlerTestFixtures.EmptyCtx));
     }
 }

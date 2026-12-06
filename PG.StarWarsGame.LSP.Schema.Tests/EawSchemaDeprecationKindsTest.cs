@@ -34,14 +34,6 @@ public sealed class EawSchemaDeprecationKindsTest
                 found.Add((value.Name, rel, note));
         }
 
-        foreach (var rel in EawSchemaRepo.YamlFiles("hardcoded"))
-        {
-            var set = YamlSchemaParser.ParseHardcodedSetFile(EawSchemaRepo.Read(rel));
-            foreach (var value in set.Values)
-            foreach (var note in value.Notes)
-                found.Add((value.Name, rel, note));
-        }
-
         foreach (var rel in EawSchemaRepo.YamlFiles("tags"))
         foreach (var tag in YamlSchemaParser.ParseTagFile(EawSchemaRepo.Read(rel)))
         foreach (var note in tag.Notes)

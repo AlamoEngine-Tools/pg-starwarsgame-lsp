@@ -19,6 +19,10 @@ namespace PG.StarWarsGame.LSP.Xml.Tests;
 
 public sealed class XmlCompletionHandlerTest
 {
+    /// <summary>A schema-fixed enum, so a name or list tag referencing it has completions (#503).</summary>
+    private static readonly EnumDefinition FixedEnum = new()
+        { Name = "BehaviorModule", Kind = EnumKind.SchemaFixed, Values = [] };
+
     // ── ability sub-object tag-name completions ───────────────────────────────
 
     private const string AbilityXmlForCompletion =
@@ -569,7 +573,7 @@ public sealed class XmlCompletionHandlerTest
         schema.AddForType("SpaceUnit", new XmlTagDefinition
         {
             Tag = "Behavior", ValueType = XmlValueType.TypeReferenceList,
-            ReferenceKind = ReferenceKind.HardcodedSet
+            ReferenceKind = ReferenceKind.Enum, Enum = FixedEnum
         });
 
         // line 2: <Behavior>SHIELDED,</Behavior>
@@ -595,11 +599,13 @@ public sealed class XmlCompletionHandlerTest
         schema.Add(new GameObjectTypeDefinition { TypeName = "SpaceUnit", NameTag = "Name" });
         schema.AddForType("SpaceUnit", new XmlTagDefinition
         {
-            Tag = "Behavior", ValueType = XmlValueType.TypeReferenceList, ReferenceKind = ReferenceKind.HardcodedSet
+            Tag = "Behavior", ValueType = XmlValueType.TypeReferenceList, ReferenceKind = ReferenceKind.Enum,
+            Enum = FixedEnum
         });
         schema.AddForType("SpaceUnit", new XmlTagDefinition
         {
-            Tag = "Armor_Type", ValueType = XmlValueType.TypeReferenceList, ReferenceKind = ReferenceKind.HardcodedSet
+            Tag = "Armor_Type", ValueType = XmlValueType.TypeReferenceList, ReferenceKind = ReferenceKind.Enum,
+            Enum = FixedEnum
         });
 
         const string text =
@@ -898,7 +904,7 @@ public sealed class XmlCompletionHandlerTest
     }
 
     [Fact]
-    public async Task Handle_ValueCompletion_HardcodedSetTag_ProvidersAreCalled()
+    public async Task Handle_ValueCompletion_EnumNameTag_ProvidersAreCalled()
     {
         var capturing = new CapturingCompletionProvider();
         var registry = new FakeFileTypeRegistry();
@@ -908,7 +914,8 @@ public sealed class XmlCompletionHandlerTest
         schema.Add(new GameObjectTypeDefinition { TypeName = "SpaceUnit", NameTag = "Name" });
         schema.AddForType("SpaceUnit", new XmlTagDefinition
         {
-            Tag = "Ship_Class", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.HardcodedSet
+            Tag = "Ship_Class", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.Enum,
+            Enum = FixedEnum
         });
 
         host.AddOrUpdate(TestUri.ToString(),
@@ -1005,10 +1012,10 @@ public sealed class XmlCompletionHandlerTest
         {
             Tag = "Unit_Abilities_Data", ValueType = XmlValueType.GuiActivatedAbilityDefinitionSubObjectList
         });
-        // UnitAbility.Type = HardcodedSet (the correct def) - added first
+        // UnitAbility.Type = the AbilityType enum (the correct def) - added first
         schema.AddForType("UnitAbility", new XmlTagDefinition
         {
-            Tag = "Type", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.HardcodedSet
+            Tag = "Type", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.Enum, Enum = FixedEnum
         });
         // SpaceUnit.Type = XmlObject (the wrong def) - added last so flat GetTag returns this
         schema.AddForType("SpaceUnit", new XmlTagDefinition
@@ -1023,7 +1030,7 @@ public sealed class XmlCompletionHandlerTest
         // line 4: "<Type>HUNT</Type>"; col 6 = inside body (after '<Type>')
         await handler.Handle(At(4, 6), CancellationToken.None);
 
-        Assert.Equal(ReferenceKind.HardcodedSet, capturing.LastTagDef?.ReferenceKind);
+        Assert.Equal(ReferenceKind.Enum, capturing.LastTagDef?.ReferenceKind);
     }
 
     [Fact]
@@ -1240,27 +1247,25 @@ public sealed class XmlCompletionHandlerTest
     }
 
     [Fact]
-    public async Task Handle_AbilitySfxMap_Slot0_OffersAbilityTypeHardcodedSet()
+    public async Task Handle_AbilitySfxMap_Slot0_OffersAbilityTypeEnum()
     {
         var registry = new FakeFileTypeRegistry();
         registry.Register("test.xml", ImmutableArray.Create("Faction"));
-        var capturing = new CapturingCompletionProvider();
-        var (handler, host, schema, _) = Build(registry, completion: capturing);
+        var (handler, host, schema, proposals) = Build(registry);
 
         schema.Add(new GameObjectTypeDefinition { TypeName = "Faction", NameTag = "Name" });
         schema.AddForType("Faction", new XmlTagDefinition
         {
             Tag = "Ability_SFX", ValueType = XmlValueType.AbilitySfxMap
         });
-        schema.Add(new HardcodedReferenceSet { Name = "AbilityType" });
+        schema.Add(new EnumDefinition { Name = "AbilityType", Kind = EnumKind.SchemaFixed, Values = [] });
 
         host.AddOrUpdate(TestUri.ToString(),
             "<Root>\n<Faction Name=\"X\">\n<Ability_SFX></Ability_SFX>\n</Faction>\n</Root>", 1);
 
         await handler.Handle(At(2, 13), CancellationToken.None);
 
-        Assert.Equal(ReferenceKind.HardcodedSet, capturing.LastTagDef?.ReferenceKind);
-        Assert.Equal("AbilityType", capturing.LastTagDef?.HardcodedSet?.Name);
+        Assert.Equal("AbilityType", proposals.LastTag?.Enum?.Name);
     }
 
     [Fact]

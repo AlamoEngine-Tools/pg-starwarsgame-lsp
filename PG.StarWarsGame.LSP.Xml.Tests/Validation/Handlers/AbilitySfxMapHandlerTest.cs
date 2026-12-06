@@ -50,12 +50,13 @@ public sealed class AbilitySfxMapHandlerTest
 
     private static DiagnosticsContext CtxWithAbilityTypeSet(params string[] names)
     {
-        var set = new HardcodedReferenceSet
+        var abilityTypes = new EnumDefinition
         {
             Name = "AbilityType",
-            Values = names.Select(n => new HardcodedReferenceSetValue { Name = n }).ToList()
+            Kind = EnumKind.SchemaFixed,
+            Values = names.Select(n => new EnumValueDefinition { Name = n }).ToList()
         };
-        return new DiagnosticsContext(new SchemaProviderBuilder().WithHardcodedSet(set).Build(), GameIndex.Empty,
+        return new DiagnosticsContext(new SchemaProviderBuilder().WithEnum(abilityTypes).Build(), GameIndex.Empty,
             "file:///test.xml", "en") { Messages = TestCatalogues.English };
     }
 

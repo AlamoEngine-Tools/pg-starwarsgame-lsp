@@ -46,70 +46,6 @@ public sealed class EawSchemaA1TagTest
         Assert.Equal(ReferenceKind.LocalisationKey, tag.ReferenceKind);
     }
 
-    // ── GameObjectType:Primary_Locomotor_Name ────────────────────────────────
-
-    [Fact]
-    public void GameObjectType_PrimaryLocomotorName_IsHardcodedSetBehaviorModuleWithLocomotorGroup()
-    {
-        var tag = Schema.GetTagsForType("GameObjectType")
-            .First(t => string.Equals(t.Tag, "Primary_Locomotor_Name", StringComparison.OrdinalIgnoreCase));
-
-        Assert.Equal(ReferenceKind.HardcodedSet, tag.ReferenceKind);
-        Assert.NotNull(tag.HardcodedSet);
-        Assert.Equal("BehaviorModule", tag.HardcodedSet.Name, StringComparer.OrdinalIgnoreCase);
-        Assert.Equal(["Locomotor"], tag.ValueGroups);
-    }
-
-    [Fact]
-    public void GameObjectType_SecondaryLocomotorName_IsHardcodedSetBehaviorModuleWithLocomotorGroup()
-    {
-        var tag = Schema.GetTagsForType("GameObjectType")
-            .First(t => string.Equals(t.Tag, "Secondary_Locomotor_Name", StringComparison.OrdinalIgnoreCase));
-
-        Assert.Equal(ReferenceKind.HardcodedSet, tag.ReferenceKind);
-        Assert.NotNull(tag.HardcodedSet);
-        Assert.Equal("BehaviorModule", tag.HardcodedSet.Name, StringComparer.OrdinalIgnoreCase);
-        Assert.Equal(["Locomotor"], tag.ValueGroups);
-    }
-
-    // ── BehaviorModule locomotor group membership ────────────────────────────
-
-    [Fact]
-    public void BehaviorModule_WalkLocomotor_HasLocomotorGroup()
-    {
-        var set = Schema.AllHardcodedSets
-            .First(s => string.Equals(s.Name, "BehaviorModule", StringComparison.OrdinalIgnoreCase));
-
-        var value = set.Values.First(v => string.Equals(v.Name, "WALK_LOCOMOTOR", StringComparison.OrdinalIgnoreCase));
-
-        Assert.Contains("Locomotor", value.Groups, StringComparer.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BehaviorModule_JetpackLocomotor_ExistsAndHasLocomotorGroup()
-    {
-        var set = Schema.AllHardcodedSets
-            .First(s => string.Equals(s.Name, "BehaviorModule", StringComparison.OrdinalIgnoreCase));
-
-        var value = set.Values.FirstOrDefault(v =>
-            string.Equals(v.Name, "JETPACK_LOCOMOTOR", StringComparison.OrdinalIgnoreCase));
-
-        Assert.NotNull(value);
-        Assert.Contains("Locomotor", value.Groups, StringComparer.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void BehaviorModule_AbilityCountdown_DoesNotHaveLocomotorGroup()
-    {
-        var set = Schema.AllHardcodedSets
-            .First(s => string.Equals(s.Name, "BehaviorModule", StringComparison.OrdinalIgnoreCase));
-
-        var value =
-            set.Values.First(v => string.Equals(v.Name, "ABILITY_COUNTDOWN", StringComparison.OrdinalIgnoreCase));
-
-        Assert.DoesNotContain("Locomotor", value.Groups, StringComparer.OrdinalIgnoreCase);
-    }
-
     // ── schema loader ────────────────────────────────────────────────────────
 
     private static SchemaIndex LoadEawSchemaIndex()
@@ -133,12 +69,7 @@ public sealed class EawSchemaA1TagTest
             .Select(f => YamlSchemaParser.ParseEnumFile(File.ReadAllText(f)))
             .ToList();
 
-        var hardcoded = Directory
-            .GetFiles(Path.Combine(root, "hardcoded"), "*.yaml")
-            .Select(f => YamlSchemaParser.ParseHardcodedSetFile(File.ReadAllText(f)))
-            .ToList();
-
-        return new SchemaIndex(tagsByType, types, enums, hardcoded);
+        return new SchemaIndex(tagsByType, types, enums);
     }
 
     private static string? FindSchemaRoot()

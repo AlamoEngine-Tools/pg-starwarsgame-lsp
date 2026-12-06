@@ -14,8 +14,6 @@ public interface ISchemaProvider
 
     IReadOnlyList<EnumDefinition> AllEnums { get; }
 
-    IReadOnlyList<HardcodedReferenceSet> AllHardcodedSets { get; }
-
     IReadOnlyList<MetafileDefinition> AllMetafiles { get; }
 
     /// <summary>

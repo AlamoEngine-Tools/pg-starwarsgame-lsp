@@ -84,7 +84,6 @@ internal static class XmlPublisherFixture
             new XmlCloakFactProducer(schema, tagSource),
             new XmlIonStunEffectFactProducer(schema, tagSource),
             new StoryFactProducer(schema, fileTypeRegistry, fileHelper),
-            new HardcodedSetValueFactProducer(schema, fileTypeRegistry, fileHelper),
             new DamageTypeTailFactProducer()
         ];
     }

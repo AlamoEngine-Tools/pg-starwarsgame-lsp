@@ -19,8 +19,9 @@ public sealed class SchemaManifest
     /// <summary>Object kind files (<c>kinds.yaml</c>). Absent from a schema older than 1.1.0.</summary>
     public List<string> Kinds { get; set; } = [];
 
+    /// <summary>Enum files, the engine's hardcoded name lists among them since schema 3.0.0 (#503).</summary>
     public List<string> Enums { get; set; } = [];
-    public List<string> Hardcoded { get; set; } = [];
+
     public List<string> Meta { get; set; } = [];
 
     /// <summary>
@@ -31,7 +32,7 @@ public sealed class SchemaManifest
 
     /// <summary>
     ///     SHA-256 of all YAML file contents listed in this manifest, as committed (in declaration order:
-    ///     Tags, Types, Kinds, Enums, Hardcoded, Meta, References). When present,
+    ///     Tags, Types, Kinds, Enums, Meta, References). When present,
     ///     <see cref="Cache.SchemaHttpCache" /> uses this value for a fast single-compare cache validation
     ///     instead of re-reading every cached YAML file from disk.
     /// </summary>

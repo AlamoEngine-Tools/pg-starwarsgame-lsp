@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Schema.Tests;
 public sealed class SchemaHttpCacheTest
 {
     private const string TagYaml = "tags:\n  - tag: Mass\n    type: Float\n";
-    private const string HardcodedYaml = "name: TestModule\nvalues:\n  - name: TEST_VALUE\n";
+    private const string EnumYaml = "name: TestModule\nvalues:\n  - name: TEST_VALUE\n";
 
     private const string MetaYaml =
         "metafiles:\n  - path: data/xml/test.xml\n    metaFileType: fileRegistry\n    duplicateNames: firstWins\n    types:\n      - GameObjectType\n";
@@ -121,12 +121,12 @@ public sealed class SchemaHttpCacheTest
         var manifest = new SchemaManifest
         {
             Tags = ["tags/Unit.yaml"],
-            Hardcoded = ["hardcoded/TestModule.yaml"],
+            Enums = ["enums/TestModule.yaml"],
             BaselineHash = "abc123"
         };
         fs.AddFile(Path.Combine(CacheDir, "_index.sha256"), new MockFileData("abc123"));
         fs.AddFile(Path.Combine(CacheDir, "tags/Unit.yaml"), new MockFileData(TagYaml));
-        // hardcoded/TestModule.yaml intentionally absent
+        // enums/TestModule.yaml intentionally absent
 
         var result = cache.TryLoad("{}", manifest, out _);
 
@@ -134,7 +134,7 @@ public sealed class SchemaHttpCacheTest
     }
 
     [Fact]
-    public void TryLoad_ReturnsTrue_WhenBaselineHashMatches_IncludingHardcodedAndMeta()
+    public void TryLoad_ReturnsTrue_WhenBaselineHashMatches_IncludingEnumsAndMeta()
     {
         var fs = new MockFileSystem();
         var cache = BuildCache(fs);
@@ -142,19 +142,19 @@ public sealed class SchemaHttpCacheTest
         var manifest = new SchemaManifest
         {
             Tags = ["tags/Unit.yaml"],
-            Hardcoded = ["hardcoded/TestModule.yaml"],
+            Enums = ["enums/TestModule.yaml"],
             Meta = ["meta/test.yaml"],
             BaselineHash = baselineHash
         };
         fs.AddFile(Path.Combine(CacheDir, "_index.sha256"), new MockFileData(baselineHash));
         fs.AddFile(Path.Combine(CacheDir, "tags/Unit.yaml"), new MockFileData(TagYaml));
-        fs.AddFile(Path.Combine(CacheDir, "hardcoded/TestModule.yaml"), new MockFileData(HardcodedYaml));
+        fs.AddFile(Path.Combine(CacheDir, "enums/TestModule.yaml"), new MockFileData(EnumYaml));
         fs.AddFile(Path.Combine(CacheDir, "meta/test.yaml"), new MockFileData(MetaYaml));
 
         var result = cache.TryLoad("{}", manifest, out var index);
 
         Assert.True(result);
-        Assert.NotEmpty(index.AllHardcodedSets);
+        Assert.NotEmpty(index.AllEnums);
         Assert.NotEmpty(index.AllMetafiles);
     }
 
@@ -190,7 +190,7 @@ public sealed class SchemaHttpCacheTest
     // ── Round-trip ───────────────────────────────────────────────────────────
 
     [Fact]
-    public void RoundTrip_WithBaselineHash_LoadsHardcodedAndMetaFromDisk()
+    public void RoundTrip_WithBaselineHash_LoadsEnumsAndMetaFromDisk()
     {
         var fs = new MockFileSystem();
         var cache = BuildCache(fs);
@@ -198,47 +198,47 @@ public sealed class SchemaHttpCacheTest
         var manifest = new SchemaManifest
         {
             Tags = ["tags/Unit.yaml"],
-            Hardcoded = ["hardcoded/TestModule.yaml"],
+            Enums = ["enums/TestModule.yaml"],
             Meta = ["meta/test.yaml"],
             BaselineHash = baselineHash
         };
 
         cache.Update("{}", [
             ("tags/Unit.yaml", TagYaml),
-            ("hardcoded/TestModule.yaml", HardcodedYaml),
+            ("enums/TestModule.yaml", EnumYaml),
             ("meta/test.yaml", MetaYaml)
         ], baselineHash);
 
         var result = cache.TryLoad("{}", manifest, out var index);
 
         Assert.True(result);
-        Assert.NotEmpty(index.AllHardcodedSets);
+        Assert.NotEmpty(index.AllEnums);
         Assert.NotEmpty(index.AllMetafiles);
     }
 
     [Fact]
-    public void RoundTrip_WithoutBaselineHash_IncludesHardcodedAndMetaInChecksum()
+    public void RoundTrip_WithoutBaselineHash_IncludesEnumsAndMetaInChecksum()
     {
         var fs = new MockFileSystem();
         var cache = BuildCache(fs);
         var manifest = new SchemaManifest
         {
             Tags = ["tags/Unit.yaml"],
-            Hardcoded = ["hardcoded/TestModule.yaml"],
+            Enums = ["enums/TestModule.yaml"],
             Meta = ["meta/test.yaml"]
             // No BaselineHash
         };
 
         cache.Update("{}", [
             ("tags/Unit.yaml", TagYaml),
-            ("hardcoded/TestModule.yaml", HardcodedYaml),
+            ("enums/TestModule.yaml", EnumYaml),
             ("meta/test.yaml", MetaYaml)
         ]);
 
         var result = cache.TryLoad("{}", manifest, out var index);
 
         Assert.True(result);
-        Assert.NotEmpty(index.AllHardcodedSets);
+        Assert.NotEmpty(index.AllEnums);
         Assert.NotEmpty(index.AllMetafiles);
     }
 

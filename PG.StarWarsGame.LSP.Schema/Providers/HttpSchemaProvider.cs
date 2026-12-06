@@ -160,7 +160,6 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
         var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
         var types = new List<GameObjectTypeDefinition>();
         var enums = new List<RawEnumDefinition>();
-        var hardcodedSets = new List<HardcodedReferenceSet>();
         var metafiles = new List<MetafileDefinition>();
         var scannedDirectories = new List<ScannedDirectoryDefinition>();
         var kinds = new List<ObjectKindDefinition>();
@@ -239,27 +238,6 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
                 fetchedFiles.Add((path, raw));
         }
 
-        foreach (var path in manifest.Hardcoded)
-        {
-            var (parsed, raw) = await FetchYamlAsync<HardcodedReferenceSet>(
-                path, yaml => [YamlSchemaParser.ParseHardcodedSetFile(yaml)], ct);
-            if (parsed is null)
-            {
-                var fallback = Current.AllHardcodedSets;
-                if (fallback.Count == 0)
-                    _logger.LogWarning(
-                        "304 Not Modified for '{Path}' but no prior schema in memory - treating as empty", path);
-                hardcodedSets.AddRange(fallback);
-            }
-            else
-            {
-                hardcodedSets.AddRange(parsed);
-            }
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
-        }
-
         foreach (var path in manifest.Meta)
         {
             var (parsed, raw) = await FetchYamlAsync<MetafileDefinition>(
@@ -303,16 +281,15 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
             _rawTagFallbacks[tn] = tags;
         _rawEnumFallbacks = [.. enums];
 
-        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories,
+        Publish(new SchemaIndex(tagsByType, types, enums, metafiles, kinds, scannedDirectories,
             referenceTypes));
         _readyTcs.TrySetResult();
 
         _cache.Update(indexJson, fetchedFiles, manifest.BaselineHash, _releaseTag);
 
         _logger.LogInformation(
-            "Schema index built: {TagCount} tags, {TypeCount} types, {KindCount} kinds, {EnumCount} enums, {HardcodedCount} hardcoded set(s)",
-            Current.AllTags.Count, Current.AllObjectTypes.Count, Current.AllKinds.Count, Current.AllEnums.Count,
-            Current.AllHardcodedSets.Count);
+            "Schema index built: {TagCount} tags, {TypeCount} types, {KindCount} kinds, {EnumCount} enums",
+            Current.AllTags.Count, Current.AllObjectTypes.Count, Current.AllKinds.Count, Current.AllEnums.Count);
     }
 
     // Returns (parsed, rawYaml). rawYaml is null on 304 (ETag hit); parsed is null on 304 too.

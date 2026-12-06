@@ -185,7 +185,7 @@ public sealed class SchemaNotesTest
     }
 
     [Fact]
-    public void AHardcodedSetAndItsValues_CarryNotes()
+    public void AnEngineNameListAndItsValues_CarryNotes()
     {
         const string yaml = """
                             name: BehaviorModule
@@ -201,7 +201,7 @@ public sealed class SchemaNotesTest
                                       en: "Gone in FoC."
                             """;
 
-        var set = YamlSchemaParser.ParseHardcodedSetFile(yaml);
+        var set = YamlSchemaParser.ParseEnumFile(yaml);
 
         Assert.Equal(SchemaNoteKind.Remark, Assert.Single(set.Notes).Kind);
         Assert.Equal(SchemaNoteKind.Deprecated, Assert.Single(Assert.Single(set.Values).Notes).Kind);

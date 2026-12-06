@@ -224,27 +224,6 @@ internal static class YamlSchemaParser
         return result;
     }
 
-    public static HardcodedReferenceSet ParseHardcodedSetFile(string yaml)
-    {
-        var file = Deserializer.Deserialize<YamlHardcodedSetFile>(yaml);
-        var values = new List<HardcodedReferenceSetValue>(file.Values.Count);
-        foreach (var v in file.Values)
-            values.Add(new HardcodedReferenceSetValue
-            {
-                Name = v.Name,
-                Description = v.Description,
-                Notes = ReadNotes(v.Notes),
-                Groups = v.Groups
-            });
-        return new HardcodedReferenceSet
-        {
-            Name = file.Name,
-            Description = file.Description,
-            Notes = ReadNotes(file.Notes),
-            Values = values
-        };
-    }
-
     public static RawEnumDefinition ParseEnumFile(string yaml, ILogger? logger = null)
     {
         var file = Deserializer.Deserialize<YamlEnumFile>(yaml);

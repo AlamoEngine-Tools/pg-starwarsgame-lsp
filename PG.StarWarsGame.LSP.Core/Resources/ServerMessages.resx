@@ -435,6 +435,9 @@
   <data name="DynamicEnumValue_IsNotAValidEnum2" xml:space="preserve">
     <value>'{0}' is not a valid enum identifier for &lt;{1}&gt;.</value>
   </data>
+  <data name="EnumToken_Deprecated" xml:space="preserve">
+    <value>'{0}' is deprecated.</value>
+  </data>
   <data name="EditBatch_ALowerLayer" xml:space="preserve">
     <value>a dependency</value>
   </data>
@@ -614,12 +617,6 @@
   </data>
   <data name="HardPointTypeToTextureMap_IsNotAValidHard" xml:space="preserve">
     <value>'{0}' is not a valid hard point texture map for &lt;{1}&gt;. Expected: HardPointType, TextureName.</value>
-  </data>
-  <data name="HardcodedSet_Deprecated" xml:space="preserve">
-    <value>'{0}' is deprecated.</value>
-  </data>
-  <data name="HardcodedSet_Unknown" xml:space="preserve">
-    <value>'{0}' is not a known {1}. Check the schema for valid names.</value>
   </data>
   <data name="HardpointAbilityNotOnOwner_DefinedElsewhere" xml:space="preserve">
     <value>'{0}' is defined, but on a different object - it has to be declared on '{1}' (or something it inherits from) to take effect here.</value>
@@ -1500,9 +1497,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="NameReferenceList_Noun" xml:space="preserve">
     <value>name reference list</value>
-  </data>
-  <data name="NameReference_IsNotAKnownValue" xml:space="preserve">
-    <value>'{0}' is not a known value for '{1}' on &lt;{2}&gt;.</value>
   </data>
   <data name="NameReference_IsNotAValidName" xml:space="preserve">
     <value>'' is not a valid name reference for &lt;{0}&gt;.</value>

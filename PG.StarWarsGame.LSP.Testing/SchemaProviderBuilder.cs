@@ -55,12 +55,6 @@ public sealed class SchemaProviderBuilder
         return this;
     }
 
-    public SchemaProviderBuilder WithHardcodedSet(HardcodedReferenceSet set)
-    {
-        _steps.Add(p => p.Add(set));
-        return this;
-    }
-
     public SchemaProviderBuilder WithMetafile(MetafileDefinition metafile)
     {
         _steps.Add(p => p.Add(metafile));

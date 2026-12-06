@@ -844,7 +844,22 @@ public static class DiagnosticIds
     // engine hardcodes, where the constraint is the engine's own table, not the schema's shape.
     public static readonly DiagnosticId DamageTypesIncomplete = new(DiagnosticGroup.Engine, 1);
     public static readonly DiagnosticId DamageTypesOutOfOrder = new(DiagnosticGroup.Engine, 2);
+
+    /// <summary>
+    ///     RETIRED in schema 3.0.0 - never reuse the number. A token of a hardcoded set the set does not
+    ///     know. The sets are schema-fixed enums now, and an unknown member reports
+    ///     <see cref="DynamicEnumValue" /> as for any enum (#503). A suppression naming this id now
+    ///     silences nothing, so the findings it hid show again; reusing it would silence the wrong thing.
+    /// </summary>
+    [Obsolete("Retired with schema 3.0.0: an unknown enum member reports DynamicEnumValue. Never reuse the number.")]
     public static readonly DiagnosticId UnknownHardcodedSetValue = new(DiagnosticGroup.Engine, 3);
+
+    /// <summary>
+    ///     RETIRED in schema 3.0.0 - never reuse the number. A deprecated token of a hardcoded set; a
+    ///     deprecated enum member reports <see cref="EnumValueDeprecated" /> now (#503).
+    /// </summary>
+    [Obsolete(
+        "Retired with schema 3.0.0: a deprecated enum member reports EnumValueDeprecated. Never reuse the number.")]
     public static readonly DiagnosticId DeprecatedHardcodedSetValue = new(DiagnosticGroup.Engine, 4);
 
     // A local captured as an upvalue by a function the engine calls: an engine-hardcoded
