@@ -27,7 +27,7 @@ namespace PG.StarWarsGame.LSP.Server.Project;
 ///         compatible with the rule that icon paths are the author's to declare.
 ///     </para>
 ///     <para>
-///         Deliberately not an <see cref="Core.Persistence.IDocumentMigration" />. Those run over the
+///         Deliberately not an <see cref="Core.Persistence.ITypeMigration" />. Those run over the
 ///         raw tree with no path and no filesystem, by design, so a step cannot tell whether the
 ///         folder it would name actually exists - and naming a folder that is not there is worse
 ///         than saying nothing. Here the path IS known, so the proposal is made only for folders

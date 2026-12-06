@@ -330,6 +330,8 @@ export class LocalisationSession {
         );
 
         this._state.noteRead(combinedHash);
+        // The placements live in the project's document (#505); read it before they are sent.
+        await this._owner.project.stores.loaded();
         this._owner.post({
             supportedLanguages: await this._supportedLanguagesAsync(),
             // Sent with the file so a dialog knows where it belongs on its first render - asking

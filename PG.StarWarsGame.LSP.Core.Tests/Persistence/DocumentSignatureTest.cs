@@ -83,6 +83,50 @@ public sealed class DocumentSignatureTest
         Assert.True(repinned.Matches(typeof(LayoutWithChangedNestedType), bumped));
     }
 
+    // ── typed nested objects (FR-7) ──────────────────────────────────────────
+
+    // A typed nested object carries its own version, so its shape is its own pin's business. The
+    // document records it by its type name, and a field it grows moves no document's signature.
+    [Fact]
+    public void Of_TypedNestedObject_IsRecordedByItsTypeNameOnly()
+    {
+        var before = Typed(typeof(Entry));
+        var after = Typed(typeof(EntryWithExtraField));
+
+        Assert.Equal(
+            DocumentSignature.Of(typeof(Layout), before),
+            DocumentSignature.Of(typeof(LayoutWithChangedNestedType), after));
+        Assert.Contains("entries:[@aetswg.Entry]", DocumentSignature.Describe(typeof(Layout), before));
+    }
+
+    // ...and the nested type's own pin is the one that goes red.
+    [Fact]
+    public void Guard_TypedNestedTypeChangedWithoutABump_FailsItsOwnPinAndNoDocuments()
+    {
+        Assert.True(TypeVersion.TryParse("aetswg-1.0.0", out var version));
+        var before = Typed(typeof(Entry));
+        var after = Typed(typeof(EntryWithExtraField));
+        var documentPin = new DocumentShapePin("aetswg.Layout", version, DocumentSignature.Of(typeof(Layout), before));
+        var entryPin = new DocumentShapePin("aetswg.Entry", version, DocumentSignature.Of(typeof(Entry), before));
+
+        Assert.True(documentPin.Matches(typeof(LayoutWithChangedNestedType), version, after));
+        Assert.False(entryPin.Matches(typeof(EntryWithExtraField), version, after));
+    }
+
+    // The type a pin describes is described in full, even when it is itself a typed object.
+    [Fact]
+    public void Of_TheTypedTypeItself_IsDescribedInFull()
+    {
+        Assert.Equal(DocumentSignature.Describe(typeof(Entry)),
+            DocumentSignature.Describe(typeof(Entry), Typed(typeof(Entry))));
+    }
+
+    private static MigrationInventory Typed(Type entryClrType)
+    {
+        return new MigrationInventory(
+            [new TypeRegistration("aetswg.Entry", TypeVersion.Of("aetswg", 1), entryClrType)], []);
+    }
+
     // The fixtures are serialized by System.Text.Json and compared as text; nothing reads them back.
     // ReSharper disable UnusedMember.Local
     private sealed record Entry

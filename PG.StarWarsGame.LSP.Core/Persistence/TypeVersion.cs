@@ -39,16 +39,6 @@ public readonly record struct TypeVersion(string Namespace, SemVersion Version)
     }
 
     /// <summary>
-    ///     The version of a document written before any of this existed - one with no
-    ///     <c>_typeVersion</c> at all. It is what the first migration of each document declares as
-    ///     its <see cref="IDocumentMigration.From" />.
-    /// </summary>
-    public static TypeVersion Zero(string ns)
-    {
-        return new TypeVersion(ns, new SemVersion(0));
-    }
-
-    /// <summary>
     ///     Builds a version directly, for the constant each document declares. Parsing a literal at
     ///     startup would turn a typo into "unreadable version" against every file the user owns.
     /// </summary>
@@ -100,10 +90,13 @@ public sealed record DocumentShapePin(string TypeName, TypeVersion Version, stri
     ///         the version did not, or the version moved and the pin was not updated with it.
     ///     </para>
     /// </summary>
-    public bool Matches(Type type, TypeVersion version)
+    /// <param name="type">The class the pin describes.</param>
+    /// <param name="version">The version its type writes.</param>
+    /// <param name="inventory">Where typed nested objects are registered; see <see cref="DocumentSignature.Of" />.</param>
+    public bool Matches(Type type, TypeVersion version, MigrationInventory? inventory = null)
     {
         return Version.Equals(version)
-               && string.Equals(Signature, DocumentSignature.Of(type), StringComparison.Ordinal);
+               && string.Equals(Signature, DocumentSignature.Of(type, inventory), StringComparison.Ordinal);
     }
 }
 
@@ -121,11 +114,19 @@ public static class DocumentSignature
         typeof(Guid), typeof(Uri)
     ];
 
-    /// <summary>The shape as a stable hash - what gets pinned.</summary>
-    public static string Of(Type type)
+    /// <summary>
+    ///     The shape as a stable hash - what gets pinned.
+    ///     <para>
+    ///         A typed object nested inside <paramref name="type" /> - one whose class
+    ///         <paramref name="inventory" /> registers - is recorded by its type name only. It carries its
+    ///         own version, so a change to its shape is its own pin's to catch, not every document's
+    ///         that holds it. <paramref name="type" /> itself is always described in full.
+    ///     </para>
+    /// </summary>
+    public static string Of(Type type, MigrationInventory? inventory = null)
     {
         var bytes = SHA256.HashData(
-            Encoding.UTF8.GetBytes(Describe(type)));
+            Encoding.UTF8.GetBytes(Describe(type, inventory)));
         return Convert.ToHexStringLower(bytes);
     }
 
@@ -134,12 +135,12 @@ public static class DocumentSignature
     ///     Properties are sorted by name: declaration order is not part of a JSON document's shape,
     ///     and reflection does not promise a stable one anyway.
     /// </summary>
-    public static string Describe(Type type)
+    public static string Describe(Type type, MigrationInventory? inventory = null)
     {
-        return Describe(type, []);
+        return Describe(type, [], inventory, true);
     }
 
-    private static string Describe(Type type, HashSet<Type> seen)
+    private static string Describe(Type type, HashSet<Type> seen, MigrationInventory? inventory, bool isRoot)
     {
         var underlying = Nullable.GetUnderlyingType(type) ?? type;
 
@@ -147,7 +148,10 @@ public static class DocumentSignature
         if (underlying.IsPrimitive || Leaves.Contains(underlying)) return underlying.Name;
 
         if (TryGetElementType(underlying, out var element))
-            return $"[{Describe(element, seen)}]";
+            return $"[{Describe(element, seen, inventory, false)}]";
+
+        if (!isRoot && inventory is not null && inventory.TryGetRegistration(underlying, out var typed))
+            return "@" + typed.TypeName;
 
         // A document that refers back to its own type describes its shape once; the recursion is
         // structure, not a difference between two shapes.
@@ -156,7 +160,7 @@ public static class DocumentSignature
         var members = underlying
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.GetIndexParameters().Length == 0 && p.CanRead)
-            .Select(p => $"{Camel(p.Name)}:{Describe(p.PropertyType, seen)}")
+            .Select(p => $"{Camel(p.Name)}:{Describe(p.PropertyType, seen, inventory, false)}")
             .OrderBy(text => text, StringComparer.Ordinal);
 
         seen.Remove(underlying);

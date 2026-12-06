@@ -85,18 +85,4 @@ public sealed class TypeVersionTest
 
         Assert.True(patched.CompareTo(original) > 0);
     }
-
-    // ── the unversioned document ─────────────────────────────────────────────
-
-    // A file written before any of this existed carries no version at all. It is version zero of
-    // its namespace, which is what gives the first migration something to declare a From for.
-    [Fact]
-    public void Zero_IsBelowEveryRealVersion()
-    {
-        var zero = TypeVersion.Zero("aetswg");
-
-        Assert.Equal("aetswg-0.0.0", zero.ToString());
-        Assert.True(TypeVersion.TryParse("aetswg-1.0.0", out var one));
-        Assert.True(zero.CompareTo(one) < 0);
-    }
 }

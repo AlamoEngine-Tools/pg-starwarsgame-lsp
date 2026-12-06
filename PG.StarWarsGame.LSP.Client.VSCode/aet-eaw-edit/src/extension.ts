@@ -456,13 +456,13 @@ function gatewayFor(key: string | undefined): LspGateway {
  */
 function panelProject(key: string | undefined): PanelProject {
     const resolved = resolveProjectKey(key);
-    return {
+    const bound = {
         key: resolved,
         name: clients.get(resolved)?.spec.name ?? "",
         gateway: resolved ? gatewayFor(resolved) : pendingProjectGateway,
         edits: editWorkspace,
-        stores,
     };
+    return { ...bound, stores: stores.project(resolved, bound.gateway) };
 }
 
 /** Asks which project, and remembers the answer for this window. */

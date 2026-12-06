@@ -33,13 +33,15 @@ public static class StoryLayoutDocument
         TypeName, Version, "dabc4f8e400faa4c19a93300b8ab5a1956644acfb41068fc10fdf64117aba9c4");
 
     /// <summary>
-    ///     The chain, given a way to resolve the base names version zero used. The resolver is
-    ///     passed in because it needs the workspace, which a document type has no business holding.
+    ///     The document's type and its steps, given a way to resolve the base names version zero
+    ///     used. The resolver is passed in because it needs the workspace, which a document type has
+    ///     no business holding.
     /// </summary>
-    public static IReadOnlyList<IDocumentMigration> MigrationsUsing(
+    public static MigrationInventory InventoryUsing(
         Func<string, string, Guid?> nodeKeyForBaseName, Func<string, Guid> graphKey)
     {
-        return [new NameNodesByKey(nodeKeyForBaseName, graphKey)];
+        return new MigrationInventory(
+            [new TypeRegistration(TypeName, Version)], [new NameNodesByKey(nodeKeyForBaseName, graphKey)]);
     }
 
     /// <summary>
@@ -69,15 +71,15 @@ public static class StoryLayoutDocument
     /// </summary>
     private sealed class NameNodesByKey(
         Func<string, string, Guid?> nodeKeyForBaseName,
-        Func<string, Guid> graphKey) : IDocumentMigration
+        Func<string, Guid> graphKey) : ITypeMigration
     {
         private int _dropped;
 
         // The interface member returns the outer constant it is named after; hiding it is the point.
         // ReSharper disable once MemberHidesStaticFromOuterClass
         public string TypeName => StoryLayoutDocument.TypeName;
-        public TypeVersion From => TypeVersion.Zero("aetswg");
         public TypeVersion To => Version;
+        public bool AdoptsUnversioned => true;
 
         /// <summary>
         ///     Written by <see cref="Migrate" /> and read after it, because how many positions could

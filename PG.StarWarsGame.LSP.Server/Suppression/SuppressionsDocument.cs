@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.Server.Suppression;
 /// <summary>
 ///     What <c>.aetswg/suppressions.json</c> is, as a versioned document.
 ///     <para>
-///         The version, the shape pin and the migration chain live together on purpose: a change to
+///         The version, the shape pin and the steps live together on purpose: a change to
 ///         any one of them without the others is the mistake this is here to catch.
 ///     </para>
 /// </summary>
@@ -20,8 +20,8 @@ public static class SuppressionsDocument
     public const string TypeName = "aetswg.Suppressions";
 
     /// <summary>
-    ///     Bump this when <see cref="Payload" /> changes shape, add a migration from the version
-    ///     before it, and re-pin <see cref="Shape" />. <c>Document_StillHasThePinnedShape</c> fails
+    ///     Bump this when <see cref="Payload" /> changes shape, add a step that writes it, and re-pin
+    ///     <see cref="Shape" />. <c>Document_StillHasThePinnedShape</c> fails
     ///     until all three are done.
     /// </summary>
     public static readonly TypeVersion Version = TypeVersion.Of("aetswg", 2);
@@ -30,8 +30,9 @@ public static class SuppressionsDocument
     public static readonly DocumentShapePin Shape = new(
         TypeName, Version, "d65d992874bef193fddb0a81ee7d192762cc2ed736fd31a5561f28cccba863f0");
 
-    public static readonly IReadOnlyList<IDocumentMigration> Migrations =
-        [new AdoptBareArray(), new AddDefaultOffEntries()];
+    /// <summary>The document's type and its steps.</summary>
+    public static readonly MigrationInventory Inventory =
+        new([new TypeRegistration(TypeName, Version)], [new AdoptBareArray(), new AddDefaultOffEntries()]);
 
     /// <summary>
     ///     Diagnostics a project starts with switched off. They are entries in the project's own file,
@@ -64,12 +65,11 @@ public static class SuppressionsDocument
     ///     once, here; a version-2 file without it is a project that turned it on, and no later read
     ///     adds it back.
     /// </summary>
-    private sealed class AddDefaultOffEntries : IDocumentMigration
+    private sealed class AddDefaultOffEntries : ITypeMigration
     {
         // The interface member returns the outer constant it is named after; hiding it is the point.
         // ReSharper disable once MemberHidesStaticFromOuterClass
         public string TypeName => SuppressionsDocument.TypeName;
-        public TypeVersion From => TypeVersion.Of("aetswg", 1);
         public TypeVersion To => Version;
 
         // Nothing for the user to do: the new entry is visible in the file and explains itself.
@@ -93,12 +93,12 @@ public static class SuppressionsDocument
     ///     - no entry changes - and it is what gives the file somewhere to say what it is. It ends at
     ///     version 1, the shape it produces, so the file goes on to gain the default-off entries.
     /// </summary>
-    private sealed class AdoptBareArray : IDocumentMigration
+    private sealed class AdoptBareArray : ITypeMigration
     {
         // ReSharper disable once MemberHidesStaticFromOuterClass
         public string TypeName => SuppressionsDocument.TypeName;
-        public TypeVersion From => TypeVersion.Zero("aetswg");
         public TypeVersion To => TypeVersion.Of("aetswg", 1);
+        public bool AdoptsUnversioned => true;
 
         // Nothing for the user to do: the file keeps every suppression it had, at the same ids.
         public CatalogueText? UserNotice => null;

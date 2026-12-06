@@ -18,7 +18,7 @@ namespace PG.StarWarsGame.LSP.Server.Tests.Project;
 ///     are already being asked to change the file, and it stays a proposal: nothing is inferred at
 ///     runtime, and the change needs a yes.
 ///     <para>
-///         Deliberately NOT an <c>IDocumentMigration</c>. Those run over the raw tree with no path
+///         Deliberately NOT an <c>ITypeMigration</c>. Those run over the raw tree with no path
 ///         and no filesystem, by design, so a step cannot tell whether the folder it would name
 ///         actually exists - and a node naming a folder that is not there is worse than no node.
 ///     </para>

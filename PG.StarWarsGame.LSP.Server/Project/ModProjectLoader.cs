@@ -46,20 +46,21 @@ public sealed class ModProjectLoader
     private readonly ILogger<ModProjectLoader> _logger;
     private readonly IMessageCatalog _messages;
     private readonly IPgprojMigrationSink _migrationSink;
-    private readonly IReadOnlyList<IDocumentMigration> _migrations;
+    private readonly MigrationInventory _inventory;
 
     public ModProjectLoader(
         IFileHelper fileHelper,
         ILogger<ModProjectLoader> logger,
         IPgprojMigrationSink migrationSink,
-        IReadOnlyList<IDocumentMigration> migrations,
+        IReadOnlyList<ITypeMigration> migrations,
         IMessageCatalog messages)
     {
         _messages = messages;
         _fileHelper = fileHelper;
         _logger = logger;
         _migrationSink = migrationSink;
-        _migrations = migrations;
+        _inventory = new MigrationInventory(
+            [new TypeRegistration(PgprojFormat.TypeName, PgprojFormat.Current)], migrations);
     }
 
     /// <summary>Reads a project the server works on, offering to update its file when it is older.</summary>
@@ -365,7 +366,7 @@ public sealed class ModProjectLoader
     }
 
     /// <summary>
-    ///     Runs the project through its migration chain, in memory, every time it is read.
+    ///     Runs the project through its type migrations, in memory, every time it is read.
     /// </summary>
     /// <remarks>
     ///     Always in memory, never as a side effect of reading: the file belongs to the user, sits in
@@ -376,26 +377,23 @@ public sealed class ModProjectLoader
     private JsonObject BringForward(
         JsonObject document, string? declaredVersion, string path, string fileName, bool offer)
     {
-        // No version and no initial migration means we cannot say which shape it holds, so there is
+        // No version and no adopting step means we cannot say which shape it holds, so there is
         // nothing to bring forward - it is read as it is, which for a project file is version one.
-        if (declaredVersion is null
-            && !DocumentMigrator.HasInitialMigration(
-                PgprojFormat.TypeName, PgprojFormat.Current, _migrations))
+        if (declaredVersion is null && !_inventory.AdoptsUnversioned(PgprojFormat.TypeName))
             return document;
 
-        var from = declaredVersion is null
-            ? TypeVersion.Zero(PgprojFormat.Current.Namespace)
-            : TypeVersion.TryParse(declaredVersion, out var parsed)
-                ? parsed
-                : PgprojFormat.Current;
+        // Run whatever the outermost version says: any object in the project may carry a type of its
+        // own, and one this build cannot place refuses the file everything else is read from.
+        var migration = TypeMigrator.Run(document, PgprojFormat.TypeName, _inventory, _messages);
+        if (migration.Outcome == TypeMigrationOutcome.Unchanged) return document;
 
-        if (from.CompareTo(PgprojFormat.Current) >= 0) return document;
+        // A nested object this build cannot place was written by a newer one: the same answer as a
+        // newer project, so the author is told to update rather than that the file is broken.
+        if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
+            throw new ModProjectLoadException(
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName, migration.Failure),
+                problem: ProjectProblem.UnsupportedVersion);
 
-        var migration = DocumentMigrator.Run(
-            document, PgprojFormat.TypeName, from, PgprojFormat.Current, _migrations, _messages);
-
-        // A gap in the chain is a bug in our registration, and this is the file everything else is
-        // read from - reading it at a version whose shape it does not have would paper over it.
         if (migration.Document is not JsonObject migrated)
             throw new ModProjectLoadException(
                 _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure));
@@ -407,7 +405,7 @@ public sealed class ModProjectLoader
 
         // The diff is the one moment the author is already being asked to change this file, so a
         // project with icon sources it has no way to reach is offered the node here rather than
-        // finding out later that every icon came from the base game. Outside the migration chain
+        // finding out later that every icon came from the base game. Outside the type migrations
         // because it needs the PATH: a migration step sees only the tree, so it could not tell
         // whether the folder it would name is really there. See PgprojIconProposal.
         // The node goes on a COPY that only the diff sees: until the author accepts it the project
