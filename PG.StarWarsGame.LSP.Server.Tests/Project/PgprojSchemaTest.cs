@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Json.Schema;
+using PG.StarWarsGame.LSP.Core.Persistence;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Project;
 
@@ -17,8 +18,10 @@ public sealed class PgprojSchemaTest
 {
     private static readonly string RepoRoot = FindRepoRoot();
 
-    private static readonly JsonSchema Schema = JsonSchema.FromFile(
-        Path.Combine(RepoRoot, "PG.StarWarsGame.LSP.Core", "Resources", "pgproj.schema.json"));
+    private static readonly string SchemaPath =
+        Path.Combine(RepoRoot, "PG.StarWarsGame.LSP.Core", "Resources", "pgproj.schema.json");
+
+    private static readonly JsonSchema Schema = JsonSchema.FromFile(SchemaPath);
 
     private static string ClientRoot =>
         Path.Combine(RepoRoot, "PG.StarWarsGame.LSP.Client.VSCode", "aet-eaw-edit");
@@ -113,6 +116,75 @@ public sealed class PgprojSchemaTest
     public void TypeVersion_MustBeANamespacedSemanticVersion(string value)
     {
         Assert.False(Evaluate($$"""{ "name": "Mod", "_typeVersion": {{value}} }""").IsValid);
+    }
+
+    // ── descriptions ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    ///     Every key explains itself on hover, nested keys and array items included.
+    /// </summary>
+    /// <remarks>
+    ///     The editor shows a property's <c>description</c> when the pointer rests on its key, and
+    ///     shows nothing when there is none. A key added without one fails here rather than shipping
+    ///     an empty hover.
+    /// </remarks>
+    [Fact]
+    public void EveryProperty_HasADescription()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SchemaPath));
+        var undescribed = new List<string>();
+        CollectUndescribed(document.RootElement, "", undescribed);
+
+        Assert.True(undescribed.Count == 0,
+            "pgproj.schema.json properties without a description:\n  " + string.Join("\n  ", undescribed));
+    }
+
+    // The format a file is in when it declares none, and the format this build writes, are the two
+    // facts an author reading the hover needs. Both come from the code, so a format bump that leaves
+    // the description behind fails here.
+    [Fact]
+    public void TypeVersion_DescriptionNamesTheUnversionedAndTheCurrentFormat()
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(SchemaPath));
+        var description = document.RootElement.GetProperty("properties").GetProperty("_typeVersion")
+            .GetProperty("description").GetString();
+
+        Assert.Contains(TypeVersion.Of(PgprojFormat.Current.Namespace, 1).ToString(), description);
+        Assert.Contains(PgprojFormat.Current.ToString(), description);
+    }
+
+    private static void CollectUndescribed(JsonElement node, string path, List<string> undescribed)
+    {
+        if (node.ValueKind != JsonValueKind.Object) return;
+
+        if (node.TryGetProperty("properties", out var properties))
+            foreach (var property in properties.EnumerateObject())
+            {
+                var here = path.Length == 0 ? property.Name : $"{path}.{property.Name}";
+                if (!IsDescribed(property.Value)) undescribed.Add(here);
+                CollectUndescribed(property.Value, here, undescribed);
+            }
+
+        if (node.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Object)
+        {
+            if (!IsDescribed(items) && !items.TryGetProperty("$ref", out _)) undescribed.Add($"{path}[]");
+            CollectUndescribed(items, $"{path}[]", undescribed);
+        }
+
+        foreach (var key in new[] { "$defs", "definitions" })
+            if (node.TryGetProperty(key, out var definitions))
+                foreach (var definition in definitions.EnumerateObject())
+                    CollectUndescribed(definition.Value, $"#{definition.Name}", undescribed);
+
+        foreach (var key in new[] { "oneOf", "anyOf", "allOf" })
+            if (node.TryGetProperty(key, out var branches))
+                foreach (var branch in branches.EnumerateArray())
+                    CollectUndescribed(branch, path, undescribed);
+    }
+
+    private static bool IsDescribed(JsonElement node)
+    {
+        return node.TryGetProperty("description", out _) || node.TryGetProperty("markdownDescription", out _);
     }
 
     // ── localisation.credits ─────────────────────────────────────────────────

@@ -336,6 +336,10 @@
   centred. The thread lanes, chapter lanes and dotted grid stand in a pill on its right edge; zoom out, the
   zoom in percent, zoom in, fit and arrange in a pill on its lower-right corner. The zoom slider is gone from
   the story graph ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Every `.pgproj` key described on hover** - the directory lists, the project references, the modinfo fields
+  and the array entries under them show a description in the editor, where 27 keys showed none.
+  `_typeVersion` names the current format, `aetswg-1.1.0`, and the format a file without it is read as,
+  `aetswg-1.0.0` ([#463](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/463))
 
 ### Fixes
 
