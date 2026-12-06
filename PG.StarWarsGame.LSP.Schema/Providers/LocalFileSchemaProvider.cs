@@ -13,7 +13,7 @@ namespace PG.StarWarsGame.LSP.Schema.Providers;
 /// <summary>
 ///     Loads the schema from a local directory and hot-reloads on file changes.
 ///     Expects YAML files matching the same layout as the remote schema repository:
-///     <c>tags/*.yaml</c>, <c>types.yaml</c>, <c>kinds.yaml</c>, <c>enums/*.yaml</c>.
+///     <c>tags/*.yaml</c>, <c>types.yaml</c>, <c>kinds.yaml</c>, <c>references.yaml</c>, <c>enums/*.yaml</c>.
 /// </summary>
 public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersionedSchemaProvider, IDisposable
 {
@@ -70,6 +70,7 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
         var enums = new List<RawEnumDefinition>();
         var hardcodedSets = new List<HardcodedReferenceSet>();
         var kinds = new List<ObjectKindDefinition>();
+        var referenceTypes = new List<ReferenceTypeDefinition>();
 
         foreach (var file in _fileSystem.Directory.EnumerateFiles(_rootPath, "*.yaml", SearchOption.AllDirectories))
         {
@@ -97,6 +98,10 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
             {
                 kinds.AddRange(YamlSchemaParser.ParseKindFile(_fileSystem.File.ReadAllText(file)));
             }
+            else if (parts.Length == 1 && parts[0].Equals("references.yaml", StringComparison.OrdinalIgnoreCase))
+            {
+                referenceTypes.AddRange(YamlSchemaParser.ParseReferenceTypeFile(_fileSystem.File.ReadAllText(file)));
+            }
         }
 
         var metaPath = _fileSystem.Path.Combine(_rootPath, "meta", "metafiles.yaml");
@@ -108,7 +113,8 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
             ? (IReadOnlyList<ScannedDirectoryDefinition>)[]
             : YamlSchemaParser.ParseScannedDirectories(metaYaml);
 
-        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories));
+        Publish(new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories,
+            referenceTypes));
 
         _logger.LogInformation(
             "Schema loaded: {TagCount} tags across {TypeCount} types, {KindCount} kinds, {EnumCount} enums, {HardcodedCount} hardcoded set(s), {ScannedCount} scanned director(ies) from {Path}",

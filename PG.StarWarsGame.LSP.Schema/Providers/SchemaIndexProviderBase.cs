@@ -80,6 +80,13 @@ public abstract class SchemaIndexProviderBase : ISchemaProvider
         return _current.GetKind(kindName);
     }
 
+    public IReadOnlyList<ReferenceTypeDefinition> AllReferenceTypes => _current.AllReferenceTypes;
+
+    public ReferenceTypeDefinition? GetReferenceType(string name)
+    {
+        return _current.GetReferenceType(name);
+    }
+
     /// <summary>
     ///     Publishes a newly loaded index and tells subscribers.
     /// </summary>

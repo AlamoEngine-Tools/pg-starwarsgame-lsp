@@ -22,6 +22,12 @@ public static class StoryReferenceTypes
     public const string Branch = "StoryBranch";
     public const string Notification = "StoryNotification";
 
+    /// <summary>
+    ///     Every story <c>referenceType</c> name. The schema's <c>references.yaml</c> declares the same
+    ///     names; a schema test holds the two together.
+    /// </summary>
+    public static readonly IReadOnlyList<string> All = [EventName, Flag, AiTrigger, PlotFile, Branch, Notification];
+
     // Symbol TypeName strings (GameSymbol.TypeName / GameReference.ExpectedTypeName).
     public const string EventSymbol = "StoryEvent";
     public const string FlagSymbol = "StoryFlag";

@@ -7,26 +7,15 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///     Observation: a tag whose spelling the engine matches byte for byte, spelled some other way.
 /// </summary>
 /// <remarks>
-///     <para>
-///         Almost every tag is case-insensitive, because the engine's tag mapper uppercases the key
-///         before matching it. The exceptions are tags with a hand-rolled parser, which brings its
-///         own rules: the plot loader compares with <c>std::operator==</c>.
-///     </para>
-///     <para>
-///         Carries the consequence rather than deriving it, because the two plot tags fail
-///         differently. A mis-cased <c>Active_Plot</c> becomes the <c>is_active = false</c> argument
-///         to <c>Load_Single_Plot</c> and loads SUSPENDED - present, registered, and never started.
-///         A mis-cased <c>Suspended_Plot</c> lands on that same default and so behaves correctly by
-///         accident, which is worth saying but is not worth an error.
-///     </para>
+///     Almost every tag is case-insensitive, because the engine's tag tables upper-case the name
+///     before matching it. The exceptions are the tags the schema marks case-sensitive, which a parser
+///     of its own compares exactly. The fact carries the consequence rather than deriving it, because
+///     what the engine does instead differs by tag: a mis-cased <c>Active_Plot</c> loads its plot
+///     SUSPENDED - present, registered, and never started.
 /// </remarks>
 /// <param name="Authored">The spelling in the file, as written.</param>
 /// <param name="Expected">The only spelling the engine's comparison accepts.</param>
 /// <param name="ConsequenceKey">The catalogue key of what the engine does with it instead.</param>
-/// <param name="ChangesBehaviour">
-///     Whether the mis-spelling actually changes what the game does. False where the wrong spelling
-///     happens to reach the same outcome.
-/// </param>
 public sealed record CaseSensitiveTagFact(
     string DocumentUri,
     int Line,
@@ -34,5 +23,4 @@ public sealed record CaseSensitiveTagFact(
     int Length,
     string Authored,
     string Expected,
-    string ConsequenceKey,
-    bool ChangesBehaviour) : XmlFact(DocumentUri, Line, Column, Length);
+    string ConsequenceKey) : XmlFact(DocumentUri, Line, Column, Length);

@@ -86,6 +86,22 @@ public sealed class LocalFileSchemaProviderTest : IDisposable
     }
 
     [Fact]
+    public void Load_ReferencesFileAtTheRoot_IsIndexed()
+    {
+        File.WriteAllText(Path.Combine(_tempDir, "references.yaml"), """
+                                                                     referenceTypes:
+                                                                       - name: StoryFlag
+                                                                         description:
+                                                                           en: "A story flag."
+                                                                     """);
+
+        using var provider = CreateAndLoad();
+
+        Assert.Equal("A story flag.", provider.GetReferenceType("storyflag")?.Description["en"]);
+        Assert.Single(provider.AllReferenceTypes);
+    }
+
+    [Fact]
     public void Load_KindsFileAtTheRoot_IsIndexed()
     {
         const string kindsYaml = """

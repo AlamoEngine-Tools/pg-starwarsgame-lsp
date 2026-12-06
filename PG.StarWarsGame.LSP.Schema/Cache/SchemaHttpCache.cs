@@ -97,6 +97,7 @@ public sealed class SchemaHttpCache
                 .Concat(manifest.Enums)
                 .Concat(manifest.Hardcoded)
                 .Concat(manifest.Meta)
+                .Concat(manifest.References)
                 .ToList();
 
             foreach (var rel in allRels)
@@ -120,7 +121,7 @@ public sealed class SchemaHttpCache
                     return false;
             }
 
-            // Parse all six categories from disk.
+            // Parse every category from disk.
             var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
             var types = new List<GameObjectTypeDefinition>();
             var enums = new List<RawEnumDefinition>();
@@ -157,7 +158,13 @@ public sealed class SchemaHttpCache
                 scannedDirectories.AddRange(YamlSchemaParser.ParseScannedDirectories(metaYaml));
             }
 
-            index = new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories);
+            var referenceTypes = new List<ReferenceTypeDefinition>();
+            foreach (var rel in manifest.References)
+                referenceTypes.AddRange(YamlSchemaParser.ParseReferenceTypeFile(
+                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel))));
+
+            index = new SchemaIndex(tagsByType, types, enums, hardcodedSets, metafiles, kinds, scannedDirectories,
+                referenceTypes);
             return true;
         }
         catch (Exception ex)

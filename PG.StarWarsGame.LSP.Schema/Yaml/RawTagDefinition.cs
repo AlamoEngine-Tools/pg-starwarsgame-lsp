@@ -19,6 +19,7 @@ internal sealed record RawTagDefinition
     public IReadOnlyDictionary<string, string> Description { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<SchemaNote> Notes { get; init; } = [];
     public bool MultipleAllowed { get; init; }
+    public bool CaseSensitive { get; init; }
     public VariantMode VariantMode { get; init; }
     public RepeatMode RepeatMode { get; init; }
     public TagValidationOverride? ValidationOverride { get; init; }

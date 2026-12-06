@@ -17,6 +17,7 @@ public sealed class SchemaIndex
     private readonly Dictionary<string, List<XmlTagDefinition>> _allByTagName;
     private readonly Dictionary<string, EnumDefinition> _enums;
     private readonly Dictionary<string, ObjectKindDefinition> _kinds;
+    private readonly Dictionary<string, ReferenceTypeDefinition> _referenceTypes;
     private readonly Dictionary<string, XmlTagDefinition> _tags;
     private readonly Dictionary<string, IReadOnlyList<XmlTagDefinition>> _tagsByType;
     private readonly Dictionary<string, GameObjectTypeDefinition> _types;
@@ -28,7 +29,8 @@ public sealed class SchemaIndex
         IEnumerable<HardcodedReferenceSet>? hardcodedSets = null,
         IEnumerable<MetafileDefinition>? metafiles = null,
         IEnumerable<ObjectKindDefinition>? kinds = null,
-        IEnumerable<ScannedDirectoryDefinition>? scannedDirectories = null)
+        IEnumerable<ScannedDirectoryDefinition>? scannedDirectories = null,
+        IEnumerable<ReferenceTypeDefinition>? referenceTypes = null)
     {
         _tags = new Dictionary<string, XmlTagDefinition>(StringComparer.OrdinalIgnoreCase);
         _tagsByType = new Dictionary<string, IReadOnlyList<XmlTagDefinition>>(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +38,9 @@ public sealed class SchemaIndex
         _types = new Dictionary<string, GameObjectTypeDefinition>(StringComparer.OrdinalIgnoreCase);
         _enums = new Dictionary<string, EnumDefinition>(StringComparer.OrdinalIgnoreCase);
         _kinds = new Dictionary<string, ObjectKindDefinition>(StringComparer.OrdinalIgnoreCase);
+        _referenceTypes = new Dictionary<string, ReferenceTypeDefinition>(StringComparer.OrdinalIgnoreCase);
+        foreach (var referenceType in referenceTypes ?? [])
+            _referenceTypes[referenceType.Name] = referenceType;
 
         foreach (var type in types)
             _types[type.TypeName] = type;
@@ -78,6 +83,7 @@ public sealed class SchemaIndex
         AllEnums = [.. _enums.Values];
         AllMetafiles = metafiles?.ToArray() ?? [];
         AllKinds = [.. _kinds.Values];
+        AllReferenceTypes = [.. _referenceTypes.Values];
         AllScannedDirectories = scannedDirectories?.ToArray() ?? [];
     }
 
@@ -86,6 +92,8 @@ public sealed class SchemaIndex
     public IReadOnlyList<GameObjectTypeDefinition> AllObjectTypes { get; }
 
     public IReadOnlyList<ObjectKindDefinition> AllKinds { get; }
+
+    public IReadOnlyList<ReferenceTypeDefinition> AllReferenceTypes { get; }
 
     public IReadOnlyList<EnumDefinition> AllEnums { get; }
 
@@ -113,6 +121,11 @@ public sealed class SchemaIndex
     public ObjectKindDefinition? GetKind(string kindName)
     {
         return _kinds.TryGetValue(kindName, out var def) ? def : null;
+    }
+
+    public ReferenceTypeDefinition? GetReferenceType(string name)
+    {
+        return _referenceTypes.TryGetValue(name, out var def) ? def : null;
     }
 
     public IReadOnlyList<XmlTagDefinition> GetTagsForType(string typeName)
@@ -151,6 +164,7 @@ public sealed class SchemaIndex
             Description = raw.Description,
             Notes = raw.Notes,
             MultipleAllowed = raw.MultipleAllowed,
+            CaseSensitive = raw.CaseSensitive,
             VariantMode = raw.VariantMode,
             RepeatMode = raw.RepeatMode,
             ValidationOverride = raw.ValidationOverride,

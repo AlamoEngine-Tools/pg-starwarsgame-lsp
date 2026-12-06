@@ -113,15 +113,17 @@ public sealed class EawSchemaObjectKindsTest
 
     /// <summary>
     ///     The contract the kinds exist for: a <c>referenceType</c> that names neither a type nor a
-    ///     kind resolves to nothing. Story-scoped pseudo types are resolved by the story layer and
-    ///     are exempt.
+    ///     kind resolves to nothing. The story's own names - flags, event names, branches - are no
+    ///     objects; <c>references.yaml</c> declares them, so they are held to it like the rest (#457).
     /// </summary>
     [Fact]
-    public void EveryObjectReferenceTypeIsATypeOrAKind()
+    public void EveryObjectReferenceTypeIsATypeAKindOrAReferenceType()
     {
         var known = YamlSchemaParser.ParseTypeFile(EawSchemaRepo.Read("types.yaml"))
             .Select(t => t.TypeName)
             .Concat(Kinds.Value.Select(k => k.Kind))
+            .Concat(YamlSchemaParser.ParseReferenceTypeFile(EawSchemaRepo.Read("references.yaml"))
+                .Select(r => r.Name))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var dangling = new SortedSet<string>(StringComparer.Ordinal);
@@ -138,14 +140,12 @@ public sealed class EawSchemaObjectKindsTest
             foreach (var param in value.Params ?? [])
                 if (param.ReferenceType is { } rt
                     && param.ReferenceKind is ReferenceKind.None or ReferenceKind.XmlObject
-                    && !StoryReferenceTypes.IsStoryScoped(rt)
-                    && rt != StoryReferenceTypes.ThreadFileTypeName
                     && !known.Contains(rt))
                     dangling.Add($"{file} {value.Name}[{param.Position}] -> {rt}");
         }
 
         Assert.True(dangling.Count == 0,
-            "referenceType names that are neither a types.yaml type nor a kinds.yaml kind:\n  "
+            "referenceType names that are no types.yaml type, kinds.yaml kind or references.yaml name:\n  "
             + string.Join("\n  ", dangling));
     }
 }
