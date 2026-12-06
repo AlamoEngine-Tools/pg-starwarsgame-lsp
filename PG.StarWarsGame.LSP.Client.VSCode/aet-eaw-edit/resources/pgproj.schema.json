@@ -22,6 +22,7 @@
   },
   "properties": {
     "$schema": {
+      "description": "The JSON Schema this file is validated against. Optional: aet-eaw-edit applies pgproj.schema.json to every .pgproj.",
       "type": "string"
     },
     "_type": {
@@ -30,7 +31,7 @@
       "const": "aetswg.ModProject"
     },
     "_typeVersion": {
-      "description": "The format of this project FILE, not the version of the mod (that lives in modinfo.version). Written by aet-eaw-edit as namespace-version, e.g. aetswg-1.0.0. aet-eaw-edit refuses to open a project whose format is newer than it understands, rather than reading it as best it can and writing its own shape back over it.",
+      "description": "The format of this project file, not the version of the mod (that lives in modinfo.version). Written by aet-eaw-edit as namespace-version; the current format is aetswg-1.1.0. A file without it is read as format aetswg-1.0.0. aet-eaw-edit refuses to open a project whose format is newer than it understands, rather than reading it as best it can and writing its own shape back over it.",
       "type": "string",
       "pattern": "^aetswg-\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
     },
@@ -48,21 +49,27 @@
       "additionalProperties": true,
       "properties": {
         "name": {
+          "description": "Name of the mod. Required when modinfo is present.",
           "type": "string",
           "minLength": 1
         },
         "version": {
+          "description": "Version of the mod as a semantic version, for example 1.2.0. Not the format of this file, which is _typeVersion.",
           "type": "string"
         },
         "summary": {
+          "description": "Short summary of the mod.",
           "type": "string"
         },
         "icon": {
+          "description": "Path of the mod's icon file.",
           "type": "string"
         },
         "languages": {
+          "description": "Languages the mod is localised for, each with what is localised in it.",
           "type": "array",
           "items": {
+            "description": "One language and its support level.",
             "type": "object",
             "required": [
               "code"
@@ -70,11 +77,13 @@
             "additionalProperties": false,
             "properties": {
               "code": {
+                "description": "ISO 639-1 two-letter language code, for example en or de.",
                 "type": "string",
                 "minLength": 2,
                 "maxLength": 5
               },
               "support": {
+                "description": "What is localised in this language, as flags added together: 1 text, 2 speech events, 4 unit voice-overs. 7, the default, is fully localised.",
                 "type": "integer",
                 "minimum": 0
               }
@@ -82,41 +91,52 @@
           }
         },
         "custom": {
+          "description": "Arbitrary data for third-party tools.",
           "type": "object"
         }
       }
     },
     "directories": {
+      "description": "Directories of the mod's files by kind, relative to this .pgproj. The server indexes only the directories listed here.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "xml": {
+          "description": "Directories of the mod's XML files.",
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           }
         },
         "scripts": {
+          "description": "Directories of the mod's Lua scripts.",
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           }
         },
         "art": {
+          "description": "Directories of the mod's models and textures. Asset names are looked up in these and the audio directories together.",
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           }
         },
         "audio": {
+          "description": "Directories of the mod's audio files. Asset names are looked up in these and the art directories together.",
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           }
         },
         "ai": {
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           },
           "description": "Reserved - currently excluded from XML parsing."
@@ -124,6 +144,7 @@
         "storyDialog": {
           "type": "array",
           "items": {
+            "description": "A directory relative to this .pgproj.",
             "type": "string"
           },
           "description": "Directories holding story-dialog .txt scripts (chaptered text/media playlists referenced from story events via Story_Dialog). Only files under these directories get the story-dialog language service."
@@ -145,6 +166,7 @@
           "pattern": "^([cC][sS][vV]|[dD][aA][tT]|[xX][mM][lL]|[nN][lL][sS])$"
         },
         "directory": {
+          "description": "Directory of the translation files, relative to this .pgproj.",
           "type": "string"
         },
         "credits": {
@@ -166,6 +188,7 @@
               "description": "Filenames to treat as credits files, with or without extension. Required when detection is 'explicit'; additive when 'convention'; ignored when 'none'.",
               "type": "array",
               "items": {
+                "description": "A file name, with or without its extension.",
                 "type": "string"
               }
             }
@@ -179,7 +202,7 @@
       "additionalProperties": false,
       "properties": {
         "megaTexture": {
-          "description": "Path to the mega texture pair relative to this .pgproj, WITHOUT an extension - it names both the .mtd directory and the .tga atlas, e.g. \"data/art/textures/mt_commandbar\".",
+          "description": "Path to the mega texture pair relative to this .pgproj, without an extension - it names both the .mtd directory and the .tga atlas, e.g. \"data/art/textures/mt_commandbar\".",
           "type": "string",
           "minLength": 1,
           "not": {
@@ -190,6 +213,7 @@
           "description": "Folders of raw icon source images that a packer builds the mega texture from, in priority order. The packed .mtd always wins; these let the server tell a missing icon apart from one that exists but was never repacked.",
           "type": "array",
           "items": {
+            "description": "One folder of icon source images.",
             "type": "string",
             "minLength": 1
           }
@@ -205,8 +229,10 @@
       ]
     },
     "projectReferences": {
+      "description": "Other .pgproj files this project builds on, for example a base game project. Their files are read beneath this project's, so where both define the same name, this project's definition wins.",
       "type": "array",
       "items": {
+        "description": "One referenced project.",
         "type": "object",
         "required": [
           "path"
@@ -214,6 +240,7 @@
         "additionalProperties": false,
         "properties": {
           "path": {
+            "description": "Path of the referenced .pgproj, relative to this one.",
             "type": "string"
           }
         }

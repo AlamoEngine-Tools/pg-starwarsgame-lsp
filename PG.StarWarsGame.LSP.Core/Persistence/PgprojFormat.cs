@@ -40,7 +40,8 @@ public static class PgprojFormat
 
     /// <summary>
     ///     The highest format this build understands, and the one both writers stamp. A file that
-    ///     declares nothing is this version: every <c>.pgproj</c> written so far predates the fields.
+    ///     declares nothing is read as <c>aetswg-1.0.0</c>, the format before the fields existed, and
+    ///     migrated forward from there.
     /// </summary>
     public static readonly TypeVersion Current = TypeVersion.Of("aetswg", 1, 1);
 
