@@ -391,6 +391,38 @@ export async function viewItems(section: string): Promise<string[]> {
 }
 
 /**
+ * The top-level rows of a section of the 'Empire at War Edit' view container, in the order shown. Each
+ * expanded row is collapsed first, so the next one is rendered: a long tree renders only a part.
+ */
+export async function viewTopLevel(section: string): Promise<string[]> {
+    const workbench = await browser.getWorkbench();
+    const view = await (await workbench.getActivityBar().getViewControl("Empire at War Edit"))!.openView();
+    const pane = await view.getContent().getSection(section);
+    await pane.expand();
+    await browser.waitUntil(async () => (await pane.getVisibleItems()).length > 0, { timeout: 60_000 });
+    for (let i = 0; i < 10; i++) {
+        const expanded = await browser.execute((title: string) => {
+            const pane = Array.from(document.querySelectorAll(".pane")).find(
+                (p) => (p.querySelector(".pane-header .title")?.textContent ?? "").trim().toLowerCase() === title.toLowerCase(),
+            );
+            const rows = Array.from(pane?.querySelectorAll('.monaco-list-row[aria-level="1"][aria-expanded="true"]') ?? []);
+            rows.forEach((r) => (r.querySelector(".monaco-tl-twistie") as HTMLElement | null)?.click());
+            return rows.length;
+        }, section);
+        if (expanded === 0) break;
+        await browser.pause(500);
+    }
+    return browser.execute((title: string) => {
+        const pane = Array.from(document.querySelectorAll(".pane")).find(
+            (p) => (p.querySelector(".pane-header .title")?.textContent ?? "").trim().toLowerCase() === title.toLowerCase(),
+        );
+        return Array.from(pane?.querySelectorAll('.monaco-list-row[aria-level="1"]') ?? []).map((r) =>
+            (r.querySelector(".label-name, .monaco-highlighted-label")?.textContent ?? "").trim(),
+        );
+    }, section);
+}
+
+/**
  * Clicks an item of a section in the Empire at War Edit container, as a reader does. Several labels are
  * a path: the parents are expanded on the way, as under a project's row when several run.
  */

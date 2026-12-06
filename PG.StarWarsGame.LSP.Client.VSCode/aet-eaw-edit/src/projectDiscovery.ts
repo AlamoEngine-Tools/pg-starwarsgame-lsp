@@ -12,6 +12,10 @@
  * The rules:
  * - An open project is a `.pgproj` under any workspace folder. Its identity is its path compared
  *   without regard to separator or case, so one file reached through two folders is one project.
+ * - Projects come in the window's folder order, each counted under the deepest folder that holds it
+ *   (#486): a first folder holding the others does not pull their projects into its own order.
+ *   Within one folder they come as the folder tree lists them, a project before the projects in its
+ *   subfolders.
  * - A project file inside another open project's directory is that project's dependency, not a
  *   project of its own, when the outer project references it or it lies inside one of the outer
  *   project's declared directories: the outer project's server indexes those files already, and two
@@ -64,7 +68,7 @@ export interface DiscoveredProject {
 
 /** The workspace's projects, and who owns what. */
 export interface Discovery {
-    /** The projects to start, in folder order, then by path within a folder. */
+    /** The projects to start, in folder order, then in folder-tree order within a folder. */
     projects: DiscoveredProject[];
     /** Project files served as a dependency of the open project whose directory holds them. */
     nested: string[];
@@ -94,20 +98,38 @@ export function discoverProjects(input: DiscoveryInput): Discovery {
         return files.get(key);
     };
 
-    // Folder order first, then path order within a folder: discovery order decides who owns a
-    // shared dependency, so it has to be the same on every start.
+    // The deepest folder holding a project file decides its place, then the folder tree within that
+    // folder: discovery order decides who owns a shared dependency, so it has to be the same on
+    // every start.
+    const folderOf = (path: string): number => {
+        let index = -1;
+        folders.forEach((folder, i) => {
+            if (
+                isInside(path, folder) &&
+                (index < 0 ||
+                    pathKey(folder).length > pathKey(folders[index]).length)
+            ) {
+                index = i;
+            }
+        });
+        return index;
+    };
     const candidates: string[] = [];
     const seen = new Set<string>();
-    for (const folder of folders) {
-        const inFolder = input.projectFiles
-            .map(normalize)
-            .filter((p) => isInside(p, folder))
-            .sort((a, b) => pathKey(a).localeCompare(pathKey(b)));
-        for (const path of inFolder) {
-            if (!seen.has(pathKey(path))) {
-                seen.add(pathKey(path));
-                candidates.push(path);
-            }
+    const ordered = input.projectFiles
+        .map(normalize)
+        .map((path) => ({ path, folder: folderOf(path) }))
+        .filter((p) => p.folder >= 0)
+        .sort(
+            (a, b) =>
+                a.folder - b.folder ||
+                treeOrder(a.path, b.path) ||
+                a.path.localeCompare(b.path),
+        );
+    for (const { path } of ordered) {
+        if (!seen.has(pathKey(path))) {
+            seen.add(pathKey(path));
+            candidates.push(path);
         }
     }
 
@@ -251,6 +273,21 @@ function closureOf(
 
     visit(root);
     return ordered.filter((p) => pathKey(p) !== pathKey(root));
+}
+
+/**
+ * Two project files in the order a folder tree lists them: directory by directory, a directory's own
+ * file before anything in its subdirectories. Case folds, as everywhere a path is compared.
+ */
+function treeOrder(a: string, b: string): number {
+    const left = pathKey(dirname(a)).split("/");
+    const right = pathKey(dirname(b)).split("/");
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+        if (left[i] !== right[i]) {
+            return left[i].localeCompare(right[i]);
+        }
+    }
+    return left.length - right.length || pathKey(a).localeCompare(pathKey(b));
 }
 
 /** A project's directory, plus each declared directory that lies outside it. */
