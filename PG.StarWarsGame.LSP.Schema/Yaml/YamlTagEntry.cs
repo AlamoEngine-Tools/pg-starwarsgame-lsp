@@ -20,6 +20,7 @@ internal sealed class YamlTagEntry
     public Dictionary<string, string> Description { get; set; } = [];
     public List<YamlNote> Notes { get; set; } = [];
     public bool MultipleAllowed { get; set; }
+    public bool CaseSensitive { get; set; }
     public string? VariantMode { get; set; }
     public string? RepeatMode { get; set; }
     public YamlTagValidationOverride? ValidationOverride { get; set; }

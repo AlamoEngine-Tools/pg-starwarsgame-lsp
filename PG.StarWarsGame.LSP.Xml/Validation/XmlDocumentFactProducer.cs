@@ -153,14 +153,14 @@ public sealed class XmlDocumentFactProducer(
     ///     by HAP, so by the time anything else in this walk sees a tag, the very thing being checked
     ///     is gone.
     /// </remarks>
-    private static void CheckTagCasing(HtmlNode child, WalkState state)
+    private void CheckTagCasing(HtmlNode child, WalkState state)
     {
         // Cheap gate first. Reading the authored spelling means going back to the document text, and
-        // two tag names in the whole game can fail this check - so the common answer has to be free.
-        if (!CaseSensitiveTags.IsCandidate(child.Name)) return;
+        // one tag name in the whole game can fail this check - so the common answer has to be free.
+        if (!CaseSensitiveTags.IsCandidate(schema, child.Name)) return;
 
         var authored = XmlUtility.GetOriginalTagName(child, state.Text);
-        var rule = CaseSensitiveTags.For(authored, out var expected);
+        var rule = CaseSensitiveTags.For(schema, authored, out var expected);
         if (rule is null) return;
 
         state.Facts.Add(new CaseSensitiveTagFact(
@@ -170,8 +170,7 @@ public sealed class XmlDocumentFactProducer(
             authored.Length + 1,
             authored,
             expected,
-            rule.ConsequenceKey,
-            rule.ChangesBehaviour));
+            rule.ConsequenceKey));
     }
 
     /// <summary>

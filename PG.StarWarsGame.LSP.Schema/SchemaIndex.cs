@@ -164,6 +164,7 @@ public sealed class SchemaIndex
             Description = raw.Description,
             Notes = raw.Notes,
             MultipleAllowed = raw.MultipleAllowed,
+            CaseSensitive = raw.CaseSensitive,
             VariantMode = raw.VariantMode,
             RepeatMode = raw.RepeatMode,
             ValidationOverride = raw.ValidationOverride,

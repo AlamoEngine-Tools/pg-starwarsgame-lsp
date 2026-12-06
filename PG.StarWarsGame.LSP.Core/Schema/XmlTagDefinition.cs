@@ -92,6 +92,13 @@ public record XmlTagDefinition
     public bool MultipleAllowed { get; init; }
 
     /// <summary>
+    ///     The engine matches this tag's name letter by letter. Every other tag matches in any case: the
+    ///     engine's tag tables upper-case the name before they look it up. A tag is case-sensitive only
+    ///     where a parser of its own compares the name exactly - <c>Active_Plot</c> in a plot manifest.
+    /// </summary>
+    public bool CaseSensitive { get; init; }
+
+    /// <summary>
     ///     How this tag composes with the same tag on a base object when the enclosing GameObject is a
     ///     variant (declares <c>Variant_Of_Existing_Type</c>). Defaults to <see cref="VariantMode.Replace" />.
     /// </summary>

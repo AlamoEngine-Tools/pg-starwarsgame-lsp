@@ -10,10 +10,9 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Severity follows the consequence rather than the rule. A mis-cased <c>Active_Plot</c>
-///         changes what the game does - the plot loads suspended and the campaign never starts, with
-///         nothing said at runtime - so it is an Error. A mis-cased <c>Suspended_Plot</c> reaches the
-///         same outcome it would have anyway, so it is a Warning: worth knowing, not worth alarm.
+///         An Error: a tag is case-sensitive only where its parser compares the name exactly, so a
+///         different spelling always changes what the game reads - a mis-cased <c>Active_Plot</c>
+///         loads its plot suspended and the campaign never starts, with nothing said at runtime.
 ///     </para>
 ///     <para>
 ///         The message names the exact spelling, because that is the entire fix and because "casing
@@ -28,13 +27,9 @@ public sealed class CaseSensitiveTagHandler : XmlDiagnosticsHandler<CaseSensitiv
     protected override IEnumerable<XmlDiagnosticResult> Handle(
         CaseSensitiveTagFact fact, DiagnosticsContext ctx)
     {
-        var severity = fact.ChangesBehaviour
-            ? XmlDiagnosticSeverity.Error
-            : XmlDiagnosticSeverity.Warning;
-
         return
         [
-            new XmlDiagnosticResult(severity,
+            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
                 ctx.Messages.Format("CaseSensitiveTag_HasToBeSpelledExactly", fact.Authored, fact.Expected,
                     ctx.Messages.Format(fact.ConsequenceKey)),
                 SuggestedFix: fact.Expected,

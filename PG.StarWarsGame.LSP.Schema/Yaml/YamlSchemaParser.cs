@@ -143,6 +143,7 @@ internal static class YamlSchemaParser
                 Description = entry.Description,
                 Notes = ReadNotes(entry.Notes),
                 MultipleAllowed = entry.MultipleAllowed,
+                CaseSensitive = entry.CaseSensitive,
                 VariantMode = variantMode,
                 RepeatMode = repeatMode,
                 ValidationOverride = validationOverride,

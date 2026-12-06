@@ -183,8 +183,8 @@
   <data name="CaseSensitiveTags_ActivePlot" xml:space="preserve">
     <value>the plot loads as suspended and never starts</value>
   </data>
-  <data name="CaseSensitiveTags_SuspendedPlot" xml:space="preserve">
-    <value>the tag is not recognised, and a plot it does not recognise is suspended anyway - so the outcome is the intended one</value>
+  <data name="CaseSensitiveTags_NotThisTag" xml:space="preserve">
+    <value>the game does not read it as this tag</value>
   </data>
   <data name="CloakHidesNothing_HidesNoPart" xml:space="preserve">
     <value>No part of '{0}' has BASEMESH in its name, so &lt;{1}&gt; hides no part.</value>

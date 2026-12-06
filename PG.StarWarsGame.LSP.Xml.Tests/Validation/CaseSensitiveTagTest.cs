@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
@@ -13,20 +14,17 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 
 /// <summary>
-///     The two tags whose spelling the engine matches byte for byte.
+///     The tags whose spelling the engine matches byte for byte: the ones the schema marks
+///     <c>caseSensitive</c> (#458).
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Nearly every tag is case-insensitive, because the database mapper uppercases the key
-///         before matching. The engine's plot loader never reaches that mapper - it
-///         compares with <c>std::operator==</c>, which is a memcmp.
-///     </para>
-///     <para>
-///         The two fail differently, and the rule has to say so. The result of the
-///         <c>Active_Plot</c> comparison ALONE becomes the <c>is_active</c> argument to
-///         <c>Load_Single_Plot</c>, so a mis-cased <c>Active_Plot</c> loads as SUSPENDED - a plot
-///         that exists and never starts. A mis-cased <c>Suspended_Plot</c> lands on that same
-///         default and is therefore right by accident.
+///         Nearly every tag is case-insensitive: the engine's tag tables upper-case the name before
+///         matching. The plot manifest has a parser of its own. Measured in the 2024 x64 build, its
+///         child loop compares <c>Lua_Script</c> with <c>_stricmp</c> and <c>Active_Plot</c> byte for
+///         byte, and that comparison alone makes the plot active; every other child, whatever its
+///         name, loads as a suspended plot. So a mis-cased <c>Active_Plot</c> loads SUSPENDED - a plot
+///         that exists and never starts - and <c>Suspended_Plot</c> is a name the engine never reads.
 ///     </para>
 ///     <para>
 ///         Vanilla is uniformly canonical - 216 and 869 occurrences, no variants - so the corpus
@@ -36,6 +34,16 @@ namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 public sealed class CaseSensitiveTagTest
 {
     private const string Uri = "file:///story/Story_Plots.xml";
+
+    private static readonly XmlTagDefinition ActivePlot = new()
+    {
+        Tag = "Active_Plot", ValueType = XmlValueType.NameReference, CaseSensitive = true
+    };
+
+    private static readonly XmlTagDefinition SuspendedPlot = new()
+    {
+        Tag = "Suspended_Plot", ValueType = XmlValueType.NameReference
+    };
 
     [Theory]
     [InlineData("Active_Plot")]
@@ -66,18 +74,46 @@ public sealed class CaseSensitiveTagTest
     }
 
     /// <summary>
-    ///     The harmless one, reported anyway at a lower severity: it works only because an
-    ///     unrecognised tag falls on the same default, which is not something to rely on.
+    ///     The engine never reads the name <c>Suspended_Plot</c>: any child but <c>Active_Plot</c> and
+    ///     <c>Lua_Script</c> loads suspended, so a mis-cased one does exactly what it says.
     /// </summary>
     [Theory]
     [InlineData("suspended_plot")]
     [InlineData("SUSPENDED_PLOT")]
-    public void A_mis_cased_suspended_plot_is_a_warning(string tag)
+    public void A_mis_cased_suspended_plot_is_silent(string tag)
     {
-        var fact = Assert.Single(Facts($"<Root><Plot><{tag}>P_01</{tag}></Plot></Root>"));
+        Assert.Empty(Facts($"<Root><Plot><{tag}>P_01</{tag}></Plot></Root>"));
+    }
 
-        Assert.Equal("Suspended_Plot", fact.Expected);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, Report(fact).Severity);
+    /// <summary>
+    ///     The schema decides which tags are matched exactly; the server holds no list of its own.
+    /// </summary>
+    [Fact]
+    public void A_tag_the_schema_does_not_mark_is_not_checked()
+    {
+        var schema = new SchemaProviderBuilder()
+            .WithTags("StoryPlotManifest", ActivePlot with { CaseSensitive = false })
+            .Build();
+
+        Assert.Empty(Facts("<Root><Plot><active_plot>P_01</active_plot></Plot></Root>", schema));
+    }
+
+    [Fact]
+    public void Any_tag_the_schema_marks_is_checked_with_a_general_consequence()
+    {
+        var schema = new SchemaProviderBuilder()
+            .WithTags("StoryPlotManifest", ActivePlot, new XmlTagDefinition
+            {
+                Tag = "Story_Name", ValueType = XmlValueType.NameReference, CaseSensitive = true
+            })
+            .Build();
+
+        var fact = Assert.Single(Facts("<Root><Plot><STORY_NAME>X</STORY_NAME></Plot></Root>", schema));
+
+        Assert.Equal("Story_Name", fact.Expected);
+        var d = Report(fact);
+        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Contains("STORY_NAME", d.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -97,11 +133,11 @@ public sealed class CaseSensitiveTagTest
         return Assert.Single(new CaseSensitiveTagHandler().Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
     }
 
-    private static IReadOnlyList<CaseSensitiveTagFact> Facts(string xml)
+    private static IReadOnlyList<CaseSensitiveTagFact> Facts(string xml, ISchemaProvider? schema = null)
     {
         var producer = new XmlDocumentFactProducer(
             new FileHelper(new MockFileSystem()),
-            new SchemaProviderBuilder().Build(),
+            schema ?? new SchemaProviderBuilder().WithTags("StoryPlotManifest", ActivePlot, SuspendedPlot).Build(),
             new EmptyFileTypeRegistry(),
             new XmlStructuralValidator(),
             []);

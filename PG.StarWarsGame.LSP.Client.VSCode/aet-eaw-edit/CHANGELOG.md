@@ -259,6 +259,12 @@
 
 ### Fixes
 
+- **Tag names follow the game's own matching** - the game reads a tag in any letter case, except `Active_Plot`
+  in a plot manifest, which only an exact spelling makes active. A mis-cased `Suspended_Plot` is no longer
+  reported: the game never reads that name, and every element of a manifest other than `Active_Plot` and
+  `Lua_Script` loads a suspended plot. Completion proposes the `DynamicTrackFX` tags in title case
+  (`Texture_Name`, `Width`), the same spelling the trade route and lightning tags use
+  ([#458](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/458))
 - **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
   shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
   opaque ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
