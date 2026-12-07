@@ -10,6 +10,7 @@ using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
+using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Xml.Abilities;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -34,6 +35,7 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 /// </remarks>
 /// <param name="tags">The project's object tags, for what an object's own blocks hold.</param>
 /// <param name="schema">The schema the Schema outline's entries document, and the kinds pages are chosen by.</param>
+/// <param name="savedLayouts">The layout the person saved for a page definition, by its id; null for none.</param>
 /// <param name="locale">The language the server documents in, as the hovers do.</param>
 public sealed class SymbolPreviews(
     GameIndex index,
@@ -44,6 +46,7 @@ public sealed class SymbolPreviews(
     IFileSystem files,
     Func<string, int?> bonesOf,
     ISchemaProvider schema,
+    Func<string, TileLayout?>? savedLayouts = null,
     string locale = "en")
 {
     private const string GameObjects = "xml:GameObjectType";
@@ -74,18 +77,24 @@ public sealed class SymbolPreviews(
     {
         if (Open(page, id) is not ({ } definition, { } entry)) return s_none;
 
-        var layout = definition.DefaultLayout;
+        var merged = TileLayouts.Merge(definition, savedLayouts?.Invoke(definition.Id));
+        var layout = merged.Layout;
         List<PreviewTile> tiles =
         [
             .. layout.Tiles.Where(t => t.Shown && !t.IsSpacer())
-                .Select(t => Fill(definition, entry, t.Id) with
-                {
-                    Id = t.Id, X = t.X, Y = t.Y, Width = t.Width, Height = t.Height
-                })
+                .Select(t => merged.RemovedTiles.Contains(t.Id, StringComparer.Ordinal)
+                    // A tile whose kind went keeps its cells, as a placeholder naming it.
+                    ? new PreviewTile(PreviewTileStates.Removed, t.X, t.Y, t.Width, t.Height)
+                        { Id = t.Id, State = PreviewTileStates.Removed }
+                    : Fill(definition, entry, t.Id) with
+                    {
+                        Id = t.Id, X = t.X, Y = t.Y, Width = t.Width, Height = t.Height
+                    })
         ];
         return new GetSymbolPreviewResult(definition.Adapter, tiles)
         {
-            Columns = layout.Columns, Rows = layout.RowsTaken(), Page = definition.Id, Layout = layout
+            Columns = layout.Columns, Rows = layout.RowsTaken(), Page = definition.Id, Layout = layout,
+            NewTiles = merged.NewTiles
         };
     }
 

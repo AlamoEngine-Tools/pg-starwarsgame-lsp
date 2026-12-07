@@ -33,7 +33,8 @@ public static class ViewDataObjects
         new("aetswg.PreviewRoom", V1, typeof(PreviewRoom)),
         new("aetswg.WeaponBench", V1, typeof(WeaponBench)),
         new("aetswg.PreviewFaction", V1, typeof(PreviewFaction)),
-        new("aetswg.EncyclopediaScreen", V1, typeof(EncyclopediaScreen))
+        new("aetswg.EncyclopediaScreen", V1, typeof(EncyclopediaScreen)),
+        new("aetswg.TileLayout", V1, typeof(TileLayout))
     ];
 
     /// <summary>Each object's shape at its version. See <see cref="DocumentSignature" />.</summary>
@@ -44,7 +45,8 @@ public static class ViewDataObjects
         new("aetswg.PreviewRoom", V1, "146cfeea69d6580cb683347eaad3e8a02396e3c6576af83bef14ec47c0d657a8"),
         new("aetswg.WeaponBench", V1, "5c5dbe44483120cc7d89e51d862e0d274257f6f6747c11d378ebdf4320c78652"),
         new("aetswg.PreviewFaction", V1, "8fbbf9aec914bc46a5d2dc4aebf2aabe39530a6510a4a84d6b358b5e6ad70752"),
-        new("aetswg.EncyclopediaScreen", V1, "fac40621fa189945e641df7265f1e62cda122c542cfd53cc3565ee6ecc4f1dec")
+        new("aetswg.EncyclopediaScreen", V1, "fac40621fa189945e641df7265f1e62cda122c542cfd53cc3565ee6ecc4f1dec"),
+        new("aetswg.TileLayout", V1, "e7724c6fb019292e09546575ded20edf0ea1c6ad6711d5c7658d787e1e170c42")
     ];
 }
 

@@ -140,6 +140,16 @@ public static class PreviewPages
         };
     }
 
+    /// <summary>
+    ///     The page definition named <paramref name="id" />, as <see cref="GetSymbolPreviewResult.Page" />
+    ///     names it; null for none.
+    /// </summary>
+    public static PreviewPage? ById(string id)
+    {
+        if (GameObjects.Values.FirstOrDefault(p => p.Id == id) is { } gameObjectPage) return gameObjectPage;
+        return id.StartsWith("xml:", StringComparison.Ordinal) && id.Length > "xml:".Length ? XmlType(id) : Of(id);
+    }
+
     private static PreviewPage GameObjectPage(string id,
         params (string Id, int X, int Y, int Width, int Height)[] shown)
     {

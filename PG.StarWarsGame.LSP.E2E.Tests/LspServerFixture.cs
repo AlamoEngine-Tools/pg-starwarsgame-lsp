@@ -11,6 +11,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Window;
+using PG.StarWarsGame.LSP.Server;
 
 namespace PG.StarWarsGame.LSP.E2E.Tests;
 
@@ -77,6 +78,15 @@ public class LspServerFixture : IAsyncLifetime
             {
                 _process.Dispose();
             }
+
+        try
+        {
+            if (Directory.Exists(UserHomeDirectory)) Directory.Delete(UserHomeDirectory, true);
+        }
+        catch (IOException)
+        {
+            // A temporary folder the system clears; a server still letting go of it costs nothing.
+        }
     }
 
     protected virtual string ResolveWorkspacePath()
@@ -92,9 +102,14 @@ public class LspServerFixture : IAsyncLifetime
 
     /// <summary>
     ///     Environment variables the spawned server starts with, over the test run's own; a null value
-    ///     removes one.
+    ///     removes one. A home of the fixture's own, so no run reads or writes the person's user state.
     /// </summary>
-    protected virtual IReadOnlyDictionary<string, string?> ServerEnvironment => new Dictionary<string, string?>();
+    protected virtual IReadOnlyDictionary<string, string?> ServerEnvironment =>
+        new Dictionary<string, string?> { [UserHome.OverrideVariable] = UserHomeDirectory };
+
+    /// <summary>The home the spawned server keeps the user state under, deleted with the fixture.</summary>
+    public string UserHomeDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), "aetswg-e2e-home-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>
     ///     Fired on every <c>publishDiagnostics</c> notification received from the server.

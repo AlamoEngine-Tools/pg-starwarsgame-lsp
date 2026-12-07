@@ -9,6 +9,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
+using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Xml;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -189,7 +190,8 @@ public sealed class SymbolPreviewsTest
             null, [behaviour], flags ?? [], MemberLists: lists ?? new());
     }
 
-    private static SymbolPreviews Previews()
+    // The previews, with the layouts a person saved, by page; none by default.
+    private static SymbolPreviews Previews(Func<string, TileLayout?>? saved = null)
     {
         GameSymbol[] symbols =
         [
@@ -257,7 +259,7 @@ public sealed class SymbolPreviewsTest
             });
         // The model file's own skeleton: three bones.
         return new SymbolPreviews(index, relations, tags, new Texts(), new Diagnostics(), Disk(),
-            id => id == Model ? 3 : null, schema);
+            id => id == Model ? 3 : null, schema, saved);
     }
 
     private const string ModelFile = @"C:\work\mod\Data\Art\Models\EV_StarDestroyer.alo";
@@ -425,6 +427,47 @@ public sealed class SymbolPreviewsTest
         Assert.Equal("content", relations.State);
         Assert.Equal([("hardpoints", 1, "HP_Nebulon_Laser")],
             relations.Groups!.Select(g => (g.Relation, g.Count, g.Entries.Single().Name)));
+    }
+
+    // ── a saved layout (#347) ────────────────────────────────────────────────
+
+    private static LayoutTile Placed(string id, int x, int y, int width, int height)
+    {
+        return new LayoutTile { Id = id, X = x, Y = y, Width = width, Height = height };
+    }
+
+    // A person's layout of the page places its tiles; what the page gained since is reported, not placed.
+    [Fact]
+    public void ASavedLayout_PlacesThePagesTiles_AndReportsTheTilesItLacks()
+    {
+        var saved = new TileLayout
+        {
+            Columns = 2,
+            Tiles = [Placed("identity", 0, 0, 2, 1), Placed("references", 0, 1, 1, 2), Placed("problems", 1, 1, 1, 2)]
+        };
+
+        var preview = Previews(page => page == "gameObject" ? saved : null).Preview(Page, "Star_Destroyer");
+
+        Assert.Same(saved, preview.Layout);
+        Assert.Equal((2, 3), (preview.Columns, preview.Rows));
+        Assert.Equal([("identity", 0, 0, 2, 1), ("entries", 0, 1, 1, 2), ("problems", 1, 1, 1, 2)], Layout(preview));
+        Assert.Equal([
+            "encyclopedia", "relations", "hardpoints", "models", "sfxEvents", "activeAbilities",
+            "passiveAbilities"
+        ], preview.NewTiles);
+    }
+
+    // A tile whose kind went keeps its cells, as a placeholder naming it.
+    [Fact]
+    public void ASavedTileThePageNoLongerHas_KeepsItsCells_AsRemoved()
+    {
+        var saved = new TileLayout
+            { Columns = 3, Tiles = [Placed("identity", 0, 0, 1, 2), Placed("crew", 1, 0, 2, 2)] };
+
+        var crew = Previews(_ => saved).Preview(Page, "Star_Destroyer").Tiles.Single(t => t.Id == "crew");
+
+        Assert.Equal(("removed", PreviewTileStates.Removed, 1, 0, 2, 2),
+            (crew.Kind, crew.State, crew.X, crew.Y, crew.Width, crew.Height));
     }
 
     // The definition is the file's, one click away with its highlighting; no preview repeats it

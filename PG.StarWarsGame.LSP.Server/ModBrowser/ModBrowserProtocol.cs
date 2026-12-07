@@ -209,9 +209,16 @@ public sealed record GetSymbolPreviewResult(string? Adapter, IReadOnlyList<Previ
 
     /// <summary>
     ///     The layout the tiles are placed by (#347): every tile of the page's catalogue, those not
-    ///     shown included, and its spacers. <see cref="Tiles" /> are its shown tiles, filled.
+    ///     shown included, and its spacers - the person's saved layout exactly as it was saved, else the
+    ///     page's default. <see cref="Tiles" /> are its shown tiles, filled.
     /// </summary>
     public TileLayout? Layout { get; init; }
+
+    /// <summary>
+    ///     The tiles of the page's catalogue a saved layout does not hold (#347): reported in the page
+    ///     header and offered as New, never placed. Empty on the default layout.
+    /// </summary>
+    public IReadOnlyList<string> NewTiles { get; init; } = [];
 }
 
 /// <summary>One tile of a preview, placed and sized in grid cells; which members it fills depends on its kind.</summary>
@@ -229,7 +236,8 @@ public sealed record PreviewTile(string Kind, int X, int Y, int Width, int Heigh
 
     /// <summary>
     ///     What the tile shows for this entry (#347): <c>content</c>, <c>empty</c> - the tile applies and
-    ///     has nothing - or <c>outOfScope</c>, where it does not apply.
+    ///     has nothing - <c>outOfScope</c>, where it does not apply, or <c>removed</c>, a tile of a saved
+    ///     layout whose kind the page no longer has.
     /// </summary>
     public string State { get; init; } = PreviewTileStates.Content;
 
@@ -285,7 +293,28 @@ public static class PreviewTileStates
     public const string Content = "content";
     public const string Empty = "empty";
     public const string OutOfScope = "outOfScope";
+
+    /// <summary>A saved layout's tile whose kind the page no longer has: its cells, with a placeholder naming it.</summary>
+    public const string Removed = "removed";
 }
+
+/// <summary>
+///     Keeps a person's layout of a preview page (#347), or takes it away when no layout is given, so
+///     the page's default applies again. The layout is checked against the page and refused whole.
+/// </summary>
+/// <param name="Page">The page definition, as <see cref="GetSymbolPreviewResult.Page" /> names it.</param>
+/// <param name="Layout">The layout to keep; null resets the page.</param>
+[Method("aet/setTileLayout", Direction.ClientToServer)]
+public sealed record SetTileLayoutParams(string Page, TileLayout? Layout) : IRequest<SetTileLayoutResult>;
+
+/// <summary>The page's layout as it is drawn from now on, and how it stands to the page's catalogue.</summary>
+/// <param name="Layout">The layout the page is drawn with: the one kept, or the default after a reset.</param>
+/// <param name="NewTiles">The catalogue's tiles the layout does not hold.</param>
+/// <param name="RemovedTiles">The layout's tiles the catalogue no longer has.</param>
+public sealed record SetTileLayoutResult(
+    TileLayout Layout,
+    IReadOnlyList<string> NewTiles,
+    IReadOnlyList<string> RemovedTiles);
 
 /// <summary>One relation of the relations tile.</summary>
 /// <param name="Relation">The relation's key.</param>
