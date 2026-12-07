@@ -72,10 +72,16 @@ import {
     sameId,
     storyEntryIcon,
     targetList,
+    newTilesNotice,
+    stackOrder,
+    tileLabel,
+    tileReasonLabel,
+    withoutTile,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
 } from "./modBrowserModel";
+import type { PreviewTile } from "../protocol/modBrowser";
 
 /** The Schema outline's words and pictures (#270). */
 describe("the Schema outline", () => {
@@ -696,8 +702,111 @@ describe("previewLayout", () => {
         assert.equal(previewLayout(900, 6).cellWidth, (900 - 32 - 5 * 16) / 6);
     });
 
-    it("never shrinks a cell below its least width; the grid scrolls instead", () => {
-        assert.equal(previewLayout(300, 6).cellWidth, 120);
+    it("stacks the tiles below the width the columns need at their least cell (#347)", () => {
+        // Six least cells and five gaps are 800, and the padding 32: 832 still holds the grid.
+        assert.equal(previewLayout(832, 6).stacked, false);
+        assert.equal(previewLayout(831, 6).stacked, true);
+        // One full-width column, less the padding.
+        assert.equal(previewLayout(300, 6).cellWidth, 300 - 32);
+    });
+});
+
+describe("stackOrder", () => {
+    it("puts the tiles in reading order: by row, then by column (#347)", () => {
+        const tile = (id: string, x: number, y: number) =>
+            ({
+                id,
+                kind: "entries",
+                x,
+                y,
+                width: 1,
+                height: 1,
+                entries: [],
+            }) as PreviewTile;
+        assert.deepEqual(
+            stackOrder([
+                tile("c", 2, 0),
+                tile("d", 0, 2),
+                tile("a", 0, 0),
+                tile("b", 1, 0),
+            ]).map((t) => t.id),
+            ["a", "b", "c", "d"],
+        );
+    });
+});
+
+describe("tileLabel", () => {
+    it("names a page's tiles, a relation tile by its relation (#347)", () => {
+        assert.equal(tileLabel("identity"), "Header");
+        assert.equal(tileLabel("problems"), "Problems");
+        assert.equal(tileLabel("encyclopedia"), "Encyclopedia");
+        assert.equal(tileLabel("relations"), "Relations");
+        assert.equal(tileLabel("references"), "References");
+        assert.equal(tileLabel("hardpoints"), "Hardpoints");
+        assert.equal(tileLabel("activeAbilities"), "Active abilities");
+        assert.equal(tileLabel("passiveAbilities"), "Passive abilities");
+    });
+
+    it("names a tile this build no longer knows by its id", () => {
+        assert.equal(tileLabel("crew"), "crew");
+    });
+});
+
+describe("tileReasonLabel", () => {
+    it("says why a tile is empty or does not apply (#347)", () => {
+        assert.equal(tileReasonLabel("noProblems"), "No problems");
+        assert.equal(tileReasonLabel("notInProject"), "Not in this project");
+        assert.equal(
+            tileReasonLabel("planet"),
+            "Planet cards are not supported yet",
+        );
+        assert.equal(tileReasonLabel("notAUnit"), "Not a unit");
+        assert.equal(tileReasonLabel("noEncyclopedia"), "No encyclopedia text");
+        assert.equal(
+            tileReasonLabel("notInModFiles"),
+            "Defined by the game only",
+        );
+        assert.equal(tileReasonLabel("noEnum"), "Not an enum");
+        assert.equal(tileReasonLabel("none"), "None");
+    });
+
+    it("falls back to None for a reason this build does not know", () => {
+        assert.equal(tileReasonLabel("somethingNew"), "None");
+    });
+});
+
+describe("newTilesNotice", () => {
+    it("names the tiles the page gained since its layout was saved (#347)", () => {
+        assert.equal(newTilesNotice([]), null);
+        assert.equal(newTilesNotice(["hardpoints"]), "1 new tile - Hardpoints");
+        assert.equal(
+            newTilesNotice(["hardpoints", "models"]),
+            "2 new tiles - Hardpoints, Models",
+        );
+    });
+});
+
+describe("withoutTile", () => {
+    it("takes one tile out of a layout and leaves the rest as it was (#347)", () => {
+        const layout = {
+            columns: 3,
+            tiles: [
+                {
+                    id: "identity",
+                    x: 0,
+                    y: 0,
+                    width: 1,
+                    height: 2,
+                    shown: true,
+                },
+                { id: "crew", x: 1, y: 0, width: 2, height: 2, shown: true },
+            ],
+        };
+        assert.deepEqual(withoutTile(layout, "crew"), {
+            columns: 3,
+            tiles: [layout.tiles[0]],
+        });
+        assert.equal(layout.tiles.length, 2);
     });
 });
 

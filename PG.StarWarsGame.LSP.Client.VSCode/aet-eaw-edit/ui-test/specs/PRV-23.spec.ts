@@ -20,6 +20,7 @@ import {
     search,
     selectRow,
     tableReady,
+    tileFace,
 } from "./modBrowser.js";
 
 const RELATIONS = [
@@ -93,11 +94,35 @@ describe("PRV-23", () => {
             const head = await entryHead();
             expect(head.title).toBe("Nebulon_B_Frigate");
             expect(head.rows["Defined in"]).toBe("Spaceunitsfrigates.xml:4");
-            expect(await panels()).toEqual(["Header", "Problems", "Encyclopedia", "References"]);
+            // A starship gets the Unit page (#347): every tile of its default in its place, whatever it holds.
+            expect(await panels()).toEqual([
+                "Header",
+                "Problems",
+                "Encyclopedia",
+                "Hardpoints",
+                "Active abilities",
+                "References",
+                "Relations",
+                "Models",
+                "SFX Events",
+                "Passive abilities",
+            ]);
             // The card draws after the page: its faction switch is waited for, not read at once.
             await (await browser.$('section.panel[aria-label="Encyclopedia"] [aria-label="Faction frame"]')).waitForExist({
                 timeout: 30_000,
                 timeoutMsg: "The encyclopedia tile has no faction switch",
+            });
+            // A tile with nothing for the entry keeps its place and says why (#347): the frigate has no
+            // passive ability, and a planet's encyclopedia card is not drawn yet.
+            expect(await tileFace("Passive abilities")).toEqual({ face: "None", outOfScope: false });
+            await railClick("Game Objects");
+            await tableReady();
+            await search("Corulag");
+            await selectRow("Corulag");
+            await openRow("Corulag");
+            expect(await tileFace("Encyclopedia")).toEqual({
+                face: "Planet cards are not supported yet",
+                outOfScope: true,
             });
         });
     });

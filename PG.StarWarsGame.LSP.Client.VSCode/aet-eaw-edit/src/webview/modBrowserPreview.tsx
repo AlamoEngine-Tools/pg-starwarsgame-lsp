@@ -43,6 +43,9 @@ import {
     propertyLabel,
     propertyValue,
     rowTypeLabel,
+    stackOrder,
+    tileLabel,
+    tileReasonLabel,
 } from "./modBrowserModel";
 import { treeItemsFromDetail } from "./preview/modelTreeItems";
 import {
@@ -77,6 +80,8 @@ export interface PreviewHandlers {
     texture: (name: string) => Promise<TextureReading>;
     /** A sound's reading by its path, shared by its Waveform and Sound tiles (#499). */
     sound: (path: string) => Promise<SoundReading>;
+    /** Takes a removed tile out of the page's saved layout (#347). */
+    onRemoveTile: (id: string) => void;
 }
 
 /** The icon each action shows. */
@@ -132,7 +137,13 @@ export function PreviewPage({
     }, []);
     const layout = previewLayout(width, columns);
     const across = (cells: number) =>
-        cells * layout.cellWidth + (cells - 1) * PREVIEW_CELL.gap;
+        layout.stacked
+            ? layout.cellWidth
+            : cells * layout.cellWidth + (cells - 1) * PREVIEW_CELL.gap;
+    const down = (cells: number) =>
+        cells * PREVIEW_CELL.height + (cells - 1) * PREVIEW_CELL.gap;
+    // A narrow tab stacks the tiles in reading order, one to a row, each as tall as its cells.
+    const placed = layout.stacked ? stackOrder(tiles) : tiles;
 
     return (
         <section
@@ -140,34 +151,43 @@ export function PreviewPage({
             className={`preview${layout.actionsBeside ? " beside" : ""}`}
         >
             <div
-                className="preview-grid"
-                style={{
-                    // The adapter's fixed grid, stretched over the tab from each cell's least size.
-                    gridTemplateColumns: `repeat(${columns}, minmax(${PREVIEW_CELL.width}px, 1fr))`,
-                    // Rows keep their designated height: the grid ends where its last row does
-                    // rather than stretching that row to the bottom of the tab (maintainer,
-                    // 2026-10-22). What a tile holds scrolls inside it.
-                    gridTemplateRows: `repeat(${rows}, ${PREVIEW_CELL.height}px)`,
-                    gap: `${PREVIEW_CELL.gap}px`,
-                }}
+                className={`layout-grid${layout.stacked ? " stacked" : ""}`}
+                style={
+                    layout.stacked
+                        ? { gap: `${PREVIEW_CELL.gap}px` }
+                        : {
+                              // The layout's grid, stretched over the tab from each cell's least size.
+                              gridTemplateColumns: `repeat(${columns}, minmax(${PREVIEW_CELL.width}px, 1fr))`,
+                              // Rows keep their designated height: the grid ends where its last row
+                              // does rather than stretching that row to the bottom of the tab
+                              // (maintainer, 2026-10-22). What a tile holds scrolls inside it.
+                              gridTemplateRows: `repeat(${rows}, ${PREVIEW_CELL.height}px)`,
+                              gap: `${PREVIEW_CELL.gap}px`,
+                          }
+                }
             >
-                {/* Only a tile with content is drawn until the empty and out-of-scope faces are (#347). */}
-                {tiles
-                    .filter((tile) => (tile.state ?? "content") === "content")
-                    .map((tile, i) => (
-                        <Tile
-                            key={`${tile.kind}-${tile.relation ?? ""}-${i}`}
-                            tile={tile}
-                            layers={layers}
-                            handlers={handlers}
-                            width={across(tile.width)}
-                            // Its own cells and no others: an absent neighbour leaves its cells empty.
-                            place={{
-                                gridColumn: `${tile.x + 1} / span ${tile.width}`,
-                                gridRow: `${tile.y + 1} / span ${tile.height}`,
-                            }}
-                        />
-                    ))}
+                {/* Every tile, in its place whatever it holds for this entry (#347). */}
+                {placed.map((tile, i) => (
+                    <Tile
+                        key={
+                            tile.id ??
+                            `${tile.kind}-${tile.relation ?? ""}-${i}`
+                        }
+                        tile={tile}
+                        layers={layers}
+                        handlers={handlers}
+                        width={across(tile.width)}
+                        place={
+                            layout.stacked
+                                ? { height: `${down(tile.height)}px` }
+                                : {
+                                      // Its own cells and no others.
+                                      gridColumn: `${tile.x + 1} / span ${tile.width}`,
+                                      gridRow: `${tile.y + 1} / span ${tile.height}`,
+                                  }
+                        }
+                    />
+                ))}
             </div>
             <Actions
                 actions={actions}
@@ -192,6 +212,15 @@ function Tile({
     width: number;
     place: React.CSSProperties;
 }): React.JSX.Element | null {
+    if ((tile.state ?? "content") !== "content") {
+        return (
+            <StateTile
+                tile={tile}
+                place={place}
+                onRemove={handlers.onRemoveTile}
+            />
+        );
+    }
     switch (tile.kind) {
         case "identity":
             return (
@@ -268,7 +297,11 @@ function Tile({
             // Every entry of the relation: the tile scrolls, so none is held back.
             return (
                 <Panel
-                    title={relationLabel(tile.relation ?? "")}
+                    title={
+                        tile.id
+                            ? tileLabel(tile.id)
+                            : relationLabel(tile.relation ?? "")
+                    }
                     count={tile.count?.toLocaleString()}
                     flush
                     style={place}
@@ -276,7 +309,39 @@ function Tile({
                     <EntryList
                         entries={tile.entries ?? []}
                         onOpen={(row) => handlers.onOpenRow(row)}
+                        plain={isAbilityList(tile.relation)}
                     />
+                </Panel>
+            );
+        case "relations":
+            // Every relation the entry names, each under its own name with its count (#347).
+            return (
+                <Panel
+                    title={tileLabel("relations")}
+                    count={(tile.groups ?? [])
+                        .reduce((sum, g) => sum + g.count, 0)
+                        .toLocaleString()}
+                    flush
+                    style={place}
+                >
+                    {(tile.groups ?? []).map((group) => (
+                        <section
+                            key={group.relation}
+                            className="relation-group"
+                            aria-label={relationLabel(group.relation)}
+                        >
+                            <div className="relation-group-head">
+                                <span>{relationLabel(group.relation)}</span>
+                                <span className="section-count">
+                                    {group.count.toLocaleString()}
+                                </span>
+                            </div>
+                            <EntryList
+                                entries={group.entries}
+                                onOpen={(row) => handlers.onOpenRow(row)}
+                            />
+                        </section>
+                    ))}
                 </Panel>
             );
         case "documentation":
@@ -318,6 +383,68 @@ function Tile({
         default:
             return null;
     }
+}
+
+/** Whether a relation lists a unit's abilities, which are named rather than opened (#347). */
+function isAbilityList(relation: string | null | undefined): boolean {
+    return relation === "activeAbilities" || relation === "passiveAbilities";
+}
+
+/**
+ * A tile with nothing to show for the entry, in its place (#347): empty where it applies and has
+ * nothing - Problems with a check - out of scope where it does not apply, with the reason, and a
+ * removed tile's placeholder, whose one action takes it out of the layout.
+ */
+function StateTile({
+    tile,
+    place,
+    onRemove,
+}: {
+    tile: PreviewTile;
+    place: React.CSSProperties;
+    onRemove: (id: string) => void;
+}): React.JSX.Element {
+    const id = tile.id ?? tile.relation ?? tile.kind;
+    if (tile.state === "removed") {
+        return (
+            <Panel title={tileLabel(id)} className="removed" style={place}>
+                <div className="tile-face">
+                    <span className="tile-reason">
+                        <Icon name="removedTile" size={14} />
+                        {l10n.t("Removed tile")}
+                    </span>
+                    <button
+                        type="button"
+                        className="link"
+                        onClick={() => onRemove(id)}
+                    >
+                        {l10n.t("Remove from layout")}
+                    </button>
+                </div>
+            </Panel>
+        );
+    }
+    const outOfScope = tile.state === "outOfScope";
+    const passed = tile.reason === "noProblems";
+    return (
+        <Panel
+            title={tileLabel(id)}
+            className={outOfScope ? "out-of-scope" : undefined}
+            style={place}
+        >
+            <div className="tile-face">
+                <span className="tile-reason">
+                    {outOfScope && <Icon name="notApplicable" size={14} />}
+                    {passed && (
+                        <span className="passed">
+                            <Icon name="check" size={14} />
+                        </span>
+                    )}
+                    {tileReasonLabel(tile.reason)}
+                </span>
+            </div>
+        </Panel>
+    );
 }
 
 /**
@@ -775,12 +902,29 @@ function ModelTreePanel({
 function EntryList({
     entries,
     onOpen,
+    plain = false,
 }: {
     entries: PreviewEntry[];
     onOpen: (row: SymbolRow) => void;
+    /** Names that are no entries of their own - a unit's abilities - said rather than opened. */
+    plain?: boolean;
 }): React.JSX.Element {
     if (entries.length === 0) {
         return <p className="empty">{l10n.t("None")}</p>;
+    }
+    if (plain) {
+        return (
+            <ul className="entry-list">
+                {entries.map((e, i) => (
+                    <li key={`${e.name}-${i}`} className="entry-row plain">
+                        <span className="entry-name">{e.name}</span>
+                        {e.detail && (
+                            <span className="entry-detail">{e.detail}</span>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        );
     }
     return (
         <ul className="entry-list">

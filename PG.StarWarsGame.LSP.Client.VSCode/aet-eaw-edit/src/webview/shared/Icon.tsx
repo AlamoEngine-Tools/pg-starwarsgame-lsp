@@ -300,6 +300,11 @@ const ICONS = {
     // The absence of a choice, where a choice is normally shown - the faction palette's swatch for
     // no team tint at all. Distinct from `hidden`, which is about whether a thing is DRAWN.
     none: IconCircleOff,
+    // A preview tile that does not apply to the entry on screen (#347): the same crossed circle,
+    // here saying "not for this one" rather than "no choice".
+    notApplicable: IconCircleOff,
+    // A saved layout's tile whose kind an update took away (#347).
+    removedTile: IconCircleX,
     // The tree row's three states, which are Blender's - see `preview/rowEye.ts`. `inherited` is
     // the one that needed a third glyph: a row undrawn because something ABOVE it is hidden, which
     // this control cannot change. A dotted eye reads as an answer nobody asserted, which is exactly

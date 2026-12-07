@@ -31,6 +31,7 @@ import {
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_PREVIEW,
+    SET_TILE_LAYOUT,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
     GetSymbolPageParams,
@@ -120,6 +121,8 @@ import {
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
+    newTilesNotice,
+    withoutTile,
 } from "./modBrowserModel";
 import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
 import { LocalisationPage } from "./loc/LocalisationPage";
@@ -1192,6 +1195,32 @@ function App(): React.JSX.Element {
     };
 
     /**
+     * Takes a removed tile out of the page's saved layout (#347). The layout is the page's, so every
+     * open entry of that page is asked for again; the one on screen first.
+     */
+    const removeTile = async (
+        node: EntryNode,
+        preview: GetSymbolPreviewResult,
+        id: string,
+    ): Promise<void> => {
+        if (!preview.page || !preview.layout) {
+            return;
+        }
+        await request(SET_TILE_LAYOUT, {
+            page: preview.page,
+            layout: withoutTile(preview.layout, id),
+        });
+        setPreviews((known) =>
+            Object.fromEntries(
+                Object.entries(known).filter(
+                    ([, p]) => p.page !== preview.page,
+                ),
+            ),
+        );
+        await fetchPreview(node, true);
+    };
+
+    /**
      * A row of a list by its id, with the rows it was found among loaded as the list's (#386). A long
      * list at the top is searched for it by name, as a reader would, and keeps that search.
      */
@@ -1921,6 +1950,10 @@ function App(): React.JSX.Element {
     const crumbs = [...shown.trail, shown].filter(
         (node) => !(node.kind === "list" && node.part),
     );
+    // The tiles the open entry's page gained since its layout was saved (#347).
+    const newTiles = activeTab
+        ? newTilesNotice(previews[tabKey(activeTab)]?.newTiles ?? [])
+        : null;
     // A localisation file's own list is shown as the grid (#384): the table of its keys is the
     // grid's, with their texts.
     const localisation =
@@ -2018,6 +2051,13 @@ function App(): React.JSX.Element {
                                 )}
                             </span>
                         )}
+                        {/* The tiles the page gained since its layout was saved: reported, never placed (#347). */}
+                        {newTiles !== null && (
+                            <span className="end new-tiles">
+                                <Icon name="warning" size={14} />
+                                {newTiles}
+                            </span>
+                        )}
                     </header>
                     {activeTab ? (
                         <TabContent
@@ -2027,6 +2067,9 @@ function App(): React.JSX.Element {
                             layers={layers}
                             onOpen={openEntry}
                             onAct={(action) => void act(action, activeTab)}
+                            onRemoveTile={(preview, id) =>
+                                void removeTile(activeTab, preview, id)
+                            }
                         />
                     ) : localisation ? (
                         <div className="loc-page">
@@ -2572,6 +2615,7 @@ function TabContent({
     layers,
     onOpen,
     onAct,
+    onRemoveTile,
 }: {
     node: EntryNode;
     preview: GetSymbolPreviewResult | undefined;
@@ -2579,6 +2623,8 @@ function TabContent({
     layers: GetSymbolOutlineResult["layers"];
     onOpen: (node: EntryNode) => void;
     onAct: (action: string) => void;
+    /** Takes a removed tile out of the page's saved layout. */
+    onRemoveTile: (preview: GetSymbolPreviewResult, id: string) => void;
 }): React.JSX.Element {
     // Reached from this entry, so the way back is this entry.
     const reached = (row: SymbolRow): EntryNode => ({
@@ -2629,6 +2675,7 @@ function TabContent({
                 modelDetail: loadModelDetail,
                 texture: loadTexture,
                 sound: loadSound,
+                onRemoveTile: (id) => onRemoveTile(preview, id),
             }}
         />
     );
@@ -3197,8 +3244,8 @@ const Shell = styled.div`
         padding-bottom: calc(var(--space-24) * 2);
     }
 
-    /* An entry's preview: the tile grid and the action tiles beside it - or above it, as one row,
-       when the panel is too narrow. Cell sizes come in as inline styles from PREVIEW_CELL. */
+    /* An entry's preview: the shared layout grid and the action tiles beside it - or above it, as
+       one row, when the panel is too narrow. Cell sizes come in as inline styles from PREVIEW_CELL. */
     /* The grid and the actions take the height they need and no more; the tab scrolls when they
        need more than it has. */
     .preview {
@@ -3218,10 +3265,27 @@ const Shell = styled.div`
         grid-template-rows: auto;
         align-items: start;
     }
-    .preview-grid {
-        display: grid;
-        min-width: 0;
-        min-height: 0;
+    /* The relations tile (#347): each relation under its own name and count, its entries below. */
+    .relation-group + .relation-group {
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+    .relation-group-head {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        padding: var(--space-4) var(--space-12) var(--space-2);
+        color: var(--colour-muted);
+        font-size: var(--font-size-11);
+    }
+    .relation-group-head .section-count {
+        margin-left: auto;
+    }
+    /* The page header's notice of the tiles a page gained since its layout was saved. */
+    .crumbs .new-tiles {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-4);
+        color: var(--colour-warning);
     }
     /* The action tiles keep the shared grid's centring in their column, set apart from the
        content tiles beside them. */
