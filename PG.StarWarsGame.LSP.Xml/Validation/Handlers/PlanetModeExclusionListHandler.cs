@@ -28,9 +28,6 @@ public sealed class PlanetModeExclusionListHandler : CommaSeparatedPairHandlerBa
 {
     private const string ModeEnumName = "AutoresolveExclusionMode";
 
-    /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.PlanetModeExclusionList;
-
     protected override XmlValueType TargetType => XmlValueType.TypeReferenceList;
 
     protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)

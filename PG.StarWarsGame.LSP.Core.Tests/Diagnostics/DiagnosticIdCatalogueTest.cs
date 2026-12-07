@@ -134,6 +134,7 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.References,
         DiagnosticGroup.Enums,
         DiagnosticGroup.Structure,
+        DiagnosticGroup.CrossTag,
         DiagnosticGroup.Story
     };
 
