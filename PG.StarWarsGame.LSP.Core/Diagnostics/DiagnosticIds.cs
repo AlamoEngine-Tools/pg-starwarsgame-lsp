@@ -465,7 +465,7 @@ public static class DiagnosticIds
     ///         types, is known only as far as the game's files and the project define it, so an
     ///         unknown member of one is a warning. Other findings on such a value have rules of their
     ///         own: an empty value <c>aetswg-003-0040</c>, a <c>|</c> where one member belongs
-    ///         <c>aetswg-003-0039</c>, a name that is no identifier <c>aetswg-003-0038</c> and a
+    ///         <c>aetswg-003-0039</c>, a name that is not an identifier <c>aetswg-003-0038</c> and a
     ///         deprecated member <c>aetswg-006-0014</c>.
     ///     </para>
     /// </remarks>
@@ -578,223 +578,580 @@ public static class DiagnosticIds
     public static readonly DiagnosticId AbilityModMultiplierUnknownType = new(DiagnosticGroup.Enums, 20);
 
     // ── Values ──
+    /// <summary>An ability multiplier that is not a multiplier type and a number separated by a comma.</summary>
+    /// <remarks>
+    ///     Checked in <c>Mod_Multiplier</c>, whose value is <c>MultiplierType, Float</c>, such as
+    ///     <c>SPEED_MULTIPLIER, 2.0</c>. A multiplier type that is no member of <c>AbilityMultiplierType</c>
+    ///     is <c>aetswg-002-0020</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModMultiplier = new(DiagnosticGroup.Values, 1);
+
+    /// <summary>An audio parameter that is not a whole number.</summary>
+    /// <remarks>
+    ///     Checked in <c>Priority</c>, <c>Min_Pitch</c>, <c>Max_Pitch</c>, <c>Min_Pan2D</c> and
+    ///     <c>Max_Pan2D</c>. A number with a fractional part is a warning, and the finding offers a whole
+    ///     number in its place.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AudioParamInt = new(DiagnosticGroup.Values, 2);
+
+    /// <summary>A boolean tag holding a value the engine does not read as true or false.</summary>
+    /// <remarks>
+    ///     The engine reads <c>True</c>, <c>Yes</c> and <c>1</c> as true and <c>False</c>, <c>No</c> and
+    ///     <c>0</c> as false, in any letter case.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanValue = new(DiagnosticGroup.Values, 3);
+
+    /// <summary>A damage modifier that is not a damage type, an armour type and a number separated by commas.</summary>
+    /// <remarks>
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
+    ///     An unknown damage or armour type is <c>aetswg-002-0012</c> or <c>aetswg-002-0011</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DamageToArmorMod = new(DiagnosticGroup.Values, 4);
+
+    /// <summary>A death clone entry that is not a condition and an object type separated by a comma.</summary>
+    /// <remarks>Checked in <c>Death_Clone</c>, whose value is <c>Condition, CloneTypeName</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DeathCloneSpec = new(DiagnosticGroup.Values, 5);
+
+    /// <summary>A tag that holds a number, holding something else.</summary>
+    /// <remarks>Checked for every tag whose value is a single decimal number.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatValue = new(DiagnosticGroup.Values, 6);
+
+    /// <summary>
+    ///     A force deployment entry that is not a faction, a planet and an object type separated by commas.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>Starting_Forces</c> and <c>Special_Case_Production</c>. Measured: the game reads
+    ///     three tokens per tag and ignores the rest, so a second entry needs a tag of its own; tokens past
+    ///     the third are a warning.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ForceDeploymentList = new(DiagnosticGroup.Values, 7);
+
+    /// <summary>An inaccuracy entry that is not a category and a number separated by a comma.</summary>
+    /// <remarks>
+    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, such as
+    ///     <c>Infantry, 2.0</c>. A category no game object category names is <c>aetswg-002-0014</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMap = new(DiagnosticGroup.Values, 8);
+
+    /// <summary>A list that does not alternate a whole number and a decimal number.</summary>
+    /// <remarks>
+    ///     Checked in the curves and modifier tables, such as <c>Cost_Mod_By_Base_Level</c> and
+    ///     <c>Action_Distance_From_Target_Curve</c>. A fractional number where a whole number belongs is
+    ///     <c>aetswg-003-0044</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntFloatTupleList = new(DiagnosticGroup.Values, 9);
+
+    /// <summary>A tag that holds a whole number, holding something that is not a number.</summary>
+    /// <remarks>
+    ///     A number with a fractional part is <c>aetswg-003-0048</c>, and one outside the range of a
+    ///     32-bit integer is <c>aetswg-003-0047</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntValue = new(DiagnosticGroup.Values, 10);
+
+    /// <summary>A movie trigger that is not an event and a frame number of zero or more separated by a comma.</summary>
+    /// <remarks>
+    ///     Checked in <c>SFXEvent_Frame</c>, <c>SpeechEvent_Frame</c>, <c>MusicEvent_Frame</c>,
+    ///     <c>Caption_Frame</c> and <c>Caption_Duration</c>. A fractional frame is
+    ///     <c>aetswg-003-0049</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MovieFrameTrigger = new(DiagnosticGroup.Values, 11);
+
+    /// <summary>A chance or factor from 0 to 1 that is not a number.</summary>
+    /// <remarks>
+    ///     Checked in tags such as <c>Block_Chance</c> and <c>Aggressiveness</c>. A number outside 0 to 1
+    ///     is <c>aetswg-003-0050</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NormalizedFloat = new(DiagnosticGroup.Values, 12);
+
+    /// <summary>A per-faction entry that is not a faction and a whole number separated by a comma.</summary>
+    /// <remarks>
+    ///     Checked in <c>Faction_Anim_Subindex</c> and <c>Planet_Max_Political_Control_For_Faction</c>. A
+    ///     fractional number is <c>aetswg-003-0051</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionIntMap = new(DiagnosticGroup.Values, 13);
+
+    /// <summary>A per-faction entry that is not a faction and a number separated by a comma.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Checked in <c>Starting_Credits</c>, <c>Starting_Tech_Level</c> and <c>Max_Tech_Level</c>, and
+    ///         in <c>Corruption_Level_Override</c>, which pairs a planet with a number instead.
+    ///     </para>
+    ///     <para>
+    ///         Measured: the game reads two tokens per tag and ignores the rest, so
+    ///         <c>Rebel, 1000, Empire, 2000</c> sets the Rebel credits only. The dropped tokens are a
+    ///         warning, and a second entry needs a tag of its own.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionValue = new(DiagnosticGroup.Values, 14);
+
+    /// <summary>An empty <c>Base_Position</c>.</summary>
+    /// <remarks>The label itself is not checked.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PositionLabel = new(DiagnosticGroup.Values, 15);
+
+    /// <summary>An SFX count that is neither -1 nor a whole number of zero or more.</summary>
+    /// <remarks>
+    ///     Checked in <c>Play_Count</c> and <c>Max_Instances</c> of an SFX event. The finding offers the
+    ///     nearest valid value.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxCount = new(DiagnosticGroup.Values, 16);
+
+    /// <summary>An SFX percentage outside 0 to 100.</summary>
+    /// <remarks>
+    ///     Checked in <c>Volume_Percent</c>, <c>Min_Volume</c>, <c>Max_Volume</c> and <c>Probability</c>
+    ///     of an SFX event. The finding offers the nearest valid value.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxPercentage = new(DiagnosticGroup.Values, 17);
+
+    /// <summary>A shader version that is not a hexadecimal number written as <c>0x</c> and digits.</summary>
+    /// <remarks>Checked in <c>PixelShaderVersionHEX</c> and <c>VertexShaderVersionHEX</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ShaderVersionHex = new(DiagnosticGroup.Values, 18);
+
+    // Measured over the schema: all three TupleList tags declare context-name-list with mode replace,
+    // which discards this default handler. Kept for a TupleList tag without that override.
+
+    /// <summary>A list of groups whose item count is not a whole, non-zero number of groups.</summary>
+    /// <remarks>
+    ///     The default check of a list of groups. The three tags of that kind,
+    ///     <c>Land_Terrain_Model_Mapping</c>, <c>Music_Event_List_Ambient</c> and
+    ///     <c>Music_Event_List_Battle</c>, are checked by <c>aetswg-001-0005</c> instead, so no tag in the
+    ///     current schema reaches this rule.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleList = new(DiagnosticGroup.Values, 19);
+
+    /// <summary>An empty <c>Weather_SFXEvent_Loop</c>.</summary>
+    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type35 = new(DiagnosticGroup.Values, 20);
+
+    /// <summary>An empty <c>Weather_SFXEvent_Intermittent</c>.</summary>
+    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type36 = new(DiagnosticGroup.Values, 21);
+
+    /// <summary>An empty <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
+    /// <remarks>The tags name an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type37 = new(DiagnosticGroup.Values, 22);
+
+    /// <summary>An empty <c>Ambient_SFXEvent_Intermittent</c>.</summary>
+    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type38 = new(DiagnosticGroup.Values, 23);
+
+    /// <summary>A tag that holds a whole number of zero or more, holding something that is not a number.</summary>
+    /// <remarks>
+    ///     Also checked for the hardware figures of the graphics settings, such as <c>CPUSpeed</c>. A
+    ///     negative or fractional number is <c>aetswg-003-0054</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Uint = new(DiagnosticGroup.Values, 24);
+
+    /// <summary>A spawn probability table that is not pairs of an object type and a probability.</summary>
+    /// <remarks>
+    ///     Checked in <c>Map_Load_Spawn_Table</c> and <c>Destruction_Survivors</c>. A probability that
+    ///     is not a number or lies outside 0.0 to 1.0 is <c>aetswg-003-0055</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnProbabilityTable = new(DiagnosticGroup.Values, 25);
+
+    /// <summary>A unit spawn entry that is not an object type and a whole number of -1 or more.</summary>
+    /// <remarks>
+    ///     Checked in the spawn tables, such as <c>Starting_Spawned_Units_Tech_0</c> and
+    ///     <c>Potential_Indigenous_Power</c>. A fractional count is <c>aetswg-003-0056</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnTable = new(DiagnosticGroup.Values, 26);
+
+    /// <summary>A UV slot outside 0 to 3.</summary>
+    /// <remarks>Checked in <c>UV_Slot</c>. The finding offers the nearest valid value.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UvSlotIndex = new(DiagnosticGroup.Values, 27);
+
+    /// <summary>A graphics card vendor ID that is not a hexadecimal number written as <c>0x</c> and digits.</summary>
+    /// <remarks>Checked in <c>VendorIDHEX</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VendorIdHex = new(DiagnosticGroup.Values, 28);
+
+    /// <summary>A list of numbers holding something that is not a number.</summary>
+    /// <remarks>
+    ///     Checked in tags such as <c>Bombardment_Lighting_Seconds_List</c>, whose numbers are separated
+    ///     by spaces. An empty list is <c>aetswg-003-0041</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatList = new(DiagnosticGroup.Values, 29);
+
+    /// <summary>A list of numbers in groups holding something that is not a number.</summary>
+    /// <remarks>
+    ///     Checked in <c>Diminishing_Firepower</c>, <c>Distance_Spline</c>, <c>Pitch_Spline</c> and
+    ///     <c>Progressive_Taxation</c>, whose numbers are separated by spaces or commas. An empty value
+    ///     is <c>aetswg-003-0042</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatTupleList = new(DiagnosticGroup.Values, 30);
+
+    /// <summary>A value that is not two numbers separated by spaces or commas.</summary>
+    /// <remarks>Checked in tags such as <c>Blob_Shadow_Scale</c> and the interface offsets.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector2 = new(DiagnosticGroup.Values, 31);
+
+    /// <summary>A value that is not three numbers separated by spaces or commas.</summary>
+    /// <remarks>Checked in tags such as <c>Bomb_Position_Offset</c> and <c>Blob_Color</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3 = new(DiagnosticGroup.Values, 32);
+
+    /// <summary>
+    ///     A list of three-number vectors whose count of numbers is not a multiple of three, or holding
+    ///     something that is not a number.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>Squadron_Offsets</c> and <c>Bombardment_Lighting_Color_List</c>. An empty list
+    ///     is <c>aetswg-003-0043</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3List = new(DiagnosticGroup.Values, 33);
+
+    /// <summary>A value that is not four numbers separated by spaces or commas.</summary>
+    /// <remarks>
+    ///     Checked in <c>Battle_Load_Planet_Viewport</c>, <c>Shield_Normal_Color</c>,
+    ///     <c>Shield_Upgraded_Color</c>, <c>Dynamic_Transform_Start_Color</c> and
+    ///     <c>Dynamic_Transform_End_Color</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector4 = new(DiagnosticGroup.Values, 34);
+
+    /// <summary>A list of whole numbers holding something that is not a number.</summary>
+    /// <remarks>
+    ///     Checked in <c>Land_Damage_Alternates</c>, <c>Bombardment_Distribution</c>,
+    ///     <c>Planet_Ability_RGBs</c>, <c>Projectile_Appearance_Delay_Frames</c> and
+    ///     <c>Demo_Attract_Map_Cycle_Delay_Seconds</c>, whose numbers are separated by spaces. A
+    ///     fractional number is <c>aetswg-003-0045</c>, an empty list <c>aetswg-003-0046</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntList = new(DiagnosticGroup.Values, 35);
+
+    /// <summary>A prerequisite expression that is not object names joined by <c>|</c> and <c>,</c>.</summary>
+    /// <remarks>
+    ///     Checked in <c>Required_Special_Structures</c>. A <c>|</c> means OR and a comma or space AND:
+    ///     <c>StructA | StructB, StructC</c> requires StructA or StructB, and StructC. An empty value is
+    ///     <c>aetswg-003-0052</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PrerequisiteExpression = new(DiagnosticGroup.Values, 36);
+
+    /// <summary>A colour that is not three or four whole numbers from 0 to 255.</summary>
+    /// <remarks>
+    ///     The numbers are separated by spaces or commas. A fractional component is
+    ///     <c>aetswg-003-0053</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId RgbaValue = new(DiagnosticGroup.Values, 37);
+
+    /// <summary>An enum value that is not an identifier.</summary>
+    /// <remarks>
+    ///     Checked in tags that hold one enum member or a list of flags. Each name may hold letters,
+    ///     digits, underscores and spaces only.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumInvalidIdentifier = new(DiagnosticGroup.Values, 38);
+
+    /// <summary>A <c>|</c> in a tag that takes one enum member.</summary>
+    /// <remarks>Only a list of flags combines members with <c>|</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumOrNotAllowed = new(DiagnosticGroup.Values, 39);
+
+    /// <summary>An empty value where an enum member belongs.</summary>
+    /// <remarks>Checked in tags that hold one enum member or a list of flags.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumEmptyValue = new(DiagnosticGroup.Values, 40);
+
+    /// <summary>An empty list of numbers.</summary>
+    /// <remarks>Checked in the tags of <c>aetswg-003-0029</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatListEmpty = new(DiagnosticGroup.Values, 41);
+
+    /// <summary>An empty list of numbers in groups.</summary>
+    /// <remarks>Checked in the tags of <c>aetswg-003-0030</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatTupleListEmpty = new(DiagnosticGroup.Values, 42);
+
+    /// <summary>An empty list of three-number vectors.</summary>
+    /// <remarks>Checked in <c>Squadron_Offsets</c> and <c>Bombardment_Lighting_Color_List</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3ListEmpty = new(DiagnosticGroup.Values, 43);
+
+    /// <summary>A fractional number where a list alternating whole and decimal numbers holds a whole number.</summary>
+    /// <remarks>The finding offers a whole number in its place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntFloatTupleListFloatWhereIntExpected = new(DiagnosticGroup.Values, 44);
+
+    /// <summary>A fractional number in a list of whole numbers.</summary>
+    /// <remarks>The finding offers whole numbers in their place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntListFloatWhereIntExpected = new(DiagnosticGroup.Values, 45);
+
+    /// <summary>An empty list of whole numbers.</summary>
+    /// <remarks>Checked in the tags of <c>aetswg-003-0035</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntListEmpty = new(DiagnosticGroup.Values, 46);
+
+    /// <summary>A whole number outside the range of a 32-bit integer.</summary>
+    /// <remarks>The range is -2147483648 to 2147483647.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntValueOutOfRange = new(DiagnosticGroup.Values, 47);
+
+    /// <summary>A fractional number in a tag that holds a whole number.</summary>
+    /// <remarks>The finding offers a whole number in its place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntValueFloatWhereIntExpected = new(DiagnosticGroup.Values, 48);
+
+    /// <summary>A fractional frame number in a movie trigger.</summary>
+    /// <remarks>The finding offers a whole number in its place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId MovieFrameTriggerFloatWhereIntExpected = new(DiagnosticGroup.Values, 49);
+
+    /// <summary>A chance or factor outside 0 to 1.</summary>
+    /// <remarks>The finding offers the nearest valid value.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId NormalizedFloatOutOfRange = new(DiagnosticGroup.Values, 50);
+
+    /// <summary>A fractional number in a per-faction entry that holds a whole number.</summary>
+    /// <remarks>The finding offers a whole number in its place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PerFactionIntMapFloatWhereIntExpected = new(DiagnosticGroup.Values, 51);
+
+    /// <summary>An empty prerequisite expression.</summary>
+    /// <remarks>Checked in <c>Required_Special_Structures</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PrerequisiteExpressionEmpty = new(DiagnosticGroup.Values, 52);
+
+    /// <summary>A colour with a fractional component.</summary>
+    /// <remarks>The finding offers whole numbers in their place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId RgbaValueFloatWhereIntExpected = new(DiagnosticGroup.Values, 53);
+
+    /// <summary>A negative or fractional number in a tag that holds a whole number of zero or more.</summary>
+    /// <remarks>The finding offers the nearest valid value.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UintNegativeOrFractional = new(DiagnosticGroup.Values, 54);
+
+    /// <summary>A spawn probability that is not a number or lies outside 0.0 to 1.0.</summary>
+    /// <remarks>Checked in <c>Map_Load_Spawn_Table</c> and <c>Destruction_Survivors</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnProbabilityInvalid = new(DiagnosticGroup.Values, 55);
+
+    /// <summary>A fractional count in a unit spawn entry.</summary>
+    /// <remarks>The finding offers a whole number in its place.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnitSpawnTableFloatWhereIntExpected = new(DiagnosticGroup.Values, 56);
 
     // Dialog command arguments: how many there are, and whether each is a value the command accepts.
+    /// <summary>A story dialog command with the wrong number of arguments.</summary>
+    /// <remarks>A command the schema lists without parameters takes none.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogCommandArity = new(DiagnosticGroup.Values, 57);
+
+    /// <summary>A story dialog command argument that is not the number or switch the command expects.</summary>
+    /// <remarks>A switch is <c>1</c> for on or <c>0</c> for off. A count is a number of zero or more.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogArgValue = new(DiagnosticGroup.Values, 58);
 
     // Range rules the engine states about dozens of tags in its own error messages, opted into per
     // tag by validationId rather than carried by a value type.
+    /// <summary>A negative value in a tag the engine requires to be zero or more.</summary>
+    /// <remarks>
+    ///     The engine states the rule in its own load-time check, for tags such as
+    ///     <c>Damage_Absorb_Amount</c> and <c>Charging_Time_In_Seconds</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBeNonNegative = new(DiagnosticGroup.Values, 59);
+
+    /// <summary>A value of zero or less in a tag the engine requires to be greater than zero.</summary>
+    /// <remarks>
+    ///     The engine states the rule in its own load-time check, for tags such as
+    ///     <c>Damage_Radius</c> and <c>Berserker_Damage</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBePositive = new(DiagnosticGroup.Values, 60);
+
+    /// <summary>A bonus percentage of -1.0 or less, which the engine rejects.</summary>
+    /// <remarks>
+    ///     Checked in the eight <c>*_Bonus_Percentage</c> tags, such as <c>Health_Bonus_Percentage</c>.
+    ///     The value is added to 1.0 as a multiplier, so -1.0 cancels the stat. A negative value above
+    ///     -1.0 is a valid penalty.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId BonusPercentageTooLow = new(DiagnosticGroup.Values, 61);
 
     // Each range rule gets its own id rather than sharing one: a suppression targets an id, and a
     // shared one would mean silencing an angle check also silences a fraction check.
+    /// <summary>An angle outside 0 to 180 degrees.</summary>
+    /// <remarks>
+    ///     Checked in <c>Max_Projectile_Redirection_Angle_In_Degrees</c>, which is measured from the
+    ///     incoming heading, so 180 is a full reversal.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AngleOutsideHalfTurn = new(DiagnosticGroup.Values, 62);
+
+    /// <summary>An arc outside 0 to 360 degrees.</summary>
+    /// <remarks>Checked in <c>Reaction_Arc_In_Degrees</c>. An arc is a width, so 360 means all round.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AngleOutsideFullTurn = new(DiagnosticGroup.Values, 63);
+
+    /// <summary>A modifier outside -1.0 to 0.0.</summary>
+    /// <remarks>
+    ///     Checked in <c>Min_Income_Modifier</c>: -1.0 removes the income entirely and 0.0 leaves it
+    ///     untouched.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId NegativeFractionOutOfRange = new(DiagnosticGroup.Values, 64);
+
+    /// <summary>A fraction below 0.0, or of 1.0 or more.</summary>
+    /// <remarks>
+    ///     Checked in <c>Retreat_Loss_Mitigation</c>, and in <c>Time_Reduction_Percentage</c> where its
+    ///     owner tests both bounds. The value is subtracted from something, so 1.0 would remove it
+    ///     entirely.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FractionNotBelowOne = new(DiagnosticGroup.Values, 65);
+
+    /// <summary>A value of 1.0 or more where the engine requires less than 1.0.</summary>
+    /// <remarks>
+    ///     Checked in <c>Price_Reduction_Percentage</c> and <c>Defense_Bonus_Percentage</c>, and in
+    ///     <c>Time_Reduction_Percentage</c> where its owner tests only the upper bound.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueNotBelowOne = new(DiagnosticGroup.Values, 66);
+
+    /// <summary>A curve with fewer than two control points.</summary>
+    /// <remarks>
+    ///     Each point is a pair of numbers, so a curve needs at least four. A single point gives the
+    ///     engine nothing to interpolate between. Checked in the curves and cost modifiers, such as
+    ///     <c>Cost_Mod_By_Base_Level</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CurveNeedsTwoControlPoints = new(DiagnosticGroup.Values, 67);
 
-    /// <summary>
-    ///     A value below -1.0 where the engine floors at -1.0 inclusive. Its own id rather than
-    ///     sharing <see cref="BonusPercentageTooLow" />: that rule excludes -1.0 and this one
-    ///     allows it, so a suppression aimed at one must not silence the other.
-    /// </summary>
+    // Its own id rather than sharing BonusPercentageTooLow: that rule excludes -1.0 and this one allows
+    // it, so a suppression aimed at one must not silence the other.
+
+    /// <summary>A value below -1.0 where the engine allows -1.0 itself.</summary>
+    /// <remarks>Checked in <c>Percentage_Income_Modifier</c>, where -1.0 is a total loss of income.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueBelowNegativeOne = new(DiagnosticGroup.Values, 68);
 
-    /// <summary>
-    ///     A duration below the one second the engine insists on, which it then substitutes. Its own
-    ///     id rather than a shared minimum: the bound is a unit of time rather than a fraction, and
-    ///     it applies to one owner of a tag name three types share.
-    /// </summary>
+    // Its own id rather than a shared minimum: the bound is a unit of time rather than a fraction, and
+    // it applies to one owner of a tag name three types share.
+
+    /// <summary>A duration below one second, which the engine raises to one second.</summary>
+    /// <remarks>
+    ///     Checked in <c>Duration_In_Secs</c> of a shield leech ability. A half-second duration runs for a
+    ///     full second while the file still says half.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DurationBelowOneSecond = new(DiagnosticGroup.Values, 69);
 
-    /// <summary>
-    ///     The owner's share of a split income outside <c>[0, 1)</c>. Its own id rather than a range
-    ///     rule's, because the engine only checks it while both split flags are on - a value the
-    ///     engine never reads is not a defect.
-    /// </summary>
+    // Its own id rather than a range rule's, because the engine only checks it while both split flags
+    // are on - a value the engine never reads is not a defect.
+
+    /// <summary>The owner's share of a split income below 0, or of 1 or more.</summary>
+    /// <remarks>
+    ///     Checked in <c>Owner_Income_Percentage</c> only while <c>Split_Favors_Owner</c> and
+    ///     <c>Split_Income_With_Allies</c> are both on; otherwise the game never reads it. The engine
+    ///     clamps the value to 0.0 or 0.99, and the finding offers that value.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId OwnerIncomeShareOutOfRange = new(DiagnosticGroup.Values, 70);
 
+    // One id for all three checks, because the engine discards the same thing whichever fails.
+
     /// <summary>
-    ///     A per-tech-level respawn table the engine refuses - wrong length, a negative entry, or a
-    ///     zero among non-zeros. One id for all three, because the engine discards the same thing
-    ///     whichever check fails.
+    ///     A per-tech-level respawn table the engine refuses - wrong length, a negative entry, or a zero
+    ///     among non-zeros.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Checked in <c>Min_Respawn_Times</c>, <c>Max_Respawn_Times</c>,
+    ///         <c>Min_Respawn_Time_Per_Tech_Level</c> and <c>Max_Respawn_Time_Per_Tech_Level</c>.
+    ///     </para>
+    ///     <para>
+    ///         Any failed check makes the engine discard the minimum and maximum lists together, so the
+    ///         ability loses its respawn feature. Zero in every entry switches the feature off; a zero
+    ///         among other values is refused.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId RespawnTimeList = new(DiagnosticGroup.Values, 71);
 
-    /// <summary>
-    ///     Text longer than the fixed buffer the engine copies it into. Not a validity rule but a
-    ///     crash: the copy is an unchecked <c>strcpy</c>, and the game does not start.
-    /// </summary>
+    // Its own id, and one nobody should suppress lightly - unlike every other rule here, the
+    // consequence is not a silent behaviour change but a game that will not load.
+
+    /// <summary>Text longer than the fixed buffer the engine copies it into, so the game does not start.</summary>
     /// <remarks>
-    ///     Its own id, and one nobody should suppress lightly - unlike every other rule here, the
-    ///     consequence is not a silent behaviour change but a game that will not load.
+    ///     The engine copies an object's name into a buffer of 128 bytes, and the value of a list-type
+    ///     tag into one of 8192 bytes, without checking the length. Text that does not fit corrupts
+    ///     memory while the game loads. The finding counts in characters, which differ from bytes for
+    ///     text outside ASCII.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EngineTextLimit = new(DiagnosticGroup.Values, 72);
 
-    /// <summary>
-    ///     Text approaching that buffer but still inside it. Warned about because these limits are
-    ///     reached by accumulation, so the useful moment to say something is while there is still
-    ///     room to act.
-    /// </summary>
+    // Its own id so it can be silenced on its own without also silencing EngineTextLimit, which
+    // reports a game that will not load.
+
+    /// <summary>Text within a tenth of the engine's fixed buffer, still inside it.</summary>
     /// <remarks>
-    ///     Its own id so it can be silenced on its own. Someone who knows their file is large and
-    ///     deliberate should be able to stop the nagging without also silencing
-    ///     <see cref="EngineTextLimit" />, which reports a game that will not load.
+    ///     These limits are reached a little at a time, by another list entry or a longer name, so the
+    ///     warning comes while there is still room. Text over the limit is <c>aetswg-003-0072</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EngineTextLimitApproaching = new(DiagnosticGroup.Values, 73);
 
-    /// <summary>
-    ///     A list whose first entry the engine requires to be a particular name, because index 0 is
-    ///     the fallback it hands out when a lookup misses - <c>Damage_Types</c> and
-    ///     <c>Armor_Types</c>.
-    /// </summary>
+    // One id for the family rather than one per list: it is a single concern from the author's side,
+    // and someone silencing it for damage types would mean it for armour types too.
+
+    /// <summary>A list whose first entry the engine requires to be a particular name.</summary>
     /// <remarks>
-    ///     One id for the family rather than one per list: it is a single concern from the author's
-    ///     side - the default entry has to stay at the front - and someone silencing it for damage
-    ///     types would mean it for armour types too.
+    ///     Checked in <c>Damage_Types</c> and <c>Armor_Types</c>. A lookup that misses falls back to
+    ///     entry 0, so another name in first place changes every default that falls back to it,
+    ///     silently.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId RequiredFirstListEntry = new(DiagnosticGroup.Values, 74);
 
-    /// <summary>
-    ///     A weapon hardpoint's fire cone outside the span the engine can act on. Its own id rather
-    ///     than sharing <see cref="AngleOutsideFullTurn" />: that rule admits zero and this one
-    ///     cannot, because the engine asserts the cone is strictly greater than it.
-    /// </summary>
+    // Its own id rather than sharing AngleOutsideFullTurn: that rule admits zero and this one cannot,
+    // because the engine asserts the cone is strictly greater than it.
+
+    /// <summary>A weapon hardpoint's fire cone of zero or less, or wider than a full turn.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Checked in <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c>. Measured: the engine
+    ///         asserts both are greater than zero for every weapon hardpoint, and at zero a hardpoint
+    ///         without a turret rejects every bearing off dead centre.
+    ///     </para>
+    ///     <para>
+    ///         Inferred: a cone wider than 360 degrees does nothing more than 360, since the deviation it
+    ///         is compared against never exceeds 180.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FireConeOutsideFullTurn = new(DiagnosticGroup.Values, 75);
 

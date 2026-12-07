@@ -154,7 +154,7 @@
     <value>turns it on</value>
   </data>
   <data name="BooleanValue_IsNotAValidBoolean" xml:space="preserve">
-    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes or No.</value>
+    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes, No, 1 or 0.</value>
   </data>
   <data name="CableRenderMode_IsNotAValidCable" xml:space="preserve">
     <value>'' is not a valid cable render mode for &lt;{0}&gt;.</value>
