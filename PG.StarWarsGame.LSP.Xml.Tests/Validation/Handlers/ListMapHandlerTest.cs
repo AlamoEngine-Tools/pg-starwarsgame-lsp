@@ -105,7 +105,7 @@ public sealed class ListMapHandlerTest
     {
         var d = Assert.Single(Run(Buildables, false, Occ(3, "Empyre", "A")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.ListMapFirstItemNotAKey, d.Id);
         Assert.Equal((3, 10), (d.OverrideLine, d.OverrideColumn));
         Assert.Equal(
@@ -128,7 +128,7 @@ public sealed class ListMapHandlerTest
         // to whatever key the previous occurrence ended on - silently.
         var d = Assert.Single(Run(Buildables, false, Occ(3, "Empire", "A", "Rebel", "B"), Occ(4, "A")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.ListMapContinuesPreviousKey, d.Id);
         Assert.Equal(4, d.OverrideLine);
         Assert.Contains("'Rebel'", d.Message);
@@ -219,7 +219,7 @@ public sealed class ListMapHandlerTest
 
         var d = Assert.Single(Run(planets, false, Ctx(index), Occ(3, "Empire", "Coruscant", "A")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.ListMapValueKind, d.Id);
         Assert.Equal(30, d.OverrideColumn);
     }

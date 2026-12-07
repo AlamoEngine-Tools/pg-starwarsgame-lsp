@@ -24,7 +24,7 @@ public sealed class OwnerIncomeShareHandler : XmlDiagnosticsHandler<OwnerIncomeS
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IncomeSplitHandlers_OwnerIncomePercentageIsBut",
                     fact.Value.ToString("G", CultureInfo.InvariantCulture), fact.Clamped),
                 SuggestedFix: fact.Clamped,
@@ -51,7 +51,7 @@ public sealed class IncomeSplitConflictHandler : XmlDiagnosticsHandler<IncomeSpl
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IncomeSplitHandlers_TheEngine", fact.FlagTag,
                     ctx.Messages.Format(fact.ProblemKey, fact.OtherTag), ctx.Messages.Format(fact.ConsequenceKey)),
                 EngineRepair: fact.RepairEdits is null

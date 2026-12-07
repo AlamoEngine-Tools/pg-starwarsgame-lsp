@@ -35,7 +35,7 @@ public sealed class InaccuracyMapHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     // ── category (slot 0) membership against GameObjectCategoryType ─────────
@@ -63,7 +63,7 @@ public sealed class InaccuracyMapHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "Bombe, 70.0"), ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Bombe", d.Message);
         Assert.Equal(0, d.OverrideColumn);
         Assert.Equal("Bombe".Length, d.OverrideLength);

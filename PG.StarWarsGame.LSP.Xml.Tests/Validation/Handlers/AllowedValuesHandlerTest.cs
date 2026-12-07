@@ -48,7 +48,7 @@ public sealed class AllowedValuesHandlerTest
     {
         var result = Assert.Single(Run(Boolean("Causes_Despawn", "Yes"), spelling));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("Yes", result.Message);
     }
 

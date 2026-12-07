@@ -18,7 +18,7 @@ public sealed class CableRenderModeHandler : SingleValueTypeHandlerBase
         if (fact.RawValue.Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("CableRenderMode_IsNotAValidCable", fact.Tag.Tag))
             ];
 

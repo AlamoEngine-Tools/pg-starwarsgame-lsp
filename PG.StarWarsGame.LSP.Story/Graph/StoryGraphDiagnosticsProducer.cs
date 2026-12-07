@@ -30,10 +30,10 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
             if (string.Equals(problem.DocumentUri, documentUri, StringComparison.Ordinal))
                 diagnostics.Add(At(problem.Range, _messages.Format(problem.Message), problem.Kind switch
                 {
-                    StoryGraphProblemKind.AmbiguousTarget => XmlDiagnosticSeverity.Warning,
-                    StoryGraphProblemKind.GenericNeverRaised => XmlDiagnosticSeverity.Warning,
-                    StoryGraphProblemKind.MissionLostAfterSummary => XmlDiagnosticSeverity.Warning,
-                    _ => XmlDiagnosticSeverity.Error
+                    StoryGraphProblemKind.AmbiguousTarget => DiagnosticLevel.Warning,
+                    StoryGraphProblemKind.GenericNeverRaised => DiagnosticLevel.Warning,
+                    StoryGraphProblemKind.MissionLostAfterSummary => DiagnosticLevel.Warning,
+                    _ => DiagnosticIds.StoryGraph.DeclaredLevel
                 }));
 
         if (thread is not null)
@@ -58,7 +58,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
         foreach (var storyEvent in group)
             diagnostics.Add(At(storyEvent.NameRange,
                 _messages.Format("StoryGraph_DuplicateEventName", storyEvent.Name, group.Count()),
-                XmlDiagnosticSeverity.Error));
+                DiagnosticIds.StoryGraph.DeclaredLevel));
     }
 
     private HashSet<string> AddPrereqCycles(List<StoryGraphDiagnostic> diagnostics,
@@ -79,7 +79,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                 if (node.ThreadUri is not { } nodeThread || !DocumentUris.Same(nodeThread, documentUri)) continue;
                 diagnostics.Add(At(node.Event!.NameRange,
                     _messages.Format("StoryGraph_PrereqCycle", node.Label, names),
-                    XmlDiagnosticSeverity.Warning));
+                    DiagnosticLevel.Warning));
             }
         }
 
@@ -102,7 +102,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
             if (reachable.Contains(node.Id) || cycleMembers.Contains(node.Id)) continue;
             diagnostics.Add(At(node.Event!.NameRange,
                 _messages.Format("StoryGraph_NeverFires", node.Label),
-                XmlDiagnosticSeverity.Warning));
+                DiagnosticLevel.Warning));
         }
     }
 
@@ -131,7 +131,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
 
         diagnostics.Add(new StoryGraphDiagnostic(0, 0, 0, 1,
             _messages.Format("StoryGraph_SuspendedNeverActivated", model.CampaignName),
-            XmlDiagnosticSeverity.Information));
+            DiagnosticLevel.Information));
     }
 
     private void AddOverlongFlagNames(List<StoryGraphDiagnostic> diagnostics, StoryThread thread)
@@ -160,12 +160,12 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                     if (flag.Length > MaxFlagNameLength)
                         diagnostics.Add(At(slot.Range,
                             _messages.Format("StoryGraph_FlagNameTooLong", flag, flag.Length, MaxFlagNameLength),
-                            XmlDiagnosticSeverity.Error));
+                            DiagnosticIds.StoryGraph.DeclaredLevel));
             }
         }
     }
 
-    private static StoryGraphDiagnostic At(StorySourceRange range, string message, XmlDiagnosticSeverity severity)
+    private static StoryGraphDiagnostic At(StorySourceRange range, string message, DiagnosticLevel severity)
     {
         return new StoryGraphDiagnostic(range.StartLine, range.StartColumn, range.EndLine, range.EndColumn,
             message, severity);

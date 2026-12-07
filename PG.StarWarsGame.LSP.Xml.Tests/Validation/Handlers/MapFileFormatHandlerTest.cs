@@ -36,7 +36,7 @@ public sealed class MapFileFormatHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(MapTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

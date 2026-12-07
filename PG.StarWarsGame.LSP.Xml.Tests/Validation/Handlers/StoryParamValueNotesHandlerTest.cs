@@ -59,7 +59,7 @@ public sealed class StoryParamValueNotesHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("NOT_EQUAL_TO", d.Message);
         Assert.Contains("Its branch does nothing.", d.Message);
     }
@@ -71,7 +71,7 @@ public sealed class StoryParamValueNotesHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains(XmlDiagnosticTag.Deprecated, d.Tags ?? []);
     }
 
@@ -80,7 +80,7 @@ public sealed class StoryParamValueNotesHandlerTest
     {
         var fact = Param("NOT_EQUAL_TO", Note(SchemaNoteKind.Untested, "Never seen in the corpus."));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, Assert.Single(Sut.Handle(fact, Ctx)).Severity);
+        Assert.Equal(DiagnosticLevel.Information, Assert.Single(Sut.Handle(fact, Ctx)).Severity);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class StoryParamValueNotesHandlerTest
     {
         var fact = Param("NOT_EQUAL_TO", Note(SchemaNoteKind.Remark, "Rare."));
 
-        Assert.Equal(XmlDiagnosticSeverity.Hint, Assert.Single(Sut.Handle(fact, Ctx)).Severity);
+        Assert.Equal(DiagnosticLevel.Hint, Assert.Single(Sut.Handle(fact, Ctx)).Severity);
     }
 
     // Since says when something appeared. That belongs in hover, where it is read on purpose, not in
@@ -111,8 +111,8 @@ public sealed class StoryParamValueNotesHandlerTest
         var results = Sut.Handle(fact, Ctx).ToList();
 
         Assert.Equal(2, results.Count);
-        Assert.Equal(XmlDiagnosticSeverity.Error, results[0].Severity);
-        Assert.Equal(XmlDiagnosticSeverity.Hint, results[1].Severity);
+        Assert.Equal(DiagnosticLevel.Error, results[0].Severity);
+        Assert.Equal(DiagnosticLevel.Hint, results[1].Severity);
     }
 
     [Fact]

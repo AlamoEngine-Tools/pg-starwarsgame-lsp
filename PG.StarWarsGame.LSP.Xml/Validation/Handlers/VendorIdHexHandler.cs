@@ -19,7 +19,7 @@ public sealed class VendorIdHexHandler : SingleValueTypeHandlerBase
         if (!ShaderVersionHexHandler.IsHexLiteral(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("VendorIdHex_IsNotAValidHex", trimmed, fact.Tag.Tag))
             ];
 

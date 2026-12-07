@@ -21,7 +21,7 @@ public sealed class StoryParamRequiredHandler : XmlDiagnosticsHandler<StoryParam
         var label = fact.Def.Label.GetValueOrDefault(ctx.Locale) ?? fact.Def.Label.GetValueOrDefault("en");
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 label is null
                     ? ctx.Messages.Format("StoryParamRequired_Requires", fact.EventType, tagName)
                     : ctx.Messages.Format("StoryParamRequired_Requires2", fact.EventType, tagName, label))

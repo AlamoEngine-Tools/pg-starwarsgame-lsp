@@ -19,7 +19,7 @@ public sealed class BooleanValueHandler : SingleValueTypeHandlerBase
         if (!EngineBoolean.IsValid(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("BooleanValue_IsNotAValidBoolean", trimmed, fact.Tag.Tag))
             ];
 

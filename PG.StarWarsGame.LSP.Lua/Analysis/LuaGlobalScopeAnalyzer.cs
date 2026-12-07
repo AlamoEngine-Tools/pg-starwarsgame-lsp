@@ -12,7 +12,6 @@ using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
 using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -159,7 +158,7 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaGlobalNotRequired.DeclaredLevel.ToLsp(),
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaGlobalNotRequired.ToString()),
                 Message = messages.Format("LuaGlobalScope_DefinedInNotRequired", name, filename),
                 Range = new LspRange(
@@ -279,7 +278,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Hint,
+                Severity = DiagnosticIds.LuaUnusedRequire.DeclaredLevel.ToLsp(),
+                Code = new LspDiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
                 Message = messages.Format("LuaGlobalScope_UnusedRequire", arg),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
@@ -315,7 +315,7 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Error,
+                Severity = DiagnosticIds.LuaCyclicRequire.DeclaredLevel.ToLsp(),
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaCyclicRequire.ToString()),
                 Message = messages.Format("LuaGlobalScope_CyclicRequire", arg),
                 Range = new LspRange(
@@ -362,7 +362,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaRequiredGlobalOverridden.DeclaredLevel.ToLsp(),
+                Code = new LspDiagnosticCode(DiagnosticIds.LuaRequiredGlobalOverridden.ToString()),
                 Message = messages.Format("LuaGlobalScope_OverridesRequired", name),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
@@ -417,7 +418,7 @@ internal static class LuaGlobalScopeAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaRedundantRequire.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaRedundantRequire.DeclaredLevel.ToLsp(),
                 Message =
                     messages.Format("LuaGlobalScope_RedundantRequire", arg, coveringArg),
                 Range = new LspRange(
@@ -454,7 +455,7 @@ internal static class LuaGlobalScopeAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaDuplicateRequire.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaDuplicateRequire.DeclaredLevel.ToLsp(),
                 Message = messages.Format("LuaGlobalScope_DuplicateRequire", rc.Arg, firstLine),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),

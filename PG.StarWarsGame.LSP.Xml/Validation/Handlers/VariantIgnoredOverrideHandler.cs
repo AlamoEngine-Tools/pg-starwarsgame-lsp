@@ -34,7 +34,7 @@ public sealed class VariantIgnoredOverrideHandler : XmlDiagnosticsHandler<Varian
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantIgnoredOverride_TagIsIgnoredOnVariants", fact.TagName))
         ];
     }

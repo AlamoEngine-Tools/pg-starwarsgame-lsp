@@ -14,7 +14,7 @@ public sealed class VariantCycleHandler : XmlDiagnosticsHandler<VariantCycleFact
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantCycle_VariantHasACircularInheritance", fact.ObjectId, fact.CycleObjectId))
         ];
     }

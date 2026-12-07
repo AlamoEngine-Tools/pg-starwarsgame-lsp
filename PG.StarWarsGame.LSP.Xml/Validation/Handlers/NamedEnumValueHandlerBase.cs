@@ -34,7 +34,7 @@ public abstract class NamedEnumValueHandlerBase : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NamedEnumValueHandlerBase_IsNotAValidValue", fact.Tag.Tag))
             ];
 
@@ -42,7 +42,7 @@ public abstract class NamedEnumValueHandlerBase : SingleValueTypeHandlerBase
         if (valid is not null && !valid.Contains(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NamedEnumValueHandlerBase_IsNotAKnownValue", trimmed, fact.Tag.Tag))
             ];
 

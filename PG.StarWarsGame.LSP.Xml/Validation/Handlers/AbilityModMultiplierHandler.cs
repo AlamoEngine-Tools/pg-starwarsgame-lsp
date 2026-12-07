@@ -20,7 +20,7 @@ public sealed class AbilityModMultiplierHandler : CommaSeparatedPairHandlerBase
             !EngineNumber.TryParseFloat(parts[1].Trim(), out _))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("AbilityModMultiplier_IsNotAValidAbility", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 

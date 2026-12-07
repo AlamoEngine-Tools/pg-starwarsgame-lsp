@@ -10,7 +10,7 @@ public sealed record StoryGraphDiagnostic(
     int EndLine,
     int EndColumn,
     string Message,
-    XmlDiagnosticSeverity Severity);
+    DiagnosticLevel Severity);
 
 /// <summary>
 ///     Supplies campaign-model diagnostics (dangling prereqs, cycles, ambiguity, unreachable

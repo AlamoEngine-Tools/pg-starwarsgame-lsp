@@ -71,7 +71,7 @@ public sealed class PlanetModeExclusionListHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "Fondor, orbit"), ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("orbit", d.Message);
         // Must underline only the bad mode, not the whole list.
         Assert.Equal("Fondor, ".Length, d.OverrideColumn);
@@ -101,7 +101,7 @@ public sealed class PlanetModeExclusionListHandlerTest
             XmlHandlerTestFixtures.MakeFact(Tag, "Fondor, land, Geonosis"), ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Geonosis", d.Message);
         Assert.Equal("Fondor, land, ".Length, d.OverrideColumn);
         Assert.Equal("Geonosis".Length, d.OverrideLength);

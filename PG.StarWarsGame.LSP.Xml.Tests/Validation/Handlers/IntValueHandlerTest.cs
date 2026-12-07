@@ -33,7 +33,7 @@ public sealed class IntValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(IntTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Theory]
@@ -46,7 +46,7 @@ public sealed class IntValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(IntTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(expectedFix, d.SuggestedFix);
     }
 

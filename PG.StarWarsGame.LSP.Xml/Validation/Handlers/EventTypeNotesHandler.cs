@@ -19,6 +19,6 @@ public sealed class EventTypeNotesHandler : XmlDiagnosticsHandler<StoryEventFact
         if (note is null)
             return [];
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, note)];
+        return [new XmlDiagnosticResult(note)];
     }
 }

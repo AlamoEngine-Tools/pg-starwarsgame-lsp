@@ -22,9 +22,11 @@ public sealed class SfxPercentageHandler : NumberValueHandlerBase
         var corrected = ((int)Math.Clamp(Math.Truncate(floatVal), 0.0, 100.0)).ToString();
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("SfxPercentage_IsNotAValidSfx", trimmed, fact.Tag.Tag, corrected),
-                SuggestedFix: corrected)
+                SuggestedFix: corrected,
+                // A number, only out of range: less than the id's Error for a value that is no number.
+                Level: DiagnosticLevel.Warning)
         ];
     }
 }

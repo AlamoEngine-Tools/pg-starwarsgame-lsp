@@ -37,7 +37,7 @@ public sealed class StoryParamValueHandler : XmlDiagnosticsHandler<StoryParamFac
             _ => null
         };
 
-        return msg is null ? [] : [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, msg)];
+        return msg is null ? [] : [new XmlDiagnosticResult(msg)];
     }
 
     private static bool IsBooleanValue(string value)

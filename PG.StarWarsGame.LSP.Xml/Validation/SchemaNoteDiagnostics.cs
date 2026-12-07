@@ -19,22 +19,16 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 public static class SchemaNoteDiagnostics
 {
     /// <summary>
-    ///     What a note of this kind is worth as a diagnostic, or null for a kind that belongs in
-    ///     hover only. <see cref="SchemaNoteKind.Since" /> is the latter: a version is read on
-    ///     purpose, and in the problems list it would be noise on every use of a recent value.
+    ///     Whether a note of this kind is a diagnostic at all, or belongs in hover only.
+    ///     <see cref="SchemaNoteKind.Since" /> is the latter: a version is read on purpose, and in
+    ///     the problems list it would be noise on every use of a recent value. The level is the
+    ///     id's: a bugged value is an Error because a file that keeps it is broken and the author
+    ///     cannot see that from the file itself.
     /// </summary>
-    public static XmlDiagnosticSeverity? SeverityOf(SchemaNoteKind kind)
+    public static bool IsReported(SchemaNoteKind kind)
     {
-        return kind switch
-        {
-            // The element does nothing, or the wrong thing. A file that keeps it is broken, and
-            // the author cannot see that from the file itself.
-            SchemaNoteKind.BuggedInEngine => XmlDiagnosticSeverity.Error,
-            SchemaNoteKind.Deprecated => XmlDiagnosticSeverity.Warning,
-            SchemaNoteKind.Untested => XmlDiagnosticSeverity.Information,
-            SchemaNoteKind.Remark => XmlDiagnosticSeverity.Hint,
-            _ => null
-        };
+        return kind is SchemaNoteKind.BuggedInEngine or SchemaNoteKind.Deprecated or SchemaNoteKind.Untested
+            or SchemaNoteKind.Remark;
     }
 
     /// <summary>

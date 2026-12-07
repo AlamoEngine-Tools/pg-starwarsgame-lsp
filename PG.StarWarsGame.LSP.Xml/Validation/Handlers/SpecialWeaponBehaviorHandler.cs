@@ -63,7 +63,7 @@ public sealed class SpecialWeaponBehaviorHandler : XmlDiagnosticsHandler<XmlTagV
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("SpecialWeaponBehavior_HasNeitherTheSpecialWeapon", value))
         ];
     }

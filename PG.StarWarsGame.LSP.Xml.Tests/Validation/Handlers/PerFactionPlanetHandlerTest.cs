@@ -31,7 +31,7 @@ public sealed class PerFactionPlanetHandlerTest
             XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Empire, Coruscant", d.Message);
     }
 
@@ -44,7 +44,7 @@ public sealed class PerFactionPlanetHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

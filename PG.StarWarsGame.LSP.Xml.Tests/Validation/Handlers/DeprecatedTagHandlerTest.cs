@@ -34,7 +34,7 @@ public sealed class DeprecatedTagHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(DeprecatedTag("Old_Field"), "1.0");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Old_Field", d.Message);
     }
 
@@ -110,6 +110,6 @@ public sealed class DeprecatedTagHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(tag, "value");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 }

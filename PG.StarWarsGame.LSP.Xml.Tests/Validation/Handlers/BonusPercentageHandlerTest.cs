@@ -64,7 +64,7 @@ public sealed class BonusPercentageHandlerTest
         var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Bonus, value),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Health_Bonus_Percentage", d.Message, StringComparison.Ordinal);
     }
 

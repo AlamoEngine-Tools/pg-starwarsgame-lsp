@@ -19,7 +19,7 @@ public sealed class FloatValueHandler : SingleValueTypeHandlerBase
         if (!EngineNumber.TryParseFloat(trimmed, out _))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatValue_IsNotAValidFloat", trimmed, fact.Tag.Tag))
             ];
 

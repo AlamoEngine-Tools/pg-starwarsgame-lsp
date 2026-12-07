@@ -55,7 +55,7 @@ public sealed class LocalisationKeyListExistenceHandlerTest
         var results = Sut.Handle(fact, ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("TEXT_MISSING", d.Message);
     }
 
@@ -109,7 +109,7 @@ public sealed class LocalisationKeyListExistenceHandlerTest
         var results = Sut.Handle(fact, ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("TEXT_MISSING", d.Message);
     }
 

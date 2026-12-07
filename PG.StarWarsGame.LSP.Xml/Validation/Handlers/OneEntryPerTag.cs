@@ -28,7 +28,10 @@ internal static class OneEntryPerTag
         if (dropped.Count == 0) return null;
 
         var kept = string.Join(", ", parts.Take(read));
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
-            messages.Format("OneEntryPerTag_OnlyIsReadIsDropped", kept, string.Join(", ", dropped), tag));
+        return new XmlDiagnosticResult(
+            messages.Format("OneEntryPerTag_OnlyIsReadIsDropped", kept, string.Join(", ", dropped), tag),
+            // The entry the engine reads is intact; only the surplus is lost, so less than the
+            // calling handler's Error for an entry it cannot read.
+            Level: DiagnosticLevel.Warning);
     }
 }

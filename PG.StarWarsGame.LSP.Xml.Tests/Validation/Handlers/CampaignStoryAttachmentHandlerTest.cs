@@ -28,7 +28,7 @@ public sealed class CampaignStoryAttachmentHandlerTest
             CampaignStoryAttachmentProblem.TupleInFactionSpecificTag,
             "Rebel_Story_Name", "Rebel", "test, Conquests\\Story_Plots_GCMenu.xml"));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("Rebel_Story_Name", result.Message);
         Assert.Contains("<Story_Name>", result.Message);
         Assert.Contains("single", result.Message, StringComparison.OrdinalIgnoreCase);
@@ -78,7 +78,7 @@ public sealed class CampaignStoryAttachmentHandlerTest
         };
 
         var result = Assert.Single(Handle(fact));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Contains("Rebel", result.Message);
         Assert.Contains("Story_Plots_R.xml", result.Message);
         Assert.Contains("line 3", result.Message);
@@ -111,7 +111,7 @@ public sealed class CampaignStoryAttachmentHandlerTest
         };
 
         var result = Assert.Single(Handle(fact));
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("Rebel", result.Message);
         Assert.Contains("Story_Plots_A.xml", result.Message);
         Assert.Contains("Story_Plots_B.xml", result.Message);
@@ -126,7 +126,7 @@ public sealed class CampaignStoryAttachmentHandlerTest
             "Rebel_Story_Name", string.Empty, "Story_Plots_R.xml") { CampaignName = "Test" };
 
         var result = Assert.Single(Handle(fact));
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Contains("<Story_Name>", result.Message);
         Assert.Contains("Test", result.Message);
         Assert.Null(result.SuggestedFix);

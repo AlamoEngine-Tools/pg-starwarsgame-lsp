@@ -150,7 +150,7 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
             var effective = resolver.Resolve(id, GameTypeNames.GameObjectType);
             if (!effective.Found)
             {
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewProjectileNotDefined, "warning",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewProjectileNotDefined,
                     messages.Format("PreviewScene_ProjectileNotDefinedThisProject", id)));
                 continue;
             }

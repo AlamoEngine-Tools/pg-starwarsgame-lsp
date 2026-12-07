@@ -25,7 +25,7 @@ public sealed class VariantChainTooDeepHandler : XmlDiagnosticsHandler<VariantCh
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantChainTooDeep_VariantChainIsDeepAbove", fact.BaseCount, fact.ObjectId,
                     fact.RootBaseId))
         ];

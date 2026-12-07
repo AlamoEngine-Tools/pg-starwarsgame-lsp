@@ -18,7 +18,7 @@ public sealed class ShipClassTypeHandler : SingleValueTypeHandlerBase
         if (fact.RawValue.Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ShipClassType_IsNotAValidShip", fact.Tag.Tag))
             ];
 

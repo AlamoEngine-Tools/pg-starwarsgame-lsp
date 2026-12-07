@@ -55,7 +55,7 @@ public sealed class VictoryConditionListHandlerTest
             Fact("Galactic_All_Planets_Controlled, Made_Up_Condition"), XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Made_Up_Condition", d.Message);
     }
 

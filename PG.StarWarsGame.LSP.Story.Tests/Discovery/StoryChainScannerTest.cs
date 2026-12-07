@@ -362,7 +362,7 @@ public sealed class StoryChainScannerTest
         Assert.Equal("Campaigns_Test.xml", problem.SourceFile);
         Assert.Equal("file:///xml/campaigns_test.xml", problem.DocumentUri);
         Assert.Equal("Story_Plots_Gone.xml", problem.Reference);
-        Assert.Equal(XmlDiagnosticSeverity.Error, problem.Severity);
+        Assert.Equal(DiagnosticLevel.Error, problem.Severity);
         Assert.Equal(2, problem.Line);
         Assert.Equal("    <Rebel_Story_Name>".Length, problem.Column);
         Assert.Equal(2, problem.EndLine);
@@ -384,7 +384,7 @@ public sealed class StoryChainScannerTest
         var result = Scan(resolver);
 
         var problem = Assert.Single(result.Problems);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, problem.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, problem.Severity);
     }
 
     [Fact]

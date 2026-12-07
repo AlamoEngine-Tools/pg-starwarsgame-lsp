@@ -154,7 +154,7 @@ public sealed class XmlDiagnosticsPublisherTest
             new StoryChainProblem("Campaigns_Test.xml", "file:///a.xml", 2, 4, 2, 24,
                 StoryChainProblemKind.UnresolvedStoryName, "Story_Plots_Gone.xml",
                 new CatalogueText("StoryChain_PlotFileMissing", "Story_Plots_Gone.xml"),
-                XmlDiagnosticSeverity.Error)
+                DiagnosticLevel.Error)
         ]);
         var (publisher, published, _, workspaceHost) = BuildSubscribed(storyChainProblems: store);
         workspaceHost.With("file:///a.xml",
@@ -177,7 +177,7 @@ public sealed class XmlDiagnosticsPublisherTest
         store.Replace([
             new StoryChainProblem("Campaigns_Other.xml", "file:///other.xml", 0, 0, 0, 5,
                 StoryChainProblemKind.UnresolvedStoryName, "X", new CatalogueText("StoryChain_PlotFileMissing", "X"),
-                XmlDiagnosticSeverity.Error)
+                DiagnosticLevel.Error)
         ]);
         var (publisher, published, _, workspaceHost) = BuildSubscribed(storyChainProblems: store);
         workspaceHost.With("file:///a.xml", "<Campaigns/>");
@@ -896,72 +896,86 @@ public sealed class XmlDiagnosticsPublisherTest
 
     private sealed class PlainResultForSpanFactHandler : XmlDiagnosticsHandler<SpanFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(SpanFact fact, DiagnosticsContext ctx)
         {
-            return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, "whole-node span")];
+            return [new XmlDiagnosticResult("whole-node span", Level: DiagnosticLevel.Hint)];
         }
     }
 
     private sealed class EndPositionOverrideStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, "spans multiple lines",
-                    OverrideEndLine: 3, OverrideEndColumn: 7)
+                new XmlDiagnosticResult("spans multiple lines",
+                    OverrideEndLine: 3, OverrideEndColumn: 7, Level: DiagnosticLevel.Hint)
             ];
         }
     }
 
     private sealed class SuggestedFixStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
-            return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "stub warning", SuggestedFix: "42")];
+            return [new XmlDiagnosticResult("stub warning", SuggestedFix: "42", Level: DiagnosticLevel.Warning)];
         }
     }
 
     private sealed class NoFixStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
-            return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "stub warning no fix")];
+            return [new XmlDiagnosticResult("stub warning no fix", Level: DiagnosticLevel.Warning)];
         }
     }
 
     private sealed class CreateLocKeyStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "missing loc key",
-                    CreateLocalisationKey: fact.RawValue)
+                new XmlDiagnosticResult("missing loc key",
+                    CreateLocalisationKey: fact.RawValue, Level: DiagnosticLevel.Warning)
             ];
         }
     }
 
     private sealed class FixAndCreateLocKeyStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "both set",
-                    SuggestedFix: "suggested_fix", CreateLocalisationKey: fact.RawValue)
+                new XmlDiagnosticResult("both set",
+                    SuggestedFix: "suggested_fix", CreateLocalisationKey: fact.RawValue, Level: DiagnosticLevel.Warning)
             ];
         }
     }
 
     private sealed class UnnecessaryRemovableStubHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, "redundant override",
-                    Tags: [XmlDiagnosticTag.Unnecessary], RemoveRedundantOverride: true)
+                new XmlDiagnosticResult("redundant override",
+                    Tags: [XmlDiagnosticTag.Unnecessary], RemoveRedundantOverride: true, Level: DiagnosticLevel.Hint)
             ];
         }
     }

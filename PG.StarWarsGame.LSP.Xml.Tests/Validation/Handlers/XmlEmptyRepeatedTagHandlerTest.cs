@@ -23,7 +23,7 @@ public sealed class XmlEmptyRepeatedTagHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Icon_Name", d.Message);
         Assert.Contains("i_button_han_solo.tga", d.Message);
         Assert.Contains("line 3", d.Message);

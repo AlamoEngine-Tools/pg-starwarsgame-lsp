@@ -20,7 +20,7 @@ public sealed class Audio3dProviderNameHandler : SingleValueTypeHandlerBase
         if (fact.RawValue.Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("Audio3dProviderName_IsNotAValidD", fact.Tag.Tag))
             ];
 

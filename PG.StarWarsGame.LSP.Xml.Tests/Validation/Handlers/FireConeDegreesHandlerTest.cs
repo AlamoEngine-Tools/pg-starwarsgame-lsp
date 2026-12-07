@@ -70,7 +70,7 @@ public sealed class FireConeDegreesHandlerTest
         var d = Assert.Single(Handler.Handle(XmlHandlerTestFixtures.MakeFact(Width, value),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Fire_Cone_Width", d.Message, StringComparison.Ordinal);
     }
 
@@ -84,7 +84,7 @@ public sealed class FireConeDegreesHandlerTest
         var d = Assert.Single(Handler.Handle(XmlHandlerTestFixtures.MakeFact(Width, value),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 
     /// <summary>

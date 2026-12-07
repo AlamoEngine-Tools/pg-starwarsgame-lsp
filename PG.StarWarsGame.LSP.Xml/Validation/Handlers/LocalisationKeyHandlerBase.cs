@@ -48,7 +48,7 @@ public abstract class LocalisationKeyHandlerBase : XmlDiagnosticsHandler<XmlTagV
         if (ctx.Index.Localisation.ContainsKey(key))
             return null;
 
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+        return new XmlDiagnosticResult(
             ctx.Messages.Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound", key),
             position?.Line,
             position?.Col,

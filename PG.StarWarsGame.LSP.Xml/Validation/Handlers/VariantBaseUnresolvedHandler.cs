@@ -25,7 +25,7 @@ public sealed class VariantBaseUnresolvedHandler : XmlDiagnosticsHandler<Variant
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantBaseUnresolved_VariantBaseDoesNotResolve", fact.BaseId, fact.ObjectId))
         ];
     }

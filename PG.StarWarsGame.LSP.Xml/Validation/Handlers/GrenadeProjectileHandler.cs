@@ -84,7 +84,7 @@ public sealed class GrenadeProjectileHandler : XmlDiagnosticsHandler<XmlTagValue
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("GrenadeProjectile_NamesWhoseIsThisAbility", fact.Tag.Tag, named, CategoryTag,
                     category, RequiredCategory))
         ];

@@ -26,7 +26,7 @@ public sealed class SystemSpyDurationHandler : XmlDiagnosticsHandler<SystemSpyDu
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("SystemSpyDuration_DurationInSecsIsBut",
                     fact.Duration.ToString("G", CultureInfo.InvariantCulture), fact.Style, fact.Requirement,
                     fact.Repair),

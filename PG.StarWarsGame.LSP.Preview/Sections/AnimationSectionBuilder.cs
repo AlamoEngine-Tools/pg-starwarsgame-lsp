@@ -84,7 +84,7 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
         if (unread.Count > NamedUnreadClips)
             named = messages.Format("PreviewScene_AnimationFilesAndMore", named, unread.Count - NamedUnreadClips);
 
-        return new PreviewProblem(DiagnosticIds.PreviewAnimationFilesUnread, "warning",
+        return PreviewProblem.Of(DiagnosticIds.PreviewAnimationFilesUnread,
             messages.Format("PreviewScene_AnimationFilesUnread", unread.Count, clips.Count, modelReference, named,
                 assets.Tiers.Explain(messages)));
     }
@@ -127,7 +127,7 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
         // Only compare when both are catalogued; an unknown model is already reported elsewhere.
         if (!hullBones.IsDefaultOrEmpty && !overrideBones.IsDefaultOrEmpty
                                         && !hullBones.SequenceEqual(overrideBones, StringComparer.OrdinalIgnoreCase))
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewAnimationSkeletonMismatch, "info",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewAnimationSkeletonMismatch,
                 messages.Format("PreviewScene_AnimationSkeletonDiffers", effective.ObjectId, overrideModel, hull,
                     overrideBones.Length, hullBones.Length)));
 

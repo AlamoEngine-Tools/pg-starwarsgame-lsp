@@ -24,7 +24,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             Symbol("Rebel_M01_Start", "StoryEvent"), TestCatalogues.English, exactCase: true);
 
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Value.Id.DeclaredLevel);
         Assert.Equal(DiagnosticIds.CaseOnlyMatch, result.Value.Id);
         Assert.Contains("rebel_m01_start", result.Value.Message);
         Assert.Contains("Rebel_M01_Start", result.Value.Message);
@@ -92,7 +92,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             index.Resolve("X_Wing"), TestCatalogues.English, expectedKind: PlanetKind, index: index);
 
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
         Assert.Contains("Expected a Planet", result.Value.Message);
         Assert.Contains("PLANET behaviour", result.Value.Message);
     }
@@ -129,7 +129,7 @@ public sealed class ReferenceResolutionEvaluatorTest
     {
         var result = ReferenceResolutionEvaluator.Evaluate("UNIT_A", null, null, TestCatalogues.English);
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class ReferenceResolutionEvaluatorTest
     {
         var result = ReferenceResolutionEvaluator.Evaluate("MISSING", "Unit", null, TestCatalogues.English);
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
     // ── unresolved because the TYPE is not indexed at all ─────────────────────
@@ -163,7 +163,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             new HashSet<string> { "Faction", "GameObjectType" });
 
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Value.Id.DeclaredLevel);
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             TestCatalogues.English,
             new HashSet<string> { "Faction" });
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result!.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result!.Value.Id.DeclaredLevel);
         Assert.Equal(DiagnosticIds.UnresolvedReference, result.Value.Id);
     }
 
@@ -225,7 +225,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             TestCatalogues.English,
             new HashSet<string>());
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result!.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result!.Value.Id.DeclaredLevel);
         Assert.Equal(DiagnosticIds.UnresolvedReference, result.Value.Id);
     }
 
@@ -235,7 +235,7 @@ public sealed class ReferenceResolutionEvaluatorTest
         // Every caller that has not been taught about the type index keeps today's behaviour.
         var result = ReferenceResolutionEvaluator.Evaluate("BasicEmpire", "AIPlayerType", null, TestCatalogues.English);
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result!.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result!.Value.Id.DeclaredLevel);
     }
 
     // ── resolved, no expected type ────────────────────────────────────────────
@@ -327,7 +327,7 @@ public sealed class ReferenceResolutionEvaluatorTest
         var result = ReferenceResolutionEvaluator.Evaluate(
             "X", "SpecialAbility", Symbol("X", "Unit"), TestCatalogues.English);
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
     [Fact]
@@ -338,7 +338,7 @@ public sealed class ReferenceResolutionEvaluatorTest
         var result = ReferenceResolutionEvaluator.Evaluate(
             "X", "UnitAbility", Symbol("X", "ProximityMinesAbility"), TestCatalogues.English);
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
     // ── type mismatch ─────────────────────────────────────────────────────────
@@ -350,7 +350,7 @@ public sealed class ReferenceResolutionEvaluatorTest
             ReferenceResolutionEvaluator.Evaluate("UNIT_A", "Faction", Symbol("UNIT_A", "Unit"),
                 TestCatalogues.English);
         Assert.NotNull(result);
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Value.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
     [Fact]

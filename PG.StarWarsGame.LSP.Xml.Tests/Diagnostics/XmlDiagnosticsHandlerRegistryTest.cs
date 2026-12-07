@@ -62,7 +62,7 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
     [Fact]
     public void Dispatch_HandlerForCorrectFactType_ReturnsResult()
     {
-        var result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "bad value");
+        var result = new XmlDiagnosticResult("bad value", Level: DiagnosticLevel.Error);
         var registry = new XmlDiagnosticsHandlerRegistry(
             [new LambdaHandler<XmlTagValueFact>((_, _) => [result])]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, FloatTag, "bad");
@@ -71,7 +71,7 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
 
         var single = Assert.Single(results);
         Assert.Equal("bad value", single.Message);
-        Assert.Equal(XmlDiagnosticSeverity.Error, single.Severity);
+        Assert.Equal(DiagnosticLevel.Error, single.Severity);
     }
 
     [Fact]
@@ -79,8 +79,9 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
     {
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
-            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "h1")]),
-            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "h2")])
+            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult("h1", Level: DiagnosticLevel.Error)]),
+            new LambdaHandler<XmlTagValueFact>((_, _) =>
+                [new XmlDiagnosticResult("h2", Level: DiagnosticLevel.Warning)])
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, FloatTag, "bad");
 
@@ -97,7 +98,7 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
             new LambdaHandler<XmlTagValueFact>((f, _) =>
-                [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, $"warn:{f.RawValue}")])
+                [new XmlDiagnosticResult($"warn:{f.RawValue}", Level: DiagnosticLevel.Warning)])
         ]);
 
         var facts = new XmlFact[]
@@ -187,8 +188,9 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
     {
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
-            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "d1")]),
-            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "d2")])
+            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult("d1", Level: DiagnosticLevel.Error)]),
+            new LambdaHandler<XmlTagValueFact>((_, _) =>
+                [new XmlDiagnosticResult("d2", Level: DiagnosticLevel.Warning)])
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, FloatTag, "1.0");
 
@@ -206,9 +208,9 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
             new LambdaHandler<XmlTagValueFact>((_, _) =>
-                [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "default")]),
+                [new XmlDiagnosticResult("default", Level: DiagnosticLevel.Error)]),
             new NamedLambdaHandler<XmlTagValueFact>("custom-id", (_, _) =>
-                [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "named")])
+                [new XmlDiagnosticResult("named", Level: DiagnosticLevel.Warning)])
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, tag, "0");
 
@@ -275,7 +277,7 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
             new LambdaHandler<XmlTagValueFact>((_, _) =>
-                [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "default")])
+                [new XmlDiagnosticResult("default", Level: DiagnosticLevel.Error)])
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, tag, "0");
 
@@ -289,7 +291,7 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
             new LambdaHandler<XmlTagValueFact>((_, _) =>
-                [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "default")])
+                [new XmlDiagnosticResult("default", Level: DiagnosticLevel.Error)])
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, tag, "0");
 
@@ -305,6 +307,8 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
 file sealed class LambdaHandler<TFact> : XmlDiagnosticsHandler<TFact>
     where TFact : XmlFact
 {
+    public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
     private readonly Func<TFact, DiagnosticsContext, IEnumerable<XmlDiagnosticResult>> _fn;
 
     public LambdaHandler(Func<TFact, DiagnosticsContext, IEnumerable<XmlDiagnosticResult>> fn)
@@ -320,6 +324,8 @@ file sealed class LambdaHandler<TFact> : XmlDiagnosticsHandler<TFact>
 
 file sealed class TypedLambdaHandler : XmlDiagnosticsHandler<XmlTagValueFact>
 {
+    public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
     private readonly Func<XmlTagValueFact, DiagnosticsContext, IEnumerable<XmlDiagnosticResult>> _fn;
 
     public TypedLambdaHandler(XmlValueType handledValueType,
@@ -340,6 +346,8 @@ file sealed class TypedLambdaHandler : XmlDiagnosticsHandler<XmlTagValueFact>
 file sealed class NamedLambdaHandler<TFact> : XmlDiagnosticsHandler<TFact>, IXmlNamedDiagnosticsHandler
     where TFact : XmlFact
 {
+    public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
     private readonly Func<TFact, DiagnosticsContext, IEnumerable<XmlDiagnosticResult>> _fn;
 
     public NamedLambdaHandler(string validationId,

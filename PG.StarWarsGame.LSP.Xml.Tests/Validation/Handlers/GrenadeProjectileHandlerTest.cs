@@ -50,7 +50,7 @@ public sealed class GrenadeProjectileHandlerTest
 
         var d = Assert.Single(Sut.Handle(Fact(owner, tag, "Proj_Laser"), ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Proj_Laser", d.Message);
         Assert.Contains("GRENADE", d.Message);
     }

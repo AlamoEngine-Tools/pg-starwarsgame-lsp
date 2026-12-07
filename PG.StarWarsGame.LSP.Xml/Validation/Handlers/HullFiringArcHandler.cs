@@ -75,6 +75,6 @@ public sealed class HullFiringArcHandler : XmlDiagnosticsHandler<HullFiringArcFa
         var message =
             ctx.Messages.Format("HullFiringArc_HasNoTurretBehaviourSo", fact.ObjectId, string.Join(", ", restricting));
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, message, Id: DiagnosticIds.HullFiringArc)];
+        return [new XmlDiagnosticResult(message, Id: DiagnosticIds.HullFiringArc)];
     }
 }

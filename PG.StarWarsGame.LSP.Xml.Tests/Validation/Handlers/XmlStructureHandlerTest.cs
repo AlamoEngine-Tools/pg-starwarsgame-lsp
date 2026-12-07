@@ -16,40 +16,40 @@ public sealed class XmlStructureHandlerTest
 {
     private static readonly XmlStructureHandler Sut = new();
 
-    public static TheoryData<XmlStrictnessCategory, DiagnosticId, XmlDiagnosticSeverity> Categories => new()
+    public static TheoryData<XmlStrictnessCategory, DiagnosticId, DiagnosticLevel> Categories => new()
     {
-        { XmlStrictnessCategory.MissingDeclaration, DiagnosticIds.XmlMissingDeclaration, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EndTagMismatch, DiagnosticIds.XmlEndTagMismatch, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EndTagCaseMismatch, DiagnosticIds.XmlEndTagCaseMismatch, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.StrayEndTag, DiagnosticIds.XmlStrayEndTag, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EmptyRoot, DiagnosticIds.XmlEmptyRoot, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.MultipleRoots, DiagnosticIds.XmlMultipleRoots, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.AttributeSyntax, DiagnosticIds.XmlAttributeSyntax, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.CommentSyntax, DiagnosticIds.XmlCommentSyntax, XmlDiagnosticSeverity.Error },
+        { XmlStrictnessCategory.MissingDeclaration, DiagnosticIds.XmlMissingDeclaration, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EndTagMismatch, DiagnosticIds.XmlEndTagMismatch, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EndTagCaseMismatch, DiagnosticIds.XmlEndTagCaseMismatch, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.StrayEndTag, DiagnosticIds.XmlStrayEndTag, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EmptyRoot, DiagnosticIds.XmlEmptyRoot, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.MultipleRoots, DiagnosticIds.XmlMultipleRoots, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.AttributeSyntax, DiagnosticIds.XmlAttributeSyntax, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.CommentSyntax, DiagnosticIds.XmlCommentSyntax, DiagnosticLevel.Error },
         {
-            XmlStrictnessCategory.UnexpectedEndOfFile, DiagnosticIds.XmlUnexpectedEndOfFile, XmlDiagnosticSeverity.Error
+            XmlStrictnessCategory.UnexpectedEndOfFile, DiagnosticIds.XmlUnexpectedEndOfFile, DiagnosticLevel.Error
         },
         {
             XmlStrictnessCategory.MalformedDeclaration, DiagnosticIds.XmlMalformedDeclaration,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
-        { XmlStrictnessCategory.StrayAmpersand, DiagnosticIds.XmlStrayAmpersand, XmlDiagnosticSeverity.Warning },
-        { XmlStrictnessCategory.StrictOnly, DiagnosticIds.XmlStrictOnly, XmlDiagnosticSeverity.Warning },
+        { XmlStrictnessCategory.StrayAmpersand, DiagnosticIds.XmlStrayAmpersand, DiagnosticLevel.Warning },
+        { XmlStrictnessCategory.StrictOnly, DiagnosticIds.XmlStrictOnly, DiagnosticLevel.Warning },
         {
             XmlStrictnessCategory.CharacterDataAfterChild, DiagnosticIds.XmlCharacterDataAfterChild,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
         {
             XmlStrictnessCategory.UntrimmedValueCharacter, DiagnosticIds.XmlUntrimmedValueCharacter,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
-        { XmlStrictnessCategory.CommentInsideValue, DiagnosticIds.XmlCommentInsideValue, XmlDiagnosticSeverity.Warning }
+        { XmlStrictnessCategory.CommentInsideValue, DiagnosticIds.XmlCommentInsideValue, DiagnosticLevel.Warning }
     };
 
     [Theory]
     [MemberData(nameof(Categories))]
     public void EachCategory_HasItsOwnIdAndSeverity(XmlStrictnessCategory category, DiagnosticId id,
-        XmlDiagnosticSeverity severity)
+        DiagnosticLevel severity)
     {
         var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5,
             new CatalogueText("XmlGameReader_NoRootElementGameDrops"), category);
@@ -74,7 +74,7 @@ public sealed class XmlStructureHandlerTest
             var id = row.Data.Item2;
             var severity = row.Data.Item3;
             Assert.Equal(
-                (int)(severity == XmlDiagnosticSeverity.Error ? DiagnosticGroup.Syntax : DiagnosticGroup.XmlStrictness),
+                (int)(severity == DiagnosticLevel.Error ? DiagnosticGroup.Syntax : DiagnosticGroup.XmlStrictness),
                 id.Group);
         }
     }

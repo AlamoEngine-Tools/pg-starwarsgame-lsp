@@ -16,13 +16,20 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 ///     as written satisfies it.
 /// </param>
 /// <param name="ResolvesFromMegaTexture">Whether art packed into a mega texture satisfies the name.</param>
-/// <param name="MissingSeverity">What a missing file costs the game.</param>
+/// <param name="MissingId">
+///     The id a whole tag naming a missing file of this kind reports. Its declared level is what a missing
+///     file costs the game, so the tag and an asset item of a tuple cannot disagree about it.
+/// </param>
 public sealed record AssetKindRule(
     string NounKey,
     IReadOnlyList<string> AllowedExtensions,
     bool TextureLookup,
     bool ResolvesFromMegaTexture,
-    XmlDiagnosticSeverity MissingSeverity);
+    DiagnosticId MissingId)
+{
+    /// <summary>What a missing file costs the game: <see cref="MissingId" />'s declared level.</summary>
+    public DiagnosticLevel MissingSeverity => MissingId.DeclaredLevel;
+}
 
 /// <summary>
 ///     The asset rules per <see cref="ReferenceKind" />, in one place, so a whole asset tag and an
@@ -34,7 +41,7 @@ public static class AssetKindRules
     {
         // A missing model is drawn as nothing; the game runs.
         [ReferenceKind.ModelFile] =
-            new AssetKindRule("AssetKind_Model", [".alo"], false, false, XmlDiagnosticSeverity.Warning),
+            new AssetKindRule("AssetKind_Model", [".alo"], false, false, DiagnosticIds.ModelFileExistence),
 
         // Measured in the game (FoC x64, 2024 release, #420): the name as written, then its first-dot stem
         // as a .dds, nothing else; the file is decoded by its content, so a PNG is a texture like the rest.
@@ -42,10 +49,10 @@ public static class AssetKindRules
         // texture rather than as a file, so the file lookup alone declared perfectly good art missing.
         [ReferenceKind.TextureFile] =
             new AssetKindRule("AssetKind_Texture", GameTextureName.Extensions, true, true,
-                XmlDiagnosticSeverity.Warning),
+                DiagnosticIds.TextureFileExistence),
 
         [ReferenceKind.AudioFile] =
-            new AssetKindRule("AssetKind_Audio", [".wav", ".mp3"], false, false, XmlDiagnosticSeverity.Warning),
+            new AssetKindRule("AssetKind_Audio", [".wav", ".mp3"], false, false, DiagnosticIds.AudioFileExistence),
 
         // An Error, not a Warning (issue #132). Measured in the 2018 build: the engine opens the
         // name as given, and on failure retries it against the resolved map path with the extension
@@ -55,7 +62,7 @@ public static class AssetKindRules
         // a misspelled name never reaches. So unlike a missing model or texture, this does not
         // degrade the battle - there is no battle.
         [ReferenceKind.MapFile] =
-            new AssetKindRule("AssetKind_Map", [".ted"], false, false, XmlDiagnosticSeverity.Error)
+            new AssetKindRule("AssetKind_Map", [".ted"], false, false, DiagnosticIds.MapFileExistence)
     };
 
     /// <summary>The rule for an asset kind, or null for a kind that names no asset file.</summary>

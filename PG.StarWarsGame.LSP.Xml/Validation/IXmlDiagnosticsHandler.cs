@@ -30,9 +30,10 @@ public interface IXmlDiagnosticsHandler
 
     /// <summary>
     ///     Id stamped onto every result this handler returns that does not carry one of its own.
-    ///     Most handlers report a single kind of problem and declare it here; a handler that reports
-    ///     several distinct kinds sets <see cref="XmlDiagnosticResult.Id" /> per result instead, and
-    ///     those always win. Null only while a handler has not been given an id yet (#68).
+    ///     Most handlers report a single kind of problem and declare it here. A handler that reports
+    ///     several distinct kinds sets <see cref="XmlDiagnosticResult.Id" /> per result and declares
+    ///     none: there is no one kind it reports, and a default no result uses is a rule that never
+    ///     fires. A result with neither is refused in debug builds (#68).
     /// </summary>
     DiagnosticId? DefaultId => null;
 

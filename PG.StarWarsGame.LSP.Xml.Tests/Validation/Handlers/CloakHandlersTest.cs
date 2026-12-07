@@ -22,7 +22,7 @@ public sealed class CloakHandlersTest
             new CloakHidesNothingFact(Uri, 0, 0, 1, "UNIT", "unit.alo", "Stealth_Ability", false),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Equal("No part of 'unit.alo' has BASEMESH in its name, so <Stealth_Ability> hides no part.",
             result.Message);
     }
@@ -34,7 +34,7 @@ public sealed class CloakHandlersTest
             new CloakHidesNothingFact(Uri, 0, 0, 1, "UNIT", "unit.alo", "Stealth_Ability", true),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Contains("leaves the look unchanged", result.Message);
     }
 
@@ -45,7 +45,7 @@ public sealed class CloakHandlersTest
             new CloakShowsNoShellFact(Uri, 0, 0, 1, "UNIT", "unit.alo", "Force_Cloak_Ability", false),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Equal("No part of 'unit.alo' has STEALTH in its name, so <Force_Cloak_Ability> shows no part.",
             result.Message);
     }
@@ -57,7 +57,7 @@ public sealed class CloakHandlersTest
             new CloakShowsNoShellFact(Uri, 0, 0, 1, "UNIT", "unit.alo", "Stealth_Ability", true),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class CloakHandlersTest
             new ForceCloakKeepsAttachedModelFact(Uri, 0, 0, 1, "UNIT", "HP_TURRET", "turret.alo"),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Equal("Hardpoint 'HP_TURRET' attaches 'turret.alo', which <Force_Cloak_Ability> leaves drawn.",
             result.Message);
     }
@@ -79,7 +79,7 @@ public sealed class CloakHandlersTest
             new CloakKeepsPartsFact(Uri, 0, 0, 1, "UNIT", "unit.alo", "Stealth_Ability", ["Backpack", "p_glow"]),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Equal(
             "Parts of 'unit.alo' with neither BASEMESH nor STEALTH in their names stay drawn under <Stealth_Ability> - Backpack, p_glow.",
             result.Message);

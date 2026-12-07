@@ -31,7 +31,7 @@ public sealed class XmlNotesHandlerTest
         var fact = new XmlNotesFact("file:///test.xml", 1, 0, 0, TagWithNote("en", "Max speed of the unit"));
         var results = Sut.Handle(fact, ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Equal("Max speed of the unit", d.Message);
     }
 

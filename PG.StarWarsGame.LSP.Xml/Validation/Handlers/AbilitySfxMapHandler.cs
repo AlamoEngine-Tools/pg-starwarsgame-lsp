@@ -23,7 +23,7 @@ public sealed class AbilitySfxMapHandler : CommaSeparatedPairHandlerBase
         if (parts.Length != 2 || parts[0].Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("AbilitySfxMap_IsNotAValidAbility", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -35,7 +35,7 @@ public sealed class AbilitySfxMapHandler : CommaSeparatedPairHandlerBase
         {
             var known = abilityTypes.Values.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!known.Contains(abilityCode))
-                results.Add(AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(AtPairSlot(new XmlDiagnosticResult(
                     ctx.Messages.Format("AbilitySfxMap_IsNotAKnownAbilitytype", abilityCode, fact.Tag.Tag),
                     Id: DiagnosticIds.AbilitySfxMapUnknownAbilityType), fact, 0));
         }

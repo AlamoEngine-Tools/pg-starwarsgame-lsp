@@ -34,7 +34,7 @@ public sealed class ModelSceneBuilder(
 
         var problems = new List<PreviewProblem>();
         if (!resolved)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelNotFound, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelNotFound,
                 messages.Format("PreviewScene_ModelWasNotFound", modelReference, assets.Tiers.Explain(messages))));
 
         var kind = PreviewSceneKind.Model;
@@ -46,7 +46,7 @@ public sealed class ModelSceneBuilder(
                     break;
 
                 case AloFileKind.Unknown:
-                    problems.Add(new PreviewProblem(DiagnosticIds.PreviewNotAModel, "error",
+                    problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewNotAModel,
                         messages.Format("PreviewScene_NotAModel", modelReference)));
                     break;
 
@@ -170,8 +170,10 @@ public sealed class ModelSceneBuilder(
         }
         catch (AloFormatException e)
         {
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelUnreadable, "warning",
-                messages.Format("PreviewScene_CouldNotBeReadIts", modelReference, e.Message)));
+            // Below the id's Error: an unread camera costs the shot and nothing else.
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelUnreadable,
+                messages.Format("PreviewScene_CouldNotBeReadIts", modelReference, e.Message),
+                level: DiagnosticLevel.Warning));
             return [];
         }
     }

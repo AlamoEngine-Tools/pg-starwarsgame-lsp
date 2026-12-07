@@ -19,7 +19,7 @@ public sealed class ShaderVersionHexHandler : SingleValueTypeHandlerBase
         if (!IsHexLiteral(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ShaderVersionHex_IsNotAValidHex", trimmed, fact.Tag.Tag))
             ];
 

@@ -20,7 +20,7 @@ public sealed class PerFactionPlanetHandler : CommaSeparatedPairHandlerBase
         if (parts.Length < 2 || parts[0].Length == 0 || parts[1].Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PerFactionPlanet_IsNotAValidPer", raw, fact.Tag.Tag))
             ];
 

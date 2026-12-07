@@ -45,7 +45,7 @@ internal static class TupleShape
         var size = TupleItems.GroupSize(fact.Tag);
         if (count > 0 && count % size == 0) return null;
 
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             messages.Format("TupleList_HoldsItemSWhichIs", fact.Tag.Tag, count,
                 TupleItems.Describe(fact.Tag, messages)));
     }

@@ -86,7 +86,7 @@ public sealed class SpecialWeaponBehaviorHandlerTest
         var ctx = CtxWith(("Ground_Barracks", "LandBehavior", "SELECTABLE, REVEAL"));
 
         var d = Assert.Single(Sut.Handle(fact, ctx).ToList());
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Ground_Barracks", d.Message);
         Assert.Contains("SPECIAL_WEAPON", d.Message);
         Assert.Contains("LOBBING_SUPERWEAPON", d.Message);

@@ -96,7 +96,7 @@ public static class PreviewAbilityText
             // marker, so the row does too - and unlike the ambiguous case below, this one IS the
             // author's to fix, so it is reported rather than passed over in silence.
             case AbilityIconOutcome.DeclaredButMissing:
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewAbilityIconNotFound, "warning",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewAbilityIconNotFound,
                     messages.Format("PreviewAbility_IconNotFound", ability.Type, alternateIconName)));
                 return DataUri(FallbackIcon.Png);
 

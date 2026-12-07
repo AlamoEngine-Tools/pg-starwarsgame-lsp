@@ -92,7 +92,7 @@ public sealed class HardpointBoneNotOnModelHandlerTest
     {
         var result = Assert.Single(Handler.Handle(Fact("weapon.alo"), XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Contains("Aimed fire and land projectiles still reach it", result.Message, StringComparison.Ordinal);
         Assert.Contains("untargeted space fire never does", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("may not", result.Message, StringComparison.Ordinal);

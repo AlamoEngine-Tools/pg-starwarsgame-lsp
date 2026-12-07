@@ -28,7 +28,7 @@ public abstract class NumberValueHandlerBase : XmlDiagnosticsHandler<XmlTagValue
         if (!EngineNumber.TryParseFloat(trimmed, out var floatVal))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NumberValueHandlerBase_IsNotAValidNumber", trimmed, fact.Tag.Tag))
             ];
 

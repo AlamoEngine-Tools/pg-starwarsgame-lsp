@@ -41,7 +41,7 @@ public static class ReferenceResolutionEvaluator
     ///     The game reaches this target by the name as written (a Lua <c>StoryModeEvents</c> key),
     ///     so a definition that matches only by case is reported rather than accepted.
     /// </param>
-    public static (XmlDiagnosticSeverity Severity, string Message, DiagnosticId Id)? Evaluate(
+    public static (string Message, DiagnosticId Id)? Evaluate(
         string targetId, string? expectedTypeName, GameSymbol? resolved, IMessageCatalog messages,
         IReadOnlySet<string>? indexedTypeNames = null,
         ObjectKindDefinition? expectedKind = null, GameIndex? index = null, bool exactCase = false)
@@ -58,20 +58,17 @@ public static class ReferenceResolutionEvaluator
                                              && !indexedTypeNames.Contains(expectedTypeName))
                 // The gap is the tool's (the AI tree, for one, is a later milestone), so the notice
                 // names it as an unsupported check rather than as something missing from the data.
-                return (XmlDiagnosticSeverity.Information,
-                    messages.Format("ReferenceResolution_CannotVerify", displayId, expectedTypeName),
+                return (messages.Format("ReferenceResolution_CannotVerify", displayId, expectedTypeName),
                     DiagnosticIds.ReferenceTypeNotIndexed);
 
-            return (XmlDiagnosticSeverity.Error,
-                messages.Format("ReferenceResolution_CannotResolve", displayId),
+            return (messages.Format("ReferenceResolution_CannotResolve", displayId),
                 DiagnosticIds.UnresolvedReference);
         }
 
         // The index folds case, as the game does for almost every name. Where the game does not,
         // a definition found only by case is one the game never finds.
         if (exactCase && !string.Equals(resolved.Id, targetId, StringComparison.Ordinal))
-            return (XmlDiagnosticSeverity.Warning,
-                messages.Format("ReferenceResolution_CaseOnlyMatch", displayId, resolved.Id),
+            return (messages.Format("ReferenceResolution_CaseOnlyMatch", displayId, resolved.Id),
                 DiagnosticIds.CaseOnlyMatch);
 
         // A kind is judged by what the object IS, so it is answered here and the type name below is
@@ -87,8 +84,7 @@ public static class ReferenceResolutionEvaluator
                 ? messages.Format("ReferenceResolution_NoBehaviour",
                     string.Join(messages.Format("ReferenceResolution_BehaviourSeparator"), expectedKind.Behaviors))
                 : string.Empty;
-            return (XmlDiagnosticSeverity.Error,
-                messages.Format("ReferenceResolution_KindMismatch", displayId, expectedKind.Kind, because),
+            return (messages.Format("ReferenceResolution_KindMismatch", displayId, expectedKind.Kind, because),
                 DiagnosticIds.TypeMismatch);
         }
 
@@ -108,8 +104,7 @@ public static class ReferenceResolutionEvaluator
             resolved.TypeName is not null && SpecialAbilityTypeFamily.TypeNames.Contains(resolved.TypeName))
             return null;
 
-        return (XmlDiagnosticSeverity.Error,
-            messages.Format("ReferenceResolution_TypeMismatch", displayId, expectedTypeName, resolved.TypeName),
+        return (messages.Format("ReferenceResolution_TypeMismatch", displayId, expectedTypeName, resolved.TypeName),
             DiagnosticIds.UnresolvedReference);
     }
 

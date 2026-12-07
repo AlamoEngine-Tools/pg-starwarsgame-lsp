@@ -38,7 +38,7 @@ public sealed class FloatValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(FloatTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

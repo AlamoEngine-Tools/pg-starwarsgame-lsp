@@ -59,7 +59,7 @@ public sealed class RespawnTimeListHandler : XmlDiagnosticsHandler<XmlTagValueFa
 
         if (Problem(fact.Tag.Tag, values, ctx.Messages) is not { } message) return [];
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message)];
+        return [new XmlDiagnosticResult(message)];
     }
 
     /// <summary>The first failing check, in the engine's own order, or null when the table passes.</summary>

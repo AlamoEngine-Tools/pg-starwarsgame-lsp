@@ -19,7 +19,7 @@ public sealed class NormalizedFloatHandler : SingleValueTypeHandlerBase
         if (!EngineNumber.TryParseDouble(fact.RawValue, out var d))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NormalizedFloat_IsNotAValidNumber", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -28,7 +28,7 @@ public sealed class NormalizedFloatHandler : SingleValueTypeHandlerBase
             var clamped = Math.Clamp(d, 0.0, 1.0).ToString("G", CultureInfo.InvariantCulture);
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NormalizedFloat_ValueIsOutOfRange", d, fact.Tag.Tag, clamped),
                     SuggestedFix: clamped, Id: DiagnosticIds.NormalizedFloatOutOfRange)
             ];

@@ -77,8 +77,8 @@ public static class ParticleNoticeProblems
     private static PreviewProblem Problem(AlamoParticleNoticeKind kind, string message)
     {
         return kind == AlamoParticleNoticeKind.IgnoredByGame
-            ? new PreviewProblem(DiagnosticIds.PreviewParticleIgnoredByGame, "info", message)
-            : new PreviewProblem(DiagnosticIds.PreviewParticleUnreadByGame, "warning", message);
+            ? PreviewProblem.Of(DiagnosticIds.PreviewParticleIgnoredByGame, message)
+            : PreviewProblem.Of(DiagnosticIds.PreviewParticleUnreadByGame, message);
     }
 
     /// <summary>Ascending indices as runs: <c>0-2, 5</c>.</summary>

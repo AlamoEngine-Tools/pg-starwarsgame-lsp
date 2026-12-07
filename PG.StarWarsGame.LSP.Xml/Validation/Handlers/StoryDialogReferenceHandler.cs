@@ -26,7 +26,7 @@ public sealed class StoryDialogReferenceHandler(IStoryDialogScope scope)
         var resolved = scope.ResolveDialogFile(fact.DialogName);
         if (resolved is null)
         {
-            yield return new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            yield return new XmlDiagnosticResult(
                 ctx.Messages.Format("StoryDialogReference_StoryDialogDoesNotResolve", fact.DialogName));
             yield break;
         }
@@ -39,7 +39,7 @@ public sealed class StoryDialogReferenceHandler(IStoryDialogScope scope)
         var defined = chapters.Count > 0
             ? ctx.Messages.Format("StoryDialogReference_DefinedChapters", string.Join(", ", chapters.Order()))
             : ctx.Messages.Format("StoryDialogReference_NoChapters");
-        yield return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        yield return new XmlDiagnosticResult(
             ctx.Messages.Format("StoryDialogReference_ChapterIsNotDefinedIn", chapter, fact.DialogName, defined),
             fact.ChapterLine >= 0 ? fact.ChapterLine : null,
             fact.ChapterLine >= 0 ? fact.ChapterColumn : null,

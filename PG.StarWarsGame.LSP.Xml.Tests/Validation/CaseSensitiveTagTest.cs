@@ -69,7 +69,7 @@ public sealed class CaseSensitiveTagTest
         Assert.Equal("Active_Plot", fact.Expected);
 
         var d = Report(fact);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("suspended", d.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -112,7 +112,7 @@ public sealed class CaseSensitiveTagTest
 
         Assert.Equal("Story_Name", fact.Expected);
         var d = Report(fact);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("STORY_NAME", d.Message, StringComparison.Ordinal);
     }
 

@@ -52,7 +52,7 @@ public sealed class DamageToArmorModHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class DamageToArmorModHandlerTest
         var ctx = CtxWithEnums(["Damage_Default"], ["Armor_Default"]);
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "garbage, Armor_Default, 0.5"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("garbage", d.Message);
     }
 
@@ -91,7 +91,7 @@ public sealed class DamageToArmorModHandlerTest
         var ctx = CtxWithEnums(["Damage_Default"], ["Armor_Default"]);
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "Damage_Default, garbage, 0.5"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("garbage", d.Message);
     }
 
@@ -101,7 +101,7 @@ public sealed class DamageToArmorModHandlerTest
         var ctx = CtxWithEnums(["Damage_Default"], ["Armor_Default"]);
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "garbage, rubbish, 0.1"), ctx).ToList();
         Assert.Equal(2, results.Count);
-        Assert.All(results, d => Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity));
+        Assert.All(results, d => Assert.Equal(DiagnosticLevel.Warning, d.Severity));
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class DamageToArmorModHandlerTest
 
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "garbage, Armor_Default, 1.0"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("garbage", d.Message);
     }
 }

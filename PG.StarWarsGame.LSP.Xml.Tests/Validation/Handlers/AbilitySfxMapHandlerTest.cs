@@ -34,7 +34,7 @@ public sealed class AbilitySfxMapHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class AbilitySfxMapHandlerTest
         var ctx = CtxWithAbilityTypeSet("HUNT", "DEFEND");
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "UNKNOWN_CODE, SFX_Event"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class AbilitySfxMapHandlerTest
             "en") { Messages = TestCatalogues.English };
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "HUNT, Missing_SFX"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Missing_SFX", d.Message);
     }
 

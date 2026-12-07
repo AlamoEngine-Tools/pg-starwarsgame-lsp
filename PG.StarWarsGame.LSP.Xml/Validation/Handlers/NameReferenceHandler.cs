@@ -8,9 +8,6 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 public sealed class NameReferenceHandler : SingleValueTypeHandlerBase
 {
-    /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.NameReference;
-
     protected override XmlValueType TargetType => XmlValueType.NameReference;
 
     protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
@@ -19,7 +16,7 @@ public sealed class NameReferenceHandler : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("NameReference_IsNotAValidName", fact.Tag.Tag),
                     Id: DiagnosticIds.NameReferenceEmpty)
             ];

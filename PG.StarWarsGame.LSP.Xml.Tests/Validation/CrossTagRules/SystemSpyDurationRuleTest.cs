@@ -45,7 +45,7 @@ public sealed class SystemSpyDurationRuleTest
     {
         var d = Report("Galactic_Automatic", duration);
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal("-1.0", d.SuggestedFix);
     }
 
@@ -65,7 +65,7 @@ public sealed class SystemSpyDurationRuleTest
     {
         var d = Report("Ground_Activated", duration);
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal("30.0", d.SuggestedFix);
     }
 

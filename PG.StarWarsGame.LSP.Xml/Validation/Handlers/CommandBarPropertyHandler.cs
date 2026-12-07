@@ -18,7 +18,7 @@ public sealed class CommandBarPropertyHandler : SingleValueTypeHandlerBase
         if (fact.RawValue.Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("CommandBarProperty_IsNotAValidCommand", fact.Tag.Tag))
             ];
 

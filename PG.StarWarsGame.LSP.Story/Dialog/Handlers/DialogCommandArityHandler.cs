@@ -28,7 +28,7 @@ public sealed class DialogCommandArityHandler : IDialogDiagnosticsHandler
 
         if (got < required)
         {
-            yield return new DialogDiagnostic(XmlDiagnosticSeverity.Error,
+            yield return new DialogDiagnostic(
                 new CatalogueText("DialogCommandArity_WrongCount", command.Name, expected, got),
                 command.Line, command.Column,
                 got > 0 ? EndOf(command.Args[^1]) : command.Column + command.RawName.Length);
@@ -39,7 +39,7 @@ public sealed class DialogCommandArityHandler : IDialogDiagnosticsHandler
             var message = expected == 0
                 ? new CatalogueText("DialogCommandArity_TakesNone", command.Name, got)
                 : new CatalogueText("DialogCommandArity_WrongCount", command.Name, expected, got);
-            yield return new DialogDiagnostic(XmlDiagnosticSeverity.Error, message,
+            yield return new DialogDiagnostic(message,
                 firstExtra.Line, firstExtra.Column, EndOf(command.Args[^1]));
         }
     }

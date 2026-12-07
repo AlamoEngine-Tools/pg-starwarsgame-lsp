@@ -101,7 +101,7 @@ public sealed class DialogValidationTest
         var diags = Validate("TEXTCOLOR255 255 255 176");
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("TEXTCOLOR255", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Equal(1, diag.Line);
         Assert.Equal(0, diag.Column);
@@ -122,7 +122,7 @@ public sealed class DialogValidationTest
         var diags = Validate("TEXTCOLOR 255 255 176");
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("expected 4", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Contains("got 3", ResxMessageCatalog.Server("en").Format(diag.Message));
     }
@@ -133,7 +133,7 @@ public sealed class DialogValidationTest
         var diags = Validate("WAIT 500 extra");
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("got 2", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Equal("WAIT 500 ".Length, diag.Column);
         Assert.Equal("WAIT 500 extra".Length, diag.EndColumn);
@@ -156,7 +156,7 @@ public sealed class DialogValidationTest
         var diags = Validate("WAIT soon");
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("'soon'", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Equal("WAIT ".Length, diag.Column);
         Assert.Equal("WAIT soon".Length, diag.EndColumn);
@@ -190,7 +190,7 @@ public sealed class DialogValidationTest
     public void UntestedCommand_ProducesWarning()
     {
         var diag = Assert.Single(Validate("CLEAR_TEXT"));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, diag.Severity);
         Assert.Contains("untested", ResxMessageCatalog.Server("en").Format(diag.Message),
             StringComparison.OrdinalIgnoreCase);
     }
@@ -203,7 +203,7 @@ public sealed class DialogValidationTest
         var diags = Validate("TEXT TEXT_MISSING", IndexWith(["TEXT_PRESENT"]));
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("TEXT_MISSING", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Contains("localisation key", ResxMessageCatalog.Server("en").Format(diag.Message),
             StringComparison.OrdinalIgnoreCase);
@@ -221,7 +221,7 @@ public sealed class DialogValidationTest
         var diags = Validate("DIALOG TAR_MISSING", IndexWith([]));
 
         var diag = Assert.Single(diags);
-        Assert.Equal(XmlDiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("TAR_MISSING", ResxMessageCatalog.Server("en").Format(diag.Message));
         Assert.Contains("SpeechEvent", ResxMessageCatalog.Server("en").Format(diag.Message));
     }

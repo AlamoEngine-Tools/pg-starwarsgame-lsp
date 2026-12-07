@@ -18,7 +18,7 @@ public sealed class UntestedDialogCommandHandler : IDialogDiagnosticsHandler
         if (fact.Def is null || !fact.Def.Notes.Has(SchemaNoteKind.Untested)) yield break;
 
         var command = fact.Command;
-        yield return new DialogDiagnostic(XmlDiagnosticSeverity.Warning,
+        yield return new DialogDiagnostic(
             new CatalogueText("UntestedDialogCommand_Untested", command.Name),
             command.Line, command.Column, command.Column + command.RawName.Length);
     }

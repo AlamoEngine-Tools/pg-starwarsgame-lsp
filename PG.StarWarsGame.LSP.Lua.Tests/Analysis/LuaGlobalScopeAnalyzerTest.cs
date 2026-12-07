@@ -299,6 +299,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
 
         var diag = Assert.Single(result);
         Assert.Equal(DiagnosticSeverity.Hint, diag.Severity);
+        Assert.Equal(DiagnosticIds.LuaUnusedRequire.ToString(), diag.Code?.String);
         Assert.Contains("mylib", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -695,6 +696,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             d.Message.Text().Contains("overrides", StringComparison.OrdinalIgnoreCase)).ToList();
         var warning = Assert.Single(overrideWarnings);
         Assert.Contains("Foo", warning.Message.Text());
+        Assert.Equal(DiagnosticIds.LuaRequiredGlobalOverridden.ToString(), warning.Code?.String);
     }
 
     [Fact]

@@ -66,7 +66,7 @@ public sealed class UnknownTagHandlerTest
     {
         var d = Assert.Single(Sut.Handle(Fact(null), Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.UnknownTag, d.Id ?? Sut.DefaultId);
     }
 }

@@ -45,7 +45,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
 
         var dead = Assert.Single(Produce(model), d => d.Message.Contains("never fires"));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, dead.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, dead.Severity);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
             .Where(d => d.Message.Contains("defined 2 times")).ToList();
 
         Assert.Equal(2, duplicates.Count);
-        Assert.All(duplicates, d => Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity));
+        Assert.All(duplicates, d => Assert.Equal(DiagnosticLevel.Error, d.Severity));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
 
         var warning = Assert.Single(cycleWarnings);
         Assert.Contains("'A'", warning.Message);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, warning.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, warning.Severity);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
 
         Assert.Contains(diags, d => d.Message.Contains("can never fire"));
         // The dangling prereq itself surfaces as an error too.
-        Assert.Contains(diags, d => d.Message.Contains("'Ghost'") && d.Severity == XmlDiagnosticSeverity.Error);
+        Assert.Contains(diags, d => d.Message.Contains("'Ghost'") && d.Severity == DiagnosticLevel.Error);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
         ], [UriA]);
 
         var diag = Assert.Single(Produce(model), d => d.Message.Contains("suspended"));
-        Assert.Equal(XmlDiagnosticSeverity.Information, diag.Severity);
+        Assert.Equal(DiagnosticLevel.Information, diag.Severity);
         Assert.Equal(0, diag.Line);
     }
 
@@ -160,7 +160,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
         ]);
 
         var error = Assert.Single(Produce(model), d => d.Message.Contains("31"));
-        Assert.Equal(XmlDiagnosticSeverity.Error, error.Severity);
+        Assert.Equal(DiagnosticLevel.Error, error.Severity);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class StoryGraphDiagnosticsProducerTest
 
         var ambiguity = Assert.Single(Produce(model),
             d => d.Message.Contains("more than one event in the same plot file"));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, ambiguity.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, ambiguity.Severity);
     }
 
     [Fact]

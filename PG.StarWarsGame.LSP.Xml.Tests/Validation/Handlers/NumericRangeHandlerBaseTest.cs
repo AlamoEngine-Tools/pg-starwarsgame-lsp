@@ -70,7 +70,7 @@ public sealed class NumericRangeHandlerBaseTest
         if (accepted)
             Assert.Empty(results);
         else
-            Assert.Equal(XmlDiagnosticSeverity.Warning, Assert.Single(results).Severity);
+            Assert.Equal(DiagnosticLevel.Warning, Assert.Single(results).Severity);
     }
 
     [Theory]

@@ -182,7 +182,7 @@ internal static class LuaUpvalueAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaEngineUpvalue.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaEngineUpvalue.DeclaredLevel.ToLsp(),
                 Message = messages.Format("LuaUpvalue_Captured", name, functionName),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),

@@ -47,7 +47,7 @@ public sealed class LandDamageTableMismatchHandler
         return
         [
             new XmlDiagnosticResult(
-                XmlDiagnosticSeverity.Warning,
+                
                 message,
                 line,
                 column,

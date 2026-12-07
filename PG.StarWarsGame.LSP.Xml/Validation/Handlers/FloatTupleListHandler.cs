@@ -20,7 +20,7 @@ public sealed partial class FloatTupleListHandler : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatTupleList_IsNotAValidFloat", fact.Tag.Tag),
                     Id: DiagnosticIds.FloatTupleListEmpty)
             ];
@@ -29,7 +29,7 @@ public sealed partial class FloatTupleListHandler : SingleValueTypeHandlerBase
         if (parts.Any(p => !EngineNumber.TryParseFloat(p, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatTupleList_IsNotAValidFloat2", trimmed, fact.Tag.Tag))
             ];
 

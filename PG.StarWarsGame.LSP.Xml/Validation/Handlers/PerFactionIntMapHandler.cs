@@ -20,7 +20,7 @@ public sealed class PerFactionIntMapHandler : CommaSeparatedPairHandlerBase
             !LenientIntParser.TryParse(parts[1].Trim(), out var value, out var wasFloat))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PerFactionIntMap_IsNotAValidPer", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -28,7 +28,7 @@ public sealed class PerFactionIntMapHandler : CommaSeparatedPairHandlerBase
             // Consistent int-slot policy: floats are accepted (the game truncates) but warned.
             return
             [
-                AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                AtPairSlot(new XmlDiagnosticResult(
                         ctx.Messages.Format("PerFactionIntMap_IsAFloatButExpects", parts[1].Trim(), fact.Tag.Tag,
                             value),
                         SuggestedFix: value.ToString(), Id: DiagnosticIds.PerFactionIntMapFloatWhereIntExpected),

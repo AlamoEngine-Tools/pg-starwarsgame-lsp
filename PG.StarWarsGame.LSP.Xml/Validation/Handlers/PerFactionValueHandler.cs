@@ -23,7 +23,7 @@ public sealed class PerFactionValueHandler : CommaSeparatedPairHandlerBase
         if (parts.Length < 2 || parts[0].Length == 0 || !EngineNumber.TryParseFloat(parts[1], out _))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     planet
                         ? ctx.Messages.Format("PerFactionValue_IsNotAValidPlanet", raw, fact.Tag.Tag)
                         : ctx.Messages.Format("PerFactionValue_IsNotAValidPer", raw, fact.Tag.Tag))

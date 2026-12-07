@@ -22,7 +22,7 @@ public sealed class DamageNonzeroHandler : XmlDiagnosticsHandler<XmlTagValueFact
         if (value <= 0f)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("DamageNonzero_MustBeGreaterThanFor", fact.Tag.Tag))
             ];
 

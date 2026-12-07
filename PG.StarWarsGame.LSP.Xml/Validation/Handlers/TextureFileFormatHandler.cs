@@ -25,7 +25,7 @@ public sealed class TextureFileFormatHandler : XmlDiagnosticsHandler<XmlTagValue
         if (!GameTextureName.IsTextureFile(value))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("TextureFileFormat_IsNotAValidTexture", value, fact.Tag.Tag))
             ];
 

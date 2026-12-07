@@ -16,7 +16,7 @@ public sealed class LandDamageTableMismatchHandlerTest
     {
         var d = Single(["1", "0.66", "0.33", "0"], ["0", "1", "2"]);
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Land_Damage_Thresholds", d.Message);
         Assert.Contains("Land_Damage_Alternates", d.Message);
         Assert.Contains("4", d.Message);

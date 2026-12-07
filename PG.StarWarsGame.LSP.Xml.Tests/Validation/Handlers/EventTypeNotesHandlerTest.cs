@@ -30,7 +30,7 @@ public sealed class EventTypeNotesHandlerTest
         var fact = new StoryEventFact("file:///test.xml", 1, 0, 0, "MY_EVENT", false, def);
         var results = Sut.Handle(fact, ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Contains("Never used in vanilla.", d.Message);
     }
 

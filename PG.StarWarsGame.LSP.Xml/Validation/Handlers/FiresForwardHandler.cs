@@ -56,7 +56,7 @@ public sealed class FiresForwardHandler : XmlDiagnosticsHandler<FiresForwardFact
         if (!behaviours.Contains(WeaponBehavior))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FiresForward_FiresForwardDoesNothingOn", fact.ObjectId, WeaponBehavior),
                     Id: DiagnosticIds.FiresForwardWithoutWeapon)
             ];
@@ -71,6 +71,6 @@ public sealed class FiresForwardHandler : XmlDiagnosticsHandler<FiresForwardFact
             ? ctx.Messages.Format("FiresForward_FiresForwardSkipsTheFiring", named, fact.ObjectId)
             : ctx.Messages.Format("FiresForward_FiresForwardSkipsTheFiring2", named, fact.ObjectId);
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, message, Id: DiagnosticIds.FiresForwardIgnoresArc)];
+        return [new XmlDiagnosticResult(message, Id: DiagnosticIds.FiresForwardIgnoresArc)];
     }
 }

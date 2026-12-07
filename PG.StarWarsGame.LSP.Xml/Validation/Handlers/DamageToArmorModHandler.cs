@@ -23,7 +23,7 @@ public sealed class DamageToArmorModHandler : SingleValueTypeHandlerBase
             !EngineNumber.TryParseFloat(parts[2].Trim(), out _))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("DamageToArmorMod_IsNotAValidDamage", trimmed, fact.Tag.Tag))
             ];
 
@@ -34,7 +34,7 @@ public sealed class DamageToArmorModHandler : SingleValueTypeHandlerBase
         {
             var damageValue = parts[0].Trim();
             if (!knownDamageTypes.Contains(damageValue))
-                results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                results.Add(new XmlDiagnosticResult(
                     ctx.Messages.Format("DamageToArmorMod_IsNotAKnownDamagetype", damageValue),
                     Id: DiagnosticIds.DamageToArmorModUnknownDamageType));
         }
@@ -44,7 +44,7 @@ public sealed class DamageToArmorModHandler : SingleValueTypeHandlerBase
         {
             var armorValue = parts[1].Trim();
             if (!knownArmorTypes.Contains(armorValue))
-                results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                results.Add(new XmlDiagnosticResult(
                     ctx.Messages.Format("DamageToArmorMod_IsNotAKnownArmortype", armorValue),
                     Id: DiagnosticIds.DamageToArmorModUnknownArmorType));
         }

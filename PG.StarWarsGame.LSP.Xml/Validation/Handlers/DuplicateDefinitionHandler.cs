@@ -26,15 +26,12 @@ public sealed class DuplicateDefinitionHandler : XmlDiagnosticsHandler<XmlSymbol
         if (fact is { Kept: { } kept, Rule: { } rule })
         {
             var keptAt = FileNameOf(kept);
-            var (id, key, severity) = rule switch
+            var (id, key) = rule switch
             {
-                DuplicateNameRule.MERGE => (DiagnosticIds.DefinitionMerged, "DefinitionMerged_IntoEarlier",
-                    XmlDiagnosticSeverity.Information),
-                DuplicateNameRule.LAST_WINS => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_LastWins",
-                    XmlDiagnosticSeverity.Warning),
-                DuplicateNameRule.FIRST_BY_NAME => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_FirstByName",
-                    XmlDiagnosticSeverity.Warning),
-                _ => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_FirstWins", XmlDiagnosticSeverity.Warning)
+                DuplicateNameRule.MERGE => (DiagnosticIds.DefinitionMerged, "DefinitionMerged_IntoEarlier"),
+                DuplicateNameRule.LAST_WINS => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_LastWins"),
+                DuplicateNameRule.FIRST_BY_NAME => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_FirstByName"),
+                _ => (DiagnosticIds.DefinitionNotUsed, "DefinitionNotUsed_FirstWins")
             };
             var keptRelated = kept.Origin is FileOrigin { IsNavigable: true } keptOrigin
                 ? new List<XmlRelatedLocation>
@@ -44,9 +41,11 @@ public sealed class DuplicateDefinitionHandler : XmlDiagnosticsHandler<XmlSymbol
                 }
                 : null;
 
-            yield return new XmlDiagnosticResult(placeholder ? XmlDiagnosticSeverity.Information : severity,
+            yield return new XmlDiagnosticResult(
                 ctx.Messages.Format(key, fact.SymbolId, fact.Registry ?? string.Empty, keptAt),
-                RelatedLocations: keptRelated, Id: id);
+                RelatedLocations: keptRelated, Id: id,
+                // A placeholder's duplicates are only noted, down from the id's level.
+                Level: placeholder ? id.LevelUnlessDefault(DiagnosticLevel.Information) : null);
             yield break;
         }
 
@@ -68,10 +67,11 @@ public sealed class DuplicateDefinitionHandler : XmlDiagnosticsHandler<XmlSymbol
             .ToList();
 
         yield return new XmlDiagnosticResult(
-            placeholder ? XmlDiagnosticSeverity.Information : XmlDiagnosticSeverity.Warning,
             ctx.Messages.Format("DuplicateDefinition_AlsoDefinedIn", fact.SymbolId,
                 string.Join(", ", others.Select(s => ((FileOrigin)s.Origin).Uri))),
-            RelatedLocations: related.Count > 0 ? related : null, Id: DiagnosticIds.DuplicateDefinition);
+            RelatedLocations: related.Count > 0 ? related : null, Id: DiagnosticIds.DuplicateDefinition,
+            // A placeholder's duplicates are only noted.
+            Level: placeholder ? DiagnosticLevel.Information : null);
     }
 
     // The kept definition's file as a reader knows it: the file name, of a project file or a shipped one.

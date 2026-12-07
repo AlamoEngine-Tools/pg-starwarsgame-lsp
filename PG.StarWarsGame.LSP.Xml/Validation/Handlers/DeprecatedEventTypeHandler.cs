@@ -18,7 +18,7 @@ public sealed class DeprecatedEventTypeHandler : XmlDiagnosticsHandler<StoryEven
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DeprecatedEventType_IsDeprecated", fact.EventType))
         ];
     }

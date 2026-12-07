@@ -23,7 +23,7 @@ public sealed class UnregisteredXmlFileHandler : XmlDiagnosticsHandler<XmlUnregi
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("UnregisteredXmlFile_NoRegistryNamesSoThe", fact.FileName))
         ];
     }

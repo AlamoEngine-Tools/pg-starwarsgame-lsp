@@ -17,6 +17,6 @@ public sealed class UnresolvedReferenceHandler : XmlDiagnosticsHandler<XmlRefere
 
         var eval = ReferenceResolutionEvaluator.Evaluate(fact.TargetId, fact.ExpectedTypeName, null, ctx.Messages,
             ctx.Index.IndexedTypeNames);
-        return eval is { } r ? [new XmlDiagnosticResult(r.Severity, r.Message, Id: r.Id)] : [];
+        return eval is { } r ? [new XmlDiagnosticResult(r.Message, Id: r.Id)] : [];
     }
 }
