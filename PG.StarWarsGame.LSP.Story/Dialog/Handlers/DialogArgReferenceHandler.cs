@@ -9,13 +9,18 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 namespace PG.StarWarsGame.LSP.Story.Dialog.Handlers;
 
 /// <summary>
-///     Outgoing-reference validation: localisation keys (membership-only, like the XML side) and
-///     object references (speech events, movies, SFX events) against the symbol index.
+///     Outgoing-reference validation: localisation keys and object references (speech events,
+///     movies, SFX events) against the symbol index.
 /// </summary>
+/// <remarks>
+///     A script names these as XML and Lua do and resolves them against the same index, so a missing
+///     one is the same finding under the same id and in the same words: the localisation key check's,
+///     and <see cref="ReferenceResolutionEvaluator" />'s for an object, its declared type included.
+/// </remarks>
 public sealed class DialogArgReferenceHandler : IDialogDiagnosticsHandler
 {
     /// <inheritdoc />
-    public DiagnosticId DefaultId => DiagnosticIds.DialogArgReference;
+    public DiagnosticId DefaultId => DiagnosticIds.UnresolvedReference;
 
     public IEnumerable<DialogDiagnostic> Handle(DialogCommandFact fact, GameIndex index)
     {
@@ -26,22 +31,23 @@ public sealed class DialogArgReferenceHandler : IDialogDiagnosticsHandler
             if (param.Position >= fact.Command.Args.Count) continue;
             var arg = fact.Command.Args[param.Position];
 
-            CatalogueText? message = null;
+            (CatalogueText Message, DiagnosticId Id)? finding = null;
             if (param.ReferenceKind == ReferenceKind.LocalisationKey)
             {
                 if (!index.Localisation.ContainsKey(arg.Text))
-                    message = new CatalogueText("DialogArgReference_UnknownLocalisationKey", arg.Text);
+                    finding = (new CatalogueText("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound", arg.Text),
+                        DiagnosticIds.LocalisationKeyExistence);
             }
             else if (param.ReferenceKind == ReferenceKind.XmlObject && param.ObjectType is not null)
             {
-                if (index.Resolve(arg.Text) is null)
-                    message = new CatalogueText("DialogArgReference_UnknownObject", arg.Text,
-                        param.ObjectType.TypeName);
+                var type = param.ObjectType.TypeName;
+                finding = ReferenceResolutionEvaluator.EvaluateByType(arg.Text, type, index.Resolve(arg.Text, type),
+                    index.IndexedTypeNames);
             }
 
-            if (message is not null)
-                yield return new DialogDiagnostic(message,
-                    arg.Line, arg.Column, arg.Column + arg.Text.Length);
+            if (finding is { } f)
+                yield return new DialogDiagnostic(f.Message, arg.Line, arg.Column, arg.Column + arg.Text.Length,
+                    f.Id);
         }
     }
 }

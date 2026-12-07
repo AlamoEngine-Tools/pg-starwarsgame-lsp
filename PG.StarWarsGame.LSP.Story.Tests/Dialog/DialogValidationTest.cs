@@ -197,16 +197,19 @@ public sealed class DialogValidationTest
 
     // ── References ───────────────────────────────────────────────────────────
 
+    // A dialog script names its texts, speech events, movies and sound events as XML and Lua do, so a
+    // name that is missing there is the same finding, under the same id and in the same words.
+
     [Fact]
-    public void LocalisationKeyArgument_Missing_ProducesError()
+    public void LocalisationKeyArgument_Missing_IsTheXmlSidesFinding()
     {
         var diags = Validate("TEXT TEXT_MISSING", IndexWith(["TEXT_PRESENT"]));
 
         var diag = Assert.Single(diags);
-        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
-        Assert.Contains("TEXT_MISSING", ResxMessageCatalog.Server("en").Format(diag.Message));
-        Assert.Contains("localisation key", ResxMessageCatalog.Server("en").Format(diag.Message),
-            StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(DiagnosticIds.LocalisationKeyExistence, diag.Id);
+        Assert.Equal(DiagnosticLevel.Warning, diag.Severity);
+        Assert.Equal(ResxMessageCatalog.Server("en").Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound",
+            "TEXT_MISSING"), ResxMessageCatalog.Server("en").Format(diag.Message));
     }
 
     [Fact]
@@ -216,14 +219,48 @@ public sealed class DialogValidationTest
     }
 
     [Fact]
-    public void ObjectReferenceArgument_Unresolved_ProducesErrorNamingTheType()
+    public void ObjectReferenceArgument_Unresolved_IsAnUnresolvedReference()
     {
         var diags = Validate("DIALOG TAR_MISSING", IndexWith([]));
 
         var diag = Assert.Single(diags);
+        Assert.Equal(DiagnosticIds.UnresolvedReference, diag.Id);
         Assert.Equal(DiagnosticLevel.Error, diag.Severity);
         Assert.Contains("TAR_MISSING", ResxMessageCatalog.Server("en").Format(diag.Message));
+    }
+
+    // The command declares the type; a sound event where a speech event belongs is no speech event.
+    [Fact]
+    public void ObjectReferenceArgument_OfAnotherType_IsATypeMismatch()
+    {
+        var index = IndexWith([], Symbol("TAR_EVENT_00", "SFXEvent"), Symbol("TAR_SPEECH", "SpeechEvent"));
+
+        var diag = Assert.Single(Validate("DIALOG TAR_EVENT_00", index));
+
+        Assert.Equal(DiagnosticIds.TypeMismatch, diag.Id);
         Assert.Contains("SpeechEvent", ResxMessageCatalog.Server("en").Format(diag.Message));
+        Assert.Contains("SFXEvent", ResxMessageCatalog.Server("en").Format(diag.Message));
+    }
+
+    // With no speech event indexed at all, the tool cannot say the name is missing.
+    [Fact]
+    public void ObjectReferenceArgument_OfATypeNothingIndexes_IsNotJudged()
+    {
+        var index = IndexWith([], Symbol("SOME_SOUND", "SFXEvent"));
+
+        var diag = Assert.Single(Validate("DIALOG TAR_MISSING", index));
+
+        Assert.Equal(DiagnosticIds.ReferenceTypeNotIndexed, diag.Id);
+        Assert.Equal(DiagnosticLevel.Information, diag.Severity);
+    }
+
+    // Two objects may share a name across types; the one of the declared type is the one meant.
+    [Fact]
+    public void ObjectReferenceArgument_SharingANameWithAnotherType_ResolvesTheDeclaredType()
+    {
+        var index = IndexWith([], Symbol("TAR_EVENT_00", "SFXEvent"), Symbol("TAR_EVENT_00", "SpeechEvent"));
+
+        Assert.Empty(Validate("DIALOG TAR_EVENT_00", index));
     }
 
     [Fact]
