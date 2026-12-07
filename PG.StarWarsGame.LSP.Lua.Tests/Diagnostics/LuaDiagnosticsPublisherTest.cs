@@ -632,6 +632,24 @@ public sealed class LuaDiagnosticsPublisherTest
         Assert.Contains("Faction", diag.Message.Text());
     }
 
+    // The XML side reports a target of the wrong type as a type mismatch; a suppression of it has to
+    // cover the same finding in a script.
+    [Fact]
+    public void OnIndexChanged_TypeMismatch_CarriesTheXmlSidesId()
+    {
+        var (_, published, indexService, workspaceHost) = Build();
+        workspaceHost.With(LuaUri, """Find_Player("UNIT_A")""");
+        var symbol = new GameSymbol("UNIT_A", GameSymbolKind.XmlObject, "Unit",
+            new FileOrigin(XmlUri, 0, null), null);
+        var index = IndexWithLuaRef(LuaUri, "UNIT_A",
+            "Faction", symbol);
+
+        indexService.Raise(index);
+
+        var diag = Assert.Single(Assert.Single(published).Diagnostics);
+        Assert.Equal(DiagnosticIds.TypeMismatch.ToString(), diag.Code?.String);
+    }
+
     [Fact]
     public void OnIndexChanged_TypeMismatch_GameObjectType_NoDiagnostic()
     {

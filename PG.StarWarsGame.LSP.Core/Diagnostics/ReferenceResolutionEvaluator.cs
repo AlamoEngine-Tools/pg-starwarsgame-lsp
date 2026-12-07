@@ -105,7 +105,7 @@ public static class ReferenceResolutionEvaluator
             return null;
 
         return (messages.Format("ReferenceResolution_TypeMismatch", displayId, expectedTypeName, resolved.TypeName),
-            DiagnosticIds.UnresolvedReference);
+            DiagnosticIds.TypeMismatch);
     }
 
     /// <summary>
