@@ -5,16 +5,16 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 
 namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 
-public static class XmlDiagnosticSeverityExtensions
+public static class DiagnosticLevelExtensions
 {
-    public static DiagnosticSeverity ToLsp(this XmlDiagnosticSeverity severity)
+    public static DiagnosticSeverity ToLsp(this DiagnosticLevel severity)
     {
         return severity switch
         {
-            XmlDiagnosticSeverity.Error => DiagnosticSeverity.Error,
-            XmlDiagnosticSeverity.Warning => DiagnosticSeverity.Warning,
-            XmlDiagnosticSeverity.Information => DiagnosticSeverity.Information,
-            XmlDiagnosticSeverity.Hint => DiagnosticSeverity.Hint,
+            DiagnosticLevel.Error => DiagnosticSeverity.Error,
+            DiagnosticLevel.Warning => DiagnosticSeverity.Warning,
+            DiagnosticLevel.Information => DiagnosticSeverity.Information,
+            DiagnosticLevel.Hint => DiagnosticSeverity.Hint,
             _ => throw new ArgumentOutOfRangeException(nameof(severity), severity, null)
         };
     }

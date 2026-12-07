@@ -67,10 +67,59 @@ public sealed class DiagnosticIdCatalogueTest
         Assert.Empty(orphans);
     }
 
+    // ── default levels ───────────────────────────────────────────────────────
+
+    // The level a rule is reported at unless its call site promotes or demotes it. A retired id is
+    // raised nowhere, so it has none to declare.
+    [Fact]
+    public void EveryIdStillRaised_DeclaresADefaultLevel()
+    {
+        var undeclared = typeof(DiagnosticIds)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.FieldType == typeof(DiagnosticId))
+            .Where(f => f.GetCustomAttribute<ObsoleteAttribute>() is null)
+            .Where(f => f.GetCustomAttribute<DefaultLevelAttribute>() is null)
+            .Select(f => f.Name)
+            .ToList();
+
+        Assert.Empty(undeclared);
+    }
+
+    // A suppression comment or a client hands the id back as text; the level belongs to the id, not
+    // to the instance that happened to be declared.
+    [Fact]
+    public void DefaultLevel_IsFoundForAParsedId()
+    {
+        var declared = typeof(DiagnosticIds).GetField(nameof(DiagnosticIds.LuaStateRegisteredTwice))!
+            .GetCustomAttribute<DefaultLevelAttribute>()!.Level;
+
+        Assert.True(DiagnosticId.TryParse(DiagnosticIds.LuaStateRegisteredTwice.ToString(), out var parsed));
+        Assert.Equal(declared, parsed.DefaultLevel);
+    }
+
+    [Fact]
+    public void DefaultLevel_IsNullForAnIdNoRuleDeclares()
+    {
+        Assert.Null(new DiagnosticId(999, 9999).DefaultLevel);
+    }
+
     [Fact]
     public void EveryGroup_HasAHumanReadableName()
     {
         foreach (var group in Enum.GetValues<DiagnosticGroup>())
             Assert.False(string.IsNullOrWhiteSpace(DiagnosticGroups.NameOf(group, TestCatalogues.English)));
+    }
+
+    // One line per group saying what it covers, next to its name, so a reader deciding whether to
+    // silence a whole group knows what goes with it.
+    [Fact]
+    public void EveryGroup_HasADescription()
+    {
+        foreach (var group in Enum.GetValues<DiagnosticGroup>())
+        {
+            var description = DiagnosticGroups.DescriptionOf(group, TestCatalogues.English);
+            Assert.False(string.IsNullOrWhiteSpace(description), group.ToString());
+            Assert.NotEqual(group.ToString(), description);
+        }
     }
 }

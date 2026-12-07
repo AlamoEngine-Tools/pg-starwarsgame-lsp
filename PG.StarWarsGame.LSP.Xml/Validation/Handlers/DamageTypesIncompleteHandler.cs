@@ -15,7 +15,7 @@ public sealed class DamageTypesIncompleteHandler : XmlDiagnosticsHandler<DamageT
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DamageTypes_TooShort", fact.Count, fact.Required))
         ];
     }

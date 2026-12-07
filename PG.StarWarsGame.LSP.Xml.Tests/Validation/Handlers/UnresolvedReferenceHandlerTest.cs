@@ -23,7 +23,7 @@ public sealed class UnresolvedReferenceHandlerTest
         var fact = new XmlReferenceFact("file:///test.xml", 1, 0, 5, "MissingUnit", null, "SpaceUnit");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("MissingUnit", d.Message);
     }
 
@@ -42,6 +42,6 @@ public sealed class UnresolvedReferenceHandlerTest
         var fact = new XmlReferenceFact("file:///test.xml", 1, 0, 5, "Missing", null, null);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 }

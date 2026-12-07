@@ -36,7 +36,7 @@ public sealed class HardpointBoneNotOnModelHandler : XmlDiagnosticsHandler<Hardp
         if (!string.Equals(fact.TagName, CollisionMeshTag, StringComparison.OrdinalIgnoreCase))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("HardpointBoneNotOnModel_NamesBoneWhichDoesNot", fact.TagName, fact.BoneName,
                         owner, also))
             ];
@@ -56,7 +56,7 @@ public sealed class HardpointBoneNotOnModelHandler : XmlDiagnosticsHandler<Hardp
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message,
+            new XmlDiagnosticResult(message,
                 SuggestedFix: fact.SuggestedName,
                 FixTitle: fact.SuggestedName is null
                     ? null

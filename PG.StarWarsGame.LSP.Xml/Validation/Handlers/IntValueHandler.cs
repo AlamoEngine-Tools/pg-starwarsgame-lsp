@@ -24,7 +24,7 @@ public sealed class IntValueHandler : NumberValueHandlerBase
             var corrected = ((int)floatVal).ToString();
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("IntValue_IsAFloatButExpects", trimmed, fact.Tag.Tag, corrected),
                     SuggestedFix: corrected, Id: DiagnosticIds.IntValueFloatWhereIntExpected)
             ];
@@ -32,7 +32,7 @@ public sealed class IntValueHandler : NumberValueHandlerBase
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IntValue_IsOutOfRangeFor", trimmed, fact.Tag.Tag),
                 Id: DiagnosticIds.IntValueOutOfRange)
         ];

@@ -21,7 +21,7 @@ public sealed class XmlDuplicateTagHandlerTest
         var fact = new XmlDuplicateTagFact("file:///test.xml", 2, 0, 11, Tag, [4]);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Max_Speed", d.Message);
         Assert.Contains("4", d.Message);
         // The last one WITH A VALUE: an empty later occurrence changes nothing in the game.
@@ -34,7 +34,7 @@ public sealed class XmlDuplicateTagHandlerTest
         var fact = new XmlDuplicateTagFact("file:///test.xml", 2, 0, 11, Tag, [4, 6, 8]);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("4", d.Message);
         Assert.Contains("6", d.Message);
         Assert.Contains("8", d.Message);

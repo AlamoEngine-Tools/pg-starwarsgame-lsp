@@ -20,7 +20,7 @@ public sealed class MovieFrameTriggerHandler : CommaSeparatedPairHandlerBase
             !LenientIntParser.TryParse(parts[1].Trim(), out var frame, out var wasFloat) || frame < 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("MovieFrameTrigger_IsNotAValidMovie", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -28,7 +28,7 @@ public sealed class MovieFrameTriggerHandler : CommaSeparatedPairHandlerBase
             // Consistent int-slot policy: floats are accepted (the game truncates) but warned.
             return
             [
-                AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                AtPairSlot(new XmlDiagnosticResult(
                         ctx.Messages.Format("MovieFrameTrigger_IsAFloatButExpects", parts[1].Trim(), fact.Tag.Tag,
                             frame),
                         SuggestedFix: frame.ToString(), Id: DiagnosticIds.MovieFrameTriggerFloatWhereIntExpected),

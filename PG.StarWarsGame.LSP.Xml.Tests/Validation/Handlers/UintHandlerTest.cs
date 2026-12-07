@@ -35,11 +35,11 @@ public sealed class UintHandlerTest
     public void Non_numeric_returns_error(string value)
     {
         var r1 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
-        Assert.Equal(XmlDiagnosticSeverity.Error, Assert.Single(r1).Severity);
+        Assert.Equal(DiagnosticLevel.Error, Assert.Single(r1).Severity);
 
         var r2 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(HardwareUIntTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
-        Assert.Equal(XmlDiagnosticSeverity.Error, Assert.Single(r2).Severity);
+        Assert.Equal(DiagnosticLevel.Error, Assert.Single(r2).Severity);
     }
 
     [Theory]
@@ -53,7 +53,7 @@ public sealed class UintHandlerTest
             var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, value), XmlHandlerTestFixtures.EmptyCtx)
                 .ToList();
             var d = Assert.Single(results);
-            Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+            Assert.Equal(DiagnosticLevel.Warning, d.Severity);
             Assert.Equal(expectedFix, d.SuggestedFix);
         }
     }

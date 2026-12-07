@@ -20,7 +20,7 @@ public sealed class UnitSpawnTableHandler : CommaSeparatedPairHandlerBase
             !LenientIntParser.TryParse(parts[1].Trim(), out var count, out var wasFloat) || count < -1)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("UnitSpawnTable_IsNotAValidUnit", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -33,7 +33,7 @@ public sealed class UnitSpawnTableHandler : CommaSeparatedPairHandlerBase
         // Consistent int-slot policy: floats are accepted (the game truncates) but warned.
         return
         [
-            AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            AtPairSlot(new XmlDiagnosticResult(
                     ctx.Messages.Format("UnitSpawnTable_IsAFloatButExpects", parts[1].Trim(), fact.Tag.Tag, count),
                     SuggestedFix: count.ToString(), Id: DiagnosticIds.UnitSpawnTableFloatWhereIntExpected),
                 fact, 1)

@@ -61,7 +61,7 @@ public sealed class NumericRangeHandlerTest
         var d = Assert.Single(NonNegative.Handle(XmlHandlerTestFixtures.MakeFact(Amount, value),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Damage_Amount", d.Message, StringComparison.Ordinal);
     }
 

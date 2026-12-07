@@ -13,9 +13,13 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///     <see cref="XmlFact.EndLine" />/<see cref="XmlFact.EndColumn" /> - set them when a handler needs
 ///     a cross-line range different from what the fact itself carries; otherwise the fact's own
 ///     EndLine/EndColumn (if any) are used.
+///     <para>
+///         The level is the id's: <see cref="DiagnosticId.DefaultLevel" /> of <see cref="Id" />, or of
+///         the handler's default id the registry stamps on. <see cref="Level" /> is set only to
+///         promote or demote that, and says why at the call site.
+///     </para>
 /// </summary>
 public record XmlDiagnosticResult(
-    XmlDiagnosticSeverity Severity,
     string Message,
     int? OverrideLine = null,
     int? OverrideColumn = null,
@@ -52,7 +56,16 @@ public record XmlDiagnosticResult(
     string? FixTitle = null,
     // The engine's own correction, where it lands somewhere other than the reported range - see
     // XmlEngineRepair. Null unless the repair was read out of the binary.
-    XmlEngineRepair? EngineRepair = null);
+    XmlEngineRepair? EngineRepair = null,
+    // A level other than the id's default: a promotion or demotion, never a restatement of it.
+    DiagnosticLevel? Level = null)
+{
+    /// <summary>The level this result is reported at: <see cref="Level" />, else its id's default.</summary>
+    /// <exception cref="InvalidOperationException">Neither is known.</exception>
+    public DiagnosticLevel Severity =>
+        Level ?? Id?.DefaultLevel ?? throw new InvalidOperationException(
+            $"No level for '{Message}': its id {Id?.ToString() ?? "(none)"} declares none and the result sets none.");
+}
 
 /// <summary>A navigable location referenced by a diagnostic (LSP related information).</summary>
 public sealed record XmlRelatedLocation(string Uri, int Line, int? Column, string Message);

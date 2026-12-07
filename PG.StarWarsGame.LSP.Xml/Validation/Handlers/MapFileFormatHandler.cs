@@ -20,7 +20,7 @@ public sealed class MapFileFormatHandler : XmlDiagnosticsHandler<XmlTagValueFact
         if (!value.EndsWith(".ted", StringComparison.OrdinalIgnoreCase))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("MapFileFormat_IsNotAValidMap", value, fact.Tag.Tag))
             ];
 

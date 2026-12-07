@@ -42,7 +42,7 @@ public sealed class EngineTextLimitHandler : XmlDiagnosticsHandler<EngineTextLim
 
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("EngineTextLimit_IsCharactersTooLongFor",
                         ctx.Messages.Format(fact.SubjectKey, fact.Subject), over, over))
             ];
@@ -50,7 +50,7 @@ public sealed class EngineTextLimitHandler : XmlDiagnosticsHandler<EngineTextLim
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("EngineTextLimit_HasRoomForMoreCharacters",
                     ctx.Messages.Format(fact.SubjectKey, fact.Subject),
                     Show(fact.CharactersLeft)),

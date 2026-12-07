@@ -17,7 +17,7 @@ public sealed class DiagnosticCodeWiringTest
     {
         var fact = new ProbeFact("file:///x.xml", 3, 4, 5);
         var result = new XmlDiagnosticResult(
-            XmlDiagnosticSeverity.Error, "boom", Id: DiagnosticIds.DefinitionNotUsed);
+            "boom", Id: DiagnosticIds.DefinitionNotUsed, Level: DiagnosticLevel.Error);
 
         var diagnostic = XmlDiagnosticsPublisher.ToLspDiagnosticForTest(fact, result);
 
@@ -30,7 +30,7 @@ public sealed class DiagnosticCodeWiringTest
     public void ResultWithoutId_PublishesWithoutACode()
     {
         var fact = new ProbeFact("file:///x.xml", 3, 4, 5);
-        var result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "boom");
+        var result = new XmlDiagnosticResult("boom", Level: DiagnosticLevel.Error);
 
         var diagnostic = XmlDiagnosticsPublisher.ToLspDiagnosticForTest(fact, result);
 
@@ -41,7 +41,7 @@ public sealed class DiagnosticCodeWiringTest
     public void Id_IsCarriedOnTheResultRecord()
     {
         var result = new XmlDiagnosticResult(
-            XmlDiagnosticSeverity.Warning, "m", Id: DiagnosticIds.StoryChain);
+            "m", Id: DiagnosticIds.StoryChain, Level: DiagnosticLevel.Warning);
 
         Assert.Equal(DiagnosticIds.StoryChain, result.Id);
     }

@@ -23,7 +23,7 @@ public sealed class BooleanGatedRequirementHandler : XmlDiagnosticsHandler<Boole
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("BooleanGatedRequirement_IsOnSoMustBe", fact.GateTag, fact.RequiredTag,
                     ctx.Messages.Format(fact.RequirementKey), ctx.Messages.Format(fact.RepairKey)))
         ];

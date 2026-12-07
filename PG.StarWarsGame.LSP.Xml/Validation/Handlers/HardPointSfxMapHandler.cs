@@ -20,7 +20,7 @@ public sealed class HardPointSfxMapHandler : CommaSeparatedPairHandlerBase
         if (parts.Length != 2 || parts[0].Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("HardPointSfxMap_IsNotAValidHard", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -33,7 +33,7 @@ public sealed class HardPointSfxMapHandler : CommaSeparatedPairHandlerBase
         {
             var known = hardPointEnum.Values.Select(v => v.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!known.Contains(hardPointType))
-                results.Add(AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(AtPairSlot(new XmlDiagnosticResult(
                     ctx.Messages.Format("HardPointSfxMap_IsNotAKnownHardpointtype", hardPointType, fact.Tag.Tag),
                     Id: DiagnosticIds.HardPointSfxMapUnknownType), fact, 0));
         }

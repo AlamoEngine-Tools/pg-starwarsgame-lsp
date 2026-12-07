@@ -17,6 +17,6 @@ public sealed class XmlNotesHandler : XmlDiagnosticsHandler<XmlNotesFact>
         if (note is null)
             return [];
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint, note)];
+        return [new XmlDiagnosticResult(note)];
     }
 }

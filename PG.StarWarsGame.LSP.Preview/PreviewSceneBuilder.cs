@@ -102,7 +102,7 @@ public sealed class PreviewSceneBuilder(
 
         var problems = new List<PreviewProblem>();
         if (effective.Cyclic)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewInheritanceCycle, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewInheritanceCycle,
                 _messages.Format("PreviewScene_InheritanceCycle", objectId, effective.CycleObjectId)));
 
         var bones = new HardpointBoneModelResolver(index, schema, tagSource);
@@ -120,7 +120,7 @@ public sealed class PreviewSceneBuilder(
                    ?? bones.DeclaredModels(effective.ObjectId).FirstOrDefault(m => !string.IsNullOrEmpty(m));
 
         if (hull is null)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewNoTacticalModel, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewNoTacticalModel,
                 _messages.Format("PreviewScene_DeclaresNoTacticalModelSo", effective.ObjectId)));
         else
             parts.Add(new PreviewPart("hull", hull, null, null, PreviewPartOrigin.Hull, null,
@@ -155,7 +155,7 @@ public sealed class PreviewSceneBuilder(
         _damage.ReportUntaggedStages(index, effective.ObjectId, hull, stages, problems);
 
         if (hull is not null && !parts[0].Resolved)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelNotFound, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelNotFound,
                 _messages.Format("PreviewScene_ModelWasNotFound", hull, assets.Tiers.Explain(_messages))));
 
         // The clips are named after the model whose skeleton they were authored against, which

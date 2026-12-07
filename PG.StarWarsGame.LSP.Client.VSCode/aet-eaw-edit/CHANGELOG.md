@@ -340,6 +340,10 @@
   and the array entries under them show a description in the editor, where 27 keys showed none.
   `_typeVersion` names the current format, `aetswg-1.1.0`, and the format a file without it is read as,
   `aetswg-1.0.0` ([#463](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/463))
+- **A default level for every diagnostic rule, and a description for every group** - each diagnostic ID
+  declares the level it is reported at, and a check reports at another level only where it raises or lowers
+  it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
+  of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Fixes
 
@@ -720,6 +724,17 @@
   type the schema does not know or marks deprecated: such a name reports `Enums9` (`aetswg-002-0009`) or
   `Structure14` (`aetswg-006-0014`), as a member of any enum does. The numbers are never reused
   ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+- **Retired** - `References23` (`aetswg-001-0023`), an unresolved music event in a context pair: nothing reports
+  it. The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `References1` (`aetswg-001-0001`), `References8` (`aetswg-001-0008`), `References11`
+  (`aetswg-001-0011`), `References13` (`aetswg-001-0013`) and `Story3` (`aetswg-005-0003`): defaults of checks
+  whose every finding carries its own, more specific ID, so none of them was ever reported. The numbers are
+  never reused ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure21` (`aetswg-006-0021`, hint: a `require` none of whose globals the script uses) and
+  `Structure22` (`aetswg-006-0022`, warning: a global function replaces one from a required file without
+  `---@Override`). Both were reported without an ID and could not be suppressed
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 

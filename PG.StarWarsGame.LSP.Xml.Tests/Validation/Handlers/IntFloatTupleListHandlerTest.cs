@@ -35,7 +35,7 @@ public sealed class IntFloatTupleListHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class IntFloatTupleListHandlerTest
             XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("10.5", d.Message);
         Assert.Equal("10", d.SuggestedFix);
         Assert.Equal(0, d.OverrideColumn);
@@ -79,7 +79,7 @@ public sealed class IntFloatTupleListHandlerTest
             XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("abc", d.Message);
         Assert.Equal(9, d.OverrideColumn);
     }

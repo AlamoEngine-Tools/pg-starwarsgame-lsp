@@ -8,7 +8,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 /// <summary>
 ///     Reports that an additive tag accumulates rather than replaces (#63). Deliberately
-///     <see cref="XmlDiagnosticSeverity.Information" />: setting an additive tag on a variant is
+///     <see cref="DiagnosticLevel.Information" />: setting an additive tag on a variant is
 ///     legal and frequently intended, so this states the consequence instead of calling it a
 ///     mistake - the author still has to decide whether keeping the base's value is what they want.
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class VariantAdditiveMergeHandler : XmlDiagnosticsHandler<VariantA
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantAdditiveMerge_IsAdditiveThisValueIs", fact.TagName,
                     Describe(inherited, ctx.Messages)))
         ];

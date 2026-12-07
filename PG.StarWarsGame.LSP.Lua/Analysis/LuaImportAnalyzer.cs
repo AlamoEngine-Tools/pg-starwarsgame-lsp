@@ -88,7 +88,7 @@ internal static class LuaImportAnalyzer
         return new LspDiagnostic
         {
             Code = new LspDiagnosticCode(DiagnosticIds.LuaUnresolvedModule.ToString()),
-            Severity = LspDiagnosticSeverity.Error,
+            Severity = DiagnosticIds.LuaUnresolvedModule.DeclaredLevel.ToLsp(),
             Message = messages.Format("LuaImport_CannotFindModule", requireArg),
             Range = new LspRange(
                 new LspPosition(start.Line, start.Character),

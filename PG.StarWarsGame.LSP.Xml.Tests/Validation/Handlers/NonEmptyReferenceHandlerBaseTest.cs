@@ -20,7 +20,7 @@ public sealed class NonEmptyReferenceHandlerBaseTest
     public void Empty_or_whitespace_value_emits_error_with_noun(string value)
     {
         var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal("'' is not a valid faction reference for <X>.", d.Message);
     }
 
@@ -41,6 +41,8 @@ public sealed class NonEmptyReferenceHandlerBaseTest
 
     private sealed class TestReferenceHandler : NonEmptyReferenceHandlerBase
     {
+        // Every handler names the id it reports under, and the level follows from it.
+        public override DiagnosticId? DefaultId => DiagnosticIds.FactionReference;
         protected override XmlValueType TargetType => XmlValueType.FactionReference;
         protected override string ReferenceNounKey => "FactionReference_Noun";
     }

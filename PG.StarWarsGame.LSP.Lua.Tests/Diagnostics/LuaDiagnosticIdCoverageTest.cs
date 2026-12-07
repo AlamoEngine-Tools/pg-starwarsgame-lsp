@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Text.RegularExpressions;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Lua.Diagnostics;
 
@@ -18,17 +17,14 @@ namespace PG.StarWarsGame.LSP.Lua.Tests.Diagnostics;
 /// </summary>
 public sealed class LuaDiagnosticIdCoverageTest
 {
-    private static readonly string[] SourceFiles =
-    [
-        Path.Combine("Diagnostics", "LuaDiagnosticsPublisher.cs"),
-        Path.Combine("Analysis", "LuaGlobalScopeAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaUpvalueAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaImportAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaPlanAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaStateMachineAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaPooledStateAnalyzer.cs"),
-        Path.Combine("Analysis", "LuaCallFormAnalyzer.cs")
-    ];
+    // Every source file of the project, not a list: a list left LuaVersionSyntaxAnalyzer out.
+    private static IEnumerable<string> SourceFiles(string root)
+    {
+        var separator = Path.DirectorySeparatorChar;
+        return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(p => !p.Contains($"{separator}bin{separator}", StringComparison.Ordinal)
+                        && !p.Contains($"{separator}obj{separator}", StringComparison.Ordinal));
+    }
 
     private static string LuaProjectDirectory()
     {
@@ -40,35 +36,27 @@ public sealed class LuaDiagnosticIdCoverageTest
         return Path.Combine(dir, "PG.StarWarsGame.LSP.Lua");
     }
 
-    // Each `new LspDiagnostic { ... }` object initialiser must assign Code before its closing
-    // brace. Splitting on the initialiser keyword keeps this readable without a C# parser - the
-    // same approach the XML coverage test uses.
+    // Each `new LspDiagnostic { ... }` object initialiser must assign Code - the same source-level
+    // approach the XML coverage test uses.
     [Fact]
     public void EveryLuaDiagnostic_SetsACode()
     {
         var root = LuaProjectDirectory();
         var uncoded = new List<string>();
+        var scanned = 0;
 
-        foreach (var relative in SourceFiles)
+        foreach (var path in SourceFiles(root))
         {
-            var path = Path.Combine(root, relative);
-            if (!File.Exists(path)) continue;
-
-            // Anchored on the opening brace so sibling types - LspDiagnosticContainer and the like -
-            // are not mistaken for a diagnostic being constructed.
-            var blocks = Regex.Split(File.ReadAllText(path), @"new LspDiagnostic\s*\{")
-                .Skip(1)
-                .ToList();
-
-            for (var i = 0; i < blocks.Count; i++)
-            {
-                var end = blocks[i].IndexOf("};", StringComparison.Ordinal);
-                if (end <= 0) continue;
-                if (!blocks[i][..end].Contains("Code =", StringComparison.Ordinal))
+            var relative = Path.GetRelativePath(root, path);
+            var bodies = ObjectInitialisers.Bodies(File.ReadAllText(path), "LspDiagnostic");
+            scanned += bodies.Count;
+            for (var i = 0; i < bodies.Count; i++)
+                if (!bodies[i].Contains("Code =", StringComparison.Ordinal))
                     uncoded.Add($"{relative} #{i + 1}");
-            }
         }
 
+        // A scan that finds nothing passes for the wrong reason.
+        Assert.NotEqual(0, scanned);
         Assert.Empty(uncoded);
     }
 

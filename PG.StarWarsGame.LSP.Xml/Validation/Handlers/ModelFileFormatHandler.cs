@@ -20,7 +20,7 @@ public sealed class ModelFileFormatHandler : XmlDiagnosticsHandler<XmlTagValueFa
         if (!value.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ModelFileFormat_IsNotAValidModel", value, fact.Tag.Tag))
             ];
 

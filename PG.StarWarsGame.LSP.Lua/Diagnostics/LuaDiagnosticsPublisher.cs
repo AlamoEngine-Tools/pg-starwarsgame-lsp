@@ -268,7 +268,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
                         // rather than named here, so the two cannot disagree about which id an
                         // outcome carries.
                         Code = new LspDiagnosticCode(eval.Value.Id.ToString()),
-                        Severity = eval.Value.Severity.ToLsp(),
+                        Severity = eval.Value.Id.DeclaredLevel.ToLsp(),
                         Message = eval.Value.Message,
                         Range = range,
                         Source = AppProperties.LspServerId
@@ -282,7 +282,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
                     diagnostics.Add(new LspDiagnostic
                     {
                         Code = new LspDiagnosticCode(DiagnosticIds.LocalisationKeyExistence.ToString()),
-                        Severity = LspDiagnosticSeverity.Warning,
+                        Severity = DiagnosticIds.LocalisationKeyExistence.DeclaredLevel.ToLsp(),
                         Message =
                             messages.Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound",
                                 reference.TargetId),

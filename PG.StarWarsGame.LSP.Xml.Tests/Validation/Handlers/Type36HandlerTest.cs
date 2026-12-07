@@ -28,7 +28,7 @@ public sealed class Type36HandlerTest
     public void Empty_ReturnsError(string value)
     {
         var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

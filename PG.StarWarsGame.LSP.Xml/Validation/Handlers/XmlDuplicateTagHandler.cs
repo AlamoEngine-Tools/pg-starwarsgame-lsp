@@ -20,7 +20,7 @@ public sealed class XmlDuplicateTagHandler : XmlDiagnosticsHandler<XmlDuplicateT
         // offers the "remove the duplicates the game ignores" quick fix.
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("XmlDuplicateTag_DuplicateTagOnlyOneOccurrence", fact.Tag.Tag, othersText),
                 Tags: fact.IsEffectiveOccurrence ? null : [XmlDiagnosticTag.Unnecessary],
                 OfferRemoveEarlierDuplicates: true)

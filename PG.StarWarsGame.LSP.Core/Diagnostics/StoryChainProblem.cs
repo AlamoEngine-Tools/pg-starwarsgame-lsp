@@ -37,4 +37,4 @@ public sealed record StoryChainProblem(
     StoryChainProblemKind Kind,
     string Reference,
     CatalogueText Message,
-    XmlDiagnosticSeverity Severity);
+    DiagnosticLevel Severity);

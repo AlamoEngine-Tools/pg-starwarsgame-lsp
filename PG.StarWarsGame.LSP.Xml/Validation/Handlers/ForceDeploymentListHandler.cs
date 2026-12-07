@@ -20,7 +20,7 @@ public sealed class ForceDeploymentListHandler : SingleValueTypeHandlerBase
         if (parts.Length < 3 || parts.Take(3).Any(p => p.Length == 0))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ForceDeploymentList_IsNotAValidForce", trimmed, fact.Tag.Tag))
             ];
 

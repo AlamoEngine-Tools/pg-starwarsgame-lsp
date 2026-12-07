@@ -133,7 +133,7 @@ public sealed class ParticleFileDiagnosticsPublisher : DiagnosticsPublisherBase
             // What the game chokes on is an error: the file does not load there either.
             problems =
             [
-                new PreviewProblem(DiagnosticIds.PreviewModelUnreadable, "error",
+                PreviewProblem.Of(DiagnosticIds.PreviewModelUnreadable,
                     _messages.Format("ParticleFile_MalformedParticleFile", e.Message))
             ];
         }

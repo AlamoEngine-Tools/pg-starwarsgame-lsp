@@ -25,7 +25,7 @@ public sealed class IonStunEffectHandlersTest
             XmlHandlerTestFixtures.EmptyCtx));
 
         Assert.Equal(DiagnosticIds.IonEffectsNeverHidden, handler.DefaultId);
-        Assert.Equal(XmlDiagnosticSeverity.Information, result.Severity);
+        Assert.Equal(DiagnosticLevel.Information, result.Severity);
         Assert.Equal(
             "Ion stun effects of 'unit.alo' are drawn from the start and never hidden without the ION_STUN_EFFECT behaviour - pi_sparks, pi_arc.",
             result.Message);

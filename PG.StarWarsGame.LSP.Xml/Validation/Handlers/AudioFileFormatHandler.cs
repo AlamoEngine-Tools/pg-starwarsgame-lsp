@@ -23,7 +23,7 @@ public sealed class AudioFileFormatHandler : XmlDiagnosticsHandler<XmlTagValueFa
         foreach (var token in tokens)
             if (!token.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) &&
                 !token.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase))
-                results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(new XmlDiagnosticResult(
                     ctx.Messages.Format("AudioFileFormat_IsNotAValidAudio", token, fact.Tag.Tag)));
 
         return results;

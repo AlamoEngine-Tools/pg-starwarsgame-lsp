@@ -15,7 +15,7 @@ public sealed class DamageTypeOutOfOrderHandler : XmlDiagnosticsHandler<DamageTy
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DamageTypes_OutOfOrder", fact.Token, fact.Expected, fact.Required))
         ];
     }

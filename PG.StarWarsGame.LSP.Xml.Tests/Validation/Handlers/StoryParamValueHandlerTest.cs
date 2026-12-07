@@ -31,7 +31,7 @@ public sealed class StoryParamValueHandlerTest
     {
         var results = Sut.Handle(MakeFact(XmlValueType.Int, "not_an_int"), XmlHandlerTestFixtures.EmptyCtx).ToList();
         Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, results[0].Severity);
+        Assert.Equal(DiagnosticLevel.Warning, results[0].Severity);
         Assert.Contains("not_an_int", results[0].Message);
     }
 

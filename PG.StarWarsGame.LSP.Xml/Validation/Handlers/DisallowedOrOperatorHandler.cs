@@ -46,7 +46,7 @@ public sealed class DisallowedOrOperatorHandler : XmlDiagnosticsHandler<XmlTagVa
         var corrected = string.Join(", ", XmlUtility.SplitList(fact.RawValue));
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DisallowedOrOperator_DoesNotSupportOrEvery", fact.Tag.Tag),
                 SuggestedFix: corrected)
         ];

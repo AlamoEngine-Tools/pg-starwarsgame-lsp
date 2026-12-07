@@ -57,13 +57,13 @@ public sealed class VehicleThiefCloneHandler : XmlDiagnosticsHandler<XmlTagValue
         var results = new List<XmlDiagnosticResult>(2);
 
         if (!ObjectAbilities.Has(resolved, RequiredAbility))
-            results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            results.Add(new XmlDiagnosticResult(
                 ctx.Messages.Format("VehicleThiefClone_HasNoAbilitySoA", value, RequiredAbility)));
 
         // Read off the effective object, so a behaviour inherited from the base counts - which is
         // exactly how both vanilla hits keep it.
         if (ObjectBehaviors.Has(resolved, ForbiddenBehavior))
-            results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            results.Add(new XmlDiagnosticResult(
                 ctx.Messages.Format("VehicleThiefClone_KeepsTheBehaviourWhichA", value, ForbiddenBehavior),
                 Id: DiagnosticIds.VehicleThiefCloneGarrison));
 

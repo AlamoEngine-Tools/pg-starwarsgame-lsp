@@ -66,7 +66,7 @@ public sealed class SpecialWeaponIndexHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(WeaponTag(), "Ground_Barracks");
 
         var d = Assert.Single(Sut.Handle(fact, CtxWith("Ground_Barracks", ("Tactical_Health", "100"))).ToList());
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.SpecialWeaponIndex, d.Id);
         Assert.Contains("Ground_Barracks", d.Message);
         Assert.Contains("no Special_Weapon_Index", d.Message);

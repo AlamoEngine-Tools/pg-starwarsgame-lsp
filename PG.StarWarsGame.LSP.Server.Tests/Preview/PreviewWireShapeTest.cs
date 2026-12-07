@@ -43,7 +43,7 @@ public sealed class PreviewWireShapeTest
     public void ADiagnosticId_CrossesAsItsWireFormat()
     {
         var json = SerializeAsResponse(
-            new PreviewProblem(DiagnosticIds.PreviewHardpointNotDefined, "warning", "anything"));
+            PreviewProblem.Of(DiagnosticIds.PreviewHardpointNotDefined, "anything"));
 
         Assert.Equal("aetswg-014-0007", json["diagnosticId"]?.Value<string>());
     }
@@ -315,6 +315,11 @@ public sealed class PreviewWireShapeTest
 
             // Only our own types; walking into the BCL finds nothing that crosses this protocol.
             if (!seen.Add(type) || type.Namespace?.StartsWith("PG.StarWarsGame", StringComparison.Ordinal) != true)
+                continue;
+
+            // A type with a converter of its own crosses as whatever that converter writes - a
+            // DiagnosticId as its aetswg-000-0000 string - so its properties are not on the wire.
+            if (type.GetCustomAttributes(typeof(JsonConverterAttribute), true).Length > 0)
                 continue;
 
             foreach (var property in type.GetProperties())

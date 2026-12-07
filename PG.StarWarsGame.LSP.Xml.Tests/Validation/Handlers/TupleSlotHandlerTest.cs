@@ -71,7 +71,7 @@ public sealed class TupleSlotHandlerTest
         var d = Assert.Single(
             new TupleSlotEnumHandler().Handle(Fact(Terrain, "Moon"), XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("'Moon'", d.Message);
         Assert.Contains("TerrainType", d.Message);
         Assert.Contains("Terrain", d.Message);
@@ -98,7 +98,7 @@ public sealed class TupleSlotHandlerTest
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Model, "EI_GONE.ALO"),
             WithModels("data/art/models/ei_trooper.alo")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("'EI_GONE.ALO'", d.Message);
     }
 
@@ -108,7 +108,7 @@ public sealed class TupleSlotHandlerTest
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Model, "EI_TROOPER.TGA"),
             WithModels("data/art/models/ei_trooper.alo")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.TupleSlotModelFileFormat, d.Id);
     }
 
@@ -133,7 +133,7 @@ public sealed class TupleSlotHandlerTest
 
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Icon, "i_unit.tga"), ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.TextureDdsNotReached, d.Id);
     }
 
@@ -142,7 +142,7 @@ public sealed class TupleSlotHandlerTest
     {
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Icon, "i_gone.tga"), WithModels()));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.TupleSlotAssetFileExistence, d.Id);
         Assert.StartsWith("Texture file 'i_gone.tga' was not found", d.Message);
     }
@@ -152,7 +152,7 @@ public sealed class TupleSlotHandlerTest
     {
         var d = Assert.Single(new TupleSlotAssetHandler().Handle(Fact(Map, "_gone.ted"), WithModels()));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

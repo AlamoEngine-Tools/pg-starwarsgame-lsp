@@ -37,11 +37,14 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
     private AssetKindRule Rule => AssetKindRules.For(TargetKind)
                                   ?? throw new InvalidOperationException($"{TargetKind} names no asset kind.");
 
+    /// <inheritdoc />
+    /// <remarks>The kind's <see cref="AssetKindRule.MissingId" />, which a tuple's asset item is costed by.</remarks>
+    public sealed override DiagnosticId? DefaultId => Rule.MissingId;
+
     private string AssetNounKey => Rule.NounKey;
     private IReadOnlyList<string> AllowedExtensions => Rule.AllowedExtensions;
     private bool TextureLookup => Rule.TextureLookup;
     private bool ResolvesFromMegaTexture => Rule.ResolvesFromMegaTexture;
-    private XmlDiagnosticSeverity MissingSeverity => Rule.MissingSeverity;
 
     protected sealed override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
@@ -62,14 +65,14 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
             if (ctx.Names.Find(se, AllowedExtensions, TextureLookup) is { } found)
             {
                 if (TextureLookup && GameTextureName.IsPng(found))
-                    results.Add(AtItem(new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+                    results.Add(AtItem(new XmlDiagnosticResult(
                         ctx.Messages.Format("TextureIsPng_ResolvesToAPngFile", se),
                         Id: DiagnosticIds.TextureIsPng), fact, isList, offset, length));
 
                 // Emulate, then warn: the game opens the name as written from below a layer's own .dds.
                 if (TextureLookup &&
                     ctx.Names.UnreachedDds(se, found, AllowedExtensions) is { } dds)
-                    results.Add(AtItem(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                    results.Add(AtItem(new XmlDiagnosticResult(
                         ctx.Messages.Format("TextureDdsNotReached_OpensTheNameAsWritten", se, found, dds),
                         Id: DiagnosticIds.TextureDdsNotReached), fact, isList, offset, length));
                 continue;
@@ -89,7 +92,7 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
             var unsearched = TextureLookup
                 ? UnsearchedTgaHint.Of(ctx, se, AllowedExtensions)
                 : string.Empty;
-            var result = new XmlDiagnosticResult(MissingSeverity,
+            var result = new XmlDiagnosticResult(
                 ctx.Messages.Format("AssetFileExistenceHandlerBase_FileWasNotFoundIn",
                     ctx.Messages.Format(AssetNounKey), se, alsoChecked + unsearched));
 

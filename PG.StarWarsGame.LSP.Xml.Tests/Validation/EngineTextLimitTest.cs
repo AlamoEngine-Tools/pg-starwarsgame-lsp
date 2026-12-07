@@ -53,14 +53,14 @@ public sealed class EngineTextLimitTest
         Assert.Equal(8192, fact.ByteCount);
         // 8,192 bytes against a last-legal 8,191: exactly one character too many.
         Assert.Equal(1, fact.CharactersOver);
-        Assert.Equal(XmlDiagnosticSeverity.Error, Report(fact).Severity);
+        Assert.Equal(DiagnosticLevel.Error, Report(fact).Severity);
     }
 
     /// <summary>The check is <c>size() &lt; 8192</c>, so 8,191 is the last legal length.</summary>
     [Fact]
     public void A_value_one_short_of_the_limit_is_not_an_error()
     {
-        Assert.Equal(XmlDiagnosticSeverity.Warning,
+        Assert.Equal(DiagnosticLevel.Warning,
             Report(Assert.Single(Fact(new string('9', 8191)))).Severity);
     }
 
@@ -82,7 +82,7 @@ public sealed class EngineTextLimitTest
         var fact = Assert.Single(Fact(new string('\u20ac', 3000)));
 
         Assert.Equal(9000, fact.ByteCount);
-        Assert.Equal(XmlDiagnosticSeverity.Error, Report(fact).Severity);
+        Assert.Equal(DiagnosticLevel.Error, Report(fact).Severity);
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ public sealed class EngineTextLimitTest
     {
         var d = Report(Assert.Single(Fact(new string('9', 7500))));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.EngineTextLimitApproaching, d.Id);
         Assert.Contains("room for 691 more characters", d.Message, StringComparison.Ordinal);
     }

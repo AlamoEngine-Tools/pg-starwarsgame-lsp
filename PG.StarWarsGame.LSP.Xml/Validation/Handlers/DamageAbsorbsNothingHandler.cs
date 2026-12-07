@@ -31,7 +31,7 @@ public sealed class DamageAbsorbsNothingHandler : XmlDiagnosticsHandler<DamageAb
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DamageAbsorbsNothing_ThisAbsorbsNoDamageAnd", state))
         ];
     }

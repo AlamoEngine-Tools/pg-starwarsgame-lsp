@@ -55,7 +55,7 @@ public sealed class TupleListHandlerTest
     {
         var d = Assert.Single(Check(TerrainModel, value));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("`Terrain, Model` pairs", d.Message);
         Assert.DoesNotContain("music", d.Message, StringComparison.OrdinalIgnoreCase);
     }

@@ -29,7 +29,7 @@ public sealed class CaseSensitiveTagHandler : XmlDiagnosticsHandler<CaseSensitiv
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("CaseSensitiveTag_HasToBeSpelledExactly", fact.Authored, fact.Expected,
                     ctx.Messages.Format(fact.ConsequenceKey)),
                 SuggestedFix: fact.Expected,

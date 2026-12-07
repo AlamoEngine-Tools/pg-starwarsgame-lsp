@@ -39,7 +39,7 @@ public sealed class VictoryConditionListHandler : NamedEnumValueHandlerBase
             if (!valid.Contains(token))
                 return
                 [
-                    new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                    new XmlDiagnosticResult(
                         ctx.Messages.Format("VictoryConditionList_IsNotAKnownValue", token, fact.Tag.Enum!.Name,
                             fact.Tag.Tag))
                 ];

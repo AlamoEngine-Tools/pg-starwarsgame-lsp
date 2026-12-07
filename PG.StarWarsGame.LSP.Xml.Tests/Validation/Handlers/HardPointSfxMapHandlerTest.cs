@@ -34,7 +34,7 @@ public sealed class HardPointSfxMapHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class HardPointSfxMapHandlerTest
         var ctx = CtxWithHardPointTypeEnum("HARD_POINT_WEAPON_LASER");
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "INVALID_TYPE, SFX_Fire"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("INVALID_TYPE", d.Message);
     }
 
@@ -147,7 +147,7 @@ public sealed class HardPointSfxMapHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "HARD_POINT_WEAPON_LASER, Missing_SFX"), ctx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Missing_SFX", d.Message);
     }
 

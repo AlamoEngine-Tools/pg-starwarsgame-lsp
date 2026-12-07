@@ -33,7 +33,7 @@ public sealed class StoryParamNotesHandlerTest
             DefWithNote("en", "Param note here."), "42");
         var results = Sut.Handle(fact, ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Equal("Param note here.", d.Message);
     }
 

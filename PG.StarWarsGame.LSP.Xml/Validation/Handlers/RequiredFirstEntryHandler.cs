@@ -61,7 +61,7 @@ public sealed class RequiredFirstEntryHandler : XmlDiagnosticsHandler<XmlTagValu
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("RequiredFirstEntry_MustListFirstItIs", fact.Tag.Tag, required, first))
         ];
     }

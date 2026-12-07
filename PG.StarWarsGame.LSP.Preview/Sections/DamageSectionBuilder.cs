@@ -231,7 +231,7 @@ public sealed class DamageSectionBuilder(
             ? messages.Format("DamageStageNotOnModel_Stage", missing[0])
             : messages.Format("DamageStageNotOnModel_Stages", string.Join(", ", missing));
 
-        problems.Add(new PreviewProblem(DiagnosticIds.PreviewDamageStageNotInModel, "warning",
+        problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewDamageStageNotInModel,
             messages.Format("PreviewScene_DamageStageUntagged", objectId, which, hull)));
     }
 
@@ -266,7 +266,7 @@ public sealed class DamageSectionBuilder(
             {
                 // A real mistake, unlike an unbound ability effect: the wreck simply never appears
                 // and the game says nothing about it.
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewDeathCloneNotDefined, "warning",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewDeathCloneNotDefined,
                     messages.Format("PreviewScene_DeathCloneNotDefinedThis", row[1])));
                 clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], null, playsIdle));
                 continue;

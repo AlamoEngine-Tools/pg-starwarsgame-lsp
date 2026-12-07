@@ -63,7 +63,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("missing.tga", d.Message);
     }
 
@@ -160,7 +160,7 @@ public sealed class AssetFileExistenceHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), named);
         var ctx = CtxWith([.. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
         Assert.Equal(expected is null,
-            TextureSut.Handle(fact, ctx).Any(d => d.Severity == XmlDiagnosticSeverity.Warning));
+            TextureSut.Handle(fact, ctx).Any(d => d.Severity == DiagnosticLevel.Warning));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("'foo.dds'", d.Message);
         Assert.Contains("'foo.tga' exists, but the game does not look for it", d.Message);
     }
@@ -199,7 +199,7 @@ public sealed class AssetFileExistenceHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), "foo.png");
 
         var d = Assert.Single(TextureSut.Handle(fact, CtxWith("data/art/textures/foo.png")));
-        Assert.Equal(XmlDiagnosticSeverity.Information, d.Severity);
+        Assert.Equal(DiagnosticLevel.Information, d.Severity);
         Assert.Equal(DiagnosticIds.TextureIsPng, d.Id);
         Assert.Contains("'foo.png'", d.Message);
         Assert.Contains("DDS", d.Message);
@@ -269,7 +269,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxLayered(["data/art/textures/foo.tga"], ("data/art/textures/foo.dds", 0));
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.TextureDdsNotReached, d.Id);
         Assert.Contains("'foo.tga'", d.Message);
         Assert.Contains("'data/art/textures/foo.tga'", d.Message);
@@ -344,7 +344,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("missing.tga", d.Message);
         Assert.Contains("missing.dds", d.Message);
     }
@@ -570,7 +570,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/maps/skirmish.ted");
 
         var d = Assert.Single(MapSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -582,7 +582,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/models/x.alo");
 
         var d = Assert.Single(ModelSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 
     [Fact]

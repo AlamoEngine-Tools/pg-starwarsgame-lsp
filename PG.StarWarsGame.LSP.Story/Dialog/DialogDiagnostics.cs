@@ -25,13 +25,24 @@ public sealed record DialogCommandFact(
 ///     handler that reports more than one kind of problem. Null means "use the default", which is
 ///     the common case.
 /// </param>
+/// <summary>
+///     One problem in a dialog script. Its level is its id's default unless <see cref="Level" />
+///     promotes or demotes it; the registry stamps the handler's id on a diagnostic without one.
+/// </summary>
 public sealed record DialogDiagnostic(
-    XmlDiagnosticSeverity Severity,
     CatalogueText Message,
     int Line,
     int Column,
     int EndColumn,
-    DiagnosticId? Id = null);
+    DiagnosticId? Id = null,
+    DiagnosticLevel? Level = null)
+{
+    /// <summary>The level this diagnostic is reported at: <see cref="Level" />, else its id's default.</summary>
+    /// <exception cref="InvalidOperationException">Neither is known.</exception>
+    public DiagnosticLevel Severity =>
+        Level ?? Id?.DefaultLevel ?? throw new InvalidOperationException(
+            $"No level for a dialog diagnostic at line {Line}: its id {Id?.ToString() ?? "(none)"} declares none.");
+}
 
 /// <summary>One validation concern over dialog command facts (dispatcher pattern, like the XML handlers).</summary>
 public interface IDialogDiagnosticsHandler

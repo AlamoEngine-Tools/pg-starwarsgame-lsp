@@ -23,7 +23,7 @@ public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
             !ValidBoolValues.Contains(parts[1].Trim()))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("AbilityModFlag_IsNotAValidAbility", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 

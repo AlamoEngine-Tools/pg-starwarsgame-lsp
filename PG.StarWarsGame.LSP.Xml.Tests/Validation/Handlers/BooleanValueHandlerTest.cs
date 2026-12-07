@@ -40,7 +40,7 @@ public sealed class BooleanValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(BoolTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

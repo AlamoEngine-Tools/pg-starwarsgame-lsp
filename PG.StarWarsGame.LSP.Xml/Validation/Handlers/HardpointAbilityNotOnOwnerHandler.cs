@@ -27,7 +27,7 @@ public sealed class HardpointAbilityNotOnOwnerHandler
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("HardpointAbilityNotOnOwner_HardpointEnablesAbilityOnWhich", fact.HardpointId,
                     fact.AbilityName, fact.OwnerId, tail))
         ];

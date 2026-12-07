@@ -1,6 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Reflection;
+
 namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 
 /// <summary>
@@ -15,51 +17,101 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 /// </summary>
 public static class DiagnosticIds
 {
+    /// <summary>The level <paramref name="id" />'s declaration names, if it has one.</summary>
+    public static DiagnosticLevel? DefaultLevelOf(DiagnosticId id)
+    {
+        return DeclaredLevels.ById.TryGetValue(id, out var level) ? level : null;
+    }
+
+    // A nested holder so the reflection runs once, after every id above it is initialised.
+    private static class DeclaredLevels
+    {
+        internal static readonly IReadOnlyDictionary<DiagnosticId, DiagnosticLevel> ById =
+            typeof(DiagnosticIds)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(f => f.FieldType == typeof(DiagnosticId))
+                .Select(f => (Id: (DiagnosticId)f.GetValue(null)!,
+                    Declared: f.GetCustomAttribute<DefaultLevelAttribute>()))
+                .Where(e => e.Declared is not null)
+                .ToDictionary(e => e.Id, e => e.Declared!.Level);
+    }
+
     // ── References ──
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId AbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilitySfxMap = new(DiagnosticGroup.References, 2);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSfxEvent = new(DiagnosticGroup.References, 3);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSpeechEvent = new(DiagnosticGroup.References, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ContextNameList = new(DiagnosticGroup.References, 5);
 
     /// <summary>
     ///     No longer raised: it was the "exactly one pair" rule of the faction music lists, and the
     ///     engine reads any number of pairs from one tag. Kept so a suppression naming it stays inert.
     /// </summary>
-    public static readonly DiagnosticId ContextNamePair = new(DiagnosticGroup.References, 6);
+    [Obsolete("No longer emitted. Never reuse the number.")]
+    public static readonly DiagnosticId ContextNamePair =new(DiagnosticGroup.References, 6);
 
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FactionReference = new(DiagnosticGroup.References, 7);
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId GuiActivatedAbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 8);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMap = new(DiagnosticGroup.References, 9);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MusicEventReference = new(DiagnosticGroup.References, 10);
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId NameReference = new(DiagnosticGroup.References, 11);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NameReferenceList = new(DiagnosticGroup.References, 12);
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ListMap = new(DiagnosticGroup.References, 13);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionPlanet = new(DiagnosticGroup.References, 14);
 
     /// <summary>
     ///     No longer raised: <c>Presence_Induced_Animations</c> is a <c>ListMap</c> and is checked by
     ///     its slots. Kept, as every id is, so a suppression naming it stays inert rather than wrong.
     /// </summary>
-    public static readonly DiagnosticId PresenceInducedAnimations = new(DiagnosticGroup.References, 15);
+    [Obsolete("No longer emitted. Never reuse the number.")]
+    public static readonly DiagnosticId PresenceInducedAnimations =new(DiagnosticGroup.References, 15);
 
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventHudReference = new(DiagnosticGroup.References, 16);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventReference = new(DiagnosticGroup.References, 17);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SpeechEventReference = new(DiagnosticGroup.References, 18);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeReference = new(DiagnosticGroup.References, 19);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeReferenceList = new(DiagnosticGroup.References, 20);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnresolvedReference = new(DiagnosticGroup.References, 21);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryDialogReference = new(DiagnosticGroup.References, 22);
-    public static readonly DiagnosticId ContextNamePairUnresolvedMusicEvent = new(DiagnosticGroup.References, 23);
+    /// <summary>
+    ///     No longer raised: nothing in the server reports it. Kept so a suppression naming it stays
+    ///     inert.
+    /// </summary>
+    [Obsolete("No longer emitted. Never reuse the number.")]
+    public static readonly DiagnosticId ContextNamePairUnresolvedMusicEvent =new(DiagnosticGroup.References, 23);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NameReferenceEmpty = new(DiagnosticGroup.References, 24);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ListMapFirstItemNotAKey = new(DiagnosticGroup.References, 25);
 
     /// <summary>
     ///     No longer raised: the engine never parses an empty value - it keeps the list it had - so
     ///     there is nothing wrong to report.
     /// </summary>
-    public static readonly DiagnosticId ListMapEmptyValue = new(DiagnosticGroup.References, 26);
+    [Obsolete("No longer emitted. Never reuse the number.")]
+    public static readonly DiagnosticId ListMapEmptyValue =new(DiagnosticGroup.References, 26);
 
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryDialogChapterNotDefined = new(DiagnosticGroup.References, 27);
 
     /// <summary>
@@ -79,12 +131,15 @@ public static class DiagnosticIds
     ///     The rule is a zero-instance count, not a list of known-unsupported scopes: it needs no
     ///     maintenance and it stops firing by itself the moment a type starts indexing.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ReferenceTypeNotIndexed = new(DiagnosticGroup.References, 30);
 
     /// <summary>A <c>require()</c> naming a module with no matching <c>.lua</c> file.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaUnresolvedModule = new(DiagnosticGroup.References, 28);
 
     /// <summary>A dialog command argument naming something that does not resolve.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogArgReference = new(DiagnosticGroup.References, 29);
 
     // ListMap - a key, then the items it maps to. ListMap (References 13, the handler's default),
@@ -95,30 +150,35 @@ public static class DiagnosticIds
     ///     A repeated <c>ListMap</c> tag starts with an item that is no key, so its items join the
     ///     last key of the previous occurrence - the engine appends repeats outside a variant.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapContinuesPreviousKey = new(DiagnosticGroup.References, 31);
 
     /// <summary>
     ///     An item of a <c>ListMap</c> names a key as well as an object, so the engine reads it as a
     ///     new key - it tries every item as a key first.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapItemNamesAKey = new(DiagnosticGroup.References, 32);
 
     /// <summary>
     ///     A key appears twice in one object's <c>ListMap</c>. The engine keeps the two groups apart,
     ///     and what reads the tag does not merge them.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapRepeatedKey = new(DiagnosticGroup.References, 33);
 
     /// <summary>
     ///     An item of a <c>ListMap</c> is not of the kind its value slot names. The engine accepts any
     ///     object there, so it is a warning about intent, not a load failure.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapValueKind = new(DiagnosticGroup.References, 34);
 
     /// <summary>
     ///     A variant repeats a <c>ListMap</c> tag. Each occurrence in a variant clears the list first,
     ///     so only the last one survives.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapReplacedInVariant = new(DiagnosticGroup.References, 35);
 
     /// <summary>
@@ -126,26 +186,43 @@ public static class DiagnosticIds
     ///     by case, so it never matches in the game. A Lua <c>StoryModeEvents</c> key against its
     ///     XML event: the shipped story-mode library indexes the table with the event's name.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CaseOnlyMatch = new(DiagnosticGroup.References, 36);
 
     // ── Enums ──
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModFlag = new(DiagnosticGroup.Enums, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Audio3DProviderName = new(DiagnosticGroup.Enums, 2);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CableRenderMode = new(DiagnosticGroup.Enums, 3);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CommandBarProperty = new(DiagnosticGroup.Enums, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategory = new(DiagnosticGroup.Enums, 5);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ShipClassType = new(DiagnosticGroup.Enums, 6);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryParamEnum = new(DiagnosticGroup.Enums, 7);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VictoryConditionList = new(DiagnosticGroup.Enums, 8);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumValue = new(DiagnosticGroup.Enums, 9);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilitySfxMapUnknownAbilityType = new(DiagnosticGroup.Enums, 10);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownArmorType = new(DiagnosticGroup.Enums, 11);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownDamageType = new(DiagnosticGroup.Enums, 12);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMapUnknownType = new(DiagnosticGroup.Enums, 13);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMapUnknownCategory = new(DiagnosticGroup.Enums, 14);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeUnknownMode = new(DiagnosticGroup.Enums, 15);
 
     /// <summary>A dialog command the schema's command set does not contain.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogUnknownCommand = new(DiagnosticGroup.Enums, 16);
 
     /// <summary>
@@ -157,12 +234,14 @@ public static class DiagnosticIds
     ///     Suppressing "this ability is fussier than the enum" must not silence "that value does not
     ///     exist".
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueNotAllowedHere = new(DiagnosticGroup.Enums, 17);
 
     /// <summary>
     ///     An unknown projectile category in <c>Projectile_Types_Targeted</c>, which makes a point
     ///     defence silently ignore that projectile.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategoryList = new(DiagnosticGroup.Enums, 18);
 
     /// <summary>
@@ -170,83 +249,151 @@ public static class DiagnosticIds
     ///     <c>Land_Terrain_Model_Mapping</c> pair. Its own id rather than the whole-tag enum check's,
     ///     so the two can be suppressed apart.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotEnumValue = new(DiagnosticGroup.Enums, 19);
 
     // ── Values ──
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModMultiplier = new(DiagnosticGroup.Values, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AudioParamInt = new(DiagnosticGroup.Values, 2);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanValue = new(DiagnosticGroup.Values, 3);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DamageToArmorMod = new(DiagnosticGroup.Values, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DeathCloneSpec = new(DiagnosticGroup.Values, 5);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatValue = new(DiagnosticGroup.Values, 6);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ForceDeploymentList = new(DiagnosticGroup.Values, 7);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMap = new(DiagnosticGroup.Values, 8);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntFloatTupleList = new(DiagnosticGroup.Values, 9);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntValue = new(DiagnosticGroup.Values, 10);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MovieFrameTrigger = new(DiagnosticGroup.Values, 11);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NormalizedFloat = new(DiagnosticGroup.Values, 12);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionIntMap = new(DiagnosticGroup.Values, 13);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionValue = new(DiagnosticGroup.Values, 14);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PositionLabel = new(DiagnosticGroup.Values, 15);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxCount = new(DiagnosticGroup.Values, 16);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxPercentage = new(DiagnosticGroup.Values, 17);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ShaderVersionHex = new(DiagnosticGroup.Values, 18);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleList = new(DiagnosticGroup.Values, 19);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type35 = new(DiagnosticGroup.Values, 20);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type36 = new(DiagnosticGroup.Values, 21);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type37 = new(DiagnosticGroup.Values, 22);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Type38 = new(DiagnosticGroup.Values, 23);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Uint = new(DiagnosticGroup.Values, 24);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnProbabilityTable = new(DiagnosticGroup.Values, 25);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnTable = new(DiagnosticGroup.Values, 26);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UvSlotIndex = new(DiagnosticGroup.Values, 27);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VendorIdHex = new(DiagnosticGroup.Values, 28);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatList = new(DiagnosticGroup.Values, 29);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatTupleList = new(DiagnosticGroup.Values, 30);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector2 = new(DiagnosticGroup.Values, 31);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3 = new(DiagnosticGroup.Values, 32);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3List = new(DiagnosticGroup.Values, 33);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector4 = new(DiagnosticGroup.Values, 34);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntList = new(DiagnosticGroup.Values, 35);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PrerequisiteExpression = new(DiagnosticGroup.Values, 36);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId RgbaValue = new(DiagnosticGroup.Values, 37);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumInvalidIdentifier = new(DiagnosticGroup.Values, 38);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumOrNotAllowed = new(DiagnosticGroup.Values, 39);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumEmptyValue = new(DiagnosticGroup.Values, 40);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatListEmpty = new(DiagnosticGroup.Values, 41);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatTupleListEmpty = new(DiagnosticGroup.Values, 42);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector3ListEmpty = new(DiagnosticGroup.Values, 43);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntFloatTupleListFloatWhereIntExpected = new(DiagnosticGroup.Values, 44);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntListFloatWhereIntExpected = new(DiagnosticGroup.Values, 45);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntListEmpty = new(DiagnosticGroup.Values, 46);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntValueOutOfRange = new(DiagnosticGroup.Values, 47);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntValueFloatWhereIntExpected = new(DiagnosticGroup.Values, 48);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId MovieFrameTriggerFloatWhereIntExpected = new(DiagnosticGroup.Values, 49);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId NormalizedFloatOutOfRange = new(DiagnosticGroup.Values, 50);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PerFactionIntMapFloatWhereIntExpected = new(DiagnosticGroup.Values, 51);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PrerequisiteExpressionEmpty = new(DiagnosticGroup.Values, 52);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId RgbaValueFloatWhereIntExpected = new(DiagnosticGroup.Values, 53);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UintNegativeOrFractional = new(DiagnosticGroup.Values, 54);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnitSpawnProbabilityInvalid = new(DiagnosticGroup.Values, 55);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnitSpawnTableFloatWhereIntExpected = new(DiagnosticGroup.Values, 56);
 
     // Dialog command arguments: how many there are, and whether each is a value the command accepts.
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogCommandArity = new(DiagnosticGroup.Values, 57);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogArgValue = new(DiagnosticGroup.Values, 58);
 
     // Range rules the engine states about dozens of tags in its own error messages, opted into per
     // tag by validationId rather than carried by a value type.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBeNonNegative = new(DiagnosticGroup.Values, 59);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBePositive = new(DiagnosticGroup.Values, 60);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId BonusPercentageTooLow = new(DiagnosticGroup.Values, 61);
 
     // Each range rule gets its own id rather than sharing one: a suppression targets an id, and a
     // shared one would mean silencing an angle check also silences a fraction check.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AngleOutsideHalfTurn = new(DiagnosticGroup.Values, 62);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AngleOutsideFullTurn = new(DiagnosticGroup.Values, 63);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId NegativeFractionOutOfRange = new(DiagnosticGroup.Values, 64);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FractionNotBelowOne = new(DiagnosticGroup.Values, 65);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueNotBelowOne = new(DiagnosticGroup.Values, 66);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CurveNeedsTwoControlPoints = new(DiagnosticGroup.Values, 67);
 
     /// <summary>
@@ -254,6 +401,7 @@ public static class DiagnosticIds
     ///     sharing <see cref="BonusPercentageTooLow" />: that rule excludes -1.0 and this one
     ///     allows it, so a suppression aimed at one must not silence the other.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueBelowNegativeOne = new(DiagnosticGroup.Values, 68);
 
     /// <summary>
@@ -261,6 +409,7 @@ public static class DiagnosticIds
     ///     id rather than a shared minimum: the bound is a unit of time rather than a fraction, and
     ///     it applies to one owner of a tag name three types share.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DurationBelowOneSecond = new(DiagnosticGroup.Values, 69);
 
     /// <summary>
@@ -268,6 +417,7 @@ public static class DiagnosticIds
     ///     rule's, because the engine only checks it while both split flags are on - a value the
     ///     engine never reads is not a defect.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId OwnerIncomeShareOutOfRange = new(DiagnosticGroup.Values, 70);
 
     /// <summary>
@@ -275,6 +425,7 @@ public static class DiagnosticIds
     ///     zero among non-zeros. One id for all three, because the engine discards the same thing
     ///     whichever check fails.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId RespawnTimeList = new(DiagnosticGroup.Values, 71);
 
     /// <summary>
@@ -285,6 +436,7 @@ public static class DiagnosticIds
     ///     Its own id, and one nobody should suppress lightly - unlike every other rule here, the
     ///     consequence is not a silent behaviour change but a game that will not load.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EngineTextLimit = new(DiagnosticGroup.Values, 72);
 
     /// <summary>
@@ -297,6 +449,7 @@ public static class DiagnosticIds
     ///     deliberate should be able to stop the nagging without also silencing
     ///     <see cref="EngineTextLimit" />, which reports a game that will not load.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EngineTextLimitApproaching = new(DiagnosticGroup.Values, 73);
 
     /// <summary>
@@ -309,6 +462,7 @@ public static class DiagnosticIds
     ///     side - the default entry has to stay at the front - and someone silencing it for damage
     ///     types would mean it for armour types too.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId RequiredFirstListEntry = new(DiagnosticGroup.Values, 74);
 
     /// <summary>
@@ -316,24 +470,36 @@ public static class DiagnosticIds
     ///     than sharing <see cref="AngleOutsideFullTurn" />: that rule admits zero and this one
     ///     cannot, because the engine asserts the cone is strictly greater than it.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FireConeOutsideFullTurn = new(DiagnosticGroup.Values, 75);
 
     /// <summary>
     ///     A tag spelled in a casing its own parser will not accept. Rare by design: nearly every
     ///     tag is case-insensitive, and the exceptions are the ones with a hand-rolled parser.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CaseSensitiveTag = new(DiagnosticGroup.Structure, 13);
 
     // ── Assets ──
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AudioFileExistence = new(DiagnosticGroup.Assets, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AudioFileFormat = new(DiagnosticGroup.Assets, 2);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointTypeToTextureMap = new(DiagnosticGroup.Assets, 3);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LocalisationToTextureMap = new(DiagnosticGroup.Assets, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MapFileExistence = new(DiagnosticGroup.Assets, 5);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MapFileFormat = new(DiagnosticGroup.Assets, 6);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileExistence = new(DiagnosticGroup.Assets, 7);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ModelFileFormat = new(DiagnosticGroup.Assets, 8);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureFileExistence = new(DiagnosticGroup.Assets, 9);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TextureFileFormat = new(DiagnosticGroup.Assets, 10);
 
     /// <summary>
@@ -342,6 +508,7 @@ public static class DiagnosticIds
     ///     <see cref="TextureFileExistence" /> - the art is there and the fix is a rebuild, which is
     ///     a different instruction from "this icon does not exist".
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IconAwaitingRepack = new(DiagnosticGroup.Assets, 11);
 
     /// <summary>
@@ -354,27 +521,32 @@ public static class DiagnosticIds
     ///         change, not the line the warning appears on.
     ///     </para>
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelTextureExistence = new(DiagnosticGroup.Assets, 12);
 
     /// <summary>
     ///     A model-typed item of a slotted tuple value names a file the game data and the workspace
     ///     do not have - the model of a <c>Land_Terrain_Model_Mapping</c> pair.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileExistence = new(DiagnosticGroup.Assets, 13);
 
     /// <summary>A model-typed item of a slotted tuple value is not an <c>.alo</c>.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotModelFileFormat = new(DiagnosticGroup.Assets, 14);
 
     /// <summary>
     ///     A texture, audio or map item of a tuple value names a file the game data and the workspace
     ///     do not have. Models keep <see cref="TupleSlotModelFileExistence" />, which predates it.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotAssetFileExistence = new(DiagnosticGroup.Assets, 15);
 
     /// <summary>
     ///     A game object's <c>Lua_Script</c> names a script no script directory has, as <c>.lua</c> or
     ///     <c>.lc</c>. The object runs without a script.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptExistence = new(DiagnosticGroup.Assets, 16);
 
     /// <summary>
@@ -382,18 +554,21 @@ public static class DiagnosticIds
     ///     literal, where a backslash is an escape, so the path never reaches the file system as
     ///     written.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptBackslash = new(DiagnosticGroup.Assets, 17);
 
     /// <summary>
     ///     A <c>Lua_Script</c> name with a <c>..</c> segment. It resolves for a loose file on Windows
     ///     only; an archive lookup keeps the segment and never finds the file.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptParentPath = new(DiagnosticGroup.Assets, 18);
 
     /// <summary>
     ///     A <c>Lua_Script</c> name ending in <c>.lua</c> or <c>.lc</c>. The game appends the
     ///     extension itself.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptExtension = new(DiagnosticGroup.Assets, 19);
 
     /// <summary>
@@ -401,6 +576,7 @@ public static class DiagnosticIds
     ///     <c>Data/Scripts/GameObject</c> - works, but it is not where an object script is looked for
     ///     by anyone reading the mod, and a Library script of the same name shadows the GameObject one.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaScriptOutsideGameObject = new(DiagnosticGroup.Assets, 20);
 
     /// <summary>
@@ -411,6 +587,7 @@ public static class DiagnosticIds
     ///     belongs to another machine. Information, reported against the tag that pulls the model in,
     ///     like <see cref="ModelTextureExistence" /> (#292).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ModelTextureNamedByPath = new(DiagnosticGroup.Assets, 21);
 
     /// <summary>
@@ -418,6 +595,7 @@ public static class DiagnosticIds
     ///     loads it: its texture loader decides the format by the file's content, and PNG is one it decodes.
     ///     Information, never a warning, recommending DDS, the format the game is built around (#420).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId TextureIsPng = new(DiagnosticGroup.Assets, 22);
 
     /// <summary>
@@ -427,19 +605,29 @@ public static class DiagnosticIds
     ///     <c>.dds</c>, so the higher layer's file is never opened for this name. Warning: the lookup is
     ///     emulated, and nothing in the files says why the replacement does not show (#420).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureDdsNotReached = new(DiagnosticGroup.Assets, 23);
 
     // ── Localisation ──
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LocalisationKeyExistence = new(DiagnosticGroup.Localisation, 1);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LocalisationKeyListExistence = new(DiagnosticGroup.Localisation, 2);
 
     // ── Structure ──
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeprecatedEventType = new(DiagnosticGroup.Structure, 1);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeprecatedTag = new(DiagnosticGroup.Structure, 2);
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId EventTypeNotes = new(DiagnosticGroup.Structure, 3);
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId StoryParamNotes = new(DiagnosticGroup.Structure, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeMismatch = new(DiagnosticGroup.Structure, 5);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlDuplicateTag = new(DiagnosticGroup.Structure, 6);
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId XmlNotes = new(DiagnosticGroup.Structure, 7);
 
     /// <summary>
@@ -461,21 +649,43 @@ public static class DiagnosticIds
     // Appended after 13, the highest this group had used. The group's members are written in
     // feature-area blocks rather than in numeric order, so the next free number is not the one
     // below the next declaration - DiagnosticIdCatalogueTest is what catches a collision.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EnumValueDeprecated = new(DiagnosticGroup.Structure, 14);
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId EnumValueUntested = new(DiagnosticGroup.Structure, 15);
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId EnumValueNotes = new(DiagnosticGroup.Structure, 16);
 
     // Lua imports. Structure rather than a Lua-specific group: the group says what kind of problem
     // was reported, not which language reported it.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRedundantRequire = new(DiagnosticGroup.Structure, 9);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaDuplicateRequire = new(DiagnosticGroup.Structure, 10);
 
     // The two Lua import findings that carried no id, so they showed no code and could not be
     // suppressed. Appended after 18, the highest this group had used.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalNotRequired = new(DiagnosticGroup.Structure, 19);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaCyclicRequire = new(DiagnosticGroup.Structure, 20);
 
+    // Two more that carried no id, missed when 19 and 20 were added: the coverage check skipped
+    // every diagnostic built as an argument.
+
+    /// <summary>A <c>require</c> whose file, and every file it requires, defines no global the script uses.</summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
+    public static readonly DiagnosticId LuaUnusedRequire = new(DiagnosticGroup.Structure, 21);
+
+    /// <summary>
+    ///     A global function that replaces one of the same name from a required file, without
+    ///     <c>---@Override</c> to say that is meant.
+    /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId LuaRequiredGlobalOverridden = new(DiagnosticGroup.Structure, 22);
+
     /// <summary>A dialog command that works but has not been verified against the engine.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DialogUntestedCommand = new(DiagnosticGroup.Structure, 11);
 
     /// <summary>
@@ -488,6 +698,7 @@ public static class DiagnosticIds
     ///     data itself is full of them - 458 distinct dead names over 3800 occurrences across foc/
     ///     and eaw/.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnknownTag = new(DiagnosticGroup.Structure, 12);
 
     /// <summary>
@@ -498,6 +709,7 @@ public static class DiagnosticIds
     ///     feature-area blocks rather than in numeric order, so the next free number is not the one
     ///     below the next declaration.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnregisteredXmlFile = new(DiagnosticGroup.Structure, 17);
 
     /// <summary>
@@ -505,23 +717,36 @@ public static class DiagnosticIds
     ///     earlier occurrence or the variant base already supplies one. That value stays; an author
     ///     who meant to clear it has not.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlEmptyRepeatedTag = new(DiagnosticGroup.Structure, 18);
 
     // ── CrossTag ──
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageNonzero = new(DiagnosticGroup.CrossTag, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DisallowedOrOperator = new(DiagnosticGroup.CrossTag, 2);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointAbilityNotOnOwner = new(DiagnosticGroup.CrossTag, 3);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointBoneNotOnModel = new(DiagnosticGroup.CrossTag, 4);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointMissingAttachmentBone = new(DiagnosticGroup.CrossTag, 5);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModelBonesUnavailable = new(DiagnosticGroup.CrossTag, 6);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeExclusionList = new(DiagnosticGroup.CrossTag, 7);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SquadronOffsetsMismatch = new(DiagnosticGroup.CrossTag, 8);
 
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeMissingMode = new(DiagnosticGroup.CrossTag, 9);
 
     // 11, not 10: DamageStageNotOnModel already holds 10, further down this file.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageAbsorbsNothing = new(DiagnosticGroup.CrossTag, 11);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SpecialWeaponBehavior = new(DiagnosticGroup.CrossTag, 12);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VehicleThiefCloneAbility = new(DiagnosticGroup.CrossTag, 13);
 
     /// <summary>
@@ -533,15 +758,19 @@ public static class DiagnosticIds
     ///     alternates on 42 of foc's 219 objects and 37 of eaw's 161, so an id covering all three
     ///     would be one the base game trips - see <c>LandDamageTableRule</c> for the measurement.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LandDamageTableMismatch = new(DiagnosticGroup.CrossTag, 14);
 
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId MissingRequiredTag = new(DiagnosticGroup.CrossTag, 15);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TagComparison = new(DiagnosticGroup.CrossTag, 16);
 
     /// <summary>
     ///     A flag switched on without the tag the engine requires beside it - "If you set
     ///     See_Fleet_Contents to true you must also set See_Num_Fleets to true", and five more.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanGatedRequirement = new(DiagnosticGroup.CrossTag, 17);
 
     /// <summary>
@@ -555,12 +784,14 @@ public static class DiagnosticIds
     ///     modder silencing "my ability deliberately covers neither case" must not thereby silence
     ///     "the engine is about to overwrite your value".
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EitherOrRequirement = new(DiagnosticGroup.CrossTag, 18);
 
     /// <summary>
     ///     An ability with an automatic activation style that also causes its owner to despawn. The
     ///     engine states it once on the base class and then turns the flag off itself.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AutomaticAbilityDespawn = new(DiagnosticGroup.CrossTag, 19);
 
     /// <summary>
@@ -572,6 +803,7 @@ public static class DiagnosticIds
     ///     One id for both, because they are one concern from the author's side: that flag set where
     ///     it cannot mean anything. Someone silencing one would mean the other.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IncomeSplitConflict = new(DiagnosticGroup.CrossTag, 20);
 
     /// <summary>
@@ -583,6 +815,7 @@ public static class DiagnosticIds
     ///     has its own id: someone who trusts their own routing and wants this quiet should not have
     ///     to silence the rules the engine itself states.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointCannotBeHit = new(DiagnosticGroup.CrossTag, 21);
 
     /// <summary>
@@ -594,6 +827,7 @@ public static class DiagnosticIds
     ///     a duration whose sign does not match the style - and someone silencing one would mean
     ///     the other.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SystemSpyDurationSign = new(DiagnosticGroup.CrossTag, 22);
 
     /// <summary>
@@ -604,6 +838,7 @@ public static class DiagnosticIds
     ///     One id for both owners: it is one concern - the projectile is the wrong kind - and
     ///     someone silencing it for grenades would mean it for remote bombs.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId GrenadeProjectileCategory = new(DiagnosticGroup.CrossTag, 23);
 
     /// <summary>
@@ -615,11 +850,13 @@ public static class DiagnosticIds
     ///     assert, this half is the documented requirement plus a shared container, and two vanilla
     ///     clones trip it - someone silencing one should not lose the other.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VehicleThiefCloneGarrison = new(DiagnosticGroup.CrossTag, 24);
 
     /// <summary>
     ///     <c>Fires_Forward</c> on an object with no <c>WEAPON</c> behaviour, where nothing reads it.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId FiresForwardWithoutWeapon = new(DiagnosticGroup.CrossTag, 25);
 
     /// <summary>
@@ -630,6 +867,7 @@ public static class DiagnosticIds
     ///     Separate from <see cref="FiresForwardWithoutWeapon" />: one flags a flag doing nothing, the
     ///     other two tags overruling each other on purpose, as vanilla's own bombing run does.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId FiresForwardIgnoresArc = new(DiagnosticGroup.CrossTag, 26);
 
     /// <summary>
@@ -637,24 +875,28 @@ public static class DiagnosticIds
     ///     longest <c>Fire_Range_Distance</c> of its weapon hardpoints, so it can stop where none fires
     ///     (#101).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AttackDistanceBeyondHardpointRange = new(DiagnosticGroup.CrossTag, 27);
 
     /// <summary>
     ///     A WEAPON unit without the TURRET behaviour whose turret-extent tags restrict the shot - they are
     ///     the hull's firing arc, not turret configuration (A5). A hint: fighters do it on purpose.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId HullFiringArc = new(DiagnosticGroup.CrossTag, 28);
 
     /// <summary>
     ///     A faction's standalone special weapon names an object whose <c>Special_Weapon_Index</c> is unset
     ///     or outside 0 to 2, so the engine asserts and never registers the weapon (#98).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SpecialWeaponIndex = new(DiagnosticGroup.CrossTag, 29);
 
     /// <summary>
     ///     <c>Specific_Death_Anim_Type</c> names a type the model has no clip for, or an index past its last
     ///     take, so no death animation plays - and with <c>Remove_Upon_Death</c> the unit vanishes at once (#104).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeathAnimationClip = new(DiagnosticGroup.CrossTag, 30);
 
     /// <summary>
@@ -669,6 +911,7 @@ public static class DiagnosticIds
     ///     replaces the base's. Shipped trees: 20 hardpoints carry such rows; no shipped hardpoint
     ///     file raises this.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModeRowWithoutAbility = new(DiagnosticGroup.CrossTag, 31);
 
     /// <summary>
@@ -681,6 +924,7 @@ public static class DiagnosticIds
     ///     it is. An error, because the weapon exists and never fires. Both flags off is reported
     ///     once per hardpoint, since it holds for any owner.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointNeverFires = new(DiagnosticGroup.CrossTag, 32);
 
     /// <summary>
@@ -692,6 +936,7 @@ public static class DiagnosticIds
     ///     the cloak's look changes nothing either - a white opaque colour or no transition time - and
     ///     information otherwise. Reported on the unit, never on the model.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CloakHidesNothing = new(DiagnosticGroup.CrossTag, 33);
 
     /// <summary>
@@ -702,6 +947,7 @@ public static class DiagnosticIds
     ///     Measured in the game: a cloak shows every part whose name contains STEALTH. Severity as
     ///     for <see cref="CloakHidesNothing" />.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CloakShowsNoShell = new(DiagnosticGroup.CrossTag, 34);
 
     /// <summary>
@@ -712,6 +958,7 @@ public static class DiagnosticIds
     ///     Measured in the game: a stealth hides the models a hardpoint attaches, a Force cloak does
     ///     not. Information.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ForceCloakKeepsAttachedModel = new(DiagnosticGroup.CrossTag, 35);
 
     /// <summary>
@@ -724,6 +971,7 @@ public static class DiagnosticIds
     ///     all - surfaces and effects, never a shadow volume. Information. Silent for a model whose
     ///     parts are unknown, as in a baseline built before the catalogue carried them.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CloakKeepsParts = new(DiagnosticGroup.CrossTag, 36);
 
     /// <summary>
@@ -737,6 +985,7 @@ public static class DiagnosticIds
     ///     Information: a wreck that sparks for as long as it lies there is the same finding as a
     ///     ship meant to spark only while stunned. Silent for a model whose parts are unknown.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId IonEffectsNeverHidden = new(DiagnosticGroup.CrossTag, 37);
 
     /// <summary>
@@ -744,42 +993,60 @@ public static class DiagnosticIds
     ///     reverse - see <see cref="PreviewDamageStageNotInModel" />, which is the same finding
     ///     reported inside the preview.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageStageNotOnModel = new(DiagnosticGroup.CrossTag, 10);
 
     // ── Variants ──
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId VariantAdditiveMerge = new(DiagnosticGroup.Variants, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VariantCycle = new(DiagnosticGroup.Variants, 2);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantIgnoredOverride = new(DiagnosticGroup.Variants, 3);
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId VariantRedundantOverride = new(DiagnosticGroup.Variants, 4);
 
     /// <summary>
     ///     A <c>Variant_Of_Existing_Type</c> naming a base that does not resolve. The engine ignores
     ///     the tag without a word, so the object loads as a blank slate.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VariantBaseUnresolved = new(DiagnosticGroup.Variants, 5);
 
     /// <summary>
     ///     A base chain longer than the ten sweeps the engine gives variant resolution, which
     ///     therefore resolves or not depending on declaration order.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantChainTooDeep = new(DiagnosticGroup.Variants, 6);
 
     /// <summary>
     ///     <c>Variant_Of_Existing_Type</c> on an object type that has no variant machinery, where the
     ///     engine parses the tag, fails to recognise it and logs an "Unprocessed entry" warning.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantTagNotSupported = new(DiagnosticGroup.Variants, 7);
 
     // ── Story ──
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryChain = new(DiagnosticGroup.Story, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryGraph = new(DiagnosticGroup.Story, 2);
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId CampaignStoryAttachment = new(DiagnosticGroup.Story, 3);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamRequired = new(DiagnosticGroup.Story, 4);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamUnknownSlot = new(DiagnosticGroup.Story, 5);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamValue = new(DiagnosticGroup.Story, 6);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CampaignStoryTupleInFactionTag = new(DiagnosticGroup.Story, 7);
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CampaignStoryMixedAuthoringForms = new(DiagnosticGroup.Story, 8);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CampaignStoryConflictingAttachment = new(DiagnosticGroup.Story, 9);
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CampaignStoryRedundantAttachment = new(DiagnosticGroup.Story, 10);
 
     // ── Symbols ──
@@ -814,12 +1081,14 @@ public static class DiagnosticIds
         "Deprecated since 0.5.0: no longer emitted. Every type is an id space of its own. Never reuse the number.")]
     public static readonly DiagnosticId CrossTypeShadow = new(DiagnosticGroup.Symbols, 3);
 
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnnamedObject = new(DiagnosticGroup.Symbols, 4);
 
     /// <summary>
     ///     Two game objects whose different names share the CRC-32 the engine files objects under.
     ///     The engine keeps the first one it loads and can never find the other.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ObjectNameCrcCollision = new(DiagnosticGroup.Symbols, 5);
 
     /// <summary>
@@ -828,21 +1097,26 @@ public static class DiagnosticIds
     ///     hardpoints, command bar components and mouse pointers - or, for factions, a lookup by name
     ///     finds the other.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DefinitionNotUsed = new(DiagnosticGroup.Symbols, 6);
 
     /// <summary>A second targeting set of one name, which the game parses into the first.</summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId DefinitionMerged = new(DiagnosticGroup.Symbols, 7);
 
     /// <summary>
     ///     One name defined twice where no registry orders the definitions, as in a direct-content
     ///     file: which one the game uses is not measured, so both are told of the other.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DuplicateDefinition = new(DiagnosticGroup.Symbols, 8);
 
     // ── Engine ──
     // Built directly by XmlDiagnosticsPublisher rather than by a handler: these check values the
     // engine hardcodes, where the constraint is the engine's own table, not the schema's shape.
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DamageTypesIncomplete = new(DiagnosticGroup.Engine, 1);
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DamageTypesOutOfOrder = new(DiagnosticGroup.Engine, 2);
 
     /// <summary>
@@ -864,10 +1138,12 @@ public static class DiagnosticIds
 
     // A local captured as an upvalue by a function the engine calls: an engine-hardcoded
     // expectation, the same kind of problem as the XML entries above.
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaEngineUpvalue = new(DiagnosticGroup.Engine, 5);
 
     // A value the parser accepts and the engine then ignores or mishandles. An engine fact, which
     // is why it sits in this group rather than with the structural notes.
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueBuggedInEngine = new(DiagnosticGroup.Engine, 6);
 
     /// <summary>
@@ -876,6 +1152,7 @@ public static class DiagnosticIds
     ///     one thread per task force on it when the plan loads; without the function it logs that
     ///     the thread function was not found and the force never runs.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaPlanThreadFunctionMissing = new(DiagnosticGroup.Engine, 7);
 
     // The game's state machine library (Library/PGStateMachine.lua, and PGStoryMode.lua on top of
@@ -886,12 +1163,14 @@ public static class DiagnosticIds
     ///     <c>Set_Next_State</c> names a state the script never registers. The library ignores a
     ///     transition to an unregistered state without a message, so the machine stays where it is.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateTransitionUnregistered = new(DiagnosticGroup.Engine, 8);
 
     /// <summary>
     ///     <c>Define_State</c> registers a value that is not a function. The library logs
     ///     <c>Invalid State</c> when the machine reaches it and stops the machine.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateHandlerNotFunction = new(DiagnosticGroup.Engine, 9);
 
     /// <summary>
@@ -899,24 +1178,28 @@ public static class DiagnosticIds
     ///     a function. A nil entry is not in the table at all, so the event is never registered and does
     ///     nothing; any other value is skipped with an <c>Invalid function object</c> message box.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStoryEventHandlerMissing = new(DiagnosticGroup.Engine, 10);
 
     /// <summary>
     ///     A state name is registered a second time. The later function replaces the earlier one and
     ///     keeps the earlier one's place in the order <c>Advance_State</c> follows.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateRegisteredTwice = new(DiagnosticGroup.Engine, 11);
 
     /// <summary>
     ///     A state handler does not take exactly one parameter. The library calls it with one: the
     ///     message, <c>OnEnter</c> once, <c>OnUpdate</c> every service tick, <c>OnExit</c> once.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateHandlerParameters = new(DiagnosticGroup.Engine, 12);
 
     /// <summary>
     ///     A state handler compares its message with something other than <c>OnEnter</c>,
     ///     <c>OnUpdate</c> or <c>OnExit</c>, the only values the library passes.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateMessageComparison = new(DiagnosticGroup.Engine, 13);
 
     // The game reuses a script's Lua state for the script's next instance unless the script sets
@@ -929,6 +1212,7 @@ public static class DiagnosticIds
     ///     <c>Budget</c>, <c>FreeStore</c>) is read while <c>Definitions</c> or <c>Base_Definitions</c>
     ///     runs. The game sets those only after Base_Definitions returns, so the value read is nil.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaHostGlobalInDefinitions = new(DiagnosticGroup.Engine, 14);
 
     /// <summary>
@@ -936,12 +1220,14 @@ public static class DiagnosticIds
     ///     <c>Definitions</c> does not set again. The next instance of the script starts with the value
     ///     the previous one left.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalBleedsBetweenInstances = new(DiagnosticGroup.Engine, 15);
 
     /// <summary>
     ///     A pooled script's state holds no <c>Flush_G</c>: the game calls it by name on release and
     ///     skips it silently when it is missing, so every global, tables included, carries over.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaPooledScriptWithoutFlushG = new(DiagnosticGroup.Engine, 16);
 
     /// <summary>
@@ -950,6 +1236,7 @@ public static class DiagnosticIds
     ///     empty it; the game's library does so in <c>Common_Base_Definitions</c>, which its
     ///     <c>Base_Definitions</c> calls.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaPooledScriptEventsNotReset = new(DiagnosticGroup.Engine, 17);
 
     /// <summary>
@@ -958,6 +1245,7 @@ public static class DiagnosticIds
     ///     as another form or rejects the call: <c>Find_Nearest(obj, player)</c> searches without
     ///     the player.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaNoCallFormFits = new(DiagnosticGroup.Engine, 18);
 
     // ── Syntax ──
@@ -966,42 +1254,53 @@ public static class DiagnosticIds
     // LorettaDiagnosticIds.FirstOwnSyntaxNumber so the two can never collide.
 
     /// <summary>A line of a dialog script that does not parse.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogParseError = new(DiagnosticGroup.Syntax, 3000);
 
     // An XML file the game's own reader rejects: the game drops the whole file, every object in it
     // with it. Where EaW and FoC differ (a mismatched end tag) the stricter FoC rule applies.
 
     /// <summary>No <c>&lt;?xml ...?&gt;</c> before the root element.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlMissingDeclaration = new(DiagnosticGroup.Syntax, 3001);
 
     /// <summary>An end tag naming a different element than its start tag.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagMismatch = new(DiagnosticGroup.Syntax, 3002);
 
     /// <summary>An end tag differing from its start tag in case only; the game compares byte for byte.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagCaseMismatch = new(DiagnosticGroup.Syntax, 3003);
 
     /// <summary>An end tag where the root's start tag is expected.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlStrayEndTag = new(DiagnosticGroup.Syntax, 3004);
 
     /// <summary>No root element, or a root element without child elements.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEmptyRoot = new(DiagnosticGroup.Syntax, 3005);
 
     /// <summary>A second root element.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlMultipleRoots = new(DiagnosticGroup.Syntax, 3006);
 
     /// <summary>An attribute without <c>=</c> or without a double-quoted value.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlAttributeSyntax = new(DiagnosticGroup.Syntax, 3007);
 
     /// <summary><c>--</c> inside a comment, or a comment never closed.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlCommentSyntax = new(DiagnosticGroup.Syntax, 3008);
 
     /// <summary>The file ends inside markup or before an element is closed.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlUnexpectedEndOfFile = new(DiagnosticGroup.Syntax, 3009);
 
     /// <summary>
     ///     A Lua script that does not parse, as the Lua analyzer reads it. While the analyzer runs it
     ///     is the one voice on Lua syntax; without it, this server's own parser reports (1-2999).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxError = new(DiagnosticGroup.Syntax, 3010);
 
     /// <summary>
@@ -1011,6 +1310,7 @@ public static class DiagnosticIds
     ///     lines, which Lua 5.0 reads as a line comment followed by code. This server's parser and the
     ///     analyzer read 5.1 and accept all of it.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxNotInLua50 = new(DiagnosticGroup.Syntax, 3011);
 
     // ── XML strictness ──
@@ -1019,21 +1319,26 @@ public static class DiagnosticIds
     // file above visible.
 
     /// <summary>The declaration ends in <c>&gt;</c> instead of <c>?&gt;</c>; the game skips to the first <c>&gt;</c>.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlMalformedDeclaration = new(DiagnosticGroup.XmlStrictness, 1);
 
     /// <summary>
     ///     An <c>&amp;</c> that starts no entity. The game reads values as raw text, so escaping it
     ///     to <c>&amp;amp;</c> would change the value: there is no repair.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlStrayAmpersand = new(DiagnosticGroup.XmlStrictness, 2);
 
     /// <summary>Any other construct standard XML rejects and the game reads.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlStrictOnly = new(DiagnosticGroup.XmlStrictness, 3);
 
     /// <summary>Text after a child element; the game skips it with a message.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlCharacterDataAfterChild = new(DiagnosticGroup.XmlStrictness, 4);
 
     /// <summary>A value ending in whitespace the game does not trim (it trims space, tab, CR, LF only).</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlUntrimmedValueCharacter = new(DiagnosticGroup.XmlStrictness, 5);
 
     /// <summary>
@@ -1042,6 +1347,7 @@ public static class DiagnosticIds
     ///     in mods, so OFF by default: a project's <c>.aetswg/suppressions.json</c> carries it from
     ///     the start, and removing that entry turns it on.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlCommentInsideValue = new(DiagnosticGroup.XmlStrictness, 6);
 
     // ── Suppression ──
@@ -1050,9 +1356,11 @@ public static class DiagnosticIds
     // directive looks exactly like a diagnostic that refuses to go away.
 
     /// <summary>An entry in a directive's rule list that is not an id or a group wildcard.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionUnknownRule = new(DiagnosticGroup.Suppression, 1);
 
     /// <summary>A suppression directive that names no diagnostic at all.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionNoRules = new(DiagnosticGroup.Suppression, 2);
 
     // ── Preview ──
@@ -1061,30 +1369,38 @@ public static class DiagnosticIds
     // silencing that is silencing one thing, not two.
 
     /// <summary>The subject asked for does not resolve to anything at all.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewSubjectNotFound = new(DiagnosticGroup.Preview, 1);
 
     /// <summary>A model file the subject names is not in the project or the game data.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelNotFound = new(DiagnosticGroup.Preview, 2);
 
     /// <summary>
     ///     A file that is neither an Alamo model nor a particle system. A renamed or truncated file
     ///     looks exactly like this.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewNotAModel = new(DiagnosticGroup.Preview, 3);
 
     /// <summary>A model that is there but could not be read.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelUnreadable = new(DiagnosticGroup.Preview, 4);
 
     /// <summary>The subject inherits in a cycle, so the assembled scene may be incomplete.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewInheritanceCycle = new(DiagnosticGroup.Preview, 5);
 
     /// <summary>The object declares no tactical model, so there is nothing to draw.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewNoTacticalModel = new(DiagnosticGroup.Preview, 6);
 
     /// <summary>A hardpoint is attached but defined nowhere.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointNotDefined = new(DiagnosticGroup.Preview, 7);
 
     /// <summary>A hardpoint's attached model is not there.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointModelNotFound =
         new(DiagnosticGroup.Preview, 8);
 
@@ -1094,42 +1410,52 @@ public static class DiagnosticIds
     ///     that unset too, and its <c>Model_To_Attach</c> is never attached. Reported when it names
     ///     a model or no fire bone either; one placed at its fire bone with no model loses nothing.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewHardpointNoBone = new(DiagnosticGroup.Preview, 9);
 
     /// <summary>A hardpoint attaches to a bone the hull does not have.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointBoneMissing =
         new(DiagnosticGroup.Preview, 10);
 
     /// <summary>A death clone is named by the object but defined nowhere.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewDeathCloneNotDefined =
         new(DiagnosticGroup.Preview, 11);
 
     /// <summary>A breakoff prop is named but defined nowhere, so the hardpoint vanishes.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewBreakoffPropNotDefined =
         new(DiagnosticGroup.Preview, 12);
 
     /// <summary>A projectile is fired by the object but defined nowhere.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewProjectileNotDefined =
         new(DiagnosticGroup.Preview, 13);
 
     /// <summary>An effect names an ability by its prefix that the object does not declare.</summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewUnboundAbilityEffect =
         new(DiagnosticGroup.Preview, 14);
 
     /// <summary>GameConstants maps no targeting reticle for a hardpoint type the object attaches.</summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewNoReticleForType = new(DiagnosticGroup.Preview, 15);
 
     /// <summary>
     ///     An animation override whose skeleton differs from the hull's. Informational: the
     ///     clips still play, bound by bone index.
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewAnimationSkeletonMismatch =
         new(DiagnosticGroup.Preview, 16);
 
     /// <summary>A WEAPON behaviour whose model declares no MuzzleA bone to fire from.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewNoMuzzleBones = new(DiagnosticGroup.Preview, 17);
 
     /// <summary>An ability icon that is in neither the mega texture nor the loose icon sources.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewAbilityIconNotFound =
         new(DiagnosticGroup.Preview, 18);
 
@@ -1144,6 +1470,7 @@ public static class DiagnosticIds
     ///     <see cref="PreviewHardpointNoBone" />: an author suppressing "this hardpoint is placed
     ///     sloppily" must not thereby silence "this unit cannot be killed".
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewTargetableHardpointNoBone =
         new(DiagnosticGroup.Preview, 19);
 
@@ -1156,6 +1483,7 @@ public static class DiagnosticIds
     ///     carrying more than this object asks of it, exactly like a <c>PTE_</c> effect on a unit
     ///     with no TURBO or a stealth shell on a unit with no cloak - and it is never reported.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewDamageStageNotInModel =
         new(DiagnosticGroup.Preview, 20);
 
@@ -1180,6 +1508,7 @@ public static class DiagnosticIds
     ///         purpose.
     ///     </para>
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewHardpointUnreachable =
         new(DiagnosticGroup.Preview, 21);
 
@@ -1192,6 +1521,7 @@ public static class DiagnosticIds
     ///     property block all skip an unknown id rather than fail. A warning, because the file
     ///     holds a setting that nothing applies. Two shipped files carry one such property.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewParticleUnreadByGame =
         new(DiagnosticGroup.Preview, 22);
 
@@ -1203,6 +1533,7 @@ public static class DiagnosticIds
     ///     Information rather than a warning - it is editor state, harmless in game - but said,
     ///     so that it is clear the file carries more than the game uses.
     /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewParticleIgnoredByGame =
         new(DiagnosticGroup.Preview, 23);
 
@@ -1212,6 +1543,7 @@ public static class DiagnosticIds
     ///     opens without those clips. Warning, said once per subject with the files named and where files
     ///     are read from, because a clip that is not offered looks exactly like one that never existed (#465).
     /// </summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewAnimationFilesUnread =
         new(DiagnosticGroup.Preview, 24);
 
@@ -1222,38 +1554,50 @@ public static class DiagnosticIds
     // FoC: those are the bulk, and noise). LuaAnalyzerRulePolicy holds the mapping.
 
     /// <summary>A local, parameter or loop variable that is never read.</summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnused = new(DiagnosticGroup.LuaAnalyzer, 1);
 
     /// <summary>A local declared again in the same scope, hiding the first.</summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLocal = new(DiagnosticGroup.LuaAnalyzer, 2);
 
     /// <summary>A label declared twice.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLabel = new(DiagnosticGroup.LuaAnalyzer, 3);
 
     /// <summary>Code after a return, break or error that never runs.</summary>
+    [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnreachableCode = new(DiagnosticGroup.LuaAnalyzer, 4);
 
     /// <summary>A multiple assignment with more targets than values.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUnbalancedAssignments = new(DiagnosticGroup.LuaAnalyzer, 5);
 
     /// <summary>A table constructor giving one key twice; the second wins.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerDuplicateIndex = new(DiagnosticGroup.LuaAnalyzer, 6);
 
     /// <summary>A for loop's control variable assigned inside the loop.</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerIterVariableReassign = new(DiagnosticGroup.LuaAnalyzer, 7);
 
     /// <summary>A malformed annotation comment (<c>---@</c>).</summary>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerDocSyntaxError = new(DiagnosticGroup.LuaAnalyzer, 8);
 
     /// <summary>A <c>---@param</c> naming no parameter of the function.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUndefinedDocParam = new(DiagnosticGroup.LuaAnalyzer, 9);
 
     /// <summary>A <c>---@field</c> declared twice on one class.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerDuplicateDocField = new(DiagnosticGroup.LuaAnalyzer, 10);
 
     /// <summary>An argument past the parameters of the Lua function called, which Lua drops.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedundantParameter = new(DiagnosticGroup.LuaAnalyzer, 11);
 
     /// <summary>A member an engine type does not have: the engine defines all of its members.</summary>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUndefinedField = new(DiagnosticGroup.LuaAnalyzer, 12);
 }

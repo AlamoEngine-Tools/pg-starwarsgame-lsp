@@ -20,7 +20,7 @@ public sealed partial class FloatVector3ListHandler : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatVector3List_IsNotAValidFloat", fact.Tag.Tag),
                     Id: DiagnosticIds.FloatVector3ListEmpty)
             ];
@@ -29,14 +29,14 @@ public sealed partial class FloatVector3ListHandler : SingleValueTypeHandlerBase
         if (parts.Length == 0 || parts.Length % 3 != 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatVector3List_IsNotAValidFloat2", trimmed, fact.Tag.Tag))
             ];
 
         if (parts.Any(p => !EngineNumber.TryParseFloat(p, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatVector3List_IsNotAValidFloat3", trimmed, fact.Tag.Tag))
             ];
 

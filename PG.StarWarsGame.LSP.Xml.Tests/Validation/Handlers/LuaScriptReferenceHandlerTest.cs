@@ -77,7 +77,7 @@ public sealed class LuaScriptReferenceHandlerTest
     {
         var d = Assert.Single(Sut.Handle(Fact("NoSuchPlan"), CtxWith("data/scripts/gameobject/bobafettplan.lua")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.LuaScriptExistence, d.Id);
         Assert.Contains("'NoSuchPlan'", d.Message);
     }
@@ -92,7 +92,7 @@ public sealed class LuaScriptReferenceHandlerTest
         var d = Assert.Single(Sut.Handle(Fact(@"Heroes\BobaFettPlan"),
             CtxWith("data/scripts/gameobject/heroes/bobafettplan.lua")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.LuaScriptBackslash, d.Id);
     }
 
@@ -106,7 +106,7 @@ public sealed class LuaScriptReferenceHandlerTest
         var d = Assert.Single(Sut.Handle(Fact("../Story/BobaFettPlan"),
             CtxWith("data/scripts/story/bobafettplan.lua")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.LuaScriptParentPath, d.Id);
     }
 
@@ -119,7 +119,7 @@ public sealed class LuaScriptReferenceHandlerTest
         var d = Assert.Single(Sut.Handle(Fact(value),
             CtxWith("data/scripts/gameobject/bobafettplan.lua", "data/scripts/gameobject/bobafettplan.lc")));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(DiagnosticIds.LuaScriptExtension, d.Id);
     }
 
@@ -134,7 +134,7 @@ public sealed class LuaScriptReferenceHandlerTest
     {
         var d = Assert.Single(Sut.Handle(Fact("BobaFettPlan"), CtxWith(path)));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.LuaScriptOutsideGameObject, d.Id);
     }
 

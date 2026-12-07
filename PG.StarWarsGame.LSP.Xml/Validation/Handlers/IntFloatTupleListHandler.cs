@@ -29,7 +29,7 @@ public sealed class IntFloatTupleListHandler : CommaSeparatedPairHandlerBase
 
             if (!LenientIntParser.TryParse(intToken, out var intValue, out var wasFloat))
             {
-                results.Add(AtToken(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(AtToken(new XmlDiagnosticResult(
                         ctx.Messages.Format("IntFloatTupleList_IsNotAValidInteger", intToken, fact.Tag.Tag)),
                     fact, intOffset, intToken.Length));
             }
@@ -37,14 +37,14 @@ public sealed class IntFloatTupleListHandler : CommaSeparatedPairHandlerBase
             {
                 // Consistent int-slot policy: floats are accepted (the game truncates) but warned.
                 var corrected = intValue.ToString();
-                results.Add(AtToken(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                results.Add(AtToken(new XmlDiagnosticResult(
                         ctx.Messages.Format("IntFloatTupleList_IsAFloatButExpects", intToken, fact.Tag.Tag, corrected),
                         SuggestedFix: corrected, Id: DiagnosticIds.IntFloatTupleListFloatWhereIntExpected),
                     fact, intOffset, intToken.Length));
             }
 
             if (!EngineNumber.TryParseFloat(floatToken, out _))
-                results.Add(AtToken(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(AtToken(new XmlDiagnosticResult(
                         ctx.Messages.Format("IntFloatTupleList_IsNotAValidFloat", floatToken, fact.Tag.Tag)),
                     fact, floatOffset, floatToken.Length));
         }
@@ -54,7 +54,7 @@ public sealed class IntFloatTupleListHandler : CommaSeparatedPairHandlerBase
 
     private static XmlDiagnosticResult Error(XmlTagValueFact fact, string trimmed, IMessageCatalog messages)
     {
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             messages.Format("IntFloatTupleList_IsNotAValidInt", trimmed, fact.Tag.Tag));
     }
 }

@@ -74,7 +74,7 @@ public sealed class AttackDistanceBeyondHardpointRangeHandlerTest
             Hardpoint("HP_Laser", "HARD_POINT_WEAPON_LASER", "800.0"),
             Hardpoint("HP_Engine", "HARD_POINT_ENGINE", null))).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.AttackDistanceBeyondHardpointRange, d.Id);
         Assert.Contains("2000", d.Message);
         Assert.Contains("800", d.Message);

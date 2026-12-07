@@ -23,7 +23,7 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
         if (!EngineNumber.TryParseFloat(trimmed, out var floatVal))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("Uint_IsNotAValidNumber", trimmed, fact.Tag.Tag))
             ];
 
@@ -34,7 +34,7 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
         var corrected = ((uint)clamped).ToString();
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("Uint_IsNotAValidNon", trimmed, fact.Tag.Tag, corrected),
                 SuggestedFix: corrected, Id: DiagnosticIds.UintNegativeOrFractional)
         ];

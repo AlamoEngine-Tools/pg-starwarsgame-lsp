@@ -50,11 +50,11 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
         {
             XmlDiagnosticResult result;
             if (!accepted.TryGetValue(token, out var member))
-                result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                result = new XmlDiagnosticResult(
                     ctx.Messages.Format("DynamicEnumValue_IsNotAKnownValue", token, tag.Enum!.Name, tag.Tag),
                     Id: DiagnosticIds.DynamicEnumValue);
             else if (member.Notes.Has(SchemaNoteKind.Deprecated))
-                result = new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                result = new XmlDiagnosticResult(
                     ctx.Messages.Format("EnumToken_Deprecated", token),
                     Id: DiagnosticIds.EnumValueDeprecated);
             else
@@ -76,7 +76,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
         if (string.IsNullOrEmpty(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("DynamicEnumValue_IsNotAValidEnum", fact.Tag.Tag),
                     Id: DiagnosticIds.DynamicEnumEmptyValue)
             ];
@@ -86,7 +86,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
         if (!isFlagList && trimmed.Contains('|'))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("DynamicEnumValue_ExpectsASingleEnumIdentifier", fact.Tag.Tag),
                     Id: DiagnosticIds.DynamicEnumOrNotAllowed)
             ];
@@ -97,7 +97,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
             if (part.Length == 0 || !SegmentPattern().IsMatch(part))
                 return
                 [
-                    new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                    new XmlDiagnosticResult(
                         ctx.Messages.Format("DynamicEnumValue_IsNotAValidEnum2", trimmed, fact.Tag.Tag),
                         Id: DiagnosticIds.DynamicEnumInvalidIdentifier)
                 ];
@@ -119,7 +119,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
                     if (!valid.Contains(seg))
                         return
                         [
-                            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                            new XmlDiagnosticResult(
                                 ctx.Messages.Format("DynamicEnumValue_IsNotAKnownValue", seg, enumDef.Name,
                                     fact.Tag.Tag))
                         ];
@@ -135,8 +135,10 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
                     if (!valid.Contains(seg))
                         return
                         [
-                            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
-                                ctx.Messages.Format("DynamicEnumValue_IsNotAKnownValue2", seg, enumDef.Name))
+                            new XmlDiagnosticResult(
+                                ctx.Messages.Format("DynamicEnumValue_IsNotAKnownValue2", seg, enumDef.Name),
+                                // The list comes from data the baseline may not hold in full.
+                                Level: DiagnosticLevel.Warning)
                         ];
         }
 

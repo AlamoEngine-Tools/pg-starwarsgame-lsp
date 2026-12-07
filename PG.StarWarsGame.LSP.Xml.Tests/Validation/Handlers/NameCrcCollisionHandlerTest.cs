@@ -28,7 +28,7 @@ public sealed class NameCrcCollisionHandlerTest
 
         var d = Assert.Single(new NameCrcCollisionHandler().Handle(Fact(other), XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(
             "'E2E_CRC_BXO9XL' has the same name hash as 'E2E_CRC_CDATBA' (0xC492BBC0). The engine finds objects by that hash, so only the one it loads first can be referenced.",
             d.Message);

@@ -17,7 +17,7 @@ public sealed class UnknownDialogCommandHandler : IDialogDiagnosticsHandler
         if (fact.Def is not null) yield break;
 
         var command = fact.Command;
-        yield return new DialogDiagnostic(XmlDiagnosticSeverity.Error,
+        yield return new DialogDiagnostic(
             new CatalogueText("UnknownDialogCommand_Unknown", command.RawName),
             command.Line, command.Column, command.Column + command.RawName.Length);
     }

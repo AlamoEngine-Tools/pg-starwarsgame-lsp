@@ -42,7 +42,7 @@ public sealed class StoryParamEnumHandlerTest
         var fact = MakeFact(MakeEnum("RED", "GREEN"), "YELLOW");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("YELLOW", d.Message);
     }
 
@@ -59,7 +59,7 @@ public sealed class StoryParamEnumHandlerTest
         var fact = MakeFact(MakeEnum("A", "B"), "A INVALID");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("INVALID", d.Message);
     }
 

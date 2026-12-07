@@ -18,7 +18,7 @@ public sealed class PositionLabelHandler : SingleValueTypeHandlerBase
         if (fact.RawValue.Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PositionLabel_IsNotAValidPosition", fact.Tag.Tag))
             ];
 

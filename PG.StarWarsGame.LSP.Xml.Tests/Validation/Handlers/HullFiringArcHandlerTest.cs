@@ -53,7 +53,7 @@ public sealed class HullFiringArcHandlerTest
             T("Turret_Rotate_Extent_Degrees", "20.0"),
             T("Turret_Elevate_Extent_Degrees", "40.0"))).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Equal(DiagnosticIds.HullFiringArc, d.Id);
         Assert.Contains("X-Wing", d.Message);
         Assert.Contains("Turret_Rotate_Extent_Degrees", d.Message);

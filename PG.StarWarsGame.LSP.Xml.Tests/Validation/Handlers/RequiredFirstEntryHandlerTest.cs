@@ -48,7 +48,7 @@ public sealed class RequiredFirstEntryHandlerTest
     {
         var d = Assert.Single(Run(DamageTypes, "Damage_Explosive, Damage_Default, Damage_Laser"));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Damage_Default", d.Message);
         Assert.Contains("first", d.Message);
     }

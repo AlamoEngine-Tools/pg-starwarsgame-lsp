@@ -22,9 +22,11 @@ public sealed class AudioParamIntHandler : NumberValueHandlerBase
         var corrected = ((int)Math.Truncate(floatVal)).ToString();
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("AudioParamInt_IsNotAValidAudio", trimmed, fact.Tag.Tag, corrected),
-                SuggestedFix: corrected)
+                SuggestedFix: corrected,
+                // A number, only out of range: less than the id's Error for a value that is no number.
+                Level: DiagnosticLevel.Warning)
         ];
     }
 }

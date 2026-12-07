@@ -70,7 +70,7 @@ internal static class LuaVersionSyntaxAnalyzer
         return new LspDiagnostic
         {
             Code = new LspDiagnosticCode(DiagnosticIds.LuaSyntaxNotInLua50.ToString()),
-            Severity = LspDiagnosticSeverity.Error,
+            Severity = DiagnosticIds.LuaSyntaxNotInLua50.DeclaredLevel.ToLsp(),
             Message = message,
             Range = new LspRange(
                 new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),

@@ -107,7 +107,7 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
         var diagnostics = new List<Diagnostic>();
 
         foreach (var problem in document.Problems)
-            diagnostics.Add(ToLspDiagnostic(new DialogDiagnostic(XmlDiagnosticSeverity.Error,
+            diagnostics.Add(ToLspDiagnostic(new DialogDiagnostic(
                 problem.Message, problem.Line, problem.Column, problem.EndColumn,
                 DiagnosticIds.DialogParseError)));
 

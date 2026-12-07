@@ -25,7 +25,7 @@ public sealed class VariantTagNotSupportedHandler : XmlDiagnosticsHandler<Varian
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantTagNotSupported_DoesNothingOnAOnly", fact.TagName, fact.TypeName))
         ];
     }

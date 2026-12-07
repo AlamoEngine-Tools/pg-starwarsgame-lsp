@@ -24,7 +24,7 @@ public sealed class TypeMismatchHandlerTest
         var fact = new XmlReferenceFact("file:///test.xml", 1, 0, 2, "X1", sym, "SpaceUnit");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("X1", d.Message);
         Assert.Contains("SpaceUnit", d.Message);
         Assert.Contains("GroundUnit", d.Message);

@@ -20,7 +20,7 @@ public sealed class InaccuracyMapHandler : CommaSeparatedPairHandlerBase
             !EngineNumber.TryParseFloat(parts[1].Trim(), out _))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("InaccuracyMap_IsNotAValidInaccuracy", fact.RawValue.Trim(), fact.Tag.Tag))
             ];
 
@@ -31,7 +31,7 @@ public sealed class InaccuracyMapHandler : CommaSeparatedPairHandlerBase
         if (valid is not null && !valid.Contains(category))
             return
             [
-                AtPairSlot(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                AtPairSlot(new XmlDiagnosticResult(
                         ctx.Messages.Format("InaccuracyMap_IsNotAKnownGameobjectcategorytype", category, fact.Tag.Tag),
                         Id: DiagnosticIds.InaccuracyMapUnknownCategory),
                     fact, 0)

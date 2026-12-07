@@ -56,7 +56,7 @@ internal static class LuaCallFormAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaNoCallFormFits.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaNoCallFormFits.DeclaredLevel.ToLsp(),
                 Message = messages.Format("LuaCallForm_NoFormFits", callee.Name, $"({string.Join(", ", seen)})"),
                 Range = RangeOf(call.GetLocation()),
                 Source = AppProperties.LspServerId

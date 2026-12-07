@@ -37,7 +37,7 @@ public sealed class DialogArgValueHandler : IDialogDiagnosticsHandler
             };
 
             if (message is not null)
-                yield return new DialogDiagnostic(XmlDiagnosticSeverity.Error, message,
+                yield return new DialogDiagnostic(message,
                     arg.Line, arg.Column, arg.Column + arg.Text.Length);
         }
     }

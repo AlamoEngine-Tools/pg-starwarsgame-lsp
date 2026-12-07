@@ -28,7 +28,7 @@ public sealed class MissingRequiredTagHandler : XmlDiagnosticsHandler<MissingReq
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("MissingRequiredTag_IsNotSetNeedsIt", fact.TagName, fact.OwningType, consequence),
                 EngineRepair: fact.InsertionEdits is null
                     ? null

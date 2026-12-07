@@ -38,6 +38,6 @@ public sealed class UnknownTagHandler : XmlDiagnosticsHandler<XmlUnknownTagFact>
             ? ctx.Messages.Format("UnknownTag_IsNotAKnownTag", fact.TagName, fact.OwnerElement)
             : ctx.Messages.Format("UnknownTag_IsNotAKnownTag2", fact.TagName, fact.OwnerElement, fact.Suggestion);
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message)];
+        return [new XmlDiagnosticResult(message)];
     }
 }

@@ -21,7 +21,7 @@ public sealed class ConditionalSpeechEventHandler : SingleValueTypeHandlerBase
         if (parts.Length < 2 || parts.Any(p => p.Trim().Length == 0))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ConditionalSpeechEvent_IsNotAValidConditional", trimmed, fact.Tag.Tag))
             ];
 

@@ -324,6 +324,54 @@
   <data name="DeprecatedTag_IsDeprecatedAndShouldNot" xml:space="preserve">
     <value>&lt;{0}&gt; is deprecated and should not be used.</value>
   </data>
+  <data name="DiagnosticGroupDescription_Assets" xml:space="preserve">
+    <value>Model, texture, audio and map files that are missing or unreadable</value>
+  </data>
+  <data name="DiagnosticGroupDescription_CrossTag" xml:space="preserve">
+    <value>Rules spanning several tags of one object</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Engine" xml:space="preserve">
+    <value>XML data and Lua scripts that conflict with behaviour compiled into the game engine</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Enums" xml:space="preserve">
+    <value>Values outside the set their enum allows</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Localisation" xml:space="preserve">
+    <value>Localisation keys and the text tables behind them</value>
+  </data>
+  <data name="DiagnosticGroupDescription_LuaAnalyzer" xml:space="preserve">
+    <value>Unused or redefined locals, unreachable code and other findings that hold for any Lua</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Preview" xml:space="preserve">
+    <value>Missing models, bones and definitions found while assembling a unit for the model preview</value>
+  </data>
+  <data name="DiagnosticGroupDescription_References" xml:space="preserve">
+    <value>References that do not resolve, or are empty where a target is required</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Story" xml:space="preserve">
+    <value>Story chains, plot graphs, story event parameters and campaign story attachment</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Structure" xml:space="preserve">
+    <value>Duplicated singleton tags and misplaced or repeated elements</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Suppression" xml:space="preserve">
+    <value>Suppression comments that name nothing valid or cover nothing</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Symbols" xml:space="preserve">
+    <value>Unnamed objects, names defined more than once, and names whose CRC-32 collides</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Syntax" xml:space="preserve">
+    <value>Files that do not parse, including XML files the game drops</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Values" xml:space="preserve">
+    <value>Malformed numbers, booleans and tuples, and lists with the wrong number of items</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Variants" xml:space="preserve">
+    <value>Inheritance through Variant_Of_Existing_Type</value>
+  </data>
+  <data name="DiagnosticGroupDescription_XmlStrictness" xml:space="preserve">
+    <value>XML the game reads that standard XML tools reject, or reads differently</value>
+  </data>
   <data name="DiagnosticGroup_Assets" xml:space="preserve">
     <value>Asset files</value>
   </data>

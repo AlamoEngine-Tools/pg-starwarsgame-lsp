@@ -49,11 +49,15 @@ public sealed class XmlDiagnosticsHandlerRegistry : IXmlDiagnosticsHandlerRegist
 
         return _byFactType[fact.GetType()].SelectMany(Stamped);
 
+        // XmlDiagnosticsHandler<TFact> stamps its own; this covers an implementation of the bare
+        // interface, which a test may register.
         IEnumerable<XmlDiagnosticResult> Stamped(IXmlDiagnosticsHandler handler)
         {
-            return handler.Handle(fact, ctx).Select(r => r.Id is null && handler.DefaultId is { } id
-                ? r with { Id = id }
-                : r);
+            return handler.Handle(fact, ctx).Select(r =>
+            {
+                XmlResultIdCheck.ThrowIfIdless(handler, r);
+                return r.Id is null && handler.DefaultId is { } id ? r with { Id = id } : r;
+            });
         }
     }
 

@@ -23,7 +23,7 @@ public sealed class DamageTypeTailHandlersTest
 
         var result = Assert.Single(handler.Handle(new DamageTypesIncompleteFact(Uri, 0, 10, 11, 2, 20), Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("2", result.Message);
         Assert.Contains("20", result.Message);
         Assert.Equal(DiagnosticIds.DamageTypesIncomplete, handler.DefaultId);
@@ -37,7 +37,7 @@ public sealed class DamageTypeTailHandlersTest
         var result = Assert.Single(handler.Handle(
             new DamageTypeOutOfOrderFact(Uri, 0, 10, 11, "Damage_Fire", "Damage_Normal", 20), Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("Damage_Fire", result.Message);
         Assert.Contains("Damage_Normal", result.Message);
         Assert.Equal(DiagnosticIds.DamageTypesOutOfOrder, handler.DefaultId);

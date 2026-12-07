@@ -42,7 +42,7 @@ public sealed class ReticleSectionBuilder(IVariantTagSource tagSource, IMessageC
             if (map.ForType(type) is { } states)
                 byType[type] = states;
             else
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewNoReticleForType, "info",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewNoReticleForType,
                     messages.Format("PreviewScene_NoReticle", type)));
 
         return new PreviewReticles(byType, new Dictionary<string, string>(),

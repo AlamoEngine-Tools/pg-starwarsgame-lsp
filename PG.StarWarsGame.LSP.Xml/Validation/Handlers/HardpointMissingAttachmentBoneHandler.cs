@@ -22,7 +22,7 @@ public sealed class HardpointMissingAttachmentBoneHandler
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("HardpointMissingAttachmentBone_HardpointIsIsDestroyableBut", fact.HardpointId))
         ];
     }

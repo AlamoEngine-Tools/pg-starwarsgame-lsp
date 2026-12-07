@@ -30,7 +30,7 @@ public sealed class IonEffectsNeverHiddenHandler : XmlDiagnosticsHandler<IonEffe
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IonEffectsNeverHidden_DrawnFromTheStart", fact.ModelName, effects))
         ];
     }

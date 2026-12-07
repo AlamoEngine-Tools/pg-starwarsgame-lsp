@@ -30,7 +30,7 @@ public sealed class SquadronOffsetsMismatchHandler : XmlDiagnosticsHandler<Squad
         return
         [
             new XmlDiagnosticResult(
-                XmlDiagnosticSeverity.Warning,
+                
                 message,
                 SquadronSyncJson: $"{{\"expectedOffsets\":{fact.TotalUnits}}}")
         ];

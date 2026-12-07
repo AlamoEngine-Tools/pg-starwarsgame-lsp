@@ -48,7 +48,7 @@ public sealed class AllowedValuesHandler : XmlDiagnosticsHandler<XmlTagValueFact
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("AllowedValues_HereOnlySupportsTheEngine", fact.Tag.Tag, Listed(allowed)),
                 SuggestedFix: repair,
                 FixTitle: repair is null ? null : ctx.Messages.Format("FixTitle_ApplyTheEngineSOwn", repair))

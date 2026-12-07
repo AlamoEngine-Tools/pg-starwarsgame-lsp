@@ -76,7 +76,7 @@ public sealed class DeathAnimationClipHandlerTest
             ("Land_Model_Name", "NI_Mandalorian.alo"), ("Specific_Death_Anim_Type", "Crushed"));
 
         var d = Assert.Single(Sut.Handle(Fact(), ctx).ToList());
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.DeathAnimationClip, d.Id);
         Assert.Contains("NI_Mandalorian.alo", d.Message);
         Assert.Contains("Crushed", d.Message);

@@ -45,7 +45,7 @@ public sealed class ListLengthHandlerBaseTest
         var d = Assert.Single(Curve.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "0.0,0.0"),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("at least two control points", d.Message, StringComparison.Ordinal);
         Assert.Contains("has 1", d.Message, StringComparison.Ordinal);
     }
@@ -95,6 +95,8 @@ public sealed class ListLengthHandlerBaseTest
 
     private sealed class BoundedListHandler : ListLengthHandlerBase
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         public override string ValidationId => "test-bounded";
         protected override int? MinimumEntries => 1;
         protected override int? MaximumEntries => 4;
@@ -103,6 +105,8 @@ public sealed class ListLengthHandlerBaseTest
 
     private sealed class EvenCountListHandler : ListLengthHandlerBase
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         public override string ValidationId => "test-even";
         protected override int? MinimumEntries => null;
         protected override int? MaximumEntries => null;

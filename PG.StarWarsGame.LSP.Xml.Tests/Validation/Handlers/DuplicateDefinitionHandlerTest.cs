@@ -41,7 +41,7 @@ public sealed class DuplicateDefinitionHandlerTest
         var d = Assert.Single(Sut.Handle(Ruled("X_Wing", self, kept, rule), XmlHandlerTestFixtures.EmptyCtx));
 
         Assert.Equal(DiagnosticIds.DefinitionNotUsed, d.Id);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("X_Wing", d.Message);
         Assert.Contains("Units.xml", d.Message);
         Assert.Contains("gameobjectfiles.xml", d.Message);
@@ -73,7 +73,7 @@ public sealed class DuplicateDefinitionHandlerTest
             XmlHandlerTestFixtures.EmptyCtx));
 
         Assert.Equal(DiagnosticIds.DefinitionMerged, d.Id);
-        Assert.Equal(XmlDiagnosticSeverity.Information, d.Severity);
+        Assert.Equal(DiagnosticLevel.Information, d.Severity);
         Assert.Contains("a.xml", d.Message);
     }
 
@@ -116,7 +116,7 @@ public sealed class DuplicateDefinitionHandlerTest
         var d = Assert.Single(Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
 
         Assert.Equal(DiagnosticIds.DuplicateDefinition, d.Id);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("b.xml", d.Message);
         Assert.Contains("c.xml", d.Message);
         Assert.Equal(2, d.RelatedLocations!.Count);
@@ -136,7 +136,7 @@ public sealed class DuplicateDefinitionHandlerTest
         var ruled = Assert.Single(Sut.Handle(Ruled(id, sym2, sym1, DuplicateNameRule.FIRST_WINS),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, unordered.Severity);
-        Assert.Equal(XmlDiagnosticSeverity.Information, ruled.Severity);
+        Assert.Equal(DiagnosticLevel.Information, unordered.Severity);
+        Assert.Equal(DiagnosticLevel.Information, ruled.Severity);
     }
 }

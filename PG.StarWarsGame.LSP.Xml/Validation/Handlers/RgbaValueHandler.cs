@@ -21,7 +21,7 @@ public sealed partial class RgbaValueHandler : SingleValueTypeHandlerBase
         if (parts.Length is not 3 and not 4 || parts.Any(p => !IsByteComponent(p, out _, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("RgbaValue_IsNotAValidRgba", trimmed, fact.Tag.Tag))
             ];
 
@@ -40,7 +40,7 @@ public sealed partial class RgbaValueHandler : SingleValueTypeHandlerBase
             var fix = string.Join(" ", corrected);
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("RgbaValue_ContainsFloatComponentsButExpects", trimmed, fact.Tag.Tag, fix),
                     SuggestedFix: fix, Id: DiagnosticIds.RgbaValueFloatWhereIntExpected)
             ];

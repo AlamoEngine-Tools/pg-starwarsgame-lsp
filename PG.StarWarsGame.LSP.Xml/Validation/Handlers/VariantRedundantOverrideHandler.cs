@@ -15,7 +15,7 @@ public sealed class VariantRedundantOverrideHandler : XmlDiagnosticsHandler<Vari
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Hint,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("VariantRedundantOverride_TagHasTheSameValue", fact.TagName),
                 Tags: [XmlDiagnosticTag.Unnecessary],
                 RemoveRedundantOverride: true)

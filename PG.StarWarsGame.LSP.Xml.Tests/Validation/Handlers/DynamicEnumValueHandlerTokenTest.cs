@@ -69,7 +69,7 @@ public sealed class DynamicEnumValueHandlerTokenTest
 
         var result = Assert.Single(Handle(tag, "SELECTABLE, TYPO_MODULE", 4, 10));
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Equal(DiagnosticIds.DynamicEnumValue, result.Id);
         Assert.Contains("TYPO_MODULE", result.Message);
         Assert.Contains("BehaviorModule", result.Message);
@@ -103,7 +103,7 @@ public sealed class DynamicEnumValueHandlerTokenTest
 
         var result = Assert.Single(Handle(tag, "SELECTABLE, OLD_MODULE"));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Equal(DiagnosticIds.EnumValueDeprecated, result.Id);
         Assert.Contains("OLD_MODULE", result.Message);
     }
