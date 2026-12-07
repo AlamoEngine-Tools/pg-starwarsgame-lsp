@@ -380,65 +380,180 @@ public static class DiagnosticIds
     public static readonly DiagnosticId CaseOnlyMatch = new(DiagnosticGroup.References, 36);
 
     // ── Enums ──
+    /// <summary>
+    ///     An ability flag that is not a flag name and a boolean separated by a comma.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>Mod_Flag</c>, whose value is <c>FlagType, Boolean</c>, such as
+    ///     <c>ALLOW_TARGET_DIMINISHING_FIREPOWER, false</c>. The boolean is one of <c>true</c>,
+    ///     <c>false</c>, <c>yes</c>, <c>no</c>, <c>1</c> or <c>0</c>, in any letter case. The flag name
+    ///     is checked only for being present.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModFlag = new(DiagnosticGroup.Enums, 1);
+
+    /// <summary>An empty value where a 3D sound provider name belongs.</summary>
+    /// <remarks>Checked in <c>MSS_3D_Provider_Name</c>. The name itself is not checked.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Audio3DProviderName = new(DiagnosticGroup.Enums, 2);
+
+    /// <summary>An empty value where a cable render mode belongs.</summary>
+    /// <remarks>Checked in <c>Cable_Render_Mode</c>. The mode itself is not checked.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CableRenderMode = new(DiagnosticGroup.Enums, 3);
+
+    /// <summary>An empty value where a command bar property belongs.</summary>
+    /// <remarks>
+    ///     Checked in the command bar component tags, such as <c>Can_Animate</c> and
+    ///     <c>Loop_Anim</c>. The value itself is not checked.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CommandBarProperty = new(DiagnosticGroup.Enums, 4);
+
+    /// <summary>A projectile category that is empty or is no member of <c>ProjectileCategory</c>.</summary>
+    /// <remarks>Checked in <c>Projectile_Category</c>. Letter case is ignored.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategory = new(DiagnosticGroup.Enums, 5);
+
+    /// <summary>An empty value where a ship class belongs.</summary>
+    /// <remarks>
+    ///     Checked in <c>Ship_Class</c>, which targeting priority sets use. The class itself is not
+    ///     checked against <c>ShipClassType</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ShipClassType = new(DiagnosticGroup.Enums, 6);
+
+    /// <summary>A story event or reward parameter that names no member of its enum.</summary>
+    /// <remarks>
+    ///     Checked for the parameters the event or reward type declares as an enum. The value may hold
+    ///     several members separated by spaces, and each is checked. Letter case is ignored.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryParamEnum = new(DiagnosticGroup.Enums, 7);
+
+    /// <summary>A comma-separated list of enum members holding a name that is no member.</summary>
+    /// <remarks>
+    ///     Checked in the campaign victory conditions, such as <c>Good_Victory_Conditions</c>, and in
+    ///     <c>Hard_Point_Priorities</c> and <c>Hard_Point_Exclusions</c> of a targeting priority set,
+    ///     each against the enum its tag names. Items may be written one per line. Letter case is
+    ///     ignored. The first unknown item is reported.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VictoryConditionList = new(DiagnosticGroup.Enums, 8);
+
+    /// <summary>A value that names no member of its tag's enum.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Reported wherever a tag holds one or more enum members by name, each unknown name on
+    ///         itself. Letter case is ignored. A tag limited to some groups of its enum accepts only the
+    ///         members of those groups and the members in no group.
+    ///     </para>
+    ///     <para>
+    ///         An enum whose members are defined in the game's data files, such as armour or damage
+    ///         types, is known only as far as the game's files and the project define it, so an
+    ///         unknown member of one is a warning. Other findings on such a value have rules of their
+    ///         own: an empty value <c>aetswg-003-0040</c>, a <c>|</c> where one member belongs
+    ///         <c>aetswg-003-0039</c>, a name that is no identifier <c>aetswg-003-0038</c> and a
+    ///         deprecated member <c>aetswg-006-0014</c>.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumValue = new(DiagnosticGroup.Enums, 9);
+
+    /// <summary>An ability sound entry whose ability type is no member of <c>AbilityType</c>.</summary>
+    /// <remarks>
+    ///     Checked in the faction's ability toggle sounds, such as
+    ///     <c>SFXEvent_GUI_Toggle_Non_Hero_Ability_On</c>. The rest of the entry is checked by
+    ///     <c>aetswg-001-0002</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilitySfxMapUnknownAbilityType = new(DiagnosticGroup.Enums, 10);
+
+    /// <summary>A damage modifier whose armour type no armour type definition names.</summary>
+    /// <remarks>
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
+    ///     Armour types are defined in the game's data files, so they are known only as far as the
+    ///     game's files and the project define them, and the finding is a warning.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownArmorType = new(DiagnosticGroup.Enums, 11);
+
+    /// <summary>A damage modifier whose damage type no damage type definition names.</summary>
+    /// <remarks>
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
+    ///     Damage types are defined in the game's data files, so they are known only as far as the
+    ///     game's files and the project define them, and the finding is a warning.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownDamageType = new(DiagnosticGroup.Enums, 12);
+
+    /// <summary>A hardpoint sound entry whose hardpoint type is no member of <c>HardPointType</c>.</summary>
+    /// <remarks>
+    ///     Checked in <c>SFXEvent_Attack_Hardpoint</c> and <c>SFXEvent_Hardpoint_Destroyed</c>. The rest
+    ///     of the entry is checked by <c>aetswg-001-0009</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMapUnknownType = new(DiagnosticGroup.Enums, 13);
+
+    /// <summary>An inaccuracy entry whose category no game object category names.</summary>
+    /// <remarks>
+    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, whose value
+    ///     is a category and a number, such as <c>Infantry, 2.0</c>. The categories are defined in the
+    ///     game's data files and are checked once the game's files are indexed.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMapUnknownCategory = new(DiagnosticGroup.Enums, 14);
+
+    /// <summary>An autoresolve exclusion whose mode is neither <c>land</c> nor <c>space</c>.</summary>
+    /// <remarks>
+    ///     Checked in <c>Autoresolve_Exclusion_Locations</c>, which holds planets each followed by the
+    ///     mode the planet is excluded in. The game compares the mode with <c>land</c> and
+    ///     <c>space</c> only, in any letter case, so any other mode excludes nothing.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeUnknownMode = new(DiagnosticGroup.Enums, 15);
 
-    /// <summary>A dialog command the schema's command set does not contain.</summary>
+    /// <summary>A story dialog command that is no known command.</summary>
+    /// <remarks>
+    ///     A missing space reads as an unknown command: <c>TEXTCOLOR255 255 255 176</c>, from a
+    ///     shipped tutorial dialog, is the command <c>TEXTCOLOR255</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogUnknownCommand = new(DiagnosticGroup.Enums, 16);
 
-    /// <summary>
-    ///     A value that the enum allows but this OWNER does not - the engine names the one style it
-    ///     supports and overwrites anything else.
-    /// </summary>
+    // Separate from DynamicEnumValue, which reports a value no owner accepts: suppressing "this
+    // ability is fussier than the enum" must not silence "that value does not exist".
+
+    /// <summary>A value the tag allows elsewhere but its owning type does not, which the engine overwrites.</summary>
     /// <remarks>
-    ///     Separate from <see cref="DynamicEnumValue" />, which reports a value no owner accepts.
-    ///     Suppressing "this ability is fussier than the enum" must not silence "that value does not
-    ///     exist".
+    ///     Some ability types accept only one value of a tag, such as one <c>Activation_Style</c>, or
+    ///     <c>Causes_Despawn</c> set to yes. The engine does not refuse another value: it replaces it
+    ///     with the one it supports, so the ability runs on a value the file does not hold. Where one
+    ///     value is allowed, the finding offers to write it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueNotAllowedHere = new(DiagnosticGroup.Enums, 17);
 
     /// <summary>
     ///     An unknown projectile category in <c>Projectile_Types_Targeted</c>, which makes a point
-    ///     defence silently ignore that projectile.
+    ///     defence ignore that projectile.
     /// </summary>
+    /// <remarks>
+    ///     The tag lists the projectile categories a point defence laser shoots down. A misspelt
+    ///     category does not fail the load; it never matches, so the turret does not fire at that
+    ///     projectile. Letter case is ignored, and items may be written one per line.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategoryList = new(DiagnosticGroup.Enums, 18);
 
-    /// <summary>
-    ///     An enum-typed item of a slotted tuple value names no value of its enum - the terrain of a
-    ///     <c>Land_Terrain_Model_Mapping</c> pair. Its own id rather than the whole-tag enum check's,
-    ///     so the two can be suppressed apart.
-    /// </summary>
+    // Its own id rather than the whole-tag enum check's, so the two can be suppressed apart.
+
+    /// <summary>An item of a tuple value that names no member of the enum its place in the tuple expects.</summary>
+    /// <remarks>
+    ///     Checked item by item in tags that hold groups of items, such as the terrain of each
+    ///     <c>Land_Terrain_Model_Mapping</c> pair, and in the items of a <c>ListMap</c>. Letter case is
+    ///     ignored. An enum defined in the game's data files is checked once its members are indexed.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotEnumValue = new(DiagnosticGroup.Enums, 19);
 
