@@ -1512,6 +1512,48 @@ export function withoutTile(layout: TileLayout, id: string): TileLayout {
     return { ...layout, tiles: layout.tiles.filter((t) => t.id !== id) };
 }
 
+/** The page definition a layout is kept for, by its id (#347): what the arrange mode says it arranges. */
+export function pageDefinitionLabel(page: string): string {
+    switch (page) {
+        case "unit":
+            return l10n.t("Unit page");
+        case "planet":
+            return l10n.t("Planet page");
+        case "upgrade":
+            return l10n.t("Upgrade page");
+        case "team":
+            return l10n.t("Team page");
+        case "gameObject":
+            return l10n.t("Game object page");
+        case "models":
+            return l10n.t("Model page");
+        case "particleSystems":
+            return l10n.t("Particle system page");
+        case "textures":
+            return l10n.t("Texture page");
+        case "audio":
+            return l10n.t("Sound page");
+        case "luaScripts":
+            return l10n.t("Lua script page");
+        case "schemaTypes":
+            return l10n.t("Schema type page");
+        case "schemaTags":
+            return l10n.t("Schema tag page");
+        case "enums":
+            return l10n.t("Enum page");
+        case "behaviours":
+            return l10n.t("Behaviour page");
+        default:
+            // Every other XML type is a page of its own, named by its type.
+            return l10n.t(
+                "{0} page",
+                page.startsWith(XML_PREFIX)
+                    ? page.slice(XML_PREFIX.length)
+                    : page,
+            );
+    }
+}
+
 function actionLabel(action: string): string {
     switch (action) {
         case "open":

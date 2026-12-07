@@ -73,6 +73,7 @@ import {
     storyEntryIcon,
     targetList,
     newTilesNotice,
+    pageDefinitionLabel,
     stackOrder,
     tileLabel,
     tileReasonLabel,
@@ -807,6 +808,16 @@ describe("withoutTile", () => {
             tiles: [layout.tiles[0]],
         });
         assert.equal(layout.tiles.length, 2);
+    });
+});
+
+describe("pageDefinitionLabel", () => {
+    it("names the page a layout is kept for (#347)", () => {
+        assert.equal(pageDefinitionLabel("unit"), "Unit page");
+        assert.equal(pageDefinitionLabel("gameObject"), "Game object page");
+        assert.equal(pageDefinitionLabel("planet"), "Planet page");
+        assert.equal(pageDefinitionLabel("xml:SFXEvent"), "SFXEvent page");
+        assert.equal(pageDefinitionLabel("models"), "Model page");
     });
 });
 

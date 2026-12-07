@@ -807,6 +807,45 @@ ${tokensCss}
     .panel.out-of-scope { background: transparent; }
     .panel.removed { border-style: dashed; background: transparent; }
 
+    /* The grid while it is arranged (#347): a dashed guide in every cell under the tiles, the cells
+       a drag would take over them, and a tile's content dimmed - its body only, so its heading
+       keeps its contrast. A spacer is a dashed box of empty space. */
+    .layout-grid.arranging { position: relative; }
+    .arrange-guide {
+        border: var(--space-1) dashed var(--colour-line);
+        border-radius: var(--radius-6);
+    }
+    .layout-grid.arranging > .panel { z-index: 1; }
+    .layout-grid.arranging .panel-body { opacity: 0.55; }
+    .layout-grid.arranging .panel.spacer { border-style: dashed; background: transparent; }
+    .arrange-ghost {
+        z-index: 2;
+        border: var(--space-2) dashed var(--colour-focus);
+        border-radius: var(--radius-6);
+        pointer-events: none;
+    }
+    .arrange-ghost.refused { border-color: var(--colour-invalid); }
+    .arrange-grip {
+        display: inline-flex;
+        padding: 0;
+        margin-right: var(--space-4);
+        border: 0;
+        background: none;
+        color: var(--colour-muted);
+        cursor: grab;
+        touch-action: none;
+    }
+    .arrange-grip:focus-visible { outline: var(--space-1) solid var(--colour-focus); }
+    .arrange-corner {
+        position: absolute;
+        right: var(--space-2);
+        bottom: var(--space-2);
+        display: inline-flex;
+        color: var(--colour-muted);
+        cursor: nwse-resize;
+        touch-action: none;
+    }
+
     /* ── Entry lists ───────────────────────────────────────────────────── */
     /* Entries a thing relates to: a name that opens it, and a quieter line saying what it is or
        where. The editor's own list colours; one with nothing to open is greyed and does nothing. */

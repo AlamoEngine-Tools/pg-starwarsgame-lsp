@@ -12,6 +12,7 @@ import * as l10n from "@vscode/l10n";
 import {
     Fragment,
     ReactNode,
+    useContext,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -48,6 +49,7 @@ import {
     tileReasonLabel,
 } from "./modBrowserModel";
 import { treeItemsFromDetail } from "./preview/modelTreeItems";
+import { ArrangeGrid, ArrangePanel, Arranging } from "./modBrowserArrange";
 import {
     buildTree,
     defaultCollapsed,
@@ -55,7 +57,7 @@ import {
 } from "./preview/previewTree";
 import { DockTile, DockTileGrid } from "./shared/DockTile";
 import { Icon, IconName, SeverityMark } from "./shared/Icon";
-import { Panel } from "./shared/Panel";
+import { Panel, PanelChrome } from "./shared/Panel";
 import { problemLook, problemTag } from "./shared/problemLook";
 import { TreeRow } from "./shared/TreeRow";
 import { SoundCanvas } from "./sound/SoundCanvas";
@@ -113,6 +115,7 @@ export function PreviewPage({
     actions,
     layers,
     handlers,
+    arranging,
 }: {
     tiles: PreviewTile[];
     /** The adapter's grid. */
@@ -122,6 +125,8 @@ export function PreviewPage({
     actions: SymbolAction[] | undefined;
     layers: GetSymbolOutlineResult["layers"];
     handlers: PreviewHandlers;
+    /** The arrange mode, while it is on (#347): the grid becomes its editor, the actions its panel. */
+    arranging?: Arranging;
 }): React.JSX.Element {
     const page = useRef<HTMLElement>(null);
     const [width, setWidth] = useState(0);
@@ -144,6 +149,32 @@ export function PreviewPage({
         cells * PREVIEW_CELL.height + (cells - 1) * PREVIEW_CELL.gap;
     // A narrow tab stacks the tiles in reading order, one to a row, each as tall as its cells.
     const placed = layout.stacked ? stackOrder(tiles) : tiles;
+
+    if (arranging) {
+        // Arranged on its grid at every width: a narrow tab scrolls rather than stacking.
+        const cell = Math.max(PREVIEW_CELL.width, layout.cellWidth);
+        return (
+            <section ref={page} className="preview beside arranging">
+                <ArrangeGrid
+                    arranging={arranging}
+                    tiles={tiles}
+                    renderTile={(tile, place) => (
+                        <Tile
+                            tile={tile}
+                            layers={layers}
+                            handlers={handlers}
+                            width={
+                                tile.width * cell +
+                                (tile.width - 1) * PREVIEW_CELL.gap
+                            }
+                            place={place}
+                        />
+                    )}
+                />
+                <ArrangePanel arranging={arranging} />
+            </section>
+        );
+    }
 
     return (
         <section
@@ -504,12 +535,27 @@ function EntryHead({
     /** Its cells, on the preview grid. */
     place: React.CSSProperties;
 }): React.JSX.Element | null {
+    // The arrange mode's controls, given from around the tile (#347): the header has no title row of
+    // its own, so it takes one while it is arranged.
+    const chrome = useContext(PanelChrome);
     const entry = tile.entry;
     if (!entry) {
         return null;
     }
     return (
-        <section className="panel entry-head" style={place}>
+        <section
+            className="panel entry-head"
+            style={chrome ? { ...place, position: "relative" } : place}
+        >
+            {chrome && (
+                <div className="dock-section-title">
+                    {chrome.start}
+                    <span className="dock-section-name">
+                        {tileLabel("identity")}
+                    </span>
+                    <span className="title-end">{chrome.end}</span>
+                </div>
+            )}
             <div className="panel-body">
                 <h2 className="entry-title">{entry.name}</h2>
                 <div className="tag-row">
@@ -617,6 +663,7 @@ function EntryHead({
                     )}
                 </dl>
             </div>
+            {chrome?.overlay}
         </section>
     );
 }

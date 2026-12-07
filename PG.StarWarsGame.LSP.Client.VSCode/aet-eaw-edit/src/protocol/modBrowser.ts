@@ -172,6 +172,10 @@ export interface GetSymbolPreviewResult {
     layout?: TileLayout | null;
     /** The catalogue's tiles a saved layout does not hold (#347): reported and offered as New, never placed. */
     newTiles?: string[];
+    /** Whether the layout is the person's saved copy rather than the page's default (#347). */
+    saved?: boolean;
+    /** The page's default layout (#347): what Reset to default brings back, and what the arrange mode marks Default. */
+    defaultLayout?: TileLayout | null;
 }
 
 /** A preview page's tiles (#347): the data object a page's default and a saved layout both are. */

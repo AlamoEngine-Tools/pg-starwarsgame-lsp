@@ -77,7 +77,8 @@ public sealed class SymbolPreviews(
     {
         if (Open(page, id) is not ({ } definition, { } entry)) return s_none;
 
-        var merged = TileLayouts.Merge(definition, savedLayouts?.Invoke(definition.Id));
+        var saved = savedLayouts?.Invoke(definition.Id);
+        var merged = TileLayouts.Merge(definition, saved);
         var layout = merged.Layout;
         List<PreviewTile> tiles =
         [
@@ -94,7 +95,7 @@ public sealed class SymbolPreviews(
         return new GetSymbolPreviewResult(definition.Adapter, tiles)
         {
             Columns = layout.Columns, Rows = layout.RowsTaken(), Page = definition.Id, Layout = layout,
-            NewTiles = merged.NewTiles
+            NewTiles = merged.NewTiles, Saved = saved is not null, DefaultLayout = definition.DefaultLayout
         };
     }
 

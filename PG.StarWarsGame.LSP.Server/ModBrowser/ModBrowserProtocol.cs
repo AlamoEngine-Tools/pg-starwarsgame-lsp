@@ -219,6 +219,15 @@ public sealed record GetSymbolPreviewResult(string? Adapter, IReadOnlyList<Previ
     ///     header and offered as New, never placed. Empty on the default layout.
     /// </summary>
     public IReadOnlyList<string> NewTiles { get; init; } = [];
+
+    /// <summary>Whether <see cref="Layout" /> is the person's saved copy rather than the page's default (#347).</summary>
+    public bool Saved { get; init; }
+
+    /// <summary>
+    ///     The page's default layout (#347): what Reset to default brings back, and the sizes and the
+    ///     column count the arrange mode marks as the default.
+    /// </summary>
+    public TileLayout? DefaultLayout { get; init; }
 }
 
 /// <summary>One tile of a preview, placed and sized in grid cells; which members it fills depends on its kind.</summary>

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { Panel } from "./Panel";
+import { Panel, PanelChrome } from "./Panel";
 
 describe("Panel", () => {
     it("titles its body with the dock section heading, so it reads as one with the docks", () => {
@@ -50,5 +50,36 @@ describe("Panel", () => {
 
         assert.match(html, /class="panel-body flush"/);
         assert.match(html, /<div class="panel-foot">15 samples<\/div>/);
+    });
+
+    // The arrange mode's controls on a tile (#347): given from around the panel, so every tile takes
+    // them however it is drawn, and a panel inside it does not.
+    it("takes the chrome given around it - before its name, after its end, over its body - and gives none inward", () => {
+        const html = renderToStaticMarkup(
+            <PanelChrome.Provider
+                value={{
+                    start: <i>grip</i>,
+                    end: <i>eye</i>,
+                    overlay: <i>corner</i>,
+                }}
+            >
+                <Panel title="Hardpoints" count={3}>
+                    <Panel title="Inner">
+                        <p>body</p>
+                    </Panel>
+                </Panel>
+            </PanelChrome.Provider>,
+        );
+
+        assert.match(
+            html,
+            /<div class="dock-section-title"><i>grip<\/i><span class="dock-section-name">Hardpoints/,
+        );
+        assert.match(
+            html,
+            /<span class="section-count">3<\/span><i>eye<\/i><\/span>/,
+        );
+        assert.match(html, /<i>corner<\/i><\/section>$/);
+        assert.equal(html.match(/grip/g)?.length, 1);
     });
 });

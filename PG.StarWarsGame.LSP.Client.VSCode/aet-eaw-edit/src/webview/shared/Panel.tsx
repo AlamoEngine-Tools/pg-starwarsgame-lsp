@@ -5,7 +5,20 @@
 // ACTION. Its heading is the dock section heading, with the same ONE .title-end for a count and
 // whatever sits at its end. Its look is .panel in dockChromeCss.
 
-import { ReactNode } from "react";
+import { createContext, ReactNode, useContext } from "react";
+
+/**
+ * Controls given to a panel from around it (#347): the arrange mode puts a grip before a tile's name,
+ * its size and hide controls after its count, and a resize corner over its body. Given rather than
+ * passed, so every tile takes them however its panel is drawn; a panel inside it takes none.
+ */
+export interface PanelChromeParts {
+    start?: ReactNode;
+    end?: ReactNode;
+    overlay?: ReactNode;
+}
+
+export const PanelChrome = createContext<PanelChromeParts | null>(null);
 
 export function Panel({
     title,
@@ -31,27 +44,35 @@ export function Panel({
     style?: React.CSSProperties;
     children: ReactNode;
 }): React.JSX.Element {
+    const chrome = useContext(PanelChrome);
     return (
         <section
             className={className === undefined ? "panel" : `panel ${className}`}
-            style={style}
+            style={chrome?.overlay ? { ...style, position: "relative" } : style}
             aria-label={title}
         >
             <div className="dock-section-title">
+                {chrome?.start}
                 <span className="dock-section-name">{title}</span>
-                {(count !== undefined || end !== undefined) && (
+                {(count !== undefined ||
+                    end !== undefined ||
+                    chrome?.end !== undefined) && (
                     <span className="title-end">
                         {count !== undefined && (
                             <span className="section-count">{count}</span>
                         )}
                         {end}
+                        {chrome?.end}
                     </span>
                 )}
             </div>
-            <div className={flush ? "panel-body flush" : "panel-body"}>
-                {children}
-            </div>
+            <PanelChrome.Provider value={null}>
+                <div className={flush ? "panel-body flush" : "panel-body"}>
+                    {children}
+                </div>
+            </PanelChrome.Provider>
             {foot !== undefined && <div className="panel-foot">{foot}</div>}
+            {chrome?.overlay}
         </section>
     );
 }

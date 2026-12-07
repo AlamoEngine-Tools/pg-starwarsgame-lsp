@@ -9,6 +9,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
+using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
 using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Xml;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
@@ -302,6 +303,9 @@ public sealed class SymbolPreviewsTest
 
         Assert.Equal("gameObject", preview.Adapter);
         Assert.Equal("gameObject", preview.Page);
+        // No saved copy: the layout is the default, which the arrange mode resets to.
+        Assert.False(preview.Saved);
+        Assert.Same(preview.Layout, preview.DefaultLayout);
         Assert.Equal((3, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
             [
@@ -449,6 +453,8 @@ public sealed class SymbolPreviewsTest
         var preview = Previews(page => page == "gameObject" ? saved : null).Preview(Page, "Star_Destroyer");
 
         Assert.Same(saved, preview.Layout);
+        Assert.True(preview.Saved);
+        Assert.Equal(PreviewPages.GenericGameObject.DefaultLayout, preview.DefaultLayout);
         Assert.Equal((2, 3), (preview.Columns, preview.Rows));
         Assert.Equal([("identity", 0, 0, 2, 1), ("entries", 0, 1, 1, 2), ("problems", 1, 1, 1, 2)], Layout(preview));
         Assert.Equal([

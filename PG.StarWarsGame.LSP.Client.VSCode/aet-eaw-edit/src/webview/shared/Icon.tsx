@@ -30,6 +30,7 @@ import {
     IconArrowLeft,
     IconArrowRight,
     IconArrowsHorizontal,
+    IconArrowsDiagonal,
     IconArrowUp,
     IconAsterisk,
     IconAtom,
@@ -75,6 +76,7 @@ import {
     IconFlame,
     IconFocus2,
     IconGauge,
+    IconGripVertical,
     IconGitBranch,
     IconGift,
     IconGridDots,
@@ -305,6 +307,12 @@ const ICONS = {
     notApplicable: IconCircleOff,
     // A saved layout's tile whose kind an update took away (#347).
     removedTile: IconCircleX,
+    // The arrange mode of a preview page (#347): the page action that turns it into its own editor,
+    // the grip a tile is moved by, its size menu, and the column stepper's lower step.
+    arrangeTiles: IconPencil,
+    tileGrip: IconGripVertical,
+    tileSize: IconArrowsDiagonal,
+    fewer: IconMinus,
     // The tree row's three states, which are Blender's - see `preview/rowEye.ts`. `inherited` is
     // the one that needed a third glyph: a row undrawn because something ABOVE it is hidden, which
     // this control cannot change. A dotted eye reads as an answer nobody asserted, which is exactly
