@@ -37,6 +37,10 @@ public static class DiagnosticIds
     }
 
     // ── References ──
+    /// <summary>
+    ///     No longer raised: it was the fallback of the ability sub-object list check, whose every
+    ///     finding carries its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId AbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 1);
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -57,16 +61,32 @@ public static class DiagnosticIds
 
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FactionReference = new(DiagnosticGroup.References, 7);
+
+    /// <summary>
+    ///     No longer raised: it was the fallback of the GUI-activated ability sub-object list check,
+    ///     whose every finding carries its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId GuiActivatedAbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 8);
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMap = new(DiagnosticGroup.References, 9);
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MusicEventReference = new(DiagnosticGroup.References, 10);
+
+    /// <summary>
+    ///     No longer raised: it was the fallback of the name reference check, whose every finding
+    ///     carries its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId NameReference = new(DiagnosticGroup.References, 11);
+
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NameReferenceList = new(DiagnosticGroup.References, 12);
+
+    /// <summary>
+    ///     No longer raised: it was the fallback of the list map check, whose every finding carries
+    ///     its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ListMap = new(DiagnosticGroup.References, 13);
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -1028,24 +1048,148 @@ public static class DiagnosticIds
     public static readonly DiagnosticId VariantTagNotSupported = new(DiagnosticGroup.Variants, 7);
 
     // ── Story ──
+    /// <summary>
+    ///     A break in the chain from a campaign to its plot manifests and story threads: a file the
+    ///     chain names that no project layer and no baseline holds, or a plot manifest without its
+    ///     root element.
+    /// </summary>
+    /// <remarks>
+    ///     The chain runs from a campaign's <c>*_Story_Name</c> tags to the plot manifest, from the
+    ///     manifest's <c>Active_Plot</c> and <c>Suspended_Plot</c> entries to the story threads, and
+    ///     from a thread's tactical references (<c>LINK_TACTICAL</c> and the <c>STORY_*_TACTICAL</c>
+    ///     types) to their plots. When a file of the
+    ///     same name exists at another path, the message names that path: the game opens only the
+    ///     path the entry lists. A manifest needs <c>&lt;Story_Mode_Plots&gt;</c> as its root. The chain
+    ///     is checked when the project loads, not while a file is edited. In a file the baseline
+    ///     ships, the finding is a Warning, because the shipped games contain broken links of their
+    ///     own.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryChain = new(DiagnosticGroup.Story, 1);
+
+    /// <summary>
+    ///     A problem in the event graph of a campaign: an event name, a prerequisite chain or a flag
+    ///     the engine can't follow, or an event that never fires.
+    /// </summary>
+    /// <remarks>
+    ///     Each finding has its own level.
+    ///     <para>
+    ///         Error: a prerequisite, reset or disable target that matches no event in the campaign.
+    ///     </para>
+    ///     <para>
+    ///         Error: a target that names an event in another plot file. The engine looks only in the
+    ///         event's own file and asserts.
+    ///     </para>
+    ///     <para>Error: an event name defined more than once in one plot file.</para>
+    ///     <para>Error: a flag name longer than 31 characters. The engine truncates it at 31.</para>
+    ///     <para>
+    ///         Warning: a target that names more than one event in its plot file. The engine's pick is
+    ///         undefined.
+    ///     </para>
+    ///     <para>Warning: an event in a prerequisite cycle. No event of the cycle can arm.</para>
+    ///     <para>Warning: an event with no satisfiable prerequisite line that nothing triggers.</para>
+    ///     <para>
+    ///         Warning: a <c>STORY_GENERIC</c> listener for a name the game never raises and no
+    ///         <c>TRIGGER_EVENT</c> pushes.
+    ///     </para>
+    ///     <para>
+    ///         Warning: a <c>STORY_MISSION_LOST</c> listener that arms only after the battle summary
+    ///         closes. The game delivers the loss before the summary closes, so the listener never
+    ///         fires.
+    ///     </para>
+    ///     <para>
+    ///         Information: a suspended plot that no <c>STORY_ELEMENT</c> reward activates. A Lua script
+    ///         of the same name counts as activating it.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryGraph = new(DiagnosticGroup.Story, 2);
+
+    /// <summary>
+    ///     No longer raised: it was the fallback of the campaign story-attachment check, whose
+    ///     every finding carries its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId CampaignStoryAttachment = new(DiagnosticGroup.Story, 3);
+
+    /// <summary>
+    ///     An empty or missing <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or
+    ///     reward type requires.
+    /// </summary>
+    /// <remarks>
+    ///     Each event and reward type reads its own set of parameter slots, and the schema marks
+    ///     which ones are optional. The message names the slot and, where the schema has one, its
+    ///     meaning, the same label the story graph shows.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamRequired = new(DiagnosticGroup.Story, 4);
+
+    /// <summary>
+    ///     A value in an <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or reward
+    ///     type doesn't read.
+    /// </summary>
+    /// <remarks>
+    ///     The game ignores the value. A value in an unread slot often belongs in a neighbouring
+    ///     slot or with a different type.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamUnknownSlot = new(DiagnosticGroup.Story, 5);
+
+    /// <summary>
+    ///     An <c>Event_Param</c> or <c>Reward_Param</c> value that doesn't parse as the type its
+    ///     slot reads: an integer, a number, a boolean, or a 3D vector.
+    /// </summary>
+    /// <remarks>
+    ///     A boolean is <c>0</c>, <c>1</c>, <c>true</c> or <c>false</c>. A 3D vector is three
+    ///     numbers separated by spaces or commas. Names and enum values in a slot are checked by
+    ///     other rules.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamValue = new(DiagnosticGroup.Story, 6);
+
+    /// <summary>
+    ///     A <c>Faction, PlotFile</c> tuple in a faction-specific <c>{Faction}_Story_Name</c> tag,
+    ///     which takes a single plot manifest file.
+    /// </summary>
+    /// <remarks>
+    ///     The tag already names the faction, so the whole value, comma included, is read as one file
+    ///     name. Either the leading faction token goes, or the tuple moves into the generic
+    ///     <c>Story_Name</c> tag.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CampaignStoryTupleInFactionTag = new(DiagnosticGroup.Story, 7);
+
+    /// <summary>
+    ///     A campaign that attaches plots through both the faction-specific
+    ///     <c>{Faction}_Story_Name</c> tags and the generic <c>Story_Name</c> tuple list.
+    /// </summary>
+    /// <remarks>
+    ///     The engine reads both forms into one list, so the campaign works. Only the generic form
+    ///     can attach a faction that isn't one of the major factions. Not reported when a faction
+    ///     is attached more than once, where <c>aetswg-009-0009</c> or <c>aetswg-009-0010</c>
+    ///     applies instead.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CampaignStoryMixedAuthoringForms = new(DiagnosticGroup.Story, 8);
+
+    /// <summary>
+    ///     A faction attached to two or more different plot manifests in one campaign.
+    /// </summary>
+    /// <remarks>
+    ///     The engine merges every attachment of both authoring forms into one list, so the
+    ///     campaign file no longer says which manifest the faction gets. Reported on every
+    ///     attachment of the faction, with the lines of the others.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CampaignStoryConflictingAttachment = new(DiagnosticGroup.Story, 9);
+
+    /// <summary>
+    ///     A faction attached to the same plot manifest more than once in one campaign.
+    /// </summary>
+    /// <remarks>
+    ///     One attachment is enough. Paths that differ only in case, in their separators, or in a
+    ///     leading <c>Data/XML/</c> count as the same file.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CampaignStoryRedundantAttachment = new(DiagnosticGroup.Story, 10);
 
