@@ -748,6 +748,10 @@
   `Enums1` (`aetswg-002-0001`) a `Mod_Flag` whose flag is no member of `AbilityFlagType`. Both reported an
   empty value only. Every shipped value is a member
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Enums20` (`aetswg-002-0020`, error: a `Mod_Multiplier` whose name is no member of
+  `AbilityMultiplierType`). The name was not checked before; the rest of the entry stays with `Values1`
+  (`aetswg-003-0001`). Every shipped name is a member
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
