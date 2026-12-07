@@ -1,78 +1,80 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Runtime.CompilerServices;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
-using PG.StarWarsGame.LSP.Core.Workspace;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
+/// <summary>
+///     The project script a <c>require</c> loads, found the way the game finds it: the name as written
+///     over the game's search path (<see cref="LuaScriptLookup.Candidates" />), the first path that
+///     holds a script winning, and of the layers that hold one there the highest.
+/// </summary>
+/// <remarks>
+///     A relative name is joined onto the search path like any other, never onto the calling
+///     script. Every indexed document is a loose file, which Windows opens with <c>.</c> and
+///     <c>..</c> resolved, so a candidate reached through them counts here; the game's packed
+///     scripts are no documents and are answered by <see cref="AssetNameTable.ScriptsNamed" />.
+/// </remarks>
 internal static class LuaRequireResolver
 {
-    // Returns true when the require argument uses relative path traversal (../../X, ./X, ../X).
-    // Such requires cannot be reliably resolved from the static workspace index.
-    public static bool IsRelative(string requireArg)
+    private const string ScriptsRoot = "/data/scripts/";
+
+    // Documents by their path from the game folder. An index snapshot's document map is immutable,
+    // so it is keyed by instance and built once per snapshot rather than once per require.
+    private static readonly ConditionalWeakTable<IReadOnlyDictionary<string, DocumentIndex>,
+        Dictionary<string, List<DocumentIndex>>> s_byGamePath = new();
+
+    public static string? Resolve(string requireArg, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
-        return requireArg.StartsWith("./", StringComparison.Ordinal) ||
-               requireArg.StartsWith("../", StringComparison.Ordinal) ||
-               requireArg.StartsWith(".\\", StringComparison.Ordinal) ||
-               requireArg.StartsWith("..\\", StringComparison.Ordinal);
+        var byGamePath = s_byGamePath.GetValue(documents, Index);
+        foreach (var candidate in LuaScriptLookup.Candidates(requireArg))
+            if (byGamePath.TryGetValue(candidate.Path, out var found))
+                return found.MaxBy(doc => doc.LayerRank)!.DocumentUri;
+        return null;
     }
 
-    // Searches documents for any file whose path ends with the require target.
-    // When multiple layers define the same file, the entry with the highest LayerRank wins,
-    // consistent with how XML overrides work across mod layers.
-    // For relative requires (./foo, ../bar), callerUri must be provided; without it returns null.
-    public static string? Resolve(
-        string requireArg,
-        IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper,
-        string? callerUri = null)
+    /// <summary>
+    ///     The shortest name that loads <paramref name="documentUri" />: its path below the first
+    ///     script directory holding it, or else its whole path from the game folder, which the
+    ///     search path's leading game-folder template reaches. Null for a document outside
+    ///     <c>Data/Scripts</c> or one no name loads.
+    /// </summary>
+    public static string? NameFor(string documentUri, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
-        if (IsRelative(requireArg))
-            return callerUri is null ? null : ResolveRelative(requireArg, callerUri, documents, fileHelper);
+        if (GamePathOf(documentUri) is not { } path) return null;
+        var extension = Path.GetExtension(path);
+        var withoutExtension = path[..^extension.Length];
+        var names = LuaScriptLookup.SearchDirectories
+            .Where(directory => withoutExtension.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
+            .Select(directory => withoutExtension[directory.Length..])
+            .Append(withoutExtension);
+        return names.FirstOrDefault(name =>
+            string.Equals(Resolve(name, documents), documentUri, StringComparison.OrdinalIgnoreCase));
+    }
 
-        var normalized = fileHelper.NormalizeGamePath(requireArg);
-        var searchSuffix = "/" + normalized + ".lua";
-
-        string? bestUri = null;
-        var bestRank = int.MinValue;
-
-        foreach (var (uri, doc) in documents)
-        {
-            // Folded, not ordinal: the suffix is lowercased game-path form while the URI now keeps
-            // the file's real case, so an ordinal match would find a module only when the file
-            // happened to be named in lower case.
-            if (!uri.EndsWith(searchSuffix, StringComparison.OrdinalIgnoreCase)) continue;
-            if (doc.LayerRank > bestRank)
+    private static Dictionary<string, List<DocumentIndex>> Index(IReadOnlyDictionary<string, DocumentIndex> documents)
+    {
+        var byGamePath = new Dictionary<string, List<DocumentIndex>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var doc in documents.Values)
+            if (GamePathOf(doc.DocumentUri) is { } path)
             {
-                bestRank = doc.LayerRank;
-                bestUri = uri;
+                if (!byGamePath.TryGetValue(path, out var list))
+                    byGamePath[path] = list = [];
+                list.Add(doc);
             }
-        }
 
-        return bestUri;
+        return byGamePath;
     }
 
-    private static string? ResolveRelative(
-        string requireArg,
-        string callerUri,
-        IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper)
+    // Every script directory lies under Data/Scripts of its layer, so a document's path from the
+    // game folder starts there. One outside Data/Scripts is reached by no search path the tool can
+    // place, and is left out.
+    private static string? GamePathOf(string documentUri)
     {
-        try
-        {
-            // URI relative resolution: "./sibling" or "../lib" resolved against the caller's URI.
-            // The System.Uri constructor handles multi-level traversal (../../foo) correctly.
-            var normalizedArg = GamePaths.Forward(requireArg) + ".lua";
-            var baseUri = new Uri(callerUri);
-            var resolved = new Uri(baseUri, normalizedArg);
-            var resolvedNormalized = fileHelper.NormalizeUri(resolved.ToString());
-            return documents.ContainsKey(resolvedNormalized) ? resolvedNormalized : null;
-        }
-        catch (UriFormatException)
-        {
-            return null;
-        }
+        var at = documentUri.IndexOf(ScriptsRoot, StringComparison.OrdinalIgnoreCase);
+        return at < 0 ? null : Uri.UnescapeDataString(documentUri[(at + 1)..]);
     }
 }

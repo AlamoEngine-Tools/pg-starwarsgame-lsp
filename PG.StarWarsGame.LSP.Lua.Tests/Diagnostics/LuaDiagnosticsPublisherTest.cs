@@ -361,7 +361,7 @@ public sealed class LuaDiagnosticsPublisherTest
     [Fact]
     public void OnIndexChanged_TransitionToAnUnregisteredState_PublishesTheStateMachineDiagnostic()
     {
-        const string library = "file:///library/pgstatemachine.lua";
+        const string library = "file:///mods/mymod/data/scripts/library/pgstatemachine.lua";
         var (_, published, indexService, workspaceHost) = Build();
         workspaceHost.With(LuaUri, "require(\"PGStateMachine\")\nSet_Next_State(\"Nowhere\")\n");
         workspaceHost.With(library, "function Define_State(s, f) end\n" +

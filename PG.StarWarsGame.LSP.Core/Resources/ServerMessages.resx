@@ -1269,6 +1269,9 @@
   <data name="LuaGlobalScope_RedundantRequire" xml:space="preserve">
     <value>require("{0}") is redundant, it is already transitively included by require("{1}").</value>
   </data>
+  <data name="LuaGlobalScope_RequiredUnderTwoSpellings" xml:space="preserve">
+    <value>require("{0}") runs '{1}' a second time: It is also required as '{2}', and the game loads a file once per spelling.</value>
+  </data>
   <data name="LuaGlobalScope_UnusedRequire" xml:space="preserve">
     <value>require("{0}") is unused - no exported globals are referenced.</value>
   </data>

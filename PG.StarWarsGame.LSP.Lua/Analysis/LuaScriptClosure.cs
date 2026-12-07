@@ -19,7 +19,7 @@ internal static class LuaScriptClosure
         if (!documents.TryGetValue(scriptUri, out var script) || script.RequireArgs.IsDefaultOrEmpty)
             return new HashSet<string>();
         var direct = script.RequireArgs
-            .Select(arg => LuaRequireResolver.Resolve(arg, documents, fileHelper, scriptUri))
+            .Select(arg => LuaRequireResolver.Resolve(arg, documents))
             .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var closure = new HashSet<string>(

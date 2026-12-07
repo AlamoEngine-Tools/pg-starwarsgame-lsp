@@ -156,12 +156,22 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
 
     /// <summary>
     ///     Every file the Lua script <paramref name="name" /> would load, in the game's search order
-    ///     (<see cref="LuaScriptLookup.SearchPaths" />); the first is the one it does load. A game object's
-    ///     <c>Lua_Script</c> and a script's <c>require</c> both ask this.
+    ///     (<see cref="LuaScriptLookup.Candidates" />); the first is the one it does load. A path reached
+    ///     through a <c>.</c> or <c>..</c> segment counts only as a loose file, never a packed one. A
+    ///     game object's <c>Lua_Script</c> and a script's <c>require</c> both ask this.
     /// </summary>
     public IEnumerable<string> ScriptsNamed(string name)
     {
-        return LuaScriptLookup.SearchPaths(name).Where(path => listing.Contains(path.ToLowerInvariant()));
+        return LuaScriptLookup.Candidates(name)
+            .Where(candidate => Opens(candidate))
+            .Select(candidate => candidate.Path)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        bool Opens(ScriptCandidate candidate)
+        {
+            var path = candidate.Path.ToLowerInvariant();
+            return listing.Contains(path) && !(candidate.LooseOnly && listing.IsPackedAsset(path));
+        }
     }
 
     /// <summary>The names the lookup tries after the name as written: none unless it is a texture lookup.</summary>

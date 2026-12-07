@@ -134,4 +134,71 @@ public sealed class AssetNameTableTest
             table.ScriptsNamed("PGBase"));
         Assert.Empty(table.ScriptsNamed("Missing"));
     }
+
+    // Measured: LUA_PATH opens with ./?.lua;./?.lc, so the game folder is searched before every
+    // script directory.
+    [Fact]
+    public void ScriptsNamed_SearchesTheGameFolderFirst()
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex(["pgbase.lua", "data/scripts/library/pgbase.lua"]));
+
+        Assert.Equal(["PGBase.lua", "Data/Scripts/Library/PGBase.lua"], table.ScriptsNamed("PGBase"));
+    }
+
+    // The name is pasted in as written, so a path joins each directory and the game folder alike.
+    [Theory]
+    [InlineData("SpaceMode/Foo", "data/scripts/ai/spacemode/foo.lua", "Data/Scripts/AI/SpaceMode/Foo.lua")]
+    [InlineData("Data/Scripts/Library/PGBase", "data/scripts/library/pgbase.lua", "Data/Scripts/Library/PGBase.lua")]
+    [InlineData("SpaceMode\\Foo", "data/scripts/ai/spacemode/foo.lua", "Data/Scripts/AI/SpaceMode/Foo.lua")]
+    public void ScriptsNamed_APathJoinsEachDirectory(string name, string listed, string expected)
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex([listed]));
+
+        Assert.Equal([expected], table.ScriptsNamed(name));
+    }
+
+    // Lua 5.0's require turns no dot into a separator: a.b is the file a.b.lua.
+    [Fact]
+    public void ScriptsNamed_DotsStayDots()
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex(
+            ["data/scripts/library/a/b.lua", "data/scripts/library/a.b.lua"]));
+
+        Assert.Equal(["Data/Scripts/Library/a.b.lua"], table.ScriptsNamed("a.b"));
+    }
+
+    // Measured: a loose file opens through Windows, which resolves . and .., but the archive lookup
+    // collapses neither, so such a name never reaches a packed script.
+    [Theory]
+    [InlineData("../Story/Plot")]
+    [InlineData("./Plot")]
+    public void ScriptsNamed_DotSegments_ReachOnlyALooseFile(string name)
+    {
+        var listed = name.StartsWith("..", StringComparison.Ordinal)
+            ? "data/scripts/story/plot.lua"
+            : "data/scripts/library/plot.lua";
+        var packed = new AssetNameTable(MergedAssetFileIndex.Merge([listed], []));
+        var loose = new AssetNameTable(MergedAssetFileIndex.Merge([], [listed]));
+
+        Assert.Empty(packed.ScriptsNamed(name));
+        Assert.NotEmpty(loose.ScriptsNamed(name));
+    }
+
+    // Several templates can collapse onto one file; it is still one file.
+    [Fact]
+    public void ScriptsNamed_ListsAFileOnce()
+    {
+        var table = new AssetNameTable(MergedAssetFileIndex.Merge([], ["data/scripts/story/plot.lua"]));
+
+        Assert.Equal(["Data/Scripts/Story/Plot.lua"], table.ScriptsNamed("../Story/Plot"));
+    }
+
+    // A path that climbs out of the game folder names no file the game can open.
+    [Fact]
+    public void ScriptsNamed_APathAboveTheGameFolder_FindsNothing()
+    {
+        var table = new AssetNameTable(MergedAssetFileIndex.Merge([], ["plot.lua"]));
+
+        Assert.Empty(table.ScriptsNamed("../Plot"));
+    }
 }

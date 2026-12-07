@@ -65,7 +65,7 @@ public sealed record LuaPooledState(
             .Any(f => f.Name is SimpleFunctionNameSyntax { Name.Text: "Flush_G" }));
         var resolved = documents.TryGetValue(scriptUri, out var document) &&
                        (document.RequireArgs.IsDefaultOrEmpty || document.RequireArgs.All(arg =>
-                           LuaRequireResolver.Resolve(arg, documents, fileHelper, scriptUri) is not null));
+                           LuaRequireResolver.Resolve(arg, documents) is not null));
         // By module name, as require looks it up: one flat namespace, the file name without .lua.
         var module = Path.GetFileNameWithoutExtension(fileHelper.FileUriToPath(scriptUri) ?? scriptUri);
         var requiredByOthers = documents.Any(d =>

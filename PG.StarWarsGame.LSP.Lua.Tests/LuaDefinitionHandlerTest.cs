@@ -387,7 +387,7 @@ public sealed class LuaDefinitionHandlerTest
     public async Task Handle_CursorOnRequireArg_ReturnsTargetFileStart()
     {
         // require("foo/bar") - cursor at col 10 (inside the string)
-        const string fooBarUri = "file:///scripts/foo/bar.lua";
+        const string fooBarUri = "file:///mod/data/scripts/library/foo/bar.lua";
         var docIndex = new DocumentIndex(LuaUri, 1, [], []);
         var fooDocIndex = new DocumentIndex(fooBarUri, 1, [], []);
         var index = MakeIndex(documents: [(LuaUri, docIndex), (fooBarUri, fooDocIndex)]);
@@ -438,8 +438,8 @@ public sealed class LuaDefinitionHandlerTest
     public async Task Handle_FileOnDiskNotInHost_RequireDefinitionFallsBackToDisk()
     {
         // Simulates the vscode-languageclient restored-tab race: file on disk, no didOpen sent yet.
-        var scriptPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "scripts", "script.lua");
-        var targetPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "scripts", "foo", "bar.lua");
+        var scriptPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library", "script.lua");
+        var targetPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library", "foo", "bar.lua");
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
         {
             [scriptPath] = new("require(\"foo/bar\")"),
