@@ -557,6 +557,14 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotEnumValue = new(DiagnosticGroup.Enums, 19);
 
+    /// <summary>An ability multiplier whose name is no member of <c>AbilityMultiplierType</c>.</summary>
+    /// <remarks>
+    ///     Checked in <c>Mod_Multiplier</c>, whose value is <c>MultiplierType, Float</c>. Letter case is
+    ///     ignored. The rest of the entry is checked by <c>aetswg-003-0001</c>.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
+    public static readonly DiagnosticId AbilityModMultiplierUnknownType = new(DiagnosticGroup.Enums, 20);
+
     // ── Values ──
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModMultiplier = new(DiagnosticGroup.Values, 1);

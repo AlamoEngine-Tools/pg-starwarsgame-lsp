@@ -38,7 +38,7 @@ public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
             return
             [
                 AtPairSlot(new XmlDiagnosticResult(
-                    ctx.Messages.Format("AbilityModFlag_IsNotAKnownFlag", flag, FlagTypeEnum, fact.Tag.Tag)), fact, 0)
+                    ctx.Messages.Format("AbilityModPair_IsNotAKnownValue", flag, FlagTypeEnum, fact.Tag.Tag)), fact, 0)
             ];
 
         return [];

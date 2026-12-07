@@ -12,14 +12,14 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="AbilityModFlag_IsNotAKnownFlag" xml:space="preserve">
-    <value>'{0}' is not a known {1} value for &lt;{2}&gt;.</value>
-  </data>
   <data name="AbilityModFlag_IsNotAValidAbility" xml:space="preserve">
     <value>'{0}' is not a valid ability flag for &lt;{1}&gt;. Expected: FlagType, Boolean.</value>
   </data>
   <data name="AbilityModMultiplier_IsNotAValidAbility" xml:space="preserve">
     <value>'{0}' is not a valid ability multiplier for &lt;{1}&gt;. Expected: MultiplierType, Float.</value>
+  </data>
+  <data name="AbilityModPair_IsNotAKnownValue" xml:space="preserve">
+    <value>'{0}' is not a known {1} value for &lt;{2}&gt;.</value>
   </data>
   <data name="AbilitySfxMap_IsNotAKnownAbilitytype" xml:space="preserve">
     <value>'{0}' is not a known AbilityType value for &lt;{1}&gt;.</value>
