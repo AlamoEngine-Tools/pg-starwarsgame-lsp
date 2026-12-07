@@ -76,7 +76,7 @@ public sealed class GetSymbolPreviewHandler(
             ModelProxies.For(current, assets),
             EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
             EntryFiles.InMegaTexture(assets));
-        return Task.FromResult(new SymbolPreviews(current, relations, texts, diagnostics, fileHelper.FileSystem,
+        return Task.FromResult(new SymbolPreviews(current, relations, tags, texts, diagnostics, fileHelper.FileSystem,
                 ModelProxies.BonesFor(current, assets), schema, config.Current.Locale)
             .Preview(request.Page, request.Id));
     }

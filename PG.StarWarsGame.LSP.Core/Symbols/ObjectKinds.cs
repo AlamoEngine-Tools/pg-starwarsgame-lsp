@@ -26,8 +26,8 @@ public enum KindMatch
 ///     <para>
 ///         Behaviours come through <see cref="GameIndex.BehaviorsOf" />, so a variant answers with
 ///         its base's - which is what the engine reads. Flags come off the symbol. Membership comes
-///         from nowhere yet: no index captures which squadron lists a unit, so a kind resting on it
-///         answers <see cref="KindMatch.Unknown" /> rather than pretending.
+///         from a <see cref="KindMembership" /> when the caller passes one (#347); without it a kind
+///         resting on membership answers <see cref="KindMatch.Unknown" /> rather than pretending.
 ///     </para>
 ///     <para>
 ///         Unknown is not a failure and must not be treated as one. Completion proposes an Unknown
@@ -38,7 +38,11 @@ public enum KindMatch
 /// </remarks>
 public static class ObjectKinds
 {
-    public static KindMatch Match(GameIndex index, GameSymbol symbol, ObjectKindDefinition kind)
+    /// <param name="membership">
+    ///     Which unit lists name each object; null leaves a membership group unanswered.
+    /// </param>
+    public static KindMatch Match(GameIndex index, GameSymbol symbol, ObjectKindDefinition kind,
+        KindMembership? membership = null)
     {
         var unknown = false;
 
@@ -57,11 +61,15 @@ public static class ObjectKinds
                 return KindMatch.No;
         }
 
-        // Nothing records that a unit is listed in some squadron's or company's unit list. The
-        // engine sets that flag after load; the index has no equivalent pass, so this cannot be
-        // answered at all today.
         if (kind.MemberOf.Count > 0)
-            unknown = true;
+        {
+            if (membership is null)
+                unknown = true;
+            else if (membership.GroupsOf(symbol.Id) is not { } groups)
+                unknown = true;
+            else if (!kind.MemberOf.Any(groups.Contains))
+                return KindMatch.No;
+        }
 
         if (!kind.HasPredicate)
             unknown = true;

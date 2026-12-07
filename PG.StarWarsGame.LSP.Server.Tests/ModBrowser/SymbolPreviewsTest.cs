@@ -21,6 +21,9 @@ namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
 public sealed class SymbolPreviewsTest
 {
     private const string Units = "file:///c:/work/mod/data/xml/units.xml";
+
+    // A file of the project no text source holds: its objects have no problems to collect.
+    private const string Fleet = "file:///c:/work/mod/data/xml/fleet.xml";
     private const string Page = "xml:GameObjectType";
     private const string Script = "file:///c:/work/mod/data/scripts/gameobject/myhero.lua";
     private const string Model = "data/art/models/ev_stardestroyer.alo";
@@ -59,13 +62,31 @@ public sealed class SymbolPreviewsTest
     {
         ["Space_Model_Name"] = Tag("Space_Model_Name", ReferenceKind.ModelFile),
         ["Samples"] = Tag("Samples", ReferenceKind.AudioFile),
-        ["Max_Speed"] = Tag("Max_Speed", ReferenceKind.None)
+        ["Max_Speed"] = Tag("Max_Speed", ReferenceKind.None),
+        ["HardPoints"] = Tag("HardPoints", ReferenceKind.XmlObject) with { ReferenceTypeName = "HardPoint" },
+        ["Squadron_Units"] = Tag("Squadron_Units", ReferenceKind.XmlObject) with
+        {
+            ValueType = XmlValueType.GameObjectTypeReferenceList, ReferenceTypeName = "GameObjectType",
+            MultipleAllowed = true, RepeatMode = RepeatMode.ADD
+        }
     };
 
+    // The kinds the game object pages are chosen by, as the schema declares them.
     private static FakeSchemaProvider Schema()
     {
+        ObjectKindDefinition Behaves(string kind, string behaviour, string[]? flags = null)
+        {
+            return new ObjectKindDefinition { Kind = kind, Behaviors = [behaviour], Flags = flags ?? [] };
+        }
+
         var builder = new SchemaProviderBuilder()
-            .WithKind(new ObjectKindDefinition { Kind = ObjectKindNames.Planet, Behaviors = ["PLANET"] });
+            .WithKind(Behaves(ObjectKindNames.Planet, "PLANET"))
+            .WithKind(Behaves("UpgradeObject", "DUMMY_UPGRADE"))
+            .WithKind(Behaves("SpaceUnit", "DUMMY_STARSHIP"))
+            .WithKind(Behaves("Squadron", "DUMMY_SPACE_FIGHTER_SQUADRON"))
+            .WithKind(Behaves("GroundCompany", "DUMMY_GROUND_COMPANY"))
+            .WithKind(new ObjectKindDefinition { Kind = "HeroUnit", Flags = ["Is_Named_Hero"] })
+            .WithKind(new ObjectKindDefinition { Kind = "SquadronUnit", MemberOf = ["Squadron_Units"] });
         foreach (var tag in s_tags.Values)
             builder.WithTag(tag);
         return builder.Build();
@@ -78,6 +99,16 @@ public sealed class SymbolPreviewsTest
 
     private sealed class Tags : IVariantTagSource
     {
+        private const string Buttons =
+            "<Unit_Ability><Type>SPOILER_LOCK</Type></Unit_Ability>" +
+            "<Unit_Ability><Type>ION_CANNON_SHOT</Type>" +
+            "<GUI_Activated_Ability_Name>Nebulon_Ion_Shot</GUI_Activated_Ability_Name></Unit_Ability>";
+
+        private const string Abilities =
+            "<Ion_Cannon_Shot_Attack_Ability Name=\"Nebulon_Ion_Shot\">" +
+            "<Activation_Style>User_Input</Activation_Style></Ion_Cannon_Shot_Attack_Ability>" +
+            "<Stealth_Ability Name=\"Nebulon_Cloak\"><Activation_Style>Take_Damage</Activation_Style></Stealth_Ability>";
+
         private static readonly Dictionary<string, (string Tag, string Value)[]> s_byObject = new()
         {
             ["Star_Destroyer"] =
@@ -86,7 +117,12 @@ public sealed class SymbolPreviewsTest
             ],
             ["Star_Destroyer_Mk2"] = [("Variant_Of_Existing_Type", "Star_Destroyer"), ("Max_Speed", "3.0")],
             ["Unit_Select_SD"] = [("Samples", "U_Select_1.wav")],
-            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")]
+            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")],
+            ["Nebulon_B"] =
+            [
+                ("HardPoints", "HP_Nebulon_Laser"), ("Unit_Abilities_Data", Buttons), ("Abilities", Abilities)
+            ],
+            ["Rebel_X_Wing_Squadron"] = [("Squadron_Units", "X_Wing, X_Wing")]
         };
 
         public IReadOnlyList<VariantTag>? TryGetTags(string objectId)
@@ -145,6 +181,13 @@ public sealed class SymbolPreviewsTest
         };
     }
 
+    // A game object of the fleet file, by what it behaves like and the flags it sets.
+    private static GameSymbol Behaving(string id, string behaviour, string[]? flags = null)
+    {
+        return new GameSymbol(id, GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Fleet, 0, 2), null,
+            null, [behaviour], flags ?? []);
+    }
+
     private static SymbolPreviews Previews()
     {
         GameSymbol[] symbols =
@@ -156,6 +199,16 @@ public sealed class SymbolPreviewsTest
             new GameSymbol("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 13, 2), null,
                 null, ["PLANET"])
         ];
+        GameSymbol[] fleet =
+        [
+            Behaving("Nebulon_B", "DUMMY_STARSHIP"),
+            Behaving("Rebel_X_Wing_Squadron", "DUMMY_SPACE_FIGHTER_SQUADRON"),
+            // A fighter behaves like no unit kind: a squadron listing it is what makes it a unit.
+            Behaving("X_Wing", "DUMMY_SPACE_FIGHTER"),
+            // A hero company is a hero as well as a company; the company decides its page.
+            Behaving("Vader_Team", "DUMMY_GROUND_COMPANY", ["Is_Named_Hero"]),
+            Behaving("Shield_Upgrade", "DUMMY_UPGRADE")
+        ];
         var shipped = new GameSymbol("Shipped_Only", GameSymbolKind.XmlObject, "GameObjectType",
             new FileOrigin(@"DATA\XML\UNITS.XML", 12, 4), null);
         var index = GameIndex.Empty with
@@ -166,8 +219,10 @@ public sealed class SymbolPreviewsTest
             },
             Documents = ImmutableDictionary<string, DocumentIndex>.Empty
                 .Add(Units, new DocumentIndex(Units, 1, [.. symbols], [], LayerRank: 0, LayerName: "Mod"))
+                .Add(Fleet, new DocumentIndex(Fleet, 1, [.. fleet], [], LayerRank: 0, LayerName: "Mod"))
                 .Add(Script, new DocumentIndex(Script, 1, [], [], ["PGStateMachine"], LayerRank: 0, LayerName: "Mod")),
-            WorkspaceDefinitions = symbols.ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s)),
+            WorkspaceDefinitions =
+            symbols.Concat(fleet).ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s)),
             AssetFiles = MergedAssetFileIndex.Merge([Model, Engine, Idle, Crowded, "data/art/textures/sd.dds", Blast],
                 []),
             // The model's three bones and two textures, one of which no file holds - the other is
@@ -199,8 +254,8 @@ public sealed class SymbolPreviewsTest
                 _ => null
             });
         // The model file's own skeleton: three bones.
-        return new SymbolPreviews(index, relations, new Texts(), new Diagnostics(), Disk(),
-            id => id == Model ? 3 : null, new SchemaProviderBuilder().Build());
+        return new SymbolPreviews(index, relations, tags, new Texts(), new Diagnostics(), Disk(),
+            id => id == Model ? 3 : null, schema);
     }
 
     private const string ModelFile = @"C:\work\mod\Data\Art\Models\EV_StarDestroyer.alo";
@@ -228,32 +283,146 @@ public sealed class SymbolPreviewsTest
         return preview.Tiles.Select(t => (t.Kind, t.X, t.Y, t.Width, t.Height)).ToList();
     }
 
+    // Every tile as (id, state, reason).
+    private static List<(string? Id, string State, string? Reason)> States(GetSymbolPreviewResult preview)
+    {
+        return preview.Tiles.Select(t => (t.Id, t.State, t.Reason)).ToList();
+    }
+
+    // The generic game object page, on three columns: identity and problems across the top, the
+    // encyclopedia card down the right, references under them and the relations under the card.
     [Fact]
-    public void AGameObject_IsPreviewedAsIdentity_Problems_References_AndItsEncyclopediaDownTheRight()
+    public void AGameObjectOfNoPagesKind_GetsTheGenericPage()
     {
         var preview = Previews().Preview(Page, "Star_Destroyer");
 
         Assert.Equal("gameObject", preview.Adapter);
-        Assert.Equal((6, 6), (preview.Columns, preview.Rows));
+        Assert.Equal("gameObject", preview.Page);
+        Assert.Equal((3, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
             [
-                ("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("encyclopedia", 4, 0, 2, 6),
-                ("entries", 0, 2, 4, 4)
+                ("identity", 0, 0, 1, 2), ("problems", 1, 0, 1, 2), ("encyclopedia", 2, 0, 1, 4),
+                ("entries", 0, 2, 2, 3), ("relations", 2, 4, 1, 2)
             ],
             Layout(preview));
-        Assert.Equal("referencedBy", preview.Tiles[^1].Relation);
+        Assert.Equal("referencedBy", preview.Tiles.Single(t => t.Id == "references").Relation);
         Assert.Equal("Star_Destroyer", preview.Tiles.Single(t => t.Kind == "encyclopedia").ObjectId);
     }
 
-    // A tile absent for one entry has its fixed place all the same: its cells stay empty, and no
-    // other tile grows into them (maintainer, 2026-10-22: as Scout, a fixed tile only ever takes its
-    // own space).
+    // The layout is the page's whole catalogue: the dedicated tiles the default leaves out are in it,
+    // hidden, for Add tile to offer.
     [Fact]
-    public void AnAbsentTile_LeavesItsCellsEmpty()
+    public void TheLayout_HoldsEveryTileOfThePage_ThoseTheDefaultLeavesOutHidden()
     {
+        var layout = Previews().Preview(Page, "Star_Destroyer").Layout!;
+
+        Assert.Equal(3, layout.Columns);
         Assert.Equal(
-            [("identity", 0, 0, 2, 2), ("encyclopedia", 4, 0, 2, 6), ("entries", 0, 2, 4, 4)],
-            Layout(Previews().Preview(Page, "Star_Destroyer_Mk2")));
+            [
+                ("identity", true), ("problems", true), ("encyclopedia", true), ("references", true),
+                ("relations", true), ("hardpoints", false), ("models", false), ("sfxEvents", false),
+                ("activeAbilities", false), ("passiveAbilities", false)
+            ],
+            layout.Tiles.Select(t => (t.Id, t.Shown)));
+    }
+
+    // A tile is never left out for an entry: one with nothing to show is in its place, empty or out
+    // of scope, with the reason (#347).
+    [Fact]
+    public void ATileWithNothingToShow_KeepsItsPlace_EmptyOrOutOfScope_WithItsReason()
+    {
+        var previews = Previews();
+
+        Assert.Equal(
+            [
+                ("identity", "content", null), ("problems", "empty", "noProblems"),
+                ("encyclopedia", "content", null), ("references", "empty", "none"), ("relations", "content", null)
+            ],
+            States(previews.Preview(Page, "Star_Destroyer_Mk2")));
+        Assert.Equal(
+            [
+                ("identity", "content", null), ("problems", "outOfScope", "notInProject"),
+                ("encyclopedia", "empty", "noEncyclopedia"), ("references", "empty", "none"),
+                ("relations", "empty", "notInModFiles")
+            ],
+            States(previews.Preview(Page, "Shipped_Only")));
+    }
+
+    // The baseline holds no game object's tags: what a definition only the game holds names is not
+    // known to be nothing.
+    [Fact]
+    public void AGameDefinitionsListsOfWhatItNames_SayItsTagsAreNotInTheModFiles()
+    {
+        var previews = Previews();
+
+        Assert.All(new[] { "models", "sfxEvents", "activeAbilities", "passiveAbilities" },
+            tile => Assert.Equal(("empty", "notInModFiles"),
+                previews.Tile(Page, "Shipped_Only", tile) is { } t ? (t.State, t.Reason) : default));
+    }
+
+    [Fact]
+    public void EachGameObject_GetsTheFirstPageWhoseConditionHolds()
+    {
+        var previews = Previews();
+
+        Assert.Equal(
+            [
+                ("Coruscant", "planet"), ("Shield_Upgrade", "upgrade"), ("Rebel_X_Wing_Squadron", "team"),
+                ("Vader_Team", "team"), ("Nebulon_B", "unit"), ("X_Wing", "unit"), ("Star_Destroyer", "gameObject")
+            ],
+            new[]
+                {
+                    "Coruscant", "Shield_Upgrade", "Rebel_X_Wing_Squadron", "Vader_Team", "Nebulon_B", "X_Wing",
+                    "Star_Destroyer"
+                }
+                .Select(id => (id, previews.Preview(Page, id).Page)));
+    }
+
+    [Fact]
+    public void AUnitsPage_ShowsItsHardpointsModelsSfxEventsAndAbilities()
+    {
+        var preview = Previews().Preview(Page, "Nebulon_B");
+
+        Assert.Equal(
+            [
+                "identity", "problems", "encyclopedia", "hardpoints", "activeAbilities", "references", "relations",
+                "models", "sfxEvents", "passiveAbilities"
+            ],
+            preview.Tiles.Select(t => t.Id));
+        Assert.Equal(["HP_Nebulon_Laser"], preview.Tiles.Single(t => t.Id == "hardpoints").Entries.Select(e => e.Name));
+    }
+
+    // A dedicated tile on an entry its condition does not hold for is out of scope, saying why.
+    [Fact]
+    public void ADedicatedTile_IsOutOfScope_WhereItsConditionDoesNotHold()
+    {
+        var hardpoints = Previews().Tile(Page, "Star_Destroyer", "hardpoints");
+
+        Assert.Equal(("outOfScope", "notAUnit"), (hardpoints.State, hardpoints.Reason));
+    }
+
+    // The active abilities are the unit's buttons, each with the ability it activates; the passive ones
+    // are the type's abilities no button activates.
+    [Fact]
+    public void TheAbilities_SplitIntoTheButtonsAndTheAbilitiesNoButtonActivates()
+    {
+        var preview = Previews().Preview(Page, "Nebulon_B");
+
+        Assert.Equal([("SPOILER_LOCK", null), ("ION_CANNON_SHOT", "Nebulon_Ion_Shot")],
+            preview.Tiles.Single(t => t.Id == "activeAbilities").Entries.Select(e => (e.Name, e.Detail)));
+        Assert.Equal([("Nebulon_Cloak", "Stealth_Ability")],
+            preview.Tiles.Single(t => t.Id == "passiveAbilities").Entries.Select(e => (e.Name, e.Detail)));
+    }
+
+    // One tile lists every relation the entry names, grouped by relation.
+    [Fact]
+    public void TheRelationsTile_GroupsEveryRelationTheEntryNames()
+    {
+        var relations = Previews().Tile(Page, "Nebulon_B", "relations");
+
+        Assert.Equal("content", relations.State);
+        Assert.Equal([("hardpoints", 1, "HP_Nebulon_Laser")],
+            relations.Groups!.Select(g => (g.Relation, g.Count, g.Entries.Single().Name)));
     }
 
     // The definition is the file's, one click away with its highlighting; no preview repeats it
@@ -283,7 +452,7 @@ public sealed class SymbolPreviewsTest
     }
 
     [Fact]
-    public void Problems_AreTheErrorsAndWarningsInsideTheDefinition_AndAreLeftOutWhenThereAreNone()
+    public void Problems_AreTheErrorsAndWarningsInsideTheDefinition()
     {
         var previews = Previews();
 
@@ -291,7 +460,6 @@ public sealed class SymbolPreviewsTest
 
         Assert.Equal(["Max_Speed is out of range"], problems.Entries.Select(e => e.Name));
         Assert.Equal(new SymbolLocation(Units, 4), problems.Entries[0].Location);
-        Assert.DoesNotContain(previews.Preview(Page, "Star_Destroyer_Mk2").Tiles, t => t.Kind == "problems");
     }
 
     [Fact]
@@ -306,35 +474,29 @@ public sealed class SymbolPreviewsTest
         Assert.Equal("warning", warning.Entries.Single().Severity);
     }
 
+    // Every other XML type is a page of its own, on three columns: what the entry names in one
+    // relations tile, its references down the right.
     [Fact]
-    public void AnotherXmlObject_ShowsItsOwnRelationsUnderItsHeader_AndItsReferencesDownTheRight()
+    public void AnotherXmlType_IsAPageOfItsOwn_ItsRelationsUnderItsHeader_ItsReferencesDownTheRight()
     {
         var preview = Previews().Preview("xml:SFXEvent", "Unit_Select_SD");
 
         Assert.Equal("xmlObject", preview.Adapter);
+        Assert.Equal("xml:SFXEvent", preview.Page);
         Assert.Equal(
-            [
-                ("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("entries", 0, 2, 4, 4),
-                ("entries", 4, 0, 2, 6)
-            ],
+            [("identity", 0, 0, 1, 2), ("problems", 1, 0, 1, 2), ("entries", 2, 0, 1, 4), ("relations", 0, 2, 2, 2)],
             Layout(preview));
-        Assert.Equal(["samples", "referencedBy"],
-            preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
+        Assert.Equal("referencedBy", preview.Tiles.Single(t => t.Kind == "entries").Relation);
+        Assert.Equal(["samples"], preview.Tiles.Single(t => t.Kind == "relations").Groups!.Select(g => g.Relation));
     }
 
+    // The tile is the card the action shows; a planet's is not drawn yet (#523).
     [Fact]
-    public void AnObjectOnlyTheGameDefines_HasItsHeaderAndReferences_AndNoProblems()
+    public void APlanetsEncyclopedia_IsOutOfScope_ThoughItsTextDefinesABody()
     {
-        var preview = Previews().Preview(Page, "Shipped_Only");
+        var encyclopedia = Previews().Preview(Page, "Coruscant").Tiles.Single(t => t.Kind == "encyclopedia");
 
-        Assert.Equal([("identity", 0, 0, 2, 2), ("entries", 0, 2, 4, 4)], Layout(preview));
-    }
-
-    // The tile is the card the action shows, so it is there exactly when the action is offered.
-    [Fact]
-    public void APlanet_HasNoEncyclopediaTile_ThoughItsTextDefinesABody()
-    {
-        Assert.DoesNotContain(Previews().Preview(Page, "Coruscant").Tiles, t => t.Kind == "encyclopedia");
+        Assert.Equal(("outOfScope", "planet"), (encyclopedia.State, encyclopedia.Reason));
     }
 
     // A preview that would be its header alone is none: a sound and an animation have nothing to
@@ -492,12 +654,15 @@ public sealed class SymbolPreviewsTest
     }
 
     [Fact]
-    public void AParticleSystem_IsPreviewedAsIdentity_Textures_AndReferences()
+    public void AParticleSystem_IsPreviewedAsIdentity_Problems_Textures_AndReferences()
     {
         var preview = Previews().Preview("particleSystems", Engine);
 
         Assert.Equal("particleSystem", preview.Adapter);
-        Assert.Equal([("identity", 0, 0, 2, 2), ("entries", 0, 2, 4, 4), ("entries", 4, 0, 2, 6)], Layout(preview));
+        Assert.Equal(
+            [("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("entries", 0, 2, 4, 4), ("entries", 4, 0, 2, 6)],
+            Layout(preview));
+        Assert.Equal(("empty", "noProblems"), (preview.Tiles[1].State, preview.Tiles[1].Reason));
         Assert.Equal(["textures", "usedBy"], preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
     }
 

@@ -22,10 +22,12 @@ public sealed class UnitAbility
 
     internal UnitAbility(
         string type,
+        string element,
         IReadOnlyDictionary<string, string> tags,
         IReadOnlyDictionary<string, List<string>> repeated)
     {
         Type = type;
+        Element = element;
         _tags = tags;
         _repeated = repeated;
     }
@@ -35,6 +37,9 @@ public sealed class UnitAbility
     ///     or a block's <c>Name</c>.
     /// </summary>
     public string Type { get; }
+
+    /// <summary>The block's element, as the file writes it: <c>Unit_Ability</c>, <c>Stealth_Ability</c>.</summary>
+    public string Element { get; }
 
     /// <summary>One child tag's text, or null when it was not declared.</summary>
     public string? Tag(string name)
@@ -97,7 +102,17 @@ public static class UnitAbilityReader
         return ReadElements(fragment, element);
     }
 
-    private static List<UnitAbility> ReadElements(string? fragment, string element)
+    /// <summary>
+    ///     Every block directly in a sub-object list, whatever its element - a type's whole
+    ///     <c>Abilities</c> list - each identified by its <c>Name</c> attribute.
+    /// </summary>
+    public static IReadOnlyList<UnitAbility> ReadEveryBlock(string? fragment)
+    {
+        return ReadElements(fragment, null);
+    }
+
+    // The blocks named element anywhere in the list; with no element, every block directly in it.
+    private static List<UnitAbility> ReadElements(string? fragment, string? element)
     {
         if (string.IsNullOrWhiteSpace(fragment))
             return [];
@@ -107,11 +122,12 @@ public static class UnitAbilityReader
             return [];
 
         var abilities = new List<UnitAbility>();
+        var blocks = element is null
+            ? root.ChildNodes.Where(n => n.NodeType == HtmlNodeType.Element)
+            : root.Descendants().Where(n => n.NodeType == HtmlNodeType.Element
+                                            && string.Equals(n.Name, element, StringComparison.OrdinalIgnoreCase));
 
-        foreach (var node in root.Descendants()
-                     .Where(n => n.NodeType == HtmlNodeType.Element
-                                 && string.Equals(n.Name, element,
-                                     StringComparison.OrdinalIgnoreCase)))
+        foreach (var node in blocks)
         {
             var tags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var repeated = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -139,11 +155,11 @@ public static class UnitAbilityReader
             // A Unit_Ability's Type is its identity: an entry without one cannot be bound to a proxy,
             // drawn in a slot, or named in a row - `Read` drops it. A block elsewhere is named by its
             // Name attribute.
-            var type = element.Equals(AbilityElement, StringComparison.OrdinalIgnoreCase)
+            var type = string.Equals(element, AbilityElement, StringComparison.OrdinalIgnoreCase)
                 ? tags.GetValueOrDefault(TypeElement, string.Empty)
                 : node.GetAttributeValue("Name", string.Empty).Trim();
 
-            abilities.Add(new UnitAbility(type, tags, repeated));
+            abilities.Add(new UnitAbility(type, node.OriginalName ?? node.Name, tags, repeated));
         }
 
         return abilities;

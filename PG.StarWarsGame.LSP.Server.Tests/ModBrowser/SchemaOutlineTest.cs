@@ -108,7 +108,8 @@ public sealed class SchemaOutlineTest
         var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, [s_spaceUnit], [s_damage, s_weather],
             schema);
         var relations = new SymbolRelations(index, schema, new NoTags(), catalog, new ListedAssets(index).Names);
-        return (catalog, relations, new SymbolPreviews(index, relations, null!, null!, null!, _ => null, schema));
+        return (catalog, relations,
+            new SymbolPreviews(index, relations, new NoTags(), null!, null!, null!, _ => null, schema));
     }
 
     private sealed class NoTags : IVariantTagSource
@@ -176,8 +177,10 @@ public sealed class SchemaOutlineTest
 
         var health = previews.Preview("schemaTags", "GameObjectType/Tactical_Health");
         Assert.Equal("schemaTag", health.Adapter);
-        Assert.Equal([("identity", 0, 0, 2, 2), ("documentation", 2, 0, 4, 2)],
+        // A tag that takes no enum keeps its values tile in its place, out of scope (#347).
+        Assert.Equal([("identity", 0, 0, 2, 2), ("documentation", 2, 0, 2, 2), ("values", 4, 0, 2, 2)],
             health.Tiles.Select(t => (t.Kind, t.X, t.Y, t.Width, t.Height)));
+        Assert.Equal(("outOfScope", "noEnum"), (health.Tiles[2].State, health.Tiles[2].Reason));
         var docs = health.Tiles[1];
         Assert.Equal([new PreviewProperty("valueType", "Float"), new PreviewProperty("type", "GameObjectType")],
             docs.Properties);

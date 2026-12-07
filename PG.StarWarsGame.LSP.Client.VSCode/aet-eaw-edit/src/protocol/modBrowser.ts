@@ -162,12 +162,43 @@ export interface GetSymbolPreviewResult {
     /** The grid's columns and rows; the webview stretches them over the tab. */
     columns?: number;
     rows?: number;
+    /** The page definition that answered (#347): `planet`, `unit`, `upgrade`, `team`, `gameObject`, or the entry's page. */
+    page?: string | null;
+    /** The layout the tiles are placed by (#347): every tile of the page's catalogue, and its spacers. */
+    layout?: TileLayout | null;
 }
+
+/** A preview page's tiles (#347): its column count, and each tile by its id with its place and size. */
+export interface TileLayout {
+    columns: number;
+    tiles: LayoutTile[];
+}
+
+/** One tile of a layout; a spacer's id starts with `spacer:`. */
+export interface LayoutTile {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    shown: boolean;
+}
+
+/** The states a tile is in (#347): it has content, applies and is empty, or does not apply. */
+export type PreviewTileState = "content" | "empty" | "outOfScope";
 
 /** One tile, placed and sized in grid cells; which members it fills depends on its kind. */
 export interface PreviewTile {
     /** `identity`, `problems`, `encyclopedia` or `entries`. */
     kind: string;
+    /** Its id in its page's layout (#347). */
+    id?: string | null;
+    /** What it shows for this entry (#347). */
+    state?: PreviewTileState;
+    /** Why it is empty or out of scope, by a key the client words. */
+    reason?: string | null;
+    /** The relations tile's relations, each with its entries. */
+    groups?: PreviewRelationGroup[] | null;
     /** Its first column and row, from 0. */
     x: number;
     y: number;
@@ -190,6 +221,13 @@ export interface PreviewTile {
     text?: string | null;
     /** A documentation tile's notes, ranked as the hovers rank them. */
     notes?: PreviewNote[] | null;
+}
+
+/** One relation of the relations tile. */
+export interface PreviewRelationGroup {
+    relation: string;
+    count: number;
+    entries: PreviewEntry[];
 }
 
 /** One property of a schema element: `valueType`, `references`, `enum` and the rest. */

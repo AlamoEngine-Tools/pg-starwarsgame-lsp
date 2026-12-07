@@ -58,6 +58,52 @@ public sealed record DialogPlacement
     public double Height { get; init; }
 }
 
+/// <summary>
+///     A preview page's tiles (#347): its column count, and each tile of the page's catalogue by its
+///     id, with its place, its size and whether it is shown. A page's default and a person's saved
+///     layout are this one object.
+/// </summary>
+[PublicAPI]
+public sealed record TileLayout
+{
+    /// <summary>The columns of the grid; rows are as many as the tiles take.</summary>
+    public int Columns { get; init; } = 3;
+
+    /// <summary>Every tile, in reading order.</summary>
+    public List<LayoutTile> Tiles { get; init; } = [];
+
+    /// <summary>The rows the shown tiles and spacers take. A method, so it is not part of the object's shape.</summary>
+    public int RowsTaken()
+    {
+        return Tiles.Where(t => t.Shown).Select(t => t.Y + t.Height).DefaultIfEmpty(0).Max();
+    }
+}
+
+/// <summary>One tile of a <see cref="TileLayout" />, placed and sized in grid cells.</summary>
+[PublicAPI]
+public sealed record LayoutTile
+{
+    /// <summary>The prefix of a spacer's id: a layout holds any number, each an entry of its own.</summary>
+    public const string SpacerPrefix = "spacer:";
+
+    /// <summary>The tile's id in its page's catalogue, or a spacer's.</summary>
+    public string Id { get; init; } = string.Empty;
+
+    public int X { get; init; }
+    public int Y { get; init; }
+    public int Width { get; init; } = 1;
+    public int Height { get; init; } = 1;
+
+    /// <summary>Whether the tile is shown; a spacer always is.</summary>
+    public bool Shown { get; init; } = true;
+
+    /// <summary>Whether this is a spacer, which only takes cells. A method, so it is not part of the object's shape.</summary>
+    public bool IsSpacer()
+    {
+        return Id.StartsWith(SpacerPrefix, StringComparison.Ordinal);
+    }
+}
+
 /// <summary>How wide a dock is.</summary>
 [PublicAPI]
 public sealed record DockSize

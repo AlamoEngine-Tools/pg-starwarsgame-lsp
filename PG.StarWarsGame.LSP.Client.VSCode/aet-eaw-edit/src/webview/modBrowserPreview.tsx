@@ -151,20 +151,23 @@ export function PreviewPage({
                     gap: `${PREVIEW_CELL.gap}px`,
                 }}
             >
-                {tiles.map((tile, i) => (
-                    <Tile
-                        key={`${tile.kind}-${tile.relation ?? ""}-${i}`}
-                        tile={tile}
-                        layers={layers}
-                        handlers={handlers}
-                        width={across(tile.width)}
-                        // Its own cells and no others: an absent neighbour leaves its cells empty.
-                        place={{
-                            gridColumn: `${tile.x + 1} / span ${tile.width}`,
-                            gridRow: `${tile.y + 1} / span ${tile.height}`,
-                        }}
-                    />
-                ))}
+                {/* Only a tile with content is drawn until the empty and out-of-scope faces are (#347). */}
+                {tiles
+                    .filter((tile) => (tile.state ?? "content") === "content")
+                    .map((tile, i) => (
+                        <Tile
+                            key={`${tile.kind}-${tile.relation ?? ""}-${i}`}
+                            tile={tile}
+                            layers={layers}
+                            handlers={handlers}
+                            width={across(tile.width)}
+                            // Its own cells and no others: an absent neighbour leaves its cells empty.
+                            place={{
+                                gridColumn: `${tile.x + 1} / span ${tile.width}`,
+                                gridRow: `${tile.y + 1} / span ${tile.height}`,
+                            }}
+                        />
+                    ))}
             </div>
             <Actions
                 actions={actions}
