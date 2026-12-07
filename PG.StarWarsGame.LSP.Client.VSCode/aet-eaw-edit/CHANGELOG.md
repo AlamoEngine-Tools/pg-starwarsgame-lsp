@@ -728,7 +728,8 @@
   it. The number is never reused
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Retired** - `References1` (`aetswg-001-0001`), `References8` (`aetswg-001-0008`), `References11`
-  (`aetswg-001-0011`), `References13` (`aetswg-001-0013`) and `Story3` (`aetswg-005-0003`): defaults of checks
+  (`aetswg-001-0011`), `References13` (`aetswg-001-0013`), `Story3` (`aetswg-009-0003`) and `CrossTag7`
+  (`aetswg-007-0007`): defaults of checks
   whose every finding carries its own, more specific ID, so none of them was ever reported. The numbers are
   never reused ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **New** - `Structure21` (`aetswg-006-0021`, hint: a `require` none of whose globals the script uses) and

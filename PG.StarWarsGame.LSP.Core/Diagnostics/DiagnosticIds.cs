@@ -1141,134 +1141,251 @@ public static class DiagnosticIds
     public static readonly DiagnosticId XmlEmptyRepeatedTag = new(DiagnosticGroup.Structure, 18);
 
     // ── CrossTag ──
+    /// <summary>A damage value of zero or less on a tag whose schema entry asks for this check.</summary>
+    /// <remarks>
+    ///     The AI does not use a unit whose damage is not greater than zero. A tag is checked only
+    ///     where its schema entry names this check; no tag in the current schema does.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageNonzero = new(DiagnosticGroup.CrossTag, 1);
+
+    /// <summary>A <c>|</c> in a list of names that does not read it as OR.</summary>
+    /// <remarks>
+    ///     Only tags made for prerequisite expressions, such as <c>Required_Special_Structures</c>,
+    ///     read <c>|</c> as OR. Everywhere else it separates names like a comma, so every name listed
+    ///     is required. The finding offers to write the list with commas.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DisallowedOrOperator = new(DiagnosticGroup.CrossTag, 2);
+
+    /// <summary>A hardpoint that enables an ability its owning object does not have.</summary>
+    /// <remarks>
+    ///     The ability named in <c>Special_Ability_Name</c> has to be declared on the object the
+    ///     hardpoint attaches to, or on an object it inherits from, or it never fires. The finding
+    ///     says whether no object declares the ability or another object does.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointAbilityNotOnOwner = new(DiagnosticGroup.CrossTag, 3);
+
+    /// <summary>A hardpoint naming a bone that the model attaching it does not have.</summary>
+    /// <remarks>
+    ///     The bones are read from the model file. <c>Collision_Mesh</c> may also name a mesh, of the
+    ///     owner's model or of the model the hardpoint attaches, and the finding offers a mesh of a
+    ///     similar name where there is one. A warning, since a model read only in part would report
+    ///     bones that exist.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointBoneNotOnModel = new(DiagnosticGroup.CrossTag, 4);
+
+    /// <summary>A destroyable hardpoint with no <c>Attachment_Bone</c>.</summary>
+    /// <remarks>
+    ///     Without the bone the engine cannot attach the hardpoint to the model, so it can never be
+    ///     shot off although <c>Is_Destroyable</c> says it can. Checked without the model file.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointMissingAttachmentBone = new(DiagnosticGroup.CrossTag, 5);
+
+    /// <summary>A model whose bones could not be read, so the hardpoint bones naming it are not checked.</summary>
+    /// <remarks>
+    ///     The model may be missing, unreadable or of a model file version the tool does not read.
+    ///     Reported so that an unchecked bone is not taken for a checked one.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModelBonesUnavailable = new(DiagnosticGroup.CrossTag, 6);
-    [DefaultLevel(DiagnosticLevel.Error)]
+
+    /// <summary>
+    ///     No longer raised: it was the fallback of the autoresolve exclusion check, whose every
+    ///     finding carries its own ID. Kept so that a suppression naming it stays inert.
+    /// </summary>
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId PlanetModeExclusionList = new(DiagnosticGroup.CrossTag, 7);
+
+    /// <summary>A squadron whose number of <c>Squadron_Offsets</c> differs from its number of units.</summary>
+    /// <remarks>
+    ///     Each unit in <c>Squadron_Units</c> takes one offset. A squadron with no
+    ///     <c>Squadron_Offsets</c> at all is not reported, as several shipped squadrons have none. The
+    ///     finding says how many offsets to add or remove and offers to do it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SquadronOffsetsMismatch = new(DiagnosticGroup.CrossTag, 8);
 
+    /// <summary>An autoresolve exclusion whose last planet has no mode after it.</summary>
+    /// <remarks>
+    ///     <c>Autoresolve_Exclusion_Locations</c> is a flat list of planets each followed by its mode,
+    ///     so an odd number of items leaves the last planet without one. The finding is on that
+    ///     planet. A mode that is neither <c>land</c> nor <c>space</c> is <c>aetswg-002-0015</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeMissingMode = new(DiagnosticGroup.CrossTag, 9);
 
     // 11, not 10: DamageStageNotOnModel already holds 10, further down this file.
+
+    /// <summary>A damage absorb ability whose percentage and amount leave it absorbing nothing.</summary>
+    /// <remarks>
+    ///     The amount absorbed is the damage times <c>Damage_Absorb_Percentage</c> plus
+    ///     <c>Damage_Absorb_Amount</c>, so one of the two has to be other than zero. The finding names
+    ///     the tag to set.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageAbsorbsNothing = new(DiagnosticGroup.CrossTag, 11);
+
+    /// <summary>
+    ///     A faction's standalone special weapon that names an object with neither the
+    ///     <c>SPECIAL_WEAPON</c> nor the <c>LOBBING_SUPERWEAPON</c> behaviour.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>Standalone_Space_Maps_Special_Weapon_A</c>. The game registers the weapon only
+    ///     when the object has one of the two behaviours, and otherwise leaves the faction without it
+    ///     in a standalone battle, saying nothing. A name that matches no object is
+    ///     <c>aetswg-001-0021</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SpecialWeaponBehavior = new(DiagnosticGroup.CrossTag, 12);
+
+    /// <summary>A vehicle thief's clone without the <c>EJECT_VEHICLE_THIEF</c> ability.</summary>
+    /// <remarks>
+    ///     Checked in <c>Vehicle_Thief_Inside_Clone</c>. The game lets the thief out of the stolen
+    ///     vehicle only through that ability, so without it the thief never gets out. A clone keeping
+    ///     <c>GARRISON_VEHICLE</c> is <c>aetswg-007-0024</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VehicleThiefCloneAbility = new(DiagnosticGroup.CrossTag, 13);
+
+    // Two columns, not the three the tag family has. Land_Damage_SFX disagrees with the alternates on
+    // 42 of foc's 219 objects and 37 of eaw's 161, so an id covering all three would be one the base
+    // game trips - see LandDamageTableRule for the measurement.
 
     /// <summary>
     ///     <c>Land_Damage_Thresholds</c> and <c>Land_Damage_Alternates</c> carry a different number
     ///     of entries, so the tail of the longer column pairs with nothing.
     /// </summary>
     /// <remarks>
-    ///     Two columns, not the three the tag family has. <c>Land_Damage_SFX</c> disagrees with the
-    ///     alternates on 42 of foc's 219 objects and 37 of eaw's 161, so an id covering all three
-    ///     would be one the base game trips - see <c>LandDamageTableRule</c> for the measurement.
+    ///     The two tags pair by position, the first threshold with the first alternate. The finding
+    ///     names both counts and the tag whose last entries pair with nothing.
+    ///     <c>Land_Damage_SFX</c> is not compared.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LandDamageTableMismatch = new(DiagnosticGroup.CrossTag, 14);
 
+    /// <summary>A tag that the object's type cannot work without, left unset.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Checked for a fixed set of owners, such as <c>Bomb_Type</c> on a demolition ability,
+    ///         <c>Attack_Animation</c> on the attack abilities, the beam tags of a shield leech
+    ///         ability and <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c> on a weapon hardpoint.
+    ///     </para>
+    ///     <para>
+    ///         The game loads the object and reports the tag as unset, or puts a value of its own in
+    ///         its place, which the finding names and offers to write.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId MissingRequiredTag = new(DiagnosticGroup.CrossTag, 15);
+
+    /// <summary>Two tags whose values do not hold the order the engine requires between them.</summary>
+    /// <remarks>
+    ///     Checked for <c>Damage_Radius</c> against <c>Chase_Radius</c>, and for
+    ///     <c>Min_Respawn_Time</c> against <c>Max_Respawn_Time</c>. The game reports the pair at load.
+    ///     Where it corrects the pair by swapping the two values, the finding offers to do the same.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TagComparison = new(DiagnosticGroup.CrossTag, 16);
 
-    /// <summary>
-    ///     A flag switched on without the tag the engine requires beside it - "If you set
-    ///     See_Fleet_Contents to true you must also set See_Num_Fleets to true", and five more.
-    /// </summary>
+    /// <summary>A flag switched on without the tag the engine requires beside it.</summary>
+    /// <remarks>
+    ///     Six pairs, such as <c>See_Fleet_Contents</c>, which needs <c>See_Num_Fleets</c> on, and
+    ///     <c>Can_Halt_Credit_Production</c>, which needs <c>Duration_Of_Credit_Halt</c>. The game
+    ///     reports the pair at load and puts a value of its own in place of the one written; the
+    ///     finding names it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanGatedRequirement = new(DiagnosticGroup.CrossTag, 17);
 
-    /// <summary>
-    ///     Both halves of an either/or flag pair are off, so the ability loads and does nothing -
-    ///     "You should set either Can_Assassinate_Minor_Heroes or Can_Assassinate_Major_Heroes to
-    ///     'Yes'", and two more.
-    /// </summary>
+    // Separate from BooleanGatedRequirement: that one is a flag creating a requirement the engine then
+    // REPAIRS, this one is an object the engine leaves inert. A modder silencing "my ability
+    // deliberately covers neither case" must not thereby silence "the engine is about to overwrite
+    // your value".
+
+    /// <summary>Both halves of an either/or flag pair are off, so the ability loads and does nothing.</summary>
     /// <remarks>
-    ///     Separate from <see cref="BooleanGatedRequirement" />: that one is a flag creating a
-    ///     requirement the engine then REPAIRS, this one is an object the engine leaves inert. A
-    ///     modder silencing "my ability deliberately covers neither case" must not thereby silence
-    ///     "the engine is about to overwrite your value".
+    ///     Three pairs, such as <c>Can_Assassinate_Minor_Heroes</c> and
+    ///     <c>Can_Assassinate_Major_Heroes</c>: with both of a pair off, the ability does nothing, so
+    ///     one of them has to be on.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EitherOrRequirement = new(DiagnosticGroup.CrossTag, 18);
 
-    /// <summary>
-    ///     An ability with an automatic activation style that also causes its owner to despawn. The
-    ///     engine states it once on the base class and then turns the flag off itself.
-    /// </summary>
+    /// <summary>An ability with an automatic activation style that also causes its owner to despawn.</summary>
+    /// <remarks>
+    ///     The game turns <c>Causes_Despawn</c> off for every automatic <c>Activation_Style</c>, so the
+    ///     owner stays. The finding offers to turn it off in the file as well.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AutomaticAbilityDespawn = new(DiagnosticGroup.CrossTag, 19);
 
-    /// <summary>
-    ///     A flag combination on an income stream the engine refuses and clears -
-    ///     <c>Split_Favors_Owner</c> with no allies split, or alongside
-    ///     <c>Full_Amount_To_Everyone</c>.
-    /// </summary>
+    // One id for both, because they are one concern from the author's side: that flag set where it
+    // cannot mean anything. Someone silencing one would mean the other.
+
+    /// <summary>A flag combination on an income stream that the game refuses and clears.</summary>
     /// <remarks>
-    ///     One id for both, because they are one concern from the author's side: that flag set where
-    ///     it cannot mean anything. Someone silencing one would mean the other.
+    ///     <c>Split_Favors_Owner</c> does nothing without <c>Split_Income_With_Allies</c>: the game
+    ///     turns it off and zeroes <c>Owner_Income_Percentage</c>. Set together with
+    ///     <c>Full_Amount_To_Everyone</c>, the game turns both off. The finding offers the same
+    ///     correction.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IncomeSplitConflict = new(DiagnosticGroup.CrossTag, 20);
 
-    /// <summary>
-    ///     A destroyable hardpoint nothing can hit - no <c>Collision_Mesh</c>, or one another
-    ///     destroyable hardpoint on the same object already claims.
-    /// </summary>
+    // Derived from the damage-routing pass rather than from an engine message, which is why it has its
+    // own id: someone who trusts their own routing and wants this quiet should not have to silence the
+    // rules the engine itself states.
+
+    /// <summary>A destroyable hardpoint that nothing can hit.</summary>
     /// <remarks>
-    ///     Derived from the damage-routing pass rather than from an engine message, which is why it
-    ///     has its own id: someone who trusts their own routing and wants this quiet should not have
-    ///     to silence the rules the engine itself states.
+    ///     A hit reaches a hardpoint through its <c>Collision_Mesh</c>. A destroyable hardpoint with no
+    ///     <c>Collision_Mesh</c>, or with one that another destroyable hardpoint of the same object
+    ///     already claims, takes no hits and is never destroyed.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointCannotBeHit = new(DiagnosticGroup.CrossTag, 21);
 
+    // One id for both arms of the branch. They are the same concern from the author's side - a
+    // duration whose sign does not match the style - and someone silencing one would mean the other.
+
     /// <summary>
     ///     A system spy's <c>Duration_In_Secs</c> on the wrong side of zero for the
-    ///     <c>Activation_Style</c> it declares - the engine overwrites it either way.
+    ///     <c>Activation_Style</c> it declares.
     /// </summary>
     /// <remarks>
-    ///     One id for both arms of the branch. They are the same concern from the author's side -
-    ///     a duration whose sign does not match the style - and someone silencing one would mean
-    ///     the other.
+    ///     Each activation style of a system spy needs a duration of its own sign. The game overwrites
+    ///     a duration of the wrong sign, and the finding names the value it writes.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SystemSpyDurationSign = new(DiagnosticGroup.CrossTag, 22);
 
+    // One id for both owners: it is one concern - the projectile is the wrong kind - and someone
+    // silencing it for grenades would mean it for remote bombs.
+
     /// <summary>
-    ///     A grenade or remote-bomb ability naming a projectile whose <c>Projectile_Category</c> is
+    ///     A grenade or remote bomb ability naming a projectile whose <c>Projectile_Category</c> is
     ///     not <c>GRENADE</c>, which the ability refuses.
     /// </summary>
-    /// <remarks>
-    ///     One id for both owners: it is one concern - the projectile is the wrong kind - and
-    ///     someone silencing it for grenades would mean it for remote bombs.
-    /// </remarks>
+    /// <remarks>A name that matches no projectile is <c>aetswg-001-0021</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId GrenadeProjectileCategory = new(DiagnosticGroup.CrossTag, 23);
+
+    // Its own id rather than VehicleThiefCloneAbility: the ability half is an engine assert, this half
+    // is the documented requirement plus a shared container, and two vanilla clones trip it - someone
+    // silencing one should not lose the other.
 
     /// <summary>
     ///     A <c>Vehicle_Thief_Inside_Clone</c> that keeps <c>GARRISON_VEHICLE</c>, which the tag's
     ///     description says the clone must not have.
     /// </summary>
     /// <remarks>
-    ///     Its own id rather than <see cref="VehicleThiefCloneAbility" />: the ability half is an engine
-    ///     assert, this half is the documented requirement plus a shared container, and two vanilla
-    ///     clones trip it - someone silencing one should not lose the other.
+    ///     The game puts the thief into the same container that garrisoned units go into. What a
+    ///     garrison beside the thief does in play is not measured. A behaviour the clone inherits
+    ///     counts, which is how two shipped clones keep it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VehicleThiefCloneGarrison = new(DiagnosticGroup.CrossTag, 24);
@@ -1276,143 +1393,172 @@ public static class DiagnosticIds
     /// <summary>
     ///     <c>Fires_Forward</c> on an object with no <c>WEAPON</c> behaviour, where nothing reads it.
     /// </summary>
+    /// <remarks>A hint: the tag does no harm, and has no effect.</remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId FiresForwardWithoutWeapon = new(DiagnosticGroup.CrossTag, 25);
+
+    // Separate from FiresForwardWithoutWeapon: one flags a flag doing nothing, the other two tags
+    // overruling each other on purpose, as vanilla's own bombing run does.
 
     /// <summary>
     ///     <c>Fires_Forward</c> on a <c>WEAPON</c> object that also sets turret extents, which then no
     ///     longer limit the shot.
     /// </summary>
     /// <remarks>
-    ///     Separate from <see cref="FiresForwardWithoutWeapon" />: one flags a flag doing nothing, the
-    ///     other two tags overruling each other on purpose, as vanilla's own bombing run does.
+    ///     <c>Fires_Forward</c> skips the firing arc check, so the extents may still turn a turret but
+    ///     no longer limit where the object fires. A hint, since the shipped bombing run sets both on
+    ///     purpose.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId FiresForwardIgnoresArc = new(DiagnosticGroup.CrossTag, 26);
 
     /// <summary>
-    ///     A unit without the WEAPON behaviour whose <c>Targeting_Max_Attack_Distance</c> exceeds the
-    ///     longest <c>Fire_Range_Distance</c> of its weapon hardpoints, so it can stop where none fires
-    ///     (#101).
+    ///     A unit without the <c>WEAPON</c> behaviour whose <c>Targeting_Max_Attack_Distance</c>
+    ///     exceeds the longest <c>Fire_Range_Distance</c> of its weapon hardpoints.
     /// </summary>
+    /// <remarks>
+    ///     Such a unit fires from its hardpoints, and it closes in only as far as its attack distance.
+    ///     It can stop where none of its hardpoints reaches the target, and then never fires.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AttackDistanceBeyondHardpointRange = new(DiagnosticGroup.CrossTag, 27);
 
     /// <summary>
-    ///     A WEAPON unit without the TURRET behaviour whose turret-extent tags restrict the shot - they are
-    ///     the hull's firing arc, not turret configuration (A5). A hint: fighters do it on purpose.
+    ///     A <c>WEAPON</c> unit without the <c>TURRET</c> behaviour whose turret extent tags restrict
+    ///     the shot.
     /// </summary>
+    /// <remarks>
+    ///     Without a turret, the extent tags are the firing arc of the hull itself, not the turn of a
+    ///     turret. A hint, since fighters set them on purpose.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId HullFiringArc = new(DiagnosticGroup.CrossTag, 28);
 
     /// <summary>
-    ///     A faction's standalone special weapon names an object whose <c>Special_Weapon_Index</c> is unset
-    ///     or outside 0 to 2, so the engine asserts and never registers the weapon (#98).
+    ///     A faction's standalone special weapon that names an object whose <c>Special_Weapon_Index</c>
+    ///     is unset or outside 0 to 2.
     /// </summary>
+    /// <remarks>
+    ///     The game registers the weapon only with an index from 0 to 2, so with any other the faction
+    ///     has no special weapon in a standalone battle.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SpecialWeaponIndex = new(DiagnosticGroup.CrossTag, 29);
 
     /// <summary>
-    ///     <c>Specific_Death_Anim_Type</c> names a type the model has no clip for, or an index past its last
-    ///     take, so no death animation plays - and with <c>Remove_Upon_Death</c> the unit vanishes at once (#104).
+    ///     <c>Specific_Death_Anim_Type</c> names a type the model has no clip for, or an index past
+    ///     its last take, so no death animation plays.
     /// </summary>
+    /// <remarks>
+    ///     With <c>Remove_Upon_Death</c> on as well, the unit vanishes the moment it dies.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeathAnimationClip = new(DiagnosticGroup.CrossTag, 30);
 
+    // #140. Shipped trees: 20 hardpoints carry such rows; no shipped hardpoint file raises this.
+
     /// <summary>
-    ///     A hardpoint's unit-mode row - a <c>*_Mode_Weapon_Delay_Multiplier</c> or a
+    ///     A hardpoint's unit mode row - a <c>*_Mode_Weapon_Delay_Multiplier</c> or a
     ///     <c>Fire_When_In_*_Mode</c> flag - on a hardpoint whose attaching object has no ability of
-    ///     the type the row needs in a slot the game consults, so the row never applies (#140).
+    ///     the type the row needs in a slot the game consults, so the row never applies.
     /// </summary>
     /// <remarks>
-    ///     Measured on the game: the rows are read for the owner's first and second unit ability
-    ///     only, by that ability's type, while it is active; the rocket flag against a ROCKET_ATTACK
-    ///     ability in any slot. Slots are the ability list's document order; a variant's own list
-    ///     replaces the base's. Shipped trees: 20 hardpoints carry such rows; no shipped hardpoint
-    ///     file raises this.
+    ///     Measured in the game: the rows are read for the owner's first and second unit ability only,
+    ///     by that ability's type, while it is active, and the rocket flag against a
+    ///     <c>ROCKET_ATTACK</c> ability in any slot. The slots follow the order of the ability list,
+    ///     and a variant's own list replaces its base's.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModeRowWithoutAbility = new(DiagnosticGroup.CrossTag, 31);
 
+    // #140.
+
     /// <summary>
-    ///     A hardpoint whose rocket-attack flags leave it no state to fire in: both flags off, or
-    ///     the normal flag off on an object with no ROCKET_ATTACK ability (#140).
+    ///     A hardpoint whose rocket attack flags leave it no state to fire in: both flags off, or the
+    ///     normal flag off on an object with no <c>ROCKET_ATTACK</c> ability.
     /// </summary>
     /// <remarks>
-    ///     Measured on the game: with <c>Fire_When_In_Normal_Attack_Mode</c> off the hardpoint fires
-    ///     only while ROCKET_ATTACK is active, and with the rocket flag off it does not fire while
-    ///     it is. An error, because the weapon exists and never fires. Both flags off is reported
-    ///     once per hardpoint, since it holds for any owner.
+    ///     Measured in the game: with <c>Fire_When_In_Normal_Attack_Mode</c> off the hardpoint fires
+    ///     only while <c>ROCKET_ATTACK</c> is active, and with the rocket flag off it does not fire
+    ///     while it is. Both flags off is reported once per hardpoint, since it holds for any owner.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointNeverFires = new(DiagnosticGroup.CrossTag, 32);
 
+    // The cloak rules, #449.
+
     /// <summary>
-    ///     A unit with a stealth or a Force cloak whose model has no part with BASEMESH in its name,
-    ///     so the cloak hides no part (#449).
+    ///     A unit with a stealth or a Force cloak whose model has no part with <c>BASEMESH</c> in its
+    ///     name, so the cloak hides no part.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: a cloak hides every part whose name contains BASEMESH. A warning when
-    ///     the cloak's look changes nothing either - a white opaque colour or no transition time - and
-    ///     information otherwise. Reported on the unit, never on the model.
+    ///     Measured in the game: a cloak hides every part whose name contains <c>BASEMESH</c>. A
+    ///     warning when the cloak's look changes nothing either - a white opaque colour or no
+    ///     transition time - and information otherwise. Reported on the unit, never on the model.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CloakHidesNothing = new(DiagnosticGroup.CrossTag, 33);
 
     /// <summary>
-    ///     A unit with a stealth or a Force cloak whose model has no part with STEALTH in its name,
-    ///     so the cloak shows no part (#449).
+    ///     A unit with a stealth or a Force cloak whose model has no part with <c>STEALTH</c> in its
+    ///     name, so the cloak shows no part.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: a cloak shows every part whose name contains STEALTH. Severity as
-    ///     for <see cref="CloakHidesNothing" />.
+    ///     Measured in the game: a cloak shows every part whose name contains <c>STEALTH</c>. A
+    ///     warning when the cloak's look changes nothing either - a white opaque colour or no
+    ///     transition time - and information otherwise.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CloakShowsNoShell = new(DiagnosticGroup.CrossTag, 34);
 
     /// <summary>
     ///     A unit with a Force cloak and a hardpoint that attaches a model, which the Force cloak
-    ///     leaves drawn (#449).
+    ///     leaves drawn.
     /// </summary>
     /// <remarks>
     ///     Measured in the game: a stealth hides the models a hardpoint attaches, a Force cloak does
-    ///     not. Information.
+    ///     not.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ForceCloakKeepsAttachedModel = new(DiagnosticGroup.CrossTag, 35);
 
     /// <summary>
     ///     A unit with a stealth or a Force cloak whose model draws parts the cloak neither hides nor
-    ///     shows, which stay drawn under the cloak's look (#449).
+    ///     shows, which stay drawn under the cloak's look.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: a cloak leaves every part whose name contains neither BASEMESH nor
-    ///     STEALTH as it was. Counted are the parts the model file marks visible that are drawn at
-    ///     all - surfaces and effects, never a shadow volume. Information. Silent for a model whose
-    ///     parts are unknown, as in a baseline built before the catalogue carried them.
+    ///     Measured in the game: a cloak leaves every part whose name contains neither
+    ///     <c>BASEMESH</c> nor <c>STEALTH</c> as it was. Counted are the parts the model file marks
+    ///     visible that are drawn at all - surfaces and effects, never a shadow volume. Silent for a
+    ///     model whose parts the tool does not know.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CloakKeepsParts = new(DiagnosticGroup.CrossTag, 36);
 
     /// <summary>
-    ///     A type without the ION_STUN_EFFECT behaviour whose model draws ion stun effects, which are
-    ///     then drawn from the start and never hidden.
+    ///     A type without the <c>ION_STUN_EFFECT</c> behaviour whose model draws ion stun effects,
+    ///     which are then drawn from the start and never hidden.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: the ION_STUN_EFFECT behaviour hides every effect whose name starts
-    ///     with <c>pi</c> when the object is created, shows them for a stun and hides them at its end,
-    ///     and nothing else writes that group. Counted are the effects the model file marks visible.
-    ///     Information: a wreck that sparks for as long as it lies there is the same finding as a
-    ///     ship meant to spark only while stunned. Silent for a model whose parts are unknown.
+    ///     Measured in the game: the <c>ION_STUN_EFFECT</c> behaviour hides every effect whose name
+    ///     starts with <c>pi</c> when the object is created, shows them for a stun and hides them at
+    ///     its end, and nothing else does. Counted are the effects the model file marks visible.
+    ///     Information, since a wreck meant to spark for as long as it lies there gives the same
+    ///     finding. Silent for a model whose parts the tool does not know.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId IonEffectsNeverHidden = new(DiagnosticGroup.CrossTag, 37);
 
-    /// <summary>
-    ///     <c>Land_Damage_Alternates</c> names a stage the object's model tags nothing for. Never the
-    ///     reverse - see <see cref="PreviewDamageStageNotInModel" />, which is the same finding
-    ///     reported inside the preview.
-    /// </summary>
+    // Never the reverse - see PreviewDamageStageNotInModel, which is the same finding reported inside
+    // the preview.
+
+    /// <summary><c>Land_Damage_Alternates</c> names a stage the object's model tags nothing for.</summary>
+    /// <remarks>
+    ///     The unit reaches that state and does not change, so it takes the damage and still looks
+    ///     untouched. A model may tag more stages than the object uses; that is never reported. The
+    ///     finding names the stages the model does tag. The model preview reports the same finding as
+    ///     <c>aetswg-014-0020</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageStageNotOnModel = new(DiagnosticGroup.CrossTag, 10);
 
