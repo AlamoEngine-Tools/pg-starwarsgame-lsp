@@ -131,6 +131,7 @@ public sealed class DiagnosticIdCatalogueTest
     // Groups join this set as their rules are written up; every group is in it once #464 is done.
     private static readonly IReadOnlySet<DiagnosticGroup> DescribedGroups = new HashSet<DiagnosticGroup>
     {
+        DiagnosticGroup.References,
         DiagnosticGroup.Story
     };
 
