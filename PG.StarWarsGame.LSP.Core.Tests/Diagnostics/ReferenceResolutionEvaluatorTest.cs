@@ -353,6 +353,17 @@ public sealed class ReferenceResolutionEvaluatorTest
         Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
     }
 
+    // A target that exists with the wrong type is no unresolved reference; a kind mismatch already
+    // carries this id, and a type mismatch is the same finding.
+    [Fact]
+    public void Evaluate_TypeMismatch_CarriesTheTypeMismatchId()
+    {
+        var result =
+            ReferenceResolutionEvaluator.Evaluate("UNIT_A", "Faction", Symbol("UNIT_A", "Unit"),
+                TestCatalogues.English);
+        Assert.Equal(DiagnosticIds.TypeMismatch, result!.Value.Id);
+    }
+
     [Fact]
     public void Evaluate_TypeMismatch_MessageContainsTargetId()
     {

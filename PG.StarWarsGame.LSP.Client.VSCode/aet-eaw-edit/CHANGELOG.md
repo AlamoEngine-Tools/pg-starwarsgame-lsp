@@ -696,6 +696,9 @@
   `Structure22` (`aetswg-006-0022`, warning: a global function replaces one from a required file without
   `---@Override`). Both were reported without an ID and could not be suppressed
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Moved** - a Lua script naming an object of the wrong type reports `Structure5` (`aetswg-006-0005`), as the
+  same name in XML does, where it reported `References21` (`aetswg-001-0021`), the ID of a name that resolves
+  to nothing ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
@@ -703,6 +706,8 @@
   reference kind is gone ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
 - **`aetswg-011-0003` and `aetswg-011-0004` suppressions** - silence nothing; the findings show under the enum IDs
   above
+- **`aetswg-001-0021` suppressions in Lua** - no longer silence a name of the wrong type, which reports
+  `aetswg-006-0005`
 
 ## 0.5.2
 
