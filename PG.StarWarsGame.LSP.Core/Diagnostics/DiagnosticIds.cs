@@ -43,12 +43,47 @@ public static class DiagnosticIds
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId AbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 1);
+
+    /// <summary>
+    ///     An ability sound entry that is not an ability type and an SFX event separated by a comma, or
+    ///     whose SFX event does not exist.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in the faction's ability toggle sounds, such as
+    ///     <c>SFXEvent_GUI_Toggle_Non_Hero_Ability_On</c>. Each value pairs one ability type with an SFX
+    ///     event: <c>AbilityName, SFXEventName</c>. The SFX event may be empty, but the ability type may not.
+    ///     An ability type that is no member of <c>AbilityType</c> reports <c>aetswg-002-0010</c> instead.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilitySfxMap = new(DiagnosticGroup.References, 2);
+
+    /// <summary>A conditional SFX event that is not a unit type and an SFX event separated by a comma.</summary>
+    /// <remarks>
+    ///     Checked in tags such as <c>SFXEvent_Attack_Override</c> and <c>SFXEvent_Unit_Type_Spotted</c>,
+    ///     whose value is <c>UnitType, SFXEventName</c> with neither side empty. Only the shape of the
+    ///     value is checked here.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSfxEvent = new(DiagnosticGroup.References, 3);
+
+    /// <summary>A conditional speech event with fewer than two comma-separated parts, or with an empty part.</summary>
+    /// <remarks>
+    ///     Checked in the tactical intro speech tags, such as
+    ///     <c>SpeechEvent_Tactical_Intro_Land_Attacker_Conditional_And</c>. The value holds at least a
+    ///     condition and a speech event, <c>UnitTypeCondition, SpeechEventName</c>. Only the shape of the
+    ///     value is checked here.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSpeechEvent = new(DiagnosticGroup.References, 4);
+
+    /// <summary>A list of groups whose item count is not a whole, non-zero number of groups.</summary>
+    /// <remarks>
+    ///     Checked in <c>Land_Terrain_Model_Mapping</c>, <c>Music_Event_List_Ambient</c> and
+    ///     <c>Music_Event_List_Battle</c>, which hold any number of groups in one value. The engine reads
+    ///     the value group by group until the items run out, and the finding names the group the tag
+    ///     expects. What each item is, such as a terrain, a model or a music event, is checked item by
+    ///     item by the rules for those values.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ContextNameList = new(DiagnosticGroup.References, 5);
 
@@ -59,6 +94,11 @@ public static class DiagnosticIds
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ContextNamePair =new(DiagnosticGroup.References, 6);
 
+    /// <summary>An empty value where a faction name belongs.</summary>
+    /// <remarks>
+    ///     Checked in <c>Faction</c> and <c>Projectile_Blast_Area_Immune_Faction</c>. A name that matches
+    ///     no faction reports <c>aetswg-001-0021</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FactionReference = new(DiagnosticGroup.References, 7);
 
@@ -68,8 +108,25 @@ public static class DiagnosticIds
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId GuiActivatedAbilityDefinitionSubObjectList = new(DiagnosticGroup.References, 8);
+
+    /// <summary>
+    ///     A hardpoint sound entry that is not a hardpoint type and an SFX event separated by a comma,
+    ///     or whose SFX event does not exist.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>SFXEvent_Attack_Hardpoint</c> and <c>SFXEvent_Hardpoint_Destroyed</c>. Each value
+    ///     pairs one hardpoint type with an SFX event: <c>HardPointType, SFXEventName</c>. The SFX event
+    ///     may be empty, but the hardpoint type may not. A hardpoint type that is no member of
+    ///     <c>HardPointType</c> reports <c>aetswg-002-0013</c> instead.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMap = new(DiagnosticGroup.References, 9);
+
+    /// <summary>An empty value where a music event name belongs.</summary>
+    /// <remarks>
+    ///     Checked in the music tags, such as <c>Music_Event_Battle_Load_Screen</c>. A name that matches
+    ///     no music event reports <c>aetswg-001-0021</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MusicEventReference = new(DiagnosticGroup.References, 10);
 
@@ -80,6 +137,11 @@ public static class DiagnosticIds
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId NameReference = new(DiagnosticGroup.References, 11);
 
+    /// <summary>An empty value where a list of names belongs.</summary>
+    /// <remarks>
+    ///     Whether each name exists is checked by the rule for what the tag names, such as
+    ///     <c>aetswg-001-0021</c> for an object.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NameReferenceList = new(DiagnosticGroup.References, 12);
 
@@ -89,6 +151,17 @@ public static class DiagnosticIds
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ListMap = new(DiagnosticGroup.References, 13);
+
+    /// <summary>
+    ///     A per-faction planet that is not a faction and a planet separated by a comma, or that holds
+    ///     more than one entry.
+    /// </summary>
+    /// <remarks>
+    ///     Checked in <c>Home_Location</c>, whose value is <c>Faction, Planet</c>. A value with either
+    ///     side empty is an error. The game reads two tokens per tag and ignores the rest, so
+    ///     <c>Rebel, Yavin, Empire, Coruscant</c> sets the Rebel home planet only. That finding is a
+    ///     warning, and a second entry needs its own <c>Home_Location</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionPlanet = new(DiagnosticGroup.References, 14);
 
@@ -99,18 +172,61 @@ public static class DiagnosticIds
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId PresenceInducedAnimations =new(DiagnosticGroup.References, 15);
 
+    /// <summary>An empty value where the SFX event of a HUD sound belongs.</summary>
+    /// <remarks>
+    ///     Checked in the special weapon HUD sounds, such as <c>SFXEvent_HUD_Special_Weapon_Ready</c>. A
+    ///     name that matches no SFX event reports <c>aetswg-001-0021</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventHudReference = new(DiagnosticGroup.References, 16);
+
+    /// <summary>An empty value where an SFX event name belongs.</summary>
+    /// <remarks>A name that matches no SFX event reports <c>aetswg-001-0021</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventReference = new(DiagnosticGroup.References, 17);
+
+    /// <summary>An empty value where a speech event name belongs.</summary>
+    /// <remarks>A name that matches no speech event reports <c>aetswg-001-0021</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SpeechEventReference = new(DiagnosticGroup.References, 18);
+
+    /// <summary>An empty value where the name of a game object belongs.</summary>
+    /// <remarks>
+    ///     A name that matches no object reports <c>aetswg-001-0021</c>, and one that matches an object
+    ///     of another type reports <c>aetswg-006-0005</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeReference = new(DiagnosticGroup.References, 19);
+
+    /// <summary>An empty value where a list of names belongs.</summary>
+    /// <remarks>
+    ///     The names may be objects, enum members, localisation keys, bones or files, as the tag
+    ///     declares. Whether each one exists is checked by the rule for what it names.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeReferenceList = new(DiagnosticGroup.References, 20);
+
+    /// <summary>A name of an object that does not exist.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Reported in XML and in Lua wherever a value names an object, such as a unit in a build
+    ///         list. The name is looked up in the game's own files and in the project. Letter case is
+    ///         ignored, as the game ignores it for nearly every name.
+    ///     </para>
+    ///     <para>
+    ///         A name that exists with another type reports <c>aetswg-006-0005</c>. A name whose type
+    ///         has no object indexed at all reports <c>aetswg-001-0030</c>, at Information.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnresolvedReference = new(DiagnosticGroup.References, 21);
+
+    /// <summary>A <c>Story_Dialog</c> name that matches no story dialog script of the project.</summary>
+    /// <remarks>
+    ///     The name is looked up among the <c>.txt</c> scripts under the directories the project's
+    ///     <c>.pgproj</c> lists in <c>directories.storyDialog</c>. A project that lists none is not
+    ///     checked. A <c>Story_Chapter</c> the script does not define reports <c>aetswg-001-0027</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryDialogReference = new(DiagnosticGroup.References, 22);
     /// <summary>
@@ -119,8 +235,29 @@ public static class DiagnosticIds
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ContextNamePairUnresolvedMusicEvent =new(DiagnosticGroup.References, 23);
+
+    /// <summary>An empty value where a name belongs.</summary>
+    /// <remarks>
+    ///     Reported for a tag that holds one name. Whether the name exists is checked by the rule for
+    ///     what it names, such as <c>aetswg-001-0021</c> for an object.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId NameReferenceEmpty = new(DiagnosticGroup.References, 24);
+
+    // ListMap - a key, then the items it maps to. ListMap (13, retired), ListMapFirstItemNotAKey (25)
+    // and ListMapEmptyValue (26, retired) predate the type's generic name and keep their numbers; only
+    // their field names changed, and the number is the id. The rest of the family is 31 to 35 below.
+
+    /// <summary>
+    ///     A <c>ListMap</c> value whose first item is no key, so the engine drops the whole value.
+    /// </summary>
+    /// <remarks>
+    ///     A <c>ListMap</c>, such as <c>Tactical_Buildable_Objects_Campaign</c>, holds keys, each
+    ///     followed by the items that belong to it. The engine tries every item as a key first and adds
+    ///     it to the last key's group otherwise. A value that starts with an item that is no key, with
+    ///     no earlier occurrence of the tag to continue, has no group to join: the engine stops reading
+    ///     it there and keeps none of it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ListMapFirstItemNotAKey = new(DiagnosticGroup.References, 25);
 
@@ -131,81 +268,113 @@ public static class DiagnosticIds
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ListMapEmptyValue =new(DiagnosticGroup.References, 26);
 
+    /// <summary>A <c>Story_Chapter</c> that the story dialog script named by <c>Story_Dialog</c> does not define.</summary>
+    /// <remarks>
+    ///     The finding lists the chapters the script defines. Checked only in a project whose
+    ///     <c>.pgproj</c> lists <c>directories.storyDialog</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryDialogChapterNotDefined = new(DiagnosticGroup.References, 27);
 
-    /// <summary>
-    ///     A reference whose expected type has NO indexed instances anywhere in the workspace - so the
-    ///     tool cannot tell whether the name is wrong, and says so instead of guessing.
-    /// </summary>
+    // Deliberately not UnresolvedReference, and deliberately Information rather than Error: reporting
+    // these as "No object with this name exists" states something false about the author's data. Its
+    // own id keeps "cannot check this yet" suppressible apart from a genuine missing reference.
+    // Information rather than a Hint because the author should see the limitation, rather than a
+    // Warning because nothing is wrong with what they wrote. The rule is a zero-instance count, not a
+    // list of unsupported scopes, so it needs no maintenance and stops by itself once a type indexes.
+
+    /// <summary>A name whose expected type has no object indexed at all, so the name is not checked.</summary>
     /// <remarks>
-    ///     Deliberately NOT <see cref="UnresolvedReference" />, and deliberately Information rather
-    ///     than Error. Two scopes reach this today and neither is the author's mistake: the AI tree is
-    ///     skipped by <c>EaWXmlContext</c> until a parser for its format exists, and GRAPHICDETAILS.XML
-    ///     emits no type symbols yet. Reporting those as "No object with this name exists in the
-    ///     workspace" states something false about the author's data.
-    ///     It carries its own id because the two are suppressed separately: silencing "we cannot check
-    ///     this yet" must never silence a genuine missing reference. It is Information rather than a
-    ///     Hint because the author should see the limitation, and rather than a Warning because
-    ///     nothing is wrong with what they wrote.
-    ///     The rule is a zero-instance count, not a list of known-unsupported scopes: it needs no
-    ///     maintenance and it stops firing by itself the moment a type starts indexing.
+    ///     <para>
+    ///         Reported where <c>aetswg-001-0021</c> would otherwise say that no object of the name
+    ///         exists, although the tool reads no object of the expected type anywhere. Two places reach
+    ///         it: the AI files, which the tool does not read yet, and <c>GraphicDetails.xml</c>, whose
+    ///         objects it does not index yet. The name may well be right.
+    ///     </para>
+    ///     <para>
+    ///         The finding stops by itself once objects of the type are indexed. Suppressing it leaves
+    ///         <c>aetswg-001-0021</c> in force for names that really are missing.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ReferenceTypeNotIndexed = new(DiagnosticGroup.References, 30);
 
-    /// <summary>A <c>require()</c> naming a module with no matching <c>.lua</c> file.</summary>
+    /// <summary>A <c>require</c> naming a script found nowhere in the project, its dependencies or the game.</summary>
+    /// <remarks>
+    ///     A script the game ships counts even when the project holds no copy of it, since the game
+    ///     packs its Lua libraries into its archives. A relative name, starting with <c>./</c> or
+    ///     <c>../</c>, is not reported when it resolves to nothing.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaUnresolvedModule = new(DiagnosticGroup.References, 28);
 
-    /// <summary>A dialog command argument naming something that does not resolve.</summary>
+    /// <summary>A story dialog command argument naming a localisation key or an object that does not exist.</summary>
+    /// <remarks>
+    ///     Checked for the arguments the command's definition marks as a localisation key or as an
+    ///     object, such as a speech event, a movie or an SFX event. An object name is looked up among
+    ///     all objects, whatever their type.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogArgReference = new(DiagnosticGroup.References, 29);
 
-    // ListMap - a key, then the items it maps to. ListMap (References 13, the handler's default),
-    // ListMapFirstItemNotAKey (25) and ListMapEmptyValue (26) above predate the type's generic name
-    // and keep their numbers; only their field names changed, and the number is the id.
-
     /// <summary>
     ///     A repeated <c>ListMap</c> tag starts with an item that is no key, so its items join the
-    ///     last key of the previous occurrence - the engine appends repeats outside a variant.
+    ///     last key of the previous occurrence.
     /// </summary>
+    /// <remarks>
+    ///     Outside a variant the engine appends every occurrence of the tag to one list, so an
+    ///     occurrence that starts with an item rather than a key continues the group of the last key
+    ///     before it. The finding names that key.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapContinuesPreviousKey = new(DiagnosticGroup.References, 31);
 
     /// <summary>
     ///     An item of a <c>ListMap</c> names a key as well as an object, so the engine reads it as a
-    ///     new key - it tries every item as a key first.
+    ///     new key.
     /// </summary>
+    /// <remarks>
+    ///     The engine tries every item as a key first. An item whose name is both a key and an object
+    ///     starts a new group rather than joining the group before it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapItemNamesAKey = new(DiagnosticGroup.References, 32);
 
-    /// <summary>
-    ///     A key appears twice in one object's <c>ListMap</c>. The engine keeps the two groups apart,
-    ///     and what reads the tag does not merge them.
-    /// </summary>
+    /// <summary>A key appears twice in one object's <c>ListMap</c>.</summary>
+    /// <remarks>
+    ///     The engine keeps the two groups apart, and what reads the tag does not merge them. The second
+    ///     group may be in another occurrence of the tag; the finding names the line of the first.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapRepeatedKey = new(DiagnosticGroup.References, 33);
 
-    /// <summary>
-    ///     An item of a <c>ListMap</c> is not of the kind its value slot names. The engine accepts any
-    ///     object there, so it is a warning about intent, not a load failure.
-    /// </summary>
+    /// <summary>An item of a <c>ListMap</c> is not of the type or kind its tag expects.</summary>
+    /// <remarks>
+    ///     The engine accepts any object there and loads it all the same, so the finding is about
+    ///     intent rather than a load failure. An item that names no object at all reports
+    ///     <c>aetswg-001-0021</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapValueKind = new(DiagnosticGroup.References, 34);
 
-    /// <summary>
-    ///     A variant repeats a <c>ListMap</c> tag. Each occurrence in a variant clears the list first,
-    ///     so only the last one survives.
-    /// </summary>
+    /// <summary>A variant repeats a <c>ListMap</c> tag, so only the last occurrence survives.</summary>
+    /// <remarks>
+    ///     Outside a variant, repeats of the tag append to one list. In a variant, each occurrence
+    ///     clears the list first, so every occurrence but the last is reported.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapReplacedInVariant = new(DiagnosticGroup.References, 35);
 
     /// <summary>
-    ///     A name the game matches as written resolves to a definition that differs from it only
-    ///     by case, so it never matches in the game. A Lua <c>StoryModeEvents</c> key against its
-    ///     XML event: the shipped story-mode library indexes the table with the event's name.
+    ///     A name the game matches as written differs from its definition only by letter case, so the
+    ///     game never finds it.
     /// </summary>
+    /// <remarks>
+    ///     Names are matched without regard to case, as the game matches nearly every name. Where the
+    ///     game matches a name as written, a definition found only by ignoring case is one the game
+    ///     never reaches. A key of the Lua <c>StoryModeEvents</c> table is such a name: the shipped
+    ///     story-mode library looks it up with the event's name as the XML writes it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CaseOnlyMatch = new(DiagnosticGroup.References, 36);
 
