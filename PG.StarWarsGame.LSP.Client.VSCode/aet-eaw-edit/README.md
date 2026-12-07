@@ -413,7 +413,7 @@ that file.
 Several ids per directive, comma-separated; a note after `reason::`:
 
 ```xml
-<!-- aetswg:suppress aetswg-010-0002, aetswg-010-0003 reason:: deliberate shadow, cleared with the art team -->
+<!-- aetswg:suppress aetswg-010-0006, aetswg-010-0008 reason:: deliberate override, cleared with the art team -->
 ```
 
 `*` in place of the number silences a group, e.g. `aetswg-004-*` for every asset-file check:

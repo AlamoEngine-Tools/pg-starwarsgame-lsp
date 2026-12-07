@@ -235,7 +235,7 @@ A scope with no target covers its own line only. Project-wide suppressions live 
 ### Lists, wildcards, and reasons
 
 ```xml
-<!-- aetswg:suppress aetswg-010-0002, aetswg-010-0003 reason:: deliberate shadow, cleared with the art team -->
+<!-- aetswg:suppress aetswg-010-0006, aetswg-010-0008 reason:: deliberate override, cleared with the art team -->
 ```
 
 `*` in place of the number silences a group:

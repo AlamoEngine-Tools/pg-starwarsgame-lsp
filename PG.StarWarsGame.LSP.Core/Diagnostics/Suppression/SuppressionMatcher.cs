@@ -6,7 +6,7 @@ using System.Globalization;
 namespace PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 
 /// <summary>
-///     What a suppression applies to: one diagnostic id (<c>aetswg-010-0001</c>) or every id in a
+///     What a suppression applies to: one diagnostic id (<c>aetswg-010-0006</c>) or every id in a
 ///     group (<c>aetswg-010-*</c>).
 ///     <para>
 ///         The group form exists because the useful bulk operation is "stop checking whether asset
