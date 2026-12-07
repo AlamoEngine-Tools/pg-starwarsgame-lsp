@@ -786,10 +786,15 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FireConeOutsideFullTurn = new(DiagnosticGroup.Values, 75);
 
-    /// <summary>
-    ///     A tag spelled in a casing its own parser will not accept. Rare by design: nearly every
-    ///     tag is case-insensitive, and the exceptions are the ones with a hand-rolled parser.
-    /// </summary>
+    // Rare by design: nearly every tag is case-insensitive, and the exceptions are the ones with a
+    // hand-rolled parser.
+
+    /// <summary>A tag spelled in a letter case the game does not accept for it.</summary>
+    /// <remarks>
+    ///     The game reads nearly every tag in any letter case. <c>Active_Plot</c> in a plot manifest
+    ///     is matched letter by letter: spelt any other way, the plot loads suspended and never
+    ///     starts. The finding names the exact spelling and offers to write it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CaseSensitiveTag = new(DiagnosticGroup.Structure, 13);
 
@@ -928,18 +933,64 @@ public static class DiagnosticIds
     public static readonly DiagnosticId LocalisationKeyListExistence = new(DiagnosticGroup.Localisation, 2);
 
     // ── Structure ──
+    /// <summary>A story event type the schema marks deprecated.</summary>
+    /// <remarks>Reported on the <c>Event_Type</c> of a story event.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeprecatedEventType = new(DiagnosticGroup.Structure, 1);
+
+    /// <summary>A tag the schema marks deprecated.</summary>
+    /// <remarks>
+    ///     Where the schema's description of the tag gives the reason, the finding carries it after
+    ///     the tag's name.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeprecatedTag = new(DiagnosticGroup.Structure, 2);
+
+    /// <summary>A remark the schema keeps on a story event type, shown on the event.</summary>
+    /// <remarks>
+    ///     A hint carrying the schema's own words. A deprecated event type is <c>aetswg-006-0001</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId EventTypeNotes = new(DiagnosticGroup.Structure, 3);
+
+    /// <summary>A remark the schema keeps on a story event or reward parameter, shown on its value.</summary>
+    /// <remarks>
+    ///     A hint carrying the schema's own words. An empty parameter shows none. Notes on the enum
+    ///     member the value names are <c>aetswg-006-0014</c> to <c>aetswg-006-0016</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId StoryParamNotes = new(DiagnosticGroup.Structure, 4);
+
+    /// <summary>A name that matches an object of another type than its place expects.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Reported in XML, in Lua and in story dialog scripts. A place that accepts any game object
+    ///         accepts every type, and one that expects a special ability accepts every concrete ability
+    ///         type.
+    ///     </para>
+    ///     <para>
+    ///         Some places expect a kind rather than a type, such as a planet or a hero. An object is
+    ///         of a kind by what it holds; where the kind is defined by behaviours, the finding names
+    ///         them. A name that matches no object at all is <c>aetswg-001-0021</c>.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeMismatch = new(DiagnosticGroup.Structure, 5);
+
+    /// <summary>A tag that takes one value appears more than once in one object.</summary>
+    /// <remarks>
+    ///     The game keeps the last occurrence with a value, so the others are dead text and are shown
+    ///     faded. Every occurrence offers to remove the ones the game ignores. An empty or <c>TBD</c>
+    ///     occurrence after a value is <c>aetswg-006-0018</c> instead.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlDuplicateTag = new(DiagnosticGroup.Structure, 6);
+
+    /// <summary>A remark the schema keeps on a tag, shown on the tag.</summary>
+    /// <remarks>
+    ///     A hint carrying the schema's own words.
+    ///     A deprecated tag is <c>aetswg-006-0002</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId XmlNotes = new(DiagnosticGroup.Structure, 7);
 
@@ -962,24 +1013,60 @@ public static class DiagnosticIds
     // Appended after 13, the highest this group had used. The group's members are written in
     // feature-area blocks rather than in numeric order, so the next free number is not the one
     // below the next declaration - DiagnosticIdCatalogueTest is what catches a collision.
+    /// <summary>An enum member the schema marks deprecated.</summary>
+    /// <remarks>
+    ///     Reported where a tag names enum members by name and where a story event or reward
+    ///     parameter names one, on the member itself.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EnumValueDeprecated = new(DiagnosticGroup.Structure, 14);
+
+    /// <summary>A story parameter value the schema documents but marks as not verified against the engine.</summary>
+    /// <remarks>
+    ///     The value may not work in the game. Information, since nothing is known to be wrong with
+    ///     it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId EnumValueUntested = new(DiagnosticGroup.Structure, 15);
+
+    /// <summary>A remark the schema keeps on the enum member a story parameter names, shown on the value.</summary>
+    /// <remarks>
+    ///     A hint carrying the schema's own words. A member the engine accepts but ignores is
+    ///     <c>aetswg-011-0006</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId EnumValueNotes = new(DiagnosticGroup.Structure, 16);
 
     // Lua imports. Structure rather than a Lua-specific group: the group says what kind of problem
     // was reported, not which language reported it.
+
+    /// <summary>
+    ///     A <c>require</c> whose file another <c>require</c> of the script already brings in through
+    ///     the files it requires.
+    /// </summary>
+    /// <remarks>The finding names the <c>require</c> that covers it and offers to remove this one.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRedundantRequire = new(DiagnosticGroup.Structure, 9);
+
+    /// <summary>A <c>require</c> of a file the script already requires.</summary>
+    /// <remarks>The finding names the line of the first one and offers to remove this one.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaDuplicateRequire = new(DiagnosticGroup.Structure, 10);
 
     // The two Lua import findings that carried no id, so they showed no code and could not be
     // suppressed. Appended after 18, the highest this group had used.
+
+    /// <summary>A global the script uses from a library or dependency file it does not require.</summary>
+    /// <remarks>
+    ///     A file the script requires counts with every file it requires in turn. Names the engine
+    ///     itself provides are never reported, nor names the script defines. Each name is reported
+    ///     once, and the finding names the file that defines it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalNotRequired = new(DiagnosticGroup.Structure, 19);
+
+    /// <summary>A <c>require</c> of a file that requires the script back, directly or through other files.</summary>
+    /// <remarks>Every script in the cycle reports its own <c>require</c> that leads back to it.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaCyclicRequire = new(DiagnosticGroup.Structure, 20);
 
@@ -987,6 +1074,7 @@ public static class DiagnosticIds
     // every diagnostic built as an argument.
 
     /// <summary>A <c>require</c> whose file, and every file it requires, defines no global the script uses.</summary>
+    /// <remarks>A hint, since the file may be required for what it does when it runs.</remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaUnusedRequire = new(DiagnosticGroup.Structure, 21);
 
@@ -994,42 +1082,61 @@ public static class DiagnosticIds
     ///     A global function that replaces one of the same name from a required file, without
     ///     <c>---@Override</c> to say that is meant.
     /// </summary>
+    /// <remarks>
+    ///     Only functions from library and dependency files count. A <c>---@Override</c> comment
+    ///     above the function marks the replacement as intended and ends the finding.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRequiredGlobalOverridden = new(DiagnosticGroup.Structure, 22);
 
-    /// <summary>A dialog command that works but has not been verified against the engine.</summary>
+    /// <summary>A story dialog command the schema documents but marks as not verified against the engine.</summary>
+    /// <remarks>The command may not work in the game.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DialogUntestedCommand = new(DiagnosticGroup.Structure, 11);
+
+    // Its own id rather than a variant of TypeMismatch: this one has to be silenceable on its own. A
+    // mod may carry tags meant for an external tool, and the shipped data itself is full of them -
+    // 458 distinct dead names over 3800 occurrences across foc/ and eaw/. Warning rather than error:
+    // being unknown to the schema is weaker evidence than being unknown to the engine.
 
     /// <summary>
     ///     An element written where a tag belongs that the schema has no tag by that name for, so
     ///     the engine reads and discards it.
     /// </summary>
     /// <remarks>
-    ///     Its own id rather than a variant of <see cref="TypeMismatch" />: this one has to be
-    ///     silenceable on its own. A mod may carry tags meant for an external tool, and the shipped
-    ///     data itself is full of them - 458 distinct dead names over 3800 occurrences across foc/
-    ///     and eaw/.
+    ///     <para>
+    ///         Where a known tag of the object is spelt nearly the same, the finding names it.
+    ///     </para>
+    ///     <para>
+    ///         The shipped game's own files hold many such tags, and a mod may carry tags meant for
+    ///         another tool, so the rule is a warning with an ID of its own to suppress.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnknownTag = new(DiagnosticGroup.Structure, 12);
+
+    // Appended after 16, the highest this group had used - the members are written in feature-area
+    // blocks rather than in numeric order, so the next free number is not the one below the next
+    // declaration.
 
     /// <summary>
     ///     An XML file in the workspace that no registry names, so the engine never opens it.
     /// </summary>
     /// <remarks>
-    ///     Appended after 16, the highest this group had used - the members are written in
-    ///     feature-area blocks rather than in numeric order, so the next free number is not the one
-    ///     below the next declaration.
+    ///     A file is read when a metafile or another registry of the project or the game lists it. A
+    ///     file under a directory the engine reads whole is exempt. The file itself may be valid.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnregisteredXmlFile = new(DiagnosticGroup.Structure, 17);
 
     /// <summary>
     ///     A tag occurrence the game maps no value from - empty, or exactly <c>TBD</c> - where an
-    ///     earlier occurrence or the variant base already supplies one. That value stays; an author
-    ///     who meant to clear it has not.
+    ///     earlier occurrence or the variant base already supplies one.
     /// </summary>
+    /// <remarks>
+    ///     The earlier or inherited value stays: an empty occurrence does not clear it. The finding
+    ///     names the value that stays and shows the occurrence faded.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlEmptyRepeatedTag = new(DiagnosticGroup.Structure, 18);
 
