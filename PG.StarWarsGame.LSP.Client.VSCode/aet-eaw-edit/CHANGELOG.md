@@ -699,6 +699,12 @@
 - **Moved** - a Lua script naming an object of the wrong type reports `Structure5` (`aetswg-006-0005`), as the
   same name in XML does, where it reported `References21` (`aetswg-001-0021`), the ID of a name that resolves
   to nothing ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `References29` (`aetswg-001-0029`), a story dialog argument naming a missing localisation key or
+  object. A dialog script reports these as XML and Lua do: `Localisation1` (`aetswg-005-0001`, warning) for a
+  key, `References21` (`aetswg-001-0021`) for an object. The object is now checked against the type the command
+  declares, so a sound event given to `DIALOG` reports `Structure5` (`aetswg-006-0005`), and a type with nothing
+  indexed reports `References30` (`aetswg-001-0030`, information). The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
@@ -708,6 +714,7 @@
   above
 - **`aetswg-001-0021` suppressions in Lua** - no longer silence a name of the wrong type, which reports
   `aetswg-006-0005`
+- **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
 
 ## 0.5.2
 

@@ -209,9 +209,10 @@ public static class DiagnosticIds
     /// <summary>A name of an object that does not exist.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported in XML and in Lua wherever a value names an object, such as a unit in a build
-    ///         list. The name is looked up in the game's own files and in the project. Letter case is
-    ///         ignored, as the game ignores it for nearly every name.
+    ///         Reported in XML, in Lua and in story dialog scripts wherever a value names an object, such
+    ///         as a unit in a build list or the speech event of a <c>DIALOG</c> command. The name is
+    ///         looked up in the game's own files and in the project. Letter case is ignored, as the
+    ///         game ignores it for nearly every name.
     ///     </para>
     ///     <para>
     ///         A name that exists with another type reports <c>aetswg-006-0005</c>. A name whose type
@@ -308,13 +309,13 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaUnresolvedModule = new(DiagnosticGroup.References, 28);
 
-    /// <summary>A story dialog command argument naming a localisation key or an object that does not exist.</summary>
-    /// <remarks>
-    ///     Checked for the arguments the command's definition marks as a localisation key or as an
-    ///     object, such as a speech event, a movie or an SFX event. An object name is looked up among
-    ///     all objects, whatever their type.
-    /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
+    /// <summary>
+    ///     No longer raised: a story dialog argument naming a missing localisation key or object reports
+    ///     <c>aetswg-005-0001</c>, <c>aetswg-001-0021</c>, <c>aetswg-006-0005</c> or
+    ///     <c>aetswg-001-0030</c>, as the same name in XML or Lua does. Kept so that a suppression naming
+    ///     it stays inert.
+    /// </summary>
+    [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId DialogArgReference = new(DiagnosticGroup.References, 29);
 
     /// <summary>

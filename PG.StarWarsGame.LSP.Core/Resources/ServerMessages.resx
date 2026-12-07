@@ -420,12 +420,6 @@
   <data name="DiagnosticGroup_XmlStrictness" xml:space="preserve">
     <value>XML strictness</value>
   </data>
-  <data name="DialogArgReference_UnknownLocalisationKey" xml:space="preserve">
-    <value>'{0}' is not a known localisation key.</value>
-  </data>
-  <data name="DialogArgReference_UnknownObject" xml:space="preserve">
-    <value>'{0}' is not a recognized {1}.</value>
-  </data>
   <data name="DialogArgValue_NotNonNegative" xml:space="preserve">
     <value>'{0}' is not a valid non-negative number for '{1}' argument {2}.</value>
   </data>
