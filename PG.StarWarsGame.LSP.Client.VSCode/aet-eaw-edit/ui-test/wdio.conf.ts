@@ -69,6 +69,25 @@ if (shipped) {
     );
 }
 
+// The service looks for a VS Code it downloaded before under `vscode-<platform>-<arch>-<version>`, while
+// the download writes `vscode-<platform>-<arch>-archive-<version>`, so the lookup never hits: every run
+// asked raw.githubusercontent.com for the version's manifest again, and a run of many specs was refused
+// with HTTP 429. Naming the binary of the version versions.txt records sends the service down its own
+// cached-bundle path, with no request at all. Deleting versions.txt moves the runs to the newest VS Code.
+const cache = path.join(repo, ".wdio-vscode-service");
+const cachedBinary = ((): string | undefined => {
+    const versionsFile = path.join(cache, "versions.txt");
+    if (process.platform !== "win32" || !fs.existsSync(versionsFile)) {
+        return undefined;
+    }
+    const stable: { vscode?: string; chromedriver?: string } | undefined = readJson(versionsFile).stable;
+    if (!stable?.vscode || !stable.chromedriver) {
+        return undefined;
+    }
+    const binary = path.join(cache, `vscode-${process.platform}-${process.arch}-archive-${stable.vscode}`, "Code.exe");
+    return fs.existsSync(binary) ? binary : undefined;
+})();
+
 export const config: WebdriverIO.Config = {
     runner: "local",
     specs: [`./specs/${spec}`],
@@ -79,6 +98,7 @@ export const config: WebdriverIO.Config = {
             browserVersion: "stable",
             "wdio:vscodeOptions": {
                 extensionPath: shipped ? path.join(import.meta.dirname, "no-extension") : client,
+                ...(cachedBinary === undefined ? {} : { binary: cachedBinary }),
                 ...(shipped ? { vscodeArgs: { disableExtensions: false } } : {}),
                 // A .code-workspace file opens as a workspace only as a file.
                 ...(open === null ? {} : open.endsWith(".code-workspace") ? { filePath: open } : { workspacePath: open }),
@@ -97,7 +117,7 @@ export const config: WebdriverIO.Config = {
             },
         },
     ],
-    services: [["vscode", { cachePath: path.join(repo, ".wdio-vscode-service") }]],
+    services: [["vscode", { cachePath: cache }]],
     framework: "mocha",
     reporters: ["spec"],
     mochaOpts: { ui: "bdd", timeout: 300_000 },

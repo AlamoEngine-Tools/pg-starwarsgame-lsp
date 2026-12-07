@@ -21,7 +21,7 @@ describe("PRV-34", () => {
             await tableReady();
             await search(GAME_ONLY);
             const game = (await rows()).find((r) => r.cells[0] === GAME_ONLY)!;
-            expect(game.cells[3]).toBe("Game");
+            expect(game.byColumn.Origin).toBe("Game");
             expect(game.tags).toEqual([]);
             await selectRow(GAME_ONLY);
             await railExpand(GAME_ONLY, 1);

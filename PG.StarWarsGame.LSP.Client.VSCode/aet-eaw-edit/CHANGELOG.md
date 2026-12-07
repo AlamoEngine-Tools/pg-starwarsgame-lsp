@@ -278,6 +278,11 @@
   tag's group, and each name checked on its own and marked where it stands. `Render_Mode`, `Terrain`, a
   hardpoint's `Type`, `Activation_Style` and the random story lists gain both; none of their values in the
   shipped games is off the list ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+- **A game object's affiliation in the Mod Browser** - the Game Objects list has an Affiliation column with
+  the factions each object's `Affiliation` names, each once, and the search plate an Affiliation pill that
+  keeps the objects of any faction picked, with a pin like the other two. A variant without an affiliation of
+  its own shows its base's, the game's own variants included. The column's filter narrows the loaded rows
+  ([#286](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/286))
 
 ### Fixes
 
@@ -287,6 +292,12 @@
   `Lua_Script` loads a suspended plot. Completion proposes the `DynamicTrackFX` tags in title case
   (`Texture_Name`, `Width`), the same spelling the trade route and lightning tags use
   ([#458](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/458))
+- **Projects follow the workspace's folder order** - a workspace whose first folder holds the others listed
+  every project in path order inside that folder, so the main project could land between two of its mods. A
+  project now counts under the deepest folder that holds it, and the Mod Browser, the Localisation Editor, the
+  Campaign Editor and the order the servers start in follow the window's folder order. Within one folder a
+  project comes before the projects in its subfolders
+  ([#486](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/486))
 - **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
   shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
   opaque ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))

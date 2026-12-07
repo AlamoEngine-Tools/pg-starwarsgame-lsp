@@ -60,6 +60,48 @@ public sealed class GameObjectFactsReaderTest
         Assert.Empty(result);
     }
 
+    // ── affiliation and the variant base (#286) ──────────────────────────────
+    //
+    // The Mod Browser shows each shipped object's faction, and a variant without its own shows its
+    // base's. The engine model hands the projector neither, so both come from the file, for an
+    // object that declares no behaviour as much as for one that does.
+
+    [Fact]
+    public void Read_RecordsTheAffiliation_OfAnObjectWithNoBehaviour()
+    {
+        var open = Files(("U.XML", """
+                                   <Units>
+                                     <Unit Name="Trooper">
+                                       <Affiliation>Empire, Underworld</Affiliation>
+                                       <Affiliation>Pirates</Affiliation>
+                                     </Unit>
+                                   </Units>
+                                   """));
+
+        var result = GameObjectFactsReader.Read([("Trooper", "U.XML")], open);
+
+        Assert.Equal(["Empire", "Underworld", "Pirates"], result["Trooper"].Affiliation!);
+        Assert.Empty(result["Trooper"].Behaviors);
+    }
+
+    [Fact]
+    public void Read_RecordsTheVariantBase_ByTheTagsNamed()
+    {
+        var open = Files(("U.XML", """
+                                   <Units>
+                                     <Unit Name="Elite_Trooper">
+                                       <Variant_Of_Existing_Type> Trooper </Variant_Of_Existing_Type>
+                                     </Unit>
+                                   </Units>
+                                   """));
+
+        var result = GameObjectFactsReader.Read([("Elite_Trooper", "U.XML")], open,
+            variantTags: ["Variant_Of_Existing_Type"]);
+
+        Assert.Equal("Trooper", result["Elite_Trooper"].VariantBaseId);
+        Assert.Null(result["Elite_Trooper"].Affiliation);
+    }
+
     // ── the tracked flags ────────────────────────────────────────────────────
 
     [Fact]

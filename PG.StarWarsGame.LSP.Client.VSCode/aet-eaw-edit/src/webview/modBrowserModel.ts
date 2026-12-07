@@ -9,6 +9,7 @@ import * as l10n from "@vscode/l10n";
 import type {
     PreviewProperty,
     SymbolAction,
+    SymbolFactionCount,
     SymbolKindCount,
     SymbolLayer,
     SymbolLocation,
@@ -849,6 +850,44 @@ export function kindChoices(
     }));
 }
 
+/** One faction the search or a column filter offers (#286). */
+export interface FactionChoice {
+    faction: string;
+    label: string;
+    disabled: boolean;
+}
+
+/** Whether a pick holds a value, without case: one faction is written in several cases. */
+function picks(picked: readonly string[], value: string): boolean {
+    const wanted = value.toLowerCase();
+    return picked.some((p) => p.toLowerCase() === wanted);
+}
+
+/**
+ * The factions offered: every faction counted, in the server's order, then a pick the list names
+ * nowhere - a pin made on another list - so it can be taken back.
+ */
+export function factionChoices(
+    factions: readonly SymbolFactionCount[],
+    picked: readonly string[],
+): FactionChoice[] {
+    const counted = factions.map((f) => ({
+        faction: f.faction,
+        label: `${f.faction} (${f.count.toLocaleString()})`,
+        disabled: f.count === 0 && !picks(picked, f.faction),
+    }));
+    const absent = picked
+        .filter(
+            (p) =>
+                !picks(
+                    factions.map((f) => f.faction),
+                    p,
+                ),
+        )
+        .map((p) => ({ faction: p, label: `${p} (0)`, disabled: false }));
+    return [...counted, ...absent];
+}
+
 /** One item of an entry's menu. */
 export interface ActionChoice {
     action: string;
@@ -1045,13 +1084,16 @@ export function columnTable(kind: string): string {
  * list the name XML writes and what the engine uses; a localisation file's keys how far each is
  * translated; a campaign the faction it is played as and its set; a route its two ends; a story who
  * plays its faction, a battle its place in its story and a plot file whether its manifest runs it.
- * An event lists what it listens for and what it does; a story's names are names alone.
+ * An event lists what it listens for and what it does; a story's names are names alone. A game
+ * object adds the factions it is affiliated with (#286).
  */
 function kindColumns(kind: string): string[] {
     if (kind.startsWith(LOCALISATION_PREFIX)) {
         return ["name", "value", "origin"];
     }
     switch (kind) {
+        case "xml:GameObjectType":
+            return ["name", "type", "kinds", "factions", "origin"];
         case CAMPAIGN_LIST:
             return ["name", "value", "group", "origin"];
         case ROUTE_LIST:
@@ -1454,13 +1496,14 @@ export function actionReasonLabel(reason: string): string {
 }
 
 /**
- * A list's search: the pattern and how it is read, the kinds and the origins. It is the server's -
- * it decides which rows there are to load (#387).
+ * A list's search: the pattern and how it is read, the kinds, the factions and the origins. It is
+ * the server's - it decides which rows there are to load (#387).
  */
 export interface SearchFilter {
     query: string;
     mode: SearchMode;
     kinds: string[];
+    factions: string[];
     origins: string[];
 }
 
@@ -1468,6 +1511,7 @@ export const NO_FILTER: SearchFilter = {
     query: "",
     mode: "text",
     kinds: [],
+    factions: [],
     origins: [],
 };
 
@@ -1479,6 +1523,7 @@ export function filterActive(filter: SearchFilter): boolean {
     return (
         filter.query !== "" ||
         filter.kinds.length > 0 ||
+        filter.factions.length > 0 ||
         filter.origins.length > 0
     );
 }
@@ -1491,6 +1536,9 @@ export const ORIGIN_PIN_PATH = "modBrowser/searchPlate/origin";
  * holds a game object by it, so every list can start at it.
  */
 export const KINDS_PIN_PATH = "modBrowser/searchPlate/behavesLike";
+
+/** The UI path the Faction pill's pin is kept under (#286), narrowing every list as the kinds do. */
+export const FACTIONS_PIN_PATH = "modBrowser/searchPlate/faction";
 
 /**
  * Origins as a pin keeps them: a project by its name, which survives a change to the projects' order
@@ -1542,16 +1590,18 @@ export function samePick(a: readonly string[], b: readonly string[]): boolean {
 
 /**
  * The search a list starts at and the plate's reset goes back to: nothing narrowed, but the pinned
- * origins and kinds when there are some (#381).
+ * origins, kinds and factions when there are some (#381, #286).
  */
 export function restingFilter(
     origins: readonly string[] | null,
     kinds: readonly string[] | null = null,
+    factions: readonly string[] | null = null,
 ): SearchFilter {
     return {
         ...NO_FILTER,
         origins: [...(origins ?? [])],
         kinds: [...(kinds ?? [])],
+        factions: [...(factions ?? [])],
     };
 }
 
@@ -1566,6 +1616,7 @@ export function awayFromRest(
     return (
         filter.query !== "" ||
         !samePick(filter.kinds, resting.kinds) ||
+        !samePick(filter.factions, resting.factions) ||
         !samePick(filter.origins, resting.origins)
     );
 }
@@ -1577,12 +1628,14 @@ export function awayFromRest(
 export interface ColumnFilters {
     name: string;
     kinds: string[];
+    factions: string[];
     origins: string[];
 }
 
 export const NO_COLUMN_FILTERS: ColumnFilters = {
     name: "",
     kinds: [],
+    factions: [],
     origins: [],
 };
 
@@ -1591,6 +1644,7 @@ export function columnFiltersActive(filters: ColumnFilters): boolean {
     return (
         filters.name !== "" ||
         filters.kinds.length > 0 ||
+        filters.factions.length > 0 ||
         filters.origins.length > 0
     );
 }
@@ -1606,6 +1660,8 @@ export function filteredRows(
             row.name.toLowerCase().includes(name) &&
             (filters.kinds.length === 0 ||
                 row.kinds.some((kind) => filters.kinds.includes(kind))) &&
+            (filters.factions.length === 0 ||
+                (row.factions ?? []).some((f) => picks(filters.factions, f))) &&
             (filters.origins.length === 0 ||
                 filters.origins.includes(row.origin)),
     );
@@ -1619,6 +1675,17 @@ export function loadedKindCounts(
     return kinds.map(({ kind }) => ({
         kind,
         count: rows.filter((row) => row.kinds.includes(kind)).length,
+    }));
+}
+
+/** How many loaded rows are affiliated with each faction the server counted, in its order (#286). */
+export function loadedFactionCounts(
+    rows: readonly SymbolRow[],
+    factions: readonly SymbolFactionCount[],
+): SymbolFactionCount[] {
+    return factions.map(({ faction }) => ({
+        faction,
+        count: rows.filter((row) => picks(row.factions ?? [], faction)).length,
     }));
 }
 

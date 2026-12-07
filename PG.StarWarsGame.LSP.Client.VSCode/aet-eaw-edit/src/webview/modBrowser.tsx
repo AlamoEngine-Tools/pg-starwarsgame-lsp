@@ -35,6 +35,7 @@ import {
     GetSymbolOutlineResult,
     GetSymbolPageParams,
     GetSymbolPreviewResult,
+    SymbolFactionCount,
     SymbolKindCount,
     SymbolOutline,
     SymbolPageSummary,
@@ -75,10 +76,12 @@ import {
     isReference,
     keptOnRefresh,
     kindChoices,
+    factionChoices,
     listColumns,
     listKind,
     listedInPlace,
     loadedKindCounts,
+    loadedFactionCounts,
     MAX_TREE_DEPTH,
     menuChoices,
     nextOffset,
@@ -86,6 +89,7 @@ import {
     NO_FILTER,
     ORIGIN_PIN_PATH,
     KINDS_PIN_PATH,
+    FACTIONS_PIN_PATH,
     samePick,
     originsOfPin,
     pinnedOrigins,
@@ -481,6 +485,7 @@ function pageRequest(
         query: search.query || undefined,
         queryMode: search.query ? search.mode : undefined,
         kinds: search.kinds.length ? search.kinds : undefined,
+        factions: search.factions.length ? search.factions : undefined,
         origins: search.origins.length ? search.origins : undefined,
         sort: sort?.column,
         descending: sort?.direction === "desc" || undefined,
@@ -607,11 +612,13 @@ function App(): React.JSX.Element {
     const [summary, setSummary] = useState<GetSymbolOutlineResult | null>(null);
     /**
      * The pills' pins, as the project's view state keeps them (#381): the Origin pill's projects by
-     * name, the Behaves like pill's kinds. Every list without a pick of its own starts at them.
+     * name, the Behaves like pill's kinds, the Affiliation pill's factions (#286). Every list without
+     * a pick of its own starts at them.
      */
     const pins = useViewPinStore(request);
     const originPin = pins.at(ORIGIN_PIN_PATH);
     const kindsPin = pins.at(KINDS_PIN_PATH);
+    const factionsPin = pins.at(FACTIONS_PIN_PATH);
     /** The outline the summary is of: a target waits for its own outline's (#386). */
     const [summaryOf, setSummaryOf] = useState<SymbolOutline | null>(null);
     /** An entry a command asked the browser to go to, until the outline it is in is listed. */
@@ -634,6 +641,7 @@ function App(): React.JSX.Element {
         Record<string, GetSymbolPreviewResult>
     >({});
     const [kinds, setKinds] = useState<SymbolKindCount[]>([]);
+    const [factions, setFactions] = useState<SymbolFactionCount[]>([]);
     const [loading, setLoading] = useState(false);
     /**
      * Each list's search, by its key: going back to a list finds it as it was left, with the same
@@ -837,7 +845,7 @@ function App(): React.JSX.Element {
     /** The pinned origins, as the pill's values; null while nothing is pinned. */
     const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
     /** The search a list without one of its own is at, and the plate's reset goes back to. */
-    const resting = restingFilter(originsPinned, kindsPin);
+    const resting = restingFilter(originsPinned, kindsPin, factionsPin);
     const filter = (list && filters[list.key]) ?? resting;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -846,6 +854,7 @@ function App(): React.JSX.Element {
         filter.query,
         filter.query === "" ? "" : filter.mode,
         filter.kinds,
+        filter.factions,
         filter.origins,
     ]);
 
@@ -884,12 +893,13 @@ function App(): React.JSX.Element {
                         total,
                     },
                 }));
-                // Another list is on the table: the kinds and the waiting are its own, and what is
-                // left of this one is not asked for.
+                // Another list is on the table: the kinds, the factions and the waiting are its own,
+                // and what is left of this one is not asked for.
                 if (shownList.current !== node.key) {
                     return;
                 }
                 setKinds(result?.kinds ?? []);
+                setFactions(result?.factions ?? []);
                 at = nextOffset(from, rows.length, total, upTo);
             }
             setLoading(false);
@@ -1445,6 +1455,50 @@ function App(): React.JSX.Element {
                     ),
                 };
             }
+            case "factions": {
+                const choices = factionChoices(
+                    loadedFactionCounts(rows, factions),
+                    applied.factions,
+                );
+                return {
+                    active: applied.factions.length > 0,
+                    reason:
+                        choices.length === 0
+                            ? l10n.t("No affiliation in the loaded rows")
+                            : undefined,
+                    content: (
+                        <span className="tag-row">
+                            {choices.map((f) => (
+                                <button
+                                    key={f.faction}
+                                    type="button"
+                                    className="tag"
+                                    aria-pressed={applied.factions.includes(
+                                        f.faction,
+                                    )}
+                                    disabled={f.disabled}
+                                    title={
+                                        f.disabled
+                                            ? l10n.t("None in the loaded rows")
+                                            : undefined
+                                    }
+                                    onClick={() =>
+                                        apply({
+                                            ...applied,
+                                            factions: toggled(
+                                                applied.factions,
+                                                f.faction,
+                                            ),
+                                        })
+                                    }
+                                >
+                                    {f.label}
+                                </button>
+                            ))}
+                        </span>
+                    ),
+                };
+            }
             case "origin":
                 return {
                     active: applied.origins.length > 0,
@@ -1585,6 +1639,14 @@ function App(): React.JSX.Element {
             applySearch(list.key, { kinds: [] });
         }
         pins.set(KINDS_PIN_PATH, kinds);
+    };
+
+    /** Keeps the list's factions as the project's pin, or lets the pin go and the list with it (#286). */
+    const setFactionsPin = (picked: readonly string[] | null): void => {
+        if (picked === null) {
+            applySearch(list.key, { factions: [] });
+        }
+        pins.set(FACTIONS_PIN_PATH, picked);
     };
 
     const applyColumnFilters = (next: ColumnFilters): void =>
@@ -2103,6 +2165,8 @@ function App(): React.JSX.Element {
                                     pinned={originsPinned}
                                     kindsPinned={kindsPin}
                                     kinds={kinds}
+                                    factionsPinned={factionsPin}
+                                    factions={factions}
                                     layers={layers}
                                     onPattern={typePattern}
                                     onChange={(patch) =>
@@ -2112,6 +2176,10 @@ function App(): React.JSX.Element {
                                     onUnpin={() => setPin(null)}
                                     onPinKinds={() => setKindsPin(filter.kinds)}
                                     onUnpinKinds={() => setKindsPin(null)}
+                                    onPinFactions={() =>
+                                        setFactionsPin(filter.factions)
+                                    }
+                                    onUnpinFactions={() => setFactionsPin(null)}
                                     onReset={resetSearch}
                                 />
                             }
@@ -2322,6 +2390,13 @@ function ListPage({
                         key: "kinds",
                         label: l10n.t("Behaves like"),
                         cell: (r) => r.kinds.join(", "),
+                        dim: true,
+                        share: 2,
+                    },
+                    {
+                        key: "factions",
+                        label: l10n.t("Affiliation"),
+                        cell: (r) => (r.factions ?? []).join(", "),
                         dim: true,
                         share: 2,
                     },
@@ -2642,6 +2717,8 @@ function ListSearch({
     pinned,
     kindsPinned,
     kinds,
+    factionsPinned,
+    factions,
     layers,
     onPattern,
     onChange,
@@ -2649,6 +2726,8 @@ function ListSearch({
     onUnpin,
     onPinKinds,
     onUnpinKinds,
+    onPinFactions,
+    onUnpinFactions,
     onReset,
 }: {
     open: boolean;
@@ -2664,6 +2743,10 @@ function ListSearch({
     kindsPinned: string[] | null;
     /** Every kind the server counted over the list; none for a list without game objects. */
     kinds: SymbolKindCount[];
+    /** The pinned factions; null while nothing is pinned. */
+    factionsPinned: string[] | null;
+    /** Every faction the server counted over the list; none for a list without game objects. */
+    factions: SymbolFactionCount[];
     layers: GetSymbolOutlineResult["layers"];
     onPattern: (pattern: string) => void;
     onChange: (patch: Partial<SearchFilter>) => void;
@@ -2671,6 +2754,8 @@ function ListSearch({
     onUnpin: () => void;
     onPinKinds: () => void;
     onUnpinKinds: () => void;
+    onPinFactions: () => void;
+    onUnpinFactions: () => void;
     onReset: () => void;
 }): React.JSX.Element {
     const picked = (
@@ -2700,6 +2785,18 @@ function ListSearch({
         l10n.t("All kinds"),
         (kind) => kind,
         l10n.t("{0} kinds", kindsShown.length),
+    );
+    // As the kinds: a list that names no faction - one without a game object, or whose objects
+    // have no affiliation - has none to narrow by, so the pill is disabled and shows none, a pick
+    // of the reader's own excepted.
+    const noFactions =
+        factions.length === 0 && samePick(search.factions, resting.factions);
+    const factionsShown = noFactions ? [] : search.factions;
+    const affiliation = picked(
+        factionsShown,
+        l10n.t("All factions"),
+        (faction) => faction,
+        l10n.t("{0} factions", factionsShown.length),
     );
     return (
         <SearchPlate
@@ -2753,6 +2850,51 @@ function ListSearch({
                             onChange({ kinds: toggled(search.kinds, kind) })
                         }
                         onClear={() => onChange({ kinds: kindsPinned ?? [] })}
+                    />
+                    <PillMultiSelect
+                        icon="affiliation"
+                        values={factionsShown}
+                        shown={affiliation}
+                        title={l10n.t(
+                            "{0} - {1}",
+                            l10n.t("Affiliation"),
+                            affiliation,
+                        )}
+                        options={factionChoices(factions, search.factions).map(
+                            (f) => ({
+                                value: f.faction,
+                                label: f.label,
+                                disabledReason: f.disabled
+                                    ? l10n.t("None in this list")
+                                    : undefined,
+                            }),
+                        )}
+                        disabled={noFactions}
+                        disabledReason={
+                            kinds.length === 0
+                                ? l10n.t(
+                                      "Only a game object has an affiliation",
+                                  )
+                                : l10n.t("No affiliation in this list")
+                        }
+                        clearLabel={l10n.t(
+                            "Clear the filter - {0}",
+                            l10n.t("Affiliation"),
+                        )}
+                        pin={{
+                            values: factionsPinned,
+                            name: l10n.t("Affiliation"),
+                            onPin: onPinFactions,
+                            onUnpin: onUnpinFactions,
+                        }}
+                        onToggle={(faction) =>
+                            onChange({
+                                factions: toggled(search.factions, faction),
+                            })
+                        }
+                        onClear={() =>
+                            onChange({ factions: factionsPinned ?? [] })
+                        }
                     />
                     <PillMultiSelect
                         icon="origin"

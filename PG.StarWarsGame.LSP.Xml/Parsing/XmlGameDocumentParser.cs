@@ -182,7 +182,10 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (variantRef is not null) references.Add(variantRef);
                 symbols.Add(new GameSymbol(id, GameSymbolKind.XmlObject, typeDef.TypeName,
                     new FileOrigin(documentUri, node.Line - 1, col), null, variantBaseId,
-                    CollectBehaviors(node), CollectFlags(node, flagTags), PresetOf(node)));
+                    CollectBehaviors(node), CollectFlags(node, flagTags), PresetOf(node),
+                    ObjectAffiliation.FromTags(node.ChildNodes
+                        .Where(n => n.NodeType == HtmlNodeType.Element)
+                        .Select(n => (n.Name, n.InnerText)))));
             }
         }
 

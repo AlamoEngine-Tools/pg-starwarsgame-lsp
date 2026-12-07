@@ -49,8 +49,9 @@ public sealed class GameSymbolProjector(ISchemaProvider schema)
             var typeName = ResolveTypeName(entry.ClassificationName);
             var tags = entry.Tags ?? [];
             var sym = new GameSymbol(entry.Name, GameSymbolKind.XmlObject, typeName,
-                ResolveOrigin(entry.Location), null, ResolveVariantBaseId(tags),
-                ResolveBehaviors(entry), entry.Flags);
+                ResolveOrigin(entry.Location), null, ResolveVariantBaseId(tags) ?? entry.VariantBaseId,
+                ResolveBehaviors(entry), entry.Flags,
+                Affiliation: entry.Affiliation ?? ObjectAffiliation.FromTags(tags.Select(t => (t.TagName, t.Value))));
             Add(sym);
             if (tags.Count > 0)
                 objectTags[entry.Name] = [.. tags];

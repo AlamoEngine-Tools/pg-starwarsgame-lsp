@@ -1182,6 +1182,41 @@ public sealed class XmlGameDocumentParserTest
         Assert.Null(Assert.Single(result.Symbols).Behaviors);
     }
 
+    // ── affiliation on the symbol (#286) ────────────────────────────────────
+    //
+    // The Mod Browser lists and filters objects by faction; resolving each object for it is not
+    // affordable, so the parser carries the factions the object declares itself.
+
+    [Fact]
+    public async Task ParseAsync_Object_Carries_Its_Affiliation_Every_Occurrence_Added()
+    {
+        var schema = new SchemaProviderBuilder().Build();
+        schema.Add(Type("Unit"));
+        var registry = new FakeFileTypeRegistry();
+        registry.Register("units.xml", ["Unit"]);
+
+        var result = await Build(schema, registry).ParseAsync("file:///units.xml",
+            """<GameObjectFiles><Unit Name="UNIT_A"><Affiliation>Empire, Underworld</Affiliation><Max_Health>100</Max_Health><Affiliation>Rebel</Affiliation></Unit></GameObjectFiles>""",
+            1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Empire", "Underworld", "Rebel"], Assert.Single(result.Symbols).Affiliation!);
+    }
+
+    [Fact]
+    public async Task ParseAsync_Object_WithoutAffiliation_CarriesNone()
+    {
+        var schema = new SchemaProviderBuilder().Build();
+        schema.Add(Type("Unit"));
+        var registry = new FakeFileTypeRegistry();
+        registry.Register("units.xml", ["Unit"]);
+
+        var result = await Build(schema, registry).ParseAsync("file:///units.xml",
+            """<GameObjectFiles><Unit Name="UNIT_A"><Max_Health>100</Max_Health><Affiliation></Affiliation></Unit></GameObjectFiles>""",
+            1, TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single(result.Symbols).Affiliation);
+    }
+
     [Fact]
     public async Task ParseAsync_NonVariant_Object_Has_Null_VariantBaseId()
     {

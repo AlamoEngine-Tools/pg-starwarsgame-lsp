@@ -159,7 +159,7 @@ describe("PRV-87", () => {
             await railClick("Starting Forces", 6);
             await tableReady();
             // A unit as every game object is listed, with its count and faction among the planet's forces.
-            expect(await columns()).toEqual(["Name", "Count", "Faction", "Type", "Behaves like", "Origin"]);
+            expect(await columns()).toEqual(["Name", "Count", "Faction", "Type", "Behaves like", "Affiliation", "Origin"]);
             expect((await rows()).find((r) => r.cells[0] === "Rebel_Infantry_Squad")?.cells.slice(1, 3)).toEqual(["2", "Rebel"]);
         });
     });

@@ -15,12 +15,14 @@ public static class SymbolPageFilter
     private const string GameObjectType = GameTypeNames.GameObjectType;
 
     /// <summary>
-    ///     Rows filtered by the request's query, kinds and origins, and paged; with every kind counted
-    ///     over the rows the query and origins leave, when the list holds a game object.
+    ///     Rows filtered by the request's query, kinds, factions and origins, and paged; with every kind
+    ///     and every faction counted over the rows every other filter leaves, when the list holds a
+    ///     game object.
     /// </summary>
     /// <remarks>
-    ///     Kinds narrow only a list that holds a game object: a pinned Behaves like pick (#381) is sent
-    ///     with every list, and a list of textures is not emptied by a kind none of them can be.
+    ///     Kinds and factions narrow only a list that holds a game object: a pinned Behaves like or
+    ///     Faction pick (#381, #286) is sent with every list, and a list of textures is not emptied by
+    ///     a kind none of them can be.
     /// </remarks>
     /// <param name="rows">The list, in its own order.</param>
     /// <param name="request">What to match, how to sort and where to cut.</param>
@@ -42,17 +44,31 @@ public static class SymbolPageFilter
                     .OrderBy(r => r.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1);
         }
 
-        var unkinded = matching.ToList();
+        var unpicked = matching.ToList();
         var kinded = HoldsAGameObject(rows);
-        var filtered = kinded && request.Kinds is { Count: > 0 } wanted
-            ? [.. unkinded.Where(r => r.Kinds.Any(k => wanted.Contains(k, StringComparer.OrdinalIgnoreCase)))]
-            : unkinded;
+        var ofKind = Picks(kinded, request.Kinds, r => r.Kinds);
+        var ofFaction = Picks(kinded, request.Factions, r => r.Factions);
+        var filtered = unpicked.Where(r => ofKind(r) && ofFaction(r)).ToList();
         if (request.Sort is { } column) filtered = Sorted(filtered, column, request.Descending);
         var slice = filtered
             .Skip(Math.Max(0, request.Offset))
             .Take(request.Limit is { } limit ? Math.Max(1, limit) : int.MaxValue)
             .ToList();
-        return new GetSymbolPageResult(slice, filtered.Count) { Kinds = kinded ? KindCounts(unkinded, kinds) : [] };
+        return new GetSymbolPageResult(slice, filtered.Count)
+        {
+            Kinds = kinded ? KindCounts([.. unpicked.Where(ofFaction)], kinds) : [],
+            Factions = kinded ? FactionCounts(rows, [.. unpicked.Where(ofKind)]) : []
+        };
+    }
+
+    // Whether a row holds one of the values picked, compared without case; every row does while
+    // nothing is picked or the list holds no game object.
+    private static Func<SymbolRow, bool> Picks(bool kinded, IReadOnlyList<string>? picked,
+        Func<SymbolRow, IReadOnlyList<string>> values)
+    {
+        if (!kinded || picked is not { Count: > 0 }) return _ => true;
+        var wanted = picked.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return r => values(r).Any(wanted.Contains);
     }
 
     private static bool HoldsAGameObject(IReadOnlyList<SymbolRow> rows)
@@ -72,6 +88,7 @@ public static class SymbolPageFilter
             "name" => r => r.Name,
             "type" => r => r.Type ?? string.Empty,
             "kinds" => r => string.Join(",", r.Kinds),
+            "factions" => r => string.Join(",", r.Factions),
             "value" => r => r.Value ?? string.Empty,
             "group" => r => r.Group ?? string.Empty,
             _ => null
@@ -110,5 +127,23 @@ public static class SymbolPageFilter
             .GroupBy(k => k, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
         return [.. kinds.Select(k => new SymbolKindCount(k, counts.GetValueOrDefault(k)))];
+    }
+
+    // Every faction a row of the whole list names, by name and spelled as the first row to name it
+    // spells it, so a filter that leaves none of a faction still offers it; counted over the rows given.
+    private static IReadOnlyList<SymbolFactionCount> FactionCounts(IReadOnlyList<SymbolRow> rows,
+        List<SymbolRow> matching)
+    {
+        var counts = matching
+            .SelectMany(r => r.Factions)
+            .GroupBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+        return
+        [
+            .. rows.SelectMany(r => r.Factions)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .Select(f => new SymbolFactionCount(f, counts.GetValueOrDefault(f)))
+        ];
     }
 }

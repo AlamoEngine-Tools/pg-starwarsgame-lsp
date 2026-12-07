@@ -48,7 +48,7 @@ describe("PRV-92", () => {
         const origin = await inGameObjects(async () => {
             expect(await pinRow("Origin")).toMatchObject({ label: "Pin the selection", live: false, marked: false });
 
-            const first = (await rows())[0].cells[3];
+            const first = (await rows())[0].byColumn.Origin;
             await pickInPill("Origin", [first]);
             expect(await pinRow("Origin")).toMatchObject({ label: "Pin the selection", live: true, pressed: false });
 
@@ -63,7 +63,7 @@ describe("PRV-92", () => {
         await inGameObjects(async () => {
             expect(await pillValue("Origin")).toBe(origin);
             expect(await pinRow("Origin")).toMatchObject({ label: "Unpin", pressed: true, marked: true });
-            expect((await rows()).every((row) => row.cells[3] === origin)).toBe(true);
+            expect((await rows()).every((row) => row.byColumn.Origin === origin)).toBe(true);
 
             // Another pick replaces the pin, or goes back to it by the pill's X.
             await pickInPill("Origin", [origin]);

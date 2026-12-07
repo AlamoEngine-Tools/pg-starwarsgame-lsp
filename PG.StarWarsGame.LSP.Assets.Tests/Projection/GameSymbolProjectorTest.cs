@@ -91,6 +91,22 @@ public sealed class GameSymbolProjectorTest
         Assert.Null(Only(result, "MY_UNIT").Behaviors);
     }
 
+    // The facts reader supplies a shipped object's affiliation and variant base (#286): no tag tree
+    // is captured for game objects, so the projector takes them from the entry.
+    [Fact]
+    public void Project_Object_CarriesTheAffiliationAndVariantBaseOfItsEntry()
+    {
+        var entry = Entry("ELITE_TROOPER", "INFANTRY") with
+        {
+            Affiliation = ["Empire"], VariantBaseId = "TROOPER"
+        };
+
+        var symbol = Only(Build().Project([entry], [], "hash"), "ELITE_TROOPER");
+
+        Assert.Equal(["Empire"], symbol.Affiliation!);
+        Assert.Equal("TROOPER", symbol.VariantBaseId);
+    }
+
     // ── TypeName assignment ────────────────────────────────────────────────────
 
     [Fact]

@@ -145,6 +145,19 @@ public sealed class BaselineSerializerTest
         Assert.Equal(["PLANET", "PRODUCTION"], result.Behaviors!);
     }
 
+    [Fact]
+    public void RoundTrip_Affiliation()
+    {
+        var sym = Symbol("STAR_DESTROYER", new UnknownOrigin("engine")) with
+        {
+            Affiliation = ["Empire", "Underworld"]
+        };
+
+        var result = Deserialize(BaselineSerializer.Serialize(Baseline(sym))).Symbols["STAR_DESTROYER"].Single();
+
+        Assert.Equal(["Empire", "Underworld"], result.Affiliation!);
+    }
+
     // The behaviour key is additive, so a baseline built before it still loads and simply answers
     // no behaviours. That matters because the alternative - rejecting it - would leave a session
     // with no shipped symbols at all until the maintainer rebuilds on their own game install.

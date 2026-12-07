@@ -63,7 +63,7 @@ describe("PRV-91", () => {
             await keeps(loaded, "pattern");
 
             // An origin, the one of the first row.
-            const origin = (await rows())[0].cells[3];
+            const origin = (await rows())[0].byColumn.Origin;
             await pickInPill("Origin", [origin]);
             await keeps(loaded, "origin");
         });

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<SpaceUnits>
+<SpaceUnit Name="Prv_Aff_Base">
+<Affiliation>Empire, Rebel</Affiliation>
+</SpaceUnit>
+<SpaceUnit Name="Prv_Aff_Variant">
+<Variant_Of_Existing_Type>Prv_Aff_Base</Variant_Of_Existing_Type>
+</SpaceUnit>
+<SpaceUnit Name="Prv_Aff_Own">
+<Variant_Of_Existing_Type>Prv_Aff_Base</Variant_Of_Existing_Type>
+<Affiliation>Pirates</Affiliation>
+</SpaceUnit>
+<SpaceUnit Name="Prv_Aff_None">
+</SpaceUnit>
+</SpaceUnits>

@@ -280,11 +280,13 @@ export interface GetSymbolPageParams {
     queryMode?: "text" | "wildcard" | "regex";
     /** Kinds an entry must be one of. */
     kinds?: string[];
+    /** Factions a game object must be affiliated with, one at least, compared without case (#286). */
+    factions?: string[];
     /** Origins an entry must come from: `game`, `project`, `layer:N`. */
     origins?: string[];
     /**
-     * The column sorted by - `name`, `type`, `kinds` or `origin` - before the page is cut; none
-     * keeps the list's own order.
+     * The column sorted by - `name`, `type`, `kinds`, `factions` or `origin` - before the page is
+     * cut; none keeps the list's own order.
      */
     sort?: string;
     descending?: boolean;
@@ -313,6 +315,12 @@ export interface SymbolRow {
     page?: string | null;
     /** An enum value's value - what the engine uses for it - beside its name, the key XML writes. */
     value?: string | null;
+    /**
+     * The factions a game object is affiliated with (#286), each once, in the order its
+     * `Affiliation` writes them - its base's for a variant with none of its own. None for any other
+     * entry.
+     */
+    factions?: string[];
     /** Where an overridden definition is, for a go-to; none for one no editor can open. */
     location?: SymbolLocation | null;
     /** A definition inside packed data - the game's own or a MEG's - with no file to open. */
@@ -340,12 +348,23 @@ export interface SymbolKindCount {
     count: number;
 }
 
+/** A faction with how many entries of the list are affiliated with it (#286). */
+export interface SymbolFactionCount {
+    faction: string;
+    count: number;
+}
+
 export interface GetSymbolPageResult {
     rows: SymbolRow[];
     total: number;
     /**
-     * Every kind a game object can be, counted over the name and origin filters - not the kind
-     * filter. Empty for a list without game objects.
+     * Every kind a game object can be, counted over every filter but the kind filter. Empty for a
+     * list without game objects.
      */
     kinds?: SymbolKindCount[];
+    /**
+     * Every faction a game object of the list names, by name, counted over every filter but the
+     * faction filter (#286). Empty for a list without game objects.
+     */
+    factions?: SymbolFactionCount[];
 }

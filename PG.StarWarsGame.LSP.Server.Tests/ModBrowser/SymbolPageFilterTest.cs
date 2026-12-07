@@ -88,4 +88,21 @@ public sealed class SymbolPageFilterTest
 
         Assert.Equal("Hero", Assert.Single(page.Rows).Name);
     }
+
+    // A pinned Faction pick (#286) is sent with every list, as a Behaves like pick is.
+    [Fact]
+    public void Factions_NarrowNothing_InAListWithoutAGameObject()
+    {
+        IReadOnlyList<SymbolRow> textures =
+        [
+            new("w_a.dds", "w_a.dds", null, [], "game", null, []),
+            new("w_b.dds", "w_b.dds", null, [], "game", null, [])
+        ];
+
+        var page = SymbolPageFilter.Apply(textures, new GetSymbolPageParams("textures") { Factions = ["Empire"] },
+            []);
+
+        Assert.Equal(2, page.Total);
+        Assert.Empty(page.Factions);
+    }
 }

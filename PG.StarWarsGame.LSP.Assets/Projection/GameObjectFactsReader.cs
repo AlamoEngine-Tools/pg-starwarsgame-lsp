@@ -8,7 +8,16 @@ using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Assets.Projection;
 
-public readonly record struct ObjectFacts(string[] Behaviors, string[] Flags);
+/// <summary>What the projector needs of a shipped object that the engine's object model does not carry.</summary>
+/// <param name="Behaviors">The behaviour tokens it declares; empty when none.</param>
+/// <param name="Flags">The tracked boolean tags that are true on it.</param>
+/// <param name="Affiliation">The factions it declares itself (#286), or null.</param>
+/// <param name="VariantBaseId">The object it is a variant of, or null.</param>
+public readonly record struct ObjectFacts(
+    string[] Behaviors,
+    string[] Flags,
+    string[]? Affiliation = null,
+    string? VariantBaseId = null);
 
 /// <summary>
 ///     Reads the kind facts of game objects out of their files. Parsed through <see cref="XmlUtility" />
@@ -18,21 +27,27 @@ public readonly record struct ObjectFacts(string[] Behaviors, string[] Flags);
 public static class GameObjectFactsReader
 {
     /// <summary>
-    ///     Kind facts per object name, for the objects that declare any behaviour. Objects with no
-    ///     behaviour tag, no file, or an unreadable file are simply absent.
+    ///     Facts per object name, for the objects that declare a behaviour, an affiliation or a variant
+    ///     base. Objects with none of them, no file, or an unreadable file are simply absent.
     /// </summary>
     /// <param name="objects">Each object's name and the game-relative XML file it was read from.</param>
     /// <param name="openFile">Opens a game file by its game-relative path, or returns null.</param>
     /// <param name="flagTags">The boolean tags to record when true - the ones some kind tests.</param>
     /// <param name="onProblem">Called once per file that could not be read, with a reason.</param>
+    /// <param name="variantTags">
+    ///     The tags that name a variant's base - the schema's variant-parent tags. None, and no
+    ///     variant base is read.
+    /// </param>
     public static Dictionary<string, ObjectFacts> Read(
         IEnumerable<(string Name, string? XmlFile)> objects,
         Func<string, Stream?> openFile,
         IReadOnlyCollection<string>? flagTags = null,
-        Action<string>? onProblem = null)
+        Action<string>? onProblem = null,
+        IReadOnlyCollection<string>? variantTags = null)
     {
         var result = new Dictionary<string, ObjectFacts>(StringComparer.OrdinalIgnoreCase);
         var tracked = new HashSet<string>(flagTags ?? [], StringComparer.OrdinalIgnoreCase);
+        var variant = new HashSet<string>(variantTags ?? [], StringComparer.OrdinalIgnoreCase);
 
         foreach (var group in objects
                      .Where(o => !string.IsNullOrEmpty(o.XmlFile))
@@ -52,7 +67,11 @@ public static class GameObjectFactsReader
                     .Select(c => (Name: XmlUtility.GetOriginalTagName(c, text), Value: c.InnerText))
                     .ToList();
                 var behaviors = ObjectBehaviors.FromTags(children);
-                if (behaviors.Length == 0) continue;
+                var affiliation = ObjectAffiliation.FromTags(children);
+                // The first variant tag, as the workspace parser reads it; a blank one names none.
+                var variantBase = children.FirstOrDefault(c => variant.Contains(c.Name)).Value?.Trim();
+                if (string.IsNullOrEmpty(variantBase)) variantBase = null;
+                if (behaviors.Length == 0 && affiliation is null && variantBase is null) continue;
 
                 var flags = children
                     .Where(c => tracked.Contains(c.Name) && EngineBoolean.IsTrue(c.Value))
@@ -60,7 +79,7 @@ public static class GameObjectFactsReader
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
 
-                result[name] = new ObjectFacts(behaviors, flags);
+                result[name] = new ObjectFacts(behaviors, flags, affiliation, variantBase);
             }
         }
 

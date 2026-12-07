@@ -45,28 +45,35 @@ export async function columns(): Promise<string[]> {
 
 export interface TableRow {
     cells: string[];
+    /** The cells by their column's label, for a column whose place depends on the list. */
+    byColumn: Record<string, string>;
     /** The tags in the Origin cell. */
     tags: string[];
     selected: boolean;
 }
 
 export async function rows(): Promise<TableRow[]> {
-    return browser.execute(() =>
-        Array.from(document.querySelectorAll("table.data-table tbody tr")).map((tr) => {
+    return browser.execute(() => {
+        const labels = Array.from(document.querySelectorAll("table.data-table th .th-label")).map((t) =>
+            (t.textContent ?? "").trim(),
+        );
+        return Array.from(document.querySelectorAll("table.data-table tbody tr")).map((tr) => {
             const cells = Array.from(tr.querySelectorAll("td")).filter((td) => !td.classList.contains("row-actions-cell"));
+            const texts = cells.map((td) => {
+                const own = Array.from(td.childNodes)
+                    .filter((n) => n.nodeType === 3 || !(n as Element).classList?.contains("tag"))
+                    .map((n) => n.textContent ?? "")
+                    .join("");
+                return own.trim();
+            });
             return {
-                cells: cells.map((td) => {
-                    const own = Array.from(td.childNodes)
-                        .filter((n) => n.nodeType === 3 || !(n as Element).classList?.contains("tag"))
-                        .map((n) => n.textContent ?? "")
-                        .join("");
-                    return own.trim();
-                }),
+                cells: texts,
+                byColumn: Object.fromEntries(labels.map((label, i) => [label, texts[i] ?? ""])),
                 tags: Array.from(tr.querySelectorAll(".tag")).map((t) => (t.textContent ?? "").trim()),
                 selected: tr.classList.contains("selected"),
             };
-        }),
-    );
+        });
+    });
 }
 
 /** What the table's foot offers by name, in order: its icon buttons have none. */
@@ -198,6 +205,9 @@ export async function railDoubleClick(label: string, depth?: number): Promise<vo
 /** The list's search plate, on the table's lower right corner. */
 export const PLATE = ".data-table-foot .search-plate";
 
+/** The search plate's pills, by the name their label starts with. */
+export type PillName = "Origin" | "Behaves like" | "Affiliation";
+
 /** Opens the search plate's field if it is closed. */
 export async function searchPlate(): Promise<void> {
     const field = await browser.$(`${PLATE} .search-plate-field`);
@@ -208,7 +218,7 @@ export async function searchPlate(): Promise<void> {
 }
 
 /** Opens or closes the list of one of the plate's pills. */
-async function pill(name: "Origin" | "Behaves like"): Promise<void> {
+async function pill(name: PillName): Promise<void> {
     await searchPlate();
     const button = await browser.$(`${PLATE} button.pill-list[aria-label^="${name} - "]`);
     await button.waitForExist({ timeout: 10_000 });
@@ -216,7 +226,7 @@ async function pill(name: "Origin" | "Behaves like"): Promise<void> {
 }
 
 /** The clear button of one of the plate's pills: what it says and whether it acts. */
-export async function pillClear(name: "Origin" | "Behaves like"): Promise<{ title: string; live: boolean; behindMark: boolean } | null> {
+export async function pillClear(name: PillName): Promise<{ title: string; live: boolean; behindMark: boolean } | null> {
     await searchPlate();
     return browser.execute(
         (plate: string, starts: string) => {
@@ -237,7 +247,7 @@ export async function pillClear(name: "Origin" | "Behaves like"): Promise<{ titl
 }
 
 /** Presses the clear button of one of the plate's pills with the pointer. */
-export async function clearPill(name: "Origin" | "Behaves like"): Promise<void> {
+export async function clearPill(name: PillName): Promise<void> {
     await searchPlate();
     await (await browser.$(`${PLATE} .pill-clear[title="Clear the filter - ${name}"]`)).click();
     await browser.pause(1_500);
@@ -341,7 +351,7 @@ export async function typePattern(text: string): Promise<void> {
 }
 
 /** Picks the entries of one pill whose labels start so, and keeps every other part of the search as it is. */
-export async function pickInPill(name: "Origin" | "Behaves like", starts: string[]): Promise<void> {
+export async function pickInPill(name: PillName, starts: string[]): Promise<void> {
     await pill(name);
     for (const entry of starts) {
         await pick(entry);
@@ -351,7 +361,7 @@ export async function pickInPill(name: "Origin" | "Behaves like", starts: string
 }
 
 /** What one of the plate's pills shows as its value. */
-export async function pillValue(name: "Origin" | "Behaves like"): Promise<string | null> {
+export async function pillValue(name: PillName): Promise<string | null> {
     await searchPlate();
     return browser.execute(
         (plate: string, starts: string) =>
@@ -367,7 +377,7 @@ export async function pillValue(name: "Origin" | "Behaves like"): Promise<string
 
 /** The pin row at the foot of a pill's list (#381): what it says, whether it acts, and whether the pick is the pin. */
 export async function pinRow(
-    name: "Origin" | "Behaves like",
+    name: PillName,
 ): Promise<{ label: string; live: boolean; pressed: boolean; title: string; marked: boolean } | null> {
     await pill(name);
     const read = await browser.execute(
@@ -391,7 +401,7 @@ export async function pinRow(
 }
 
 /** Presses the pin row of a pill's list. */
-export async function pressPinRow(name: "Origin" | "Behaves like"): Promise<void> {
+export async function pressPinRow(name: PillName): Promise<void> {
     await pill(name);
     await (await browser.$(`${PLATE} .pill-flyout .pill-pin-row`)).click();
     await pill(name);
@@ -400,7 +410,14 @@ export async function pressPinRow(name: "Origin" | "Behaves like"): Promise<void
 
 /** The rows of the plate's Behaves like pill. */
 export async function kindTags(): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
-    await pill("Behaves like");
+    return pillTags("Behaves like");
+}
+
+/** The rows of one of the plate's pills. */
+export async function pillTags(
+    name: PillName,
+): Promise<{ label: string; disabled: boolean; title: string; pressed: boolean }[]> {
+    await pill(name);
     const listed = await browser.execute(() =>
         Array.from(document.querySelectorAll(".pill-flyout .check-field")).map((row) => {
             const box = row.querySelector("input")!;
@@ -412,7 +429,7 @@ export async function kindTags(): Promise<{ label: string; disabled: boolean; ti
             };
         }),
     );
-    await pill("Behaves like");
+    await pill(name);
     return listed;
 }
 
@@ -612,7 +629,7 @@ export async function menuRowsFill(name: string): Promise<{ rows: number; full: 
 }
 
 /** Opens the list of one of the plate's pills and says how its rows take its width. */
-export async function pillRowsFill(name: "Origin" | "Behaves like"): Promise<{ rows: number; full: boolean; apart: boolean }> {
+export async function pillRowsFill(name: PillName): Promise<{ rows: number; full: boolean; apart: boolean }> {
     await pill(name);
     const fill = await rowsFill(".pill-flyout", ".check-field");
     await pill(name);

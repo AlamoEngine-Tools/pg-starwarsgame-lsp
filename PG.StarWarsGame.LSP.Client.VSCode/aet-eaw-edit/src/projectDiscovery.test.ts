@@ -77,6 +77,46 @@ describe("discoverProjects", () => {
         assert.equal(result.projects.length, 1);
     });
 
+    /**
+     * #486: the first folder holds the others. A project counts under the deepest folder that holds
+     * it, so the window's folder order decides, not the path order inside the outer folder.
+     */
+    it("orders projects by the deepest folder holding them, in the window's folder order", () => {
+        const result = discover(
+            [
+                "c:/dev/EaWX",
+                "c:/dev/EaWX/TR",
+                "c:/dev/EaWX/CoreSaga",
+                "c:/dev/EaWX/FotR",
+            ],
+            {
+                "c:/dev/EaWX/eawx.pgproj": pgproj("Main"),
+                "c:/dev/EaWX/FotR/fotr.pgproj": pgproj("FotR"),
+                "c:/dev/EaWX/CoreSaga/coresaga.pgproj": pgproj("CoreSaga"),
+                "c:/dev/EaWX/TR/tr.pgproj": pgproj("TR"),
+            },
+        );
+
+        assert.deepEqual(
+            result.projects.map((p) => p.name),
+            ["Main", "TR", "CoreSaga", "FotR"],
+        );
+    });
+
+    it("lists a project before the projects in its subfolders, as the folder tree does", () => {
+        const result = discover(["c:/dev/EaWX"], {
+            "c:/dev/EaWX/Alpha/Sub/sub.pgproj": pgproj("Sub"),
+            "c:/dev/EaWX/Alpha/alpha.pgproj": pgproj("Alpha"),
+            "c:/dev/EaWX/main.pgproj": pgproj("Main"),
+            "c:/dev/EaWX/Zeta/zeta.pgproj": pgproj("Zeta"),
+        });
+
+        assert.deepEqual(
+            result.projects.map((p) => p.name),
+            ["Main", "Alpha", "Sub", "Zeta"],
+        );
+    });
+
     it("reads the project's directories, resolved against its own folder", () => {
         const result = discover(["c:/mods/MyMod"], {
             "c:/mods/MyMod/mymod.pgproj": pgproj(

@@ -22,7 +22,7 @@ describe("PRV-34", () => {
             await railClick("Game Objects");
             await tableReady();
             await search(mod.modOnly);
-            expect((await rows()).find((r) => r.cells[0] === mod.modOnly)?.cells[3]).toBe(mod.leafName);
+            expect((await rows()).find((r) => r.cells[0] === mod.modOnly)?.byColumn.Origin).toBe(mod.leafName);
             await selectRow(mod.modOnly);
             await railExpand(mod.modOnly, 1);
             await railExpand("Relations", 2);

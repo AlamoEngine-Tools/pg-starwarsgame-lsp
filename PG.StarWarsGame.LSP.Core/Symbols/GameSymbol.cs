@@ -36,7 +36,11 @@ public sealed record GameSymbol(
     // The preset this object copies (SFXEvent.Use_Preset, a tag with the PresetCopy semantic), or
     // null: the last copy tag's name, since a later copy replaces whatever an earlier one brought.
     // Whether it resolves is the index's question. Additive key, as the two above.
-    [property: Key(8)] string? PresetId = null
+    [property: Key(8)] string? PresetId = null,
+    // The factions this object declares ITSELF (#286): every Affiliation occurrence's names, in the
+    // order written - the tag adds on a repeat - or null when it declares none. Read it through
+    // GameIndex.AffiliationOf: a variant that declares none has its base's. Additive key.
+    [property: Key(9)] string[]? Affiliation = null
 )
 {
     /// <summary>
@@ -63,7 +67,8 @@ public sealed record GameSymbol(
                && VariantBaseId == other.VariantBaseId
                && PresetId == other.PresetId
                && SameTokens(Behaviors, other.Behaviors)
-               && SameTokens(Flags, other.Flags);
+               && SameTokens(Flags, other.Flags)
+               && SameTokens(Affiliation, other.Affiliation);
     }
 
     public override int GetHashCode()
@@ -78,6 +83,7 @@ public sealed record GameSymbol(
         hash.Add(PresetId);
         AddTokens(ref hash, Behaviors);
         AddTokens(ref hash, Flags);
+        AddTokens(ref hash, Affiliation);
         return hash.ToHashCode();
     }
 

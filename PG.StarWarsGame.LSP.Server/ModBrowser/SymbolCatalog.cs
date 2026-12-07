@@ -266,6 +266,7 @@ public sealed class SymbolCatalog
                 yield return new SymbolRow(id, id, type, KindsOf(index, winner, kinds), origins[0].Key,
                     origins[0].Name, [.. origins.Skip(1).Select(o => o.Key)])
                 {
+                    Factions = FactionsOf(index, winner),
                     // A campaign is listed under the campaign set its definition is a member of (#497).
                     Group = winner.Origin is FileOrigin written &&
                             string.Equals(type, "Campaign", StringComparison.OrdinalIgnoreCase)
@@ -288,6 +289,15 @@ public sealed class SymbolCatalog
     {
         return string.Equals(symbol.TypeName, GameObjectType, StringComparison.OrdinalIgnoreCase)
             ? [.. kinds.Where(k => ObjectKinds.Match(index, symbol, k) == KindMatch.Yes).Select(k => k.Kind)]
+            : [];
+    }
+
+    // A game object's factions, each once: the engine adds a repeated Affiliation's names to the list,
+    // and a name written twice is still one faction (#286).
+    private static List<string> FactionsOf(GameIndex index, GameSymbol symbol)
+    {
+        return string.Equals(symbol.TypeName, GameObjectType, StringComparison.OrdinalIgnoreCase)
+            ? [.. index.AffiliationOf(symbol).Distinct(StringComparer.OrdinalIgnoreCase)]
             : [];
     }
 
