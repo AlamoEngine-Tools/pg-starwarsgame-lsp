@@ -303,9 +303,20 @@ public static class DiagnosticIds
 
     /// <summary>A <c>require</c> naming a script found nowhere in the project, its dependencies or the game.</summary>
     /// <remarks>
-    ///     A script the game ships counts even when the project holds no copy of it, since the game
-    ///     packs its Lua libraries into its archives. A relative name, starting with <c>./</c>,
-    ///     <c>../</c> or their backslash forms, is not reported when it resolves to nothing.
+    ///     <para>
+    ///         Measured: the game pastes the name as written into its search path - the game folder,
+    ///         then <c>Data/Scripts/Library</c>, <c>GameObject</c>, <c>FreeStore</c>,
+    ///         <c>Miscellaneous</c>, <c>Story</c>, <c>AI</c>, <c>AI/SpaceMode</c>, <c>AI/LandMode</c>,
+    ///         <c>AI/StoryArc</c>, <c>Interventions</c> and <c>Evaluators</c> - as <c>.lua</c> and
+    ///         <c>.lc</c>, and loads the first file it finds. A script anywhere else is reached only by
+    ///         its whole path from the game folder. A dot stays a dot: <c>a.b</c> is the file
+    ///         <c>a.b.lua</c>.
+    ///     </para>
+    ///     <para>
+    ///         A name with <c>./</c> or <c>../</c> is joined onto the same directories, not onto the
+    ///         requiring script, and reaches only a loose file: the game's archives resolve neither.
+    ///         A script the game ships counts even when the project holds no copy of it.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaUnresolvedModule = new(DiagnosticGroup.References, 28);
@@ -1045,12 +1056,19 @@ public static class DiagnosticIds
     ///     A <c>require</c> whose file another <c>require</c> of the script already brings in through
     ///     the files it requires.
     /// </summary>
-    /// <remarks>The finding names the <c>require</c> that covers it and offers to remove this one.</remarks>
+    /// <remarks>
+    ///     The finding names the <c>require</c> that covers it and offers to remove this one. Only the
+    ///     same spelling counts: under another spelling the game runs the file again, which is
+    ///     <c>aetswg-006-0023</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRedundantRequire = new(DiagnosticGroup.Structure, 9);
 
-    /// <summary>A <c>require</c> of a file the script already requires.</summary>
-    /// <remarks>The finding names the line of the first one and offers to remove this one.</remarks>
+    /// <summary>A <c>require</c> of a file the script already requires under the same name.</summary>
+    /// <remarks>
+    ///     The finding names the line of the first one and offers to remove this one. A second
+    ///     <c>require</c> under another spelling runs the file again and is <c>aetswg-006-0023</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaDuplicateRequire = new(DiagnosticGroup.Structure, 10);
 
@@ -1089,6 +1107,24 @@ public static class DiagnosticIds
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRequiredGlobalOverridden = new(DiagnosticGroup.Structure, 22);
+
+    /// <summary>A file that the script's require chain requires under two spellings, so the game runs it twice.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured: the game remembers a required file under its name exactly as written, but
+    ///         finds the file without regard to letter case. <c>require("PGCommands")</c> and
+    ///         <c>require("pgcommands")</c> therefore run one file twice in the same script, which
+    ///         resets whatever the file sets up when it runs and restores any of its functions the
+    ///         script has replaced in between.
+    ///     </para>
+    ///     <para>
+    ///         Reported on each require of the script itself whose file the chain also reaches under
+    ///         another spelling. A chain through a script the game ships is followed only where the
+    ///         project holds a copy of it.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId LuaRequiredUnderTwoSpellings = new(DiagnosticGroup.Structure, 23);
 
     /// <summary>A story dialog command the schema documents but marks as not verified against the engine.</summary>
     /// <remarks>The command may not work in the game.</remarks>

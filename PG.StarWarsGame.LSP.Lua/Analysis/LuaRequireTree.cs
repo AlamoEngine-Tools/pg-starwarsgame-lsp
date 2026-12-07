@@ -27,7 +27,7 @@ public sealed record LuaRequireTree(IReadOnlyList<string> Files, IReadOnlyList<s
         {
             if (!documents.TryGetValue(files[i], out var current) || current.RequireArgs.IsDefaultOrEmpty) continue;
             foreach (var arg in current.RequireArgs)
-                if (LuaRequireResolver.Resolve(arg, documents, fileHelper, current.DocumentUri) is { } required)
+                if (LuaRequireResolver.Resolve(arg, documents) is { } required)
                 {
                     if (held.Add(required)) files.Add(required);
                 }

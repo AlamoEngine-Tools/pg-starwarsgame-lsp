@@ -65,13 +65,46 @@ public sealed class LuaImportAnalyzerTest
         Assert.Empty(result);
     }
 
+    // Measured: a relative name joins the game's search directories like any other, so one that
+    // reaches nothing is as missing as a bare name.
     [Fact]
-    public void Analyze_RelativeRequire_NoDiagnostic()
+    public void Analyze_ARelativeRequireReachingNothing_EmitsError()
     {
-        // Relative requires (../../X) cannot be resolved statically; no false positive.
         var result = LuaImportAnalyzer.Analyze(ScriptUri,
             """require("../../CustomFactionName")""", EmptyWorkspace, s_fileHelper, TestCatalogues.English);
-        Assert.Empty(result);
+
+        Assert.Equal(DiagnosticIds.LuaUnresolvedModule.ToString(), Assert.Single(result).Code?.String);
+    }
+
+    // A loose script is opened through Windows, which resolves ..; the archives never do.
+    [Fact]
+    public void Analyze_ARelativeRequireOfALooseScript_NoDiagnostic()
+    {
+        var docs = MakeDocs("file:///data/scripts/story/plot.lua");
+
+        Assert.Empty(LuaImportAnalyzer.Analyze(ScriptUri, """require("../Story/Plot")""", docs, s_fileHelper,
+            TestCatalogues.English));
+    }
+
+    [Fact]
+    public void Analyze_ARelativeRequireOfAScriptOnlyTheGameShips_EmitsError()
+    {
+        var names = new AssetNameTable(MergedAssetFileIndex.Merge(["data/scripts/story/plot.lua"], []));
+
+        var result = LuaImportAnalyzer.Analyze(ScriptUri, """require("../Story/Plot")""", EmptyWorkspace,
+            s_fileHelper, TestCatalogues.English, names);
+
+        Assert.Single(result);
+    }
+
+    // Data/Scripts itself is no script directory.
+    [Fact]
+    public void Analyze_AProjectScriptOutsideTheSearchDirectories_EmitsError()
+    {
+        var docs = MakeDocs("file:///data/scripts/customfactionname.lua");
+
+        Assert.Single(LuaImportAnalyzer.Analyze(ScriptUri, """require("CustomFactionName")""", docs, s_fileHelper,
+            TestCatalogues.English));
     }
 
     [Fact]

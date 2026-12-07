@@ -350,6 +350,14 @@
 - **The story graph is sharp at every zoom** - zoomed in to edit a field, a card's text was a stretched
   picture of the card drawn at another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **A `require` is resolved the way the game resolves it** - the name as written is looked for in the game folder
+  and the eleven script directories the game searches, `Data/Scripts/Library` first, as `.lua` or `.lc`. A
+  project script in any other folder was reached by its file name alone and is now reported as missing unless the
+  `require` spells out its path. A dot stays a dot, a `./` or `../` joins the script directories rather than the
+  requiring script and reaches only a loose file, and a relative `require` that reaches nothing is reported. Go to
+  definition, hover and the require completion follow the same rule; completion offers the name that loads each
+  script, such as `eawx-std/ModContentLoader`
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Tag names follow the game's own matching** - the game reads a tag in any letter case, except `Active_Plot`
   in a plot manifest, which only an exact spelling makes active. A mis-cased `Suspended_Plot` is no longer
   reported: the game never reads that name, and every element of a manifest other than `Active_Plot` and
@@ -748,6 +756,11 @@
 - **Wider** - `Enums6` (`aetswg-002-0006`) reports a `Ship_Class` that is no member of `ShipClassType`, and
   `Enums1` (`aetswg-002-0001`) a `Mod_Flag` whose flag is no member of `AbilityFlagType`. Both reported an
   empty value only. Every shipped value is a member
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure23` (`aetswg-006-0023`, warning: a script whose require chain requires one file under two
+  spellings, such as `PGCommands` and `pgcommands`). The game remembers a required file by its name exactly as
+  written but finds it in any letter case, so it runs the file once per spelling. `Structure9` and `Structure10`
+  (`aetswg-006-0009`, `aetswg-006-0010`) now count the same spelling only
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **New** - `Enums20` (`aetswg-002-0020`, error: a `Mod_Multiplier` whose name is no member of
   `AbilityMultiplierType`). The name was not checked before; the rest of the entry stays with `Values1`

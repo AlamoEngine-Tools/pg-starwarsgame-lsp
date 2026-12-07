@@ -46,8 +46,7 @@ internal static class LuaFileClassifier
             if (doc.RequireArgs.IsDefaultOrEmpty) continue;
             foreach (var arg in doc.RequireArgs)
             {
-                if (LuaRequireResolver.IsRelative(arg)) continue;
-                var resolved = LuaRequireResolver.Resolve(arg, documents, fileHelper);
+                var resolved = LuaRequireResolver.Resolve(arg, documents);
                 if (resolved is not null)
                     shared.Add(resolved);
             }

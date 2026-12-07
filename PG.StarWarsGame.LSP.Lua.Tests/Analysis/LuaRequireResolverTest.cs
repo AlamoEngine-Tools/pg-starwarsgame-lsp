@@ -1,23 +1,26 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 
+/// <summary>
+///     A require resolves the way the game's <c>LUA_PATH</c> does: the name as written, pasted into
+///     the game folder and each script directory in turn, the first file found winning.
+/// </summary>
 public sealed class LuaRequireResolverTest
 {
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     private static readonly IReadOnlyDictionary<string, DocumentIndex> WorkspaceDocs = MakeDocs(
-        "file:///data/scripts/library/pgstatemachine.lua",
-        "file:///data/scripts/library/eawx-std/modcontentloader.lua",
-        "file:///data/scripts/customfactionname.lua",
-        "file:///data/scripts/miscellaneous/fleetevents.lua",
-        "file:///data/scripts/library/spawn-sets/independent_forces.lua"
+        "file:///mod/data/scripts/library/pgstatemachine.lua",
+        "file:///mod/data/scripts/library/eawx-std/modcontentloader.lua",
+        "file:///mod/data/scripts/customfactionname.lua",
+        "file:///mod/data/scripts/miscellaneous/fleetevents.lua",
+        "file:///mod/data/scripts/library/spawn-sets/independent_forces.lua",
+        "file:///mod/data/scripts/library/a.b.lua",
+        "file:///mod/data/scripts/story/plot.lua"
     );
 
     private static Dictionary<string, DocumentIndex> MakeDocs(params string[] uris)
@@ -33,162 +36,101 @@ public sealed class LuaRequireResolverTest
         return dict;
     }
 
-    [Fact]
-    public void Resolve_BareNameInLibrary_ReturnsUri()
+    [Theory]
+    [InlineData("PGStateMachine", "file:///mod/data/scripts/library/pgstatemachine.lua")]
+    [InlineData("pgstatemachine", "file:///mod/data/scripts/library/pgstatemachine.lua")]
+    [InlineData("FleetEvents", "file:///mod/data/scripts/miscellaneous/fleetevents.lua")]
+    [InlineData("eawx-std/ModContentLoader", "file:///mod/data/scripts/library/eawx-std/modcontentloader.lua")]
+    [InlineData("eawx-std\\ModContentLoader", "file:///mod/data/scripts/library/eawx-std/modcontentloader.lua")]
+    [InlineData("spawn-sets/INDEPENDENT_FORCES", "file:///mod/data/scripts/library/spawn-sets/independent_forces.lua")]
+    [InlineData("Data/Scripts/Story/Plot", "file:///mod/data/scripts/story/plot.lua")]
+    public void Resolve_ANameOnTheSearchPath_ReturnsItsDocument(string name, string expected)
     {
-        var result = LuaRequireResolver.Resolve("PGStateMachine", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
-    }
-
-    [Fact]
-    public void Resolve_BareNameInOtherDirectory_ReturnsUri()
-    {
-        var result = LuaRequireResolver.Resolve("FleetEvents", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
-    }
-
-    [Fact]
-    public void Resolve_SlashPath_ReturnsUri()
-    {
-        var result = LuaRequireResolver.Resolve("eawx-std/ModContentLoader", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
-    }
-
-    [Fact]
-    public void Resolve_SlashPathSubdirectory_ReturnsUri()
-    {
-        var result = LuaRequireResolver.Resolve("spawn-sets/INDEPENDENT_FORCES", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
-    }
-
-    [Fact]
-    public void Resolve_CaseInsensitive_ReturnsUri()
-    {
-        var result = LuaRequireResolver.Resolve("pgstatemachine", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
+        Assert.Equal(expected, LuaRequireResolver.Resolve(name, WorkspaceDocs));
     }
 
     [Fact]
     public void Resolve_NoMatch_ReturnsNull()
     {
-        var result = LuaRequireResolver.Resolve("NonExistentModule", WorkspaceDocs, s_fileHelper);
-        Assert.Null(result);
+        Assert.Null(LuaRequireResolver.Resolve("NonExistentModule", WorkspaceDocs));
+    }
+
+    // Data/Scripts itself is no script directory: a file there is reached by no bare name.
+    [Fact]
+    public void Resolve_AScriptOutsideTheSearchDirectories_IsNotReached()
+    {
+        Assert.Null(LuaRequireResolver.Resolve("CustomFactionName", WorkspaceDocs));
+    }
+
+    // Lua 5.0's require turns no dot into a separator.
+    [Fact]
+    public void Resolve_DotsStayDots()
+    {
+        Assert.Equal("file:///mod/data/scripts/library/a.b.lua",
+            LuaRequireResolver.Resolve("a.b", WorkspaceDocs));
+    }
+
+    // A relative name is joined onto the search directories, never onto the calling script: from
+    // Library, ../Story/Plot is Data/Scripts/Story/Plot.lua whoever requires it.
+    [Theory]
+    [InlineData("../Story/Plot", "file:///mod/data/scripts/story/plot.lua")]
+    [InlineData("./PGStateMachine", "file:///mod/data/scripts/library/pgstatemachine.lua")]
+    public void Resolve_ARelativeName_JoinsTheSearchDirectories(string name, string expected)
+    {
+        Assert.Equal(expected, LuaRequireResolver.Resolve(name, WorkspaceDocs));
     }
 
     [Fact]
-    public void Resolve_RelativePathWithDots_ReturnsSkip()
+    public void Resolve_ASiblingOfTheCallerOutsideTheSearchPath_IsNotReached()
     {
-        // Relative traversal (../../X) cannot be reliably resolved - should return null
-        // without triggering a false-positive diagnostic (caller must distinguish).
-        var result = LuaRequireResolver.Resolve("../../CustomFactionName", WorkspaceDocs, s_fileHelper);
-        Assert.Null(result);
+        var docs = MakeDocs("file:///mod/data/scripts/custom/caller.lua", "file:///mod/data/scripts/custom/sibling.lua");
+
+        Assert.Null(LuaRequireResolver.Resolve("./sibling", docs));
     }
 
+    // ── which file wins ──────────────────────────────────────────────────────
+
     [Fact]
-    public void IsRelative_RelativeArg_ReturnsTrue()
+    public void Resolve_OnePathInSeveralLayers_TheHighestLayerWins()
     {
-        Assert.True(LuaRequireResolver.IsRelative("../../CustomFactionName"));
-        Assert.True(LuaRequireResolver.IsRelative("./LocalLib"));
-        Assert.True(LuaRequireResolver.IsRelative("../Sibling"));
+        const string lower = "file:///base/data/scripts/library/foo.lua";
+        const string higher = "file:///addon/data/scripts/library/foo.lua";
+        var docs = MakeDocs([(lower, 1), (higher, 2)]);
+
+        Assert.Equal(higher, LuaRequireResolver.Resolve("foo", docs));
     }
 
+    // The search path is walked template by template, every layer tried for each: an earlier
+    // directory in a lower layer beats a later directory in a higher one.
     [Fact]
-    public void IsRelative_AbsoluteOrBareArg_ReturnsFalse()
+    public void Resolve_TheSearchOrderBeatsTheLayer()
     {
-        Assert.False(LuaRequireResolver.IsRelative("PGStateMachine"));
-        Assert.False(LuaRequireResolver.IsRelative("eawx-std/ModContentLoader"));
+        const string library = "file:///base/data/scripts/library/foo.lua";
+        const string story = "file:///addon/data/scripts/story/foo.lua";
+        var docs = MakeDocs([(library, 1), (story, 5)]);
+
+        Assert.Equal(library, LuaRequireResolver.Resolve("foo", docs));
     }
 
-    [Fact]
-    public void Resolve_BackslashPath_ReturnsUri()
+    // ── the name that loads a script ─────────────────────────────────────────
+
+    [Theory]
+    [InlineData("file:///mod/data/scripts/library/pgstatemachine.lua", "pgstatemachine")]
+    [InlineData("file:///mod/data/scripts/miscellaneous/fleetevents.lua", "fleetevents")]
+    [InlineData("file:///mod/data/scripts/library/eawx-std/modcontentloader.lua", "eawx-std/modcontentloader")]
+    [InlineData("file:///mod/data/scripts/customfactionname.lua", "data/scripts/customfactionname")]
+    public void NameFor_IsTheShortestNameThatLoadsTheScript(string uri, string expected)
     {
-        // Engine scripts on Windows may use backslash separators in require args
-        var result = LuaRequireResolver.Resolve("eawx-std\\ModContentLoader", WorkspaceDocs, s_fileHelper);
-        Assert.NotNull(result);
+        Assert.Equal(expected, LuaRequireResolver.NameFor(uri, WorkspaceDocs));
     }
 
-    // ── relative require resolution ───────────────────────────────────────────
-
+    // A name an earlier directory answers loads that file instead.
     [Fact]
-    public void Resolve_RelativeDotSlash_WithCallerUri_ResolvesCorrectly()
+    public void NameFor_AScriptAnEarlierDirectoryShadows_IsNamedByItsFullPath()
     {
-        const string callerUri = "file:///scripts/ai/foo.lua";
-        const string siblingUri = "file:///scripts/ai/sibling.lua";
-        var docs = MakeDocs([(siblingUri, 0)]);
+        const string story = "file:///mod/data/scripts/story/pgstatemachine.lua";
+        var docs = MakeDocs("file:///mod/data/scripts/library/pgstatemachine.lua", story);
 
-        var result = LuaRequireResolver.Resolve("./sibling", docs, s_fileHelper, callerUri);
-
-        Assert.Equal(siblingUri, result);
-    }
-
-    [Fact]
-    public void Resolve_RelativeDotDotSlash_WithCallerUri_ResolvesCorrectly()
-    {
-        const string callerUri = "file:///scripts/ai/foo.lua";
-        const string libUri = "file:///scripts/lib.lua";
-        var docs = MakeDocs([(libUri, 0)]);
-
-        var result = LuaRequireResolver.Resolve("../lib", docs, s_fileHelper, callerUri);
-
-        Assert.Equal(libUri, result);
-    }
-
-    [Fact]
-    public void Resolve_RelativeTwoDotDot_WithCallerUri_ResolvesCorrectly()
-    {
-        const string callerUri = "file:///scripts/ai/sub/foo.lua";
-        const string rootUri = "file:///scripts/lib.lua";
-        var docs = MakeDocs([(rootUri, 0)]);
-
-        var result = LuaRequireResolver.Resolve("../../lib", docs, s_fileHelper, callerUri);
-
-        Assert.Equal(rootUri, result);
-    }
-
-    [Fact]
-    public void Resolve_RelativeNotFound_WithCallerUri_ReturnsNull()
-    {
-        const string callerUri = "file:///scripts/ai/foo.lua";
-        var docs = MakeDocs([(callerUri, 0)]);
-
-        var result = LuaRequireResolver.Resolve("./nonexistent", docs, s_fileHelper, callerUri);
-
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public void Resolve_RelativeWithoutCallerUri_ReturnsNull()
-    {
-        var docs = MakeDocs("file:///scripts/ai/sibling.lua");
-
-        var result = LuaRequireResolver.Resolve("./sibling", docs, s_fileHelper);
-
-        Assert.Null(result);
-    }
-
-    // ── layer-rank tests ──────────────────────────────────────────────────────
-
-    [Fact]
-    public void Resolve_MultipleLayerMatches_ReturnsHighestRankUri()
-    {
-        // Two files with the same logical name in different layers - highest rank wins.
-        const string basePath = "file:///base/scripts/foo.lua";
-        const string addonPath = "file:///addon/scripts/foo.lua";
-        var docs = MakeDocs([(basePath, 1), (addonPath, 2)]);
-
-        var result = LuaRequireResolver.Resolve("foo", docs, s_fileHelper);
-
-        Assert.Equal(addonPath, result);
-    }
-
-    [Fact]
-    public void Resolve_SingleMatch_ReturnsItRegardlessOfRank()
-    {
-        const string uri = "file:///scripts/bar.lua";
-        var docs = MakeDocs([(uri, 99)]);
-
-        var result = LuaRequireResolver.Resolve("bar", docs, s_fileHelper);
-
-        Assert.Equal(uri, result);
+        Assert.Equal("data/scripts/story/pgstatemachine", LuaRequireResolver.NameFor(story, docs));
     }
 }

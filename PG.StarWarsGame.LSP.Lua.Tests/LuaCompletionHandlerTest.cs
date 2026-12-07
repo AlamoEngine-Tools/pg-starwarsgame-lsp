@@ -479,8 +479,8 @@ public sealed class LuaCompletionHandlerTest
     [Fact]
     public async Task Handle_RequireCompletion_LibraryFilesHaveLowerSortText()
     {
-        const string libUri = "file:///scripts/library/statemachine.lua";
-        const string depUri = "file:///scripts/pgplayer.lua";
+        const string libUri = "file:///mod/data/scripts/library/statemachine.lua";
+        const string depUri = "file:///mod/data/scripts/miscellaneous/pgplayer.lua";
         // mainUri requires depUri (making it a Dependency), libUri is library (path based)
         var mainDoc = new DocumentIndex(LuaUri, 1, [], [], ImmutableArray.Create("pgplayer"));
         var index = new GameIndex(BaselineIndex.Empty,

@@ -55,12 +55,9 @@ internal static class LuaImportAnalyzer
             var requireArg = ExtractStringArg(call);
             if (requireArg is null) continue;
 
-            var resolved = LuaRequireResolver.Resolve(requireArg, documents, fileHelper, documentUri);
-            // Unresolved relative requires are silently skipped - target may be outside the workspace.
-            // An unresolved absolute require is a real error, unless the game ships a script of that name
-            // where it searches for one.
-            if (resolved is null && !LuaRequireResolver.IsRelative(requireArg) &&
-                !names.ScriptsNamed(requireArg).Any())
+            // A relative name is searched like any other (measured): a require that reaches no project
+            // script is a real error unless the game ships a script where the name leads.
+            if (LuaRequireResolver.Resolve(requireArg, documents) is null && !names.ScriptsNamed(requireArg).Any())
                 diagnostics.Add(BuildDiagnostic(call, requireArg, messages));
         }
 
