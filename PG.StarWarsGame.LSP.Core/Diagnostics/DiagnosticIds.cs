@@ -174,8 +174,9 @@ public static class DiagnosticIds
 
     /// <summary>An empty value where the SFX event of a HUD sound belongs.</summary>
     /// <remarks>
-    ///     Checked in the special weapon HUD sounds, such as <c>SFXEvent_HUD_Special_Weapon_Ready</c>. A
-    ///     name that matches no SFX event reports <c>aetswg-001-0021</c>.
+    ///     Checked in a faction's special weapon HUD sounds, such as
+    ///     <c>SFXEvent_HUD_Special_Weapon_Ready</c>, and in <c>SFXEvent_Player_Taunt</c>. A name that
+    ///     matches no SFX event reports <c>aetswg-001-0021</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventHudReference = new(DiagnosticGroup.References, 16);
@@ -303,8 +304,8 @@ public static class DiagnosticIds
     /// <summary>A <c>require</c> naming a script found nowhere in the project, its dependencies or the game.</summary>
     /// <remarks>
     ///     A script the game ships counts even when the project holds no copy of it, since the game
-    ///     packs its Lua libraries into its archives. A relative name, starting with <c>./</c> or
-    ///     <c>../</c>, is not reported when it resolves to nothing.
+    ///     packs its Lua libraries into its archives. A relative name, starting with <c>./</c>,
+    ///     <c>../</c> or their backslash forms, is not reported when it resolves to nothing.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaUnresolvedModule = new(DiagnosticGroup.References, 28);
@@ -1306,11 +1307,12 @@ public static class DiagnosticIds
     // deliberately covers neither case" must not thereby silence "the engine is about to overwrite
     // your value".
 
-    /// <summary>Both halves of an either/or flag pair are off, so the ability loads and does nothing.</summary>
+    /// <summary>Both tags of an either/or pair are off or empty, so the ability loads and does nothing.</summary>
     /// <remarks>
-    ///     Three pairs, such as <c>Can_Assassinate_Minor_Heroes</c> and
-    ///     <c>Can_Assassinate_Major_Heroes</c>: with both of a pair off, the ability does nothing, so
-    ///     one of them has to be on.
+    ///     Three pairs of flags, such as <c>Can_Assassinate_Minor_Heroes</c> and
+    ///     <c>Can_Assassinate_Major_Heroes</c>, of which one has to be on. And on 30 ability types,
+    ///     <c>Applicable_Unit_Categories</c> and <c>Applicable_Unit_Types</c>, of which one has to list
+    ///     at least one unit category or type.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EitherOrRequirement = new(DiagnosticGroup.CrossTag, 18);
