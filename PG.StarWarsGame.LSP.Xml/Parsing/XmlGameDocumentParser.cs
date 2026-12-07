@@ -144,6 +144,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
         // Read off the schema per document rather than cached on this instance: the schema
         // hot-reloads, and a kind added while the server runs must start being indexed.
         var flagTags = ObjectKinds.FlagTagsUsedBy(_schema.AllKinds);
+        var listTags = ObjectKinds.ListTagsUsedBy(_schema.AllKinds);
 
         // A SINGLETON type - no NameTag - has exactly one instance, so its type name is its id and
         // the root element itself is the object. Without this, everything in GameConstants that is
@@ -180,12 +181,14 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 var col = FindNameAttributeValueColumn(node, typeDef.NameTag, lineIndex);
                 var (variantBaseId, variantRef) = ResolveVariant(node, typeDef.TypeName, documentUri, lineIndex);
                 if (variantRef is not null) references.Add(variantRef);
+                var children = node.ChildNodes
+                    .Where(n => n.NodeType == HtmlNodeType.Element)
+                    .Select(n => (n.Name, n.InnerText))
+                    .ToList();
                 symbols.Add(new GameSymbol(id, GameSymbolKind.XmlObject, typeDef.TypeName,
                     new FileOrigin(documentUri, node.Line - 1, col), null, variantBaseId,
                     CollectBehaviors(node), CollectFlags(node, flagTags), PresetOf(node),
-                    ObjectAffiliation.FromTags(node.ChildNodes
-                        .Where(n => n.NodeType == HtmlNodeType.Element)
-                        .Select(n => (n.Name, n.InnerText)))));
+                    ObjectAffiliation.FromTags(children), ObjectMemberLists.FromTags(children, listTags)));
             }
         }
 

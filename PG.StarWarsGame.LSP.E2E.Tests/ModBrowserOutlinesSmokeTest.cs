@@ -58,6 +58,31 @@ public sealed class ModBrowserOutlinesSmokeTest(E2eModServerFixture fixture) : I
     }
 
     /// <summary>
+    ///     A fighter only the game defines behaves like a squadron's unit, and its preview is the Unit
+    ///     page (#347). Its kind rests on the list a shipped squadron writes, so only the real baseline
+    ///     proves the lists were recorded and read. The first five such fighters are tested.
+    /// </summary>
+    [Fact]
+    public async Task AFighterTheGameDefines_IsASquadronUnit_WithTheUnitPageAsync()
+    {
+        await ReadyAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        const string gameObjects = "xml:GameObjectType";
+
+        var fighters = await fixture.Client.SendRequest(
+            new GetSymbolPageParams(gameObjects) { Kinds = ["SquadronUnit"], Origins = ["game"], Limit = 5 },
+            cts.Token);
+
+        Assert.NotEmpty(fighters.Rows);
+        foreach (var fighter in fighters.Rows)
+        {
+            var preview = await fixture.Client.SendRequest(new GetSymbolPreviewParams(gameObjects, fighter.Id),
+                cts.Token);
+            Assert.Equal(("unit", fighter.Id), (preview.Page, fighter.Id));
+        }
+    }
+
+    /// <summary>
     ///     An entry asked for with the path it was reached on (#497) answers as it does at the root
     ///     while no page is registered for it, and everything it lists is a reference. Only a real
     ///     server proves the outlines resolve with the dossier filter and that a request carrying a

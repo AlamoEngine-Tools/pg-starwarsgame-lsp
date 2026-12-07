@@ -158,6 +158,21 @@ public sealed class BaselineSerializerTest
         Assert.Equal(["Empire", "Underworld"], result.Affiliation!);
     }
 
+    // The names a shipped squadron or company lists (#347): names only, as behaviours and flags are.
+    [Fact]
+    public void RoundTrip_MemberLists()
+    {
+        var sym = Symbol("REBEL_X_WING_SQUADRON", new UnknownOrigin("engine")) with
+        {
+            MemberLists = new Dictionary<string, string[]> { ["Squadron_Units"] = ["X_Wing"] }
+        };
+
+        var result = Deserialize(BaselineSerializer.Serialize(Baseline(sym))).Symbols["REBEL_X_WING_SQUADRON"]
+            .Single();
+
+        Assert.Equal(["X_Wing"], Assert.Single(result.MemberLists!, l => l.Key == "Squadron_Units").Value);
+    }
+
     // The behaviour key is additive, so a baseline built before it still loads and simply answers
     // no behaviours. That matters because the alternative - rejecting it - would leave a session
     // with no shipped symbols at all until the maintainer rebuilds on their own game install.

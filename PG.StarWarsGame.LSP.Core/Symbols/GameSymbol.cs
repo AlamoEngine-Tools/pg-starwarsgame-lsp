@@ -40,9 +40,28 @@ public sealed record GameSymbol(
     // The factions this object declares ITSELF (#286): every Affiliation occurrence's names, in the
     // order written - the tag adds on a repeat - or null when it declares none. Read it through
     // GameIndex.AffiliationOf: a variant that declares none has its base's. Additive key.
-    [property: Key(9)] string[]? Affiliation = null
+    [property: Key(9)] string[]? Affiliation = null,
+    // The unit lists this object writes ITSELF (#347), out of the ones some kind's memberOf names
+    // (Squadron_Units, Company_Units today): per list tag, the names of every occurrence, each once.
+    // A tag the object does not write is absent. Names only - which units, never how many.
+    //
+    // EMPTY means the object was inspected and writes none; NULL means nobody looked - a baseline
+    // built before lists - and membership then answers Unknown rather than "no", as with Flags.
+    // Read it through KindMembership: a variant inherits its base's list. Additive key.
+    [property: Key(10)] Dictionary<string, string[]>? MemberLists = null
 )
 {
+    /// <summary>The names this object's own <paramref name="tag" /> lists, or null when it writes none.</summary>
+    /// <remarks>Case-insensitive: a deserialized dictionary does not keep its comparer.</remarks>
+    public string[]? MemberList(string tag)
+    {
+        if (MemberLists is null) return null;
+        foreach (var (name, names) in MemberLists)
+            if (string.Equals(name, tag, StringComparison.OrdinalIgnoreCase))
+                return names;
+        return null;
+    }
+
     /// <summary>
     ///     Value equality, including the two array members - which a record would otherwise compare
     ///     by reference.
@@ -68,7 +87,8 @@ public sealed record GameSymbol(
                && PresetId == other.PresetId
                && SameTokens(Behaviors, other.Behaviors)
                && SameTokens(Flags, other.Flags)
-               && SameTokens(Affiliation, other.Affiliation);
+               && SameTokens(Affiliation, other.Affiliation)
+               && SameLists(MemberLists, other.MemberLists);
     }
 
     public override int GetHashCode()
@@ -84,6 +104,7 @@ public sealed record GameSymbol(
         AddTokens(ref hash, Behaviors);
         AddTokens(ref hash, Flags);
         AddTokens(ref hash, Affiliation);
+        AddLists(ref hash, MemberLists);
         return hash.ToHashCode();
     }
 
@@ -96,6 +117,38 @@ public sealed record GameSymbol(
         if (ReferenceEquals(left, right)) return true;
         if (left is null || right is null) return false;
         return left.AsSpan().SequenceEqual(right);
+    }
+
+    private static bool SameLists(Dictionary<string, string[]>? left, Dictionary<string, string[]>? right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left is null || right is null || left.Count != right.Count) return false;
+        foreach (var (tag, names) in left)
+            if (!right.TryGetValue(tag, out var others) || !SameTokens(names, others))
+                return false;
+        return true;
+    }
+
+    // Order-independent over the tags, so two dictionaries built in another order hash alike.
+    private static void AddLists(ref HashCode hash, Dictionary<string, string[]>? lists)
+    {
+        if (lists is null)
+        {
+            hash.Add(-1);
+            return;
+        }
+
+        var combined = 0;
+        foreach (var (tag, names) in lists)
+        {
+            var entry = new HashCode();
+            entry.Add(tag);
+            AddTokens(ref entry, names);
+            combined ^= entry.ToHashCode();
+        }
+
+        hash.Add(lists.Count);
+        hash.Add(combined);
     }
 
     private static void AddTokens(ref HashCode hash, string[]? tokens)

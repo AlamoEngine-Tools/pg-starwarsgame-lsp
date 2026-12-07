@@ -1217,6 +1217,30 @@ public sealed class XmlGameDocumentParserTest
         Assert.Null(Assert.Single(result.Symbols).Affiliation);
     }
 
+    // ── unit lists on the symbol (#347) ──────────────────────────────────────
+    //
+    // Which squadron or company names a unit decides its preview page; the lists the schema's kinds
+    // name ride on the symbol, so membership never resolves an object.
+
+    [Fact]
+    public async Task ParseAsync_Object_Carries_The_Lists_A_Kind_Names()
+    {
+        var schema = new SchemaProviderBuilder()
+            .WithKind(new ObjectKindDefinition { Kind = "SquadronUnit", MemberOf = ["Squadron_Units"] })
+            .Build();
+        schema.Add(Type("Unit"));
+        var registry = new FakeFileTypeRegistry();
+        registry.Register("units.xml", ["Unit"]);
+
+        var result = await Build(schema, registry).ParseAsync("file:///units.xml",
+            """<GameObjectFiles><Unit Name="SQUADRON"><Squadron_Units>X_Wing, X_Wing</Squadron_Units><Company_Units>Trooper</Company_Units></Unit><Unit Name="X_Wing"><Max_Health>1</Max_Health></Unit></GameObjectFiles>""",
+            1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["X_Wing"], result.Symbols.Single(s => s.Id == "SQUADRON").MemberList("Squadron_Units")!);
+        Assert.Null(result.Symbols.Single(s => s.Id == "SQUADRON").MemberList("Company_Units"));
+        Assert.Empty(result.Symbols.Single(s => s.Id == "X_Wing").MemberLists!);
+    }
+
     [Fact]
     public async Task ParseAsync_NonVariant_Object_Has_Null_VariantBaseId()
     {

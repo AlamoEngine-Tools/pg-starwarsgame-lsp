@@ -57,6 +57,25 @@ public sealed class GameSymbolEqualityTest
         Assert.Equal(Symbol(null, []), Symbol(null, []));
     }
 
+    // The unit lists a squadron or a company names (#347), each a dictionary of its own per parse.
+    [Fact]
+    public void Equals_SameMemberLists_InDifferentDictionaries_AreEqual()
+    {
+        var first = Symbol(null, null) with { MemberLists = new() { ["Squadron_Units"] = ["X_Wing", "Y_Wing"] } };
+        var second = Symbol(null, null) with { MemberLists = new() { ["Squadron_Units"] = ["X_Wing", "Y_Wing"] } };
+
+        Assert.Equal(first, second);
+        Assert.Equal(first.GetHashCode(), second.GetHashCode());
+    }
+
+    [Fact]
+    public void Equals_InspectedWithNoList_DiffersFromNobodyLooked()
+    {
+        Assert.NotEqual(Symbol(null, null) with { MemberLists = new() }, Symbol(null, null));
+        Assert.NotEqual(Symbol(null, null) with { MemberLists = new() { ["Squadron_Units"] = ["X_Wing"] } },
+            Symbol(null, null) with { MemberLists = new() { ["Squadron_Units"] = ["Y_Wing"] } });
+    }
+
     // "Inspected and has none" is a different symbol from "nobody looked", and the kind matcher
     // reads them differently, so equality has to keep them apart.
     [Fact]

@@ -13,11 +13,17 @@ namespace PG.StarWarsGame.LSP.Assets.Projection;
 /// <param name="Flags">The tracked boolean tags that are true on it.</param>
 /// <param name="Affiliation">The factions it declares itself (#286), or null.</param>
 /// <param name="VariantBaseId">The object it is a variant of, or null.</param>
+/// <param name="MemberLists">The unit lists it writes itself (#347), by list tag; empty when none.</param>
 public readonly record struct ObjectFacts(
     string[] Behaviors,
     string[] Flags,
     string[]? Affiliation = null,
-    string? VariantBaseId = null);
+    string? VariantBaseId = null,
+    Dictionary<string, string[]>? MemberLists = null)
+{
+    /// <summary>The unit lists it writes itself (#347), by list tag; empty when none.</summary>
+    public Dictionary<string, string[]> MemberLists { get; init; } = MemberLists ?? [];
+}
 
 /// <summary>
 ///     Reads the kind facts of game objects out of their files. Parsed through <see cref="XmlUtility" />
@@ -27,8 +33,9 @@ public readonly record struct ObjectFacts(
 public static class GameObjectFactsReader
 {
     /// <summary>
-    ///     Facts per object name, for the objects that declare a behaviour, an affiliation or a variant
-    ///     base. Objects with none of them, no file, or an unreadable file are simply absent.
+    ///     Facts per object name, for every object found in a file that could be read: found is
+    ///     inspected, so an object that declares nothing records empty flags and lists rather than
+    ///     none (#347). Objects with no file, or an unreadable file, are absent.
     /// </summary>
     /// <param name="objects">Each object's name and the game-relative XML file it was read from.</param>
     /// <param name="openFile">Opens a game file by its game-relative path, or returns null.</param>
@@ -38,12 +45,14 @@ public static class GameObjectFactsReader
     ///     The tags that name a variant's base - the schema's variant-parent tags. None, and no
     ///     variant base is read.
     /// </param>
+    /// <param name="listTags">The unit lists to record - the ones some kind's <c>memberOf</c> names.</param>
     public static Dictionary<string, ObjectFacts> Read(
         IEnumerable<(string Name, string? XmlFile)> objects,
         Func<string, Stream?> openFile,
         IReadOnlyCollection<string>? flagTags = null,
         Action<string>? onProblem = null,
-        IReadOnlyCollection<string>? variantTags = null)
+        IReadOnlyCollection<string>? variantTags = null,
+        IReadOnlyCollection<string>? listTags = null)
     {
         var result = new Dictionary<string, ObjectFacts>(StringComparer.OrdinalIgnoreCase);
         var tracked = new HashSet<string>(flagTags ?? [], StringComparer.OrdinalIgnoreCase);
@@ -71,7 +80,6 @@ public static class GameObjectFactsReader
                 // The first variant tag, as the workspace parser reads it; a blank one names none.
                 var variantBase = children.FirstOrDefault(c => variant.Contains(c.Name)).Value?.Trim();
                 if (string.IsNullOrEmpty(variantBase)) variantBase = null;
-                if (behaviors.Length == 0 && affiliation is null && variantBase is null) continue;
 
                 var flags = children
                     .Where(c => tracked.Contains(c.Name) && EngineBoolean.IsTrue(c.Value))
@@ -79,7 +87,8 @@ public static class GameObjectFactsReader
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
 
-                result[name] = new ObjectFacts(behaviors, flags, affiliation, variantBase);
+                result[name] = new ObjectFacts(behaviors, flags, affiliation, variantBase,
+                    ObjectMemberLists.FromTags(children, listTags ?? []));
             }
         }
 

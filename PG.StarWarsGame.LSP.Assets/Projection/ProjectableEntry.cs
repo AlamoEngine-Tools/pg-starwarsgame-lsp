@@ -36,6 +36,10 @@ namespace PG.StarWarsGame.LSP.Assets.Projection;
 ///     The object it is a variant of, read by <see cref="GameObjectFactsReader" />. The projector
 ///     prefers the variant tag among <paramref name="Tags" /> when those are captured.
 /// </param>
+/// <param name="MemberLists">
+///     The unit lists the object writes itself (#347), read by <see cref="GameObjectFactsReader" />:
+///     names only. Null when nobody looked.
+/// </param>
 public readonly record struct ProjectableEntry(
     string Name,
     string ClassificationName,
@@ -44,5 +48,6 @@ public readonly record struct ProjectableEntry(
     string[]? Behaviors = null,
     string[]? Flags = null,
     string[]? Affiliation = null,
-    string? VariantBaseId = null
+    string? VariantBaseId = null,
+    Dictionary<string, string[]>? MemberLists = null
 );

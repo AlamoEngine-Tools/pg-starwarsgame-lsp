@@ -177,15 +177,16 @@ public sealed class SymbolPreviewsTest
     {
         return new GameSymbol(id, GameSymbolKind.XmlObject, type, new FileOrigin(Units, line, 2), null)
         {
-            VariantBaseId = variantOf
+            VariantBaseId = variantOf, MemberLists = new()
         };
     }
 
-    // A game object of the fleet file, by what it behaves like and the flags it sets.
-    private static GameSymbol Behaving(string id, string behaviour, string[]? flags = null)
+    // A game object of the fleet file, by what it behaves like, the flags it sets and the units it lists.
+    private static GameSymbol Behaving(string id, string behaviour, string[]? flags = null,
+        Dictionary<string, string[]>? lists = null)
     {
         return new GameSymbol(id, GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Fleet, 0, 2), null,
-            null, [behaviour], flags ?? []);
+            null, [behaviour], flags ?? [], MemberLists: lists ?? new());
     }
 
     private static SymbolPreviews Previews()
@@ -197,12 +198,13 @@ public sealed class SymbolPreviewsTest
             Object("Unit_Select_SD", 10, "SFXEvent"),
             // A planet whose text defines a body, as the vanilla planets' do.
             new GameSymbol("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 13, 2), null,
-                null, ["PLANET"])
+                null, ["PLANET"], MemberLists: new())
         ];
         GameSymbol[] fleet =
         [
             Behaving("Nebulon_B", "DUMMY_STARSHIP"),
-            Behaving("Rebel_X_Wing_Squadron", "DUMMY_SPACE_FIGHTER_SQUADRON"),
+            Behaving("Rebel_X_Wing_Squadron", "DUMMY_SPACE_FIGHTER_SQUADRON",
+                lists: new() { ["Squadron_Units"] = ["X_Wing"] }),
             // A fighter behaves like no unit kind: a squadron listing it is what makes it a unit.
             Behaving("X_Wing", "DUMMY_SPACE_FIGHTER"),
             // A hero company is a hero as well as a company; the company decides its page.
@@ -396,7 +398,7 @@ public sealed class SymbolPreviewsTest
     [Fact]
     public void ADedicatedTile_IsOutOfScope_WhereItsConditionDoesNotHold()
     {
-        var hardpoints = Previews().Tile(Page, "Star_Destroyer", "hardpoints");
+        var hardpoints = Previews().Tile(Page, "Star_Destroyer", "hardpoints")!;
 
         Assert.Equal(("outOfScope", "notAUnit"), (hardpoints.State, hardpoints.Reason));
     }
@@ -418,7 +420,7 @@ public sealed class SymbolPreviewsTest
     [Fact]
     public void TheRelationsTile_GroupsEveryRelationTheEntryNames()
     {
-        var relations = Previews().Tile(Page, "Nebulon_B", "relations");
+        var relations = Previews().Tile(Page, "Nebulon_B", "relations")!;
 
         Assert.Equal("content", relations.State);
         Assert.Equal([("hardpoints", 1, "HP_Nebulon_Laser")],

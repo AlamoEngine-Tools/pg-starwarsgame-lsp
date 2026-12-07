@@ -32,7 +32,7 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 ///         the same tile is always in the same place.
 ///     </para>
 /// </remarks>
-/// <param name="tags">The project's object tags, for what an object's own blocks hold and which lists name it.</param>
+/// <param name="tags">The project's object tags, for what an object's own blocks hold.</param>
 /// <param name="schema">The schema the Schema outline's entries document, and the kinds pages are chosen by.</param>
 /// <param name="locale">The language the server documents in, as the hovers do.</param>
 public sealed class SymbolPreviews(
@@ -113,7 +113,7 @@ public sealed class SymbolPreviews(
         }
 
         var subject = index.ResolveOfType(row.Id, GameTypeNames.GameObjectType) is { } symbol
-            ? new PageSubject(index, symbol, schema, KindMembership.Of(index, schema, tags))
+            ? new PageSubject(index, symbol, schema, KindMembership.Of(index, schema))
             : null;
         return (subject is null ? PreviewPages.GenericGameObject : PreviewPages.GameObjects.Pick(subject),
             new Entry(page, row, node, subject));

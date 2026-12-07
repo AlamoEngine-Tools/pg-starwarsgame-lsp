@@ -96,4 +96,17 @@ public static class ObjectKinds
             tags.Add(flag);
         return tags;
     }
+
+    /// <summary>
+    ///     The unit lists worth carrying on a symbol (#347): exactly the ones some kind's
+    ///     <c>memberOf</c> names, as the schema spells them.
+    /// </summary>
+    public static IReadOnlyCollection<string> ListTagsUsedBy(IEnumerable<ObjectKindDefinition> kinds)
+    {
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kind in kinds)
+        foreach (var list in kind.MemberOf)
+            tags.Add(list);
+        return tags;
+    }
 }
