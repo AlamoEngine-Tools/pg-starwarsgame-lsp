@@ -1182,7 +1182,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId MapFileFormat = new(DiagnosticGroup.Assets, 6);
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileExistence = new(DiagnosticGroup.Assets, 7);
-    [DefaultLevel(DiagnosticLevel.Error)]
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileFormat = new(DiagnosticGroup.Assets, 8);
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureFileExistence = new(DiagnosticGroup.Assets, 9);
@@ -1219,7 +1219,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId TupleSlotModelFileExistence = new(DiagnosticGroup.Assets, 13);
 
     /// <summary>A model-typed item of a slotted tuple value is not an <c>.alo</c>.</summary>
-    [DefaultLevel(DiagnosticLevel.Error)]
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileFormat = new(DiagnosticGroup.Assets, 14);
 
     /// <summary>

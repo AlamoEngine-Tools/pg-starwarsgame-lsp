@@ -9,6 +9,7 @@ using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 using PG.StarWarsGame.LSP.Core.Xml;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -154,7 +155,7 @@ internal static class HoverUtility
         // A texture resolves the way the game looks it up: the name as written, then its first-dot stem
         // as a .dds (#420). Anything else is the name as written. The resolver's rules, so hover finds
         // what the checks find.
-        var matches = names.FindAll(value, tag.ReferenceKind == ReferenceKind.TextureFile);
+        var matches = names.FindAll(value, AssetKindRules.For(tag.ReferenceKind)?.Lookup ?? AssetLookup.AsWritten);
         if (matches.Count == 0) return null;
 
         var kindLabel = tag.ReferenceKind switch

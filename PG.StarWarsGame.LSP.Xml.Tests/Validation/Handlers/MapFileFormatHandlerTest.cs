@@ -39,6 +39,32 @@ public sealed class MapFileFormatHandlerTest
         Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
+    private static readonly XmlTagDefinition MapListTag =
+        XmlHandlerTestFixtures.MakeTag("Quickmatch_Map_Exclusion_List", XmlValueType.TypeReferenceList,
+            referenceKind: ReferenceKind.MapFile);
+
+    // The shipped Quickmatch_Map_Exclusion_List ends in a comma; each name is a .ted.
+    [Fact]
+    public void Map_list_with_a_trailing_comma_returns_no_diagnostics()
+    {
+        var results = Sut.Handle(
+            XmlHandlerTestFixtures.MakeFact(MapListTag, "_MP_Land_Kessel.ted,\n\t_MP_Space_Hoth.ted,"),
+            XmlHandlerTestFixtures.EmptyCtx).ToList();
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void Map_list_reports_the_one_item_that_is_no_map_at_its_position()
+    {
+        const string raw = "_MP_Land_Kessel.ted, battle.xml, _MP_Space_Hoth.ted";
+        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(MapListTag, raw), XmlHandlerTestFixtures.EmptyCtx)
+            .ToList();
+        var d = Assert.Single(results);
+        Assert.Contains("'battle.xml'", d.Message);
+        Assert.Equal(raw.IndexOf("battle.xml", StringComparison.Ordinal), d.OverrideColumn);
+        Assert.Equal("battle.xml".Length, d.OverrideLength);
+    }
+
     [Fact]
     public void Non_map_tag_returns_no_diagnostics()
     {

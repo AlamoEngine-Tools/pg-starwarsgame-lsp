@@ -45,6 +45,40 @@ public sealed class TextureFileFormatHandlerTest
         Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
+    private static readonly XmlTagDefinition TextureListTag =
+        XmlHandlerTestFixtures.MakeTag("Icon_Alternate_Texture_Name", XmlValueType.NameReferenceList,
+            referenceKind: ReferenceKind.TextureFile);
+
+    // NOT_USED fills an ability slot with no icon, as the shipped command bar writes it.
+    [Fact]
+    public void Texture_list_with_the_unused_slot_filler_returns_no_diagnostics()
+    {
+        var results = Sut.Handle(
+            XmlHandlerTestFixtures.MakeFact(TextureListTag, "i_button_a.tga\n  NOT_USED"),
+            XmlHandlerTestFixtures.EmptyCtx).ToList();
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public void Texture_list_reports_the_one_item_that_is_no_texture_at_its_position()
+    {
+        const string raw = "i_button_a.tga, icon.bmp";
+        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(TextureListTag, raw), XmlHandlerTestFixtures.EmptyCtx)
+            .ToList();
+        var d = Assert.Single(results);
+        Assert.Contains("'icon.bmp'", d.Message);
+        Assert.Equal(raw.IndexOf("icon.bmp", StringComparison.Ordinal), d.OverrideColumn);
+    }
+
+    // A space is part of a single name, never a separator.
+    [Fact]
+    public void Single_texture_name_with_a_space_returns_no_diagnostics()
+    {
+        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(TextureTag, "I_BUTTON_EV_MDU_GRENADE MORTAR.TGA"),
+            XmlHandlerTestFixtures.EmptyCtx).ToList();
+        Assert.Empty(results);
+    }
+
     [Fact]
     public void Non_texture_tag_returns_no_diagnostics()
     {

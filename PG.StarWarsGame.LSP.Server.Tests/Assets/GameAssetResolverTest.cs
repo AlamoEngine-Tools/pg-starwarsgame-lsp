@@ -215,6 +215,24 @@ public sealed class GameAssetResolverTest
         Assert.True(resolver.Tiers.CanResolveShippedAssets);
     }
 
+    // ── the model lookup ──────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("NI_EWOK", "ni_ewok.alo")]
+    [InlineData("NI_EWOK.ALO", "ni_ewok.alo")]
+    [InlineData("ni_ewok.obj", "ni_ewok.alo")]
+    [InlineData("Units\\ni_ewok", "ni_ewok.alo")]
+    [InlineData("ni_wookiee", null)]
+    public void LocateModel_OpensTheNameAsWrittenThenTheAloOfItsStem(string named, string? expected)
+    {
+        var fs = FileSystemWith(@"C:\games\eaw\Data\Art\Models\ni_ewok.alo");
+        var resolver = Build(fs, null, BaseGame);
+
+        var found = resolver.LocateModel(named);
+
+        Assert.Equal(expected, found is null ? null : Path.GetFileName(found.ResolvedPath).ToLowerInvariant());
+    }
+
     // ── the texture lookup (#420) ─────────────────────────────────────────────
 
     public static IEnumerable<object?[]> TextureCases => TextureLookupCases.All;

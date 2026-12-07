@@ -49,16 +49,17 @@ internal static class SlotItemChecks
         if (AssetKindRules.For(slot.ReferenceKind) is not { } rule)
             return null;
 
-        // A model is the one kind whose format the engine depends on outright: the name is loaded as
-        // an .alo whatever it says.
-        if (slot.ReferenceKind == ReferenceKind.ModelFile &&
-            !value.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
-            return new XmlDiagnosticResult(
-                ctx.Messages.Format("SlotItemChecks_IsNotAValidModel", value, slot.Label, tag.Tag),
-                Id: DiagnosticIds.TupleSlotModelFileFormat);
-
-        if (ctx.Names.Find(value, rule.AllowedExtensions, rule.TextureLookup) is { } found)
+        if (ctx.Names.Find(value, rule.AllowedExtensions, rule.Lookup) is { } found)
         {
+            // The model loader opens the name as written, then the .alo of its stem (GameModelName): a
+            // name that is no .alo loads that file, which the item does not say.
+            if (slot.ReferenceKind == ReferenceKind.ModelFile &&
+                !value.EndsWith(GameModelName.FallbackExtension, StringComparison.OrdinalIgnoreCase))
+                return new XmlDiagnosticResult(
+                    ctx.Messages.Format("SlotItemChecks_LoadsTheAloOfItsStem", value, slot.Label, tag.Tag,
+                        GameModelName.Fallback(value)),
+                    Id: DiagnosticIds.TupleSlotModelFileFormat);
+
             if (rule.TextureLookup &&
                 ctx.Names.UnreachedDds(value, found, rule.AllowedExtensions) is { } dds)
                 return new XmlDiagnosticResult(

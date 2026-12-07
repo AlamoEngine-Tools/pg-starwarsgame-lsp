@@ -38,7 +38,7 @@ public sealed class GetModelGlbHandler(
             // large model, and a model the background build has in hand is waited for; the cache
             // sees to it that the build's thread does not make that wait a slow one.
             var converted = await Task.Run(() => cache.GetOrConvert(
-                PreviewModelReference.ModelPath(reference),
+                assets.ModelPath(reference),
                 [.. request.Animations.Select(name => (name, PreviewModelReference.ModelPath(name)))],
                 converter.Convert, converter.Judge, request.Have), CancellationToken.None);
 
@@ -118,7 +118,7 @@ public sealed class GetModelDetailHandler(
             return Task.FromResult(new GetModelDetailResult(null,
                 messages.Format("PreviewHandlers_NoModelWasNamed")));
 
-        var bytes = assets.Read(PreviewModelReference.ModelPath(reference));
+        var bytes = assets.Read(assets.ModelPath(reference));
         if (bytes is null)
             return Task.FromResult(new GetModelDetailResult(null,
                 messages.Format("PreviewHandlers_ModelWasNotFound", reference,
@@ -167,7 +167,7 @@ public sealed class GetSubMeshGeometryHandler(
             return Task.FromResult(new GetSubMeshGeometryResult(null,
                 messages.Format("PreviewHandlers_NoModelWasNamed")));
 
-        var bytes = assets.Read(PreviewModelReference.ModelPath(reference));
+        var bytes = assets.Read(assets.ModelPath(reference));
         if (bytes is null)
             return Task.FromResult(new GetSubMeshGeometryResult(null,
                 messages.Format("PreviewHandlers_ModelWasNotFound", reference,

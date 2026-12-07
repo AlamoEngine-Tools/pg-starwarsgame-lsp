@@ -371,7 +371,7 @@ public sealed partial class SymbolRelations(
                 {
                     var asset = relation switch
                     {
-                        "models" or "particleSystems" => WithExtension(name, ".alo"),
+                        "models" or "particleSystems" => ModelFile(name),
                         // A sample is written as a game-relative path; the audio page lists the file (#380).
                         "samples" => MergedAssetFileIndex.FileNameOf(name),
                         _ => name
@@ -452,7 +452,7 @@ public sealed partial class SymbolRelations(
     {
         return kind switch
         {
-            ReferenceKind.ModelFile => index.ParticleSystems.Contains(ModelBoneKey.From(WithExtension(token, ".alo")))
+            ReferenceKind.ModelFile => index.ParticleSystems.Contains(ModelBoneKey.From(ModelFile(token)))
                 ? "particleSystems"
                 : "models",
             ReferenceKind.TextureFile => "textures",
@@ -498,8 +498,8 @@ public sealed partial class SymbolRelations(
     {
         var found = relation switch
         {
-            "models" => catalog.Find("models", WithExtension(name, ".alo")),
-            "particleSystems" => catalog.Find("particleSystems", WithExtension(name, ".alo")),
+            "models" => catalog.Find("models", ModelFile(name)),
+            "particleSystems" => catalog.Find("particleSystems", ModelFile(name)),
             "textures" => Texture(name),
             "samples" => catalog.Find("audio", MergedAssetFileIndex.FileNameOf(name)),
             "luaScript" => catalog.Find("luaScripts", WithExtension(name, ".lua")),
@@ -522,6 +522,20 @@ public sealed partial class SymbolRelations(
         return GameTextureName.Candidates(name)
             .Select(candidate => catalog.Find("textures", candidate))
             .FirstOrDefault(found => found is not null);
+    }
+
+    /// <summary>
+    ///     The model file a name means, by the game's model lookup: the name as written when a model or particle
+    ///     system of that name is listed, else the <c>.alo</c> of its stem (<see cref="GameModelName.Candidates" />)
+    ///     - the shipped <c>NI_EWOK</c> loads <c>NI_EWOK.alo</c>. The asset resolver's rule, so the browser and
+    ///     the model preview agree on what a model tag loads.
+    /// </summary>
+    private string ModelFile(string name)
+    {
+        var candidates = GameModelName.Candidates(name);
+        return candidates.FirstOrDefault(c =>
+                   catalog.Find("models", c) is not null || catalog.Find("particleSystems", c) is not null)
+               ?? candidates[^1];
     }
 
     private static SymbolRow Missing(string name, string? type)

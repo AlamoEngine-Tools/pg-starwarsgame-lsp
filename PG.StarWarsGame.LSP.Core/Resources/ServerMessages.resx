@@ -1513,8 +1513,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="ModProject_ProjectReferencesMustBeArrayReferences" xml:space="preserve">
     <value>'projectReferences' must be an array of references - either path strings or {{ "path": "..." }} objects, e.g. [ {{ "path": "../core/core.pgproj" }} ].</value>
   </data>
-  <data name="ModelFileFormat_IsNotAValidModel" xml:space="preserve">
-    <value>'{0}' is not a valid model filename for &lt;{1}&gt;. Expected a .alo file.</value>
+  <data name="ModelFileFormat_LoadsTheAloOfItsStem" xml:space="preserve">
+    <value>'{0}' is not an .alo for &lt;{1}&gt;: The game loads '{2}' in its place.</value>
   </data>
   <data name="ModelTextureExistence_ModelReferencesTextureWhichWas" xml:space="preserve">
     <value>Model '{0}' references texture '{1}', which was not found in the game data or workspace asset files. The reference is inside the model, so the fix is in the art rather than on this line.</value>
@@ -1981,8 +1981,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SlotItemChecks_FileWasNotFoundIn" xml:space="preserve">
     <value>{0} file '{1}' was not found in the game data or workspace asset files.</value>
   </data>
-  <data name="SlotItemChecks_IsNotAValidModel" xml:space="preserve">
-    <value>'{0}' is not a valid model filename for the {1} of &lt;{2}&gt;. Expected a .alo file.</value>
+  <data name="SlotItemChecks_LoadsTheAloOfItsStem" xml:space="preserve">
+    <value>'{0}' is not an .alo for the {1} of &lt;{2}&gt;: The game loads '{3}' in its place.</value>
   </data>
   <data name="SlotItemChecks_IsNotAValueWhich" xml:space="preserve">
     <value>'{0}' is not a {1} value, which the {2} of &lt;{3}&gt; has to be.</value>
