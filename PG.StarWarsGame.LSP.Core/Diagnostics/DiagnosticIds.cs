@@ -1601,19 +1601,58 @@ public static class DiagnosticIds
     public static readonly DiagnosticId DamageStageNotOnModel = new(DiagnosticGroup.CrossTag, 10);
 
     // ── Variants ──
+    // Information, not a warning: setting an additive tag on a variant is legal and often intended,
+    // so this states the consequence rather than calling it a mistake.
+
+    /// <summary>A variant sets a tag whose value is added to the base's rather than replacing it.</summary>
+    /// <remarks>
+    ///     The variant keeps the entries it inherits and adds its own; the finding names the first
+    ///     inherited entries. To drop an inherited entry, the base has to change. Reported once per
+    ///     tag, however many occurrences the variant writes.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId VariantAdditiveMerge = new(DiagnosticGroup.Variants, 1);
+
+    /// <summary>A variant whose chain of bases leads back to itself.</summary>
+    /// <remarks>
+    ///     Reported on <c>Variant_Of_Existing_Type</c>, naming the object where the chain loops. The
+    ///     tags of such an object are not checked against an inherited value.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VariantCycle = new(DiagnosticGroup.Variants, 2);
+
+    // Kept although unreachable: no tag declares variantMode: ignored (measured over the schema: 53
+    // merge, none ignored), so VariantIgnoredOverrideHandler, itself obsolete, never fires. It stays
+    // for a tag the engine is found to refuse on variants.
+
+    /// <summary>A variant sets a tag the schema marks as ignored on variants.</summary>
+    /// <remarks>
+    ///     The engine does not apply such a tag on a variant, so the base's value stays. No tag in the
+    ///     current schema is marked so.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantIgnoredOverride = new(DiagnosticGroup.Variants, 3);
+
+    /// <summary>A variant sets a tag to the value it already inherits.</summary>
+    /// <remarks>
+    ///     The values are compared exactly as written, apart from surrounding white space. The tag is
+    ///     shown faded, and the finding offers to remove it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId VariantRedundantOverride = new(DiagnosticGroup.Variants, 4);
+
+    // Error rather than warning because the engine gives the author no other signal at all: no
+    // assert, no log line, only a unit behaving like a blank slate.
 
     /// <summary>
     ///     A <c>Variant_Of_Existing_Type</c> naming a base that does not resolve. The engine ignores
     ///     the tag without a word, so the object loads as a blank slate.
     /// </summary>
+    /// <remarks>
+    ///     The base is looked up among the objects of the variant's own type. The usual causes are a
+    ///     misspelt base, a base in a file the game does not load, or a base whose own base does not
+    ///     resolve.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VariantBaseUnresolved = new(DiagnosticGroup.Variants, 5);
 
@@ -1621,6 +1660,12 @@ public static class DiagnosticIds
     ///     A base chain longer than the ten sweeps the engine gives variant resolution, which
     ///     therefore resolves or not depending on declaration order.
     /// </summary>
+    /// <remarks>
+    ///     A chain declared base first resolves in one sweep however long it is; declared the other
+    ///     way round it needs one sweep per link. So a chain of more than ten links resolves or not
+    ///     depending on the order the files load in, and fails silently. A warning, since the outcome
+    ///     cannot be told from the files alone.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantChainTooDeep = new(DiagnosticGroup.Variants, 6);
 
@@ -1628,6 +1673,10 @@ public static class DiagnosticIds
     ///     <c>Variant_Of_Existing_Type</c> on an object type that has no variant machinery, where the
     ///     engine parses the tag, fails to recognise it and logs an "Unprocessed entry" warning.
     /// </summary>
+    /// <remarks>
+    ///     Only game objects inherit from a base. The object loads without the tag and inherits
+    ///     nothing.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantTagNotSupported = new(DiagnosticGroup.Variants, 7);
 
