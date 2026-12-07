@@ -1141,10 +1141,10 @@ public static class DiagnosticIds
     public static readonly DiagnosticId XmlEmptyRepeatedTag = new(DiagnosticGroup.Structure, 18);
 
     // ── CrossTag ──
-    /// <summary>A damage value of zero or less on a tag whose schema entry asks for this check.</summary>
+    /// <summary>A game object's <c>Damage</c> of zero or less, which keeps the AI from using it.</summary>
     /// <remarks>
-    ///     The AI does not use a unit whose damage is not greater than zero. A tag is checked only
-    ///     where its schema entry names this check; no tag in the current schema does.
+    ///     The schema records <c>Damage</c> as a leftover tag that has to be greater than zero for the
+    ///     AI to use the unit. An object without the tag is not reported.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageNonzero = new(DiagnosticGroup.CrossTag, 1);
