@@ -381,13 +381,14 @@ public static class DiagnosticIds
 
     // ── Enums ──
     /// <summary>
-    ///     An ability flag that is not a flag name and a boolean separated by a comma.
+    ///     An ability flag that is not a flag name and a boolean separated by a comma, or whose flag is
+    ///     no member of <c>AbilityFlagType</c>.
     /// </summary>
     /// <remarks>
     ///     Checked in <c>Mod_Flag</c>, whose value is <c>FlagType, Boolean</c>, such as
     ///     <c>ALLOW_TARGET_DIMINISHING_FIREPOWER, false</c>. The boolean is one of <c>true</c>,
-    ///     <c>false</c>, <c>yes</c>, <c>no</c>, <c>1</c> or <c>0</c>, in any letter case. The flag name
-    ///     is checked only for being present.
+    ///     <c>false</c>, <c>yes</c>, <c>no</c>, <c>1</c> or <c>0</c>, in any letter case. The flag is
+    ///     matched without regard to letter case.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModFlag = new(DiagnosticGroup.Enums, 1);
@@ -415,10 +416,9 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategory = new(DiagnosticGroup.Enums, 5);
 
-    /// <summary>An empty value where a ship class belongs.</summary>
+    /// <summary>A ship class that is empty or is no member of <c>ShipClassType</c>.</summary>
     /// <remarks>
-    ///     Checked in <c>Ship_Class</c>, which targeting priority sets use. The class itself is not
-    ///     checked against <c>ShipClassType</c>.
+    ///     Checked in <c>Ship_Class</c>, which targeting priority sets use. Letter case is ignored.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ShipClassType = new(DiagnosticGroup.Enums, 6);

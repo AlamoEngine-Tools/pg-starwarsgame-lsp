@@ -11,6 +11,9 @@ public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
     private static readonly HashSet<string> ValidBoolValues =
         new(StringComparer.OrdinalIgnoreCase) { "true", "false", "yes", "no", "1", "0" };
 
+    /// <summary>The enum the first field of the pair names a member of.</summary>
+    public const string FlagTypeEnum = "AbilityFlagType";
+
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.AbilityModFlag;
 
@@ -25,6 +28,17 @@ public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
             [
                 new XmlDiagnosticResult(
                     ctx.Messages.Format("AbilityModFlag_IsNotAValidAbility", fact.RawValue.Trim(), fact.Tag.Tag))
+            ];
+
+        // The tag's enumName names the first field only, so the tag carries no enum of its own; the
+        // set is looked up by name, as the ability SFX map looks up its ability types.
+        var flag = parts[0].Trim();
+        var valid = EnumValueSets.GetValidValues(ctx.Schema.GetEnum(FlagTypeEnum), ctx);
+        if (valid is not null && !valid.Contains(flag))
+            return
+            [
+                AtPairSlot(new XmlDiagnosticResult(
+                    ctx.Messages.Format("AbilityModFlag_IsNotAKnownFlag", flag, FlagTypeEnum, fact.Tag.Tag)), fact, 0)
             ];
 
         return [];

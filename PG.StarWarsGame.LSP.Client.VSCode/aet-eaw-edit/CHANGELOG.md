@@ -744,6 +744,10 @@
   declares, so a sound event given to `DIALOG` reports `Structure5` (`aetswg-006-0005`), and a type with nothing
   indexed reports `References30` (`aetswg-001-0030`, information). The number is never reused
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Wider** - `Enums6` (`aetswg-002-0006`) reports a `Ship_Class` that is no member of `ShipClassType`, and
+  `Enums1` (`aetswg-002-0001`) a `Mod_Flag` whose flag is no member of `AbilityFlagType`. Both reported an
+  empty value only. Every shipped value is a member
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
