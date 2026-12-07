@@ -50,7 +50,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
         {
             // A model that does not resolve is ModelFileExistence's business. Following "this model
             // is missing" with "and so is every texture in it" buries the one useful line.
-            if (ctx.Names.Find(model, ModelExtensions, false) is null)
+            if (ctx.Names.Find(model, ModelExtensions, AssetLookup.Model) is null)
                 continue;
 
             // One entry per texture, not per sub-mesh: a model binds one skin across many of them,
@@ -74,7 +74,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
                             name), Id: DiagnosticIds.ModelTextureNamedByPath));
 
                 // The game's texture lookup, by the rule an XML texture reference gets (#420).
-                if (ctx.Names.Find(name, TextureRule.AllowedExtensions, TextureRule.TextureLookup) is { } found)
+                if (ctx.Names.Find(name, TextureRule.AllowedExtensions, TextureRule.Lookup) is { } found)
                 {
                     if (GameTextureName.IsPng(found))
                         results.Add(new XmlDiagnosticResult(

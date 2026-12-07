@@ -28,8 +28,7 @@ public sealed class ModelSceneBuilder(
 
     public PreviewScene BuildForModel(GameIndex index, string modelReference)
     {
-        var path = PreviewModelReference.ModelPath(modelReference);
-        var location = assets.Locate(path);
+        var location = assets.LocateModel(modelReference);
         var resolved = location is not null;
 
         var problems = new List<PreviewProblem>();
@@ -39,7 +38,7 @@ public sealed class ModelSceneBuilder(
 
         var kind = PreviewSceneKind.Model;
         if (resolved)
-            switch (AloFile.Classify(assets.Read(path) ?? []))
+            switch (AloFile.Classify(assets.Read(location!) ?? []))
             {
                 case AloFileKind.Particle:
                     kind = PreviewSceneKind.Particle;
@@ -160,7 +159,7 @@ public sealed class ModelSceneBuilder(
     public IReadOnlyList<PreviewCamera> CamerasOf(
         string modelReference, List<PreviewProblem> problems)
     {
-        var bytes = assets.Read(PreviewModelReference.ModelPath(modelReference));
+        var bytes = assets.Read(assets.ModelPath(modelReference));
         if (bytes is null || AloFile.Classify(bytes) != AloFileKind.Model)
             return [];
 

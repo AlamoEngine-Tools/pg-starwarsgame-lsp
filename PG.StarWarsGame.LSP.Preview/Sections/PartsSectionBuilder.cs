@@ -60,7 +60,7 @@ public sealed class PartsSectionBuilder(
         if (!string.IsNullOrEmpty(model))
         {
             partId = $"hp:{hardpointId}";
-            var resolved = assets.Locate(PreviewModelReference.ModelPath(model)) is not null;
+            var resolved = assets.LocateModel(model) is not null;
 
             // Emitted even when unresolved: a hardpoint whose model is missing is exactly the kind of
             // authoring mistake this preview exists to surface, and dropping it would hide it.
@@ -267,7 +267,7 @@ public sealed class PartsSectionBuilder(
         IReadOnlyList<PreviewHardpoint> owning,
         List<PreviewProblem> problems)
     {
-        var bytes = assets.Read(PreviewModelReference.ModelPath(modelRef));
+        var bytes = assets.Read(assets.ModelPath(modelRef));
         if (bytes is null || AloFile.Classify(bytes) != AloFileKind.Model)
             return [];
 

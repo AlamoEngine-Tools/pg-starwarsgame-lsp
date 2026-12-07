@@ -358,6 +358,17 @@
   definition, hover and the require completion follow the same rule; completion offers the name that loads each
   script, such as `eawx-std/ModContentLoader`
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **A model tag is resolved the way the game loads it** - the name as written, then its stem with `.alo`
+  appended, so `NI_EWOK` loads `NI_EWOK.alo`. The shipped models named without an extension were reported as
+  missing and as no `.alo`. The model checks, hover, the preview and the Mod Browser follow the same rule
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Each name of an asset list is checked for its file type** - the type check read a list as one name, so a list
+  ending in a comma, such as the shipped `Quickmatch_Map_Exclusion_List`, was reported as no map, and only the
+  last name was checked. Each name now carries its own finding, and a list's `NOT_USED` slot filler is no name
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **`Alternate_Icon_Prefix`, `Tech_Level_Icon_Name` and `Demo_Attract_Maps` are not checked as files** - the first
+  two hold the start of icon names, such as `u_`, and the third a `.rec` recording. Each was reported as a
+  missing texture or map of the wrong type ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Tag names follow the game's own matching** - the game reads a tag in any letter case, except `Active_Plot`
   in a plot manifest, which only an exact spelling makes active. A mis-cased `Suspended_Plot` is no longer
   reported: the game never reads that name, and every element of a manifest other than `Active_Plot` and
@@ -766,6 +777,8 @@
   `AbilityMultiplierType`). The name was not checked before; the rest of the entry stays with `Values1`
   (`aetswg-003-0001`). Every shipped name is a member
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Assets8` (`aetswg-004-0008`) and `Assets14` (`aetswg-004-0014`), a model name that is no `.alo`,
+  are warnings and name the `.alo` the game loads in its place, where they were errors ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 

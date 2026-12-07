@@ -159,7 +159,8 @@ public sealed class SymbolRelationsTest
                 ("Lua_Script", "StarDestroyer"), ("Max_Speed", "2.0")
             ],
             ["Tie_Fighter"] = [("Space_Model_Name", "EV_Missing.alo"), ("Encyclopedia_Text", "TEXT_TIE")],
-            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")],
+            // Not an .alo: the game loads the .alo of the stem.
+            ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT"), ("Space_Model_Name", "EV_StarDestroyer.obj")],
             ["GC"] =
             [
                 ("Empire_Story_Name", "Story_Plots_Empire.xml"), ("Campaign_Set", "Galactic_Conquests"),
@@ -319,6 +320,16 @@ public sealed class SymbolRelationsTest
         Assert.Equal([("HP_Laser_1", "layer:0"), ("HP_Missing", "missing")],
             hardpoints.Select(r => (r.Name, r.Origin)));
         Assert.Equal("Tie_Fighter", referencedBy.Single().Name);
+    }
+
+    // The model loader opens the name as written, then the .alo of its stem: EV_StarDestroyer.obj loads
+    // ev_stardestroyer.alo, and the browser shows that model rather than a missing one.
+    [Fact]
+    public void AModelNamedWithAnotherExtension_IsTheAloTheGameLoads()
+    {
+        var models = Relations().Rows(Page, "Coruscant", "models")!;
+
+        Assert.Equal(("ev_stardestroyer.alo", "game"), (models.Single().Name, models.Single().Origin));
     }
 
     [Fact]

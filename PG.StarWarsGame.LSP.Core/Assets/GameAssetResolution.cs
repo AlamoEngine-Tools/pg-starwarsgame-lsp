@@ -171,6 +171,35 @@ public interface IGameAssetResolver
     }
 
     /// <summary>
+    ///     Where the model <paramref name="name" /> names resolves by the game's model lookup, or null when
+    ///     nowhere: each of <see cref="GameModelName.Candidates" /> in turn, under
+    ///     <see cref="GameModelName.Directory" />, through every tier.
+    /// </summary>
+    /// <remarks>
+    ///     Candidate outer, tier inner, as with a texture: the model loader opens the path as written through
+    ///     the game's ordinary file open, and only when that fails opens the stem's <c>.alo</c>. The order
+    ///     of one open is <see cref="Locate" />'s.
+    /// </remarks>
+    GameAssetLocation? LocateModel(string name)
+    {
+        foreach (var candidate in GameModelName.Candidates(name))
+            if (Locate(GameModelName.PathOf(candidate)) is { } found)
+                return found;
+
+        return null;
+    }
+
+    /// <summary>
+    ///     The game-relative path of the file the model <paramref name="name" /> loads
+    ///     (<see cref="LocateModel" />), or the name's own path when it loads nothing: what a caller reads
+    ///     a model's bytes from.
+    /// </summary>
+    string ModelPath(string name)
+    {
+        return LocateModel(name)?.RequestedPath ?? GameModelName.PathOf(name);
+    }
+
+    /// <summary>
     ///     Where the icon <paramref name="name" /> resolves: an entry of the workspace's mega texture, else
     ///     the game's, matched by name without regard to case; null when no mega texture packs it.
     /// </summary>

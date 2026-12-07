@@ -46,30 +46,41 @@ public sealed class AssetNameTableTest
     public void Find_MatchesAName_WholePartialOrBare(string reference)
     {
         // A whole path comes back as written; a partial or bare one as the listing spells it.
-        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(reference, Models, false),
+        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(reference, Models, AssetLookup.AsWritten),
             StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void Find_AnchorsAPartialNameAtASegment_AndKeepsToTheKindsExtensions()
     {
-        Assert.Null(Table().Find("_tie.alo", Models, false));
-        Assert.Null(Table().Find("ev_tie.alo", Textures, false));
+        Assert.Null(Table().Find("_tie.alo", Models, AssetLookup.AsWritten));
+        Assert.Null(Table().Find("ev_tie.alo", Textures, AssetLookup.AsWritten));
     }
 
     // #420: the name as written, then its first-dot stem as a .dds.
     [Fact]
     public void Find_ThroughTheTextureLookup_TriesTheDdsOfTheStem()
     {
-        Assert.Equal("data/art/textures/shipped.dds", Table().Find("shipped.tga", Textures, true));
-        Assert.Null(Table().Find("shipped.tga", Textures, false));
+        Assert.Equal("data/art/textures/shipped.dds", Table().Find("shipped.tga", Textures, AssetLookup.Texture));
+        Assert.Null(Table().Find("shipped.tga", Textures, AssetLookup.AsWritten));
+    }
+
+    // The model loader: the name as written, then its stem as a .alo.
+    [Theory]
+    [InlineData("EV_TIE")]
+    [InlineData("ev_tie.obj")]
+    [InlineData("ev_tie.b.alo")]
+    public void Find_ThroughTheModelLookup_TriesTheAloOfTheStem(string named)
+    {
+        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(named, Models, AssetLookup.Model));
+        Assert.Null(Table().Find(named, Models, AssetLookup.AsWritten));
     }
 
     [Fact]
     public void UnreachedDds_IsTheDdsOfAHigherLayer_TheNameAsWrittenWinsOver()
     {
         var table = Table();
-        var found = table.Find("hull.tga", Textures, true)!;
+        var found = table.Find("hull.tga", Textures, AssetLookup.Texture)!;
 
         Assert.Equal("data/art/textures/hull.tga", found);
         Assert.Equal("data/art/textures/hull.dds", table.UnreachedDds("hull.tga", found, Textures));
@@ -95,7 +106,7 @@ public sealed class AssetNameTableTest
     {
         var table = Table();
 
-        var matches = table.FindAll("hull.dds", true);
+        var matches = table.FindAll("hull.dds", AssetLookup.Texture);
 
         Assert.Equal(["data/art/textures/hull.dds"], matches);
         Assert.True(table.IsShipped("data/art/textures/hull.tga"));

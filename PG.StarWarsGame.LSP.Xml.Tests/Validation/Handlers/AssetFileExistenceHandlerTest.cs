@@ -154,7 +154,7 @@ public sealed class AssetFileExistenceHandlerTest
         var index = new MergedAssetFileIndex([.. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
 
         var rule = AssetKindRules.For(ReferenceKind.TextureFile)!;
-        var found = new AssetNameTable(index).Find(named, rule.AllowedExtensions, rule.TextureLookup);
+        var found = new AssetNameTable(index).Find(named, rule.AllowedExtensions, rule.Lookup);
 
         Assert.Equal(expected?.ToLowerInvariant(), found is null ? null : MergedAssetFileIndex.FileNameOf(found));
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), named);
@@ -357,6 +357,28 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/models/missing.dds");
 
         Assert.Single(ModelSut.Handle(fact, ctx));
+    }
+
+    // The model loader: the name as written, then its stem as a .alo. The shipped NI_EWOK loads.
+    [Theory]
+    [InlineData("NI_EWOK")]
+    [InlineData("ni_ewok.obj")]
+    public void Model_WhoseStemsAloExists_EmitsNothing(string named)
+    {
+        var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.ModelFile), named);
+        var ctx = CtxWith("data/art/models/ni_ewok.alo");
+
+        Assert.Empty(ModelSut.Handle(fact, ctx));
+    }
+
+    [Fact]
+    public void Model_Absent_NamesTheAloOfItsStemAsAlsoChecked()
+    {
+        var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.ModelFile), "NI_GONE");
+        var ctx = CtxWith("data/art/models/ni_ewok.alo");
+
+        var d = Assert.Single(ModelSut.Handle(fact, ctx));
+        Assert.Contains("'NI_GONE.alo'", d.Message);
     }
 
     // ── textures packed into a mega texture ──────────────────────────────────────
