@@ -132,6 +132,7 @@ public sealed class DiagnosticIdCatalogueTest
     private static readonly IReadOnlySet<DiagnosticGroup> DescribedGroups = new HashSet<DiagnosticGroup>
     {
         DiagnosticGroup.References,
+        DiagnosticGroup.Enums,
         DiagnosticGroup.Story
     };
 
