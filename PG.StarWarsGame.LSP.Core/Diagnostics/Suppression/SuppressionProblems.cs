@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Messages;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
@@ -35,11 +36,9 @@ public sealed record SuppressionDirectiveProblem(SuppressionProblemKind Kind, st
     ///     Wording lives here rather than in each language so the same mistake reads the same way
     ///     in XML, Lua and dialog text.
     /// </summary>
-    public string Message => Kind == SuppressionProblemKind.NoRules
-        ? "Suppression directive names no diagnostic and so suppresses nothing. "
-          + "Add an id, for example `aetswg:suppress aetswg-004-0001`."
-        : $"'{Text}' is not a diagnostic id, so this entry suppresses nothing. "
-          + "Expected aetswg-<group>-<number> or aetswg-<group>-*, for example aetswg-004-0001.";
+    public CatalogueText Message => Kind == SuppressionProblemKind.NoRules
+        ? new CatalogueText("Suppression_NoRules")
+        : new CatalogueText("Suppression_UnknownRule", Text);
 
     /// <summary>Anchors the problem to the line its directive was written on.</summary>
     public SuppressionCommentProblem At(int line)
@@ -49,20 +48,20 @@ public sealed record SuppressionDirectiveProblem(SuppressionProblemKind Kind, st
 }
 
 /// <summary>A directive problem placed on a line of a specific document.</summary>
-public sealed record SuppressionCommentProblem(int Line, DiagnosticId Id, string Message)
+public sealed record SuppressionCommentProblem(int Line, DiagnosticId Id, CatalogueText Message)
 {
     /// <summary>
     ///     The publishable diagnostic. A warning, not an error: the document is fine, it is the
     ///     comment about the document that is not.
     /// </summary>
-    public Diagnostic ToDiagnostic(string[] lines)
+    public Diagnostic ToDiagnostic(string[] lines, IMessageCatalog messages)
     {
         var length = Line >= 0 && Line < lines.Length ? lines[Line].TrimEnd('\r').Length : 0;
 
         return new Diagnostic
         {
             Severity = DiagnosticSeverity.Warning,
-            Message = Message,
+            Message = messages.Format(Message),
             Code = new DiagnosticCode(Id.ToString()),
             Source = AppProperties.LspServerId,
             Range = new LspRange(new Position(Line, 0), new Position(Line, length))
@@ -85,8 +84,8 @@ public sealed record SuppressionScan(
     public static readonly SuppressionScan Empty = new([], []);
 
     /// <summary>The problems as publishable diagnostics, ready to join the document's own.</summary>
-    public IEnumerable<Diagnostic> ProblemDiagnostics(string[] lines)
+    public IEnumerable<Diagnostic> ProblemDiagnostics(string[] lines, IMessageCatalog messages)
     {
-        return Problems.Select(p => p.ToDiagnostic(lines));
+        return Problems.Select(p => p.ToDiagnostic(lines, messages));
     }
 }

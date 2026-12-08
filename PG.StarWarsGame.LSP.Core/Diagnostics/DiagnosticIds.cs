@@ -3119,11 +3119,32 @@ public static class DiagnosticIds
     // silence about silencing, which is why they are worth having: without them a mistyped
     // directive looks exactly like a diagnostic that refuses to go away.
 
-    /// <summary>An entry in a directive's rule list that is not an id or a group wildcard.</summary>
+    /// <summary>An entry in a suppression directive that is no rule ID or group wildcard.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         A suppression directive is a comment in an XML file, a Lua script or a story dialog script
+    ///         that starts with <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c> or
+    ///         <c>aetswg:suppress-file</c>, followed by a comma-separated list of rules and optionally
+    ///         <c>reason::</c> and a text. Each entry is a rule ID such as <c>aetswg-004-0001</c> or a group
+    ///         wildcard such as <c>aetswg-004-*</c>.
+    ///     </para>
+    ///     <para>
+    ///         An entry in neither form silences nothing, and is reported once on the directive's line; the
+    ///         other entries of the list still apply. Only the form is checked: an ID in the right form that
+    ///         names no rule silences nothing and is not reported. Like every rule it can be suppressed, and
+    ///         <c>aetswg-013-*</c> silences both rules of the group.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionUnknownRule = new(DiagnosticGroup.Suppression, 1);
 
-    /// <summary>A suppression directive that names no diagnostic at all.</summary>
+    /// <summary>A suppression directive that names no rule.</summary>
+    /// <remarks>
+    ///     A comment holding <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c> or
+    ///     <c>aetswg:suppress-file</c> with no entry before the end of the comment or before <c>reason::</c>
+    ///     silences nothing. A directive whose entries are all invalid is reported as aetswg-013-0001, once
+    ///     per entry, and not as this rule.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionNoRules = new(DiagnosticGroup.Suppression, 2);
 

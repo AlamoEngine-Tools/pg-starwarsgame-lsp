@@ -116,7 +116,7 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
         // Applied once, on the way out, using the parse already in hand - so every producer above
         // is covered without any of them knowing about scopes.
         var scan = DialogSuppressionCommentParser.Parse(text, document);
-        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n')));
+        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n'), _messages));
 
         var kept = FilterSuppressed(diagnostics, scan.Ranges);
 

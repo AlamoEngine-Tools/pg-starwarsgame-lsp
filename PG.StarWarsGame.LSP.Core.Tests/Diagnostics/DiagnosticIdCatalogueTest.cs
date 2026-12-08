@@ -143,7 +143,8 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Symbols,
         DiagnosticGroup.Engine,
         DiagnosticGroup.Syntax,
-        DiagnosticGroup.XmlStrictness
+        DiagnosticGroup.XmlStrictness,
+        DiagnosticGroup.Suppression
     };
 
     [Fact]

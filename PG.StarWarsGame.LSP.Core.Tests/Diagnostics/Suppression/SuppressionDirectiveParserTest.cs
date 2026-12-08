@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
+using PG.StarWarsGame.LSP.Core.Messages;
 
 namespace PG.StarWarsGame.LSP.Core.Tests.Diagnostics.Suppression;
 
@@ -210,7 +211,17 @@ public sealed class SuppressionDirectiveParserTest
         var problem = Assert.Single(result.Problems);
         Assert.Equal(SuppressionProblemKind.UnknownRule, problem.Kind);
         Assert.Equal(DiagnosticIds.SuppressionUnknownRule, problem.Id);
-        Assert.Contains("aetswg-4-1", problem.Message, StringComparison.Ordinal);
+        Assert.Equal("'aetswg-4-1' is no rule id and suppresses nothing: Expected aetswg-<group>-<number> or aetswg-<group>-*",
+            TestCatalogues.English.Format(problem.Message));
+    }
+
+    [Fact]
+    public void DirectiveNamingNothing_SaysSo()
+    {
+        var problem = Assert.Single(SuppressionDirectiveParser.Parse("aetswg:suppress").Problems);
+
+        Assert.Equal("Suppression directive names no rule and suppresses nothing",
+            TestCatalogues.English.Format(problem.Message));
     }
 
     // The whole point of parsing entries independently: the good ones still work, and the user is
@@ -222,7 +233,7 @@ public sealed class SuppressionDirectiveParserTest
             "aetswg:suppress aetswg-004-0001, nonsense, aetswg-010-0002");
 
         Assert.Equal(2, result.Directive!.Matchers.Count);
-        Assert.Contains("nonsense", Assert.Single(result.Problems).Message, StringComparison.Ordinal);
+        Assert.Equal(["nonsense"], Assert.Single(result.Problems).Message.Args);
     }
 
     [Fact]

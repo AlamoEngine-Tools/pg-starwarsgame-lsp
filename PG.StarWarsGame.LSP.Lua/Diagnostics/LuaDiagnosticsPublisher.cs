@@ -193,7 +193,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         // Applied once, on the way out, so every analyzer above is covered without any of them
         // having to know about scopes - and using the parse already in hand.
         var scan = LuaSuppressionCommentParser.Parse(parsed.Tree);
-        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n')));
+        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n'), _messages));
 
         var kept = FilterSuppressed(diagnostics, scan.Ranges);
 

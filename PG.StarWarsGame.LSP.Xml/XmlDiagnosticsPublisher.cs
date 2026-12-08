@@ -214,7 +214,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
         // Complaints about the directives go through the same filter as everything else, so a user
         // who does not want them can suppress aetswg-013-* like any other group.
-        allDiags.AddRange(scan.ProblemDiagnostics(parsed.Lines));
+        allDiags.AddRange(scan.ProblemDiagnostics(parsed.Lines, _messages));
 
         IReadOnlyList<Diagnostic> filtered = [];
         Phase("filterSuppressed", () => filtered = FilterSuppressed(allDiags, scan.Ranges));
