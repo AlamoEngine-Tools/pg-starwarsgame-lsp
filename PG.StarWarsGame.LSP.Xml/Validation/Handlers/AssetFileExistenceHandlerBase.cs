@@ -43,6 +43,11 @@ public abstract class AssetFileExistenceHandlerBase : XmlDiagnosticsHandler<XmlT
         if (fact.Tag.ReferenceKind != TargetKind)
             return [];
 
+        // The game reads only an animation override's base name and never loads its .alo;
+        // AnimationOverrideHandler owns the tag.
+        if (AnimationOverrideTags.IsOverride(fact.Tag.Tag))
+            return [];
+
         if (string.IsNullOrWhiteSpace(fact.RawValue))
             return [];
 

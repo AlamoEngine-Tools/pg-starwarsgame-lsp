@@ -1168,132 +1168,301 @@ public static class DiagnosticIds
     public static readonly DiagnosticId CaseSensitiveTag = new(DiagnosticGroup.Structure, 13);
 
     // ── Assets ──
+    /// <summary>An audio sample name that resolves to no file.</summary>
+    /// <remarks>
+    ///     Each name of a sample list, such as <c>Samples</c> or <c>Files</c>, is looked up as written in the
+    ///     project, its dependencies and the game files. A name that is no <c>.wav</c> or <c>.mp3</c> is
+    ///     aetswg-004-0002.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AudioFileExistence = new(DiagnosticGroup.Assets, 1);
+
+    /// <summary>An audio sample name that is no <c>.wav</c> or <c>.mp3</c>.</summary>
+    /// <remarks>
+    ///     Each name of a sample list is checked on its own, and the finding marks that name.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AudioFileFormat = new(DiagnosticGroup.Assets, 2);
+
+    /// <summary>
+    ///     A hardpoint reticle entry that is not a hardpoint type and a texture name separated by a comma.
+    /// </summary>
+    /// <remarks>
+    ///     Used by the hardpoint target reticle tags of the game constants, such as
+    ///     <c>HardPoint_Target_Reticle_Enemy_Texture</c>: <c>HARD_POINT_ENGINE, I_Hard_Point_Reticle_Engines</c>.
+    ///     The entry is split at its first comma, and both parts are required.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointTypeToTextureMap = new(DiagnosticGroup.Assets, 3);
+
+    /// <summary>A localised texture entry that is not a language and a texture name separated by a comma.</summary>
+    /// <remarks>
+    ///     Used by <c>Localized_Splash_Screen</c> and <c>Localized_Menu_Overlay</c> in the game constants:
+    ///     <c>GERMAN, Splash_german.TGA</c>. The entry is split at its first comma, and both parts are required.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LocalisationToTextureMap = new(DiagnosticGroup.Assets, 4);
+
+    /// <summary>A tactical map name that resolves to no file.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Looked up as written in the project, its dependencies and the game files, for tags such as
+    ///         <c>Space_Tactical_Map</c> and <c>Land_Tactical_Map</c>.
+    ///     </para>
+    ///     <para>
+    ///         An error rather than a warning. Measured in the 2018 build: when the map does not open, the load
+    ///         fails. The default maps stand in for an empty name only, never for a name that finds no file.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MapFileExistence = new(DiagnosticGroup.Assets, 5);
+
+    /// <summary>A tactical map name that is no <c>.ted</c>.</summary>
+    /// <remarks>
+    ///     Each name of a map list, such as <c>Quickmatch_Map_Exclusion_List</c>, is checked on its own; a trailing
+    ///     comma adds no name.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MapFileFormat = new(DiagnosticGroup.Assets, 6);
+
+    /// <summary>A model name that resolves to no file, as written or as the <c>.alo</c> of its stem.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game: the model loader opens the name under <c>Data/Art/Models</c> as written, then
+    ///         the part of its file name up to the first dot with <c>.alo</c> appended. When neither exists, no
+    ///         model is loaded, and the game reports nothing. The finding lists the second name as also checked.
+    ///     </para>
+    ///     <para>
+    ///         An animation override tag is not checked here: the game reads only its name (aetswg-004-0024 to
+    ///         aetswg-004-0027).
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileExistence = new(DiagnosticGroup.Assets, 7);
+
+    /// <summary>A model name that is no <c>.alo</c>, which the game loads as the <c>.alo</c> of its stem.</summary>
+    /// <remarks>
+    ///     Measured in the game: the model loader opens the name as written, and when no such file exists, the part
+    ///     of its file name up to the first dot with <c>.alo</c> appended, so <c>NI_EWOK</c> loads
+    ///     <c>NI_EWOK.alo</c>. A warning, since the name does not say which file is loaded. The folder of the
+    ///     second open is the folder of the last model loaded, inferred to be <c>Data/Art/Models</c>. Whether that
+    ///     file exists is aetswg-004-0007.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileFormat = new(DiagnosticGroup.Assets, 8);
+
+    /// <summary>A texture name that resolves to no file and no mega texture entry.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game: the name as written is opened, then the part of its file name up to the first
+    ///         dot with <c>.dds</c> appended, and nothing else is tried. A missing <c>.dds</c> never reaches the
+    ///         <c>.tga</c> of the same stem, and the finding says so when one exists. GUI art such as unit icons
+    ///         also resolves from an entry of a mega texture.
+    ///     </para>
+    ///     <para>
+    ///         In a list, the filler <c>NOT_USED</c> marks a slot with no icon and is no name.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureFileExistence = new(DiagnosticGroup.Assets, 9);
+
+    /// <summary>A texture name that is no <c>.dds</c>, <c>.tga</c> or <c>.png</c>.</summary>
+    /// <remarks>
+    ///     The formats the texture lookup records. Each name of a texture list is checked on its own, and the slot
+    ///     filler <c>NOT_USED</c> is no name.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TextureFileFormat = new(DiagnosticGroup.Assets, 10);
 
     /// <summary>
-    ///     An icon exists as a raw source image but is missing from the workspace's mega texture:
-    ///     drawn, but never repacked. Deliberately distinct from
-    ///     <see cref="TextureFileExistence" /> - the art is there and the fix is a rebuild, which is
-    ///     a different instruction from "this icon does not exist".
+    ///     An <c>Icon_Name</c> whose art exists as a source image but is missing from the project's mega texture.
     /// </summary>
+    /// <remarks>
+    ///     The art is drawn, but the mega texture has not been rebuilt since. Raised only when the project ships a
+    ///     mega texture. Kept apart from aetswg-004-0009, a texture that resolves to no file, since the fix is a
+    ///     repack and not new art.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IconAwaitingRepack = new(DiagnosticGroup.Assets, 11);
 
-    /// <summary>
-    ///     A model resolves, but a texture it names inside itself does not.
+    /// <summary>A texture named inside a model that resolves to no file.</summary>
+    /// <remarks>
     ///     <para>
-    ///         Separate from <see cref="TextureFileExistence" />, which is about a texture the XML
-    ///         itself names: this one is reported against the tag that pulls the MODEL in, because
-    ///         that is the only place in the document the problem can be anchored to. The fix is
-    ///         also different - the reference lives in the .alo, so it is the art that has to
-    ///         change, not the line the warning appears on.
+    ///         Reported on the tag that names the model, the one place in the XML a model's own textures show. The
+    ///         fix is in the model, not in the tag. The texture is looked up as an XML texture name is, through the
+    ///         game's texture lookup.
     ///     </para>
-    /// </summary>
+    ///     <para>
+    ///         A model that does not resolve is aetswg-004-0007, and its textures are not checked. Neither are the
+    ///         textures of an animation override's model, which the game does not load.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelTextureExistence = new(DiagnosticGroup.Assets, 12);
 
     /// <summary>
-    ///     A model-typed item of a slotted tuple value names a file the game data and the workspace
-    ///     do not have - the model of a <c>Land_Terrain_Model_Mapping</c> pair.
+    ///     A model item of a slotted value, such as a <c>Land_Terrain_Model_Mapping</c> pair, that resolves to no
+    ///     file.
     /// </summary>
+    /// <remarks>
+    ///     Looked up as a whole model tag is: as written, then as the <c>.alo</c> of its stem. Other asset items
+    ///     report aetswg-004-0015.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileExistence = new(DiagnosticGroup.Assets, 13);
 
-    /// <summary>A model-typed item of a slotted tuple value is not an <c>.alo</c>.</summary>
+    /// <summary>
+    ///     A model item of a slotted value that is no <c>.alo</c>, which the game loads as the <c>.alo</c> of its
+    ///     stem.
+    /// </summary>
+    /// <remarks>
+    ///     As aetswg-004-0008 for a whole model tag. Raised only when that <c>.alo</c> exists; when it does not,
+    ///     the item is aetswg-004-0013.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileFormat = new(DiagnosticGroup.Assets, 14);
 
-    /// <summary>
-    ///     A texture, audio or map item of a tuple value names a file the game data and the workspace
-    ///     do not have. Models keep <see cref="TupleSlotModelFileExistence" />, which predates it.
-    /// </summary>
+    /// <summary>A texture, audio or map item of a slotted value that resolves to no file.</summary>
+    /// <remarks>
+    ///     The level follows what a missing file of that kind costs a whole tag: a map is an error, a texture or a
+    ///     sample a warning. Models report aetswg-004-0013.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotAssetFileExistence = new(DiagnosticGroup.Assets, 15);
 
-    /// <summary>
-    ///     A game object's <c>Lua_Script</c> names a script no script directory has, as <c>.lua</c> or
-    ///     <c>.lc</c>. The object runs without a script.
-    /// </summary>
+    /// <summary>A game object's <c>Lua_Script</c> naming a script the game does not find.</summary>
+    /// <remarks>
+    ///     Looked up as the game looks up a script: the name as written, as <c>.lua</c> or <c>.lc</c>, in the game
+    ///     folder and the script directories the game searches. The object runs without a script. A story plot
+    ///     manifest's <c>Lua_Script</c> is not checked here.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptExistence = new(DiagnosticGroup.Assets, 16);
 
-    /// <summary>
-    ///     A <c>Lua_Script</c> name with a backslash. The name is loaded from inside a Lua string
-    ///     literal, where a backslash is an escape, so the path never reaches the file system as
-    ///     written.
-    /// </summary>
+    /// <summary>A <c>Lua_Script</c> name with a backslash.</summary>
+    /// <remarks>
+    ///     The name is loaded from inside a Lua string literal, where a backslash starts an escape, so the path
+    ///     never reaches the file system as written. A forward slash separates folders.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptBackslash = new(DiagnosticGroup.Assets, 17);
 
-    /// <summary>
-    ///     A <c>Lua_Script</c> name with a <c>..</c> segment. It resolves for a loose file on Windows
-    ///     only; an archive lookup keeps the segment and never finds the file.
-    /// </summary>
+    /// <summary>A <c>Lua_Script</c> name with a <c>..</c> segment.</summary>
+    /// <remarks>
+    ///     The segment resolves for a loose file on Windows only; an archive lookup keeps it and never finds the
+    ///     file.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptParentPath = new(DiagnosticGroup.Assets, 18);
 
-    /// <summary>
-    ///     A <c>Lua_Script</c> name ending in <c>.lua</c> or <c>.lc</c>. The game appends the
-    ///     extension itself.
-    /// </summary>
+    /// <summary>A <c>Lua_Script</c> name ending in <c>.lua</c> or <c>.lc</c>.</summary>
+    /// <remarks>
+    ///     The game appends the extension itself, so the name with its extension finds no file.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaScriptExtension = new(DiagnosticGroup.Assets, 19);
 
     /// <summary>
-    ///     A game object's <c>Lua_Script</c> loads from a script directory other than
-    ///     <c>Data/Scripts/GameObject</c> - works, but it is not where an object script is looked for
-    ///     by anyone reading the mod, and a Library script of the same name shadows the GameObject one.
+    ///     A game object's <c>Lua_Script</c> that loads from a script directory other than
+    ///     <c>Data/Scripts/GameObject</c>.
     /// </summary>
+    /// <remarks>
+    ///     The game loads the first match in its search order, and <c>Library</c> comes before <c>GameObject</c>: a
+    ///     <c>Library</c> script of the same name shadows the <c>GameObject</c> one, and the finding names both.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaScriptOutsideGameObject = new(DiagnosticGroup.Assets, 20);
 
-    /// <summary>
-    ///     A model or particle system names one of its textures by a path, such as the art machine's
-    ///     <c>C:\Projects\Starwars\Art\Textures\Game\p_particle_master.tga</c> the shipped particle
-    ///     systems carry. The game keeps the part after the last backslash and looks that up in its
-    ///     texture directories, so the texture resolves; the path is still nobody's intention and
-    ///     belongs to another machine. Information, reported against the tag that pulls the model in,
-    ///     like <see cref="ModelTextureExistence" /> (#292).
-    /// </summary>
+    // #292.
+    // #292.
+    // #292.
+    /// <summary>A texture named inside a model or particle system by a path rather than a file name.</summary>
+    /// <remarks>
+    ///     Measured in the game: the texture loader keeps the part after the last backslash and looks that up in
+    ///     its texture directories, so the texture resolves. The shipped particle systems carry such paths from the
+    ///     art machine, such as <c>C:\Projects\Starwars\Art\Textures\Game\p_particle_master.tga</c>. Reported on
+    ///     the tag that names the model.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ModelTextureNamedByPath = new(DiagnosticGroup.Assets, 21);
 
-    /// <summary>
-    ///     A texture reference - in the XML or inside a model the XML names - resolves to a PNG file. The game
-    ///     loads it: its texture loader decides the format by the file's content, and PNG is one it decodes.
-    ///     Information, never a warning, recommending DDS, the format the game is built around (#420).
-    /// </summary>
+    // #420.
+    // #420.
+    // #420.
+    /// <summary>A texture name that resolves to a PNG file.</summary>
+    /// <remarks>
+    ///     The game loads it: its texture loader decides the format by the file's content, and PNG is one it
+    ///     decodes. Information only, recommending DDS, the format the game is built around.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId TextureIsPng = new(DiagnosticGroup.Assets, 22);
 
+    // #420. Emulate, then warn: the lookup below is the game's.
+    // #420. Emulate, then warn: the lookup below is the game's.
+    // #420. Emulate, then warn: the lookup below is the game's.
     /// <summary>
-    ///     A texture reference - in the XML or inside a model the XML names - opens the file named as written
-    ///     from the game or a lower layer, while a layer above it ships the <c>.dds</c> of the same stem. The
-    ///     game looks for the name as written through its whole file system before it tries the
-    ///     <c>.dds</c>, so the higher layer's file is never opened for this name. Warning: the lookup is
-    ///     emulated, and nothing in the files says why the replacement does not show (#420).
+    ///     A texture name that opens a lower layer's file while a higher layer ships the <c>.dds</c> of its stem.
     /// </summary>
+    /// <remarks>
+    ///     Measured in the game: the name as written is looked for through the whole file system - mod folders,
+    ///     loose files, archives - before the <c>.dds</c> is tried anywhere. A mod's <c>.dds</c> replacing a
+    ///     texture the game or a dependency ships as <c>.tga</c> is therefore never opened for a name that says
+    ///     <c>.tga</c>, and nothing in the files says why the replacement does not show.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureDdsNotReached = new(DiagnosticGroup.Assets, 23);
+
+    /// <summary>An animation override naming a model that resolves to no file, while its animations exist.</summary>
+    /// <remarks>
+    ///     Measured in the game: <c>Land_Model_Anim_Override_Name</c> and <c>Space_Model_Anim_Override_Name</c> are
+    ///     read for their base name alone, and the model they name is never loaded. The animations still play, so a
+    ///     warning: the tag reads as a model name, and that model is not there.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId AnimationOverrideModelMissing = new(DiagnosticGroup.Assets, 24);
+
+    /// <summary>An animation override whose name finds no animation file, so the object plays none.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game: with an override set, the animations are
+    ///         <c>&lt;name&gt;_&lt;TYPE&gt;_&lt;NN&gt;.ala</c> in the folder of the object's own model, for each of
+    ///         the game's 119 animation types such as <c>IDLE</c> and <c>MOVE</c>, takes counted from <c>00</c> up
+    ///         to the first missing one. The object's own model's animations are not tried. When no type has a take
+    ///         <c>00</c>, the object plays no animation.
+    ///     </para>
+    ///     <para>
+    ///         A clip of another type name, such as <c>_TRANSITION_</c>, or of a longer model name, such as
+    ///         <c>NI_EWOK_B_</c> for <c>NI_EWOK</c>, is not loaded this way.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
+    public static readonly DiagnosticId AnimationOverrideNoClips = new(DiagnosticGroup.Assets, 25);
+
+    /// <summary>
+    ///     An animation override naming neither a model nor any animation file, so the object plays none.
+    /// </summary>
+    /// <remarks>
+    ///     The two findings of aetswg-004-0024 and aetswg-004-0025 in one: most likely a misspelt name.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
+    public static readonly DiagnosticId AnimationOverrideNothing = new(DiagnosticGroup.Assets, 26);
+
+    /// <summary>Animations of an override that do not fit the object's own model.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game: an animation drives the model's bones by position, its first track the bone
+    ///         after the root, and no bone name is compared. An animation whose track names another bone than the
+    ///         model has at that position moves that bone anyway. One that moves fewer bones than the model has is
+    ///         read past its last track, unchecked; what that shows is not measured. Tracks past the model's last
+    ///         bone are never read and are not reported.
+    ///     </para>
+    ///     <para>
+    ///         Checked only where both the model's bones and the animation files can be read. Every shipped
+    ///         override fits.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId AnimationOverrideSkeletonMismatch = new(DiagnosticGroup.Assets, 27);
 
     // ── Localisation ──
     [DefaultLevel(DiagnosticLevel.Warning)]

@@ -31,6 +31,23 @@ public sealed class FakeModelTextureIndex : IModelTextureIndex
     }
 }
 
+/// <summary>The bone names an animation clip's tracks carry, from an in-memory map: unreadable for an unknown clip.</summary>
+public sealed class FakeAnimationTrackIndex : IAnimationTrackIndex
+{
+    private readonly Dictionary<string, IReadOnlyList<string>> _byClip = new(StringComparer.OrdinalIgnoreCase);
+
+    public IReadOnlyList<string>? TrackNamesOf(string gameRelativePath)
+    {
+        return _byClip.GetValueOrDefault(gameRelativePath);
+    }
+
+    public FakeAnimationTrackIndex With(string gameRelativePath, params string[] tracks)
+    {
+        _byClip[gameRelativePath] = tracks;
+        return this;
+    }
+}
+
 /// <summary>The GUI art the mega textures hold: none unless a test adds names.</summary>
 public sealed class FakeIconNameIndex : IIconNameIndex
 {

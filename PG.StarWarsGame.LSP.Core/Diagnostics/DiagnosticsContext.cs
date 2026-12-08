@@ -21,6 +21,10 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 ///     already failed to resolve as a file, so a workspace that ships no mega texture pays nothing.
 ///     Optional: without one, the file lookup decides on its own exactly as before.
 /// </param>
+/// <param name="AnimationTracks">
+///     Reads the bone names an animation file's tracks carry, for the animation override check. Optional:
+///     without one the override's clips are found but not compared with the model.
+/// </param>
 /// <param name="Objects">
 ///     Resolves an object OTHER than the one being edited, variant chain merged - the seam a
 ///     cross-object rule needs ("does the object this tag names have behaviour X"). Optional, and a
@@ -36,7 +40,8 @@ public record DiagnosticsContext(
     IReadOnlySet<string>? IconsAwaitingRepack = null,
     IModelTextureIndex? ModelTextures = null,
     IGameAssetResolver? Assets = null,
-    IEffectiveObjectSource? Objects = null)
+    IEffectiveObjectSource? Objects = null,
+    IAnimationTrackIndex? AnimationTracks = null)
 {
     /// <summary>
     ///     The resolver's name table: what an asset reference is matched against (#498). Empty where no

@@ -339,7 +339,9 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // ION_STUN_EFFECT behaviour draws from the start.
         // 165 -> 164: HardcodedSetValueHandler retired (#503). The hardcoded sets are schema-fixed
         // enums, and DynamicEnumValueHandler checks every tag naming enum members token by token.
-        const int expectedHandlerCount = 164;
+        // 164 -> 165: AnimationOverrideHandler, fed by AnimationOverrideRule (#464). The game finds an
+        // override's clips by its base name in the folder of the object's own model and never loads its .alo.
+        const int expectedHandlerCount = 165;
 
         Assert.Equal(expectedHandlerCount, RegisteredHandlerTypes().Count);
     }

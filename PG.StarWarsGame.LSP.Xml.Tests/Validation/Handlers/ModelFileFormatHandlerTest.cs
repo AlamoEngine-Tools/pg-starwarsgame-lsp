@@ -42,6 +42,17 @@ public sealed class ModelFileFormatHandlerTest
         Assert.Contains($"'{GameModelName.Fallback(value)}'", d.Message);
     }
 
+    // The game reads only an animation override's base name; its extension is dropped
+    // (AnimationOverrideHandler owns the tag).
+    [Fact]
+    public void Animation_override_tag_returns_no_diagnostics()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Land_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "NI_GMale_Urban_A"),
+            XmlHandlerTestFixtures.EmptyCtx));
+    }
+
     [Fact]
     public void Non_model_tag_returns_no_diagnostics()
     {

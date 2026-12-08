@@ -17,16 +17,6 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 public sealed class AnimationSectionBuilder(IMessageCatalog messages)
 {
     /// <summary>
-    ///     The animation-set overrides, land first.
-    /// </summary>
-    /// <remarks>
-    ///     Only the land tag appears in the shipped data - about 47 uses, all infantry and indigenous -
-    ///     but the space one is in the schema and in the engine's own parser, so a mod may well use it.
-    /// </remarks>
-    private static readonly string[] AnimationOverrideTags =
-        ["Land_Model_Anim_Override_Name", "Space_Model_Anim_Override_Name"];
-
-    /// <summary>
     ///     The animations that belong to a model, by filename.
     /// </summary>
     /// <remarks>
@@ -103,16 +93,17 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
     ///     <para>
     ///         It is still reported, as INFORMATION rather than a warning: where the two skeletons
     ///         disagree about what a bone is called, the clip drives whatever sits at that index, and
-    ///         a reader watching a model move oddly deserves to know that is possible. What the exact
-    ///         engine rule is - the user's guess is that the animated bones need only share a tree -
-    ///         is not settled, and nothing here claims it is.
+    ///         a reader watching a model move oddly deserves to know that is possible. Measured in the
+    ///         game (FoC x64, 2024 release): a clip's tracks are bound by position, track i to bone i + 1,
+    ///         and no bone name is compared. This compares the two MODELS; the XML check
+    ///         (<c>AnimationOverrideHandler</c>) holds each clip the game loads against the hull.
     ///     </para>
     /// </remarks>
     public string? ResolveAnimationOverride(GameIndex index,
         EffectiveObject effective, string? hull, List<PreviewProblem> problems)
     {
-        var overrideModel = AnimationOverrideTags
-            .Select(tag => effective.ValueOf(tag))
+        var overrideModel = Core.Assets.AnimationOverrideTags.Pairs
+            .Select(pair => effective.ValueOf(pair.Override))
             .FirstOrDefault(value => value is not null);
 
         if (overrideModel is null)

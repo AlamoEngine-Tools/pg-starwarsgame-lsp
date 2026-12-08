@@ -40,6 +40,11 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
         if (fact.Tag.ReferenceKind != ReferenceKind.ModelFile || ctx.ModelTextures is null)
             return [];
 
+        // The game reads only an animation override's base name and never loads its .alo;
+        // AnimationOverrideHandler owns the tag.
+        if (AnimationOverrideTags.IsOverride(fact.Tag.Tag))
+            return [];
+
         var value = fact.RawValue.Trim();
         if (string.IsNullOrEmpty(value))
             return [];

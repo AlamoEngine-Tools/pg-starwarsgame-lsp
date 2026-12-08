@@ -606,6 +606,12 @@ public static class ServerConfigurator
                 services.AddSingleton<IModelTextureIndex>(sp =>
                     sp.GetRequiredService<ModelTextureIndex>());
 
+                // The bone names an animation clip carries, for the animation override check; behind the
+                // Core-side contract for the same reason.
+                services.AddSingleton<AnimationTrackIndex>();
+                services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+                services.AddSingleton<IAnimationTrackIndex>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+
                 // Assembles a unit from its XML. Holds no index: every build captures one snapshot
                 // and passes it down, so a re-index mid-build cannot mix two into one scene, and a
                 // single instance never answers from a stale one.

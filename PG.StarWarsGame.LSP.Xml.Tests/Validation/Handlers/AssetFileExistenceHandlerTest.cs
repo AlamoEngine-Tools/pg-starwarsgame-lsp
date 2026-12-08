@@ -442,6 +442,17 @@ public sealed class AssetFileExistenceHandlerTest
 
     // ── model / audio / map gating ───────────────────────────────────────────
 
+    // The game never loads an animation override's .alo (AnimationOverrideHandler owns the tag).
+    [Fact]
+    public void Model_AnimationOverrideTag_EmitsNothing()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Space_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        var fact = XmlHandlerTestFixtures.MakeFact(tag, "missing.alo");
+
+        Assert.Empty(ModelSut.Handle(fact, CtxWith("data/art/models/bar.alo")));
+    }
+
     [Fact]
     public void Model_Present_EmitsNothing()
     {
