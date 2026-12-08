@@ -301,9 +301,9 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlFactProducer, XmlCloakFactProducer>();
         services.AddSingleton<IXmlFactProducer, XmlIonStunEffectFactProducer>();
         services.AddSingleton<IXmlFactProducer, StoryFactProducer>();
-        services.AddSingleton<IXmlFactProducer, DamageTypeTailFactProducer>();
-        services.AddSingleton<IXmlDiagnosticsHandler, DamageTypesIncompleteHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, DamageTypeOutOfOrderHandler>();
+        services.AddSingleton<IXmlFactProducer, DamageListFactProducer>();
+        services.AddSingleton<IXmlDiagnosticsHandler, BuiltInDamageTypeMissingHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, DamageListOverflowHandler>();
 
         // Proposal system - add IXmlValueProposalProvider implementations here to register new providers
         services.AddSingleton<IXmlValueProposalProvider, BooleanValueProposalProvider>();

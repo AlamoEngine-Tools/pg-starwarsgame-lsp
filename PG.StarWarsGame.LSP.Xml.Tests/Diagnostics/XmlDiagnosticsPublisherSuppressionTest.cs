@@ -3,6 +3,7 @@
 
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Xml.Validation;
@@ -28,19 +29,18 @@ public sealed class XmlDiagnosticsPublisherSuppressionTest
             new FakeGameIndexService(),
             new FakeGameWorkspaceHost(),
             new SchemaProviderBuilder().Build(),
-            new XmlDiagnosticsHandlerRegistry([new DamageTypesIncompleteHandler(), new DamageTypeOutOfOrderHandler()]),
+            new XmlDiagnosticsHandlerRegistry([new BuiltInDamageTypeMissingHandler()]),
             NullLogger<XmlDiagnosticsPublisher>.Instance,
             new FakeFileTypeRegistry(),
             fileHelper,
-            [new DamageTypeTailFactProducer()]);
+            [new DamageListFactProducer()]);
     }
 
-    // The required tail with its first two entries swapped: two out-of-order errors, aetswg-011-0002.
-    private static string BadTailDocument(string comment = "")
+    // The built-in types without Damage_Fire: one warning, aetswg-011-0019.
+    private static string ListWithoutFire(string comment = "")
     {
-        var badTail = string.Join(" ", DamageTypeTailFactProducer.RequiredTail).Replace(
-            "Damage_Normal Damage_Force_Whirlwind", "Damage_Force_Whirlwind Damage_Normal");
-        return $"<GameConstants>\n{comment}\n<Damage_Types>{badTail}</Damage_Types>\n</GameConstants>";
+        var list = string.Join(" ", BuiltInDamageTypes.Of(TargetGame.FOC).Where(n => n != "Damage_Fire"));
+        return $"<GameConstants>\n{comment}\n<Damage_Types>{list}</Damage_Types>\n</GameConstants>";
     }
 
     [Fact]
@@ -48,11 +48,11 @@ public sealed class XmlDiagnosticsPublisherSuppressionTest
     {
         var publisher = BuildPublisher();
 
-        var unsuppressed = publisher.Collect(Uri, BadTailDocument(), GameIndex.Empty);
+        var unsuppressed = publisher.Collect(Uri, ListWithoutFire(), GameIndex.Empty);
         Assert.NotEmpty(unsuppressed);
 
         var suppressed = publisher.Collect(Uri,
-            BadTailDocument("<!-- aetswg:suppress-file aetswg-011-0002 intentional in this mod -->"), GameIndex.Empty);
+            ListWithoutFire("<!-- aetswg:suppress-file aetswg-011-0019 intentional in this mod -->"), GameIndex.Empty);
 
         Assert.Empty(suppressed);
     }
@@ -61,7 +61,7 @@ public sealed class XmlDiagnosticsPublisherSuppressionTest
     public void TheGroupWildcard_SilencesTheWholeEngineGroup()
     {
         var suppressed = BuildPublisher().Collect(Uri,
-            BadTailDocument("<!-- aetswg:suppress-file aetswg-011-* -->"), GameIndex.Empty);
+            ListWithoutFire("<!-- aetswg:suppress-file aetswg-011-* -->"), GameIndex.Empty);
 
         Assert.Empty(suppressed);
     }
@@ -72,7 +72,7 @@ public sealed class XmlDiagnosticsPublisherSuppressionTest
     public void ADirectiveForAnotherId_LeavesItInPlace()
     {
         var kept = BuildPublisher().Collect(Uri,
-            BadTailDocument("<!-- aetswg:suppress-file aetswg-011-0003 -->"), GameIndex.Empty);
+            ListWithoutFire("<!-- aetswg:suppress-file aetswg-011-0003 -->"), GameIndex.Empty);
 
         Assert.NotEmpty(kept);
     }

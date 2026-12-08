@@ -15,6 +15,7 @@ using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -52,6 +53,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     private readonly IMessageCatalog _messages;
     private readonly IModelTextureIndex _modelTextures;
     private readonly IAnimationTrackIndex _animationTracks;
+    private readonly ITargetGameSource _game;
     private readonly IXmlParseCache _parseCache;
 
     /// <summary>
@@ -101,12 +103,14 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         IModelTextureIndex modelTextures,
         IGameAssetResolver assets,
         IMessageCatalog messages,
-        IAnimationTrackIndex animationTracks)
+        IAnimationTrackIndex animationTracks,
+        ITargetGameSource game)
         : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
     {
         _iconRepack = iconRepack;
         _modelTextures = modelTextures;
         _animationTracks = animationTracks;
+        _game = game;
         _assets = assets;
         _messages = messages;
         _variantTagSource = variantTagSource;
@@ -146,7 +150,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         // The configured locale picks the schema's notes; the server's own texts come from the one
         // injected catalogue, which reads the same setting.
         var ctx = new DiagnosticsContext(_schema, index, canonicalUri, _configProvider.Current.Locale,
-            _iconRepack.IconsAwaitingRepack, _modelTextures, _assets, objects, _animationTracks)
+            _iconRepack.IconsAwaitingRepack, _modelTextures, _assets, objects, _animationTracks, _game.Game)
         {
             Messages = _messages
         };

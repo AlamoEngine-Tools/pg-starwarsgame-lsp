@@ -200,6 +200,11 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         if (declLine >= lines.Length)
             return null;
 
+        // The move carries one line: a local function, or a declaration running over several lines,
+        // would be cut in half.
+        if (!IsOneLineLocalVariable(doc.Text, declLine))
+            return null;
+
         var declText = lines[declLine].TrimEnd('\r').TrimStart();
         var funcBodyLine = funcDeclLine + 1;
 
@@ -224,6 +229,14 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
                 }
             }
         });
+    }
+
+    private static bool IsOneLineLocalVariable(string text, int line)
+    {
+        var tree = ParsedLuaDocument.Parse(text).Tree;
+        return tree.GetRoot().DescendantNodes().OfType<LocalVariableDeclarationStatementSyntax>()
+            .Select(s => s.GetLocation().GetLineSpan())
+            .Any(span => span.StartLinePosition.Line == line && span.EndLinePosition.Line == line);
     }
 
     private static CodeAction BuildDeleteLineAction(DocumentUri docUri, Diagnostic d, string title)

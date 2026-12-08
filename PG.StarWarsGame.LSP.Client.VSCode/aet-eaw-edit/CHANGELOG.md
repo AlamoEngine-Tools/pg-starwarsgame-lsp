@@ -319,6 +319,10 @@
   definition, hover and the require completion follow the same rule; completion offers the name that loads each
   script, such as `eawx-std/ModContentLoader`
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **An upvalue's quick fix no longer cuts a declaration in half** - **Move local inside function** moved the
+  declaration's first line only, so a local table written over several lines was split and the file broken. It
+  is offered for a declaration on one line only; elsewhere the `---@upvalue-ok` mark remains
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **A model tag is resolved the way the game loads it** - the name as written, then its stem with `.alo`
   appended, so `NI_EWOK` loads `NI_EWOK.alo`. The shipped models named without an extension were reported as
   missing and as no `.alo`. The model checks, hover, the preview and the Mod Browser follow the same rule
@@ -749,6 +753,20 @@
   name. Every shipped override passes ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Level** - `Assets8` (`aetswg-004-0008`) and `Assets14` (`aetswg-004-0014`), a model name that is no `.alo`,
   are warnings and name the `.alo` the game loads in its place, where they were errors ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Engine5` (`aetswg-011-0005`), a file-level local that a global function uses, is an error, where
+  it was a warning. A saved game keeps a Lua function's upvalue count but not the upvalues, so after loading the
+  function holds an invalid reference. It also covers a file-level `local function` now. One shipped script does
+  this ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `Engine1` (`aetswg-011-0001`) and `Engine2` (`aetswg-011-0002`), which required the built-in damage
+  types as the last 20 entries of `Damage_Types`, in order, and claimed the game crashed otherwise. They reported
+  the shipped EaW file, which lacks the three FoC types. The game finds a built-in type's row by its exact name,
+  wherever it stands, and no list length crashes. The numbers are never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Engine19` (`aetswg-011-0019`, warning: a built-in damage type that `Damage_Types` does not hold by its
+  exact name, letter case included, so armour does not modify its damage) and `Engine20` (`aetswg-011-0020`,
+  warning: a `Damage_Types` or `Armor_Types` list past the 128 entries the game reads). The FoC types are required
+  in a FoC project only. Every shipped list passes
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
@@ -758,6 +776,8 @@
   above
 - **`aetswg-001-0021` suppressions in Lua** - no longer silence a name of the wrong type, which reports
   `aetswg-006-0005`
+- **`aetswg-011-0001` and `aetswg-011-0002` suppressions** - silence nothing; a built-in damage type missing
+  from `Damage_Types` reports `aetswg-011-0019`
 - **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
 
 ## 0.5.2
