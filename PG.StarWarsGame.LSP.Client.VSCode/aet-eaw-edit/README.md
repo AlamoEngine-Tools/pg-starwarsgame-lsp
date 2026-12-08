@@ -406,7 +406,7 @@ A directive may share a longer comment. A scope with no target (an `-object` dir
 directive) covers its own line only.
 
 Project-wide suppressions live in `.aetswg/suppressions.json`, written by the **across the project** quick fix. Commit
-that file.
+that file. They also silence the model preview's problem list, which no comment can reach.
 
 ### Lists, wildcards, and reasons
 

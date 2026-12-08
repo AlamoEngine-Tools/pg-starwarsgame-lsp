@@ -4,6 +4,7 @@
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.LSP.Assets.Models;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -47,7 +48,8 @@ public sealed class GetParticleSystemHandler(
     IMessageCatalog messages,
     IGameIndexService indexService,
     ISchemaProvider schema,
-    IVariantTagSource tagSource)
+    IVariantTagSource tagSource,
+    IGlobalSuppressionStore suppressions)
     : IJsonRpcRequestHandler<GetParticleSystemParams, GetParticleSystemResult>
 {
     public Task<GetParticleSystemResult> Handle(
@@ -86,7 +88,8 @@ public sealed class GetParticleSystemHandler(
             var system = AloParticleReader.Read(bytes);
             return Task.FromResult(new GetParticleSystemResult(system, scale)
             {
-                Problems = ParticleNoticeProblems.For(system, messages),
+                Problems = PreviewProblem.Unsuppressed(
+                    ParticleNoticeProblems.For(system, messages), suppressions.GetAll()),
                 File = name
             });
         }

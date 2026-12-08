@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 
 namespace PG.StarWarsGame.LSP.Preview;
 
@@ -92,6 +93,23 @@ public sealed record PreviewProblem(
         DiagnosticLevel? level = null)
     {
         return new PreviewProblem(id, WireName(level ?? id.DeclaredLevel), message, hardpointId);
+    }
+
+    /// <summary>
+    ///     The problems no project-wide suppression silences.
+    /// </summary>
+    /// <remarks>
+    ///     A preview problem has no line in a file, so no suppression comment can reach it; only the
+    ///     entries of <c>.aetswg/suppressions.json</c> apply. Filtered where a problem list leaves the
+    ///     server, never in a builder, so every list the panel receives has gone through it once.
+    /// </remarks>
+    public static IReadOnlyList<PreviewProblem> Unsuppressed(
+        IReadOnlyList<PreviewProblem> problems, IReadOnlyList<SuppressionMatcher> suppressions)
+    {
+        if (problems.Count == 0 || suppressions.Count == 0)
+            return problems;
+
+        return [.. problems.Where(p => !suppressions.Any(m => m.Matches(p.DiagnosticId)))];
     }
 
     // The three the client draws; nothing in the preview is a hint.

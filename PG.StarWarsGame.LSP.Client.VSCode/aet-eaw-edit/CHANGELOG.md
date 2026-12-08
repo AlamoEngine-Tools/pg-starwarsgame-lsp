@@ -753,6 +753,10 @@
   and `CLEAR_TEXT`, `CLEAR_TEXTCOLOR`, `FADE_IN` and `FADE_OUT`, which the game does not have, are unknown.
   `WAIT SPEECH` is `WAIT` with the argument 0, which does not wait, and `WAIT` counts milliseconds
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Project-wide suppressions reach the model preview** - the preview's problem list showed every finding, an
+  `aetswg-014-*` entry in `.aetswg/suppressions.json` included; only particle files in the Problems view
+  honoured it. The scene and every particle system the panel loads now leave out what the file suppresses
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Diagnostic IDs
 

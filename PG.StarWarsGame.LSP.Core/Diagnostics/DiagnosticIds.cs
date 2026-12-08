@@ -3183,7 +3183,8 @@ public static class DiagnosticIds
     // ── Preview ──
     // What the model preview found while assembling a subject. Keyed by problem KIND rather than
     // by the site that reports it: two places report "this .alo would not parse", and a reader
-    // silencing that is silencing one thing, not two.
+    // silencing that is silencing one thing, not two. A preview problem has no line in a file, so
+    // only .aetswg/suppressions.json silences it, in the panel and in the Problems view alike.
 
     /// <summary>A preview subject that resolves to nothing.</summary>
     /// <remarks>

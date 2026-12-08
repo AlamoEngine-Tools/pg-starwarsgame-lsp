@@ -231,6 +231,7 @@ Every diagnostic carries a stable id `aetswg-<group>-<number>`, shown in the Pro
 | `aetswg:suppress-file` | the whole file |
 
 A scope with no target covers its own line only. Project-wide suppressions live in `.aetswg/suppressions.json`; commit it.
+They also silence the model preview's problem list, which no comment can reach.
 
 ### Lists, wildcards, and reasons
 
@@ -255,6 +256,7 @@ A scope with no target covers its own line only. Project-wide suppressions live 
 | `aetswg-011-*` | Engine constraints |
 | `aetswg-012-*` | Syntax errors, and XML files the game drops |
 | `aetswg-013-*` | Suppression comments themselves |
+| `aetswg-014-*` | Model preview: what assembling a unit or reading a particle file found |
 | `aetswg-015-*` | XML strictness: XML the game reads that standard tools reject, or reads differently |
 | `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unreachable code, annotation errors |
 

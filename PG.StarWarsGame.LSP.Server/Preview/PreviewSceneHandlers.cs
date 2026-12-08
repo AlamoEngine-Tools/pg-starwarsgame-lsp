@@ -3,6 +3,7 @@
 
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -96,13 +97,21 @@ public sealed class GetPreviewSceneHandler(
     PreviewSceneBuilder builder,
     IGameAssetResolver assets,
     IMessageCatalog messages,
-    IPreviewCacheBuilder previewCache)
+    IPreviewCacheBuilder previewCache,
+    IGlobalSuppressionStore suppressions)
     : IJsonRpcRequestHandler<GetPreviewSceneParams, GetPreviewSceneResult>
 {
     public async Task<GetPreviewSceneResult> Handle(
         GetPreviewSceneParams request, CancellationToken cancellationToken)
     {
-        var result = await BuildAsync(request, cancellationToken);
+        var built = await BuildAsync(request, cancellationToken);
+        var result = built with
+        {
+            Scene = built.Scene with
+            {
+                Problems = PreviewProblem.Unsuppressed(built.Scene.Problems, suppressions.GetAll())
+            }
+        };
 
         // The reader has just opened this subject, or changed it. While the background build of
         // the preview cache is still under way, everything the subject loads goes to the front of
