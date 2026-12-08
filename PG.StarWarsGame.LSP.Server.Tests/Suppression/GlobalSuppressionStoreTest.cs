@@ -243,6 +243,24 @@ public sealed class GlobalSuppressionStoreTest
         Assert.Single(notifier.Errors);
     }
 
+    // A well-formed id is still a typo when no rule has it, and a retired one is a suppression that
+    // stopped doing anything, as in a comment.
+    [Fact]
+    public void EntriesNamingNoLiveRule_AreReportedToTheUserWithTheirCause()
+    {
+        var notifier = new RecordingUserNotifier();
+        var (store, _) = BuildWith(notifier, existingJson:
+            """[{"id":"aetswg-004-9999"},{"id":"aetswg-099-*"},{"id":"aetswg-003-0074"},{"id":"aetswg-010-0006"}]""");
+
+        store.GetAll();
+
+        var error = Assert.Single(notifier.Errors);
+        Assert.Contains("'aetswg-004-9999' (no such rule)", error, StringComparison.Ordinal);
+        Assert.Contains("'aetswg-099-*' (no such group)", error, StringComparison.Ordinal);
+        Assert.Contains("'aetswg-003-0074' (retired rule)", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("aetswg-010-0006", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ValidEntries_ReportNothing()
     {

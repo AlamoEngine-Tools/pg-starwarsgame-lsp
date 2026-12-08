@@ -117,7 +117,7 @@ public static partial class SuppressionDirectiveParser
                 // Kept even when it names nothing live: it silences nothing either way, and the
                 // directive's other entries must not change meaning because of it.
                 matchers.Add(matcher);
-                if (NamesNothingLive(matcher) is { } kind)
+                if (matcher.NamesNothingLive() is { } kind)
                     problems.Add(new SuppressionDirectiveProblem(kind, token));
             }
             else
@@ -135,17 +135,6 @@ public static partial class SuppressionDirectiveParser
             : new SuppressionDirective(matchers, scope, reason);
 
         return new SuppressionDirectiveResult(true, directive, problems);
-    }
-
-    // Why a well-formed entry silences nothing, or null when it names a live rule or a group.
-    private static SuppressionProblemKind? NamesNothingLive(SuppressionMatcher matcher)
-    {
-        if (matcher.Number is not { } number)
-            return Enum.IsDefined(typeof(DiagnosticGroup), matcher.Group) ? null : SuppressionProblemKind.NoSuchGroup;
-
-        var id = new DiagnosticId(matcher.Group, number);
-        if (DiagnosticIds.IsRetired(id)) return SuppressionProblemKind.RetiredRule;
-        return id.DefaultLevel is null ? SuppressionProblemKind.NoSuchRule : null;
     }
 
     private static string FirstToken(string entry)

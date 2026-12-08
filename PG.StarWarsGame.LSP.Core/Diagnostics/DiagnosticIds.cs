@@ -3172,8 +3172,9 @@ public static class DiagnosticIds
     ///     </para>
     ///     <para>
     ///         The entry stays in the directive and the other entries of the list still apply. Reported once
-    ///         per entry, on the directive's line. Entries in <c>.aetswg/suppressions.json</c> are not
-    ///         checked.
+    ///         per entry, on the directive's line. Such an entry in <c>.aetswg/suppressions.json</c> is held to
+    ///         the same check, and reported, with its cause, in a notification once per session rather
+    ///         than as this rule.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]

@@ -2713,6 +2713,21 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="Suppressions_See" xml:space="preserve">
     <value> See '{0}'.</value>
   </data>
+  <data name="Suppressions_DeadEntries" xml:space="preserve">
+    <value>suppressions.json holds entries that suppress nothing - {0}.</value>
+  </data>
+  <data name="Suppressions_DeadEntry" xml:space="preserve">
+    <value>'{0}' ({1})</value>
+  </data>
+  <data name="Suppressions_CauseNoSuchRule" xml:space="preserve">
+    <value>no such rule</value>
+  </data>
+  <data name="Suppressions_CauseNoSuchGroup" xml:space="preserve">
+    <value>no such group</value>
+  </data>
+  <data name="Suppressions_CauseRetiredRule" xml:space="preserve">
+    <value>retired rule</value>
+  </data>
   <data name="Suppressions_UnreadableEntries" xml:space="preserve">
     <value>suppressions.json holds entries that are not diagnostic ids and suppress nothing - {0}. Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*.</value>
   </data>
