@@ -11,7 +11,10 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///     <see cref="XmlDiagnosticsHandler{TFact}" /> and, for an implementation of the bare interface,
 ///     in <see cref="XmlDiagnosticsHandlerRegistry" />.
 /// </summary>
-/// <remarks>Debug builds only, like the level check: the test suites catch it and a user never does.</remarks>
+/// <remarks>
+///     Debug builds only, like the level check: a local test run catches it and a user never does; CI
+///     tests a Release build, which carries no check.
+/// </remarks>
 internal static class XmlResultIdCheck
 {
     [Conditional("DEBUG")]
