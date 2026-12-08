@@ -3463,51 +3463,123 @@ public static class DiagnosticIds
     // that rests on the engine stubs' types stays out until the stubs carry it (measured on vanilla
     // FoC: those are the bulk, and noise). LuaAnalyzerRulePolicy holds the mapping.
 
-    /// <summary>A local, parameter or loop variable that is never read.</summary>
+    /// <summary>A local, local function, parameter or loop variable that is never used.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message. Covers the parameters of a global function and
+    ///     the implicit <c>self</c> of a function defined with a colon. A name starting with an underscore is
+    ///     never reported, and neither is a local that is only assigned again: an assignment counts as a use.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnused = new(DiagnosticGroup.LuaAnalyzer, 1);
 
-    /// <summary>A local declared again in the same scope, hiding the first.</summary>
+    /// <summary>A local declared with the name of a local already in scope.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message. Covers a second local in the same block, a
+    ///     local in an inner block, a local in a function body named like a parameter, and one in a loop body
+    ///     named like the loop variable. Lua accepts each; the new local hides the old one from that point on.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLocal = new(DiagnosticGroup.LuaAnalyzer, 2);
 
     /// <summary>A label declared twice.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message. Labels are not Lua 5.0, which the game runs, or
+    ///     Lua 5.1, which the analyzer reads. Measured on emmylua_ls 0.25.1: no duplicate label was reported,
+    ///     at the top of a script, in a function or in a block, with the rule on or off.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLabel = new(DiagnosticGroup.LuaAnalyzer, 3);
 
-    /// <summary>Code after a return, break or error that never runs.</summary>
+    /// <summary>Code after a statement that always leaves its block.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message. Measured on emmylua_ls 0.25.1: nothing was
+    ///     reported after <c>do return end</c>, <c>error</c>, <c>while true do end</c>, an <c>if</c> whose
+    ///     every branch returns, or <c>break</c>, with the rule on or off. A statement directly after
+    ///     <c>return</c> is a syntax error, aetswg-012-3010.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnreachableCode = new(DiagnosticGroup.LuaAnalyzer, 4);
 
     /// <summary>A multiple assignment with more targets than values.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message. Lua assigns <c>nil</c> to the targets left
+    ///     over. A call as the last value returns any count, so <c>local a, b = f()</c> is not reported;
+    ///     neither are more values than targets, whose extra values Lua discards. Covers local and global
+    ///     targets alike.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUnbalancedAssignments = new(DiagnosticGroup.LuaAnalyzer, 5);
 
-    /// <summary>A table constructor giving one key twice; the second wins.</summary>
+    /// <summary>A table constructor giving one key twice.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message, on each occurrence. Covers a named field and a
+    ///     bracketed string of the same name, such as <c>k = 1</c> and <c>["k"] = 2</c>, and the same
+    ///     bracketed key twice. A bracketed number that a positional field also fills, as in
+    ///     <c>{ [1] = "y", "x" }</c>, marks the bracketed one only. The Lua 5.0 manual does not say which
+    ///     value a repeated key keeps.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerDuplicateIndex = new(DiagnosticGroup.LuaAnalyzer, 6);
 
     /// <summary>A for loop's control variable assigned inside the loop.</summary>
+    /// <remarks>
+    ///     The Lua 5.0 manual leaves the behaviour undefined, for numeric and generic loops alike. The rule is
+    ///     off by default in emmylua_ls 0.25.1, and the analyzer's configuration does not turn it on, so it is
+    ///     not reported. Measured with it on, it marks every assignment to a control variable as an error.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerIterVariableReassign = new(DiagnosticGroup.LuaAnalyzer, 7);
 
     /// <summary>A malformed annotation comment (<c>---@</c>).</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message, such as for a <c>---@param</c> with no name or
+    ///     a function type in <c>---@type</c> that is not closed. A <c>---@class</c> with no name is reported
+    ///     as a syntax error, aetswg-012-3010. Annotations are read by the analyzer only; the game reads them
+    ///     as comments.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerDocSyntaxError = new(DiagnosticGroup.LuaAnalyzer, 8);
 
     /// <summary>A <c>---@param</c> naming no parameter of the function.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message, on the annotation's name. A
+    ///     <c>---@param ...</c> on a function without <c>...</c> is not reported. Annotations are read by the
+    ///     analyzer only; the game reads them as comments.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUndefinedDocParam = new(DiagnosticGroup.LuaAnalyzer, 9);
 
     /// <summary>A <c>---@field</c> declared twice on one class.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message, on both declarations. Annotations are read by
+    ///     the analyzer only; the game reads them as comments.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerDuplicateDocField = new(DiagnosticGroup.LuaAnalyzer, 10);
 
-    /// <summary>An argument past the parameters of the Lua function called, which Lua drops.</summary>
+    /// <summary>An argument past the parameters of the Lua function called.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Reported by the Lua analyzer, with its own message, on each surplus argument. Lua cuts the
+    ///         arguments to the parameters, so the surplus is dropped without a message; a function with
+    ///         <c>...</c> takes any count. The shipped scripts pass <c>SpawnList</c> a callback it never takes.
+    ///     </para>
+    ///     <para>
+    ///         Kept only on a call that names a function plainly and not one the engine binds: an engine
+    ///         function's calls are aetswg-011-0018, and a call through a table member or a method is left
+    ///         out, since its receiver is an engine object as often as not.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedundantParameter = new(DiagnosticGroup.LuaAnalyzer, 11);
 
-    /// <summary>A member an engine type does not have: the engine defines all of its members.</summary>
+    /// <summary>A member an engine type does not have.</summary>
+    /// <remarks>
+    ///     Reported by the Lua analyzer, with its own message, and kept only where the analyzer gives the
+    ///     receiver an engine type: the engine defines all of its members, while the members of a Lua table
+    ///     are the script's own. The shipped EaW scripts have two, <c>Is_Evil</c> on a <c>Player</c> and
+    ///     <c>GetFloat</c> on <c>GameRandom</c>.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUndefinedField = new(DiagnosticGroup.LuaAnalyzer, 12);
 }
