@@ -30,6 +30,16 @@ public sealed record AnalyzerPlan(
         "duplicate-require"
     ];
 
+    /// <summary>
+    ///     Rules the analyzer leaves off by default that this server maps to an id of its own. Measured
+    ///     on emmylua_ls 0.25.1: iter-variable-reassign reports only when listed here. None of the 635
+    ///     EaW and FoC scripts assigns to a loop's control variable.
+    /// </summary>
+    public static readonly IReadOnlyList<string> EnabledRules =
+    [
+        "iter-variable-reassign"
+    ];
+
     /// <summary>The configuration file emmylua_ls reads through EMMYLUALS_CONFIG.</summary>
     public string ToJson()
     {
@@ -39,7 +49,7 @@ public sealed record AnalyzerPlan(
             workspace = Encoding is null
                 ? (object)new { library = Library }
                 : new { library = Library, encoding = Encoding },
-            diagnostics = new { disable = DisabledRules }
+            diagnostics = new { disable = DisabledRules, enables = EnabledRules }
         }, new JsonSerializerOptions { WriteIndented = true });
     }
 }

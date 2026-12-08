@@ -1441,6 +1441,15 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="LuaUpvalue_LocalDeclaration" xml:space="preserve">
     <value>local declaration</value>
   </data>
+  <data name="LuaVersionSyntax_AfterBreak" xml:space="preserve">
+    <value>'break' is the last statement of its block in Lua: Lua 5.0 does not parse a statement after it; 'do break end' leaves a loop early.</value>
+  </data>
+  <data name="LuaVersionSyntax_AfterReturn" xml:space="preserve">
+    <value>'return' is the last statement of its block in Lua: Lua 5.0 does not parse a statement after it; 'do return end' leaves a function early.</value>
+  </data>
+  <data name="LuaVersionSyntax_Label" xml:space="preserve">
+    <value>Labels are Lua 5.2: The game runs Lua 5.0 and does not load this script.</value>
+  </data>
   <data name="LuaVersionSyntax_Length" xml:space="preserve">
     <value>The length operator '#' is Lua 5.1: The game runs Lua 5.0 and does not load this script; use table.getn for a table, string.len for a string.</value>
   </data>

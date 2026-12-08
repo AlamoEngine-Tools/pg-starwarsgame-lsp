@@ -1,10 +1,10 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using Loretta.CodeAnalysis.Lua;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Lua.Analysis;
+using PG.StarWarsGame.LSP.Lua.Parsing;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 
@@ -18,8 +18,7 @@ public sealed class LuaVersionSyntaxAnalyzerTest
 {
     private static IReadOnlyList<Diagnostic> Analyze(string text)
     {
-        var tree = LuaSyntaxTree.ParseText(text, new LuaParseOptions(LuaSyntaxOptions.Lua51));
-        return LuaVersionSyntaxAnalyzer.Analyze(tree, TestCatalogues.English);
+        return LuaVersionSyntaxAnalyzer.Analyze(ParsedLuaDocument.Parse(text).Tree, TestCatalogues.English);
     }
 
     [Fact]
@@ -81,5 +80,80 @@ public sealed class LuaVersionSyntaxAnalyzerTest
 
         Assert.Equal(0, found.Range.Start.Line);
         Assert.Contains("line comment", found.Message.Text());
+    }
+
+    // ── what neither parser reports ─────────────────────────────────────────
+
+    // Labels are Lua 5.2. The analyzer reads one without a word; this parser rejects it, so the
+    // finding is for while the analyzer speaks on syntax. The game's parser takes a statement to
+    // start with '(' or a name, so '::' does not parse.
+    private static IReadOnlyList<Diagnostic> Labels(string text)
+    {
+        return LuaVersionSyntaxAnalyzer.Labels(ParsedLuaDocument.Parse(text).Tree, TestCatalogues.English);
+    }
+
+    [Fact]
+    public void ALabel_IsAnError_OverTheWholeLabel()
+    {
+        var found = Assert.Single(Labels("::top::\nprint(1)"));
+
+        Assert.Equal(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), found.Code!.Value.String);
+        Assert.Equal((0, 0, 7), (found.Range.Start.Line, found.Range.Start.Character, found.Range.End.Character));
+        Assert.Contains("Label", found.Message.Text());
+    }
+
+    [Fact]
+    public void TwoLabelsOnALine_AreTwoFindings()
+    {
+        Assert.Equal(2, Labels("::x:: ::y::").Count);
+    }
+
+    [Fact]
+    public void AMethodCall_IsNoLabel()
+    {
+        Assert.Empty(Labels("local t = a:b()\nlocal s = \"::x::\" -- ::y::"));
+    }
+
+    // The Lua 5.0 manual: break and return can only be the last statement of a block. The analyzer
+    // reports a statement after return as a syntax error, but not one after break.
+    [Fact]
+    public void AStatementAfterBreak_IsAnError_AtTheStatement()
+    {
+        var found = Assert.Single(Analyze("while true do\n  break\n  print(1)\nend"));
+
+        Assert.Equal(2, found.Range.Start.Line);
+        Assert.Contains("do break end", found.Message.Text());
+    }
+
+    [Fact]
+    public void ABreakInADoBlock_HasNoFinding()
+    {
+        Assert.Empty(Analyze("while true do\n  do break end\n  print(1)\nend"));
+    }
+
+    // The analyzer reports this one as a syntax error, so it is said here only where this server's
+    // own parser speaks on syntax.
+    [Fact]
+    public void AStatementAfterReturn_IsLeftToTheSyntaxCheck()
+    {
+        Assert.Empty(Analyze("function f()\n  return 1\n  print(2)\nend"));
+    }
+
+    [Fact]
+    public void AStatementAfterReturn_IsAnError_WhereThisParserSpeaksOnSyntax()
+    {
+        var found = Assert.Single(LuaVersionSyntaxAnalyzer.StatementsAfterReturn(
+            ParsedLuaDocument.Parse("function f()\n  return 1\n  print(2)\nend").Tree, TestCatalogues.English));
+
+        Assert.Equal(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), found.Code!.Value.String);
+        Assert.Equal(2, found.Range.Start.Line);
+        Assert.Contains("do return end", found.Message.Text());
+    }
+
+    [Fact]
+    public void AReturnInADoBlock_HasNoFinding()
+    {
+        Assert.Empty(LuaVersionSyntaxAnalyzer.StatementsAfterReturn(
+            ParsedLuaDocument.Parse("function f()\n  do return end\n  print(2)\nend").Tree, TestCatalogues.English));
     }
 }

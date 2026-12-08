@@ -847,6 +847,13 @@
   (`aetswg-014-0015`), `Preview17` (`aetswg-014-0017`), `Preview18` (`aetswg-014-0018`) and `Preview20`
   (`aetswg-014-0020`) state the finding only, without what the game then does
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Wider** - `Syntax3011` (`aetswg-012-3011`) reports a label, which is Lua 5.2, and a statement after `break` or
+  `return`, which Lua 5.0 allows only as a block's last statement. With the Lua analyzer running, a label and a
+  statement after `break` went unreported; without it, a statement after `return` did. None of the shipped scripts
+  has one ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Reported** - `LuaAnalyzer7` (`aetswg-016-0007`, error: an assignment to a for loop's control variable, whose
+  effect Lua 5.0 leaves undefined) was never raised: the analyzer leaves the rule off, and it is now turned on. None
+  of the shipped scripts has one ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 

@@ -210,6 +210,34 @@ public sealed class LuaDiagnosticsPublisherTest
         Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(published.Last()));
     }
 
+    // Loretta accepts a statement after return; the analyzer does not, so ours speaks only without it.
+    [Fact]
+    public void AStatementAfterReturn_IsOursOnlyWithoutTheAnalyzer()
+    {
+        const string text = "function f()\n  return 1\n  print(2)\nend";
+        var (withAnalyzer, host, _, index) = BuildWithAnalyzer();
+        host.With(LuaUri, text);
+        index.Raise(GameIndex.Empty);
+        var (withoutAnalyzer, hostWithout, _, indexWithout) = BuildWithAnalyzer(false);
+        hostWithout.With(LuaUri, text);
+        indexWithout.Raise(GameIndex.Empty);
+
+        Assert.DoesNotContain(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(withAnalyzer.Last()));
+        Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(withoutAnalyzer.Last()));
+    }
+
+    // A label is read without a word by the analyzer and, with goto accepted, by this parser too.
+    [Fact]
+    public void WithTheAnalyzerRunning_ALabelIsStillReported()
+    {
+        var (published, host, _, index) = BuildWithAnalyzer();
+        host.With(LuaUri, "::top::\nprint(1)");
+
+        index.Raise(GameIndex.Empty);
+
+        Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(published.Last()));
+    }
+
     [Fact]
     public void WithoutTheAnalyzer_OurOwnParserStillReportsSyntaxErrors()
     {

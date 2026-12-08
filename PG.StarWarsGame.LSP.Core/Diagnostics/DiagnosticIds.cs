@@ -3021,7 +3021,7 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxError = new(DiagnosticGroup.Syntax, 3010);
 
-    /// <summary>Syntax Lua 5.1 added that the game's Lua 5.0 does not parse.</summary>
+    /// <summary>Lua syntax that the game's Lua 5.0 does not parse and a parser here accepts.</summary>
     /// <remarks>
     ///     <para>
     ///         Measured on the game's own Lua 5.0.2 lexer and parser: the length operator <c>#</c>, the modulo
@@ -3033,8 +3033,17 @@ public static class DiagnosticIds
     ///         nothing changes; over several, every line after the first is read as code.
     ///     </para>
     ///     <para>
-    ///         This server's parser and the analyzer read Lua 5.1 and accept all of it, so this rule is the
-    ///         only one to report it. None of the shipped EaW or FoC scripts uses any of it.
+    ///         A label, <c>::name::</c>, is Lua 5.2. The game's parser takes a statement to start with
+    ///         <c>(</c> or a name, so a label does not parse. The Lua 5.0 manual allows <c>break</c> and
+    ///         <c>return</c> only as the last statement of a block; that a statement after one keeps the
+    ///         script from loading follows from the manual and is not measured in the game.
+    ///     </para>
+    ///     <para>
+    ///         This server's parser and the analyzer read Lua 5.1 and accept all of the above but labels and a
+    ///         statement after <c>return</c>, so this rule is the only one to report the rest. The analyzer
+    ///         accepts a label and this server's parser a statement after <c>return</c>: each is reported
+    ///         here while the parser that accepts it speaks on syntax, and by the other parser as a syntax
+    ///         error otherwise. None of the shipped EaW or FoC scripts uses any of it.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -3484,8 +3493,9 @@ public static class DiagnosticIds
     /// <summary>A label declared twice.</summary>
     /// <remarks>
     ///     Reported by the Lua analyzer, with its own message. Labels are not Lua 5.0, which the game runs, or
-    ///     Lua 5.1, which the analyzer reads. Measured on emmylua_ls 0.25.1: no duplicate label was reported,
-    ///     at the top of a script, in a function or in a block, with the rule on or off.
+    ///     Lua 5.1, which the analyzer reads; every label is aetswg-012-3011. Measured on emmylua_ls 0.25.1:
+    ///     no duplicate label was reported, at the top of a script, in a function or in a block, with the rule
+    ///     on or off.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLabel = new(DiagnosticGroup.LuaAnalyzer, 3);
@@ -3495,7 +3505,8 @@ public static class DiagnosticIds
     ///     Reported by the Lua analyzer, with its own message. Measured on emmylua_ls 0.25.1: nothing was
     ///     reported after <c>do return end</c>, <c>error</c>, <c>while true do end</c>, an <c>if</c> whose
     ///     every branch returns, or <c>break</c>, with the rule on or off. A statement directly after
-    ///     <c>return</c> is a syntax error, aetswg-012-3010.
+    ///     <c>return</c> or <c>break</c> does not parse in Lua 5.0 and is a syntax error, aetswg-012-3010 or
+    ///     aetswg-012-3011.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnreachableCode = new(DiagnosticGroup.LuaAnalyzer, 4);
@@ -3523,9 +3534,10 @@ public static class DiagnosticIds
 
     /// <summary>A for loop's control variable assigned inside the loop.</summary>
     /// <remarks>
-    ///     The Lua 5.0 manual leaves the behaviour undefined, for numeric and generic loops alike. The rule is
-    ///     off by default in emmylua_ls 0.25.1, and the analyzer's configuration does not turn it on, so it is
-    ///     not reported. Measured with it on, it marks every assignment to a control variable as an error.
+    ///     Reported by the Lua analyzer, with its own message, on every assignment to a control variable. The
+    ///     Lua 5.0 manual leaves the behaviour undefined, for numeric and generic loops alike. The rule is off
+    ///     by default in emmylua_ls 0.25.1 and turned on by this server. None of the shipped EaW or FoC scripts
+    ///     assigns to a loop's control variable.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerIterVariableReassign = new(DiagnosticGroup.LuaAnalyzer, 7);
