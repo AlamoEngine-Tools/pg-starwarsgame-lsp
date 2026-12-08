@@ -14,8 +14,8 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///     Measured in the game (FoC x64, 2024 release). Each occurrence of <c>Damage_Types</c> or
 ///     <c>Armor_Types</c> adds its entries to the list, split at spaces, commas, tabs and line breaks.
 ///     After loading, the game keeps the first 128 entries of each list and files every one under a
-///     checksum of its exact name; the damage-to-armour table and the built-in damage types find their
-///     rows by that checksum alone, never by position.
+///     checksum of its exact name; the damage-to-armour table, the built-in damage types and the default
+///     names find their rows by that checksum alone, never by position.
 /// </remarks>
 public sealed class DamageListFactProducer : IXmlFactProducer
 {
@@ -47,6 +47,14 @@ public sealed class DamageListFactProducer : IXmlFactProducer
             var first = damage[0];
             facts.Add(new DamageTypeListFact(documentUri, XmlUtility.GetLine(first),
                 XmlUtility.GetTagBracketColumn(first), first.Name.Length + 1, Entries(damage, document)));
+        }
+
+        var armour = Elements(document, ArmorTypes);
+        if (armour.Count > 0)
+        {
+            var first = armour[0];
+            facts.Add(new ArmorTypeListFact(documentUri, XmlUtility.GetLine(first),
+                XmlUtility.GetTagBracketColumn(first), first.Name.Length + 1, Entries(armour, document)));
         }
 
         foreach (var tag in (string[]) [DamageTypes, ArmorTypes])

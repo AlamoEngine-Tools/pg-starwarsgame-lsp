@@ -767,6 +767,14 @@
   warning: a `Damage_Types` or `Armor_Types` list past the 128 entries the game reads). The FoC types are required
   in a FoC project only. Every shipped list passes
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `Values74` (`aetswg-003-0074`), which required `Damage_Default` first in `Damage_Types` and
+  `Armor_Default` first in `Armor_Types`, claiming that a lookup that misses falls back to the first entry. No
+  lookup does: the game finds the default names by name, wherever they stand. The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Engine19` (`aetswg-011-0019`) also requires `Damage_Default` in `Damage_Types`, and `Engine21`
+  (`aetswg-011-0021`, warning) requires `Armor_Default` and `Shield_Default` in `Armor_Types`. A type that names
+  none of its own starts with these, and without them armour does not modify its damage. Every shipped list passes
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
@@ -778,6 +786,8 @@
   `aetswg-006-0005`
 - **`aetswg-011-0001` and `aetswg-011-0002` suppressions** - silence nothing; a built-in damage type missing
   from `Damage_Types` reports `aetswg-011-0019`
+- **`aetswg-003-0074` suppressions** - silence nothing; a default name missing from `Damage_Types` reports
+  `aetswg-011-0019`, and one missing from `Armor_Types` reports `aetswg-011-0021`
 - **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
 
 ## 0.5.2

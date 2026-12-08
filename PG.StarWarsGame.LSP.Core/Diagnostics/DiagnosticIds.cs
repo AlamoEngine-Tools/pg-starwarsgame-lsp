@@ -1125,16 +1125,15 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EngineTextLimitApproaching = new(DiagnosticGroup.Values, 73);
 
-    // One id for the family rather than one per list: it is a single concern from the author's side,
-    // and someone silencing it for damage types would mean it for armour types too.
-
-    /// <summary>A list whose first entry the engine requires to be a particular name.</summary>
-    /// <remarks>
-    ///     Checked in <c>Damage_Types</c> and <c>Armor_Types</c>. A lookup that misses falls back to
-    ///     entry 0, so another name in first place changes every default that falls back to it,
-    ///     silently.
-    /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
+    /// <summary>
+    ///     RETIRED in 0.6.0 - never reuse the number. It required <c>Damage_Default</c> first in
+    ///     <c>Damage_Types</c> and <c>Armor_Default</c> first in <c>Armor_Types</c>, claiming that a lookup
+    ///     that misses falls back to entry 0. Measured in the game, a lookup that misses finds no row and the
+    ///     damage is not modified; the default names are looked up by name wherever they stand. A default
+    ///     name the list lacks is aetswg-011-0019 or aetswg-011-0021. A suppression naming this id now
+    ///     silences nothing.
+    /// </summary>
+    [Obsolete("Retired in 0.6.0: no lookup falls back to entry 0. See ArmorDefaultNotListed. Never reuse the number.")]
     public static readonly DiagnosticId RequiredFirstListEntry = new(DiagnosticGroup.Values, 74);
 
     // Its own id rather than sharing AngleOutsideFullTurn: that rule admits zero and this one cannot,
@@ -2745,7 +2744,10 @@ public static class DiagnosticIds
     // The damage lists of GameConstants.xml. Measured in FoC x64; the shipped file's comment asks for
     // the built-in types after a mod's own, a convention nothing in the game's code depends on.
 
-    /// <summary>A damage type the game builds in that <c>Damage_Types</c> does not hold by its exact name.</summary>
+    /// <summary>
+    ///     A damage type the game builds in, or the default <c>Damage_Default</c>, that <c>Damage_Types</c> does
+    ///     not hold by its exact name.
+    /// </summary>
     /// <remarks>
     ///     <para>
     ///         Measured in FoC: abilities, <c>Squash_Damage_Type</c>, <c>Internal_Damage_Type</c> and
@@ -2756,9 +2758,14 @@ public static class DiagnosticIds
     ///         <c>Damage_To_Armor_Mod</c> row naming it is ignored. The game reports neither.
     ///     </para>
     ///     <para>
-    ///         The position of a built-in type in the list makes no difference. The shipped file asks for
-    ///         them after a mod's own types; the game does not depend on it. An entry that differs only in
-    ///         letter case is named, and the finding sits on it.
+    ///         An object type and an ability start with the damage type <c>Damage_Default</c>; which of their
+    ///         tags replaces it is inferred, not measured. The game looks the name up the same way, so without
+    ///         it in the list that default damage is not modified by armour either.
+    ///     </para>
+    ///     <para>
+    ///         The position of a name in the list makes no difference, and no lookup falls back to the first
+    ///         entry. The shipped file asks for the built-in types after a mod's own types; the game does not
+    ///         depend on it. An entry that differs only in letter case is named, and the finding sits on it.
     ///     </para>
     ///     <para>
     ///         EaW builds in 17 of these types; <c>Damage_Infection</c>, <c>Damage_Remote_Bomb</c> and
@@ -2780,6 +2787,28 @@ public static class DiagnosticIds
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageListOverflow = new(DiagnosticGroup.Engine, 20);
+
+    /// <summary>
+    ///     A default armour type, <c>Armor_Default</c> or <c>Shield_Default</c>, missing from
+    ///     <c>Armor_Types</c>.
+    /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: an object type starts with the armour type <c>Armor_Default</c> and the shield
+    ///         armour type <c>Shield_Default</c>, which its <c>Armor_Type</c> and <c>Shield_Armor_Type</c>
+    ///         replace when set; which tag replaces which name is inferred from the order the type stores
+    ///         them. The game keeps a checksum of the name and finds the row of <c>Armor_Types</c> by it,
+    ///         letter case included, among the first 128 entries. Where the name is missing, damage to a
+    ///         type that sets no armour of its own is not modified by armour, and the game reports nothing.
+    ///     </para>
+    ///     <para>
+    ///         Position makes no difference: no lookup falls back to the first entry. An entry that differs
+    ///         only in letter case is named, and the finding sits on it. The shipped lists of both games
+    ///         hold both names.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId ArmorDefaultNotListed = new(DiagnosticGroup.Engine, 21);
 
     // ── Syntax ──
     // Lua's parse errors come from Loretta already numbered and are mapped across by

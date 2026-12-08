@@ -44,6 +44,19 @@ public sealed class DamageListFactProducerTest
         Assert.Equal(xml.IndexOf("Damage_Types", StringComparison.Ordinal) - 1, fact.Column);
     }
 
+    [Fact]
+    public void ArmorTypes_AreOneFactWithEveryEntryInOrder()
+    {
+        var xml = GameConstantsWith("<Armor_Types>Armor_Default, Shield_Default</Armor_Types>" +
+                                    "<Armor_Types>Armor_Hero</Armor_Types>");
+
+        var fact = Assert.Single(Sut.Produce(xml, Uri).OfType<ArmorTypeListFact>());
+
+        Assert.Equal(["Armor_Default", "Shield_Default", "Armor_Hero"], fact.Entries.Select(e => e.Name));
+        Assert.Equal(xml.IndexOf("Armor_Types", StringComparison.Ordinal) - 1, fact.Column);
+        Assert.Empty(Sut.Produce(xml, Uri).OfType<DamageTypeListFact>());
+    }
+
     // The tag adds to the list each time it occurs, so the second element continues the first.
     [Fact]
     public void RepeatedDamageTypes_ContinueTheSameList()
