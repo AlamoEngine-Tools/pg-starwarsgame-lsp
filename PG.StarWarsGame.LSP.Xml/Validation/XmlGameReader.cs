@@ -29,7 +29,8 @@ public sealed record XmlGameReadResult(XmlStructureError? Error, IReadOnlyList<X
 ///         <item>any error drops the whole file.</item>
 ///     </list>
 ///     Where the two games differ the stricter one is the rule: EaW reads a mismatched end tag
-///     with a message, FoC drops the file, so a mismatch is an error here.
+///     with a message, FoC drops the file, so a mismatch fails the read here. The handler that
+///     publishes it reports a warning instead in an EaW project.
 ///     Constructs whose handling was not measured (processing instructions, CDATA, DOCTYPE, text
 ///     outside the root) are stepped over; the strict XML pass reports them.
 /// </summary>
