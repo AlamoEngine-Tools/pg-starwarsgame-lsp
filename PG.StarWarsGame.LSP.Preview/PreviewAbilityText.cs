@@ -92,9 +92,10 @@ public static class PreviewAbilityText
             case AbilityIconOutcome.Resolved:
                 return DataUri(resolved.Icon!.Png);
 
-            // The ability names art the project does not ship. The engine would draw its missing-art
-            // marker, so the row does too - and unlike the ambiguous case below, this one IS the
-            // author's to fix, so it is reported rather than passed over in silence.
+            // The ability names art the project does not ship. The row draws the missing-art
+            // placeholder - and unlike the ambiguous case below, this one IS the author's to fix, so
+            // it is reported rather than passed over in silence. What the game draws in its place
+            // is not measured.
             case AbilityIconOutcome.DeclaredButMissing:
                 problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewAbilityIconNotFound,
                     messages.Format("PreviewAbility_IconNotFound", ability.Type, alternateIconName)));

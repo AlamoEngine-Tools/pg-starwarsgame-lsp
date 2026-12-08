@@ -2204,9 +2204,9 @@ public static class DiagnosticIds
 
     /// <summary><c>Land_Damage_Alternates</c> names a stage the object's model tags nothing for.</summary>
     /// <remarks>
-    ///     The unit reaches that state and does not change, so it takes the damage and still looks
-    ///     untouched. A model may tag more stages than the object uses; that is never reported. The
-    ///     finding names the stages the model does tag. The model preview reports the same finding as
+    ///     No bone or mesh in the model carries the stage's <c>_ALT&lt;n&gt;</c> tag; stage 0, the
+    ///     undamaged state, is never asked for. A model may tag more stages than the object uses;
+    ///     that is never reported. The finding names the stages the model does tag. The model preview reports the same finding as
     ///     <c>aetswg-014-0020</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -3389,10 +3389,9 @@ public static class DiagnosticIds
     /// <summary>A damage stage the preview subject declares that its model tags nothing for.</summary>
     /// <remarks>
     ///     <para>
-    ///         A stage in <c>Land_Damage_Alternates</c> needs bones or meshes in the hull's model tagged for
-    ///         it. With none, the unit reaches the stage and its model does not change. Read from the model
-    ///         catalogue the editor's aetswg-007-0010 reads too, so the two cannot disagree; silent for a model
-    ///         that is not catalogued.
+    ///         No bone or mesh in the hull's model carries the <c>_ALT&lt;n&gt;</c> tag of a stage in
+    ///         <c>Land_Damage_Alternates</c>. Read from the model catalogue the editor's aetswg-007-0010
+    ///         reads too, so the two cannot disagree; silent for a model that is not catalogued.
     ///     </para>
     ///     <para>
     ///         One direction only: a model tagging more stages than the object declares is not reported. The

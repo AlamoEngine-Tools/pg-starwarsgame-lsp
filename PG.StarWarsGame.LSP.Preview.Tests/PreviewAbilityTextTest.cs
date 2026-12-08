@@ -122,9 +122,8 @@ public sealed class PreviewAbilityTextTest
         Assert.Empty(problems);
     }
 
-    // A declared icon that is not there IS reportable - the ability names art the mod does not ship,
-    // and the game would draw the missing-art marker. The row still gets the placeholder so the
-    // layout holds.
+    // A declared icon that is not there IS reportable - the ability names art the mod does not ship.
+    // The row still gets the placeholder so the layout holds.
     [Fact]
     public void DeclaredButMissingIcon_DrawsThePlaceholderAndReportsIt()
     {
