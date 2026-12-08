@@ -107,9 +107,7 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
         var diagnostics = new List<Diagnostic>();
 
         foreach (var problem in document.Problems)
-            diagnostics.Add(ToLspDiagnostic(new DialogDiagnostic(
-                problem.Message, problem.Line, problem.Column, problem.EndColumn,
-                DiagnosticIds.DialogParseError)));
+            diagnostics.Add(ToLspDiagnostic(ToDiagnostic(problem)));
 
         foreach (var fact in _factProducer.Produce(document, canonicalUri))
         foreach (var diagnostic in _registry.Dispatch(fact, index))
@@ -127,6 +125,24 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
             Uri = DocumentUri.From(canonicalUri),
             Diagnostics = new Container<Diagnostic>(kept)
         });
+    }
+
+    /// <summary>A problem of the game's reading, under its id; an argument read from a later line is a warning.</summary>
+    internal static DialogDiagnostic ToDiagnostic(StoryDialogParseProblem problem)
+    {
+        var (id, level) = problem.Kind switch
+        {
+            StoryDialogProblemKind.NotAChapterHeader => (DiagnosticIds.DialogParseError, (DiagnosticLevel?)null),
+            StoryDialogProblemKind.CommandBeforeChapter => (DiagnosticIds.DialogParseError, null),
+            StoryDialogProblemKind.UnknownCommand => (DiagnosticIds.DialogUnknownCommand, null),
+            StoryDialogProblemKind.ArgumentMissing => (DiagnosticIds.DialogCommandArity, null),
+            StoryDialogProblemKind.ArgumentOnLaterLine => (DiagnosticIds.DialogCommandArity, DiagnosticLevel.Warning),
+            StoryDialogProblemKind.ChapterNumberRead => (DiagnosticIds.DialogArgValue, null),
+            StoryDialogProblemKind.ChapterNeverPlayed => (DiagnosticIds.DialogChapterNeverPlayed, null),
+            StoryDialogProblemKind.CommentSwallowsLine => (DiagnosticIds.DialogCommentSwallowsLine, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(problem), problem.Kind, null)
+        };
+        return new DialogDiagnostic(problem.Message, problem.Line, problem.Column, problem.EndColumn, id, level);
     }
 
     private Diagnostic ToLspDiagnostic(DialogDiagnostic diagnostic)

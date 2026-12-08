@@ -38,7 +38,7 @@ public sealed class DialogDiagnosticsPublisherTest
             host,
             scope ?? new FakeDialogScope(),
             new DialogFactProducer(new SchemaProviderBuilder().Build()),
-            new DialogDiagnosticsHandlerRegistry([new UnknownDialogCommandHandler()]),
+            new DialogDiagnosticsHandlerRegistry([]),
             fileHelper,
             new DocumentTextSource(host, fileHelper, NullLogger<DocumentTextSource>.Instance),
             NullLogger<DialogDiagnosticsPublisher>.Instance,
@@ -93,13 +93,14 @@ public sealed class DialogDiagnosticsPublisherTest
     public async Task RevalidateDocument_ParseProblem_IsPublished()
     {
         var (publisher, published, host, _) = Build();
-        host.AddOrUpdate(InScopeUri, "[CHAPTER X]", 1);
+        host.AddOrUpdate(InScopeUri, "[ CHAPTER 0]", 1);
 
         await publisher.RevalidateDocumentAsync(InScopeUri, CancellationToken.None);
 
         var diag = Assert.Single(Assert.Single(published).Diagnostics);
         Assert.Contains("chapter header", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(DiagnosticSeverity.Error, diag.Severity);
+        Assert.Equal(DiagnosticIds.DialogParseError.ToString(), diag.Code!.Value.String);
     }
 
     [Fact]

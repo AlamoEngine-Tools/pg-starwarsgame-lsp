@@ -525,10 +525,20 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeUnknownMode = new(DiagnosticGroup.Enums, 15);
 
-    /// <summary>A story dialog command that is no known command.</summary>
+    /// <summary>A word of a story dialog script that the game reads as a command and knows no command by.</summary>
     /// <remarks>
-    ///     A missing space reads as an unknown command: <c>TEXTCOLOR255 255 255 176</c>, from a
-    ///     shipped tutorial dialog, is the command <c>TEXTCOLOR255</c>.
+    ///     <para>
+    ///         Measured in FoC: the game reads a dialog script as one stream of words and looks each word that
+    ///         is not an argument up among its 20 commands, in any letter case. A word it does not find makes
+    ///         it stop reading and drop the whole script without a message, so every chapter of it is missing
+    ///         in the game.
+    ///     </para>
+    ///     <para>
+    ///         A missing space reads as an unknown command: <c>TEXTCOLOR255 255 255 176</c> in the shipped
+    ///         <c>Dialog_tutorial_07.txt</c> is the command <c>TEXTCOLOR255</c>, and FoC does not load that
+    ///         script. A word too many after a command's arguments is read as the next command, and the
+    ///         finding says so.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogUnknownCommand = new(DiagnosticGroup.Enums, 16);
@@ -964,14 +974,41 @@ public static class DiagnosticIds
     public static readonly DiagnosticId UnitSpawnTableFloatWhereIntExpected = new(DiagnosticGroup.Values, 56);
 
     // Dialog command arguments: how many there are, and whether each is a value the command accepts.
-    /// <summary>A story dialog command with the wrong number of arguments.</summary>
-    /// <remarks>A command the schema lists without parameters takes none.</remarks>
+    /// <summary>A story dialog command that reads an argument from a later line, or finds none before the end of the file.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: the game reads a dialog script as one stream of words, and a command takes the
+    ///         words after it as its arguments wherever they stand. <c>TEXTCOLOR</c> takes three numbers, and
+    ///         a fourth whenever any word follows; every other command takes one word or none. A command
+    ///         without its argument on its own line takes the next word, usually the next command, and the
+    ///         word after that is read as a command in turn. That is a warning, since the game reads it, but
+    ///         the misreading usually ends in aetswg-002-0016.
+    ///     </para>
+    ///     <para>
+    ///         A file that ends before an argument is an error: the game reads the missing argument through
+    ///         a null pointer, which is inferred to crash it. A word too many is read as the next command and
+    ///         reported there.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogCommandArity = new(DiagnosticGroup.Values, 57);
 
-    /// <summary>A story dialog command argument that is not the number or switch the command expects.</summary>
-    /// <remarks>A switch is <c>1</c> for on or <c>0</c> for off. A count is a number of zero or more.</remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
+    /// <summary>A story dialog number, switch or chapter number that the game reads as another value than written.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: the game reads every number of a dialog script with the C library's
+    ///         <c>atoi</c>, so it accepts any word, and one that is no number reads as its leading digits, or
+    ///         as 0. A switch such as <c>PAUSE</c>'s is on when the lowest byte of that number is not zero. The
+    ///         finding names the value the game reads. A count, such as <c>WAIT</c>'s milliseconds, is also
+    ///         reported below zero.
+    ///     </para>
+    ///     <para>
+    ///         The shipped scripts write <c>WAIT SPEECH</c> 136 times. The game reads it as <c>WAIT</c> with the
+    ///         argument 0, which does not wait: the next command plays at once. No dialog command waits for a
+    ///         speech to end, <c>WAIT_SPEECH</c> included, which does nothing.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DialogArgValue = new(DiagnosticGroup.Values, 58);
 
     // Range rules the engine states about dozens of tags in its own error messages, opted into per
@@ -1727,6 +1764,16 @@ public static class DiagnosticIds
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlEmptyRepeatedTag = new(DiagnosticGroup.Structure, 18);
+
+    /// <summary>A story dialog chapter defined again in its script, whose other definition the game plays.</summary>
+    /// <remarks>
+    ///     Measured in FoC: the game keeps every chapter it reads, a duplicate number included. To play
+    ///     chapter n it takes the chapter at position n of the script, counted from 0, when that one is
+    ///     numbered n, and otherwise the last chapter numbered n. Raised on every definition that is never
+    ///     played; the finding names the line of the one that is.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId DialogChapterNeverPlayed = new(DiagnosticGroup.Structure, 24);
 
     // ── CrossTag ──
     /// <summary>A game object's <c>Damage</c> of zero or less, which keeps the AI from using it.</summary>
@@ -2815,65 +2862,188 @@ public static class DiagnosticIds
     // LorettaDiagnosticIds, which owns 1-2999 of this group. Anything declared here must start at
     // LorettaDiagnosticIds.FirstOwnSyntaxNumber so the two can never collide.
 
-    /// <summary>A line of a dialog script that does not parse.</summary>
+    /// <summary>A story dialog script the game cannot read: a broken chapter header, or a command before the first.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: the game reads a dialog script as one stream of words, split at space, tab,
+    ///         CR, LF and <c>]</c>, not line by line. A chapter header is the word <c>[CHAPTER</c>, in any
+    ///         letter case, followed by its number as the next word; the closing <c>]</c> only ends the
+    ///         number. A word starting with <c>[</c> that is not exactly <c>[CHAPTER</c>, such as
+    ///         <c>[ CHAPTER</c>, <c>[CHAPTER1</c> or <c>[FOO]</c>, is no keyword, and the game stops reading
+    ///         and drops the whole script without a message. Every chapter of it is then missing in the
+    ///         game.
+    ///     </para>
+    ///     <para>
+    ///         A command before the first chapter header is added to a chapter that does not exist: the game
+    ///         reads through an unset pointer, which is inferred to crash it.
+    ///     </para>
+    ///     <para>
+    ///         Any other word that is no command is aetswg-002-0016. This server reports each such word and
+    ///         reads on from the next line, so the rest of the script is still checked.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogParseError = new(DiagnosticGroup.Syntax, 3000);
 
     // An XML file the game's own reader rejects: the game drops the whole file, every object in it
     // with it. Where EaW and FoC differ (a mismatched end tag) the stricter FoC rule applies.
 
-    /// <summary>No <c>&lt;?xml ...?&gt;</c> before the root element.</summary>
+    /// <summary>A file whose first <c>&lt;</c> does not open an XML declaration.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: everything before the first <c>&lt;</c> is skipped, and that
+    ///     <c>&lt;</c> must be followed by <c>?</c>. The declaration is then skipped to the next <c>&gt;</c>,
+    ///     so its content is not checked. Without it the game drops the whole file and every object in it.
+    ///     A quick fix inserts <c>&lt;?xml version="1.0"?&gt;</c> after any byte order mark, or moves a
+    ///     declaration that stands behind a comment or other markup to the top.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlMissingDeclaration = new(DiagnosticGroup.Syntax, 3001);
 
     /// <summary>An end tag naming a different element than its start tag.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game's XML reader: an end tag must repeat the name of the element it closes.
+    ///         FoC drops the whole file and every object in it; EaW reads the file and logs a message. The
+    ///         stricter FoC rule applies here, so the finding is an error in an EaW project too.
+    ///     </para>
+    ///     <para>
+    ///         Where the end tag names an element still open further up, the elements in between were never
+    ///         closed: the finding sits on the innermost of them, and a quick fix closes them. Otherwise a
+    ///         quick fix renames the end tag or removes it, whichever lets the game read further into the
+    ///         file. An end tag that differs from its start tag only in letter case is aetswg-012-3003.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagMismatch = new(DiagnosticGroup.Syntax, 3002);
 
-    /// <summary>An end tag differing from its start tag in case only; the game compares byte for byte.</summary>
+    /// <summary>An end tag differing from its start tag in letter case only.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: the end tag is compared with the start tag byte for byte, so
+    ///     <c>&lt;/name&gt;</c> does not close <c>&lt;Name&gt;</c>. FoC drops the whole file and every object in
+    ///     it, as for any other mismatched end tag, and the rule applies in an EaW project too. Its own id
+    ///     because the cause and the fix differ: a quick fix renames the end tag to the start tag's spelling.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagCaseMismatch = new(DiagnosticGroup.Syntax, 3003);
 
-    /// <summary>An end tag where the root's start tag is expected.</summary>
+    /// <summary>An end tag outside any element, or where a start tag is expected.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: an end tag before the root element or after it closes
+    ///     nothing, and the game drops the whole file and every object in it. A quick fix removes the end
+    ///     tag.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlStrayEndTag = new(DiagnosticGroup.Syntax, 3004);
 
     /// <summary>No root element, or a root element without child elements.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: a file needs one root element, and the root needs at least
+    ///     one child element. A file with neither, a root that closes itself, or a root holding only text
+    ///     or comments is dropped as a whole.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEmptyRoot = new(DiagnosticGroup.Syntax, 3005);
 
     /// <summary>A second root element.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: a file holds one root element. An element after the root has
+    ///     closed makes the game drop the whole file, the first root's objects included.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlMultipleRoots = new(DiagnosticGroup.Syntax, 3006);
 
-    /// <summary>An attribute without <c>=</c> or without a double-quoted value.</summary>
+    /// <summary>An attribute the game's reader cannot read.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: an attribute is <c>name="value"</c>, with an <c>=</c> and
+    ///     double quotes. An attribute without <c>=</c>, a value without an opening double quote, a value in
+    ///     single quotes, and a <c>/</c> in a start tag not followed by <c>&gt;</c> each make the game drop
+    ///     the whole file. For single quotes a quick fix uses double quotes, unless the value holds a double
+    ///     quote itself.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlAttributeSyntax = new(DiagnosticGroup.Syntax, 3007);
 
     /// <summary><c>--</c> inside a comment, or a comment never closed.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: a comment ends at the first <c>--</c>, which must be followed by
+    ///     <c>&gt;</c>. Two hyphens anywhere else in a comment, or a comment without its end, make the game
+    ///     drop the whole file. Commenting out a block that holds a comment of its own does this. A quick fix
+    ///     separates the hyphens.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlCommentSyntax = new(DiagnosticGroup.Syntax, 3008);
 
     /// <summary>The file ends inside markup or before an element is closed.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game's XML reader: a file that ends inside the declaration, a start tag, an
+    ///         attribute or other markup, an end tag without its <c>&gt;</c>, or an element never closed is
+    ///         dropped as a whole.
+    ///     </para>
+    ///     <para>
+    ///         An element never closed is found at the end of the file, where the game notices it. Where an
+    ///         element below the root sits inside another of its own name, the end tag went missing there:
+    ///         the game pairs every later end tag one level off, and the finding names that element. A quick
+    ///         fix closes it.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlUnexpectedEndOfFile = new(DiagnosticGroup.Syntax, 3009);
 
-    /// <summary>
-    ///     A Lua script that does not parse, as the Lua analyzer reads it. While the analyzer runs it
-    ///     is the one voice on Lua syntax; without it, this server's own parser reports (1-2999).
-    /// </summary>
+    /// <summary>A Lua script that does not parse.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Reported by the Lua analyzer while it runs. Without it, this server's own parser reports
+    ///         the same errors under the numbers below 3000 of this group, so one parser speaks on syntax at
+    ///         a time. Both parsers read Lua 5.1; syntax the game's Lua 5.0 does not parse is
+    ///         aetswg-012-3011.
+    ///     </para>
+    ///     <para>
+    ///         Measured in the game: a script that fails to parse fails to load, and the game attaches no
+    ///         script.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxError = new(DiagnosticGroup.Syntax, 3010);
 
-    /// <summary>
-    ///     Syntax Lua 5.1 added that the game's Lua 5.0 does not parse: the length operator <c>#</c>,
-    ///     the modulo operator <c>%</c>, <c>...</c> as an expression, long strings with <c>=</c> levels -
-    ///     the game does not load the script - and long comments with <c>=</c> levels over several
-    ///     lines, which Lua 5.0 reads as a line comment followed by code. This server's parser and the
-    ///     analyzer read 5.1 and accept all of it.
-    /// </summary>
+    /// <summary>Syntax Lua 5.1 added that the game's Lua 5.0 does not parse.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured on the game's own Lua 5.0.2 lexer and parser: the length operator <c>#</c>, the modulo
+    ///         operator <c>%</c>, <c>...</c> as an expression, and long strings with <c>=</c> levels such as
+    ///         <c>[=[</c> do not parse. A script holding one fails to load, and the game attaches no script.
+    ///     </para>
+    ///     <para>
+    ///         A long comment with <c>=</c> levels, <c>--[=[</c>, is a line comment to Lua 5.0. On one line
+    ///         nothing changes; over several, every line after the first is read as code.
+    ///     </para>
+    ///     <para>
+    ///         This server's parser and the analyzer read Lua 5.1 and accept all of it, so this rule is the
+    ///         only one to report it. None of the shipped EaW or FoC scripts uses any of it.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxNotInLua50 = new(DiagnosticGroup.Syntax, 3011);
+
+    /// <summary>A line of a story dialog script that the game skips as part of the comment before it.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: where the game expects a command, a word starting with <c>#</c> starts a
+    ///         comment, and the game skips the rest of the line by reading to the next CR or LF. Line breaks
+    ///         before that text are skipped first. When nothing but the line break follows the comment's
+    ///         first word, as in <c>#</c> or <c>#note</c> alone on a line, or with one space after it, the
+    ///         skip finds the line empty and takes the next line instead. Blank lines in between make no
+    ///         difference. This follows from the C library's <c>strtok</c>, which the game reads the script
+    ///         with.
+    ///     </para>
+    ///     <para>
+    ///         Raised on the skipped line when it holds more than another comment. A comment with a second
+    ///         word, such as <c># note</c>, skips only its own line. One shipped FoC script has comments
+    ///         that skip the next line, each of them another comment.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId DialogCommentSwallowsLine = new(DiagnosticGroup.Syntax, 3012);
 
     // ── XML strictness ──
     // The game reads the file. Either standard XML tools reject it, or the game reads less or

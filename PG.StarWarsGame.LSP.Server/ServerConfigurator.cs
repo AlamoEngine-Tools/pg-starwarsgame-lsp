@@ -339,8 +339,6 @@ public static class ServerConfigurator
                 // Story-dialog (.txt) language service, scoped by the pgproj storyDialog node.
                 services.AddSingleton<IStoryDialogScope, StoryDialogScopeService>();
                 services.AddSingleton<DialogFactProducer>();
-                services.AddSingleton<IDialogDiagnosticsHandler, UnknownDialogCommandHandler>();
-                services.AddSingleton<IDialogDiagnosticsHandler, DialogCommandArityHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, DialogArgValueHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, UntestedDialogCommandHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, DialogArgReferenceHandler>();

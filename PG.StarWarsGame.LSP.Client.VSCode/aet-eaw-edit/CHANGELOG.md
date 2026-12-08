@@ -745,6 +745,14 @@
   actions, line kinds, **Add language**, **Fill language** and **Save** are disabled and say
   `Convert to CSV or XML to edit`, and the dock's header says it once in full
   ([#339](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/339))
+- **Story dialog scripts are read as the game reads them** - one stream of words split at space, tab, CR, LF
+  and `]`, not line by line. A command takes the words after it as its arguments wherever they stand, a word too
+  many is read as the next command, and any word that is no command drops the whole script, which the game
+  does without a message. `[CHAPTER 3` is a header and `[ CHAPTER 3]` is not. The commands are the game's 20:
+  `MUSIC`, `ANIM`, `CLEARTEXT`, `LOADCINEMATIC`, `CLEARIMAGE`, `HIDECINEMATIC` and `STOPMOVIE` are known now,
+  and `CLEAR_TEXT`, `CLEAR_TEXTCOLOR`, `FADE_IN` and `FADE_OUT`, which the game does not have, are unknown.
+  `WAIT SPEECH` is `WAIT` with the argument 0, which does not wait, and `WAIT` counts milliseconds
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Diagnostic IDs
 
@@ -814,6 +822,16 @@
   (`aetswg-011-0021`, warning) requires `Armor_Default` and `Shield_Default` in `Armor_Types`. A type that names
   none of its own starts with these, and without them armour does not modify its damage. Every shipped list passes
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Values58` (`aetswg-003-0058`), a story dialog number the game reads as another value, is a warning
+  and names the value the game reads, where it was an error. It also covers a chapter number such as
+  `[CHAPTER x]`, which reads as 0 ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Changed** - `Values57` (`aetswg-003-0057`) reports a story dialog command that reads an argument from a
+  later line (warning) or finds none before the end of the file (error), in place of an argument count. `Syntax3000` (`aetswg-012-3000`) reports a word starting with `[` that is no
+  keyword, or a command before the first chapter, and `Enums16` (`aetswg-002-0016`) any other word that is no
+  command ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure24` (`aetswg-006-0024`, warning: a story dialog chapter defined again, whose other
+  definition the game plays) and `Syntax3012` (`aetswg-012-3012`, warning: a line the game skips as part of the
+  one-word comment before it) ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 
