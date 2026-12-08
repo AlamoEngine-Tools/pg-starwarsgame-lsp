@@ -49,7 +49,7 @@ public static class LuaScriptLookup
     private static readonly string[] Extensions = [".lua", ".lc"];
 
     // The game folder first: the template's leading ./ is the one the archive lookup drops.
-    private static readonly IReadOnlyList<string> Templates = ["", ..SearchDirectories];
+    private static readonly IReadOnlyList<string> Templates = ["", .. SearchDirectories];
 
     /// <summary>
     ///     Every path the game tries for <paramref name="name" />, in its search order, with the name

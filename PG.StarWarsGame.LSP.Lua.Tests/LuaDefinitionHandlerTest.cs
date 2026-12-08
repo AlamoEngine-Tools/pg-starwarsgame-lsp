@@ -438,8 +438,10 @@ public sealed class LuaDefinitionHandlerTest
     public async Task Handle_FileOnDiskNotInHost_RequireDefinitionFallsBackToDisk()
     {
         // Simulates the vscode-languageclient restored-tab race: file on disk, no didOpen sent yet.
-        var scriptPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library", "script.lua");
-        var targetPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library", "foo", "bar.lua");
+        var scriptPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library",
+            "script.lua");
+        var targetPath = Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, "data", "scripts", "library", "foo",
+            "bar.lua");
         var fileSystem = new MockFileSystem(new Dictionary<string, MockFileData>
         {
             [scriptPath] = new("require(\"foo/bar\")"),

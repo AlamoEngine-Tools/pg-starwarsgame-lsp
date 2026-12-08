@@ -106,7 +106,7 @@ public static class DiagnosticIds
     ///     engine reads any number of pairs from one tag. Kept so a suppression naming it stays inert.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
-    public static readonly DiagnosticId ContextNamePair =new(DiagnosticGroup.References, 6);
+    public static readonly DiagnosticId ContextNamePair = new(DiagnosticGroup.References, 6);
 
     /// <summary>An empty value where a faction name belongs.</summary>
     /// <remarks>
@@ -184,7 +184,7 @@ public static class DiagnosticIds
     ///     its slots. Kept, as every id is, so a suppression naming it stays inert rather than wrong.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
-    public static readonly DiagnosticId PresenceInducedAnimations =new(DiagnosticGroup.References, 15);
+    public static readonly DiagnosticId PresenceInducedAnimations = new(DiagnosticGroup.References, 15);
 
     /// <summary>An empty value where the SFX event of a HUD sound belongs.</summary>
     /// <remarks>
@@ -245,12 +245,13 @@ public static class DiagnosticIds
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryDialogReference = new(DiagnosticGroup.References, 22);
+
     /// <summary>
     ///     No longer raised: nothing in the server reports it. Kept so a suppression naming it stays
     ///     inert.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
-    public static readonly DiagnosticId ContextNamePairUnresolvedMusicEvent =new(DiagnosticGroup.References, 23);
+    public static readonly DiagnosticId ContextNamePairUnresolvedMusicEvent = new(DiagnosticGroup.References, 23);
 
     /// <summary>An empty value where a name belongs.</summary>
     /// <remarks>
@@ -282,7 +283,7 @@ public static class DiagnosticIds
     ///     there is nothing wrong to report.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
-    public static readonly DiagnosticId ListMapEmptyValue =new(DiagnosticGroup.References, 26);
+    public static readonly DiagnosticId ListMapEmptyValue = new(DiagnosticGroup.References, 26);
 
     /// <summary>A <c>Story_Chapter</c> that the story dialog script named by <c>Story_Dialog</c> does not define.</summary>
     /// <remarks>
@@ -763,31 +764,26 @@ public static class DiagnosticIds
 
     /// <summary>An empty <c>Weather_SFXEvent_Loop</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type35 = new(DiagnosticGroup.Values, 20);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId Type35 = new(DiagnosticGroup.Values, 20);
 
     /// <summary>An empty <c>Weather_SFXEvent_Intermittent</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type36 = new(DiagnosticGroup.Values, 21);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId Type36 = new(DiagnosticGroup.Values, 21);
 
     /// <summary>An empty <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
     /// <remarks>The tags name an SFX event, but the name itself is not checked against the SFX events.</remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type37 = new(DiagnosticGroup.Values, 22);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId Type37 = new(DiagnosticGroup.Values, 22);
 
     /// <summary>An empty <c>Ambient_SFXEvent_Intermittent</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type38 = new(DiagnosticGroup.Values, 23);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId Type38 = new(DiagnosticGroup.Values, 23);
 
     /// <summary>A tag that holds a whole number of zero or more, holding something that is not a number.</summary>
     /// <remarks>
     ///     Also checked for the hardware figures of the graphics settings, such as <c>CPUSpeed</c>. A
     ///     negative or fractional number is <c>aetswg-003-0054</c>.
     /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Uint = new(DiagnosticGroup.Values, 24);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId Uint = new(DiagnosticGroup.Values, 24);
 
     /// <summary>A spawn probability table that is not pairs of an object type and a probability.</summary>
     /// <remarks>
@@ -869,8 +865,7 @@ public static class DiagnosticIds
     ///     <c>Demo_Attract_Map_Cycle_Delay_Seconds</c>, whose numbers are separated by spaces. A
     ///     fractional number is <c>aetswg-003-0045</c>, an empty list <c>aetswg-003-0046</c>.
     /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId IntList = new(DiagnosticGroup.Values, 35);
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId IntList = new(DiagnosticGroup.Values, 35);
 
     /// <summary>A prerequisite expression that is not object names joined by <c>|</c> and <c>,</c>.</summary>
     /// <remarks>
@@ -2565,7 +2560,8 @@ public static class DiagnosticIds
     ///     finds its row by its name wherever it stands; one the list lacks is aetswg-011-0019. A
     ///     suppression naming this id now silences nothing.
     /// </summary>
-    [Obsolete("Retired in 0.6.0: the game finds a damage type by name. See DamageTypeNotListed. Never reuse the number.")]
+    [Obsolete(
+        "Retired in 0.6.0: the game finds a damage type by name. See DamageTypeNotListed. Never reuse the number.")]
     public static readonly DiagnosticId DamageTypesOutOfOrder = new(DiagnosticGroup.Engine, 2);
 
     /// <summary>
@@ -3392,8 +3388,7 @@ public static class DiagnosticIds
     ///         hardpoint never silences a unit that cannot be killed.
     ///     </para>
     /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId PreviewTargetableHardpointNoBone =
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId PreviewTargetableHardpointNoBone =
         new(DiagnosticGroup.Preview, 19);
 
     /// <summary>A damage stage the preview subject declares that its model tags nothing for.</summary>
@@ -3428,8 +3423,7 @@ public static class DiagnosticIds
     ///         warning. Not reported for an object that does not die with its hardpoints.
     ///     </para>
     /// </remarks>
-    [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId PreviewHardpointUnreachable =
+    [DefaultLevel(DiagnosticLevel.Error)] public static readonly DiagnosticId PreviewHardpointUnreachable =
         new(DiagnosticGroup.Preview, 21);
 
     /// <summary>A particle file holding a chunk or property the game's reader has no case for.</summary>

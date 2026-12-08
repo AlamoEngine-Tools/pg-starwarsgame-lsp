@@ -57,7 +57,7 @@ public sealed class DamageListFactProducer : IXmlFactProducer
                 XmlUtility.GetTagBracketColumn(first), first.Name.Length + 1, Entries(armour, document)));
         }
 
-        foreach (var tag in (string[]) [DamageTypes, ArmorTypes])
+        foreach (var tag in (string[])[DamageTypes, ArmorTypes])
         {
             var entries = Entries(Elements(document, tag), document);
             if (entries.Count <= BuiltInDamageTypes.ListCapacity) continue;

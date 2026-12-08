@@ -149,7 +149,8 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
         // Well-formed but naming nothing live: kept, since they match nothing anyway, and said, with
         // the cause, as a comment naming them is.
         var dead = document.Entries
-            .Select(e => SuppressionMatcher.TryParse(e.Id, out var m) ? (e.Id, Kind: m.NamesNothingLive()) : (e.Id, null))
+            .Select(e =>
+                SuppressionMatcher.TryParse(e.Id, out var m) ? (e.Id, Kind: m.NamesNothingLive()) : (e.Id, null))
             .Where(e => e.Kind is not null)
             .Select(e => _messages.Format("Suppressions_DeadEntry", e.Id, _messages.Format(CauseKey(e.Kind!.Value))))
             .ToList();

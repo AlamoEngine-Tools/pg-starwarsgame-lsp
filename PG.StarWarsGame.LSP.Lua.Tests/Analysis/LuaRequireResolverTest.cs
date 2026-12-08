@@ -12,7 +12,6 @@ namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 /// </summary>
 public sealed class LuaRequireResolverTest
 {
-
     private static readonly IReadOnlyDictionary<string, DocumentIndex> WorkspaceDocs = MakeDocs(
         "file:///mod/data/scripts/library/pgstatemachine.lua",
         "file:///mod/data/scripts/library/eawx-std/modcontentloader.lua",
@@ -83,7 +82,8 @@ public sealed class LuaRequireResolverTest
     [Fact]
     public void Resolve_ASiblingOfTheCallerOutsideTheSearchPath_IsNotReached()
     {
-        var docs = MakeDocs("file:///mod/data/scripts/custom/caller.lua", "file:///mod/data/scripts/custom/sibling.lua");
+        var docs = MakeDocs("file:///mod/data/scripts/custom/caller.lua",
+            "file:///mod/data/scripts/custom/sibling.lua");
 
         Assert.Null(LuaRequireResolver.Resolve("./sibling", docs));
     }

@@ -84,7 +84,8 @@ internal static class LuaGlobalScopeAnalyzer
         return diagnostics;
     }
 
-    private static List<RequireCall> CollectRequireCalls(SyntaxNode root, IReadOnlyDictionary<string, DocumentIndex> documents)
+    private static List<RequireCall> CollectRequireCalls(SyntaxNode root,
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var calls = new List<RequireCall>();
 
@@ -403,7 +404,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             // Covered only under another spelling, this require runs the file again: that is the
             // two-spellings finding, not a redundant one.
-            var others = requireCalls.Where(r => !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase));
+            var others = requireCalls.Where(r =>
+                !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase));
             if (!SpellingsInChain(others, index.Documents).TryGetValue(thisUri, out var spellings) ||
                 !spellings.Contains(arg))
                 continue;
