@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- One plot file whose events are all in chapter 1: the thread's region and the chapter's group
+     cover the same box, so the spec can tell the region, the outline and both titles apart. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+    <Story_Chapter>1</Story_Chapter>
+  </Event>
+  <Event Name="Middle">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>20</Event_Param1>
+    <Prereq>Opening</Prereq>
+    <Story_Chapter>1</Story_Chapter>
+  </Event>
+  <Event Name="Finale">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>30</Event_Param1>
+    <Prereq>Middle</Prereq>
+    <Story_Chapter>1</Story_Chapter>
+  </Event>
+</Story>

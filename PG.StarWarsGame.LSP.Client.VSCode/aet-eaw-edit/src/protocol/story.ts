@@ -273,6 +273,23 @@ export interface StoryLayoutEntryDto {
 export interface GetStoryLayoutResult {
     entries: StoryLayoutEntryDto[];
     error?: string | null;
+    /** The corners set on the graph's edges, for the edges that have any. */
+    edges?: StoryLayoutEdgeDto[] | null;
+}
+
+/** An edge's corners, in the order the edge passes them, named by its node ids and its kind. */
+export interface StoryLayoutEdgeDto {
+    fromId: string;
+    toId: string;
+    kind: string;
+    /** None left removes the edge's saved corners. */
+    waypoints: StoryLayoutPointDto[];
+}
+
+/** A point on the canvas, in the coordinates node positions use. */
+export interface StoryLayoutPointDto {
+    x: number;
+    y: number;
 }
 
 // ── aet/executeStoryCommand ──────────────────────────────────────────────────

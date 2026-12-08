@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<!-- How edges run. Opening and Second both write the flag Reacts reads: two edges of one kind meet
+     at one event without a junction, so they join at a merge dot. Finale needs Reacts alone: one
+     requirement, no merge dot. Gate needs Opening and Second together, through an AND junction,
+     which is the join itself: no merge dot in front of it. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Ready</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Second">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>12</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Ready</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Reacts">
+    <Event_Type>STORY_FLAG</Event_Type>
+    <Event_Param1>Ready</Event_Param1>
+    <Event_Param2>1</Event_Param2>
+    <Reward_Type>CREDITS</Reward_Type>
+    <Reward_Param1>100</Reward_Param1>
+  </Event>
+  <Event Name="Finale">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>20</Event_Param1>
+    <Prereq>Reacts</Prereq>
+  </Event>
+  <Event Name="Gate">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>30</Event_Param1>
+    <Prereq>Opening Second</Prereq>
+  </Event>
+</Story>

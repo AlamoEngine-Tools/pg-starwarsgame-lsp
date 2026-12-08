@@ -46,8 +46,8 @@ public sealed class StorySchemaSmokeTest : IClassFixture<LspServerFixture>
         Assert.True(unnamed.Count == 0, "Types that arrive without a display name: " + string.Join(", ", unnamed));
 
         // One of each by its words, so a label that arrives but belongs to another type is seen.
-        Assert.Equal("Time elapsed", Assert.Single(result.EventTypes, t => t.Name == "STORY_ELAPSED").Label);
-        Assert.Equal("Trigger event", Assert.Single(result.RewardTypes, t => t.Name == "TRIGGER_EVENT").Label);
+        Assert.Equal("Seconds Elapsed", Assert.Single(result.EventTypes, t => t.Name == "STORY_ELAPSED").Label);
+        Assert.Equal("Trigger Event", Assert.Single(result.RewardTypes, t => t.Name == "TRIGGER_EVENT").Label);
     }
 
     private static void RequireWorkspace()

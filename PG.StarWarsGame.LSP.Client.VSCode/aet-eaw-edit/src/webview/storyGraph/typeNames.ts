@@ -5,7 +5,7 @@
 //
 // A type has two names. The technical one is what XML writes - STORY_ELAPSED - and every event's
 // starts the same way, so sixty-four tiles of them are sixty-four tiles of STORY_. The display name
-// is the schema's label for the type - Time elapsed - which is shorter, says more, and is what a
+// is the schema's label for the type - Seconds Elapsed - which is shorter, says more, and is what a
 // newcomer can read. The reader chooses which the tiles show
 // (`aet-eaw-edit.editors.storyTypeNames`); the other one is in the tile's tooltip, and the search
 // finds a type by either.
@@ -47,8 +47,8 @@ export function matchesType(
  * The name a tile shows, and whether that is the technical one.
  *
  * The display name where the reader asked for names and the schema has one. While a search is set
- * and matches ONLY the technical name, the tile shows that instead: typing `done` finds Movie
- * finished, and a result with nothing on it that says what was typed looks like a mistake.
+ * and matches ONLY the technical name, the tile shows that instead: typing `deploy` finds Hero
+ * Landed, and a result with nothing on it that says what was typed looks like a mistake.
  */
 export function tileName(
     names: TypeNames,

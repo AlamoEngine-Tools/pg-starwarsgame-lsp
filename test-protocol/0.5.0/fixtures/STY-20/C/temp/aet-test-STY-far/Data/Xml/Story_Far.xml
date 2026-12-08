@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Two triggers of two colour families - a flag (orange) and a timer (yellow) - and one reward, a
+     speech (purple), so the far view can be read by its colours alone. -->
+<Story>
+  <Event Name="Flagged">
+    <Event_Type>STORY_FLAG</Event_Type>
+    <Event_Param1>READY</Event_Param1>
+    <Event_Param2>1</Event_Param2>
+    <Reward_Type>SPEECH</Reward_Type>
+    <Reward_Param1>Far_Speech</Reward_Param1>
+  </Event>
+  <Event Name="Timed">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+    <Prereq>Flagged</Prereq>
+  </Event>
+</Story>

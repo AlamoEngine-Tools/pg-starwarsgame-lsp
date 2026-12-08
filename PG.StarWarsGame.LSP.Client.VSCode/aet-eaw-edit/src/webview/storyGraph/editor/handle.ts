@@ -12,6 +12,7 @@ import {
     StorySimStepDto,
 } from "../../../protocol";
 import { type SimLenses } from "../SimDock";
+import { type RewardOptions } from "./rewardWiring";
 import { EditorSession } from "./session";
 
 export interface EditorHandle {
@@ -107,6 +108,12 @@ export interface EditorHandle {
     /** Brings one node into view and flashes it - the problems list's jump-to. */
     centerNode(nodeId: string): void;
 
+    /** What a reward's wire can reach and create, for the list on empty canvas. */
+    rewardOptions(sourceId: string): RewardOptions | null;
+
+    /** Writes a reward's parameter, staged, and asks for the graph the new edge is part of. */
+    linkReward(sourceId: string, position: number, value: string): void;
+
     /**
      * The thread file a new event dropped at `position` should belong to: the nearest existing
      * event node's thread, else the first thread. Null only when the campaign has no thread.
@@ -123,8 +130,28 @@ export interface EditorHandle {
     viewportCentre(): { x: number; y: number };
 
     /** Node rects + the current viewport rect, all in graph coordinates, for the dock minimap. */
-    getMinimap(): {
-        nodes: { x: number; y: number; w: number; h: number }[];
+    /**
+     * What the minimap draws, in graph coordinates: each node as its far-view block (its fill and
+     * reward line tokens, the line's top within the node), the thread regions when `showThreads`,
+     * and the viewport.
+     */
+    getMinimap(showThreads: boolean): {
+        nodes: {
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+            fill: string;
+            line: string | null;
+            lineY: number;
+        }[];
+        regions: {
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+            token: string;
+        }[];
         viewport: { x: number; y: number; w: number; h: number };
     };
 
@@ -165,12 +192,15 @@ export interface EditorHandle {
         h: number;
     }[];
 
-    /** Paints the enabled swimlanes (thread solid, chapter dashed) into a screen-space canvas behind
-     * the nodes, using the current pan/zoom transform. */
+    /**
+     * Paints what lies behind the nodes into a screen-space canvas, under the current pan and zoom:
+     * the dotted grid, then the groups - see `canvasGround` for how each grouping is drawn.
+     */
     drawSwimlanesTo(
         canvas: HTMLCanvasElement,
         showThread: boolean,
         showChapter: boolean,
+        showGrid: boolean,
     ): void;
 
     /**
@@ -212,6 +242,12 @@ export interface EditorHandle {
      * instead of re-rendering every node like `refreshMode`.
      */
     repaintNodes(nodeIds: Iterable<string>): void;
+
+    /**
+     * Repaints every mounted node, without a re-measure. For a change every node draws the same way
+     * and that does not move a row: which name a type chip shows.
+     */
+    repaintAllNodes(): void;
 
     /**
      * Repaints everything drawn in a branch colour, after the campaign's branch list changed and so

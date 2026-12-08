@@ -7,11 +7,13 @@
 // in until the reader zooms in past K_DETAIL, and then only the nodes in view mount.
 
 import { shouldShowOverview } from "../lodPolicy";
+import { rewardLinkedIds } from "../rewardDot";
+import { edgeMerges, mergingTargets } from "../edgeRoute";
 import { Extent, fitZoom } from "../viewportFit";
 import { type Branches } from "./branches";
 import { K_DETAIL, MEASURE_FRAME_BUDGET } from "./constants";
 import { type EditorCore, type ModelNode } from "./core";
-import { StoryConnection, StoryNode } from "./node";
+import { StoryConnection, StoryNode, sourceOutputOf } from "./node";
 import { type NodeOps } from "./nodeOps";
 
 export function createLodWindow(
@@ -92,6 +94,10 @@ export function createLodWindow(
             );
             const hasIn = new Set(core.lastEdges.map((e) => e.toId));
             const hasOut = new Set(core.lastEdges.map((e) => e.fromId));
+            const rewardLinked = rewardLinkedIds(
+                core.lastEdges,
+                (id) => graphModel.get(id)?.dto,
+            );
             const created = fresh.map((id) => {
                 const m = graphModel.get(id)!;
                 const node = new StoryNode(
@@ -101,6 +107,7 @@ export function createLodWindow(
                     hasOut.has(id),
                 );
                 node.branchGlow = branchOfNodeId(id, branches);
+                node.rewardLinked = rewardLinked.has(id);
                 decorateFromSim(node);
                 mountedIds.add(id);
                 return node;
@@ -115,9 +122,13 @@ export function createLodWindow(
                 ),
             );
             // Real rete connections only for the small-graph full mount (windowed=false), where every
-            // endpoint is present. In windowed mode the LOD canvas draws ALL edges (socket-anchored
-            // beziers) consistently, so there's no per-window connection churn or mixed edge styles.
+            // endpoint is present. In windowed mode the LOD canvas draws ALL edges (on the same
+            // routes) consistently, so there's no per-window connection churn or mixed edge styles.
             if (!core.windowed) {
+                const merging = mergingTargets(
+                    core.lastEdges,
+                    (id) => graphModel.get(id)?.dto,
+                );
                 const conns: StoryConnection[] = [];
                 for (const edge of core.lastEdges) {
                     if (
@@ -150,9 +161,12 @@ export function createLodWindow(
                             edge.kind,
                             branches,
                         ),
+                        sourceOutputOf(edge, s.dto),
                     );
                     // A connection mounted after the story ran along its edge still shows the path.
                     conn.flow = flowByEdge.get(key)?.state ?? "idle";
+                    conn.merges = edgeMerges(edge, merging);
+                    conn.waypoints = session.waypoints.get(key) ?? [];
                     conns.push(conn);
                 }
                 await Promise.all(conns.map((c) => editor.addConnection(c)));

@@ -292,6 +292,140 @@ public sealed class StoryLayoutStoreTest
         Assert.Empty(NewStore(fs).Get(Rebel, [new StoryLayoutNode(XmlDir + "/story/story_main.xml", "Start")]));
     }
 
+    // ── waypoints ────────────────────────────────────────────────────────────
+
+    /// <summary>An edge of the graph, between two events of one thread.</summary>
+    private static StoryLayoutEdge Edge(string from, string to, string kind = "Prereq")
+    {
+        return new StoryLayoutEdge(Node("story_main.xml", from), Node("story_main.xml", to), kind);
+    }
+
+    private static StoryLayoutWaypoints Waypoints(StoryLayoutEdge edge, params (double X, double Y)[] points)
+    {
+        return new StoryLayoutWaypoints(edge, [.. points.Select(p => new StoryLayoutPoint(p.X, p.Y))]);
+    }
+
+    [Fact]
+    public void Waypoints_RoundTripPerEdge()
+    {
+        var (store, fs) = Build();
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20), (30, 40))]);
+
+        var back = Assert.Single(NewStore(fs).GetWaypoints(Rebel, [Edge("Start", "Next"), Edge("Next", "End")]));
+        Assert.Equal(Edge("Start", "Next"), back.Edge);
+        Assert.Equal([new StoryLayoutPoint(10, 20), new StoryLayoutPoint(30, 40)], back.Points);
+    }
+
+    // Two edges between the same events - a requirement and a flag, say - are two lines on the
+    // canvas, each with its own corners.
+    [Fact]
+    public void Waypoints_BelongToTheEdgeOfTheirKind()
+    {
+        var (store, _) = Build();
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        Assert.Empty(store.GetWaypoints(Rebel, [Edge("Start", "Next", "Flag")]));
+    }
+
+    [Fact]
+    public void Waypoints_NoneLeft_RemovesTheEdgeFromTheFile()
+    {
+        var (store, fs) = Build();
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"))]);
+
+        Assert.Empty(NewStore(fs).GetWaypoints(Rebel, [Edge("Start", "Next")]));
+        Assert.DoesNotContain("\"points\"", fs.File.ReadAllText(Sidecar(fs)));
+    }
+
+    [Fact]
+    public void Waypoints_UpsertByEdge_KeepOthers()
+    {
+        var (store, _) = Build();
+        store.SetWaypoints(Rebel,
+            [Waypoints(Edge("Start", "Next"), (1, 1)), Waypoints(Edge("Next", "End"), (2, 2))]);
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (9, 9))]);
+
+        var back = store.GetWaypoints(Rebel, [Edge("Start", "Next"), Edge("Next", "End")]);
+        Assert.Equal(9, back.Single(w => w.Edge.To.EventName == "Next").Points.Single().X);
+        Assert.Equal(2, back.Single(w => w.Edge.To.EventName == "End").Points.Single().X);
+    }
+
+    // Arrange saves every node's position; the corners an author set stay where they were put.
+    [Fact]
+    public void Waypoints_SurviveSavingThePositions()
+    {
+        var (store, _) = Build();
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        store.Set(Rebel, [
+            new StoryLayoutEntry(Thread("story_main.xml"), "Start", 1, 1),
+            new StoryLayoutEntry(Thread("story_main.xml"), "Next", 2, 2)
+        ]);
+
+        Assert.Single(store.GetWaypoints(Rebel, [Edge("Start", "Next")]));
+    }
+
+    [Fact]
+    public void Waypoints_NameNeitherThreadNorEvent()
+    {
+        var (store, fs) = Build();
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        var text = fs.File.ReadAllText(Sidecar(fs));
+        Assert.DoesNotContain("story_main", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Start", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Waypoints_OtherFactionSeesNone()
+    {
+        var (store, _) = Build();
+
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        Assert.Empty(store.GetWaypoints(Empire, [Edge("Start", "Next")]));
+    }
+
+    [Fact]
+    public void Waypoints_EndOutsideTheProject_AreNotWritten()
+    {
+        var (store, fs) = Build();
+        var outside = new StoryLayoutEdge(
+            new StoryLayoutNode("", "", "file:///elsewhere/story.xml#e#or"), Node("story_main.xml", "Next"), "Prereq");
+
+        store.SetWaypoints(Rebel, [Waypoints(outside, (1, 2))]);
+
+        Assert.Empty(store.GetWaypoints(Rebel, [outside]));
+        Assert.DoesNotContain("\"points\"", fs.File.ReadAllText(Sidecar(fs)));
+    }
+
+    // ── version 1: positions only ────────────────────────────────────────────
+
+    [Fact]
+    public void Version1Sidecar_KeepsItsPositions_AndIsWrittenWithRoomForWaypoints()
+    {
+        var (_, fs) = Build();
+        var bucket = ProjectDocumentKeys.GraphKey("GC", "Rebel").ToString();
+        var key = DocumentKey.Composite("data/xml/story_main.xml", "Start").ToString();
+        fs.AddFile(Path.Combine(ProjectDir, ".aetswg", "story-layout.json"), new MockFileData(
+            $$$"""{"_type":"aetswg.StoryLayout","_typeVersion":"aetswg-1.0.0","graphs":{"{{{bucket}}}":[{"key":"{{{key}}}","x":7,"y":8}]}}"""));
+        var store = NewStore(fs);
+
+        Assert.Equal(7, Assert.Single(store.Get(Rebel, [Node("story_main.xml", "Start")])).X);
+        store.SetWaypoints(Rebel, [Waypoints(Edge("Start", "Next"), (10, 20))]);
+
+        var written = JsonNode.Parse(fs.File.ReadAllText(Sidecar(fs)))!.AsObject();
+        Assert.Equal(StoryLayoutDocument.Version.ToString(), (string?)written["_typeVersion"]);
+        Assert.Single(written["graphs"]![bucket]!.AsArray());
+        Assert.Single(written["waypoints"]![bucket]!.AsArray());
+    }
+
     // ── the shape guard ──────────────────────────────────────────────────────
 
     [Fact]
@@ -301,7 +435,8 @@ public sealed class StoryLayoutStoreTest
             StoryLayoutDocument.Shape.Matches(typeof(StoryLayoutDocument.Payload),
                 StoryLayoutDocument.Version),
             $"'{StoryLayoutDocument.TypeName}' changed shape. Bump its version, add a migration "
-            + "from the old one, and re-pin the signature.");
+            + "from the old one, and re-pin the signature: "
+            + DocumentSignature.Of(typeof(StoryLayoutDocument.Payload)));
     }
 
     private sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService

@@ -97,6 +97,38 @@ public sealed class UserStateStoreTest
             new SetUserEntryParams("x", new DockSize(), null, new EncyclopediaScreen())));
     }
 
+    // The story graph's dotted grid is a choice about the viewer, not about the mod (#223): it follows
+    // the person from one project to the next.
+    [Fact]
+    public async Task CanvasView_IsKeptAtItsPath()
+    {
+        var fs = new MockFileSystem();
+        await Set(NewStore(fs),
+            new SetUserEntryParams("storyGraph/canvas", null, null, null, new CanvasView { Grid = false }));
+
+        var state = await new GetUserStateHandler(NewStore(fs)).Handle(new GetUserStateParams(),
+            CancellationToken.None);
+
+        var canvas = Assert.Single(state.Canvases);
+        Assert.Equal("storyGraph/canvas", canvas.Path);
+        Assert.False(canvas.Value.Grid);
+        var written = JsonNode.Parse(fs.File.ReadAllText(FilePath))!.AsObject();
+        Assert.Equal("aetswg.CanvasView", (string?)written["canvases"]!["storyGraph/canvas"]!["_type"]);
+    }
+
+    [Fact]
+    public void CanvasView_ShowsTheGridByDefault()
+    {
+        Assert.True(new CanvasView().Grid);
+    }
+
+    [Fact]
+    public async Task CanvasViewBesideAnotherValue_IsRefused()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Set(NewStore(new MockFileSystem()),
+            new SetUserEntryParams("x", new DockSize(), null, null, new CanvasView())));
+    }
+
     [Fact]
     public async Task EntryWithNoValue_RemovesWhatIsAtItsPath()
     {

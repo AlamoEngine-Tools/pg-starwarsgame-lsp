@@ -112,7 +112,7 @@
   "config.editors.storyTypeNames.enumItemLabels.0": "Display names",
   "config.editors.storyTypeNames.enumItemLabels.1": "Technical names",
   "config.editors.storyTypeNames.markdownDescription": "The name an event or reward type carries on its tile in the story graph's palette. The tile's tooltip holds the other name, and the palette's search finds a type by either.",
-  "config.editors.storyTypeNames.markdownEnumDescriptions.0": "The type's name in words, such as *Time elapsed*.",
+  "config.editors.storyTypeNames.markdownEnumDescriptions.0": "The type's name in words, such as *Seconds Elapsed*.",
   "config.editors.storyTypeNames.markdownEnumDescriptions.1": "The name XML writes, such as `STORY_ELAPSED`.",
   "customEditor.modelPreview.displayName": "Alamo Model Preview",
   "debugger.eaw-lua.attach.clientName.description": "The client name the game logs for this session",

@@ -862,5 +862,47 @@
   },
   "PRV-100": {
     "open": "{repo}\\eaw"
+  },
+  "STY-13": {
+    "open": "C:\\temp\\aet-test-STY-types",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-14": {
+    "open": "C:\\temp\\aet-test-STY-dots",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-15": {
+    "open": "C:\\temp\\aet-test-STY-route",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-16": {
+    "open": "C:\\temp\\aet-test-STY-waypoints",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-17": {
+    "open": "C:\\temp\\aet-test-STY-wiring",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-18": {
+    "open": "C:\\temp\\aet-test-STY-groups"
+  },
+  "STY-19": {
+    "open": "C:\\temp\\aet-test-STY-sharp"
+  },
+  "STY-20": {
+    "open": "C:\\temp\\aet-test-STY-far",
+    "settings": {
+      "aet-eaw-edit.experimental.storySimulator": true
+    }
   }
 }

@@ -1,5 +1,5 @@
 // STY-07: the story graph's palette calls a type by its display name (#222). An event's tile carries a glyph
-// and the name in words - Time elapsed - with the technical name in its tooltip; the search finds a type by
+// and the name in words - Seconds Elapsed - with the technical name in its tooltip; the search finds a type by
 // either name, and a tile found by its technical name alone shows that name while the search is set. The
 // setting aet-eaw-edit.editors.storyTypeNames switches every tile to the technical name, in the open graph.
 // The three structural tiles - New event, AND, OR - are the size of a type tile. Before, a tile carried the
@@ -108,8 +108,8 @@ describe("STY-07", () => {
     it("shows an event by its display name, with a glyph and the technical name in the tooltip", async () => {
         await inNewestWebview(async () => {
             const elapsed = await tile("STORY_ELAPSED");
-            expect(elapsed?.text).toBe("Time elapsed");
-            expect(elapsed?.title.split("\n").slice(0, 2)).toEqual(["Time elapsed", "STORY_ELAPSED"]);
+            expect(elapsed?.text).toBe("Seconds Elapsed");
+            expect(elapsed?.title.split("\n").slice(0, 2)).toEqual(["Seconds Elapsed", "STORY_ELAPSED"]);
             expect(elapsed?.glyph).toBe(true);
             expect(elapsed?.technicalRows).toBe(false);
         });
@@ -118,7 +118,7 @@ describe("STY-07", () => {
     it("draws New event, AND and OR at the size of a type tile", async () => {
         await inNewestWebview(async () => {
             const all = await sizes();
-            const type = all["Time elapsed"];
+            const type = all["Seconds Elapsed"];
             expect(type).toMatch(/^\d+x\d+$/);
             expect({ "New event": all["New event"], AND: all["AND"], OR: all["OR"] }).toEqual({
                 "New event": type,
@@ -130,22 +130,22 @@ describe("STY-07", () => {
 
     it("finds a type by either name, and shows the technical name where only that matched", async () => {
         await inNewestWebview(async () => {
-            await search("time el");
+            await search("seconds el");
             expect(await shown()).toContain("STORY_ELAPSED");
-            expect((await tile("STORY_ELAPSED"))?.text).toBe("Time elapsed");
+            expect((await tile("STORY_ELAPSED"))?.text).toBe("Seconds Elapsed");
 
-            // By the technical name alone: the display name is Movie finished.
+            // By the technical name alone: the display name is Movie Done.
             await search("movie_done");
             expect(await shown()).toEqual(["STORY_MOVIE_DONE"]);
             const movie = await tile("STORY_MOVIE_DONE");
             expect(movie?.text).toBe("STORY_MOVIE_DONE");
-            expect(movie?.title.split("\n").slice(0, 2)).toEqual(["STORY_MOVIE_DONE", "Movie finished"]);
+            expect(movie?.title.split("\n").slice(0, 2)).toEqual(["STORY_MOVIE_DONE", "Movie Done"]);
 
-            // A reward, which carries no glyph, by its display name.
+            // A reward, with a glyph of its own, by its display name.
             await search("trigger event");
             const trigger = await tile("TRIGGER_EVENT");
-            expect(trigger?.text).toBe("Trigger event");
-            expect(trigger?.glyph).toBe(false);
+            expect(trigger?.text).toBe("Trigger Event");
+            expect(trigger?.glyph).toBe(true);
             await search("");
         });
     });
@@ -158,10 +158,10 @@ describe("STY-07", () => {
                 timeoutMsg: "The tiles kept their display names",
             });
             const elapsed = await tile("STORY_ELAPSED");
-            expect(elapsed?.title.split("\n").slice(0, 2)).toEqual(["STORY_ELAPSED", "Time elapsed"]);
+            expect(elapsed?.title.split("\n").slice(0, 2)).toEqual(["STORY_ELAPSED", "Seconds Elapsed"]);
             expect(elapsed?.technicalRows).toBe(true);
             // Still found by the name it no longer shows.
-            await search("time el");
+            await search("seconds el");
             expect(await shown()).toContain("STORY_ELAPSED");
             await search("");
         });

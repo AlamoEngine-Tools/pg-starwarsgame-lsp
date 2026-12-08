@@ -22,15 +22,20 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 ///         looking as though it did not. The graph buckets are hashed by the same rule. See
 ///         <see cref="DocumentKey.Composite" />.
 ///     </para>
+///     <para>
+///         Version 2 adds the corners an author sets on an edge, per graph beside its positions. An
+///         edge is named by its two ends' keys and its kind, hashed together by the same rule, so the
+///         file still names no thread and no event.
+///     </para>
 /// </remarks>
 public static class StoryLayoutDocument
 {
     public const string TypeName = "aetswg.StoryLayout";
 
-    public static readonly TypeVersion Version = TypeVersion.Of("aetswg", 1);
+    public static readonly TypeVersion Version = TypeVersion.Of("aetswg", 2);
 
     public static readonly DocumentShapePin Shape = new(
-        TypeName, Version, "dabc4f8e400faa4c19a93300b8ab5a1956644acfb41068fc10fdf64117aba9c4");
+        TypeName, Version, "017dfe7211e6d0b2a4c6fba3107d19d2991d163aa99b4ab0a4e46e49c2f09703");
 
     /// <summary>
     ///     The document's type and its steps, given a way to resolve the base names version zero
@@ -41,7 +46,8 @@ public static class StoryLayoutDocument
         Func<string, string, Guid?> nodeKeyForBaseName, Func<string, Guid> graphKey)
     {
         return new MigrationInventory(
-            [new TypeRegistration(TypeName, Version)], [new NameNodesByKey(nodeKeyForBaseName, graphKey)]);
+            [new TypeRegistration(TypeName, Version)],
+            [new NameNodesByKey(nodeKeyForBaseName, graphKey), new MakeRoomForWaypoints()]);
     }
 
     /// <summary>
@@ -62,6 +68,49 @@ public static class StoryLayoutDocument
     public sealed record Payload
     {
         public Dictionary<string, List<Entry>> Graphs { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The corners set on a graph's edges, keyed by the graph as <see cref="Graphs" /> is.</summary>
+        public Dictionary<string, List<EdgeWaypoints>> Waypoints { get; init; } =
+            new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     One edge's corners, in the order the edge passes them. Which edge it is - its two ends and
+    ///     its kind together - is the key, hashed whole.
+    /// </summary>
+    public sealed record EdgeWaypoints
+    {
+        public Guid Key { get; init; }
+        public List<Point> Points { get; init; } = [];
+    }
+
+    /// <summary>A point on the canvas, in the coordinates node positions use.</summary>
+    public sealed record Point
+    {
+        public double X { get; init; }
+        public double Y { get; init; }
+    }
+
+    /// <summary>
+    ///     Version 1 held positions only. Nothing in it changes; the file gains an empty place for the
+    ///     corners, so every version-2 file has one.
+    /// </summary>
+    private sealed class MakeRoomForWaypoints : ITypeMigration
+    {
+        // The interface member returns the outer constant it is named after; hiding it is the point.
+        // ReSharper disable once MemberHidesStaticFromOuterClass
+        public string TypeName => StoryLayoutDocument.TypeName;
+        public TypeVersion To => Version;
+
+        // Nothing for the user to do: every position is kept as it was.
+        public CatalogueText? UserNotice => null;
+
+        public JsonNode Migrate(JsonNode document)
+        {
+            if (document is JsonObject root && root["waypoints"] is not JsonObject)
+                root["waypoints"] = new JsonObject();
+            return document;
+        }
     }
 
     /// <summary>
@@ -78,7 +127,7 @@ public static class StoryLayoutDocument
         // The interface member returns the outer constant it is named after; hiding it is the point.
         // ReSharper disable once MemberHidesStaticFromOuterClass
         public string TypeName => StoryLayoutDocument.TypeName;
-        public TypeVersion To => Version;
+        public TypeVersion To => TypeVersion.Of("aetswg", 1);
         public bool AdoptsUnversioned => true;
 
         /// <summary>

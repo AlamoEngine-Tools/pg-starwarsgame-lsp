@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Campaigns>
+<Campaign Name="Dots_Campaign">
+<Is_Story_Campaign>true</Is_Story_Campaign>
+<Empire_Story_Name>Story_Plots_Dots.xml</Empire_Story_Name>
+</Campaign>
+</Campaigns>

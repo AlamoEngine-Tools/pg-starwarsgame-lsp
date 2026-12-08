@@ -44,6 +44,45 @@ export const JUNCTION_TOKEN = "--colour-data-neutral";
 /** An event whose lifecycle the server did not name. Quiet, because it says nothing. */
 export const UNKNOWN_LIFECYCLE_TOKEN = "--colour-faint";
 
+/** The token an event's lifecycle is drawn in; a lifecycle the server did not name is quiet. */
+export function lifecycleToken(lifecycle: string | null | undefined): string {
+    return (
+        LIFECYCLE_TOKENS[lifecycle as keyof typeof LIFECYCLE_TOKENS] ??
+        UNKNOWN_LIFECYCLE_TOKEN
+    );
+}
+
+/**
+ * The colour family of a palette step, keyed heuristically off the type name (there is no per-type
+ * art): flags amber, battles red, media purple, timing yellow, event control blue. The point is
+ * at-a-glance grouping, not an exact taxonomy. A token, so the canvas resolves it as the page does.
+ */
+export function stepToken(category: string, name: string | null): string {
+    if (category === "blank") {
+        return "--colour-data-neutral";
+    }
+    if (category === "andJunction" || category === "orJunction") {
+        return "--colour-data-purple";
+    }
+    const n = (name ?? "").toUpperCase();
+    if (/FLAG/.test(n)) {
+        return "--colour-data-orange";
+    }
+    if (/TACTICAL|VICTORY|MISSION|LAND|SPACE|BATTLE|CONQUER|BOMBARD/.test(n)) {
+        return "--colour-data-red";
+    }
+    if (/DIALOG|SPEECH|NOTIF|MOVIE|SOUND|MUSIC|CAMERA|SUBTITLE|TEXT/.test(n)) {
+        return "--colour-data-purple";
+    }
+    if (/ELAPSED|TIME|TIMER|CLOCK/.test(n)) {
+        return "--colour-data-yellow";
+    }
+    if (/TRIGGER|RESET|DISABLE|ACTIVATE|ENABLE|EVENT|PLOT|ELEMENT/.test(n)) {
+        return "--colour-data-blue";
+    }
+    return category === "reward" ? "--colour-data-green" : "--colour-data-blue";
+}
+
 /**
  * What an edge's colour and dash pattern mean.
  *

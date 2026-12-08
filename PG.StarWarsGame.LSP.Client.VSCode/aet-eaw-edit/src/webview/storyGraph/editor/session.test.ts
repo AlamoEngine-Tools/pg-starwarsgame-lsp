@@ -27,6 +27,8 @@ function page(log: string[]): StoryEditorBus {
         commandRequested: note("commandRequested"),
         stageConfirmRequested: note("stageConfirmRequested"),
         layoutChanged: note("layoutChanged"),
+        waypointsChanged: note("waypointsChanged"),
+        rewardWireReleased: note("rewardWireReleased"),
         xmlRequested: note("xmlRequested"),
         referenceRequested: note("referenceRequested"),
         paramOptions: () => Promise.resolve([]),

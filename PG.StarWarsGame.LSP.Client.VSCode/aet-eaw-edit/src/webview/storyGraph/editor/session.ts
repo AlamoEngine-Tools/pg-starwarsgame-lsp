@@ -21,10 +21,12 @@ import {
     PREVIEW_KINDS,
 } from "../../staging";
 import { readOnlyOwnerOf } from "../dependencyEdit";
+import { type RoutePoint } from "../edgeRoute";
 import { FrameNotifier } from "../frameNotifier";
 import { type BranchColour, branchColours } from "../palette";
 import { type PathDirection } from "../pathDirection";
 import { StagedRenames } from "../stagedRenames";
+import { type TypeNames } from "../typeNames";
 import { type StoryNote } from "../typeNotes";
 import { type StoryEditorBus } from "./bus";
 
@@ -73,9 +75,25 @@ export class EditorSession<TEditor extends SessionEditor = SessionEditor> {
     /** Event or reward type name to what the schema says about it. Set from the schema message. */
     readonly typeNotes = new Map<string, StoryNote[]>();
 
+    /**
+     * What a node's type chip calls a type: the name the type names setting picks, from the
+     * schema's display names. The page sets it from the schema message and the setting, as it does
+     * the palette's, and repaints the nodes; an empty map is the technical names.
+     */
+    typeNames: { event: TypeNames; reward: TypeNames } = {
+        event: { mode: "display", labels: new Map() },
+        reward: { mode: "display", labels: new Map() },
+    };
+
     /** Event or reward type name to its param schema. Set from the schema message. */
     readonly eventTypeParams = new Map<string, StoryParamSchemaDto[]>();
     readonly rewardTypeParams = new Map<string, StoryParamSchemaDto[]>();
+
+    /**
+     * The corners set on the graph's edges, by `edgeKey`. Replaced by every graph message, which
+     * carries what the layout sidecar holds; a connection and the canvases read an edge's from here.
+     */
+    readonly waypoints = new Map<string, readonly RoutePoint[]>();
 
     /** Diagnostics per node id, from the Validate action. */
     readonly nodeDiagnostics = new Map<string, StoryDiagnosticDto[]>();
@@ -186,6 +204,13 @@ export class EditorSession<TEditor extends SessionEditor = SessionEditor> {
         this.staged.length = 0;
         this.stagedRenames.clear();
         this.bus.emit("pendingChanged");
+    }
+
+    /** Asks for a preview graph for a staged edit whose edges only the server can derive. */
+    requestPreview(): void {
+        if (this.mode === "edit") {
+            this.schedulePreview();
+        }
     }
 
     /**

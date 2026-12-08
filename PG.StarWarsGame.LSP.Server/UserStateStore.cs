@@ -14,7 +14,8 @@ namespace PG.StarWarsGame.LSP.Server;
 
 /// <summary>
 ///     What follows the person across every project (#505), each by the UI path of the element it
-///     belongs to: a comfortable dock width, the preview's room, the screen the encyclopedia is drawn for.
+///     belongs to: a comfortable dock width, the preview's room, the screen the encyclopedia is drawn for,
+///     what a graph canvas draws behind its nodes.
 /// </summary>
 public sealed record UserState
 {
@@ -26,6 +27,9 @@ public sealed record UserState
 
     /// <summary>The encyclopedia's screen, by the UI path of its control.</summary>
     public Dictionary<string, EncyclopediaScreen> Screens { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>A graph canvas's view, by the UI path of the canvas (<c>storyGraph/canvas</c>).</summary>
+    public Dictionary<string, CanvasView> Canvases { get; init; } = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     Each preview page's layout as the person arranged it (#347), by the UI path of the page
@@ -41,7 +45,7 @@ public static class UserStateDocument
     public static readonly TypeVersion Version = TypeVersion.Of("aetswg", 1);
 
     public static readonly DocumentShapePin Shape = new(
-        TypeName, Version, "23746fc48fffa5cdc6e87e925c1b49a38ee7ee00672803a3545c2761708c143f");
+        TypeName, Version, "3669eabf101628bb6b7d3ae09b8544d0dcea67ea7fb9531868e5d44535425e70");
 
     /// <summary>
     ///     The document and the data objects it holds. No steps: it was versioned from its first
@@ -122,18 +126,21 @@ public sealed record SetUserEntryParams(
     string Path,
     DockSize? Dock,
     PreviewRoom? Room,
-    EncyclopediaScreen? Screen) : IRequest<UserStateDto>;
+    EncyclopediaScreen? Screen,
+    CanvasView? Canvas = null) : IRequest<UserStateDto>;
 
 [PublicAPI]
 public sealed record UserStateDto(
     IReadOnlyList<ViewEntryDto<DockSize>> Docks,
     IReadOnlyList<ViewEntryDto<PreviewRoom>> Rooms,
-    IReadOnlyList<ViewEntryDto<EncyclopediaScreen>> Screens)
+    IReadOnlyList<ViewEntryDto<EncyclopediaScreen>> Screens,
+    IReadOnlyList<ViewEntryDto<CanvasView>> Canvases)
 {
     public static UserStateDto Of(UserState state)
     {
         return new UserStateDto(
-            ViewStateDto.Entries(state.Docks), ViewStateDto.Entries(state.Rooms), ViewStateDto.Entries(state.Screens));
+            ViewStateDto.Entries(state.Docks), ViewStateDto.Entries(state.Rooms), ViewStateDto.Entries(state.Screens),
+            ViewStateDto.Entries(state.Canvases));
     }
 }
 
@@ -152,14 +159,15 @@ public sealed class SetUserEntryHandler(IUserStateStore store)
     public Task<UserStateDto> Handle(SetUserEntryParams request, CancellationToken ct)
     {
         ViewEntries.RequirePath(request.Path);
-        ViewEntries.RequireAtMostOne(request.Dock, request.Room, request.Screen);
+        ViewEntries.RequireAtMostOne(request.Dock, request.Room, request.Screen, request.Canvas);
 
         var path = request.Path;
         var updated = store.Update(current => current with
         {
             Docks = ViewEntries.Put(current.Docks, path, request.Dock),
             Rooms = ViewEntries.Put(current.Rooms, path, request.Room),
-            Screens = ViewEntries.Put(current.Screens, path, request.Screen)
+            Screens = ViewEntries.Put(current.Screens, path, request.Screen),
+            Canvases = ViewEntries.Put(current.Canvases, path, request.Canvas)
         });
         return Task.FromResult(UserStateDto.Of(updated));
     }

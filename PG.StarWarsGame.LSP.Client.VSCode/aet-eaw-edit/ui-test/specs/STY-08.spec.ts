@@ -84,7 +84,7 @@ describe("STY-08", () => {
             await pressPill("STORY_ELAPSED");
 
             const open = await doc("STORY_ELAPSED");
-            expect(open?.title).toBe("Time elapsed");
+            expect(open?.title).toBe("Seconds Elapsed");
             expect(open?.subtitle).toBe("STORY_ELAPSED");
             expect(open?.text).toContain("Fires after the specified number of seconds have elapsed.");
             // Its one parameter: the position, the name, what it holds, that it is optional.
@@ -101,7 +101,7 @@ describe("STY-08", () => {
         await inNewestWebview(async () => {
             await pressPill("STORY_FLAG");
             const flag = await doc("STORY_FLAG");
-            expect(flag?.title).toBe("Flag compared");
+            expect(flag?.title).toBe("Evaluate Flag");
             expect(Math.abs(flag?.tailOffPill ?? NaN)).toBeLessThanOrEqual(SLACK);
             expect((await pill("STORY_ELAPSED")).expanded).toBe("false");
 

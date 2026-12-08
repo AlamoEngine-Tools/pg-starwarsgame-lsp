@@ -19,12 +19,17 @@ import {
     resolvePath,
 } from "../../simPlayback";
 import { LIFECYCLE_TOKENS } from "../palette";
+import {
+    edgeKey,
+    edgeMerges,
+    mergingTargets,
+    routeThrough,
+} from "../edgeRoute";
 import { type SimLenses } from "../SimDock";
 import { type Branches } from "./branches";
-import { K_LABEL } from "./constants";
 import { type EditorCore } from "./core";
 import { type EditorHandle } from "./handle";
-import { StoryConnection, overviewToken } from "./node";
+import { StoryConnection, edgeEnds, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
 
 export function simHandle(
@@ -375,7 +380,11 @@ export function simHandle(
                 return flowByEdge.size > 0;
             }
             const { k, x, y } = area.area.transform;
-            const bezier = k >= K_LABEL;
+            // On the routes the edges under it take (see drawLodTo): square-cornered at every zoom.
+            const merging = mergingTargets(
+                core.lastEdges,
+                (id) => graphModel.get(id)?.dto,
+            );
             const colour = colourResolver(container);
             ctx.strokeStyle = colour(LIFECYCLE_TOKENS.Fired);
             ctx.lineCap = "round";
@@ -399,10 +408,11 @@ export function simHandle(
                     if (!a || !b) {
                         continue;
                     }
-                    const x1 = (a.x + a.w) * k + x,
-                        y1 = (a.y + a.h / 2) * k + y;
-                    const x2 = b.x * k + x,
-                        y2 = (b.y + b.h / 2) * k + y;
+                    const ends = edgeEnds(session, edge, a, b);
+                    const x1 = ends.x1 * k + x,
+                        y1 = ends.y1 * k + y;
+                    const x2 = ends.x2 * k + x,
+                        y2 = ends.y2 * k + y;
                     if (
                         (x1 < 0 && x2 < 0) ||
                         (x1 > w && x2 > w) ||
@@ -413,11 +423,16 @@ export function simHandle(
                     }
                     any = true;
                     ctx.moveTo(x1, y1);
-                    if (bezier) {
-                        const dx = Math.max(20, Math.abs(x2 - x1) * 0.4);
-                        ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
-                    } else {
-                        ctx.lineTo(x2, y2);
+                    const route = routeThrough(
+                        { x: ends.x1, y: ends.y1 },
+                        session.waypoints.get(
+                            edgeKey(edge.fromId, edge.toId, edge.kind),
+                        ) ?? [],
+                        { x: ends.x2, y: ends.y2 },
+                        edgeMerges(edge, merging),
+                    );
+                    for (const q of route.slice(1)) {
+                        ctx.lineTo(q.x * k + x, q.y * k + y);
                     }
                 }
                 if (any) {

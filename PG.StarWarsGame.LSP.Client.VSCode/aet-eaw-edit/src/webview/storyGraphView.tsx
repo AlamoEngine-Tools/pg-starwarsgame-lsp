@@ -79,15 +79,28 @@ import { sendCommand } from "./storyGraph/editor/commands";
 import { createEditor } from "./storyGraph/editor/createEditor";
 import { type EditorHandle, type Session } from "./storyGraph/editor/handle";
 import {
-    EVENT_HEADER_H,
+    EVENT_BAND_H,
     EVENT_ROW_H,
+    EVENT_STRIP_H,
     StoryConnection,
     StoryNode,
     type Schemes,
 } from "./storyGraph/editor/node";
 import { eventIcon } from "./storyGraph/eventIcons";
+import { rewardIcon } from "./storyGraph/rewardIcons";
+import { rewardDot } from "./storyGraph/rewardDot";
+import {
+    edgeKey,
+    mergePoint,
+    routePath,
+    routeThrough,
+    type RoutePoint,
+    waypointInsertIndex,
+} from "./storyGraph/edgeRoute";
 import { facetList } from "./storyGraph/facets";
 import { PathFilterMenu } from "./storyGraph/PathFilterMenu";
+import { RewardDropList } from "./storyGraph/RewardDropList";
+import { freshName, type NewTarget } from "./storyGraph/rewardReach";
 import { noteBadge, type StoryNote } from "./storyGraph/typeNotes";
 import { noteLine, pillSeverity, type TypeDoc } from "./storyGraph/typeDocs";
 import { TypeInfoFlyout, type TypeInfo } from "./storyGraph/TypeInfoFlyout";
@@ -101,12 +114,7 @@ import {
     type TypeNames,
 } from "./storyGraph/typeNames";
 import { type PathDirection } from "./storyGraph/pathDirection";
-import {
-    CANVAS_ZOOM_MAX,
-    CANVAS_ZOOM_MIN,
-    stepZoom,
-} from "./storyGraph/canvasZoom";
-import { ZoomSlider } from "./shared/ZoomSlider";
+import { stepZoom } from "./storyGraph/canvasZoom";
 import { booleanParamLabel, paramLabel } from "./storyGraph/paramLabels";
 import { paramRowSpecs } from "./storyGraph/paramRows";
 import {
@@ -122,6 +130,7 @@ import {
     StoryDiagnosticDto,
     StoryGraphEdgeDto,
     StoryGraphNodeDto,
+    StoryLayoutEdgeDto,
     StoryLayoutEntryDto,
     StoryParamOptionDto,
     StoryParamSchemaDto,
@@ -163,6 +172,7 @@ import {
     branchColours,
     EDGE_KINDS,
     LIFECYCLE_TOKENS,
+    stepToken,
 } from "./storyGraph/palette";
 
 // The wire shapes come from ../protocol - one declaration shared with the extension host that
@@ -364,6 +374,12 @@ interface PaletteDrag {
 /** A pending create form: the dragged preset plus (if dropped on the canvas) its landing spot. */
 interface CreateRequest extends PaletteDrag {
     position: { x: number; y: number } | null;
+    /** A battle made from a reward's wire: the reward parameter that names its plot file. */
+    reward?: {
+        sourceId: string;
+        position: number;
+        threadUri: string | null;
+    };
 }
 
 const PALETTE_DRAG_MIME = "application/x-story-palette";
@@ -762,7 +778,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: var(--space-4) var(--space-8) var(--space-6);
+    padding: 0 0 var(--space-6);
     font-size: var(--font-size-11);
     /* Simulation overlay: fire count, top-right, outside the border so it never covers the name. */
 
@@ -873,35 +889,66 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         text-decoration: line-through;
     }
 
-    .header {
+    /* The headband: the trigger's family colour (set inline), its type over the event's name, and
+       the node's buttons. It spans the card edge to edge; the rows below keep their inset. */
+
+    .band {
         display: flex;
         align-items: center;
         gap: var(--space-2);
-        height: ${EVENT_HEADER_H}px;
+        height: ${EVENT_BAND_H}px;
+        box-sizing: border-box;
         flex-shrink: 0;
-        border-bottom: var(--space-1) solid var(--colour-line);
-        margin-bottom: var(--space-2);
+        padding: 0 var(--space-6) 0 var(--space-8);
+        /* The card's own radius less its 2px border, so the band follows the inside of the
+           corner instead of poking through it. */
+        border-radius: calc(var(--radius-6) - 2px) calc(var(--radius-6) - 2px) 0
+            0;
+    }
+
+    .band-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+
+    .band-type,
+    .band-name {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+
+    .band-type .type-empty {
+        padding: 0;
+        border: none;
     }
 
     /* Same Drag.NoDrag wrapper-span problem as .row > span: the wrappers are plain inline spans,
-       so a long title never shrinks and pushes the icon buttons out of the node. The first span
-       wraps the title (flexes and shrinks); the rest wrap icon buttons (keep natural size). */
+       so a long title never shrinks and pushes the icon buttons out of the node. In the name line
+       the first span wraps the rename box (flexes and shrinks); everywhere else a span wraps an
+       icon button (keeps its natural size). */
 
-    .header > span {
+    .band > span,
+    .band-name > span {
         flex-shrink: 0;
         display: flex;
         min-width: 0;
     }
 
-    .header > span:first-of-type {
+    .band-name > span:first-of-type {
         flex: 1;
     }
 
-    .header .title,
-    .header input.title-edit {
+    .band .title,
+    .band input.title-edit {
         flex: 1;
         min-width: 0;
         font-weight: bold;
+        font-size: var(--font-size-12);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -909,11 +956,11 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
 
     /* The title is the node's drag handle - grab it to move the node (rename is the ✎ button). */
 
-    .header .title {
+    .band .title {
         cursor: move;
     }
 
-    .header input.title-edit {
+    .band input.title-edit {
         background: var(--colour-input);
         color: var(--colour-input-ink);
         border: var(--space-1) solid var(--colour-focus);
@@ -922,7 +969,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         padding: 0 var(--space-2);
     }
 
-    .header button {
+    .band button {
         flex-shrink: 0;
         background: transparent;
         border: none;
@@ -933,12 +980,99 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         line-height: 1.6;
     }
 
-    .header button:hover {
+    .band button:hover {
         color: var(--colour-editor-ink);
     }
 
-    .header button.danger:hover {
+    .band button.danger:hover {
         color: var(--colour-critical);
+    }
+
+    /* A type as its node names it, in the band and in the strip: the glyph in the family colour
+       (set inline), then the name. */
+
+    .type-name {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-4);
+        min-width: 0;
+    }
+
+    .type-glyph {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .type-name-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* The reward's strip: the Reward section's head, washed in the reward's colour with an edge
+       of it (set inline). Empty, it is the dashed place a reward tile is dropped. */
+
+    .reward-strip {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        height: ${EVENT_STRIP_H}px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        padding: 0 var(--space-8);
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+
+    .reward-strip > span:first-of-type {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+    }
+
+    .strip-toggle {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        cursor: pointer;
+    }
+
+    .strip-toggle .type-name-text {
+        font-weight: 600;
+    }
+
+    .strip-summary {
+        flex: 1;
+        min-width: 0;
+        color: var(--colour-muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .reward-strip.empty {
+        border-top: none;
+        padding: var(--space-2) var(--space-6);
+    }
+
+    .strip-drop {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: var(--space-4);
+        padding: 0 var(--space-6);
+        border: var(--space-1) dashed var(--colour-line);
+        border-radius: var(--radius-3);
+        color: var(--colour-muted);
+        font-style: italic;
+        overflow: hidden;
+        white-space: nowrap;
     }
 
     .row {
@@ -946,6 +1080,8 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         align-items: center;
         gap: var(--space-4);
         height: ${EVENT_ROW_H}px;
+        box-sizing: border-box;
+        padding: 0 var(--space-8);
         flex-shrink: 0;
     }
 
@@ -960,7 +1096,6 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
 
     .row.section-head {
         border-top: var(--space-1) solid var(--colour-line);
-        margin-top: var(--space-2);
     }
 
     .section-toggle {
@@ -1046,7 +1181,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         color: var(--colour-critical);
     }
 
-    .header .diag-badge {
+    .band .diag-badge {
         flex-shrink: 0;
         cursor: help;
     }
@@ -1055,7 +1190,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
        reads as state rather than as a warning - nothing is wrong, the edit just belongs elsewhere -
        so it takes the muted foreground, not an error colour. */
 
-    .header .ro-badge {
+    .band .ro-badge {
         display: inline-flex;
         align-items: center;
         gap: var(--space-2);
@@ -1098,18 +1233,35 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         color: var(--colour-focus);
     }
 
-    /* same socket-offset rule as NodeBox - see the comment there for why calc(), not transform. */
+    /* same socket-offset rule as NodeBox - see the comment there for why calc(), not transform. The
+       band's dots sit at its middle, so an edge meets the card at the event's name; the reward's
+       dot at the middle of its strip, on the same right edge as the band's out. */
 
     .input-socket {
         position: absolute;
         left: -7px;
-        top: calc(50% - 7px);
+        top: ${EVENT_BAND_H / 2 - 7}px;
     }
 
     .output-socket {
         position: absolute;
         right: -7px;
+        top: ${EVENT_BAND_H / 2 - 7}px;
+    }
+
+    .reward-socket {
+        position: absolute;
+        right: -7px;
         top: calc(50% - 7px);
+    }
+
+    /* A reward that could make an edge and has none yet: the dot as a ring. */
+
+    .reward-socket.hollow [data-testid="socket"] {
+        box-sizing: border-box;
+        background: var(--colour-panel);
+        border: 2px solid var(--colour-data-neutral);
+        opacity: 1;
     }
 `;
 
@@ -1417,6 +1569,8 @@ function SectionHead(props: {
     nodeId: string;
     section: NodeSection;
     summary: string | null;
+    /** A control at the head's right end - the Trigger head's remove button. */
+    end?: React.ReactNode;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const collapsed = session.isSectionCollapsed(props.nodeId, props.section);
@@ -1454,101 +1608,161 @@ function SectionHead(props: {
                     {collapsed && props.summary ? ` - ${props.summary}` : ""}
                 </span>
             </Drag.NoDrag>
+            {props.end ? <Drag.NoDrag>{props.end}</Drag.NoDrag> : null}
         </div>
     );
 }
 
 /**
- * The Type row of a Trigger/Reward section. Types are immutable: the chip shows the attached
- * type, its ✕ clears the type AND its params atomically (server `clearEventType`/`clearRewardType`);
- * an empty slot is filled by dropping a type from the palette onto the node - there is no dropdown,
- * so stale params can never survive a type change.
+ * A type as its node names it: the type's own glyph in its family colour and the name the type
+ * names setting picks, the other name in the tooltip - as the palette tile of the type shows it.
  */
-function TypeRow(props: {
+function TypeName(props: {
     kind: "trigger" | "reward";
-    typeName: string | null;
-    threadUri: string | null | undefined;
-    eventName: string;
-    readOnly: boolean;
+    typeName: string;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
-    const clearKind =
-        props.kind === "trigger" ? "clearEventType" : "clearRewardType";
+    const names =
+        props.kind === "trigger"
+            ? session.typeNames.event
+            : session.typeNames.reward;
+    const shown = tileName(names, props.typeName, "");
+    const other = otherName(names, props.typeName, "");
     return (
-        <div className="row">
-            <label>{l10n.t("Type")}</label>
-            {props.typeName ? (
-                <>
-                    <Drag.NoDrag>
-                        <span
-                            className="type-chip"
-                            style={{
-                                background: fadedBg(
-                                    stepColor(props.kind, props.typeName),
-                                ),
-                                borderColor: stepColor(
-                                    props.kind,
-                                    props.typeName,
-                                ),
-                                color: "var(--colour-editor-ink)",
-                            }}
-                            title={l10n.t(
-                                "{0} - remove the type to attach a different one",
-                                props.typeName,
-                            )}
-                        >
-                            <Icon
-                                name={
-                                    props.kind === "trigger"
-                                        ? "trigger"
-                                        : "reward"
-                                }
-                            />
-                            <span className="type-chip-name">
-                                {props.typeName}
-                            </span>
-                        </span>
-                    </Drag.NoDrag>
-                    {props.readOnly ? null : (
-                        <Drag.NoDrag>
-                            <button
-                                className="goto chip-remove"
-                                title={l10n.t(
-                                    "Remove this {0} and its parameters",
-                                    props.kind,
-                                )}
-                                onClick={() =>
-                                    sendCommand(
-                                        session,
-                                        {
-                                            kind: clearKind,
-                                            threadUri: props.threadUri,
-                                            eventName: props.eventName,
-                                        },
-                                        l10n.t(
-                                            "Remove {0} '{1}' and its parameters from '{2}'?",
-                                            props.kind,
-                                            props.typeName ?? "",
-                                            props.eventName,
-                                        ),
-                                    )
-                                }
-                            >
-                                <Icon name="detach" />
-                            </button>
-                        </Drag.NoDrag>
-                    )}
-                </>
-            ) : (
-                <span className="type-empty">
+        <span
+            className="type-name"
+            data-type={props.typeName}
+            title={[shown.text, other].filter(Boolean).join("\n")}
+        >
+            <span
+                className="type-glyph"
+                style={{ color: stepColor(props.kind, props.typeName) }}
+            >
+                <Icon
+                    name={
+                        props.kind === "trigger"
+                            ? eventIcon(props.typeName)
+                            : rewardIcon(props.typeName)
+                    }
+                    size={13}
+                />
+            </span>
+            <span className="type-name-text">{shown.text}</span>
+        </span>
+    );
+}
+
+/**
+ * Takes a type off the event. Types are immutable: this clears the type AND its params atomically
+ * (server `clearEventType`/`clearRewardType`), after a question; the empty band or strip then takes
+ * a type dropped from the palette - there is no dropdown, so stale params can never survive a type
+ * change.
+ */
+function DetachButton(props: {
+    kind: "trigger" | "reward";
+    typeName: string;
+    threadUri: string | null | undefined;
+    eventName: string;
+}): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
+    return (
+        <button
+            className="goto chip-remove"
+            title={l10n.t("Remove this {0} and its parameters", props.kind)}
+            onClick={() =>
+                sendCommand(
+                    session,
+                    {
+                        kind:
+                            props.kind === "trigger"
+                                ? "clearEventType"
+                                : "clearRewardType",
+                        threadUri: props.threadUri,
+                        eventName: props.eventName,
+                    },
+                    l10n.t(
+                        "Remove {0} '{1}' and its parameters from '{2}'?",
+                        props.kind,
+                        props.typeName,
+                        props.eventName,
+                    ),
+                )
+            }
+        >
+            <Icon name="detach" />
+        </button>
+    );
+}
+
+/**
+ * The reward's strip: the Reward section's head, washed in the reward's colour, with its glyph and
+ * name, its folded parameters, and the button that takes it off. Pressing it folds the parameters
+ * below, as a section head does. Empty, it is where a reward tile is dropped.
+ */
+function RewardStrip(props: {
+    dto: StoryGraphNodeDto;
+    readOnly: boolean;
+    summary: string | null;
+    /** The reward's own dot, on the strip's right edge, for a reward that can make an edge. */
+    dot?: React.ReactNode;
+}): React.JSX.Element {
+    const session = useEditorSession<EditorHandle>();
+    const type = props.dto.rewardType ?? null;
+    if (!type) {
+        return (
+            <div className="reward-strip empty">
+                <span className="strip-drop">
+                    <Icon name="reward" size={13} />
                     {props.readOnly
                         ? l10n.t("(none)")
-                        : l10n.t(
-                              "drop a {0} type here",
-                              props.kind === "trigger" ? "trigger" : "reward",
-                          )}
+                        : l10n.t("drop a {0} type here", "reward")}
                 </span>
+            </div>
+        );
+    }
+    const colour = stepColor("reward", type);
+    const collapsed = session.isSectionCollapsed(props.dto.id, "reward");
+    return (
+        <div
+            className="reward-strip"
+            style={{
+                background: fadedBg(colour),
+                boxShadow: `inset 3px 0 0 ${colour}`,
+            }}
+        >
+            <Drag.NoDrag>
+                <span
+                    className="strip-toggle"
+                    title={
+                        collapsed
+                            ? l10n.t("Expand the {0} section", "reward")
+                            : l10n.t("Collapse the {0} section", "reward")
+                    }
+                    onClick={() =>
+                        session.toggleSection(props.dto.id, "reward")
+                    }
+                >
+                    <Icon
+                        name={collapsed ? "collapsed" : "expanded"}
+                        size={13}
+                    />
+                    <TypeName kind="reward" typeName={type} />
+                    {collapsed && props.summary ? (
+                        <span className="strip-summary">{props.summary}</span>
+                    ) : null}
+                </span>
+            </Drag.NoDrag>
+            {props.readOnly ? null : (
+                <Drag.NoDrag>
+                    <DetachButton
+                        kind="reward"
+                        typeName={type}
+                        threadUri={props.dto.threadUri}
+                        eventName={props.dto.label}
+                    />
+                </Drag.NoDrag>
             )}
+            {props.dot}
         </div>
     );
 }
@@ -1561,6 +1775,12 @@ function EventNodeView(props: {
     const dto = props.data.dto;
     const input = props.data.inputs["in"];
     const output = props.data.outputs["out"];
+    const rewardOutput = props.data.outputs["reward"];
+    const dot = rewardDot(
+        dto,
+        session.rewardTypeParams.get(dto.rewardType ?? "") ?? [],
+        props.data.rewardLinked,
+    );
     // Edit mode is the first gate; owning the thread is the second. A thread drawn from a
     // referenced project stays visible - hiding it would hide half the graph - and reads like a
     // node in View mode, with the owner named on the mark beside its title.
@@ -1590,7 +1810,26 @@ function EventNodeView(props: {
             // gets one of these without changing how the node looks.
             title={badge?.title}
         >
-            <EventForm dto={dto} readOnly={readOnly} />
+            <EventForm
+                dto={dto}
+                readOnly={readOnly}
+                rewardDot={
+                    rewardOutput && dot !== "none" ? (
+                        <RefSocket
+                            name={
+                                dot === "hollow"
+                                    ? "reward-socket hollow"
+                                    : "reward-socket"
+                            }
+                            side="output"
+                            socketKey="reward"
+                            nodeId={props.data.id}
+                            emit={props.emit}
+                            payload={rewardOutput.socket}
+                        />
+                    ) : null
+                }
+            />
             {props.data.simFireCount > 0 ? (
                 <span
                     className="fire-badge"
@@ -1651,13 +1890,14 @@ function EventNodeView(props: {
 }
 
 /**
- * The editable body of an Event - header actions plus the General/Trigger/Reward sections. Node
- * chrome (the EventBody wrapper, lifecycle border, sockets) stays with EventNodeView; this is just
- * the form, so the node modal can mount the very same UI for a single event.
+ * The editable body of an Event - the band with its actions, then the Trigger section, the reward's
+ * strip and General. Node chrome (the EventBody wrapper, lifecycle border, the band's sockets) stays
+ * with EventNodeView, which hands in the reward's dot for the strip to carry.
  */
 function EventForm(props: {
     dto: StoryGraphNodeDto;
     readOnly: boolean;
+    rewardDot?: React.ReactNode;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const dto = props.dto;
@@ -1730,78 +1970,110 @@ function EventForm(props: {
     const eventSchema = session.eventTypeParams.get(dto.eventType ?? "") ?? [];
     const rewardSchema =
         session.rewardTypeParams.get(dto.rewardType ?? "") ?? [];
+    // A folded section says what its parameters hold; the band and the strip already name the type.
+    const paramSummary = (
+        params: { value: string }[] | null | undefined,
+    ): string | null => {
+        const values = (params ?? [])
+            .map((p) => p.value)
+            .filter((v) => v !== "");
+        return values.length > 0 ? values.join(", ") : null;
+    };
+    const trigger = dto.eventType ?? null;
 
     return (
         <>
-            <div className="header">
-                {editingTitle && !readOnly ? (
-                    <>
-                        <Drag.NoDrag>
-                            <input
-                                ref={inputRef}
-                                className="title-edit"
-                                type="text"
-                                defaultValue={
-                                    session.renameDrafts.get(dto.id) ??
-                                    dto.label
-                                }
-                                onChange={(e) =>
-                                    session.renameDrafts.set(
-                                        dto.id,
-                                        e.target.value,
-                                    )
-                                }
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                        commitTitle();
-                                    }
-                                    if (e.key === "Escape") {
-                                        cancelRename();
-                                    }
-                                }}
-                            />
-                        </Drag.NoDrag>
-                        {/* Explicit commit/cancel - an unambiguous way to apply the rename besides
+            <div
+                className="band"
+                style={{
+                    background: trigger
+                        ? bandBg(stepColor("trigger", trigger))
+                        : "var(--colour-input)",
+                }}
+            >
+                <div className="band-text">
+                    <div className="band-type">
+                        {trigger ? (
+                            <TypeName kind="trigger" typeName={trigger} />
+                        ) : (
+                            <span className="type-empty">
+                                {readOnly
+                                    ? l10n.t("(none)")
+                                    : l10n.t("drop a {0} type here", "trigger")}
+                            </span>
+                        )}
+                    </div>
+                    <div className="band-name">
+                        {editingTitle && !readOnly ? (
+                            <>
+                                <Drag.NoDrag>
+                                    <input
+                                        ref={inputRef}
+                                        className="title-edit"
+                                        type="text"
+                                        defaultValue={
+                                            session.renameDrafts.get(dto.id) ??
+                                            dto.label
+                                        }
+                                        onChange={(e) =>
+                                            session.renameDrafts.set(
+                                                dto.id,
+                                                e.target.value,
+                                            )
+                                        }
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                                commitTitle();
+                                            }
+                                            if (e.key === "Escape") {
+                                                cancelRename();
+                                            }
+                                        }}
+                                    />
+                                </Drag.NoDrag>
+                                {/* Explicit commit/cancel - an unambiguous way to apply the rename besides
                             Enter. onMouseDown+preventDefault keeps the input focused so the click
                             doesn't blur-then-fight the button; there's no onBlur commit (a blur that
                             landed anywhere would otherwise fire an unintended rename). */}
-                        <Drag.NoDrag>
-                            <button
-                                className="rename-ok"
-                                title={l10n.t("Apply rename (Enter)")}
-                                onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    commitTitle();
-                                }}
+                                <Drag.NoDrag>
+                                    <button
+                                        className="rename-ok"
+                                        title={l10n.t("Apply rename (Enter)")}
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            commitTitle();
+                                        }}
+                                    >
+                                        <Icon name="check" />
+                                    </button>
+                                </Drag.NoDrag>
+                                <Drag.NoDrag>
+                                    <button
+                                        title={l10n.t("Cancel (Esc)")}
+                                        onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            cancelRename();
+                                        }}
+                                    >
+                                        <Icon name="close" />
+                                    </button>
+                                </Drag.NoDrag>
+                            </>
+                        ) : (
+                            // NOT NoDrag-wrapped: the title is the node's drag handle (grab it to move the
+                            // node). Renaming is the explicit ✎ button below, so a drag never lands in the
+                            // rename box by accident. (A plain onClick here wouldn't fire anyway - rete's
+                            // simpleNodesOrder reparents the node on pointerdown and the browser drops the
+                            // click; that's why rename is a dedicated NoDrag button.)
+                            <span
+                                className="title"
+                                title={l10n.t("{0} - drag to move", dto.label)}
                             >
-                                <Icon name="check" />
-                            </button>
-                        </Drag.NoDrag>
-                        <Drag.NoDrag>
-                            <button
-                                title={l10n.t("Cancel (Esc)")}
-                                onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    cancelRename();
-                                }}
-                            >
-                                <Icon name="close" />
-                            </button>
-                        </Drag.NoDrag>
-                    </>
-                ) : (
-                    // NOT NoDrag-wrapped: the title is the node's drag handle (grab it to move the
-                    // node). Renaming is the explicit ✎ button below, so a drag never lands in the
-                    // rename box by accident. (A plain onClick here wouldn't fire anyway - rete's
-                    // simpleNodesOrder reparents the node on pointerdown and the browser drops the
-                    // click; that's why rename is a dedicated NoDrag button.)
-                    <span
-                        className="title"
-                        title={l10n.t("{0} - drag to move", dto.label)}
-                    >
-                        {dto.label}
-                    </span>
-                )}
+                                {dto.label}
+                            </span>
+                        )}
+                    </div>
+                </div>
                 {/* The controls below are disabled for a referenced project's thread, so the reader
                     needs to be told which project owns it - otherwise the node just looks inert. */}
                 {dto.readOnlyOwner ? (
@@ -1909,6 +2181,55 @@ function EventForm(props: {
                 )}
             </div>
 
+            {trigger ? (
+                <>
+                    <SectionHead
+                        nodeId={dto.id}
+                        section="trigger"
+                        summary={paramSummary(dto.eventParams)}
+                        end={
+                            readOnly ? null : (
+                                <DetachButton
+                                    kind="trigger"
+                                    typeName={trigger}
+                                    threadUri={dto.threadUri}
+                                    eventName={dto.label}
+                                />
+                            )
+                        }
+                    />
+                    {session.isSectionCollapsed(dto.id, "trigger") ? null : (
+                        <EventParamRows
+                            kind="event"
+                            nodeId={dto.id}
+                            typeName={trigger}
+                            threadUri={dto.threadUri}
+                            eventName={dto.label}
+                            params={dto.eventParams}
+                            schema={eventSchema}
+                            readOnly={readOnly}
+                        />
+                    )}
+                </>
+            ) : null}
+            <RewardStrip
+                dto={dto}
+                readOnly={readOnly}
+                summary={paramSummary(dto.rewardParams)}
+                dot={props.rewardDot}
+            />
+            {dto.rewardType && !session.isSectionCollapsed(dto.id, "reward") ? (
+                <EventParamRows
+                    kind="reward"
+                    nodeId={dto.id}
+                    typeName={dto.rewardType}
+                    threadUri={dto.threadUri}
+                    eventName={dto.label}
+                    params={dto.rewardParams}
+                    schema={rewardSchema}
+                    readOnly={readOnly}
+                />
+            ) : null}
             <SectionHead
                 nodeId={dto.id}
                 section="general"
@@ -1970,60 +2291,6 @@ function EventForm(props: {
                     </div>
                 </>
             )}
-
-            <SectionHead
-                nodeId={dto.id}
-                section="trigger"
-                summary={dto.eventType ?? null}
-            />
-            {session.isSectionCollapsed(dto.id, "trigger") ? null : (
-                <>
-                    <TypeRow
-                        kind="trigger"
-                        typeName={dto.eventType ?? null}
-                        threadUri={dto.threadUri}
-                        eventName={dto.label}
-                        readOnly={readOnly}
-                    />
-                    <EventParamRows
-                        kind="event"
-                        nodeId={dto.id}
-                        typeName={dto.eventType ?? null}
-                        threadUri={dto.threadUri}
-                        eventName={dto.label}
-                        params={dto.eventParams}
-                        schema={eventSchema}
-                        readOnly={readOnly}
-                    />
-                </>
-            )}
-
-            <SectionHead
-                nodeId={dto.id}
-                section="reward"
-                summary={dto.rewardType ?? null}
-            />
-            {session.isSectionCollapsed(dto.id, "reward") ? null : (
-                <>
-                    <TypeRow
-                        kind="reward"
-                        typeName={dto.rewardType ?? null}
-                        threadUri={dto.threadUri}
-                        eventName={dto.label}
-                        readOnly={readOnly}
-                    />
-                    <EventParamRows
-                        kind="reward"
-                        nodeId={dto.id}
-                        typeName={dto.rewardType ?? null}
-                        threadUri={dto.threadUri}
-                        eventName={dto.label}
-                        params={dto.rewardParams}
-                        schema={rewardSchema}
-                        readOnly={readOnly}
-                    />
-                </>
-            )}
         </>
     );
 }
@@ -2042,17 +2309,40 @@ const ConnSvg = styled.svg`
         marker-end: url(#story-arrow);
     }
 
+    /* Where edges of one kind join in front of an event's input: hollow, in the edges' colour,
+       never dashed, so it reads as a point on the line rather than as part of its pattern. */
+    circle {
+        fill: var(--colour-panel);
+        stroke-width: 2px;
+        stroke: var(--colour-data-neutral);
+    }
+
+    /* A waypoint is the same hollow dot, a little larger, and the one part of an edge that takes
+       the pointer: dragged in Edit mode, focused to be deleted. */
+    circle.waypoint {
+        pointer-events: all;
+        cursor: move;
+        outline: none;
+    }
+
+    circle.waypoint:focus-visible,
+    circle.waypoint:focus {
+        stroke-width: 3px;
+    }
+
     /* Generated from EDGE_KINDS, which the colour key swatches read too - a swatch and the edge it
        describes cannot drift apart if both come from the one list. TacticalEntry deliberately
        shares Tactical's presentation: it is the same relation seen from the stub side. */
 
     ${EDGE_KINDS.filter((k) => k.kind !== "Prereq")
         .map((k) => {
-            const selector =
+            const kinds =
                 k.kind === "Tactical"
-                    ? "&.k-Tactical path, &.k-TacticalEntry path"
-                    : `&.k-${k.kind} path`;
-            return `${selector} { stroke: var(${k.token}); ${k.dash ? `stroke-dasharray: ${k.dash};` : ""} }`;
+                    ? ["&.k-Tactical", "&.k-TacticalEntry"]
+                    : [`&.k-${k.kind}`];
+            const paths = kinds.map((s) => `${s} path`).join(", ");
+            const dots = kinds.map((s) => `${s} circle`).join(", ");
+            return `${paths} { stroke: var(${k.token}); ${k.dash ? `stroke-dasharray: ${k.dash};` : ""} } ${dots} { stroke: var(${k.token}); }`;
         })
         .join("\n    ")}
     /* Sankey glow underlay: a fat translucent stroke UNDER the crisp edge. A plain wide path is
@@ -2104,10 +2394,67 @@ function StoryConnectionView(props: {
     data: StoryConnection;
 }): React.JSX.Element | null {
     const session = useEditorSession<EditorHandle>();
-    const { path } = Presets.classic.useConnection();
-    if (!path) {
+    // The route is drawn from the two dots rather than from the preset's curve: square-cornered,
+    // through the corners an author set, and through the merge point where this edge joins others
+    // of its kind (see edgeRoute).
+    const { start, end } = Presets.classic.useConnection();
+    // A waypoint being dragged, where it is now; kept once the drag ends.
+    const [dragging, setDragging] = useState<{
+        index: number;
+        at: RoutePoint;
+    } | null>(null);
+    const [, redraw] = useState(0);
+    if (!start || !end) {
         return null;
     }
+    const connection = props.data;
+    // The connection plugin's drag preview is a plain ClassicPreset.Connection: no `merges`, no
+    // waypoints, nothing to keep.
+    const editable = connection instanceof StoryConnection;
+    const merges = connection.merges ?? false;
+    const kept = connection.waypoints ?? [];
+    const waypoints = dragging
+        ? kept.map((w, i) => (i === dragging.index ? dragging.at : w))
+        : kept;
+    const path = routePath(routeThrough(start, waypoints, end, merges));
+    const merge = merges ? mergePoint(end) : null;
+
+    const editing = (): boolean => editable && session.mode === "edit";
+    // In the canvas's own coordinates, which the route is drawn in, whatever the zoom.
+    const pointAt = (e: React.MouseEvent<SVGElement>): RoutePoint => {
+        const matrix = e.currentTarget.ownerSVGElement?.getScreenCTM();
+        const at = matrix
+            ? new DOMPoint(e.clientX, e.clientY).matrixTransform(
+                  matrix.inverse(),
+              )
+            : new DOMPoint(e.clientX, e.clientY);
+        return { x: Math.round(at.x), y: Math.round(at.y) };
+    };
+    const keep = (next: RoutePoint[]): void => {
+        connection.waypoints = next;
+        const key = edgeKey(
+            connection.source,
+            connection.target,
+            connection.kind,
+        );
+        if (next.length > 0) {
+            session.waypoints.set(key, next);
+        } else {
+            session.waypoints.delete(key);
+        }
+        session.bus.emit("waypointsChanged", [
+            {
+                fromId: connection.source,
+                toId: connection.target,
+                kind: connection.kind,
+                waypoints: next.map((w) => ({ x: w.x, y: w.y })),
+            },
+        ]);
+        redraw((n) => n + 1);
+    };
+    const remove = (index: number): void =>
+        keep(kept.filter((_, i) => i !== index));
+
     // Sankey-style branch glow: prereq edges feeding a branch carry its hue, so a branch's flow
     // reads as one coloured strand even where it crosses other paths.
     // `?? null` matters: the connection plugin's transient drag pseudo-connection is a plain
@@ -2138,6 +2485,99 @@ function StoryConnectionView(props: {
                 d={path}
                 style={c !== null ? { stroke: c, strokeWidth: 2.5 } : undefined}
             />
+            {/* What a double-click lands on: wider than the line, and invisible. In any mode but
+                Edit the click goes on to the canvas, which zooms. */}
+            <path
+                className="edge-hit"
+                data-testid="edge-hit"
+                d={path}
+                style={{
+                    stroke: "transparent",
+                    strokeWidth: 12,
+                    strokeDasharray: "none",
+                    markerEnd: "none",
+                    animation: "none",
+                    pointerEvents: editable ? "stroke" : "none",
+                }}
+                onDoubleClick={(e) => {
+                    if (!editing()) {
+                        return;
+                    }
+                    e.stopPropagation();
+                    const at = pointAt(e);
+                    const next = [...kept];
+                    next.splice(
+                        waypointInsertIndex(start, kept, end, merges, at),
+                        0,
+                        at,
+                    );
+                    keep(next);
+                }}
+            />
+            {merge !== null ? (
+                <circle
+                    className="merge-dot"
+                    data-testid="merge-dot"
+                    cx={merge.x}
+                    cy={merge.y}
+                    r={4}
+                    style={c !== null ? { stroke: c } : undefined}
+                />
+            ) : null}
+            {waypoints.map((w, i) => (
+                <circle
+                    key={i}
+                    className="waypoint"
+                    data-testid="waypoint"
+                    cx={w.x}
+                    cy={w.y}
+                    r={5}
+                    tabIndex={-1}
+                    style={c !== null ? { stroke: c } : undefined}
+                    onPointerDown={(e) => {
+                        if (!editing()) {
+                            return; // the canvas pans, as from anywhere else
+                        }
+                        e.stopPropagation();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        e.currentTarget.focus();
+                        setDragging({ index: i, at: kept[i] });
+                    }}
+                    onPointerMove={(e) => {
+                        if (dragging?.index === i) {
+                            setDragging({ index: i, at: pointAt(e) });
+                        }
+                    }}
+                    onPointerUp={(e) => {
+                        if (dragging?.index !== i) {
+                            return;
+                        }
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                        setDragging(null);
+                        const at = dragging.at;
+                        if (at.x !== kept[i].x || at.y !== kept[i].y) {
+                            keep(kept.map((w2, j) => (j === i ? at : w2)));
+                        }
+                    }}
+                    onDoubleClick={(e) => {
+                        if (!editing()) {
+                            return;
+                        }
+                        e.stopPropagation();
+                        remove(i);
+                    }}
+                    onKeyDown={(e) => {
+                        if (
+                            editing() &&
+                            (e.key === "Delete" || e.key === "Backspace")
+                        ) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            remove(i);
+                        }
+                    }}
+                />
+            ))}
         </ConnSvg>
     );
 }
@@ -2274,6 +2714,16 @@ const GraphStyle = createGlobalStyle`
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+
+    /* A wire from a reward dot is running: what the reward can reach is lit, the rest dimmed. */
+    .reward-wiring [data-node-id]:not(.reach-in) {
+        opacity: 0.35;
+    }
+
+    .reward-wiring [data-node-id].reach-in {
+        outline: 2px solid var(--colour-focus);
+        outline-offset: 2px;
+    }
 `;
 
 const Shell = styled.div`
@@ -2405,13 +2855,6 @@ const Shell = styled.div`
         z-index: 1;
     }
 
-    /* Zero-size anchor at the graph origin inside rete's transformed content holder: its absolutely
-       positioned children are therefore laid out in graph coordinates and inherit pan/zoom.
-       z-index:-1 (not DOM order) keeps it beneath the nodes AND the connections - rete's content
-       manager re-orders holder children as nodes/connections come and go, and it inserts
-       connections ahead of a merely-prepended element, which left the lanes painting over the
-       edges. The holder's will-change:transform makes it a stacking context, so the negative
-       index stays contained here. */
     /* Swimlanes: a screen-space canvas behind the nodes and behind the LOD canvas (see SwimlaneCanvas). */
 
     .swimlane-canvas {
@@ -2448,20 +2891,51 @@ const Shell = styled.div`
     ${dockHeaderCss}
     ${dockBodyCss}
     ${dockOverviewCss}
-    /* The minimap takes the row, and the canvas tools stand at its right in two columns - the zoom
-       pair, then fit and arrange, then the two lanes - so the stack is as tall as the minimap
-       rather than a column that outgrows it. */
+    /* The minimap takes the whole foot, centred, and the canvas tools float over it in two pills
+       (the maintainer's pick of the mocked placements, 2026-12-08): what is drawn behind the nodes
+       on its right edge, centred, and zoom, fit and arrange on its lower-right corner. */
     .overview-mid {
+        position: relative;
         display: flex;
-        align-items: center;
-        gap: var(--space-8);
     }
 
-    .overview-tools {
-        display: grid;
-        grid-template-columns: repeat(2, auto);
-        gap: var(--space-4);
-        flex-shrink: 0;
+    /* A pill of icon tools over what they act on: the search plate's plate, holding buttons. */
+    .canvas-pill {
+        position: absolute;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-2);
+        border-radius: var(--radius-6);
+        background: color-mix(in srgb, var(--colour-sidebar) 88%, transparent);
+        border: var(--space-1) solid var(--colour-line-strong);
+    }
+
+    .canvas-pill.lanes {
+        flex-direction: column;
+        right: var(--space-4);
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+    .canvas-pill.zoom {
+        right: var(--space-4);
+        bottom: var(--space-6);
+    }
+
+    .canvas-pill .pill-divider {
+        align-self: stretch;
+        width: var(--space-1);
+        margin: var(--space-2) var(--space-2);
+        background: var(--colour-line-strong);
+    }
+
+    .canvas-pill .zoom-readout {
+        min-width: 5ch;
+        text-align: center;
+        font-size: var(--font-size-smaller);
+        font-variant-numeric: tabular-nums;
     }
 
     /* Icons inherit their button's colour (never coloured individually) and scale per context. An
@@ -2477,10 +2951,6 @@ const Shell = styled.div`
     .section-toggle svg,
     .ro-badge svg {
         vertical-align: middle;
-    }
-
-    .overview-tools .codicon {
-        font-size: var(--icon-size-16);
     }
 
     .resize-handle-w {
@@ -2723,7 +3193,7 @@ const Shell = styled.div`
 
     .minimap.minimap-empty {
         flex: 1;
-        height: 118px;
+        height: 200px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2732,8 +3202,11 @@ const Shell = styled.div`
     }
 
     .minimap .mm-node {
-        fill: var(--colour-muted);
-        opacity: 0.55;
+        opacity: 0.9;
+    }
+
+    .minimap .mm-region {
+        opacity: 0.15;
     }
 
     .minimap .mm-view {
@@ -3443,6 +3916,15 @@ export function StoryGraph(props: {
         ReadonlyMap<string, string>
     >(new Map());
     const [typeNames, setTypeNames] = useState<TypeNameMode>("display");
+    // The nodes' type chips follow the same names as the palette. A node reads them from the
+    // session when it renders, so a change of either repaints the nodes already mounted.
+    useEffect(() => {
+        session.typeNames = {
+            event: { mode: typeNames, labels: eventTypeLabels },
+            reward: { mode: typeNames, labels: rewardTypeLabels },
+        };
+        editorRef.current?.repaintAllNodes();
+    }, [typeNames, eventTypeLabels, rewardTypeLabels]);
     // What the schema says about each type in prose, and whose documentation is open beside the
     // palette - one at a time, like every row flyout.
     const [eventTypeDocs, setEventTypeDocs] = useState<
@@ -3461,6 +3943,12 @@ export function StoryGraph(props: {
     const [createRequest, setCreateRequest] = useState<CreateRequest | null>(
         null,
     );
+    // A reward's wire let go on empty canvas: the list of what it can reach opens where it was.
+    const [rewardDrop, setRewardDrop] = useState<{
+        sourceId: string;
+        x: number;
+        y: number;
+    } | null>(null);
     const [simState, setSimState] = useState<StorySimStateDto | null>(null);
     const simRef = useRef<StorySimStateDto | null>(null);
     // Playback: step deltas are played in order on one promise chain; the transport's timer only
@@ -3577,6 +4065,8 @@ export function StoryGraph(props: {
     // Swimlane overlays, toggled independently (persisted per-workspace via WorkspaceSettings).
     const [showThreadLanes, setShowThreadLanes] = useState(false);
     const [showChapterLanes, setShowChapterLanes] = useState(false);
+    // The dotted grid behind the nodes: the person's choice, on until turned off.
+    const [showGrid, setShowGrid] = useState(true);
     /**
      * The battle this panel shows, or null at the galactic level. Told by the extension with every
      * graph, since the panel is one scope for its whole life; it decides what a thread lane means.
@@ -3739,6 +4229,79 @@ export function StoryGraph(props: {
             });
         },
         [threads],
+    );
+
+    const closeRewardDrop = useCallback(() => setRewardDrop(null), []);
+
+    /**
+     * Creates what a reward's list offers as New, where the wire was let go. The event lands in the
+     * reward's own plot file, which a same-file reward needs and which the reward's author owns.
+     */
+    const createForReward = useCallback(
+        (
+            source: StoryGraphNodeDto,
+            target: NewTarget,
+            at: { x: number; y: number },
+        ): void => {
+            const handle = editorRef.current;
+            const thread = source.threadUri;
+            if (!handle || !thread) {
+                return;
+            }
+            const position = handle.toGraphPosition(at.x, at.y);
+            if (target.kind === "battle") {
+                setCreateRequest({
+                    category: "tactical",
+                    type: null,
+                    position,
+                    reward: {
+                        sourceId: source.id,
+                        position: target.position,
+                        threadUri: thread,
+                    },
+                });
+                return;
+            }
+            const taken = new Set(
+                handle.eventLabels().map((label) => label.toLowerCase()),
+            );
+            if (target.kind === "flagReader") {
+                if (!target.flag) {
+                    return;
+                }
+                const flagSlot = (
+                    session.eventTypeParams.get(target.eventType) ?? []
+                ).find((p) => p.referenceType === "StoryFlag");
+                const name = freshName("New_Event", (n) =>
+                    taken.has(n.toLowerCase()),
+                );
+                handle.presetPosition(thread, name, position);
+                session.pendingAutoRename.add(autoRenameKey(thread, name));
+                sendCommand(session, {
+                    kind: "createEvent",
+                    threadUri: thread,
+                    newName: name,
+                    eventType: target.eventType,
+                    eventParams: [
+                        {
+                            position: flagSlot?.position ?? 0,
+                            value: target.flag,
+                        },
+                    ],
+                });
+                return;
+            }
+            handle.presetPosition(thread, target.name, position);
+            sendCommand(session, {
+                kind: "createEvent",
+                threadUri: thread,
+                newName: target.name,
+                eventType: null,
+            });
+            handle.linkReward(source.id, target.position, target.name);
+        },
+        // The session is created once with the page and never replaced.
+        [],
     );
 
     const onCanvasDrop = useCallback(
@@ -4316,6 +4879,16 @@ export function StoryGraph(props: {
                             [],
                     };
                     setSimGraphVersion((v) => v + 1);
+                    // The stored corners, before the graph is applied: the build hands each
+                    // connection its own as it creates it.
+                    session.waypoints.clear();
+                    for (const w of (msg.waypoints as
+                        StoryLayoutEdgeDto[] | undefined) ?? []) {
+                        session.waypoints.set(
+                            edgeKey(w.fromId, w.toId, w.kind),
+                            w.waypoints,
+                        );
+                    }
                     // Colours follow the CAMPAIGN's branches, so a filter leaves them alone. Set
                     // before the graph is applied: the build reads the assignment as it goes.
                     const campaignBranches = facetList(
@@ -4442,6 +5015,9 @@ export function StoryGraph(props: {
                     setShowThreadLanes(msg.showThreadLanes === true);
                     setShowChapterLanes(msg.showChapterLanes === true);
                     break;
+                case "canvasView":
+                    setShowGrid(msg.grid !== false);
+                    break;
                 case "availableModes":
                     setAvailableModes({
                         edit: msg.edit === true,
@@ -4553,6 +5129,10 @@ export function StoryGraph(props: {
         stageConfirmRequested: (payload, confirm) =>
             post({ type: "confirmStage", payload, confirm }),
         layoutChanged: (entries) => post({ type: "saveLayout", entries }),
+        waypointsChanged: (edges) =>
+            post({ type: "saveLayout", entries: [], edges }),
+        rewardWireReleased: (sourceId, x, y) =>
+            setRewardDrop({ sourceId, x, y }),
         xmlRequested: (threadUri, line) =>
             post({ type: "openXml", threadUri, line }),
         referenceRequested: (value, referenceType) =>
@@ -4743,6 +5323,38 @@ export function StoryGraph(props: {
                         </marker>
                     </defs>
                 </svg>
+                {rewardDrop && mode === "edit"
+                    ? (() => {
+                          const options = editorRef.current?.rewardOptions(
+                              rewardDrop.sourceId,
+                          );
+                          return options ? (
+                              <RewardDropList
+                                  options={options}
+                                  at={rewardDrop}
+                                  onClose={closeRewardDrop}
+                                  onPick={(target) => {
+                                      const handle = editorRef.current;
+                                      handle?.linkReward(
+                                          rewardDrop.sourceId,
+                                          target.position,
+                                          target.value,
+                                      );
+                                      handle?.centerNode(target.node.id);
+                                      closeRewardDrop();
+                                  }}
+                                  onCreate={(target) => {
+                                      createForReward(
+                                          options.source,
+                                          target,
+                                          rewardDrop,
+                                      );
+                                      closeRewardDrop();
+                                  }}
+                              />
+                          ) : null;
+                      })()
+                    : null}
                 {createRequest &&
                 createRequest.category === "tactical" &&
                 mode === "edit" ? (
@@ -4750,6 +5362,7 @@ export function StoryGraph(props: {
                         key={`tactical:${createRequest.type ?? ""}`}
                         threads={threads}
                         initialType={createRequest.type}
+                        initialThread={createRequest.reward?.threadUri}
                         onCreate={(threadUri, newName, value, file) => {
                             if (createRequest.position) {
                                 editorRef.current?.presetPosition(
@@ -4765,6 +5378,14 @@ export function StoryGraph(props: {
                                 value,
                                 file,
                             });
+                            // Made from a reward's wire: the reward names the new battle's plot file.
+                            if (createRequest.reward) {
+                                editorRef.current?.linkReward(
+                                    createRequest.reward.sourceId,
+                                    createRequest.reward.position,
+                                    file,
+                                );
+                            }
                             setCreateRequest(null);
                         }}
                         onClose={() => setCreateRequest(null)}
@@ -4842,6 +5463,7 @@ export function StoryGraph(props: {
                                 getHandle={() => editorRef.current}
                                 showThread={showThreadLanes && scope === null}
                                 showChapter={showChapterLanes}
+                                showGrid={showGrid}
                             />
                             <LodOverview getHandle={() => editorRef.current} />
                             <FlowOverlay
@@ -5101,10 +5723,35 @@ export function StoryGraph(props: {
                                 <div className="overview-mid">
                                     <Minimap
                                         getHandle={() => editorRef.current}
+                                        showThreads={
+                                            showThreadLanes && scope === null
+                                        }
                                     />
-                                    {/* The canvas tools at the minimap's right: how close, how framed,
-                                    how laid out, and what is drawn behind the nodes. */}
-                                    <div className="overview-tools">
+                                    {/* The canvas tools over the minimap: how close, how framed and
+                                    how laid out on its lower-right corner, what is drawn behind the
+                                    nodes on its right edge. */}
+                                    <div
+                                        className="canvas-pill zoom"
+                                        role="toolbar"
+                                        aria-label={l10n.t("Zoom and layout")}
+                                    >
+                                        <IconButton
+                                            icon="zoomOut"
+                                            title={l10n.t("Zoom out")}
+                                            onClick={() => {
+                                                const handle =
+                                                    editorRef.current;
+                                                handle?.zoomTo(
+                                                    stepZoom(
+                                                        handle.zoomLevel(),
+                                                        -1,
+                                                    ),
+                                                );
+                                            }}
+                                        />
+                                        <CanvasZoomReadout
+                                            getHandle={() => editorRef.current}
+                                        />
                                         <IconButton
                                             icon="zoomIn"
                                             title={l10n.t("Zoom in")}
@@ -5119,19 +5766,9 @@ export function StoryGraph(props: {
                                                 );
                                             }}
                                         />
-                                        <IconButton
-                                            icon="zoomOut"
-                                            title={l10n.t("Zoom out")}
-                                            onClick={() => {
-                                                const handle =
-                                                    editorRef.current;
-                                                handle?.zoomTo(
-                                                    stepZoom(
-                                                        handle.zoomLevel(),
-                                                        -1,
-                                                    ),
-                                                );
-                                            }}
+                                        <span
+                                            className="pill-divider"
+                                            aria-hidden="true"
                                         />
                                         <IconButton
                                             icon="frame"
@@ -5169,6 +5806,12 @@ export function StoryGraph(props: {
                                                 "Arrange - recompute the automatic layout",
                                             )}
                                         />
+                                    </div>
+                                    <div
+                                        className="canvas-pill lanes"
+                                        role="toolbar"
+                                        aria-label={l10n.t("Behind the nodes")}
+                                    >
                                         <IconButton
                                             icon="threadLanes"
                                             className={
@@ -5205,11 +5848,23 @@ export function StoryGraph(props: {
                                                 toggleLane("chapter")
                                             }
                                         />
+                                        <IconButton
+                                            icon="grid"
+                                            className={
+                                                showGrid ? "active" : undefined
+                                            }
+                                            pressed={showGrid}
+                                            title={l10n.t("Toggle dotted grid")}
+                                            onClick={() => {
+                                                setShowGrid(!showGrid);
+                                                post({
+                                                    type: "setCanvasView",
+                                                    grid: !showGrid,
+                                                });
+                                            }}
+                                        />
                                     </div>
                                 </div>
-                                <CanvasZoomSlider
-                                    getHandle={() => editorRef.current}
-                                />
                             </>
                         }
                     />
@@ -5335,31 +5990,32 @@ const STORY_MODES: RotaryMode<EditorMode>[] = [
     },
 ];
 
-const MINIMAP_H = 118;
+// Tall enough for the two pills over it to stand apart: the lanes pill centred on the right edge,
+// the zoom pill below it on the lower-right corner.
+const MINIMAP_H = 200;
 
 /**
- * The canvas's zoom in the dock's foot: the shared slider, by doublings from 1% to 200%, with the
- * zoom in percent. It follows the canvas however it was zoomed - the wheel, the tools, a fit - through
- * the same pan/zoom bridge the minimap reads.
+ * The canvas's zoom in percent, in the zoom pill between its two buttons. It follows the canvas
+ * however it was zoomed - the wheel, the buttons, a fit - through the same pan/zoom bridge the
+ * minimap reads.
  */
-function CanvasZoomSlider(props: {
+function CanvasZoomReadout(props: {
     getHandle: () => EditorHandle | null;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const [, force] = useReducer((x: number) => x + 1, 0);
     useEffect(() => session.areaChanged.subscribe(() => force()), []);
-    const handle = props.getHandle();
+    const zoom = props.getHandle()?.zoomLevel() ?? 1;
 
     return (
-        <ZoomSlider
-            value={handle?.zoomLevel() ?? 1}
-            min={CANVAS_ZOOM_MIN}
-            max={CANVAS_ZOOM_MAX}
-            logarithmic
-            label={l10n.t("Zoom")}
-            title={l10n.t("Drag, or scroll over the graph")}
-            onZoom={(zoom) => handle?.zoomTo(zoom)}
-        />
+        <span
+            className="zoom-readout"
+            title={l10n.t(
+                "Zoom - scroll over the graph, or press zoom in or out",
+            )}
+        >
+            {l10n.t("{0}%", Math.round(zoom * 100))}
+        </span>
     );
 }
 
@@ -5371,6 +6027,8 @@ function CanvasZoomSlider(props: {
  */
 function Minimap(props: {
     getHandle: () => EditorHandle | null;
+    /** Whether the thread regions are drawn, as they are on the canvas. */
+    showThreads: boolean;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const [, force] = useReducer((x: number) => x + 1, 0);
@@ -5392,7 +6050,7 @@ function Minimap(props: {
     }, []);
 
     const handle = props.getHandle();
-    const data = handle?.getMinimap();
+    const data = handle?.getMinimap(props.showThreads);
 
     let inner: React.JSX.Element;
     if (!data || data.nodes.length === 0) {
@@ -5456,16 +6114,39 @@ function Minimap(props: {
                 }}
             >
                 <title>{l10n.t("Overview - click or drag to navigate")}</title>
-                {data.nodes.map((n, i) => (
+                {/* The far view: thread regions, then each node as its block, its reward a line. */}
+                {data.regions.map((r, i) => (
                     <rect
-                        key={i}
-                        className="mm-node"
-                        x={sx(n.x)}
-                        y={sy(n.y)}
-                        width={n.w * scale}
-                        height={n.h * scale}
-                        rx={1}
+                        key={`r${i}`}
+                        className="mm-region"
+                        x={sx(r.x)}
+                        y={sy(r.y)}
+                        width={r.w * scale}
+                        height={r.h * scale}
+                        style={{ fill: `var(${r.token})` }}
                     />
+                ))}
+                {data.nodes.map((n, i) => (
+                    <g key={i}>
+                        <rect
+                            className="mm-node"
+                            x={sx(n.x)}
+                            y={sy(n.y)}
+                            width={n.w * scale}
+                            height={n.h * scale}
+                            style={{ fill: `var(${n.fill})` }}
+                        />
+                        {n.line ? (
+                            <rect
+                                className="mm-line"
+                                x={sx(n.x)}
+                                y={sy(n.y + n.lineY)}
+                                width={n.w * scale}
+                                height={Math.max(1, EVENT_STRIP_H * scale)}
+                                style={{ fill: `var(${n.line})` }}
+                            />
+                        ) : null}
+                    </g>
                 ))}
                 {/* Clamped to the drawn extent so a zoomed-out viewport (which can be many times
                     the graph's size) still reads as a bordered box hugging the edges, rather than
@@ -5602,18 +6283,20 @@ function FlowOverlay(props: {
 }
 
 /**
- * Tinted grouping rectangles behind the nodes - one per thread (solid) or chapter (dashed), drawn on
- * a screen-space canvas and redrawn on pan/zoom. Like the LOD overview, this avoids the transformed-
- * holder divs the swimlanes used to be, which re-rasterised (and stuttered) on every zoom frame.
+ * What lies behind the nodes - the dotted grid, then a tinted region per thread or chapter, or with
+ * both on the threads as regions and the chapters as dashed outlines - drawn on a screen-space canvas
+ * and redrawn on pan/zoom. Like the LOD overview, this avoids the transformed-holder divs the
+ * swimlanes used to be, which re-rasterised (and stuttered) on every zoom frame.
  */
 function SwimlaneCanvas(props: {
     getHandle: () => EditorHandle | null;
     showThread: boolean;
     showChapter: boolean;
+    showGrid: boolean;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const { showThread, showChapter } = props;
+    const { showThread, showChapter, showGrid } = props;
     useEffect(() => {
         let raf = 0;
         const draw = (): void => {
@@ -5626,7 +6309,7 @@ function SwimlaneCanvas(props: {
                 if (c) {
                     props
                         .getHandle()
-                        ?.drawSwimlanesTo(c, showThread, showChapter);
+                        ?.drawSwimlanesTo(c, showThread, showChapter, showGrid);
                 }
             });
         };
@@ -5640,7 +6323,7 @@ function SwimlaneCanvas(props: {
             unA();
             unG();
         };
-    }, [props, showThread, showChapter]);
+    }, [props, showThread, showChapter, showGrid]);
     return <canvas ref={canvasRef} className="swimlane-canvas" />;
 }
 
@@ -5648,6 +6331,8 @@ function SwimlaneCanvas(props: {
 function TacticalCreateBar(props: {
     threads: string[];
     initialType: string | null;
+    /** The thread file picked at first; the first thread when not given. */
+    initialThread?: string | null;
     onCreate(
         threadUri: string,
         newName: string,
@@ -5657,7 +6342,9 @@ function TacticalCreateBar(props: {
     onClose(): void;
 }): React.JSX.Element {
     const [name, setName] = useState("New_Tactical_Link");
-    const [thread, setThread] = useState(props.threads[0] ?? "");
+    const [thread, setThread] = useState(
+        props.initialThread ?? props.threads[0] ?? "",
+    );
     const [value, setValue] = useState<"land" | "space">(
         props.initialType === "STORY_SPACE_TACTICAL" ? "space" : "land",
     );
@@ -5731,43 +6418,25 @@ function TacticalCreateBar(props: {
     );
 }
 
-/**
- * A CX-inspired colour family for a palette step, keyed heuristically off the type name (we have no
- * per-type art). The point is at-a-glance grouping - flags amber, event-control blue, combat red,
- * media purple, timing yellow - not an exact taxonomy.
- */
+/** A palette step's colour family as a CSS colour; see `stepToken`, which the canvas shares. */
 function stepColor(category: string, name: string | null): string {
-    if (category === "blank") {
-        return "var(--colour-data-neutral)";
-    }
-    if (category === "andJunction" || category === "orJunction") {
-        return "var(--colour-data-purple)";
-    }
-    const n = (name ?? "").toUpperCase();
-    if (/FLAG/.test(n)) {
-        return "var(--colour-data-orange)";
-    }
-    if (/TACTICAL|VICTORY|MISSION|LAND|SPACE|BATTLE|CONQUER|BOMBARD/.test(n)) {
-        return "var(--colour-data-red)";
-    }
-    if (/DIALOG|SPEECH|NOTIF|MOVIE|SOUND|MUSIC|CAMERA|SUBTITLE|TEXT/.test(n)) {
-        return "var(--colour-data-purple)";
-    }
-    if (/ELAPSED|TIME|TIMER|CLOCK/.test(n)) {
-        return "var(--colour-data-yellow)";
-    }
-    if (/TRIGGER|RESET|DISABLE|ACTIVATE|ENABLE|EVENT|PLOT|ELEMENT/.test(n)) {
-        return "var(--colour-data-blue)";
-    }
-    return category === "reward"
-        ? "var(--colour-data-green)"
-        : "var(--colour-data-blue)";
+    // l10n-exempt: a CSS colour value
+    return `var(${stepToken(category, name)})`;
 }
 
 /** A tile/badge background: its family colour washed into the widget background (matches the palette). */
 function fadedBg(color: string): string {
     // l10n-exempt: a CSS colour value
     return `color-mix(in srgb, ${color} 20%, var(--colour-panel))`;
+}
+
+/**
+ * An event's headband: its trigger's family colour washed into the panel more strongly than a tile
+ * is, so the band reads as the node's head and the reward strip below it as the lighter part.
+ */
+function bandBg(color: string): string {
+    // l10n-exempt: a CSS colour value
+    return `color-mix(in srgb, ${color} 36%, var(--colour-panel))`;
 }
 
 /**
@@ -5841,8 +6510,8 @@ function NodePalette(props: {
         e.dataTransfer.effectAllowed = "copy";
     };
 
-    // The whole tile is washed in its family colour, which says which family a type is in. An
-    // event's glyph says what the type itself is - see eventIcons.ts. Rewards carry none yet.
+    // The whole tile is washed in its family colour, which says which family a type is in. A
+    // type's glyph says what the type itself is - see eventIcons.ts and rewardIcons.ts.
     // Structural tiles (New/AND/OR) keep a distinguishing glyph since their shapes differ.
     const tile = (
         key: string,
@@ -5928,7 +6597,11 @@ function NodePalette(props: {
         );
         return tile(
             type,
-            category === "trigger" ? <Icon name={eventIcon(type)} /> : null,
+            <Icon
+                name={
+                    category === "trigger" ? eventIcon(type) : rewardIcon(type)
+                }
+            />,
             shown.technical
                 ? breakPieces(shown.text).map((piece, at) => (
                       <Fragment key={at}>

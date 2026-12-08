@@ -75,6 +75,7 @@ import type {
     GetStorySchemaResult,
     GraphFilters,
     ResolveStoryReferenceResult,
+    StoryLayoutEdgeDto,
     StoryLayoutEntryDto,
     StorySimStateResult,
 } from "./story";
@@ -282,7 +283,13 @@ interface NamedRequests {
     >;
     "aet/getStoryLayout": Request<StoryScopeParams, GetStoryLayoutResult>;
     "aet/setStoryLayout": Request<
-        StoryChainParams & { entries: readonly StoryLayoutEntryDto[] },
+        StoryChainParams & {
+            entries: readonly StoryLayoutEntryDto[];
+            /** The battle whose panel saves, or absent for the galactic level. */
+            scope?: string | null;
+            /** Edges whose corners changed; absent leaves every edge's corners as they are. */
+            edges?: readonly StoryLayoutEdgeDto[];
+        },
         unknown
     >;
     /** The command's own fields travel beside the chain; its `kind` says which they are. */

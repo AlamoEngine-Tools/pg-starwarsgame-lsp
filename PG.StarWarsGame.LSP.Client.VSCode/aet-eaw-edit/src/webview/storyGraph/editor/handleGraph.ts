@@ -47,6 +47,7 @@ export function graphHandle(
     | "refreshNode"
     | "patchEventNode"
     | "repaintNodes"
+    | "repaintAllNodes"
     | "repaintBranchColours"
     | "destroy"
 > {
@@ -338,6 +339,11 @@ export function graphHandle(
                 if (editor.getNode(id)) {
                     void area.update("node", id);
                 }
+            }
+        },
+        repaintAllNodes(): void {
+            for (const node of editor.getNodes()) {
+                void area.update("node", node.id);
             }
         },
         repaintBranchColours(): void {

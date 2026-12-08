@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- One requirement between two events: the edge the spec sets corners on. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+  </Event>
+  <Event Name="Finale">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>20</Event_Param1>
+    <Prereq>Opening</Prereq>
+  </Event>
+</Story>

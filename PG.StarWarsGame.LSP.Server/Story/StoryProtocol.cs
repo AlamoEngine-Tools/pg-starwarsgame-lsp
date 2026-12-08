@@ -296,11 +296,25 @@ public sealed record ResolveStoryReferenceResult(
 public sealed record GetStoryLayoutParams(string Campaign, string Faction, string? Scope = null)
     : IRequest<GetStoryLayoutResult>;
 
+/// <param name="Edges">The corners set on the graph's edges, for the edges that have any.</param>
 [PublicAPI]
-public sealed record GetStoryLayoutResult(IReadOnlyList<StoryLayoutEntryDto> Entries, string? Error = null);
+public sealed record GetStoryLayoutResult(
+    IReadOnlyList<StoryLayoutEntryDto> Entries,
+    string? Error = null,
+    IReadOnlyList<StoryLayoutEdgeDto>? Edges = null);
 
+/// <param name="Scope">The battle whose panel saves, or null for the galactic level, as for the get.</param>
+/// <param name="Edges">
+///     Edges whose corners changed; an edge with no waypoints loses its saved ones. Absent leaves every
+///     edge's corners as they are.
+/// </param>
 [Method("aet/setStoryLayout", Direction.ClientToServer)]
-public sealed record SetStoryLayoutParams(string Campaign, string Faction, IReadOnlyList<StoryLayoutEntryDto> Entries)
+public sealed record SetStoryLayoutParams(
+    string Campaign,
+    string Faction,
+    IReadOnlyList<StoryLayoutEntryDto> Entries,
+    string? Scope = null,
+    IReadOnlyList<StoryLayoutEdgeDto>? Edges = null)
     : IRequest<SetStoryLayoutResult>;
 
 [PublicAPI]
@@ -311,6 +325,19 @@ public sealed record SetStoryLayoutResult(bool Success, string? Error = null);
 ///     sidecar names by id; the thread and event are then empty. Absent for an event.
 /// </param>
 public sealed record StoryLayoutEntryDto(string ThreadUri, string EventName, double X, double Y, string? NodeId = null);
+
+/// <summary>
+///     An edge's corners, in the order the edge passes them. The edge is named as the graph names it:
+///     its two node ids and its kind.
+/// </summary>
+public sealed record StoryLayoutEdgeDto(
+    string FromId,
+    string ToId,
+    string Kind,
+    IReadOnlyList<StoryLayoutPointDto> Waypoints);
+
+/// <summary>A point on the canvas, in the coordinates node positions use.</summary>
+public sealed record StoryLayoutPointDto(double X, double Y);
 
 // ── aet/storyGraphChanged - server push after model invalidation ─────────────
 

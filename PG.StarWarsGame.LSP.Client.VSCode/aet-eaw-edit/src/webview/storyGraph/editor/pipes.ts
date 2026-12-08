@@ -4,6 +4,7 @@
 // The editor's gestures: what a connection made or removed, a node dragged or picked, and a
 // pan or zoom do. Each is a rete pipe, installed once.
 
+import * as l10n from "@vscode/l10n";
 import { battleKeyOfNode } from "../../../storyBattles";
 import { readOnlyMessage } from "../dependencyEdit";
 import { portalPickAction } from "../simModel";
@@ -13,6 +14,7 @@ import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
 import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { REWARD_OUTPUT } from "./rewardWiring";
 
 export function installPipes(
     core: EditorCore,
@@ -43,6 +45,11 @@ export function installPipes(
     editor.addPipe((context) => {
         if (context.type === "connectioncreate" && !core.applyingServerGraph) {
             if (session.mode !== "edit") {
+                return undefined;
+            }
+            // The reward's dot carries the edges the reward's parameters make, never a requirement:
+            // its wire writes the parameter (rewardWiring) and never becomes a connection here.
+            if (context.data.sourceOutput === REWARD_OUTPUT) {
                 return undefined;
             }
             const source = editor.getNode(context.data.source);
@@ -122,6 +129,16 @@ export function installPipes(
                 return undefined;
             } // freeze: block the local removal too
             const removed = context.data as StoryConnection;
+            // A reward's edge is its parameter: it changes on the card, never by pulling it off.
+            if (removed.sourceOutput === REWARD_OUTPUT) {
+                bus.emit(
+                    "status",
+                    l10n.t(
+                        "A reward edge changes through the reward's parameter",
+                    ),
+                );
+                return undefined;
+            }
             const source = editor.getNode(removed.source);
             const target = editor.getNode(removed.target);
             if (

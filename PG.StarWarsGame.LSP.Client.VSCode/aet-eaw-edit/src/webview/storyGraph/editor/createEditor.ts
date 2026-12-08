@@ -16,6 +16,7 @@ import { createLodWindow } from "./lodWindow";
 import { createModel } from "./model";
 import { createNodeOps } from "./nodeOps";
 import { installPipes } from "./pipes";
+import { installRewardWiring } from "./rewardWiring";
 
 /** Builds the editor in `container` and answers with the page's handle on it. */
 export async function createEditor(
@@ -31,9 +32,11 @@ export async function createEditor(
     const lodWindow = createLodWindow(core, branches, nodeOps);
     const build = createBuild(core, branches, nodeOps, model, lodWindow);
     installPipes(core, nodeOps, model, lodWindow);
+    const wiring = installRewardWiring(core);
     return {
         ...graphHandle(core, branches, nodeOps, model, lodWindow, build),
         ...simHandle(core, branches, nodeOps),
         ...viewHandle(core, branches, nodeOps, model, lodWindow),
+        ...wiring,
     };
 }
