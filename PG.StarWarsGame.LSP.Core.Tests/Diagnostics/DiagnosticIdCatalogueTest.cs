@@ -138,6 +138,7 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Variants,
         DiagnosticGroup.Values,
         DiagnosticGroup.Assets,
+        DiagnosticGroup.Localisation,
         DiagnosticGroup.Story
     };
 
