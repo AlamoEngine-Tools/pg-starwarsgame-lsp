@@ -39,6 +39,21 @@ public readonly record struct SuppressionMatcher
         return new SuppressionMatcher((int)group, null);
     }
 
+    /// <summary>
+    ///     Why this matcher silences nothing - no rule has its id, no group its number, or its rule is
+    ///     retired - or null when it names a live rule or a group. Comments and
+    ///     <c>suppressions.json</c> are held to the same answer.
+    /// </summary>
+    public SuppressionProblemKind? NamesNothingLive()
+    {
+        if (Number is not { } number)
+            return Enum.IsDefined(typeof(DiagnosticGroup), Group) ? null : SuppressionProblemKind.NoSuchGroup;
+
+        var id = new DiagnosticId(Group, number);
+        if (DiagnosticIds.IsRetired(id)) return SuppressionProblemKind.RetiredRule;
+        return id.DefaultLevel is null ? SuppressionProblemKind.NoSuchRule : null;
+    }
+
     public bool Matches(DiagnosticId id)
     {
         return id.Group == Group && (Number is null || id.Number == Number);
