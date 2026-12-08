@@ -32,6 +32,9 @@ public sealed class DiagnosticIdCoverageTest
     [Fact]
     public void AResultWithoutAnId_FromAHandlerWithoutADefault_IsRefused()
     {
+#if !DEBUG
+        Assert.Skip("The check is [Conditional(\"DEBUG\")]: a Release build carries none.");
+#endif
         var handler = new NoDefault(new XmlDiagnosticResult("m", Level: DiagnosticLevel.Warning));
 
         var thrown = Assert.Throws<InvalidOperationException>(() => Run(handler));

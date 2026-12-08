@@ -41,6 +41,9 @@ public sealed class XmlDiagnosticsHandlerLevelTest
     [Fact]
     public void ALevelEqualToTheNamedIdsDefault_IsRefused()
     {
+#if !DEBUG
+        Assert.Skip("The check is [Conditional(\"DEBUG\")]: a Release build carries none.");
+#endif
         var id = DiagnosticIds.UnresolvedReference;
         var handler = new Returning(id, new XmlDiagnosticResult("m", Id: id, Level: id.DefaultLevel));
 
