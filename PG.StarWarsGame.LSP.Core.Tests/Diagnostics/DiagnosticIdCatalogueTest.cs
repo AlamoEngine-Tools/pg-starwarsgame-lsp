@@ -145,7 +145,8 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Syntax,
         DiagnosticGroup.XmlStrictness,
         DiagnosticGroup.Suppression,
-        DiagnosticGroup.Preview
+        DiagnosticGroup.Preview,
+        DiagnosticGroup.LuaAnalyzer
     };
 
     [Fact]
