@@ -50,7 +50,8 @@ public abstract class XmlDiagnosticsHandler<TFact> : IXmlDiagnosticsHandler
     /// <remarks>
     ///     Checked only for a result that names its id: a result left to the default id can come from
     ///     a base class several handlers share, whose level is right for one and the default of
-    ///     another. Debug builds only, so the test suites catch it and a user never does.
+    ///     another. Debug builds only, so a local test run catches it and a user never does; CI tests a
+    ///     Release build, which carries no check.
     /// </remarks>
     [Conditional("DEBUG")]
     private void ThrowIfLevelRestatesDefault(XmlDiagnosticResult result)
