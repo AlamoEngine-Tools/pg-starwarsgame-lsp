@@ -602,6 +602,16 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModMultiplierUnknownType = new(DiagnosticGroup.Enums, 20);
 
+    /// <summary>A weather the game does not know, in <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
+    /// <remarks>
+    ///     Measured: the game knows <c>CLEAR</c>, <c>RAIN</c>, <c>SNOW</c>, <c>SANDSTORM</c> and <c>ASH</c>, in exactly
+    ///     that case, so <c>snow</c> is not one. For any other weather it stores nothing, without a message. A
+    ///     weather with no SFX event after it stores nothing too, but is not reported: the shipped values write
+    ///     it on purpose, as <c>SNOW,</c>.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
+    public static readonly DiagnosticId WeatherNameUnknown = new(DiagnosticGroup.Enums, 21);
+
     // ── Values ──
     /// <summary>An ability multiplier that is not a multiplier type and a number separated by a comma.</summary>
     /// <remarks>
@@ -765,23 +775,43 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleList = new(DiagnosticGroup.Values, 19);
 
-    /// <summary>An empty <c>Weather_SFXEvent_Loop</c>.</summary>
-    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
+    /// <summary>A <c>Weather_SFXEvent_Loop</c> with fewer than three items, which the game adds nothing for.</summary>
+    /// <remarks>
+    ///     Measured: the game splits the value at spaces, commas, tabs and line breaks and reads weather, a
+    ///     number and an SFX event. With fewer items it adds nothing and says nothing; an empty value is the
+    ///     case of none. Items past the third are ignored and not reported. The SFX event is not checked
+    ///     against the SFX events.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId WeatherSfxEventLoop = new(DiagnosticGroup.Values, 20);
 
-    /// <summary>An empty <c>Weather_SFXEvent_Intermittent</c>.</summary>
-    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
+    /// <summary>
+    ///     A <c>Weather_SFXEvent_Intermittent</c> with fewer than five items, which the game adds nothing for.
+    /// </summary>
+    /// <remarks>
+    ///     Measured: the game reads weather, a number, an SFX event and two more numbers, and with fewer items
+    ///     adds nothing and says nothing; an empty value is the case of none. The SFX event is not checked
+    ///     against the SFX events.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId WeatherSfxEventIntermittent = new(DiagnosticGroup.Values, 21);
 
     /// <summary>An empty <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
-    /// <remarks>The tags name an SFX event, but the name itself is not checked against the SFX events.</remarks>
+    /// <remarks>
+    ///     A weather the game does not know is <c>aetswg-002-0021</c>. The SFX event is not checked against the
+    ///     SFX events.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxEventPerWeatherMap = new(DiagnosticGroup.Values, 22);
 
-    /// <summary>An empty <c>Ambient_SFXEvent_Intermittent</c>.</summary>
-    /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
+    /// <summary>
+    ///     An <c>Ambient_SFXEvent_Intermittent</c> with fewer than four items, which the game adds nothing for.
+    /// </summary>
+    /// <remarks>
+    ///     Measured: the game reads a name, an SFX event and two numbers, and with fewer items adds nothing and
+    ///     says nothing; an empty value is the case of none. The SFX event is not checked against the SFX
+    ///     events.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AmbientSfxEventIntermittent = new(DiagnosticGroup.Values, 23);
 

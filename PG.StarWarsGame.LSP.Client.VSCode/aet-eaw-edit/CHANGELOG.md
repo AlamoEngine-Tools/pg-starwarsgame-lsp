@@ -819,6 +819,14 @@
   decimals by `Values6` (`aetswg-003-0006`), where `Values24` (`aetswg-003-0024`) and `Values54`
   (`aetswg-003-0054`) took them for whole numbers of zero or more. The game reads them as decimals, so `1.5` and
   `-1` are no longer reported ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
+- **Wider** - `Values20` (`aetswg-003-0020`), `Values21` (`aetswg-003-0021`) and `Values23` (`aetswg-003-0023`)
+  report a `Weather_SFXEvent_Loop`, `Weather_SFXEvent_Intermittent` or `Ambient_SFXEvent_Intermittent` with fewer
+  than its three, five or four items, where they reported an empty one only. The game adds nothing for such an
+  entry and says nothing. None of the shipped files has one
+  ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
+- **New** - `Enums21` (`aetswg-002-0021`, error: a weather in `SFXEvent_Weather_Begin` or `SFXEvent_Weather_End`
+  other than `CLEAR`, `RAIN`, `SNOW`, `SANDSTORM` or `ASH` in exactly that case, for which the game stores
+  nothing) ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
 
 ### Breaking changes
 

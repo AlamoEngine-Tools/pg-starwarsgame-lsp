@@ -7,6 +7,10 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
+/// <summary>
+///     Measured: the game adds an entry only from four items - a name, an SFX event and two numbers. Fewer
+///     add nothing, without a message.
+/// </summary>
 public sealed class AmbientSfxEventIntermittentHandlerTest
 {
     private static readonly AmbientSfxEventIntermittentHandler Sut = new();
@@ -15,20 +19,23 @@ public sealed class AmbientSfxEventIntermittentHandlerTest
         XmlHandlerTestFixtures.MakeTag("Ambient_SFXEvent_Intermittent", XmlValueType.AmbientSfxEventIntermittent);
 
     [Theory]
-    [InlineData("SFX_Ambient_Crickets")]
-    [InlineData("SFX_Ambient_Wind")]
-    public void NonEmpty_ReturnsNoDiagnostics(string value)
+    [InlineData("URBAN, Weather_Ambient_Clear_Urban_Intermittent, 4.0, 8.0")]
+    [InlineData("\t\tVOLCANIC, \tWeather_Ambient_Clear_Volcanic_Intermittent,\t4.0,\t8.0\t\t")]
+    public void AnEntryOfFourItems_ReturnsNoDiagnostics(string value)
     {
         Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Empty_ReturnsError(string value)
+    [InlineData("URBAN, Weather_Ambient_Clear_Urban_Intermittent, 4.0", "3")]
+    [InlineData("SFX_Ambient_Crickets", "1")]
+    [InlineData("", "0")]
+    public void FewerThanFourItems_IsAnError_SayingHowMany(string value, string count)
     {
         var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(DiagnosticIds.AmbientSfxEventIntermittent, d.Id);
         Assert.Equal(DiagnosticLevel.Error, d.Severity);
+        Assert.Contains($"{count} of its 4", d.Message);
     }
 
     [Fact]
