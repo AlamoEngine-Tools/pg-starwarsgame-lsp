@@ -56,7 +56,7 @@ public sealed record PreviewAbilityModifier(string Stat, float Factor);
 /// <param name="IconDataUri">
 ///     The command-bar icon as a <c>data:image/png;base64,...</c> URI, or null when nothing could be
 ///     asserted about it. A declared-but-missing icon carries the missing-art placeholder here AND
-///     raises a problem, because that is what the engine would draw. Same shape as the reticle icons
+///     raises a problem. Same shape as the reticle icons
 ///     beside it. The atlas slot is 26x26 - draw it near native size rather than blown up, which is
 ///     how the game itself shows it.
 /// </param>

@@ -5,7 +5,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 
 /// <summary>
 ///     An object's <c>Land_Damage_Alternates</c> names a damage stage that nothing in its model is
-///     tagged for, so the unit reaches that state and does not change.
+///     tagged for.
 /// </summary>
 /// <remarks>
 ///     <para>

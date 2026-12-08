@@ -274,7 +274,7 @@
     <value>must be less than</value>
   </data>
   <data name="DamageStageNotOnModel_LandDamageAlternatesDeclaresDamage" xml:space="preserve">
-    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}. The unit reaches that state and does not change.</value>
+    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}</value>
   </data>
   <data name="DamageStageNotOnModel_Stage" xml:space="preserve">
     <value>stage {0}</value>
@@ -1694,7 +1694,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid prerequisite expression for &lt;{1}&gt;. Expected game object names connected by '|' (OR) and ',' or spaces (AND). Example: "StructA | StructB, StructC" means (StructA OR StructB) AND StructC.</value>
   </data>
   <data name="PreviewAbility_IconNotFound" xml:space="preserve">
-    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources. The game will draw missing art.</value>
+    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources</value>
   </data>
   <data name="PreviewHandlers_CouldNotBeExported" xml:space="preserve">
     <value>'{0}' could not be exported: {1}</value>
@@ -1763,7 +1763,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The clips play, bound by bone index - where the two skeletons disagree, a clip drives whatever bone sits at that index.</value>
   </data>
   <data name="PreviewScene_BreakoffPropNotDefined" xml:space="preserve">
-    <value>Breakoff prop '{0}' is not defined in this project, so the hardpoint will vanish instead of breaking off.</value>
+    <value>Breakoff prop '{0}' is not defined in this project</value>
   </data>
   <data name="PreviewScene_CouldNotBeReadIts" xml:space="preserve">
     <value>'{0}' could not be read for its cameras: {1}</value>
@@ -1772,7 +1772,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' could not be read for its particle effects: {1}</value>
   </data>
   <data name="PreviewScene_DamageStageUntagged" xml:space="preserve">
-    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for. The unit reaches that state and does not change.</value>
+    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for</value>
   </data>
   <data name="PreviewScene_DeathCloneNotDefinedThis" xml:space="preserve">
     <value>Death clone '{0}' is not defined in this project.</value>
@@ -1811,13 +1811,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>No model name prefixes '{0}', so there is nothing to play it on.</value>
   </data>
   <data name="PreviewScene_NoMuzzleBones" xml:space="preserve">
-    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones, so the engine has no muzzle to fire from.</value>
+    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones</value>
   </data>
   <data name="PreviewScene_NoObjectNamedIndexed" xml:space="preserve">
     <value>No object named '{0}' is indexed.</value>
   </data>
   <data name="PreviewScene_NoReticle" xml:space="preserve">
-    <value>GameConstants maps no targeting reticle for hardpoint type '{0}', so the game draws nothing over those hardpoints.</value>
+    <value>GameConstants maps no targeting reticle for hardpoint type '{0}'</value>
   </data>
   <data name="PreviewScene_NotAModel" xml:space="preserve">
     <value>'{0}' is not an Alamo model or particle system: Its root chunk id is neither. The file may be renamed or truncated.</value>

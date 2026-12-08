@@ -139,8 +139,8 @@ public sealed class PreviewDamageStagesTest
     // ── a stage the model has nothing for ─────────────────────────────────────
 
     // The one direction worth reporting. The model is free to tag MORE than the XML asks of it -
-    // that is an asset carrying more than this object uses - but a declared stage nothing draws is
-    // a unit that reaches a damage state and does not change.
+    // that is an asset carrying more than this object uses - but a declared stage is one the model
+    // has to carry something for.
     //
     // Measured across foc: of the 219 objects declaring alternates, 212 have every stage tagged and
     // 6 do not - `Shuttle_Tyderium` declares 0, 1, 2 while `EV_LAMBDASHUTTLE.ALO` tags only 0 and 1.
