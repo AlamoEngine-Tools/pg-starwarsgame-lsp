@@ -841,8 +841,7 @@
   `.aetswg/suppressions.json` is reported in a notification, with its cause ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Changed** - the messages of `CrossTag10` (`aetswg-007-0010`), `Preview12` (`aetswg-014-0012`), `Preview15`
   (`aetswg-014-0015`), `Preview17` (`aetswg-014-0017`), `Preview18` (`aetswg-014-0018`) and `Preview20`
-  (`aetswg-014-0020`) state the finding only. Each also said what the game would then do, which was never
-  measured against the game
+  (`aetswg-014-0020`) state the finding only, without what the game then does
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
