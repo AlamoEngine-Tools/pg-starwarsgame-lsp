@@ -144,7 +144,8 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Engine,
         DiagnosticGroup.Syntax,
         DiagnosticGroup.XmlStrictness,
-        DiagnosticGroup.Suppression
+        DiagnosticGroup.Suppression,
+        DiagnosticGroup.Preview
     };
 
     [Fact]
