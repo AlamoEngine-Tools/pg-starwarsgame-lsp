@@ -2410,33 +2410,80 @@ public static class DiagnosticIds
         "Deprecated since 0.5.0: no longer emitted. Every type is an id space of its own. Never reuse the number.")]
     public static readonly DiagnosticId CrossTypeShadow = new(DiagnosticGroup.Symbols, 3);
 
+    /// <summary>An object of a typed file with no name, or an empty one.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Checked for each element directly under the root of a file whose type has a name attribute,
+    ///         such as <c>Name</c> on a game object. Without a name the object cannot be referenced or
+    ///         overridden.
+    ///     </para>
+    ///     <para>
+    ///         No shipped object lacks a name: every <c>Name=""</c> in the shipped XML sits inside a comment.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnnamedObject = new(DiagnosticGroup.Symbols, 4);
 
     /// <summary>
     ///     Two game objects whose different names share the CRC-32 the engine files objects under.
-    ///     The engine keeps the first one it loads and can never find the other.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         The engine files a game object under the CRC-32 of its name in capitals, keeps the first one
+    ///         it loads under each value, and can never find the other. The same name in another letter case
+    ///         is one name, so it is not reported here.
+    ///     </para>
+    ///     <para>
+    ///         Raised on every object of the clash, naming the others, the game's own objects included: which
+    ///         one loads first is not worked out here. No two of the 22,425 shipped objects share a value, so
+    ///         every clash involves a mod's object.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ObjectNameCrcCollision = new(DiagnosticGroup.Symbols, 5);
 
-    /// <summary>
-    ///     A definition the game never uses: its registry keeps another definition of the name - the
-    ///     first loaded for game objects and SFX events, the last for trade routes, campaigns,
-    ///     hardpoints, command bar components and mouse pointers - or, for factions, a lookup by name
-    ///     finds the other.
-    /// </summary>
+    /// <summary>A definition the game never uses, because its registry keeps another one of the same name.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Raised where both definitions load through one registry file. The files load in the order the
+    ///         registry lists them, and the definitions of a file in the order they are written. Measured per
+    ///         registry, the game keeps the first for game objects and SFX events, and the last for command
+    ///         bar components, campaigns, hardpoints, trade routes and mouse pointers. Of two factions, both
+    ///         stay in the faction list, and a lookup by name finds the first.
+    ///     </para>
+    ///     <para>
+    ///         Only the definition the game drops is reported, and the finding points to the one it keeps,
+    ///         which can be the game's own. A project's copy of a shipped file replaces that file, so its
+    ///         definitions do not count against the shipped ones. A duplicate of a placeholder name
+    ///         (<c>Default</c>, <c>Null</c>, <c>None</c>) is reported as Information, since the shipped files
+    ///         redefine those on purpose.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DefinitionNotUsed = new(DiagnosticGroup.Symbols, 6);
 
-    /// <summary>A second targeting set of one name, which the game parses into the first.</summary>
+    /// <summary>A second targeting priority set of one name, which the game parses into the first.</summary>
+    /// <remarks>
+    ///     Measured in the game: every definition of one name in <c>TargetingPrioritySetFiles.xml</c> is
+    ///     parsed onto the first, as if its tags were repeated there. Raised on each later definition, and the
+    ///     finding points to the first.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId DefinitionMerged = new(DiagnosticGroup.Symbols, 7);
 
-    /// <summary>
-    ///     One name defined twice where no registry orders the definitions, as in a direct-content
-    ///     file: which one the game uses is not measured, so both are told of the other.
-    /// </summary>
+    /// <summary>One name defined twice where no registry orders the definitions.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Raised for two definitions of one type in the same project, such as two entries of one name in a
+    ///         file the game opens by name (<c>MusicEvents.xml</c>, <c>HeroClash.xml</c>). Which one the game
+    ///         uses is not measured, so each definition is told of the others.
+    ///     </para>
+    ///     <para>
+    ///         Not raised for one name in two types, which are two objects to the game, or for story events
+    ///         and flags, which the story checks cover per campaign. A duplicate of a placeholder name
+    ///         (<c>Default</c>, <c>Null</c>, <c>None</c>) is reported as Information.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DuplicateDefinition = new(DiagnosticGroup.Symbols, 8);
 
