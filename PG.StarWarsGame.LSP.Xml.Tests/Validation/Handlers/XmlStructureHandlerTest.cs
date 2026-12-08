@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
@@ -57,6 +58,40 @@ public sealed class XmlStructureHandlerTest
         Assert.Equal(id, d.Id);
         Assert.Equal(severity, d.Severity);
         Assert.Equal("No root element: The game drops the whole file", d.Message);
+    }
+
+    // EaW reads a mismatched end tag with a message where FoC drops the file: the same id, a warning,
+    // and a message that names both games.
+    [Theory]
+    [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_EndTagDoesNotMatch",
+        "End tag </Name> does not match <Unit>: EaW reads the file with a message, FoC drops the whole file")]
+    [InlineData(XmlStrictnessCategory.EndTagCaseMismatch, "XmlGameReader_EndTagDoesNotMatch",
+        "End tag </Name> does not match <Unit>: EaW reads the file with a message, FoC drops the whole file")]
+    [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_NeverClosedGameReadsWhere",
+        "<Name> is never closed: EaW reads </Unit> in its place with a message, FoC drops the whole file")]
+    public void MismatchedEndTag_InAnEawProject_IsAWarningNamingBothGames(XmlStrictnessCategory category,
+        string reason, string message)
+    {
+        var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5, new CatalogueText(reason, "Name", "Unit"),
+            category);
+        var eaw = XmlHandlerTestFixtures.EmptyCtx with { Game = TargetGame.EAW };
+
+        var d = Assert.Single(Sut.Handle(fact, eaw));
+
+        Assert.Equal(XmlStructureHandler.IdOf(category), d.Id);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
+        Assert.Equal(message, d.Message);
+    }
+
+    [Fact]
+    public void MismatchedEndTag_InAFocProject_StaysAnError()
+    {
+        var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5,
+            new CatalogueText("XmlGameReader_EndTagDoesNotMatch", "Name", "Unit"), XmlStrictnessCategory.EndTagMismatch);
+
+        var d = Assert.Single(Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
+
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]

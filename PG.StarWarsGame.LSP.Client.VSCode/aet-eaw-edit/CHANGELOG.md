@@ -832,6 +832,10 @@
 - **New** - `Structure24` (`aetswg-006-0024`, warning: a story dialog chapter defined again, whose other
   definition the game plays) and `Syntax3012` (`aetswg-012-3012`, warning: a line the game skips as part of the
   one-word comment before it) ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Syntax3002` (`aetswg-012-3002`) and `Syntax3003` (`aetswg-012-3003`), an end tag that does not
+  match its start tag, are warnings in an EaW project, where they were errors. EaW reads the file with a message;
+  FoC drops it, so they stay errors in a FoC project. Six shipped EaW files have a mismatched end tag, and one an
+  end tag in another letter case ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 

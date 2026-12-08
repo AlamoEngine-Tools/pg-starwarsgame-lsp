@@ -2903,8 +2903,8 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         Measured in the game's XML reader: an end tag must repeat the name of the element it closes.
-    ///         FoC drops the whole file and every object in it; EaW reads the file and logs a message. The
-    ///         stricter FoC rule applies here, so the finding is an error in an EaW project too.
+    ///         FoC drops the whole file and every object in it, so the finding is an error. EaW reads the
+    ///         file and logs a message, so in an EaW project the finding is a warning.
     ///     </para>
     ///     <para>
     ///         Where the end tag names an element still open further up, the elements in between were never
@@ -2919,9 +2919,10 @@ public static class DiagnosticIds
     /// <summary>An end tag differing from its start tag in letter case only.</summary>
     /// <remarks>
     ///     Measured in the game's XML reader: the end tag is compared with the start tag byte for byte, so
-    ///     <c>&lt;/name&gt;</c> does not close <c>&lt;Name&gt;</c>. FoC drops the whole file and every object in
-    ///     it, as for any other mismatched end tag, and the rule applies in an EaW project too. Its own id
-    ///     because the cause and the fix differ: a quick fix renames the end tag to the start tag's spelling.
+    ///     <c>&lt;/name&gt;</c> does not close <c>&lt;Name&gt;</c>. As for any other mismatched end tag, FoC
+    ///     drops the whole file and every object in it, and EaW reads the file with a message, so the
+    ///     finding is a warning in an EaW project. Its own id because the cause and the fix differ: a quick
+    ///     fix renames the end tag to the start tag's spelling.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagCaseMismatch = new(DiagnosticGroup.Syntax, 3003);

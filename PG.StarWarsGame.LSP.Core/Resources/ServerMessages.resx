@@ -3100,6 +3100,12 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="XmlGameReader_EndTagDoesNotMatch" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: The game compares them byte for byte and drops the whole file</value>
   </data>
+  <data name="XmlStructure_EndTagDoesNotMatchEaw" xml:space="preserve">
+    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: EaW reads the file with a message, FoC drops the whole file</value>
+  </data>
+  <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
+    <value>&lt;{0}&gt; is never closed: EaW reads &lt;/{1}&gt; in its place with a message, FoC drops the whole file</value>
+  </data>
   <data name="XmlGameReader_EndTagHasNoGame" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; has no '&gt;': The game drops the whole file</value>
   </data>
