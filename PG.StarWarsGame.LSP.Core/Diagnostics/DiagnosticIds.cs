@@ -1465,6 +1465,8 @@ public static class DiagnosticIds
     public static readonly DiagnosticId AnimationOverrideSkeletonMismatch = new(DiagnosticGroup.Assets, 27);
 
     // ── Localisation ──
+    // The game's display of a missing key is the maintainer's account, not measured here: the key
+    // itself since the second-to-last patch, MISSING before it.
     /// <summary>A localisation key that no loaded text table holds.</summary>
     /// <remarks>
     ///     <para>
@@ -1477,6 +1479,10 @@ public static class DiagnosticIds
     ///         It is matched exactly, letter case included: the game addresses an entry by a checksum of its
     ///         key's bytes, so <c>TEXT_A</c> and <c>text_a</c> are two entries. Credits files are not read for
     ///         this, since only the end credits use their keys. In XML, the finding offers to create the key.
+    ///     </para>
+    ///     <para>
+    ///         The game shows a missing key on screen as written, in place of its text. Releases before the
+    ///         second-to-last patch showed <c>MISSING</c> instead.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
