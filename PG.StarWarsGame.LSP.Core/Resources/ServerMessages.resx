@@ -3103,6 +3103,12 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="XmlStructure_EndTagDoesNotMatchEaw" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: EaW reads the file with a message, FoC drops the whole file</value>
   </data>
+  <data name="Suppression_NoRules" xml:space="preserve">
+    <value>Suppression directive names no rule and suppresses nothing</value>
+  </data>
+  <data name="Suppression_UnknownRule" xml:space="preserve">
+    <value>'{0}' is no rule id and suppresses nothing: Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*</value>
+  </data>
   <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
     <value>&lt;{0}&gt; is never closed: EaW reads &lt;/{1}&gt; in its place with a message, FoC drops the whole file</value>
   </data>
