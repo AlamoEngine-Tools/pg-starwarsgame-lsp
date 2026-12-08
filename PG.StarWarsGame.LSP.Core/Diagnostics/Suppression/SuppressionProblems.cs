@@ -14,7 +14,16 @@ public enum SuppressionProblemKind
     UnknownRule,
 
     /// <summary>A directive that names no rules at all.</summary>
-    NoRules
+    NoRules,
+
+    /// <summary>A well-formed ID that no rule has.</summary>
+    NoSuchRule,
+
+    /// <summary>A well-formed group wildcard whose number no group has.</summary>
+    NoSuchGroup,
+
+    /// <summary>The ID of a retired rule, which is raised nowhere.</summary>
+    RetiredRule
 }
 
 /// <summary>
@@ -28,17 +37,25 @@ public enum SuppressionProblemKind
 /// </summary>
 public sealed record SuppressionDirectiveProblem(SuppressionProblemKind Kind, string Text)
 {
-    public DiagnosticId Id => Kind == SuppressionProblemKind.NoRules
-        ? DiagnosticIds.SuppressionNoRules
-        : DiagnosticIds.SuppressionUnknownRule;
+    public DiagnosticId Id => Kind switch
+    {
+        SuppressionProblemKind.NoRules => DiagnosticIds.SuppressionNoRules,
+        SuppressionProblemKind.UnknownRule => DiagnosticIds.SuppressionUnknownRule,
+        _ => DiagnosticIds.SuppressionNoSuchRule
+    };
 
     /// <summary>
     ///     Wording lives here rather than in each language so the same mistake reads the same way
     ///     in XML, Lua and dialog text.
     /// </summary>
-    public CatalogueText Message => Kind == SuppressionProblemKind.NoRules
-        ? new CatalogueText("Suppression_NoRules")
-        : new CatalogueText("Suppression_UnknownRule", Text);
+    public CatalogueText Message => Kind switch
+    {
+        SuppressionProblemKind.NoRules => new CatalogueText("Suppression_NoRules"),
+        SuppressionProblemKind.UnknownRule => new CatalogueText("Suppression_UnknownRule", Text),
+        SuppressionProblemKind.NoSuchRule => new CatalogueText("Suppression_NoSuchRule", Text),
+        SuppressionProblemKind.NoSuchGroup => new CatalogueText("Suppression_NoSuchGroup", Text),
+        _ => new CatalogueText("Suppression_RetiredRule", Text)
+    };
 
     /// <summary>Anchors the problem to the line its directive was written on.</summary>
     public SuppressionCommentProblem At(int line)
