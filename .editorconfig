@@ -66,6 +66,12 @@ dotnet_style_qualification_for_event = false:suggestion
 resharper_csharp_naming_rule.private_static_readonly = s_ + aaBb, AaBb
 resharper_csharp_naming_rule.enum_member = AaBb, AA_BB
 
+# A field's attributes go on their own line. Measured: no field in the tree is written otherwise, but
+# Rider's default joins one attribute to a field under a short doc comment, and the diagnostic
+# catalogue's readers (DiagnosticIdCatalogueTest, the documentation site's bridge) take a line
+# starting with '[' to hold attributes only - joined, a rule vanishes from both.
+resharper_place_field_attribute_on_same_line = false
+
 # A test's Assert.All lambda uses its parameter only in assertions; that is the pattern, not a smell.
 [PG.StarWarsGame.LSP.*.Tests/**.cs]
 resharper_parameter_only_used_for_precondition_check_local_highlighting = none
