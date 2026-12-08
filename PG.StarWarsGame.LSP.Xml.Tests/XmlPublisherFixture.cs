@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -68,7 +69,8 @@ internal static class XmlPublisherFixture
             new FakeModelTextureIndex(),
             new ListedAssets(indexService, new FakeIconNameIndex()),
             messages ?? TestCatalogues.English,
-            new FakeAnimationTrackIndex());
+            new FakeAnimationTrackIndex(),
+            new FixedTargetGame(TargetGame.FOC));
     }
 
     /// <summary>The nine producers the server registers, in its order, over the test's collaborators.</summary>
@@ -85,7 +87,7 @@ internal static class XmlPublisherFixture
             new XmlCloakFactProducer(schema, tagSource),
             new XmlIonStunEffectFactProducer(schema, tagSource),
             new StoryFactProducer(schema, fileTypeRegistry, fileHelper),
-            new DamageTypeTailFactProducer()
+            new DamageListFactProducer()
         ];
     }
 }

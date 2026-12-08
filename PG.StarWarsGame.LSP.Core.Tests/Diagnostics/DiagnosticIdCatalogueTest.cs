@@ -140,7 +140,8 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Assets,
         DiagnosticGroup.Localisation,
         DiagnosticGroup.Story,
-        DiagnosticGroup.Symbols
+        DiagnosticGroup.Symbols,
+        DiagnosticGroup.Engine
     };
 
     [Fact]

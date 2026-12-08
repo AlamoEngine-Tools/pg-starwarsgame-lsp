@@ -460,6 +460,25 @@ public sealed class LuaCodeActionHandlerTest
             e.NewText == "    local x = 1\n");
     }
 
+    // The move carries one line, so a declaration over several lines - a local function, a table -
+    // would be cut in half. Only the annotation is offered there.
+    [Theory]
+    [InlineData("local function Helper()\n    return 1\nend\nfunction Foo()\n    return Helper()\nend", 3)]
+    [InlineData("local t = {\n    1\n}\nfunction Foo()\n    return t\nend", 3)]
+    public async Task Handle_EngineUpvalueDiagnostic_DeclarationOverSeveralLines_NoMoveLocalAction(
+        string docText, int funcDeclLine)
+    {
+        var host = new FakeGameWorkspaceHost();
+        host.With("file:///s.lua", docText);
+        var diag = EngineUpvalueDiag(funcDeclLine + 1, 11, 17, 0, funcDeclLine);
+        var request = ParamsWithDiagnostics("file:///s.lua", diag);
+
+        var result = await MakeSut(host).Handle(request, CancellationToken.None);
+
+        Assert.DoesNotContain(result!, a => a.CodeAction?.Title.Contains("inside") == true);
+        Assert.Contains(result!, a => a.CodeAction?.Title.Contains("upvalue-ok") == true);
+    }
+
     // ── disk fallback (vscode restore race) ──────────────────────────────────
 
     [Fact]

@@ -2488,11 +2488,24 @@ public static class DiagnosticIds
     public static readonly DiagnosticId DuplicateDefinition = new(DiagnosticGroup.Symbols, 8);
 
     // ── Engine ──
-    // Built directly by XmlDiagnosticsPublisher rather than by a handler: these check values the
-    // engine hardcodes, where the constraint is the engine's own table, not the schema's shape.
-    [DefaultLevel(DiagnosticLevel.Error)]
+    // Values and code the engine expects of a file beyond what the schema can describe: its own
+    // tables, the names it builds, and the contract of the game's Lua libraries.
+    /// <summary>
+    ///     RETIRED in 0.6.0 - never reuse the number. It required a <c>Damage_Types</c> list of at least 20
+    ///     entries, claiming the game crashed on a shorter one. Measured in the game, no list length
+    ///     crashes: a built-in damage type the list lacks is aetswg-011-0019. A suppression naming this id
+    ///     now silences nothing.
+    /// </summary>
+    [Obsolete("Retired in 0.6.0: the game reads no fixed tail. See DamageTypeNotListed. Never reuse the number.")]
     public static readonly DiagnosticId DamageTypesIncomplete = new(DiagnosticGroup.Engine, 1);
-    [DefaultLevel(DiagnosticLevel.Error)]
+
+    /// <summary>
+    ///     RETIRED in 0.6.0 - never reuse the number. It required the built-in damage types as the last 20
+    ///     entries of <c>Damage_Types</c>, in a fixed order. Measured in the game, a built-in damage type
+    ///     finds its row by its name wherever it stands; one the list lacks is aetswg-011-0019. A
+    ///     suppression naming this id now silences nothing.
+    /// </summary>
+    [Obsolete("Retired in 0.6.0: the game finds a damage type by name. See DamageTypeNotListed. Never reuse the number.")]
     public static readonly DiagnosticId DamageTypesOutOfOrder = new(DiagnosticGroup.Engine, 2);
 
     /// <summary>
@@ -2512,117 +2525,261 @@ public static class DiagnosticIds
         "Retired with schema 3.0.0: a deprecated enum member reports EnumValueDeprecated. Never reuse the number.")]
     public static readonly DiagnosticId DeprecatedHardcodedSetValue = new(DiagnosticGroup.Engine, 4);
 
-    // A local captured as an upvalue by a function the engine calls: an engine-hardcoded
-    // expectation, the same kind of problem as the XML entries above.
-    [DefaultLevel(DiagnosticLevel.Warning)]
+    /// <summary>A file-level local that a global function of the script uses, which makes it an upvalue of that function.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: a saved game stores a Lua function's number of upvalues but not the
+    ///         upvalues, and loading the game leaves them unset. After a load, the function holds an invalid
+    ///         reference where the local was. Globals are saved with the rest of the script's state, and one
+    ///         shipped script of 635 uses a file-level local this way.
+    ///     </para>
+    ///     <para>
+    ///         Covers local variables and local functions declared outside any function. Raised once per
+    ///         local and function, at the first use. A local the function declares itself, or takes as a
+    ///         parameter, is its own and not reported. <c>---@upvalue-ok</c> on the line above the local's
+    ///         declaration marks it as intended. The finding offers that mark, and, where only one function
+    ///         uses a local declared on one line, to move the declaration into it.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaEngineUpvalue = new(DiagnosticGroup.Engine, 5);
 
-    // A value the parser accepts and the engine then ignores or mishandles. An engine fact, which
-    // is why it sits in this group rather than with the structural notes.
+    /// <summary>A story parameter value the game accepts and then ignores or mishandles.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Raised where the schema marks the enum member a story event or reward parameter names as not
+    ///         working in the engine, with the schema's own words. <c>NOT_EQUAL_TO</c> of
+    ///         <c>StoryFlagCompareMethod</c> is one: it parses, its branch of the comparison does nothing,
+    ///         and the event never fires.
+    ///     </para>
+    ///     <para>
+    ///         An Error, because the file reads as correct and the game gives no sign of the problem.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueBuggedInEngine = new(DiagnosticGroup.Engine, 6);
 
     /// <summary>
-    ///     A plan script declares a task force in its <c>TaskForce</c> table but defines no
-    ///     <c>&lt;Name&gt;_Thread</c> function for it. The engine builds that name itself and starts
-    ///     one thread per task force on it when the plan loads; without the function it logs that
-    ///     the thread function was not found and the force never runs.
+    ///     A task force of a plan script's <c>TaskForce</c> table with no <c>&lt;Name&gt;_Thread</c>
+    ///     function.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game: when a plan loads, the engine makes each entry of the table a global of
+    ///         type TaskForce and starts a thread on the global function named after it with
+    ///         <c>_Thread</c> appended. Without that function it logs that the thread function was not
+    ///         found, and the task force never runs.
+    ///     </para>
+    ///     <para>
+    ///         Not raised in a library, whose table the plans that require it use and whose thread functions
+    ///         they define. Every shipped plan defines the function for each of its task forces.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaPlanThreadFunctionMissing = new(DiagnosticGroup.Engine, 7);
 
     // The game's state machine library (Library/PGStateMachine.lua, and PGStoryMode.lua on top of
     // it) keeps a fixed contract; these hold a script to it, and only where the script's state
-    // loads a library that has that contract.
+    // loads a library that has that contract. Counted over the shipped scripts that use the machine
+    // (EaW 62, FoC 151).
 
-    /// <summary>
-    ///     <c>Set_Next_State</c> names a state the script never registers. The library ignores a
-    ///     transition to an unregistered state without a message, so the machine stays where it is.
-    /// </summary>
+    /// <summary><c>Set_Next_State</c> names a state the script never registers.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         The game's state machine library ignores a transition to an unregistered state without a
+    ///         message, so the machine stays where it is.
+    ///     </para>
+    ///     <para>
+    ///         Checked only in a script whose state loads the game's <c>PGStateMachine.lua</c>, or a
+    ///         replacement with the same contract, and not in a library. Not checked in a script that
+    ///         registers a state under a computed name, since which names it registers is not known. With
+    ///         <c>PGStoryMode.lua</c>, the story library's own first state, <c>PG_Story_State_Init</c>, counts
+    ///         as registered. No shipped
+    ///         script moves to an unregistered state.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateTransitionUnregistered = new(DiagnosticGroup.Engine, 8);
 
-    /// <summary>
-    ///     <c>Define_State</c> registers a value that is not a function. The library logs
-    ///     <c>Invalid State</c> when the machine reaches it and stops the machine.
-    /// </summary>
+    /// <summary><c>Define_State</c> registers a value that is not a function.</summary>
+    /// <remarks>
+    ///     The game's state machine library logs <c>Invalid State</c> when the machine reaches the state, and
+    ///     stops the machine. A name of a function defined in another file the script's state loads counts
+    ///     as a function. Checked where aetswg-011-0008 is.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateHandlerNotFunction = new(DiagnosticGroup.Engine, 9);
 
-    /// <summary>
-    ///     A <c>StoryModeEvents</c> entry names a function that is not defined, or a value that is not
-    ///     a function. A nil entry is not in the table at all, so the event is never registered and does
-    ///     nothing; any other value is skipped with an <c>Invalid function object</c> message box.
-    /// </summary>
+    /// <summary>A <c>StoryModeEvents</c> entry that names an undefined function, or holds a value that is not a function.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         An entry naming an undefined function is nil and so not in the table at all: the event is never
+    ///         registered and does nothing. Any other value that is not a function is skipped with an
+    ///         <c>Invalid function object</c> message box.
+    ///     </para>
+    ///     <para>
+    ///         Checked only where the script's state loads the game's <c>PGStoryMode.lua</c>, or a
+    ///         replacement that registers <c>StoryModeEvents</c> the same way. A Warning rather than an Error
+    ///         because the shipped scripts do this often: 8 entries in EaW and 202 in FoC name a function
+    ///         defined nowhere.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStoryEventHandlerMissing = new(DiagnosticGroup.Engine, 10);
 
-    /// <summary>
-    ///     A state name is registered a second time. The later function replaces the earlier one and
-    ///     keeps the earlier one's place in the order <c>Advance_State</c> follows.
-    /// </summary>
+    /// <summary>A state name registered a second time.</summary>
+    /// <remarks>
+    ///     The later function replaces the earlier one and keeps the earlier one's place in the order
+    ///     <c>Advance_State</c> follows. Counts registrations through <c>Define_State</c> and, with
+    ///     <c>PGStoryMode.lua</c>, the entries of <c>StoryModeEvents</c>. Checked where aetswg-011-0008 is.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateRegisteredTwice = new(DiagnosticGroup.Engine, 11);
 
-    /// <summary>
-    ///     A state handler does not take exactly one parameter. The library calls it with one: the
-    ///     message, <c>OnEnter</c> once, <c>OnUpdate</c> every service tick, <c>OnExit</c> once.
-    /// </summary>
+    /// <summary>A state handler that does not take exactly one parameter.</summary>
+    /// <remarks>
+    ///     The game's state machine library calls a handler with one argument, the message: <c>OnEnter</c>
+    ///     once, <c>OnUpdate</c> every service tick and <c>OnExit</c> once. A handler with none cannot tell
+    ///     them apart, and further parameters are always nil. Every shipped handler but one per game takes
+    ///     exactly one. Checked where aetswg-011-0008 is.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateHandlerParameters = new(DiagnosticGroup.Engine, 12);
 
-    /// <summary>
-    ///     A state handler compares its message with something other than <c>OnEnter</c>,
-    ///     <c>OnUpdate</c> or <c>OnExit</c>, the only values the library passes.
-    /// </summary>
+    /// <summary>A state handler that compares its message with something other than <c>OnEnter</c>, <c>OnUpdate</c> or <c>OnExit</c>.</summary>
+    /// <remarks>
+    ///     Those three are the only values the game's state machine library passes, so a comparison with
+    ///     anything else tests for a message the handler never receives. Comparisons with <c>==</c> and
+    ///     <c>~=</c> are checked. Every shipped comparison uses one of the three. Checked where
+    ///     aetswg-011-0008 is.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateMessageComparison = new(DiagnosticGroup.Engine, 13);
 
     // The game reuses a script's Lua state for the script's next instance unless the script sets
     // ScriptPoolCount = 0 (the story library does). On release the library's Flush_G deletes every
     // global table and every reference to a game object, keeps numbers, strings, booleans and
-    // functions, and Base_Definitions runs again; on reuse the script starts at main.
+    // functions, and Base_Definitions runs again; on reuse the script starts at main. Counted over
+    // the shipped EaW scripts.
 
-    /// <summary>
-    ///     A host global (<c>Object</c>, <c>PlayerObject</c>, <c>Target</c>, <c>AITarget</c>,
-    ///     <c>Budget</c>, <c>FreeStore</c>) is read while <c>Definitions</c> or <c>Base_Definitions</c>
-    ///     runs. The game sets those only after Base_Definitions returns, so the value read is nil.
-    /// </summary>
+    /// <summary>A host global read while <c>Definitions</c> or <c>Base_Definitions</c> runs.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         The host globals are <c>Object</c>, <c>PlayerObject</c>, <c>Target</c>, <c>AITarget</c>,
+    ///         <c>Budget</c> and <c>FreeStore</c>. The game sets them only after <c>Base_Definitions</c>
+    ///         returns, so a read before then finds nil.
+    ///     </para>
+    ///     <para>
+    ///         Raised in those two functions and in every function they call, including one the script's
+    ///         other files call by name at that time. Setting one of them is not a read. Four shipped plans read <c>PlayerObject</c> in <c>Definitions</c>, behind a check
+    ///         that then always takes the Easy branch.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaHostGlobalInDefinitions = new(DiagnosticGroup.Engine, 14);
 
-    /// <summary>
-    ///     A pooled script sets a number, string, boolean or function global at run time that
-    ///     <c>Definitions</c> does not set again. The next instance of the script starts with the value
-    ///     the previous one left.
-    /// </summary>
+    /// <summary>A global of a pooled script that its next instance starts with.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         A pooled script is one the game attaches per instance and reuses, as described for
+    ///         aetswg-011-0016. Raised for a global the script sets at run time to a value <c>Flush_G</c>
+    ///         keeps, and reads somewhere before setting it, when nothing sets it again before the next
+    ///         instance runs: not <c>Definitions</c> or a function it calls, not what runs on release, and,
+    ///         in a state machine script, not the <c>OnUpdate</c> branch of a state handler that runs
+    ///         before any event can.
+    ///     </para>
+    ///     <para>
+    ///         A value counts when it is written as a number, string or boolean, an expression, or a
+    ///         function. A table is deleted on release, and the result of a call is not judged, since its
+    ///         type is not known.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalBleedsBetweenInstances = new(DiagnosticGroup.Engine, 15);
 
-    /// <summary>
-    ///     A pooled script's state holds no <c>Flush_G</c>: the game calls it by name on release and
-    ///     skips it silently when it is missing, so every global, tables included, carries over.
-    /// </summary>
+    /// <summary>A pooled script whose state holds no <c>Flush_G</c>.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         The game reuses a script's Lua state for the next instance of the script unless the script
+    ///         sets <c>ScriptPoolCount = 0</c>, as the story library does. On release it calls
+    ///         <c>Flush_G</c> by name, and skips it without a message when it is missing, so every global,
+    ///         tables included, carries over to the next instance.
+    ///     </para>
+    ///     <para>
+    ///         Checked for a script the game attaches per instance and no other script requires, once every
+    ///         file it requires is found. <c>Flush_G</c> counts wherever the state defines it, such as in a
+    ///         required library. No shipped pooled script lacks it.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaPooledScriptWithoutFlushG = new(DiagnosticGroup.Engine, 16);
 
-    /// <summary>
-    ///     A pooled script's state never calls <c>GetEvent.Reset()</c> on release. The game keeps a
-    ///     reused script's event queue - task force events not yet handled - and only the script can
-    ///     empty it; the game's library does so in <c>Common_Base_Definitions</c>, which its
-    ///     <c>Base_Definitions</c> calls.
-    /// </summary>
+    /// <summary>A pooled script whose state never calls <c>GetEvent.Reset()</c> on release.</summary>
+    /// <remarks>
+    ///     The game keeps a reused script's event queue, with the task force events not yet handled, and
+    ///     only the script can empty it. The game's library does so in <c>Common_Base_Definitions</c>, which
+    ///     its <c>Base_Definitions</c> calls. Checked where aetswg-011-0016 is.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaPooledScriptEventsNotReset = new(DiagnosticGroup.Engine, 17);
 
-    /// <summary>
-    ///     A call to an engine function that tells its call forms apart - by the argument count and by
-    ///     the type it finds at a position - fits none of them. The engine then reads the arguments
-    ///     as another form or rejects the call: <c>Find_Nearest(obj, player)</c> searches without
-    ///     the player.
-    /// </summary>
+    /// <summary>A call to an engine function that fits none of its call forms.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Some engine functions tell their call forms apart by the argument count and by the type they
+    ///         find at a position, such as <c>Find_Nearest</c> and <c>FindDeadlyEnemy</c>. The forms are
+    ///         measured from the order in which the engine tests them. A call that fits none is read as
+    ///         another form or rejected: <c>Find_Nearest(obj, player)</c> searches without the player.
+    ///     </para>
+    ///     <para>
+    ///         Judged only from what the text shows: the argument count, the kind of a literal, and the type
+    ///         of an engine global the file does not set, such as <c>PlayerObject</c>. An argument of
+    ///         unknown type fits any position, and a call or <c>...</c> as the last argument can supply
+    ///         any count, so neither is judged. The Lua analyzer of the editor checks a call against the
+    ///         function's signature only, so it passes such a call.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaNoCallFormFits = new(DiagnosticGroup.Engine, 18);
+
+    // The damage lists of GameConstants.xml. Measured in FoC x64; the shipped file's comment asks for
+    // the built-in types after a mod's own, a convention nothing in the game's code depends on.
+
+    /// <summary>A damage type the game builds in that <c>Damage_Types</c> does not hold by its exact name.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in FoC: abilities, <c>Squash_Damage_Type</c>, <c>Internal_Damage_Type</c> and
+    ///         similar tags name damage types the game builds in, such as <c>Damage_Fire</c>. Where such damage
+    ///         is dealt, the game turns the type back into its name and finds the row of
+    ///         <c>Damage_Types</c> by a checksum of that name, letter case included, among the first 128
+    ///         entries. Where it is missing, the damage is not modified by any armour type, and every
+    ///         <c>Damage_To_Armor_Mod</c> row naming it is ignored. The game reports neither.
+    ///     </para>
+    ///     <para>
+    ///         The position of a built-in type in the list makes no difference. The shipped file asks for
+    ///         them after a mod's own types; the game does not depend on it. An entry that differs only in
+    ///         letter case is named, and the finding sits on it.
+    ///     </para>
+    ///     <para>
+    ///         EaW builds in 17 of these types; <c>Damage_Infection</c>, <c>Damage_Remote_Bomb</c> and
+    ///         <c>Damage_Drain_Life</c> are required in a FoC project only. EaW's types are measured in its
+    ///         executable; that it reads the list as FoC does is assumed, not measured. Every shipped list
+    ///         holds the types of its game.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId DamageTypeNotListed = new(DiagnosticGroup.Engine, 19);
+
+    /// <summary>A <c>Damage_Types</c> or <c>Armor_Types</c> list of more than 128 entries.</summary>
+    /// <remarks>
+    ///     Measured in FoC: of each list, the first 128 entries are read, and the rest have no row in
+    ///     the damage-to-armour table. A damage type past them is not modified by armour, an armour type
+    ///     past them takes every damage type unmodified, and the <c>Damage_To_Armor_Mod</c> rows naming
+    ///     either are ignored. Raised on the first entry ignored. The shipped FoC lists hold 99 damage types
+    ///     and 53 armour types.
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId DamageListOverflow = new(DiagnosticGroup.Engine, 20);
 
     // ── Syntax ──
     // Lua's parse errors come from Loretta already numbered and are mapped across by

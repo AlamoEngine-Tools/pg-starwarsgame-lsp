@@ -297,11 +297,14 @@
   <data name="DamageToArmorMod_IsNotAValidDamage" xml:space="preserve">
     <value>'{0}' is not a valid damage-to-armor modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
   </data>
-  <data name="DamageTypes_OutOfOrder" xml:space="preserve">
-    <value>'{0}' must be '{1}' - the last {2} entries of &lt;Damage_Types&gt; must exactly match the engine's hardcoded order or the game will crash.</value>
+  <data name="DamageTypes_BuiltInNotListed" xml:space="preserve">
+    <value>Built-in damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
   </data>
-  <data name="DamageTypes_TooShort" xml:space="preserve">
-    <value>&lt;Damage_Types&gt; must end with the engine's {1} hardcoded damage types, in order, or the game will crash. It holds {0}.</value>
+  <data name="DamageTypes_BuiltInInAnotherCase" xml:space="preserve">
+    <value>Built-in damage type '{0}' is written '{1}': The game matches the name with its letter case, so armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
+  </data>
+  <data name="DamageTypes_ListOverflow" xml:space="preserve">
+    <value>&lt;{0}&gt; holds {1} entries: The game reads the first {2}, so '{3}' and every entry after it have no damage-to-armour row.</value>
   </data>
   <data name="DeathAnimationClip_NoAnimation" xml:space="preserve">
     <value>'{0}' has no {1} animation</value>
@@ -1424,7 +1427,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>unknown script</value>
   </data>
   <data name="LuaUpvalue_Captured" xml:space="preserve">
-    <value>File-level local '{0}' is captured as an upvalue by '{1}'. This persists across save/load cycles and may corrupt save games. Move the variable inside the function, or use a global.</value>
+    <value>File-level local '{0}' is an upvalue of '{1}': A saved game does not store it, and after loading, '{1}' holds an invalid reference in its place.</value>
   </data>
   <data name="LuaUpvalue_FunctionDeclaration" xml:space="preserve">
     <value>function declaration</value>

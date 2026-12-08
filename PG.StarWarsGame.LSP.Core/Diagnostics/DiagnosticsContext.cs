@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
@@ -16,11 +17,6 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 ///     nothing for the sources to be out of sync with. Optional so that every existing construction
 ///     site, and every test, keeps working unchanged.
 /// </param>
-/// <param name="IconNames">
-///     The GUI art the project's mega textures hold. Consulted only when a texture reference has
-///     already failed to resolve as a file, so a workspace that ships no mega texture pays nothing.
-///     Optional: without one, the file lookup decides on its own exactly as before.
-/// </param>
 /// <param name="AnimationTracks">
 ///     Reads the bone names an animation file's tracks carry, for the animation override check. Optional:
 ///     without one the override's clips are found but not compared with the model.
@@ -30,6 +26,10 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 ///     cross-object rule needs ("does the object this tag names have behaviour X"). Optional, and a
 ///     handler that uses it must stay silent when it is absent: a context without one is a caller
 ///     that cannot answer the question, not an object that fails the check.
+/// </param>
+/// <param name="Game">
+///     The game the project targets, for a rule that differs between the two executables. FoC when no
+///     caller says otherwise, as for a project that names none.
 /// </param>
 [PublicAPI]
 public record DiagnosticsContext(
@@ -41,7 +41,8 @@ public record DiagnosticsContext(
     IModelTextureIndex? ModelTextures = null,
     IGameAssetResolver? Assets = null,
     IEffectiveObjectSource? Objects = null,
-    IAnimationTrackIndex? AnimationTracks = null)
+    IAnimationTrackIndex? AnimationTracks = null,
+    TargetGame Game = TargetGame.FOC)
 {
     /// <summary>
     ///     The resolver's name table: what an asset reference is matched against (#498). Empty where no

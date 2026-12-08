@@ -341,6 +341,9 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // enums, and DynamicEnumValueHandler checks every tag naming enum members token by token.
         // 164 -> 165: AnimationOverrideHandler, fed by AnimationOverrideRule (#464). The game finds an
         // override's clips by its base name in the folder of the object's own model and never loads its .alo.
+        // 165 -> 165: DamageTypesIncompleteHandler and DamageTypeOutOfOrderHandler retired for
+        // BuiltInDamageTypeMissingHandler and DamageListOverflowHandler (#464). The game finds a built-in
+        // damage type's row by its exact name among the first 128 entries, never by position.
         const int expectedHandlerCount = 165;
 
         Assert.Equal(expectedHandlerCount, RegisteredHandlerTypes().Count);
@@ -351,7 +354,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
     ///     diagnostics come out in - so it is pinned here, as the publisher's own phases had it before
     ///     the producers became one collection (#307): the document's facts, the index's, the variant
     ///     chain's, the layers', the hardpoints', the damage stages', the cloaks', the story's, then the damage
-    ///     type rule that used to run after dispatch. The hardcoded-set rule beside it became a handler of
+    ///     lists, whose rule used to run after dispatch. The hardcoded-set rule beside it became a handler of
     ///     the document's own facts (#503).
     /// </summary>
     [Fact]
@@ -369,7 +372,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         [
             typeof(XmlDocumentFactProducer), typeof(XmlIndexFactProducer), typeof(XmlVariantFactProducer),
             typeof(XmlHardpointFactProducer), typeof(XmlDamageStageFactProducer), typeof(XmlCloakFactProducer),
-            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(DamageTypeTailFactProducer)
+            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(DamageListFactProducer)
         ], producers);
     }
 
