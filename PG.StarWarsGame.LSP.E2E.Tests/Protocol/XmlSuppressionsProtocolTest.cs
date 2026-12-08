@@ -99,7 +99,7 @@ public sealed class XmlSuppressionsProtocolTest
         {
             WriteSuppressions(
                 "{ \"_type\": \"aetswg.Suppressions\", \"_typeVersion\": \"aetswg-1.0.0\", \"entries\": " +
-                "[ { \"id\": \"aetswg-010-0001\" } ] }");
+                "[ { \"id\": \"aetswg-010-0006\" } ] }");
             var (first, _, server) = await OpenJoined();
             await using (server)
             {
@@ -111,7 +111,7 @@ public sealed class XmlSuppressionsProtocolTest
 
             var migrated = ReadSuppressions();
             Assert.Equal("aetswg-2.0.0", (string?)migrated["_typeVersion"]);
-            Assert.Equal(["aetswg-010-0001", "aetswg-015-0006"], Ids(migrated));
+            Assert.Equal(["aetswg-010-0006", "aetswg-015-0006"], Ids(migrated));
             Assert.Equal("Off by default: comments inside values are common practice; delete this entry to report them",
                 (string?)migrated["entries"]![1]!["reason"]);
             var written = File.ReadAllText(Suppressions);
@@ -129,15 +129,15 @@ public sealed class XmlSuppressionsProtocolTest
             var (shown, _, deleted) = await OpenJoined();
             await using (deleted)
                 Assert.Equal(1, shown);
-            Assert.Equal(["aetswg-010-0001"], Ids(ReadSuppressions()));
+            Assert.Equal(["aetswg-010-0006"], Ids(ReadSuppressions()));
 
-            WriteSuppressions("[ { \"id\": \"aetswg-010-0001\" } ]");
+            WriteSuppressions("[ { \"id\": \"aetswg-010-0006\" } ]");
             var (legacy, _, bare) = await OpenJoined();
             await using (bare)
                 Assert.Equal(0, legacy);
             var fromArray = ReadSuppressions();
             Assert.Equal("aetswg-2.0.0", (string?)fromArray["_typeVersion"]);
-            Assert.Equal(["aetswg-010-0001", "aetswg-015-0006"], Ids(fromArray));
+            Assert.Equal(["aetswg-010-0006", "aetswg-015-0006"], Ids(fromArray));
         }
         finally
         {

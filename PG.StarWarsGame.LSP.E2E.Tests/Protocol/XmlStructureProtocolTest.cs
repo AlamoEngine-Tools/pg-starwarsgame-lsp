@@ -373,10 +373,12 @@ public sealed class XmlStructureProtocolTest(XmlScratchFixture fixture) : IClass
                    $"\t<SpaceUnit Name=\"Scratch_A\">\n\t\t<Max_Speed>1.0{endTag}``\n\t</SpaceUnit>\n</SpaceUnits>\ntrailing";
         }
 
+        // The retired structure id silences nothing, and the directive naming it says so.
         var document = await OpenTestFile(Text("aetswg-006-0008"));
         Assert.Single(document.WithCode("aetswg-015-0004"), d => d.Range.Start.Line == 4);
         Assert.Single(document.WithCode("aetswg-015-0003"), d => d.Range.Start.Line == 7);
-        Assert.Empty(document.WithCode("aetswg-013-"));
+        Assert.Single(document.WithCode("aetswg-013-"),
+            d => d.Code!.Value.String == "aetswg-013-0003" && d.Range.Start.Line == 2);
 
         await document.ReplaceAsync(Text("aetswg-015-0004"));
         Assert.Empty(document.WithCode("aetswg-015-0004"));
