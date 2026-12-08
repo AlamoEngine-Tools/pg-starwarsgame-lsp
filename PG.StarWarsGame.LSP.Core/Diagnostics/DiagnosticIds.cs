@@ -3185,181 +3185,274 @@ public static class DiagnosticIds
     // by the site that reports it: two places report "this .alo would not parse", and a reader
     // silencing that is silencing one thing, not two.
 
-    /// <summary>The subject asked for does not resolve to anything at all.</summary>
+    /// <summary>A preview subject that resolves to nothing.</summary>
+    /// <remarks>
+    ///     The preview opens an object by name, a model file or an animation file. Reported when no object
+    ///     of that name is indexed, when no catalogued model's skeleton fits the animation, or when the
+    ///     request names none of the three. The preview then has nothing to draw.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewSubjectNotFound = new(DiagnosticGroup.Preview, 1);
 
-    /// <summary>A model file the subject names is not in the project or the game data.</summary>
+    /// <summary>A model the preview subject names that is in no place files are read from.</summary>
+    /// <remarks>
+    ///     The object's tactical model, or the model file opened directly, is in neither the project nor
+    ///     the game data the server reaches. The message names the places files are read from. A
+    ///     hardpoint's missing model is aetswg-014-0008.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelNotFound = new(DiagnosticGroup.Preview, 2);
 
-    /// <summary>
-    ///     A file that is neither an Alamo model nor a particle system. A renamed or truncated file
-    ///     looks exactly like this.
-    /// </summary>
+    /// <summary>A file opened as a model that is neither an Alamo model nor a particle system.</summary>
+    /// <remarks>
+    ///     The file's root chunk ID is neither a model's nor a particle system's, so nothing in it can be
+    ///     drawn. A renamed or truncated file looks like this.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewNotAModel = new(DiagnosticGroup.Preview, 3);
 
-    /// <summary>A model that is there but could not be read.</summary>
+    /// <summary>A model or particle file that is there but cannot be read.</summary>
+    /// <remarks>
+    ///     The file is found and has the right kind, but its chunks do not parse; the message gives the
+    ///     reader's error. An error where the file itself is the subject, as a particle file in the
+    ///     project is in the editor's Problems view. A warning where only part of the preview is lost: the
+    ///     camera presets the model carries, or the effects on a model whose geometry is reported on its
+    ///     own.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelUnreadable = new(DiagnosticGroup.Preview, 4);
 
-    /// <summary>The subject inherits in a cycle, so the assembled scene may be incomplete.</summary>
+    /// <summary>A preview subject whose variant chain runs in a cycle.</summary>
+    /// <remarks>
+    ///     The object's <c>Variant_Of_Existing_Type</c> chain leads back to an object already in it, so the
+    ///     merged object, and with it the assembled scene, may be incomplete. The message names the object
+    ///     the cycle runs through.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewInheritanceCycle = new(DiagnosticGroup.Preview, 5);
 
-    /// <summary>The object declares no tactical model, so there is nothing to draw.</summary>
+    /// <summary>A preview subject that declares no tactical model.</summary>
+    /// <remarks>
+    ///     Neither the object nor its variant chain names a tactical model, and no map environment the
+    ///     preview was opened for gives one, so there is nothing to draw. A galactic model alone does not
+    ///     count: the preview assembles the tactical unit.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewNoTacticalModel = new(DiagnosticGroup.Preview, 6);
 
-    /// <summary>A hardpoint is attached but defined nowhere.</summary>
+    /// <summary>A hardpoint the preview subject lists that is defined nowhere.</summary>
+    /// <remarks>
+    ///     The object's hardpoint list names a hardpoint that no <c>HardPoint</c> in the project or the
+    ///     game data defines, so the preview draws nothing for it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointNotDefined = new(DiagnosticGroup.Preview, 7);
 
-    /// <summary>A hardpoint's attached model is not there.</summary>
+    /// <summary>A hardpoint whose <c>Model_To_Attach</c> is in no place files are read from.</summary>
+    /// <remarks>
+    ///     The hardpoint stays in the scene, marked as unresolved, so the missing part is visible where it
+    ///     belongs.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointModelNotFound =
         new(DiagnosticGroup.Preview, 8);
 
-    /// <summary>
-    ///     A hardpoint names no <c>Attachment_Bone</c> and loses something by it. Measured: the game
-    ///     attaches it to nothing - it is placed at <c>Fire_Bone_A</c>, or at the map origin with
-    ///     that unset too, and its <c>Model_To_Attach</c> is never attached. Reported when it names
-    ///     a model or no fire bone either; one placed at its fire bone with no model loses nothing.
-    /// </summary>
+    /// <summary>A hardpoint naming no <c>Attachment_Bone</c> that loses its model or its place by it.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game (FoC x64, 2024 release): a hardpoint with no attachment bone is attached
+    ///         to nothing. It is placed at its <c>Fire_Bone_A</c>, or at the map origin when that is unset
+    ///         too, and its <c>Model_To_Attach</c> is never attached.
+    ///     </para>
+    ///     <para>
+    ///         Reported when the hardpoint names a model, or names no fire bone either. One placed at its
+    ///         fire bone with no model loses nothing and is not reported: every shipped hardpoint without an
+    ///         attachment bone has that shape, 45 in EaW and 88 in FoC. A targetable hardpoint without one is
+    ///         aetswg-014-0019.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewHardpointNoBone = new(DiagnosticGroup.Preview, 9);
 
-    /// <summary>A hardpoint attaches to a bone the hull does not have.</summary>
+    /// <summary>A hardpoint attached to a bone the hull's model does not have.</summary>
+    /// <remarks>
+    ///     The hardpoint's <c>Attachment_Bone</c> is no bone of the object's tactical model, so the preview
+    ///     cannot place the hardpoint on it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointBoneMissing =
         new(DiagnosticGroup.Preview, 10);
 
-    /// <summary>A death clone is named by the object but defined nowhere.</summary>
+    /// <summary>A death clone the preview subject names that is defined nowhere.</summary>
+    /// <remarks>
+    ///     A <c>Death_Clone</c> entry names an object that the project and the game data do not define, so
+    ///     the preview shows no wreck for that damage type. An entry naming no object is skipped.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewDeathCloneNotDefined =
         new(DiagnosticGroup.Preview, 11);
 
-    /// <summary>A breakoff prop is named but defined nowhere, so the hardpoint vanishes.</summary>
+    /// <summary>A breakoff prop a hardpoint names that is defined nowhere.</summary>
+    /// <remarks>
+    ///     A hardpoint's <c>Death_Breakoff_Prop</c> names an object that the project and the game data do
+    ///     not define, so the preview shows no wreckage breaking off for it. Reported once per prop, however
+    ///     many hardpoints name it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewBreakoffPropNotDefined =
         new(DiagnosticGroup.Preview, 12);
 
-    /// <summary>A projectile is fired by the object but defined nowhere.</summary>
+    /// <summary>A projectile the preview subject fires that is defined nowhere.</summary>
+    /// <remarks>
+    ///     A weapon of the object or of one of its hardpoints names a projectile type that the project and
+    ///     the game data do not define, so the preview has no projectile to show for it. Reported once per
+    ///     projectile.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewProjectileNotDefined =
         new(DiagnosticGroup.Preview, 13);
 
-    /// <summary>An effect names an ability by its prefix that the object does not declare.</summary>
+    /// <summary>An effect bound by its name's prefix to an ability the preview subject does not declare.</summary>
+    /// <remarks>
+    ///     A particle effect in the model whose bone name starts with an ability's prefix belongs to that
+    ///     ability. When the object declares no such ability, the effect is bound to nothing. Information
+    ///     only: a model carrying effects for abilities the object does not use is common, and
+    ///     <c>Ev_mdu_fieldgen</c> in the shipped files is one.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewUnboundAbilityEffect =
         new(DiagnosticGroup.Preview, 14);
 
-    /// <summary>GameConstants maps no targeting reticle for a hardpoint type the object attaches.</summary>
+    /// <summary>A hardpoint type with no targeting reticle in GameConstants.</summary>
+    /// <remarks>
+    ///     Checked for the types of the targetable hardpoints the object has. GameConstants maps reticle art
+    ///     to hardpoint types, and maps none to this one, so the preview draws no reticle over those
+    ///     hardpoints.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewNoReticleForType = new(DiagnosticGroup.Preview, 15);
 
-    /// <summary>
-    ///     An animation override whose skeleton differs from the hull's. Informational: the
-    ///     clips still play, bound by bone index.
-    /// </summary>
+    /// <summary>An animation override whose model's skeleton differs from the hull's.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         The object takes its animations from another model, and the two models' bone lists differ.
+    ///         Measured in the game (FoC x64, 2024 release): a clip's tracks are bound to bones by position,
+    ///         and no bone name is compared. The clips play either way, and where the two skeletons put
+    ///         different bones at one position, a clip moves whichever bone the hull has there.
+    ///     </para>
+    ///     <para>
+    ///         Information only, since many shipped units animate correctly this way. Compared only when both
+    ///         models are catalogued. aetswg-004-0027 holds each clip the game loads against the hull itself.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewAnimationSkeletonMismatch =
         new(DiagnosticGroup.Preview, 16);
 
-    /// <summary>A WEAPON behaviour whose model declares no MuzzleA bone to fire from.</summary>
+    /// <summary>An object with a <c>WEAPON</c> behaviour whose model has no <c>MuzzleA</c> bone.</summary>
+    /// <remarks>
+    ///     Nothing in the XML says where such a unit's shot leaves from: the preview takes the hull's
+    ///     <c>MuzzleA_#</c> bones, one per volley. With none, the preview shows no weapon for the unit.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewNoMuzzleBones = new(DiagnosticGroup.Preview, 17);
 
     /// <summary>An ability icon that is in neither the mega texture nor the loose icon sources.</summary>
+    /// <remarks>
+    ///     The ability names its icon with <c>Alternate_Icon_Name</c>, and no icon of that name is in the
+    ///     project's mega texture or its icon sources. The preview draws a missing-art marker in its place.
+    ///     An ability that names no icon is not checked, since the name the game derives for it is not
+    ///     known for certain.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewAbilityIconNotFound =
         new(DiagnosticGroup.Preview, 18);
 
-    /// <summary>
-    ///     A TARGETABLE hardpoint naming no <c>Attachment_Bone</c>. Measured: the targeting reticle
-    ///     is drawn in the screen corner, and the hardpoint is hit only where the game places it -
-    ///     at the map origin with no <c>Fire_Bone_A</c> either, so it is never hit and the unit is
-    ///     never destroyed.
-    /// </summary>
+    /// <summary>A targetable hardpoint naming no <c>Attachment_Bone</c>.</summary>
     /// <remarks>
-    ///     Its own id rather than a severity bump on
-    ///     <see cref="PreviewHardpointNoBone" />: an author suppressing "this hardpoint is placed
-    ///     sloppily" must not thereby silence "this unit cannot be killed".
+    ///     <para>
+    ///         Measured in the game (FoC x64, 2024 release): the hardpoint is attached to nothing. Its
+    ///         targeting reticle consults only the attachment bone and is drawn in the top-left corner of the
+    ///         screen. Damage reads no bone, so the hardpoint is hit only where the game places it: at its
+    ///         <c>Fire_Bone_A</c>, or at the map origin when that is unset too. No shot reaches the origin,
+    ///         so a unit that dies only once its hardpoints are destroyed cannot be killed.
+    ///     </para>
+    ///     <para>
+    ///         Its own ID rather than a level of aetswg-014-0009, so that suppressing a sloppily placed
+    ///         hardpoint never silences a unit that cannot be killed.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewTargetableHardpointNoBone =
         new(DiagnosticGroup.Preview, 19);
 
-    /// <summary>
-    ///     The object declares a damage stage in <c>Land_Damage_Alternates</c> that nothing in its
-    ///     model is tagged for, so the stage exists but the unit does not change when it is reached.
-    /// </summary>
+    /// <summary>A damage stage the preview subject declares that its model tags nothing for.</summary>
     /// <remarks>
-    ///     One direction only. A model MAY tag more stages than the XML uses - that is an asset
-    ///     carrying more than this object asks of it, exactly like a <c>PTE_</c> effect on a unit
-    ///     with no TURBO or a stealth shell on a unit with no cloak - and it is never reported.
+    ///     <para>
+    ///         A stage in <c>Land_Damage_Alternates</c> needs bones or meshes in the hull's model tagged for
+    ///         it. With none, the unit reaches the stage and its model does not change. Read from the model
+    ///         catalogue the editor's aetswg-007-0010 reads too, so the two cannot disagree; silent for a model
+    ///         that is not catalogued.
+    ///     </para>
+    ///     <para>
+    ///         One direction only: a model tagging more stages than the object declares is not reported. The
+    ///         hull only; a hardpoint's model does not answer for a stage.
+    ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewDamageStageNotInModel =
         new(DiagnosticGroup.Preview, 20);
 
-    /// <summary>
-    ///     A destroyable hardpoint with NO <c>Collision_Mesh</c>, so no shot can ever reach it and the
-    ///     unit can never be finished through its hardpoints.
-    /// </summary>
+    /// <summary>A destroyable hardpoint with no <c>Collision_Mesh</c>, which no shot can reach.</summary>
     /// <remarks>
     ///     <para>
-    ///         The engine's damage path finds a hardpoint by name, an exact
-    ///         <c>_stricmp</c> against each <c>Collision_Mesh</c>. An empty name fails the size check
-    ///         before that lookup whether or not the hit was aimed, so the hardpoint
-    ///         never dies and the all-destroyed branch - which counts by <c>Is_Destroyable</c> and never
-    ///         asks whether a hardpoint was reachable - can never complete.
+    ///         Measured in the game: damage finds the hardpoint it hits by name, comparing the name of the
+    ///         mesh hit with each hardpoint's <c>Collision_Mesh</c> without regard to letter case. An empty
+    ///         <c>Collision_Mesh</c> fails before that comparison, whether or not the shot was aimed at the
+    ///         hardpoint, so the hardpoint is never destroyed. A unit that dies with its hardpoints then
+    ///         never dies through them: the check that all are destroyed counts every destroyable one, and
+    ///         does not ask whether it can be reached.
     ///     </para>
     ///     <para>
-    ///         A value the MODEL lacks is NOT this. The engine's damage path replaces the name with the
-    ///         hardpoint's own value when the hit is aimed at it, so aimed fire still lands. That case
-    ///         once shared this id, as an error; it is reported by
-    ///         <see cref="HardpointBoneNotOnModel" /> instead, as a warning. Not reported where the
-    ///         object does not die with its hardpoints - the palace keeps its generators as scenery on
-    ///         purpose.
+    ///         A <c>Collision_Mesh</c> the model lacks is not this rule: a shot aimed at the hardpoint uses the
+    ///         hardpoint's own value, so it still lands. The editor reports that case as aetswg-007-0004, a
+    ///         warning. Not reported for an object that does not die with its hardpoints.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewHardpointUnreachable =
         new(DiagnosticGroup.Preview, 21);
 
-    /// <summary>
-    ///     A particle file carries a chunk or property the game's reader has no case for: opened,
-    ///     left unread and closed by the game, skipped the same way here. Nothing knows what it is.
-    /// </summary>
+    /// <summary>A particle file holding a chunk or property the game's reader has no case for.</summary>
     /// <remarks>
-    ///     Measured in the game's reader (#163): the system level, the emitter level and the
-    ///     property block all skip an unknown id rather than fail. A warning, because the file
-    ///     holds a setting that nothing applies. Two shipped files carry one such property.
+    ///     Measured in the game's reader: the system, each emitter and the property block skip an unknown
+    ///     ID rather than fail, so the file loads and the setting does nothing. Nothing knows what it is
+    ///     meant to be, so it is a warning. Reported once per chunk or property, naming the emitters that
+    ///     carry it, in the preview and, for a particle file in the project, in the editor's Problems view.
+    ///     Two shipped files carry one such property.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewParticleUnreadByGame =
         new(DiagnosticGroup.Preview, 22);
 
-    /// <summary>
-    ///     A particle file carries known data the game deliberately does not apply: the Particle
-    ///     Editor's link group, or a property the game reads past by length.
-    /// </summary>
+    /// <summary>A particle file holding known data the game does not apply.</summary>
     /// <remarks>
-    ///     Information rather than a warning - it is editor state, harmless in game - but said,
-    ///     so that it is clear the file carries more than the game uses.
+    ///     Measured in the game's reader: the Particle Editor's link group is skipped like an unknown chunk,
+    ///     and property 0x06 is read past by its length. Both are editor state and do nothing in the game,
+    ///     so this is information. Reported once per chunk or property, naming the emitters that carry it,
+    ///     in the preview and, for a particle file in the project, in the editor's Problems view.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewParticleIgnoredByGame =
         new(DiagnosticGroup.Preview, 23);
 
-    /// <summary>
-    ///     Animation files the game data lists for the previewed model cannot be read: the asset catalog
-    ///     names them, and no project, game folder or archive this server reaches holds them. The model
-    ///     opens without those clips. Warning, said once per subject with the files named and where files
-    ///     are read from, because a clip that is not offered looks exactly like one that never existed (#465).
-    /// </summary>
+    /// <summary>Animation files the game data lists for the previewed model that cannot be read.</summary>
+    /// <remarks>
+    ///     The asset catalogue lists the clips, and no project, game folder or archive the server reaches
+    ///     holds them, so the model opens without them. Reported once per subject, naming the files and the
+    ///     places files are read from: a clip that is not offered otherwise looks like one that never
+    ///     existed.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewAnimationFilesUnread =
         new(DiagnosticGroup.Preview, 24);
