@@ -262,6 +262,7 @@ A scope with no target covers its own line only. Project-wide suppressions live 
 
 - `aetswg-013-0001` - an entry that is not an id or wildcard (e.g. `aetswg-4-1` for `aetswg-004-0001`)
 - `aetswg-013-0002` - a directive naming no diagnostic
+- `aetswg-013-0003` - an entry naming no rule, no group or a retired rule
 
 Only the bad entry is rejected.
 

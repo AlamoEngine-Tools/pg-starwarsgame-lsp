@@ -836,6 +836,8 @@
   match its start tag, are warnings in an EaW project, where they were errors. EaW reads the file with a message;
   FoC drops it, so they stay errors in a FoC project. Six shipped EaW files have a mismatched end tag, and one an
   end tag in another letter case ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Suppression3` (`aetswg-013-0003`, warning: a suppression entry naming no rule, no group or a retired
+  rule, which silences nothing). The rule list of a directive was checked for its form only ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Breaking changes
 

@@ -444,6 +444,7 @@ Groups classify the problem, not the language: `aetswg-001-*` covers XML and Lua
 - `aetswg-013-0001` - an entry that is not an id or wildcard (typo, or missing leading zeros: `aetswg-4-1` for
   `aetswg-004-0001`)
 - `aetswg-013-0002` - a directive naming no diagnostic
+- `aetswg-013-0003` - an entry naming no rule, no group or a retired rule
 
 Only the bad entry is rejected; the rest of the list applies. Silence these with `aetswg-013-*`.
 

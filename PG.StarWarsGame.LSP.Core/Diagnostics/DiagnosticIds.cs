@@ -23,9 +23,23 @@ public static class DiagnosticIds
         return DeclaredLevels.ById.TryGetValue(id, out var level) ? level : null;
     }
 
+    /// <summary>Whether <paramref name="id" /> is a retired rule's: declared, and raised nowhere.</summary>
+    public static bool IsRetired(DiagnosticId id)
+    {
+        return DeclaredLevels.Retired.Contains(id);
+    }
+
     // A nested holder so the reflection runs once, after every id above it is initialised.
     private static class DeclaredLevels
     {
+        internal static readonly IReadOnlySet<DiagnosticId> Retired =
+            typeof(DiagnosticIds)
+                .GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(f => f.FieldType == typeof(DiagnosticId))
+                .Where(f => f.GetCustomAttribute<ObsoleteAttribute>() is not null)
+                .Select(f => (DiagnosticId)f.GetValue(null)!)
+                .ToHashSet();
+
         internal static readonly IReadOnlyDictionary<DiagnosticId, DiagnosticLevel> ById =
             typeof(DiagnosticIds)
                 .GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -3130,9 +3144,9 @@ public static class DiagnosticIds
     ///     </para>
     ///     <para>
     ///         An entry in neither form silences nothing, and is reported once on the directive's line; the
-    ///         other entries of the list still apply. Only the form is checked: an ID in the right form that
-    ///         names no rule silences nothing and is not reported. Like every rule it can be suppressed, and
-    ///         <c>aetswg-013-*</c> silences both rules of the group.
+    ///         other entries of the list still apply. An entry in the right form that names no rule, no group
+    ///         or a retired rule is aetswg-013-0003. Like every rule it can be suppressed, and
+    ///         <c>aetswg-013-*</c> silences the whole group.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -3147,6 +3161,23 @@ public static class DiagnosticIds
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionNoRules = new(DiagnosticGroup.Suppression, 2);
+
+    /// <summary>A suppression entry naming no rule, no group or a retired rule.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         An entry in the form of a rule ID or a group wildcard silences nothing when no rule has that ID,
+    ///         no group that number, or the rule is retired: a retired rule is raised nowhere, and its number
+    ///         is never given to another rule. The message says which of the three it is. A retired rule's
+    ///         description says why it was retired.
+    ///     </para>
+    ///     <para>
+    ///         The entry stays in the directive and the other entries of the list still apply. Reported once
+    ///         per entry, on the directive's line. Entries in <c>.aetswg/suppressions.json</c> are not
+    ///         checked.
+    ///     </para>
+    /// </remarks>
+    [DefaultLevel(DiagnosticLevel.Warning)]
+    public static readonly DiagnosticId SuppressionNoSuchRule = new(DiagnosticGroup.Suppression, 3);
 
     // ── Preview ──
     // What the model preview found while assembling a subject. Keyed by problem KIND rather than
