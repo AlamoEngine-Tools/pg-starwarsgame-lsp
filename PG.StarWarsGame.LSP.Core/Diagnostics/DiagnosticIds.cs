@@ -3050,35 +3050,66 @@ public static class DiagnosticIds
     // something else than the document shows. Warnings, so silencing the group keeps every lost
     // file above visible.
 
-    /// <summary>The declaration ends in <c>&gt;</c> instead of <c>?&gt;</c>; the game skips to the first <c>&gt;</c>.</summary>
+    /// <summary>An XML declaration that ends in <c>&gt;</c> instead of <c>?&gt;</c>.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: the declaration is skipped to its first <c>&gt;</c>, so the game
+    ///     reads the file either way. Standard XML tools reject it. A quick fix adds the <c>?</c>, which
+    ///     changes nothing the game reads. Three shipped files of each game have it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlMalformedDeclaration = new(DiagnosticGroup.XmlStrictness, 1);
 
-    /// <summary>
-    ///     An <c>&amp;</c> that starts no entity. The game reads values as raw text, so escaping it
-    ///     to <c>&amp;amp;</c> would change the value: there is no repair.
-    /// </summary>
+    /// <summary>An <c>&amp;</c> that starts no entity reference.</summary>
+    /// <remarks>
+    ///     The game reads a value as the text written, with no entity decoding, so the <c>&amp;</c> is a plain
+    ///     character to it. Standard XML tools reject the file. Escaping it as <c>&amp;amp;</c> would make the
+    ///     game read those five characters instead, so there is no quick fix. No shipped file has one.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlStrayAmpersand = new(DiagnosticGroup.XmlStrictness, 2);
 
-    /// <summary>Any other construct standard XML rejects and the game reads.</summary>
+    /// <summary>Any other construct the game reads and standard XML tools reject.</summary>
+    /// <remarks>
+    ///     A file the game reads is then read as a standard XML document, and the first error that reader
+    ///     reports is raised here with its own wording, unless it is aetswg-015-0001 or aetswg-015-0002.
+    ///     Only the first is reported, since a standard reader stops at it. No shipped file has one.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlStrictOnly = new(DiagnosticGroup.XmlStrictness, 3);
 
-    /// <summary>Text after a child element; the game skips it with a message.</summary>
+    /// <summary>Text after a child element, which the game skips.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: an element's value is the text before its first child element.
+    ///     Text after a child is skipped with a log message, so the game reads no value from it. A quick fix
+    ///     removes it. Two shipped EaW files and eight FoC files have it.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlCharacterDataAfterChild = new(DiagnosticGroup.XmlStrictness, 4);
 
-    /// <summary>A value ending in whitespace the game does not trim (it trims space, tab, CR, LF only).</summary>
+    /// <summary>A value ending in a whitespace character the game does not trim.</summary>
+    /// <remarks>
+    ///     Measured in the game's XML reader: a value is trimmed of space, tab, CR and LF only. Any other
+    ///     whitespace at its end, such as a no-break space or a form feed, stays part of the value, so a name
+    ///     ending in one names another object. A quick fix removes the character. One shipped FoC file has
+    ///     one.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlUntrimmedValueCharacter = new(DiagnosticGroup.XmlStrictness, 5);
 
-    /// <summary>
-    ///     A comment inside a value. The game cuts it out and joins the text around it; standard XML
-    ///     readers return two text nodes, so other tools may read a different value. Common practice
-    ///     in mods, so OFF by default: a project's <c>.aetswg/suppressions.json</c> carries it from
-    ///     the start, and removing that entry turns it on.
-    /// </summary>
+    /// <summary>A comment inside a value.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Measured in the game's XML reader: a comment between two parts of a value is cut out and the
+    ///         text on both sides joined, so the game reads the value as if the comment were not there. A
+    ///         standard XML reader returns two text nodes, so another tool may read only one of them. A quick
+    ///         fix moves the comment above the element, which changes nothing the game reads.
+    ///     </para>
+    ///     <para>
+    ///         Common practice in mods, and eight times in the shipped files of each game, so off by default:
+    ///         a project's <c>.aetswg/suppressions.json</c> holds an entry for it from the start, and deleting
+    ///         that entry turns it on.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlCommentInsideValue = new(DiagnosticGroup.XmlStrictness, 6);
 
