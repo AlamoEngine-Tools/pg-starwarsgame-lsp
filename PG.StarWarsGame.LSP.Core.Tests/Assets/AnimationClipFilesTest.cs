@@ -50,8 +50,10 @@ public sealed class AnimationClipFilesTest
         var loaded = AnimationClipFiles.Loaded(names, "Data/Art/Models/", "RI_INFANTRY");
 
         Assert.Equal(
-            ["Data/Art/Models/RI_INFANTRY_IDLE_00.ala", "Data/Art/Models/RI_INFANTRY_IDLE_01.ala",
-             "Data/Art/Models/RI_INFANTRY_DIE_00.ala"],
+            [
+                "Data/Art/Models/RI_INFANTRY_IDLE_00.ala", "Data/Art/Models/RI_INFANTRY_IDLE_01.ala",
+                "Data/Art/Models/RI_INFANTRY_DIE_00.ala"
+            ],
             loaded);
     }
 

@@ -211,7 +211,8 @@ public sealed class SuppressionDirectiveParserTest
         var problem = Assert.Single(result.Problems);
         Assert.Equal(SuppressionProblemKind.UnknownRule, problem.Kind);
         Assert.Equal(DiagnosticIds.SuppressionUnknownRule, problem.Id);
-        Assert.Equal("'aetswg-4-1' is no rule id and suppresses nothing: Expected aetswg-<group>-<number> or aetswg-<group>-*",
+        Assert.Equal(
+            "'aetswg-4-1' is no rule id and suppresses nothing: Expected aetswg-<group>-<number> or aetswg-<group>-*",
             TestCatalogues.English.Format(problem.Message));
     }
 

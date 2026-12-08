@@ -57,7 +57,8 @@ public sealed class PreviewHandlersTest
     public async Task GetPreviewScene_LeavesOutAProblemSuppressedForTheProject()
     {
         var assets = new StubAssets();
-        var suppressions = new FakeGlobalSuppressionStore(SuppressionMatcher.ForId(DiagnosticIds.PreviewSubjectNotFound));
+        var suppressions =
+            new FakeGlobalSuppressionStore(SuppressionMatcher.ForId(DiagnosticIds.PreviewSubjectNotFound));
         var handler = new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
             new PrioritisedModels(), suppressions);
 

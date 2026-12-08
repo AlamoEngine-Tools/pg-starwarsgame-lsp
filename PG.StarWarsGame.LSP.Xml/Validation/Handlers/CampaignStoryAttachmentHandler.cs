@@ -31,7 +31,6 @@ public sealed class CampaignStoryAttachmentHandler : XmlDiagnosticsHandler<Campa
     private static XmlDiagnosticResult RedundantAttachment(CampaignStoryAttachmentFact fact, IMessageCatalog messages)
     {
         return new XmlDiagnosticResult(
-            
             messages.Format("CampaignStoryAttachment_TheFactionIsAttachedTo", fact.Faction, fact.Value,
                 InCampaign(fact, messages), AlsoAt(fact.OtherLines, messages)),
             Id: DiagnosticIds.CampaignStoryRedundantAttachment);
@@ -42,7 +41,6 @@ public sealed class CampaignStoryAttachmentHandler : XmlDiagnosticsHandler<Campa
     private static XmlDiagnosticResult ConflictingAttachment(CampaignStoryAttachmentFact fact, IMessageCatalog messages)
     {
         return new XmlDiagnosticResult(
-            
             messages.Format("CampaignStoryAttachment_TheFactionIsAttachedTo2", fact.Faction, fact.PlotFiles.Count,
                 InCampaign(fact, messages), string.Join(", ", fact.PlotFiles.Select(f => $"'{f}'")),
                 AlsoAt(fact.OtherLines, messages)), Id: DiagnosticIds.CampaignStoryConflictingAttachment);
@@ -53,7 +51,6 @@ public sealed class CampaignStoryAttachmentHandler : XmlDiagnosticsHandler<Campa
     private static XmlDiagnosticResult MixedAuthoringForms(CampaignStoryAttachmentFact fact, IMessageCatalog messages)
     {
         return new XmlDiagnosticResult(
-            
             messages.Format("CampaignStoryAttachment_CampaignAttachesPlotsThroughBoth", Named(fact),
                 StoryNameTagSyntax.GenericTag),
             Id: DiagnosticIds.CampaignStoryMixedAuthoringForms);
@@ -85,7 +82,6 @@ public sealed class CampaignStoryAttachmentHandler : XmlDiagnosticsHandler<Campa
         IMessageCatalog messages)
     {
         return new XmlDiagnosticResult(
-            
             messages.Format("CampaignStoryAttachment_TakesASinglePlotManifest", fact.TagName,
                 StoryNameTagSyntax.GenericTag, fact.Value, StoryNameTagSyntax.GenericTag),
             SuggestedFix: SingleRemainingPlotFile(fact.Value), Id: DiagnosticIds.CampaignStoryTupleInFactionTag);

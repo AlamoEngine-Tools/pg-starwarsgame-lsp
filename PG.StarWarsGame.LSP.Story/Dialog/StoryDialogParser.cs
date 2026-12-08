@@ -142,7 +142,8 @@ public static partial class StoryDialogParser
     private static (StoryDialogProblemKind, CatalogueText) Unknown(StoryDialogToken word, StoryDialogCommand? previous)
     {
         if (word.Text[0] == '[')
-            return (StoryDialogProblemKind.NotAChapterHeader, new CatalogueText("StoryDialog_NotAChapterHeader", word.Text));
+            return (StoryDialogProblemKind.NotAChapterHeader,
+                new CatalogueText("StoryDialog_NotAChapterHeader", word.Text));
 
         // A word after a command's arguments on the same line is an argument too many, read as a command.
         if (previous is not null && previous.Line == word.Line)
@@ -176,7 +177,8 @@ public static partial class StoryDialogParser
         return Problem(found.Kind, at, found.Message);
     }
 
-    private static StoryDialogParseProblem Problem(StoryDialogProblemKind kind, StoryDialogToken at, CatalogueText message)
+    private static StoryDialogParseProblem Problem(StoryDialogProblemKind kind, StoryDialogToken at,
+        CatalogueText message)
     {
         return new StoryDialogParseProblem(kind, at.Line, at.Column, at.Column + at.Text.Length, message);
     }

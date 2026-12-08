@@ -87,7 +87,8 @@ public sealed class XmlStructureHandlerTest
     public void MismatchedEndTag_InAFocProject_StaysAnError()
     {
         var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5,
-            new CatalogueText("XmlGameReader_EndTagDoesNotMatch", "Name", "Unit"), XmlStrictnessCategory.EndTagMismatch);
+            new CatalogueText("XmlGameReader_EndTagDoesNotMatch", "Name", "Unit"),
+            XmlStrictnessCategory.EndTagMismatch);
 
         var d = Assert.Single(Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
 
