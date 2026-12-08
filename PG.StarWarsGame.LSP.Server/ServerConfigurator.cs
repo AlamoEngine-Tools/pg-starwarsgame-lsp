@@ -192,6 +192,7 @@ public static class ServerConfigurator
             .WithHandler<GetSymbolPageHandler>()
             .WithHandler<GetSymbolNodeHandler>()
             .WithHandler<GetSymbolPreviewHandler>()
+            .WithHandler<SetTileLayoutHandler>()
             .WithHandler<GetServerStatusHandler>()
             .WithHandler<GetModelGlbHandler>()
             .WithHandler<CancelPreviewCacheBuildHandler>()

@@ -21,6 +21,7 @@ export const DATA_OBJECT_TYPES = {
     weaponBench: "aetswg.WeaponBench",
     previewFaction: "aetswg.PreviewFaction",
     encyclopediaScreen: "aetswg.EncyclopediaScreen",
+    tileLayout: "aetswg.TileLayout",
 } as const;
 
 /** Where a dialog was last placed: its corner as a share of the room around it, and its size. */
@@ -46,6 +47,26 @@ export interface EncyclopediaScreenDo extends DoEntity {
 export interface PreviewFactionDo extends DoEntity {
     faction: string | null;
     customColour: string | null;
+}
+
+/** One tile of a layout, placed and sized in grid cells; a spacer's id starts with `spacer:`. */
+export interface LayoutTilePart {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** Whether the tile is shown; a spacer always is. */
+    shown: boolean;
+}
+
+/**
+ * A preview page's tiles (#347): its column count, and each tile of the page's catalogue by its id.
+ * A page's default and a person's saved layout are this one object.
+ */
+export interface TileLayoutDo extends DoEntity {
+    columns: number;
+    tiles: LayoutTilePart[];
 }
 
 /** A weapon, by the projectile fields that decide what a hit touches and how far a blast reaches. */

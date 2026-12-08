@@ -10,6 +10,7 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
 using PG.StarWarsGame.LSP.Xml;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -61,7 +62,8 @@ public sealed class GetSymbolPreviewHandler(
     IXmlDiagnosticsCollector diagnostics,
     ILspConfigurationProvider config,
     IEnumerable<IScriptLoaders> scriptLoaders,
-    ModBrowserOutlines outlines)
+    ModBrowserOutlines outlines,
+    IUserStateStore userState)
     : IJsonRpcRequestHandler<GetSymbolPreviewParams, GetSymbolPreviewResult>
 {
     public Task<GetSymbolPreviewResult> Handle(GetSymbolPreviewParams request, CancellationToken cancellationToken)
@@ -76,9 +78,48 @@ public sealed class GetSymbolPreviewHandler(
             ModelProxies.For(current, assets),
             EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
             EntryFiles.InMegaTexture(assets));
-        return Task.FromResult(new SymbolPreviews(current, relations, texts, diagnostics, fileHelper.FileSystem,
-                ModelProxies.BonesFor(current, assets), schema, config.Current.Locale)
+        // The person's layouts, read once for this preview: another project's server may have saved one since.
+        var layouts = userState.Get().Layouts;
+        return Task.FromResult(new SymbolPreviews(current, relations, tags, texts, diagnostics, fileHelper.FileSystem,
+                ModelProxies.BonesFor(current, assets), schema,
+                page => layouts.GetValueOrDefault(TileLayoutKeys.Of(page)), config.Current.Locale)
             .Preview(request.Page, request.Id));
+    }
+}
+
+/// <summary>Where a preview page's layout is kept in the user state (#347): one per page definition.</summary>
+public static class TileLayoutKeys
+{
+    /// <summary>The UI path of the page <paramref name="page" />'s layout.</summary>
+    public static string Of(string page)
+    {
+        return "modBrowser/preview/" + page;
+    }
+}
+
+/// <summary>Keeps a person's layout of a preview page, or resets the page to its default (#347).</summary>
+public sealed class SetTileLayoutHandler(IUserStateStore userState)
+    : IJsonRpcRequestHandler<SetTileLayoutParams, SetTileLayoutResult>
+{
+    public Task<SetTileLayoutResult> Handle(SetTileLayoutParams request, CancellationToken cancellationToken)
+    {
+        var page = PreviewPages.ById(request.Page)
+                   // l10n-exempt: a protocol misuse read by the maintainers, never by an author.
+                   // ReSharper disable once LocalizableElement - a protocol misuse, read by the maintainers
+                   ?? throw new ArgumentException($"No preview page is named '{request.Page}'.", nameof(request));
+        var key = TileLayoutKeys.Of(page.Id);
+
+        var updated = userState.Update(current =>
+        {
+            // Checked against what the file holds now, under the write lock: a removed tile the saved
+            // layout still holds may stay.
+            if (request.Layout is { } layout)
+                TileLayouts.Validate(page, current.Layouts.GetValueOrDefault(key), layout);
+            return current with { Layouts = ViewEntries.Put(current.Layouts, key, request.Layout) };
+        });
+
+        var merged = TileLayouts.Merge(page, updated.Layouts.GetValueOrDefault(key));
+        return Task.FromResult(new SetTileLayoutResult(merged.Layout, merged.NewTiles, merged.RemovedTiles));
     }
 }
 

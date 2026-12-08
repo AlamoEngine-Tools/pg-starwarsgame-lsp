@@ -4,6 +4,23 @@
 
 ### Features
 
+- **A preview page per kind of game object** - planets, upgrades, teams and squadrons, units, and every
+  other game object open on a page of their own in the Mod Browser, picked by the kinds the object has. A
+  fighter or an infantry unit is a unit by the squadron or company that lists it, the game's own included:
+  the baseline now records every squadron's and company's unit list. Every tile stays in its place for every
+  entry, and one with nothing to show says why, such as No problems, Not in this project or Not a unit. The
+  Relations tile lists everything the entry names, grouped by relation, and a unit's page adds its
+  hardpoints, its active and passive abilities, its models and its SFX events. A tab too narrow for the
+  columns stacks the tiles one to a row
+  ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
+- **Preview pages arranged by hand** - Arrange tiles at the end of the breadcrumb bar turns a preview page
+  into its own editor. A tile moves by its grip or the arrow keys, takes a size from its corner or its size
+  menu, and hides by its eye. Add tile brings any tile of the page back, and a spacer keeps cells empty. The
+  column count runs from 1 to 12, and lowering it places every tile again in reading order. The layout is
+  kept per page, for every entry of the page in every project, in `~/.aetswg/settings/user.state.json`, and
+  Reset to default deletes it. A tile a release adds is reported in the header and marked New in Add tile,
+  never placed. A tile a release removes keeps its cells until it is removed from the layout
+  ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
 - **A camera preset updated to the current view** - each camera preset row in the model preview carries an
   Update button that takes the camera's current position and angle into the preset, where it had to be
   deleted and made again. The preset keeps its name, so Opens with still applies it to everything bound to it.

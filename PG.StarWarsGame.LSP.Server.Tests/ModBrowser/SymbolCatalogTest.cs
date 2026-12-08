@@ -83,6 +83,34 @@ public sealed class SymbolCatalogTest
             new SchemaProviderBuilder().Build());
     }
 
+    // A fighter behaves like no unit kind; the squadron that lists it makes it one (#347), in the
+    // Behaves like column as on its preview page.
+    [Fact]
+    public void AUnitASquadronLists_BehavesLikeASquadronUnit()
+    {
+        GameSymbol[] fleet =
+        [
+            Xml("Rebel_Squadron", "GameObjectType", Mod) with
+            {
+                MemberLists = new() { ["Squadron_Units"] = ["X_Wing"] }
+            },
+            Xml("X_Wing", "GameObjectType", Mod) with { MemberLists = new() }
+        ];
+        var index = GameIndex.Empty with
+        {
+            Documents = ImmutableDictionary<string, DocumentIndex>.Empty
+                .Add(Mod, new DocumentIndex(Mod, 1, [.. fleet], [], LayerRank: 0, LayerName: "Mod")),
+            WorkspaceDefinitions = fleet.ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s))
+        };
+        ObjectKindDefinition[] kinds = [new() { Kind = "SquadronUnit", MemberOf = ["Squadron_Units"] }];
+
+        var catalog = SymbolCatalog.Build(index, new ListedAssets(index).Names, kinds, [],
+            new SchemaProviderBuilder().Build());
+
+        Assert.Equal(["SquadronUnit"], catalog.Rows("xml:GameObjectType").Single(r => r.Id == "X_Wing").Kinds);
+        Assert.Empty(catalog.Rows("xml:GameObjectType").Single(r => r.Id == "Rebel_Squadron").Kinds);
+    }
+
     private static GetSymbolPageResult Page(string page, string? query = null, int offset = 0, int limit = 200,
         IReadOnlyList<string>? kinds = null, IReadOnlyList<string>? origins = null,
         IReadOnlyList<string>? factions = null, string? sort = null)

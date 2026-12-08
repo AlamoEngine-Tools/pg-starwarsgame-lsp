@@ -332,7 +332,8 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
     // by kind is blank for the whole base game without this - the engine's own object model
     // carries neither behaviours nor the hero flags. The affiliation and the variant base ride
     // along (#286): no tag tree is captured for game objects, and without the base a shipped
-    // variant could not show its base's faction or behaviours.
+    // variant could not show its base's faction or behaviours. So do the names each squadron and
+    // company lists (#347), which make a shipped fighter a Unit - names only, never the counts.
     var facts = GameObjectFactsReader.Read(
         gameObjectTypes.Select(t => (t.Name, (string?)t.Location.XmlFile)),
         path => engine.GameRepository.TryOpenFile(path),
@@ -341,18 +342,22 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
         (schemaProvider?.AllTags ?? [])
         .Where(t => t.SemanticType == TagSemanticType.VariantParent)
         .Select(t => t.Tag)
-        .ToList());
+        .ToList(),
+        ObjectKinds.ListTagsUsedBy(schemaProvider?.AllKinds ?? []));
 
     var gameObjects = gameObjectTypes
         .Select(t => facts.TryGetValue(t.Name, out var f)
             ? new ProjectableEntry(t.Name, t.ClassificationName, t.Location,
-                Behaviors: f.Behaviors, Flags: f.Flags, Affiliation: f.Affiliation, VariantBaseId: f.VariantBaseId)
+                Behaviors: f.Behaviors, Flags: f.Flags, Affiliation: f.Affiliation, VariantBaseId: f.VariantBaseId,
+                MemberLists: f.MemberLists)
             : new ProjectableEntry(t.Name, t.ClassificationName, t.Location))
         .ToList();
     Console.WriteLine($"Kind facts: {facts.Values.Count(f => f.Behaviors.Length > 0)} object(s) with behaviours, "
                       + $"{facts.Values.Count(f => f.Flags.Length > 0)} with a tracked flag, "
                       + $"{facts.Values.Count(f => f.Affiliation is not null)} with an affiliation, "
-                      + $"{facts.Values.Count(f => f.VariantBaseId is not null)} variant(s)");
+                      + $"{facts.Values.Count(f => f.VariantBaseId is not null)} variant(s), "
+                      + $"{facts.Values.Count(f => f.MemberLists.Count > 0)} with a unit list, "
+                      + $"{facts.Count} of {gameObjectTypes.Count} read");
 
     var projector = new GameSymbolProjector(schemaProvider ?? new NullSchemaProvider());
     var baseline = projector.Project(

@@ -8,6 +8,7 @@
 
 import { GET_ENCYCLOPEDIA_ENTRY } from "./encyclopedia";
 import { GET_MODEL_DETAIL } from "./modelPreview";
+import type { LayoutTilePart, TileLayoutDo } from "./dataObjects";
 
 /**
  * An outline the sidebar picks between, by the key the server names it with (#383). The server
@@ -25,6 +26,8 @@ export const GET_SYMBOL_OUTLINE = "aet/getSymbolOutline";
 export const GET_SYMBOL_PAGE = "aet/getSymbolPage";
 export const GET_SYMBOL_NODE = "aet/getSymbolNode";
 export const GET_SYMBOL_PREVIEW = "aet/getSymbolPreview";
+/** Keeps a person's layout of a preview page, or resets the page to its default (#347). */
+export const SET_TILE_LAYOUT = "aet/setTileLayout";
 /** The project's view state, which keeps the search pills' pins (#381). */
 export const GET_VIEW_STATE = "aet/getViewState";
 export const SET_VIEW_PIN = "aet/setViewPin";
@@ -38,6 +41,7 @@ export const MOD_BROWSER_METHODS: readonly RequestMethod[] = [
     GET_SYMBOL_PAGE,
     GET_SYMBOL_NODE,
     GET_SYMBOL_PREVIEW,
+    SET_TILE_LAYOUT,
     GET_VIEW_STATE,
     SET_VIEW_PIN,
     GET_ENCYCLOPEDIA_ENTRY,
@@ -162,12 +166,55 @@ export interface GetSymbolPreviewResult {
     /** The grid's columns and rows; the webview stretches them over the tab. */
     columns?: number;
     rows?: number;
+    /** The page definition that answered (#347): `planet`, `unit`, `upgrade`, `team`, `gameObject`, or the entry's page. */
+    page?: string | null;
+    /** The layout the tiles are placed by (#347): every tile of the page's catalogue, and its spacers. */
+    layout?: TileLayout | null;
+    /** The catalogue's tiles a saved layout does not hold (#347): reported and offered as New, never placed. */
+    newTiles?: string[];
+    /** Whether the layout is the person's saved copy rather than the page's default (#347). */
+    saved?: boolean;
+    /** The page's default layout (#347): what Reset to default brings back, and what the arrange mode marks Default. */
+    defaultLayout?: TileLayout | null;
+}
+
+/** A preview page's tiles (#347): the data object a page's default and a saved layout both are. */
+export type TileLayout = TileLayoutDo;
+
+/** One tile of a layout; a spacer's id starts with `spacer:`. */
+export type LayoutTile = LayoutTilePart;
+
+/**
+ * The states a tile is in (#347): it has content, applies and is empty, does not apply, or is a saved
+ * layout's tile whose kind the page no longer has.
+ */
+export type PreviewTileState = "content" | "empty" | "outOfScope" | "removed";
+
+/** Keeps `layout` as the person's layout of `page`; a null layout resets the page to its default. */
+export interface SetTileLayoutParams {
+    page: string;
+    layout: TileLayout | null;
+}
+
+/** The page's layout as it is drawn from now on, and how it stands to the page's catalogue. */
+export interface SetTileLayoutResult {
+    layout: TileLayout;
+    newTiles: string[];
+    removedTiles: string[];
 }
 
 /** One tile, placed and sized in grid cells; which members it fills depends on its kind. */
 export interface PreviewTile {
     /** `identity`, `problems`, `encyclopedia` or `entries`. */
     kind: string;
+    /** Its id in its page's layout (#347). */
+    id?: string | null;
+    /** What it shows for this entry (#347). */
+    state?: PreviewTileState;
+    /** Why it is empty or out of scope, by a key the client words. */
+    reason?: string | null;
+    /** The relations tile's relations, each with its entries. */
+    groups?: PreviewRelationGroup[] | null;
     /** Its first column and row, from 0. */
     x: number;
     y: number;
@@ -190,6 +237,13 @@ export interface PreviewTile {
     text?: string | null;
     /** A documentation tile's notes, ranked as the hovers rank them. */
     notes?: PreviewNote[] | null;
+}
+
+/** One relation of the relations tile. */
+export interface PreviewRelationGroup {
+    relation: string;
+    count: number;
+    entries: PreviewEntry[];
 }
 
 /** One property of a schema element: `valueType`, `references`, `enum` and the rest. */

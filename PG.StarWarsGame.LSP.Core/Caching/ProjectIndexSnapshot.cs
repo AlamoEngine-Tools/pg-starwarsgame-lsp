@@ -42,8 +42,9 @@ public sealed class ProjectIndexSnapshot
     // One bump per release, not per change: within a cycle, clear local caches when parser output
     // changes; only the difference between two releases reaches anyone.
     // 11 = 0.6.0: a game-object symbol carries the preset it copies (GameSymbol.PresetId, #499) and
-    // its own affiliation (GameSymbol.Affiliation, #286). A 0.5.x snapshot has neither, so every
-    // cached object would show no faction until its file changed.
+    // its own affiliation (GameSymbol.Affiliation, #286) and unit lists (GameSymbol.MemberLists,
+    // #347). A 0.5.x snapshot has none of them, so every cached object would show no faction, and
+    // no fighter its squadron's page, until its file changed.
     public const int CurrentSchemaVersion = 11;
 
     [Key(0)] public int SchemaVersion { get; set; }

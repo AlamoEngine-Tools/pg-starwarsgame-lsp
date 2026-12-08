@@ -31,6 +31,7 @@ import {
     GET_SYMBOL_OUTLINE,
     GET_SYMBOL_PAGE,
     GET_SYMBOL_PREVIEW,
+    SET_TILE_LAYOUT,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
     GetSymbolPageParams,
@@ -43,6 +44,7 @@ import {
     SymbolRelation,
     SymbolRow,
     SymbolStep,
+    TileLayout,
 } from "../protocol/modBrowser";
 import { pickShipName } from "../shipNamePick";
 import { EncyclopediaCard } from "./encyclopediaCard";
@@ -120,7 +122,11 @@ import {
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
+    newTilesNotice,
+    pageDefinitionLabel,
+    withoutTile,
 } from "./modBrowserModel";
+import type { Arranging } from "./modBrowserArrange";
 import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
 import { LocalisationPage } from "./loc/LocalisationPage";
 import {
@@ -640,6 +646,12 @@ function App(): React.JSX.Element {
     const [previews, setPreviews] = useState<
         Record<string, GetSymbolPreviewResult>
     >({});
+    /** Whether the open entry's page is being arranged (#347); left when another tab opens. */
+    const [arranging, setArranging] = useState(false);
+    /** The latest layout save: an answer to an older one never overwrites what was changed since. */
+    const layoutSaves = useRef(0);
+    // Arranging is of the entry on screen: another tab leaves it.
+    useEffect(() => setArranging(false), [tabs.active]);
     const [kinds, setKinds] = useState<SymbolKindCount[]>([]);
     const [factions, setFactions] = useState<SymbolFactionCount[]>([]);
     const [loading, setLoading] = useState(false);
@@ -1190,6 +1202,60 @@ function App(): React.JSX.Element {
             [key]: result ?? { adapter: null, tiles: [] },
         }));
     };
+
+    /**
+     * Takes a removed tile out of the page's saved layout (#347). The layout is the page's, so every
+     * open entry of that page is asked for again; the one on screen first.
+     */
+    /**
+     * Keeps a layout as the page's, or resets the page with none (#347). The open preview takes it
+     * at once; the layout is the page's, so every open entry of that page is then asked for again,
+     * the one on screen first.
+     */
+    const saveLayout = async (
+        node: EntryNode,
+        preview: GetSymbolPreviewResult,
+        layout: TileLayout | null,
+    ): Promise<void> => {
+        if (!preview.page) {
+            return;
+        }
+        const key = tabKey(node);
+        const save = ++layoutSaves.current;
+        if (layout) {
+            setPreviews((known) => ({
+                ...known,
+                [key]: {
+                    ...(known[key] ?? preview),
+                    layout,
+                    columns: layout.columns,
+                    saved: true,
+                },
+            }));
+        }
+        await request(SET_TILE_LAYOUT, { page: preview.page, layout });
+        if (save !== layoutSaves.current) {
+            return;
+        }
+        setPreviews((known) =>
+            Object.fromEntries(
+                Object.entries(known).filter(
+                    ([k, p]) => k === key || p.page !== preview.page,
+                ),
+            ),
+        );
+        await fetchPreview(node, true);
+    };
+
+    /** Takes a removed tile out of the page's saved layout (#347). */
+    const removeTile = (
+        node: EntryNode,
+        preview: GetSymbolPreviewResult,
+        id: string,
+    ): Promise<void> =>
+        preview.layout
+            ? saveLayout(node, preview, withoutTile(preview.layout, id))
+            : Promise.resolve();
 
     /**
      * A row of a list by its id, with the rows it was found among loaded as the list's (#386). A long
@@ -1909,6 +1975,7 @@ function App(): React.JSX.Element {
     const activeTab =
         tabs.previews.find((t) => t.key === tabs.active)?.item ?? null;
     const shown: RailNode = activeTab ?? list;
+    const activePreview = activeTab ? previews[tabKey(activeTab)] : undefined;
 
     /** A row of the rail with those beneath it: an open row stays in view as long as its branch does. */
     const renderBranch = (branch: RailBranch<RailRow>): React.JSX.Element => (
@@ -1921,6 +1988,10 @@ function App(): React.JSX.Element {
     const crumbs = [...shown.trail, shown].filter(
         (node) => !(node.kind === "list" && node.part),
     );
+    // The tiles the open entry's page gained since its layout was saved (#347).
+    const newTiles = activeTab
+        ? newTilesNotice(previews[tabKey(activeTab)]?.newTiles ?? [])
+        : null;
     // A localisation file's own list is shown as the grid (#384): the table of its keys is the
     // grid's, with their texts.
     const localisation =
@@ -2018,6 +2089,38 @@ function App(): React.JSX.Element {
                                 )}
                             </span>
                         )}
+                        {activeTab && (
+                            <span className="end crumb-tools">
+                                {/* The tiles the page gained since its layout was saved: reported, never placed (#347). */}
+                                {newTiles !== null && (
+                                    <span className="new-tiles">
+                                        <Icon name="warning" size={14} />
+                                        {newTiles}
+                                    </span>
+                                )}
+                                {arranging && activePreview?.page && (
+                                    <span className="arranging-note">
+                                        {l10n.t(
+                                            "Arranging - {0}",
+                                            pageDefinitionLabel(
+                                                activePreview.page,
+                                            ),
+                                        )}
+                                    </span>
+                                )}
+                                {/* A page action: the page becomes its own editor until Done (#347). */}
+                                <IconButton
+                                    icon="arrangeTiles"
+                                    title={l10n.t("Arrange tiles")}
+                                    pressed={arranging}
+                                    disabled={!activePreview?.layout}
+                                    disabledReason={l10n.t(
+                                        "Arrange tiles - No preview page",
+                                    )}
+                                    onClick={() => setArranging((on) => !on)}
+                                />
+                            </span>
+                        )}
                     </header>
                     {activeTab ? (
                         <TabContent
@@ -2027,6 +2130,38 @@ function App(): React.JSX.Element {
                             layers={layers}
                             onOpen={openEntry}
                             onAct={(action) => void act(action, activeTab)}
+                            onRemoveTile={(preview, id) =>
+                                void removeTile(activeTab, preview, id)
+                            }
+                            arranging={
+                                arranging &&
+                                activePreview?.layout &&
+                                activePreview.page
+                                    ? {
+                                          layout: activePreview.layout,
+                                          defaults:
+                                              activePreview.defaultLayout ??
+                                              activePreview.layout,
+                                          newTiles:
+                                              activePreview.newTiles ?? [],
+                                          saved: activePreview.saved ?? false,
+                                          page: activePreview.page,
+                                          onChange: (layout) =>
+                                              void saveLayout(
+                                                  activeTab,
+                                                  activePreview,
+                                                  layout,
+                                              ),
+                                          onReset: () =>
+                                              void saveLayout(
+                                                  activeTab,
+                                                  activePreview,
+                                                  null,
+                                              ),
+                                          onDone: () => setArranging(false),
+                                      }
+                                    : undefined
+                            }
                         />
                     ) : localisation ? (
                         <div className="loc-page">
@@ -2572,6 +2707,8 @@ function TabContent({
     layers,
     onOpen,
     onAct,
+    onRemoveTile,
+    arranging,
 }: {
     node: EntryNode;
     preview: GetSymbolPreviewResult | undefined;
@@ -2579,6 +2716,10 @@ function TabContent({
     layers: GetSymbolOutlineResult["layers"];
     onOpen: (node: EntryNode) => void;
     onAct: (action: string) => void;
+    /** Takes a removed tile out of the page's saved layout. */
+    onRemoveTile: (preview: GetSymbolPreviewResult, id: string) => void;
+    /** The arrange mode of the entry's page, while it is on (#347). */
+    arranging?: Arranging;
 }): React.JSX.Element {
     // Reached from this entry, so the way back is this entry.
     const reached = (row: SymbolRow): EntryNode => ({
@@ -2629,7 +2770,9 @@ function TabContent({
                 modelDetail: loadModelDetail,
                 texture: loadTexture,
                 sound: loadSound,
+                onRemoveTile: (id) => onRemoveTile(preview, id),
             }}
+            arranging={arranging}
         />
     );
 }
@@ -3197,8 +3340,8 @@ const Shell = styled.div`
         padding-bottom: calc(var(--space-24) * 2);
     }
 
-    /* An entry's preview: the tile grid and the action tiles beside it - or above it, as one row,
-       when the panel is too narrow. Cell sizes come in as inline styles from PREVIEW_CELL. */
+    /* An entry's preview: the shared layout grid and the action tiles beside it - or above it, as
+       one row, when the panel is too narrow. Cell sizes come in as inline styles from PREVIEW_CELL. */
     /* The grid and the actions take the height they need and no more; the tab scrolls when they
        need more than it has. */
     .preview {
@@ -3218,10 +3361,121 @@ const Shell = styled.div`
         grid-template-rows: auto;
         align-items: start;
     }
-    .preview-grid {
-        display: grid;
-        min-width: 0;
-        min-height: 0;
+    /* The relations tile (#347): each relation under its own name and count, its entries below. */
+    .relation-group + .relation-group {
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+    .relation-group-head {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        padding: var(--space-4) var(--space-12) var(--space-2);
+        color: var(--colour-muted);
+        font-size: var(--font-size-11);
+    }
+    .relation-group-head .section-count {
+        margin-left: auto;
+    }
+    /* The page header's notice of the tiles a page gained since its layout was saved. */
+    .crumbs .crumb-tools {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-12);
+        color: var(--colour-ink);
+    }
+    .crumbs .new-tiles {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-4);
+        color: var(--colour-warning);
+    }
+    .crumbs .arranging-note {
+        color: var(--colour-link);
+    }
+    /* The arrange mode's side panel (#347), where the action tiles stand otherwise. */
+    .preview.arranging {
+        grid-template-columns: minmax(0, 1fr) 220px;
+    }
+    .arrange-panel {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-8);
+        padding: var(--space-12);
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-6);
+        background: var(--colour-panel);
+    }
+    .arrange-head {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+    .arrange-note {
+        color: var(--colour-muted);
+        font-size: var(--font-size-11);
+    }
+    .arrange-columns {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+    }
+    .arrange-count {
+        min-width: var(--space-24);
+        text-align: center;
+    }
+    .arrange-add {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .arrange-add li {
+        display: flex;
+        align-items: center;
+    }
+    .arrange-add-row {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: var(--space-8);
+        padding: var(--space-4) var(--space-6);
+        border: 0;
+        border-radius: var(--radius-3);
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+    .arrange-add-row:hover:not(:disabled) {
+        background: var(--colour-hover);
+    }
+    .arrange-add-row:disabled {
+        color: var(--colour-faint);
+        cursor: default;
+    }
+    .arrange-add-row .arrange-note,
+    .arrange-add-row .arrange-badge {
+        margin-left: auto;
+    }
+    .arrange-badge {
+        padding: 0 var(--space-6);
+        border-radius: var(--radius-6);
+        background: var(--colour-action);
+        color: var(--colour-action-ink);
+        font-size: var(--font-size-11);
+    }
+    .arrange-foot {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-6);
+        margin-top: auto;
+    }
+    .size-check {
+        display: inline-flex;
+        width: var(--space-16);
     }
     /* The action tiles keep the shared grid's centring in their column, set apart from the
        content tiles beside them. */

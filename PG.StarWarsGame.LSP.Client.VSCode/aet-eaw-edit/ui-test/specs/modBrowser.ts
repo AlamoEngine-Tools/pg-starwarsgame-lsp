@@ -527,6 +527,28 @@ export async function panels(): Promise<string[]> {
     );
 }
 
+/**
+ * What a preview tile with nothing to show says, and whether it is out of scope (#347); null while the
+ * tile shows content. Waited for: the page draws after the entry opens.
+ */
+export async function tileFace(panel: string): Promise<{ face: string; outOfScope: boolean } | null> {
+    await browser.waitUntil(
+        async () =>
+            browser.execute(
+                (name) => document.querySelector(`section.preview section.panel[aria-label="${name}"]`) !== null,
+                panel,
+            ),
+        { timeout: 30_000, timeoutMsg: `No ${panel} tile drew` },
+    );
+    return browser.execute((name) => {
+        const tile = document.querySelector(`section.preview section.panel[aria-label="${name}"]`);
+        const face = tile?.querySelector(".tile-face");
+        return face
+            ? { face: (face.textContent ?? "").trim(), outOfScope: tile!.classList.contains("out-of-scope") }
+            : null;
+    }, panel);
+}
+
 /** The open entry's header: its tags and its key-value rows. */
 export async function entryHead(): Promise<{ title: string; tags: string[]; rows: Record<string, string> }> {
     // Read once the page has drawn it: opening a row only asks for the page.

@@ -17,6 +17,8 @@ import type {
     SymbolPageSummary,
     SymbolRow,
     SymbolStep,
+    PreviewTile,
+    TileLayout,
 } from "../protocol/modBrowser";
 import type { IconName } from "./shared/Icon";
 import type { SearchMode } from "./shared/searchPattern";
@@ -1402,15 +1404,20 @@ const PREVIEW_PADDING = 16;
 /** How the preview lays out at a width. */
 export interface PreviewLayout {
     actionsBeside: boolean;
+    /**
+     * Too narrow for the columns at their least cell, even with the actions above (#347): the tiles
+     * stack one to a row at full width, in reading order, and spacers are dropped.
+     */
+    stacked: boolean;
     /** A cell's width once the grid stretches over what the width leaves it. */
     cellWidth: number;
 }
 
 /**
- * The preview at a given width. Its grid is fixed - the adapter's columns and rows, each tile in its
- * own cells, as Scout's logical grid - and stretches over the tab; below its least cell size it
- * scrolls rather than reflowing. The actions keep their own column, flush right, while the whole grid
- * fits beside them at its least cell, and go above the grid as one row when not.
+ * The preview at a given width. Its grid is the layout's - its columns and each tile in its own
+ * cells, as Scout's logical grid - and stretches over the tab. The actions keep their own column,
+ * flush right, while the whole grid fits beside them at its least cell, and go above the grid as one
+ * row when not; narrower still, the tiles stack (#347).
  */
 export function previewLayout(width: number, columns: number): PreviewLayout {
     const least =
@@ -1419,13 +1426,132 @@ export function previewLayout(width: number, columns: number): PreviewLayout {
         width - 2 * PREVIEW_PADDING - PREVIEW_ACTIONS - PREVIEW_PADDING;
     const actionsBeside = besideRoom >= least;
     const room = actionsBeside ? besideRoom : width - 2 * PREVIEW_PADDING;
+    if (room < least) {
+        return { actionsBeside: false, stacked: true, cellWidth: room };
+    }
     return {
         actionsBeside,
+        stacked: false,
         cellWidth: Math.max(
             PREVIEW_CELL.width,
             (room - (columns - 1) * PREVIEW_CELL.gap) / columns,
         ),
     };
+}
+
+/** A page's tiles in reading order (#347): top to bottom, then left to right - the order a stack shows. */
+export function stackOrder(tiles: readonly PreviewTile[]): PreviewTile[] {
+    return [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/**
+ * A preview tile's name, by its id in its page's layout (#347): what its panel is titled, what Add
+ * tile lists and what a removed tile's placeholder names. A tile this build does not know - one an
+ * update took away - goes by its id.
+ */
+export function tileLabel(id: string): string {
+    switch (id) {
+        case "identity":
+            return l10n.t("Header");
+        case "problems":
+            return l10n.t("Problems");
+        case "encyclopedia":
+            return l10n.t("Encyclopedia");
+        case "relations":
+            return l10n.t("Relations");
+        case "references":
+            return relationLabel("referencedBy");
+        case "activeAbilities":
+            return l10n.t("Active abilities");
+        case "passiveAbilities":
+            return l10n.t("Passive abilities");
+        case "documentation":
+            return l10n.t("Documentation");
+        default: {
+            const relation = relationLabel(id);
+            return relation === id ? id : relation;
+        }
+    }
+}
+
+/** Why a tile is empty or does not apply, by the key the server gives (#347). */
+export function tileReasonLabel(reason: string | null | undefined): string {
+    switch (reason) {
+        case "noProblems":
+            return l10n.t("No problems");
+        case "notInProject":
+            return l10n.t("Not in this project");
+        case "planet":
+            return l10n.t("Planet cards are not supported yet");
+        case "notAUnit":
+            return l10n.t("Not a unit");
+        case "noEncyclopedia":
+            return l10n.t("No encyclopedia text");
+        case "notInModFiles":
+            return l10n.t("Defined by the game only");
+        case "noEnum":
+            return l10n.t("Not an enum");
+        default:
+            return l10n.t("None");
+    }
+}
+
+/** The page header's notice of the tiles a page gained since its layout was saved (#347); null for none. */
+export function newTilesNotice(ids: readonly string[]): string | null {
+    if (ids.length === 0) {
+        return null;
+    }
+    const names = ids.map(tileLabel).join(", ");
+    return ids.length === 1
+        ? l10n.t("1 new tile - {0}", names)
+        : l10n.t("{0} new tiles - {1}", ids.length.toLocaleString(), names);
+}
+
+/** The layout without the tile `id`, every other entry as it was (#347): Remove from layout. */
+export function withoutTile(layout: TileLayout, id: string): TileLayout {
+    return { ...layout, tiles: layout.tiles.filter((t) => t.id !== id) };
+}
+
+/** The page definition a layout is kept for, by its id (#347): what the arrange mode says it arranges. */
+export function pageDefinitionLabel(page: string): string {
+    switch (page) {
+        case "unit":
+            return l10n.t("Unit page");
+        case "planet":
+            return l10n.t("Planet page");
+        case "upgrade":
+            return l10n.t("Upgrade page");
+        case "team":
+            return l10n.t("Team page");
+        case "gameObject":
+            return l10n.t("Game object page");
+        case "models":
+            return l10n.t("Model page");
+        case "particleSystems":
+            return l10n.t("Particle system page");
+        case "textures":
+            return l10n.t("Texture page");
+        case "audio":
+            return l10n.t("Sound page");
+        case "luaScripts":
+            return l10n.t("Lua script page");
+        case "schemaTypes":
+            return l10n.t("Schema type page");
+        case "schemaTags":
+            return l10n.t("Schema tag page");
+        case "enums":
+            return l10n.t("Enum page");
+        case "behaviours":
+            return l10n.t("Behaviour page");
+        default:
+            // Every other XML type is a page of its own, named by its type.
+            return l10n.t(
+                "{0} page",
+                page.startsWith(XML_PREFIX)
+                    ? page.slice(XML_PREFIX.length)
+                    : page,
+            );
+    }
 }
 
 function actionLabel(action: string): string {

@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using MediatR;
 using OmniSharp.Extensions.JsonRpc;
+using PG.StarWarsGame.LSP.Server.Persistence;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
@@ -198,6 +199,35 @@ public sealed record GetSymbolPreviewResult(string? Adapter, IReadOnlyList<Previ
 
     /// <summary>The grid's rows; the webview stretches them down the height.</summary>
     public int Rows { get; init; }
+
+    /// <summary>
+    ///     The page definition that answered (#347): <c>planet</c>, <c>unit</c>, <c>upgrade</c>,
+    ///     <c>team</c> or <c>gameObject</c> for a game object, the entry's page for every other entry.
+    ///     A layout is kept per page definition.
+    /// </summary>
+    public string? Page { get; init; }
+
+    /// <summary>
+    ///     The layout the tiles are placed by (#347): every tile of the page's catalogue, those not
+    ///     shown included, and its spacers - the person's saved layout exactly as it was saved, else the
+    ///     page's default. <see cref="Tiles" /> are its shown tiles, filled.
+    /// </summary>
+    public TileLayout? Layout { get; init; }
+
+    /// <summary>
+    ///     The tiles of the page's catalogue a saved layout does not hold (#347): reported in the page
+    ///     header and offered as New, never placed. Empty on the default layout.
+    /// </summary>
+    public IReadOnlyList<string> NewTiles { get; init; } = [];
+
+    /// <summary>Whether <see cref="Layout" /> is the person's saved copy rather than the page's default (#347).</summary>
+    public bool Saved { get; init; }
+
+    /// <summary>
+    ///     The page's default layout (#347): what Reset to default brings back, and the sizes and the
+    ///     column count the arrange mode marks as the default.
+    /// </summary>
+    public TileLayout? DefaultLayout { get; init; }
 }
 
 /// <summary>One tile of a preview, placed and sized in grid cells; which members it fills depends on its kind.</summary>
@@ -210,6 +240,22 @@ public sealed record GetSymbolPreviewResult(string? Adapter, IReadOnlyList<Previ
 /// <param name="Height">Rows it spans.</param>
 public sealed record PreviewTile(string Kind, int X, int Y, int Width, int Height)
 {
+    /// <summary>The tile's id in its page's layout (#347): <c>identity</c>, <c>hardpoints</c> and the rest.</summary>
+    public string? Id { get; init; }
+
+    /// <summary>
+    ///     What the tile shows for this entry (#347): <c>content</c>, <c>empty</c> - the tile applies and
+    ///     has nothing - <c>outOfScope</c>, where it does not apply, or <c>removed</c>, a tile of a saved
+    ///     layout whose kind the page no longer has.
+    /// </summary>
+    public string State { get; init; } = PreviewTileStates.Content;
+
+    /// <summary>Why the tile is empty or out of scope, by a key the client words; null for content.</summary>
+    public string? Reason { get; init; }
+
+    /// <summary>The relations tile's relations, each with its entries, in the order the entry lists them.</summary>
+    public IReadOnlyList<PreviewRelationGroup>? Groups { get; init; }
+
     /// <summary>An entries tile's relation key, which also names the tile.</summary>
     public string? Relation { get; init; }
 
@@ -249,6 +295,42 @@ public sealed record PreviewTile(string Kind, int X, int Y, int Width, int Heigh
     /// <summary>A documentation tile's notes, in the order the hovers rank them.</summary>
     public IReadOnlyList<PreviewNote>? Notes { get; init; }
 }
+
+/// <summary>The states a preview tile is in (#347).</summary>
+public static class PreviewTileStates
+{
+    public const string Content = "content";
+    public const string Empty = "empty";
+    public const string OutOfScope = "outOfScope";
+
+    /// <summary>A saved layout's tile whose kind the page no longer has: its cells, with a placeholder naming it.</summary>
+    public const string Removed = "removed";
+}
+
+/// <summary>
+///     Keeps a person's layout of a preview page (#347), or takes it away when no layout is given, so
+///     the page's default applies again. The layout is checked against the page and refused whole.
+/// </summary>
+/// <param name="Page">The page definition, as <see cref="GetSymbolPreviewResult.Page" /> names it.</param>
+/// <param name="Layout">The layout to keep; null resets the page.</param>
+[Method("aet/setTileLayout", Direction.ClientToServer)]
+public sealed record SetTileLayoutParams(string Page, TileLayout? Layout) : IRequest<SetTileLayoutResult>;
+
+/// <summary>The page's layout as it is drawn from now on, and how it stands to the page's catalogue.</summary>
+/// <param name="Layout">The layout the page is drawn with: the one kept, or the default after a reset.</param>
+/// <param name="NewTiles">The catalogue's tiles the layout does not hold.</param>
+/// <param name="RemovedTiles">The layout's tiles the catalogue no longer has.</param>
+public sealed record SetTileLayoutResult(
+    TileLayout Layout,
+    IReadOnlyList<string> NewTiles,
+    IReadOnlyList<string> RemovedTiles);
+
+/// <summary>One relation of the relations tile.</summary>
+/// <param name="Relation">The relation's key.</param>
+/// <param name="Count">How many entries it lists.</param>
+/// <param name="Entries">Its entries.</param>
+[PublicAPI]
+public sealed record PreviewRelationGroup(string Relation, int Count, IReadOnlyList<PreviewEntry> Entries);
 
 /// <param name="Key">What the property is: <c>valueType</c>, <c>references</c>, <c>enum</c> and the rest.</param>
 /// <param name="Value">Its value, as the schema names it; empty for a property that is only there or not.</param>

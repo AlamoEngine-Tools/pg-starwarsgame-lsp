@@ -14,8 +14,9 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 /// </summary>
 /// <remarks>
 ///     Built once per <see cref="GameIndex" /> instance and kept beside it: an index never changes,
-///     a change is a new index. Kinds rest on behaviours and flags the index already holds, so no
-///     row reads a file. Relations are not here; they are computed for one entry when it is opened.
+///     a change is a new index. Kinds rest on the behaviours, flags and unit lists the index already
+///     holds, so no row reads a file. Relations are not here; they are computed for one entry when it
+///     is opened.
 /// </remarks>
 public sealed class SymbolCatalog
 {
@@ -236,6 +237,7 @@ public sealed class SymbolCatalog
         var ids = new HashSet<string>(index.WorkspaceDefinitions.Keys, StringComparer.Ordinal);
         ids.UnionWith(index.ShippedSymbols.Keys);
         var campaignSets = CampaignSets.ByDefinition(index);
+        var membership = KindMembership.Of(index, kinds);
 
         // An ability's own name inside an object (MY_UNIT$Medic_Healing) is not an entry of its own.
         foreach (var id in ids.Where(id => !id.Contains(GameIndex.OwnerScopeSeparator)))
@@ -263,7 +265,7 @@ public sealed class SymbolCatalog
                 var origins = ofType.Select(d => OriginOf(index, d)).Distinct().ToList();
                 if (shippedOfType is not null) origins.Add(("game", null));
 
-                yield return new SymbolRow(id, id, type, KindsOf(index, winner, kinds), origins[0].Key,
+                yield return new SymbolRow(id, id, type, KindsOf(index, winner, kinds, membership), origins[0].Key,
                     origins[0].Name, [.. origins.Skip(1).Select(o => o.Key)])
                 {
                     Factions = FactionsOf(index, winner),
@@ -285,10 +287,14 @@ public sealed class SymbolCatalog
     }
 
     private static List<string> KindsOf(GameIndex index, GameSymbol symbol,
-        IReadOnlyList<ObjectKindDefinition> kinds)
+        IReadOnlyList<ObjectKindDefinition> kinds, KindMembership membership)
     {
         return string.Equals(symbol.TypeName, GameObjectType, StringComparison.OrdinalIgnoreCase)
-            ? [.. kinds.Where(k => ObjectKinds.Match(index, symbol, k) == KindMatch.Yes).Select(k => k.Kind)]
+            ?
+            [
+                .. kinds.Where(k => ObjectKinds.Match(index, symbol, k, membership) == KindMatch.Yes)
+                    .Select(k => k.Kind)
+            ]
             : [];
     }
 

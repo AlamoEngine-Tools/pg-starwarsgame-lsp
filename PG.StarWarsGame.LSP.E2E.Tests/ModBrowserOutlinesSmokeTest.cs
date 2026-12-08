@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Server.ModBrowser;
+using PG.StarWarsGame.LSP.Server.Persistence;
 
 namespace PG.StarWarsGame.LSP.E2E.Tests;
 
@@ -55,6 +56,68 @@ public sealed class ModBrowserOutlinesSmokeTest(E2eModServerFixture fixture) : I
             SymbolOutlines.GameData, SymbolOutlines.Assets, SymbolOutlines.Scripts, SymbolOutlines.Schema,
             SymbolOutlines.Localisation, SymbolOutlines.Story
         ], outline.Outlines);
+    }
+
+    /// <summary>
+    ///     A fighter only the game defines behaves like a squadron's unit, and its preview is the Unit
+    ///     page (#347). Its kind rests on the list a shipped squadron writes, so only the real baseline
+    ///     proves the lists were recorded and read. The first five such fighters are tested.
+    /// </summary>
+    [Fact]
+    public async Task AFighterTheGameDefines_IsASquadronUnit_WithTheUnitPageAsync()
+    {
+        await ReadyAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        const string gameObjects = "xml:GameObjectType";
+
+        var fighters = await fixture.Client.SendRequest(
+            new GetSymbolPageParams(gameObjects) { Kinds = ["SquadronUnit"], Origins = ["game"], Limit = 5 },
+            cts.Token);
+
+        Assert.NotEmpty(fighters.Rows);
+        foreach (var fighter in fighters.Rows)
+        {
+            var preview = await fixture.Client.SendRequest(new GetSymbolPreviewParams(gameObjects, fighter.Id),
+                cts.Token);
+            Assert.Equal(("unit", fighter.Id), (preview.Page, fighter.Id));
+        }
+    }
+
+    /// <summary>
+    ///     A person's layout of a page is what the page is drawn with until it is reset (#347): kept in
+    ///     the user state under the server's home, read back by the next preview, and taken away again.
+    ///     Only a real server proves the layout crosses the wire both ways and the store is wired in.
+    /// </summary>
+    [Fact]
+    public async Task ASavedLayout_DrawsThePage_UntilItIsResetAsync()
+    {
+        await ReadyAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        const string gameObjects = "xml:GameObjectType";
+        var row = (await fixture.Client.SendRequest(new GetSymbolPageParams(gameObjects) { Limit = 1 }, cts.Token))
+            .Rows.Single();
+        var before = await fixture.Client.SendRequest(new GetSymbolPreviewParams(gameObjects, row.Id), cts.Token);
+        var page = before.Page!;
+        var layout = new TileLayout { Columns = 1, Tiles = [new LayoutTile { Id = "identity", Height = 2 }] };
+
+        try
+        {
+            await fixture.Client.SendRequest(new SetTileLayoutParams(page, layout), cts.Token);
+            var saved = await fixture.Client.SendRequest(new GetSymbolPreviewParams(gameObjects, row.Id), cts.Token);
+
+            Assert.Equal(1, saved.Columns);
+            Assert.Equal(["identity"], saved.Tiles.Select(t => t.Id));
+            Assert.Equal(before.Layout!.Tiles.Count - 1, saved.NewTiles.Count);
+            Assert.True(File.Exists(Path.Combine(fixture.UserHomeDirectory, ".aetswg", "settings", "user.state.json")));
+        }
+        finally
+        {
+            await fixture.Client.SendRequest(new SetTileLayoutParams(page, null), cts.Token);
+        }
+
+        var reset = await fixture.Client.SendRequest(new GetSymbolPreviewParams(gameObjects, row.Id), cts.Token);
+        Assert.Equal(before.Tiles.Select(t => t.Id), reset.Tiles.Select(t => t.Id));
+        Assert.Empty(reset.NewTiles);
     }
 
     /// <summary>

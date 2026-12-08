@@ -26,6 +26,12 @@ public sealed record UserState
 
     /// <summary>The encyclopedia's screen, by the UI path of its control.</summary>
     public Dictionary<string, EncyclopediaScreen> Screens { get; init; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Each preview page's layout as the person arranged it (#347), by the UI path of the page
+    ///     (<see cref="ModBrowser.TileLayoutKeys" />). A page with none here gets its default.
+    /// </summary>
+    public Dictionary<string, TileLayout> Layouts { get; init; } = new(StringComparer.Ordinal);
 }
 
 public static class UserStateDocument
@@ -35,7 +41,7 @@ public static class UserStateDocument
     public static readonly TypeVersion Version = TypeVersion.Of("aetswg", 1);
 
     public static readonly DocumentShapePin Shape = new(
-        TypeName, Version, "f26bc671690aaa6ffb1fe83cb55581be287f69002df0c3d6b6f329c946e09c44");
+        TypeName, Version, "23746fc48fffa5cdc6e87e925c1b49a38ee7ee00672803a3545c2761708c143f");
 
     /// <summary>
     ///     The document and the data objects it holds. No steps: it was versioned from its first

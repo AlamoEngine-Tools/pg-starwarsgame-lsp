@@ -773,6 +773,79 @@ ${tokensCss}
         font-size: var(--font-size-11);
     }
 
+    /* ── Layout grid ───────────────────────────────────────────────────── */
+    /* A page's content tiles, each a .panel, on the columns and rows its layout gives them (#347):
+       the cell sizes come in as inline styles, each tile names its own cells, and the grid ends
+       where its last row does. Narrower than its columns at their least cell it is ONE column of
+       the tiles in reading order (.stacked), every spacer dropped. The .tile-grid beside it is the
+       ACTION tiles and stays apart. */
+    .layout-grid {
+        display: grid;
+        min-width: 0;
+        min-height: 0;
+    }
+    .layout-grid.stacked { grid-template-columns: minmax(0, 1fr); }
+    /* A stacked tile is given its height: its borders count inside it, as its cells do on the grid. */
+    .layout-grid.stacked > * { box-sizing: border-box; }
+
+    /* A tile with nothing to show keeps its place and says why: empty where it applies and has
+       nothing, out of scope where it does not apply, removed where its kind went. The face is
+       quiet, centred in the panel's body; an out-of-scope panel sits a step back from its
+       neighbours, the reason beside its mark. */
+    .tile-face {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-4);
+        height: 100%;
+        text-align: center;
+        color: var(--colour-muted);
+    }
+    .tile-face .tile-reason { display: inline-flex; align-items: center; gap: var(--space-4); }
+    .tile-face .passed { color: var(--colour-passed); }
+    .panel.out-of-scope { background: transparent; }
+    .panel.removed { border-style: dashed; background: transparent; }
+
+    /* The grid while it is arranged (#347): a dashed guide in every cell under the tiles, the cells
+       a drag would take over them, and a tile's content dimmed - its body only, so its heading
+       keeps its contrast. A spacer is a dashed box of empty space. */
+    .layout-grid.arranging { position: relative; }
+    .arrange-guide {
+        border: var(--space-1) dashed var(--colour-line);
+        border-radius: var(--radius-6);
+    }
+    .layout-grid.arranging > .panel { z-index: 1; }
+    .layout-grid.arranging .panel-body { opacity: 0.55; }
+    .layout-grid.arranging .panel.spacer { border-style: dashed; background: transparent; }
+    .arrange-ghost {
+        z-index: 2;
+        border: var(--space-2) dashed var(--colour-focus);
+        border-radius: var(--radius-6);
+        pointer-events: none;
+    }
+    .arrange-ghost.refused { border-color: var(--colour-invalid); }
+    .arrange-grip {
+        display: inline-flex;
+        padding: 0;
+        margin-right: var(--space-4);
+        border: 0;
+        background: none;
+        color: var(--colour-muted);
+        cursor: grab;
+        touch-action: none;
+    }
+    .arrange-grip:focus-visible { outline: var(--space-1) solid var(--colour-focus); }
+    .arrange-corner {
+        position: absolute;
+        right: var(--space-2);
+        bottom: var(--space-2);
+        display: inline-flex;
+        color: var(--colour-muted);
+        cursor: nwse-resize;
+        touch-action: none;
+    }
+
     /* ── Entry lists ───────────────────────────────────────────────────── */
     /* Entries a thing relates to: a name that opens it, and a quieter line saying what it is or
        where. The editor's own list colours; one with nothing to open is greyed and does nothing. */

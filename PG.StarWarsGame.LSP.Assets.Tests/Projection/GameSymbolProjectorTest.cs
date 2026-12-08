@@ -107,6 +107,20 @@ public sealed class GameSymbolProjectorTest
         Assert.Equal("TROOPER", symbol.VariantBaseId);
     }
 
+    // The facts reader supplies a shipped squadron's lists (#347), as it does the affiliation.
+    [Fact]
+    public void Project_Object_CarriesTheMemberListsOfItsEntry()
+    {
+        var entry = Entry("REBEL_X_WING_SQUADRON", "SPACE_UNIT") with
+        {
+            MemberLists = new Dictionary<string, string[]> { ["Squadron_Units"] = ["X_Wing"] }
+        };
+
+        var symbol = Only(Build().Project([entry], [], "hash"), "REBEL_X_WING_SQUADRON");
+
+        Assert.Equal(["X_Wing"], symbol.MemberList("Squadron_Units")!);
+    }
+
     // ── TypeName assignment ────────────────────────────────────────────────────
 
     [Fact]

@@ -3,7 +3,7 @@ import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { eaw, serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { actions, contextMenu, openOutline, openRow, panels, railClick, search, tableReady } from "./modBrowser.js";
+import { actions, contextMenu, openOutline, openRow, railClick, search, tableReady, tileFace } from "./modBrowser.js";
 
 /** The titles of the code lenses on a line (1-based), once the server answers with any for the file. */
 async function lensesOn(file: string, line: number): Promise<string[]> {
@@ -50,7 +50,11 @@ describe("PRV-24", () => {
             await openRow("Coruscant");
             const card = (await actions()).find((a) => a.label === "Show encyclopedia card");
             expect(card).toMatchObject({ disabled: true, title: "Not for a planet" });
-            expect(await panels()).not.toContain("Encyclopedia");
+            // The tile keeps its place, out of scope, and says why (#347).
+            expect(await tileFace("Encyclopedia")).toEqual({
+                face: "Planet cards are not supported yet",
+                outOfScope: true,
+            });
         });
     });
 });

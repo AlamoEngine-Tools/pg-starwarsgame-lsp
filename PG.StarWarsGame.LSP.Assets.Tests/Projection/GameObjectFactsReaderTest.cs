@@ -48,16 +48,46 @@ public sealed class GameObjectFactsReaderTest
         Assert.Equal(["PLANET", "SELECTABLE"], result["Hoth"].Behaviors);
     }
 
+    // Found and read is inspected, whatever it declares: an empty flag or list record says "none",
+    // where a missing one would leave every kind resting on it undecided (#347).
     [Fact]
-    public void Read_ObjectWithNoBehaviourTag_IsAbsent()
+    public void Read_ObjectWithNothingToRecord_IsInspectedWithNone()
     {
         var open = Files(("U.XML", """
                                    <Units><Unit Name="PROP"><Max_Health>1</Max_Health></Unit></Units>
                                    """));
 
-        var result = GameObjectFactsReader.Read([("PROP", "U.XML")], open);
+        var result = GameObjectFactsReader.Read([("PROP", "U.XML")], open, HeroFlags, listTags: UnitLists);
 
-        Assert.Empty(result);
+        Assert.Empty(result["PROP"].Behaviors);
+        Assert.Empty(result["PROP"].Flags);
+        Assert.Empty(result["PROP"].MemberLists);
+        Assert.Null(result["PROP"].Affiliation);
+    }
+
+    // ── unit lists (#347) ────────────────────────────────────────────────────
+    //
+    // A shipped fighter is a Unit because a shipped squadron names it; the names ride on the
+    // squadron's symbol, never the list's counts or any other value.
+
+    private static readonly string[] UnitLists = ["Squadron_Units", "Company_Units"];
+
+    [Fact]
+    public void Read_RecordsTheNamesEachListWrites()
+    {
+        var open = Files(("U.XML", """
+                                   <Units>
+                                     <SpaceUnit Name="Rebel_X_Wing_Squadron">
+                                       <Squadron_Units>X_Wing, X_Wing, X_Wing</Squadron_Units>
+                                       <Squadron_Units>Y_Wing</Squadron_Units>
+                                     </SpaceUnit>
+                                   </Units>
+                                   """));
+
+        var result = GameObjectFactsReader.Read([("Rebel_X_Wing_Squadron", "U.XML")], open, listTags: UnitLists);
+
+        Assert.Equal(["X_Wing", "Y_Wing"], result["Rebel_X_Wing_Squadron"].MemberLists["Squadron_Units"]);
+        Assert.DoesNotContain("Company_Units", result["Rebel_X_Wing_Squadron"].MemberLists.Keys);
     }
 
     // ── affiliation and the variant base (#286) ──────────────────────────────
