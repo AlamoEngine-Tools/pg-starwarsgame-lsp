@@ -7,16 +7,16 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
-public sealed class Type36HandlerTest
+public sealed class WeatherSfxEventLoopHandlerTest
 {
-    private static readonly Type36Handler Sut = new();
+    private static readonly WeatherSfxEventLoopHandler Sut = new();
 
     private static readonly XmlTagDefinition Tag =
-        XmlHandlerTestFixtures.MakeTag("Weather_SFXEvent_Intermittent", XmlValueType.Type36);
+        XmlHandlerTestFixtures.MakeTag("Weather_SFXEvent_Loop", XmlValueType.WeatherSfxEventLoop);
 
     [Theory]
-    [InlineData("SFX_Rain_Intermittent")]
-    [InlineData("Weather_Lightning_Strike")]
+    [InlineData("SFX_Wind_Loop")]
+    [InlineData("Weather_Thunder")]
     public void NonEmpty_ReturnsNoDiagnostics(string value)
     {
         Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));

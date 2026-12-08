@@ -6,12 +6,12 @@ using PG.StarWarsGame.LSP.Core.Schema;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
-/// <summary>Validates <c>SFXEvent_Weather_Begin</c> / <c>SFXEvent_Weather_End</c> - non-empty SFX event references.</summary>
-public sealed class Type37Handler : NonEmptyReferenceHandlerBase
+/// <summary>Validates <c>Ambient_SFXEvent_Intermittent</c> - a non-empty SFX event reference.</summary>
+public sealed class AmbientSfxEventIntermittentHandler : NonEmptyReferenceHandlerBase
 {
     /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.Type37;
+    public override DiagnosticId? DefaultId => DiagnosticIds.AmbientSfxEventIntermittent;
 
-    protected override XmlValueType TargetType => XmlValueType.Type37;
+    protected override XmlValueType TargetType => XmlValueType.AmbientSfxEventIntermittent;
     protected override string ReferenceNounKey => "SfxEventType_Noun";
 }

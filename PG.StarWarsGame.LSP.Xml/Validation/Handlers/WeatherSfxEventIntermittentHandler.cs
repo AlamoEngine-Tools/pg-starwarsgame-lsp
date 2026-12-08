@@ -7,11 +7,11 @@ using PG.StarWarsGame.LSP.Core.Schema;
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 /// <summary>Validates <c>Weather_SFXEvent_Intermittent</c> - a non-empty SFX event reference.</summary>
-public sealed class Type36Handler : NonEmptyReferenceHandlerBase
+public sealed class WeatherSfxEventIntermittentHandler : NonEmptyReferenceHandlerBase
 {
     /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.Type36;
+    public override DiagnosticId? DefaultId => DiagnosticIds.WeatherSfxEventIntermittent;
 
-    protected override XmlValueType TargetType => XmlValueType.Type36;
+    protected override XmlValueType TargetType => XmlValueType.WeatherSfxEventIntermittent;
     protected override string ReferenceNounKey => "SfxEventType_Noun";
 }

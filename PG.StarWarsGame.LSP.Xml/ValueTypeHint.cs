@@ -27,7 +27,7 @@ internal static class ValueTypeHint
             XmlValueType.SfxPercentage =>
                 messages.Format("ValueTypeHint_FormatInteger"),
 
-            XmlValueType.HardwareUInt =>
+            XmlValueType.Double =>
                 messages.Format("ValueTypeHint_FormatUnsignedInteger"),
 
             XmlValueType.UvSlotIndex =>

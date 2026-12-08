@@ -14,8 +14,8 @@ public sealed class UintHandlerTest
     private static readonly XmlTagDefinition UintTag =
         XmlHandlerTestFixtures.MakeTag("Population_Limit", XmlValueType.UInt);
 
-    private static readonly XmlTagDefinition HardwareUIntTag =
-        XmlHandlerTestFixtures.MakeTag("Hardware_Flags", XmlValueType.HardwareUInt);
+    private static readonly XmlTagDefinition DoubleTag =
+        XmlHandlerTestFixtures.MakeTag("Hardware_Flags", XmlValueType.Double);
 
     [Theory]
     [InlineData("0")]
@@ -25,7 +25,7 @@ public sealed class UintHandlerTest
     public void Valid_uint_values_return_no_diagnostics(string value)
     {
         Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx));
-        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(HardwareUIntTag, value),
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(DoubleTag, value),
             XmlHandlerTestFixtures.EmptyCtx));
     }
 
@@ -37,7 +37,7 @@ public sealed class UintHandlerTest
         var r1 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         Assert.Equal(DiagnosticLevel.Error, Assert.Single(r1).Severity);
 
-        var r2 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(HardwareUIntTag, value), XmlHandlerTestFixtures.EmptyCtx)
+        var r2 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(DoubleTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         Assert.Equal(DiagnosticLevel.Error, Assert.Single(r2).Severity);
     }
@@ -48,7 +48,7 @@ public sealed class UintHandlerTest
     [InlineData("-0.7", "0")]
     public void Float_or_negative_returns_warning_with_clamped_fix(string value, string expectedFix)
     {
-        foreach (var tag in new[] { UintTag, HardwareUIntTag })
+        foreach (var tag in new[] { UintTag, DoubleTag })
         {
             var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, value), XmlHandlerTestFixtures.EmptyCtx)
                 .ToList();

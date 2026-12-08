@@ -12,11 +12,11 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     public override DiagnosticId? DefaultId => DiagnosticIds.Uint;
 
     public override IEnumerable<XmlValueType> HandledValueTypes =>
-        [XmlValueType.UInt, XmlValueType.HardwareUInt];
+        [XmlValueType.UInt, XmlValueType.Double];
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
-        if (fact.Tag.ValueType is not (XmlValueType.UInt or XmlValueType.HardwareUInt))
+        if (fact.Tag.ValueType is not (XmlValueType.UInt or XmlValueType.Double))
             return [];
 
         var trimmed = fact.RawValue.Trim();

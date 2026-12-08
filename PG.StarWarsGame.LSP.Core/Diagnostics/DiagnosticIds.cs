@@ -765,22 +765,22 @@ public static class DiagnosticIds
     /// <summary>An empty <c>Weather_SFXEvent_Loop</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type35 = new(DiagnosticGroup.Values, 20);
+    public static readonly DiagnosticId WeatherSfxEventLoop = new(DiagnosticGroup.Values, 20);
 
     /// <summary>An empty <c>Weather_SFXEvent_Intermittent</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type36 = new(DiagnosticGroup.Values, 21);
+    public static readonly DiagnosticId WeatherSfxEventIntermittent = new(DiagnosticGroup.Values, 21);
 
     /// <summary>An empty <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
     /// <remarks>The tags name an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type37 = new(DiagnosticGroup.Values, 22);
+    public static readonly DiagnosticId SfxEventPerWeatherMap = new(DiagnosticGroup.Values, 22);
 
     /// <summary>An empty <c>Ambient_SFXEvent_Intermittent</c>.</summary>
     /// <remarks>The tag names an SFX event, but the name itself is not checked against the SFX events.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
-    public static readonly DiagnosticId Type38 = new(DiagnosticGroup.Values, 23);
+    public static readonly DiagnosticId AmbientSfxEventIntermittent = new(DiagnosticGroup.Values, 23);
 
     /// <summary>A tag that holds a whole number of zero or more, holding something that is not a number.</summary>
     /// <remarks>
