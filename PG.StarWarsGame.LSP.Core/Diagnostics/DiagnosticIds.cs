@@ -1465,8 +1465,28 @@ public static class DiagnosticIds
     public static readonly DiagnosticId AnimationOverrideSkeletonMismatch = new(DiagnosticGroup.Assets, 27);
 
     // ── Localisation ──
+    /// <summary>A localisation key that no loaded text table holds.</summary>
+    /// <remarks>
+    ///     <para>
+    ///         Raised for a tag that names one key, such as <c>Defeat_Text</c>, for the key argument of the
+    ///         Lua functions <c>Game_Message</c>, <c>Add_Objective</c>, <c>GUI_Component_Text</c> and
+    ///         <c>StoryEvent.Add_Dialog_Text</c>, and for a story dialog command's text argument.
+    ///     </para>
+    ///     <para>
+    ///         The key is looked up in the game's text tables and those of the project and its dependencies.
+    ///         It is matched exactly, letter case included: the game addresses an entry by a checksum of its
+    ///         key's bytes, so <c>TEXT_A</c> and <c>text_a</c> are two entries. Credits files are not read for
+    ///         this, since only the end credits use their keys. In XML, the finding offers to create the key.
+    ///     </para>
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LocalisationKeyExistence = new(DiagnosticGroup.Localisation, 1);
+
+    /// <summary>A key of a localisation key list that no loaded text table holds.</summary>
+    /// <remarks>
+    ///     Raised for each key of a list, such as <c>Encyclopedia_Text</c> or <c>Tooltip_Text</c>, and marked
+    ///     where it stands in the list. Looked up as aetswg-005-0001 looks up a single key.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LocalisationKeyListExistence = new(DiagnosticGroup.Localisation, 2);
 
