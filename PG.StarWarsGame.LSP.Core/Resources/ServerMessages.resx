@@ -303,6 +303,18 @@
   <data name="DamageTypes_BuiltInInAnotherCase" xml:space="preserve">
     <value>Built-in damage type '{0}' is written '{1}': The game matches the name with its letter case, so armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
   </data>
+  <data name="DamageTypes_DefaultNotListed" xml:space="preserve">
+    <value>Default damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify the damage of a type or ability that names no damage type.</value>
+  </data>
+  <data name="DamageTypes_DefaultInAnotherCase" xml:space="preserve">
+    <value>Default damage type '{0}' is written '{1}': The game matches the name with its letter case, so armour does not modify the damage of a type or ability that names no damage type.</value>
+  </data>
+  <data name="ArmorTypes_DefaultNotListed" xml:space="preserve">
+    <value>Default armour type '{0}' is not in &lt;Armor_Types&gt;: Damage to a type that sets no &lt;{1}&gt; is not modified by armour.</value>
+  </data>
+  <data name="ArmorTypes_DefaultInAnotherCase" xml:space="preserve">
+    <value>Default armour type '{0}' is written '{1}': The game matches the name with its letter case, so damage to a type that sets no &lt;{2}&gt; is not modified by armour.</value>
+  </data>
   <data name="DamageTypes_ListOverflow" xml:space="preserve">
     <value>&lt;{0}&gt; holds {1} entries: The game reads the first {2}, so '{3}' and every entry after it have no damage-to-armour row.</value>
   </data>
@@ -1899,9 +1911,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="RemoveRedundantOverrideAction_RemoveRedundantOverride" xml:space="preserve">
     <value>Remove redundant override '{0}'</value>
-  </data>
-  <data name="RequiredFirstEntry_MustListFirstItIs" xml:space="preserve">
-    <value>&lt;{0}&gt; must list '{1}' first - it is entry 0, which the engine hands out whenever a lookup misses, so putting '{2}' there silently repoints every default that falls back to it</value>
   </data>
   <data name="RespawnTimeList_EntriesMustBeOrGreater" xml:space="preserve">
     <value>&lt;{0}&gt; entries must be 0 or greater. The engine discards the whole respawn table, min and max together</value>

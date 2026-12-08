@@ -159,7 +159,6 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, OwnerIncomeShareHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, IncomeSplitConflictHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, SystemSpyDurationHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, RequiredFirstEntryHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, GrenadeProjectileHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, AllowedValuesHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, ProjectileCategoryListHandler>();
@@ -303,6 +302,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlFactProducer, StoryFactProducer>();
         services.AddSingleton<IXmlFactProducer, DamageListFactProducer>();
         services.AddSingleton<IXmlDiagnosticsHandler, BuiltInDamageTypeMissingHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, DefaultArmorTypeMissingHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, DamageListOverflowHandler>();
 
         // Proposal system - add IXmlValueProposalProvider implementations here to register new providers

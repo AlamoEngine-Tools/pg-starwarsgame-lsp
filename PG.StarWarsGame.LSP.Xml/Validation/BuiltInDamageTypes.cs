@@ -6,7 +6,8 @@ using PG.StarWarsGame.LSP.Core.Project;
 namespace PG.StarWarsGame.LSP.Xml.Validation;
 
 /// <summary>
-///     The damage types each game builds in, and how much of a damage or armour list it reads.
+///     The damage types each game builds in, the default names it gives a type, how much of a damage or
+///     armour list it reads, and how it finds a name in one.
 /// </summary>
 /// <remarks>
 ///     Measured in both 2024 x64 executables: the table each registers for <c>tDamageType</c>. EaW's is
@@ -17,6 +18,34 @@ public static class BuiltInDamageTypes
 {
     /// <summary>The entries of a damage or armour list the game reads (FoC x64, measured); the rest are ignored.</summary>
     public const int ListCapacity = 128;
+
+    /// <summary>
+    ///     The damage type an object type or an ability has until its XML names one (FoC x64, measured: both
+    ///     constructors set the name). Looked up by name like any other.
+    /// </summary>
+    public const string DefaultDamageType = "Damage_Default";
+
+    /// <summary>
+    ///     The armour types an object type has until its XML names them, with the tag each stands in for
+    ///     (FoC x64, measured: the constructor sets the names; the tag each stands in for is inferred from
+    ///     the field order).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Name, string Tag)> DefaultArmorTypes =
+    [
+        ("Armor_Default", "Armor_Type"),
+        ("Shield_Default", "Shield_Armor_Type")
+    ];
+
+    /// <summary>
+    ///     Finds <paramref name="name" /> among the entries the game reads, as the game does: by its exact
+    ///     bytes. When it is absent, <c>OtherCase</c> is an entry that differs from it in letter case only.
+    /// </summary>
+    public static (bool Found, DamageListEntry? OtherCase) Find(IReadOnlyList<DamageListEntry> entries, string name)
+    {
+        var read = entries.Take(ListCapacity).ToList();
+        if (read.Exists(e => string.Equals(e.Name, name, StringComparison.Ordinal))) return (true, null);
+        return (false, read.Find(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)));
+    }
 
     private static readonly string[] Eaw =
     [

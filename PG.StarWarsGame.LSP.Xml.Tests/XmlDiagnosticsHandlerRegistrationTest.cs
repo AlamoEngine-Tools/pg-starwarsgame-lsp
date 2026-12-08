@@ -344,6 +344,9 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // 165 -> 165: DamageTypesIncompleteHandler and DamageTypeOutOfOrderHandler retired for
         // BuiltInDamageTypeMissingHandler and DamageListOverflowHandler (#464). The game finds a built-in
         // damage type's row by its exact name among the first 128 entries, never by position.
+        // 165 -> 165: RequiredFirstEntryHandler retired for DefaultArmorTypeMissingHandler (#464). No lookup
+        // falls back to entry 0: the default names are found by name, so what matters is that the lists
+        // hold them, not where.
         const int expectedHandlerCount = 165;
 
         Assert.Equal(expectedHandlerCount, RegisteredHandlerTypes().Count);

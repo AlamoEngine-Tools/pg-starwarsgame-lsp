@@ -10,8 +10,9 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 
 /// <summary>
-///     The damage list against the game (FoC x64, measured): a built-in damage type finds its row by its
-///     exact name, wherever it stands in the first 128 entries, and a list past 128 entries loses the rest.
+///     The damage and armour lists against the game (FoC x64, measured): a built-in damage type and the
+///     default names find their rows by their exact name, wherever they stand in the first 128 entries,
+///     and a list past 128 entries loses the rest.
 /// </summary>
 public sealed class DamageListHandlersTest
 {
@@ -25,10 +26,25 @@ public sealed class DamageListHandlersTest
         };
     }
 
+    private static List<DamageListEntry> EntriesOf(IEnumerable<string> names)
+    {
+        return names.Select((n, i) => new DamageListEntry(n, 1, i * 20)).ToList();
+    }
+
     private static DamageTypeListFact ListOf(params string[] names)
     {
-        return new DamageTypeListFact(Uri, 0, 15, 13,
-            names.Select((n, i) => new DamageListEntry(n, 1, i * 20)).ToList());
+        return new DamageTypeListFact(Uri, 0, 15, 13, EntriesOf(names));
+    }
+
+    private static ArmorTypeListFact ArmorListOf(params string[] names)
+    {
+        return new ArmorTypeListFact(Uri, 0, 15, 12, EntriesOf(names));
+    }
+
+    // Every name the damage list must hold in a game: the default and the built-in types.
+    private static string[] Complete(TargetGame game = TargetGame.FOC)
+    {
+        return BuiltInDamageTypes.Of(game).Prepend(BuiltInDamageTypes.DefaultDamageType).ToArray();
     }
 
     private static IReadOnlyList<XmlDiagnosticResult> Missing(DamageTypeListFact fact, TargetGame game = TargetGame.FOC)
@@ -37,11 +53,17 @@ public sealed class DamageListHandlersTest
         return handler.Handle(fact, Ctx(game)).ToList();
     }
 
+    private static IReadOnlyList<XmlDiagnosticResult> ArmorMissing(ArmorTypeListFact fact)
+    {
+        IXmlDiagnosticsHandler handler = new DefaultArmorTypeMissingHandler();
+        return handler.Handle(fact, Ctx()).ToList();
+    }
+
     [Fact]
-    public void EveryBuiltInType_AnywhereInTheList_IsNothingToReport()
+    public void EveryRequiredName_AnywhereInTheList_IsNothingToReport()
     {
         // Order is irrelevant: the game finds each row by its name.
-        var names = BuiltInDamageTypes.Of(TargetGame.FOC).Reverse().Prepend("Damage_Default").Append("Mod_Damage");
+        var names = Complete().Reverse().Append("Mod_Damage");
 
         Assert.Empty(Missing(ListOf(names.ToArray())));
     }
@@ -49,7 +71,7 @@ public sealed class DamageListHandlersTest
     [Fact]
     public void AMissingBuiltInType_IsAWarningNamingIt()
     {
-        var names = BuiltInDamageTypes.Of(TargetGame.FOC).Where(n => n != "Damage_Fire").ToArray();
+        var names = Complete().Where(n => n != "Damage_Fire").ToArray();
 
         var result = Assert.Single(Missing(ListOf(names)));
 
@@ -59,12 +81,24 @@ public sealed class DamageListHandlersTest
         Assert.Null(result.OverrideColumn); // on the list's own tag
     }
 
+    // A type that names no damage type deals Damage_Default, looked up by name like any other.
+    [Fact]
+    public void AMissingDefaultDamageType_IsAWarningNamingIt()
+    {
+        var names = BuiltInDamageTypes.Of(TargetGame.FOC).ToArray();
+
+        var result = Assert.Single(Missing(ListOf(names)));
+
+        Assert.Equal(DiagnosticIds.DamageTypeNotListed, result.Id);
+        Assert.Contains("'Damage_Default'", result.Message);
+        Assert.DoesNotContain("Built-in", result.Message);
+    }
+
     // The name is matched by a checksum of its exact bytes, so another letter case is another name.
     [Fact]
     public void ABuiltInTypeInAnotherLetterCase_IsMissing_AndTheFindingSitsOnTheEntry()
     {
-        var names = BuiltInDamageTypes.Of(TargetGame.FOC).Select(n => n == "Damage_Fire" ? "DAMAGE_FIRE" : n)
-            .ToArray();
+        var names = Complete().Select(n => n == "Damage_Fire" ? "DAMAGE_FIRE" : n).ToArray();
 
         var result = Assert.Single(Missing(ListOf(names)));
 
@@ -76,14 +110,14 @@ public sealed class DamageListHandlersTest
         Assert.Equal("DAMAGE_FIRE".Length, result.OverrideLength);
     }
 
-    // The game reads the first 128 entries only: a built-in type after them has no row.
+    // The game reads the first 128 entries only: a required name after them has no row.
     [Fact]
-    public void ABuiltInTypePastThe128thEntry_IsMissing()
+    public void ARequiredNamePastThe128thEntry_IsMissing()
     {
         var filler = Enumerable.Range(0, 128).Select(i => $"Mod_{i}");
-        var names = filler.Concat(BuiltInDamageTypes.Of(TargetGame.FOC)).ToArray();
+        var names = filler.Concat(Complete()).ToArray();
 
-        Assert.Equal(BuiltInDamageTypes.Of(TargetGame.FOC).Count, Missing(ListOf(names)).Count);
+        Assert.Equal(Complete().Length, Missing(ListOf(names)).Count);
     }
 
     [Fact]
@@ -95,6 +129,7 @@ public sealed class DamageListHandlersTest
         Assert.Equal("Damage_Normal", foc[0]);
         Assert.Equal("Damage_Drain_Life", foc[^1]);
         Assert.DoesNotContain("Damage_Debug_Chear", foc);
+        Assert.DoesNotContain(BuiltInDamageTypes.DefaultDamageType, foc);
     }
 
     // EaW builds in three types fewer, so its own list, which lacks them, is complete.
@@ -105,8 +140,51 @@ public sealed class DamageListHandlersTest
 
         Assert.Equal(17, eaw.Count);
         Assert.DoesNotContain("Damage_Infection", eaw);
-        Assert.Empty(Missing(ListOf(eaw.ToArray()), TargetGame.EAW));
-        Assert.Equal(3, Missing(ListOf(eaw.ToArray())).Count);
+        Assert.Empty(Missing(ListOf(Complete(TargetGame.EAW)), TargetGame.EAW));
+        Assert.Equal(3, Missing(ListOf(Complete(TargetGame.EAW))).Count);
+    }
+
+    // ── armour defaults ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void BothArmourDefaults_AnywhereInTheList_AreNothingToReport()
+    {
+        Assert.Empty(ArmorMissing(ArmorListOf("Armor_Hero", "Shield_Default", "Armor_Default")));
+    }
+
+    [Theory]
+    [InlineData("Armor_Default", "Armor_Type")]
+    [InlineData("Shield_Default", "Shield_Armor_Type")]
+    public void AMissingArmourDefault_IsAWarningNamingItAndTheTagItStandsIn(string missing, string tag)
+    {
+        var names = new[] { "Armor_Default", "Shield_Default", "Armor_Hero" }.Where(n => n != missing).ToArray();
+
+        var result = Assert.Single(ArmorMissing(ArmorListOf(names)));
+
+        Assert.Equal(DiagnosticIds.ArmorDefaultNotListed, new DefaultArmorTypeMissingHandler().DefaultId);
+        Assert.Equal(DiagnosticLevel.Warning, DiagnosticIds.ArmorDefaultNotListed.DeclaredLevel);
+        Assert.Contains($"'{missing}'", result.Message);
+        Assert.Contains(tag, result.Message);
+        Assert.Null(result.OverrideColumn);
+    }
+
+    [Fact]
+    public void AnArmourDefaultInAnotherLetterCase_IsMissing_AndTheFindingSitsOnTheEntry()
+    {
+        var result = Assert.Single(ArmorMissing(ArmorListOf("Armor_Default", "Armor_Hero", "shield_default")));
+
+        Assert.Contains("'Shield_Default'", result.Message);
+        Assert.Contains("'shield_default'", result.Message);
+        Assert.Equal(40, result.OverrideColumn);
+        Assert.Equal("shield_default".Length, result.OverrideLength);
+    }
+
+    [Fact]
+    public void AnArmourDefaultPastThe128thEntry_IsMissing()
+    {
+        var names = Enumerable.Range(0, 128).Select(i => $"Armor_{i}").Append("Armor_Default").Append("Shield_Default");
+
+        Assert.Equal(2, ArmorMissing(ArmorListOf(names.ToArray())).Count);
     }
 
     [Fact]
