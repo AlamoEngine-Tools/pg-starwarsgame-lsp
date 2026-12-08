@@ -67,7 +67,8 @@ internal static class XmlPublisherFixture
             new FakeIconRepackStatusProvider(),
             new FakeModelTextureIndex(),
             new ListedAssets(indexService, new FakeIconNameIndex()),
-            messages ?? TestCatalogues.English);
+            messages ?? TestCatalogues.English,
+            new FakeAnimationTrackIndex());
     }
 
     /// <summary>The nine producers the server registers, in its order, over the test's collaborators.</summary>

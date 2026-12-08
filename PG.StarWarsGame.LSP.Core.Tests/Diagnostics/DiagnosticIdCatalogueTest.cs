@@ -137,6 +137,7 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.CrossTag,
         DiagnosticGroup.Variants,
         DiagnosticGroup.Values,
+        DiagnosticGroup.Assets,
         DiagnosticGroup.Story
     };
 

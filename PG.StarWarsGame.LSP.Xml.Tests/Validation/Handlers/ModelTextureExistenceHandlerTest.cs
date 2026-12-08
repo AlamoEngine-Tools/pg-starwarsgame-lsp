@@ -48,6 +48,18 @@ public sealed class ModelTextureExistenceHandlerTest
         Assert.Empty(Sut.Handle(fact, ctx));
     }
 
+    // The game never loads an animation override's .alo, so its textures are never asked for.
+    [Fact]
+    public void AnAnimationOverridesTextures_AreNotChecked()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Land_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        var fact = XmlHandlerTestFixtures.MakeFact(tag, "ev_ship.alo");
+        var ctx = CtxWith(new FakeModelTextures("gone.tga"), "data/art/models/ev_ship.alo");
+
+        Assert.Empty(Sut.Handle(fact, ctx));
+    }
+
     [Fact]
     public void MissingTexture_WarnsAndNamesBothTheModelAndTheTexture()
     {

@@ -75,6 +75,24 @@
   <data name="AssetFileExistenceHandlerBase_FileWasNotFoundIn" xml:space="preserve">
     <value>{0} file '{1}' was not found in the game data or workspace asset files.{2}</value>
   </data>
+  <data name="AnimationOverride_ClipMovesAnotherBone" xml:space="preserve">
+    <value>Animation '{0}' moves bone {1} as '{2}', where the model has '{3}'</value>
+  </data>
+  <data name="AnimationOverride_ClipMovesFewerBones" xml:space="preserve">
+    <value>Animation '{0}' moves {1} of the model's {2} bones, and the game reads past its last bone for the rest</value>
+  </data>
+  <data name="AnimationOverride_ClipsDoNotFit" xml:space="preserve">
+    <value>{0} of {1} animations do not fit model '{2}'. {3}.</value>
+  </data>
+  <data name="AnimationOverride_ModelMissing" xml:space="preserve">
+    <value>Model '{0}' was not found. The game reads only its name, and loads the {1} animations of '{2}'.</value>
+  </data>
+  <data name="AnimationOverride_NoClips" xml:space="preserve">
+    <value>No animation file matches '{0}' in '{1}'. Object '{2}' plays no animation, as the override replaces its own model's.</value>
+  </data>
+  <data name="AnimationOverride_Nothing" xml:space="preserve">
+    <value>Model '{0}' was not found, and no animation file matches '{1}' in '{2}'. Object '{3}' plays no animation, as the override replaces its own model's.</value>
+  </data>
   <data name="AssetFileExistence_AlsoChecked" xml:space="preserve">
     <value> Also checked {0}, which the game opens when the name as written is missing.</value>
   </data>

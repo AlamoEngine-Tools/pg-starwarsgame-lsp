@@ -327,6 +327,11 @@
   ending in a comma, such as the shipped `Quickmatch_Map_Exclusion_List`, was reported as no map, and only the
   last name was checked. Each name now carries its own finding, and a list's `NOT_USED` slot filler is no name
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **An animation override is checked against the animations the game loads** - `Land_Model_Anim_Override_Name`
+  and `Space_Model_Anim_Override_Name` were checked as a model to load, so the shipped `NI_GMale_Urban_A` was
+  reported as no `.alo`. The game reads only the name: it loads `<name>_<TYPE>_<NN>.ala` from the folder of the
+  object's own model, for each of its 119 animation types, and never the model the name stands for. The
+  override is now checked against those files ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **`Alternate_Icon_Prefix`, `Tech_Level_Icon_Name` and `Demo_Attract_Maps` are not checked as files** - the first
   two hold the start of icon names, such as `u_`, and the third a `.rec` recording. Each was reported as a
   missing texture or map of the wrong type ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
@@ -738,6 +743,10 @@
   `AbilityMultiplierType`). The name was not checked before; the rest of the entry stays with `Values1`
   (`aetswg-003-0001`). Every shipped name is a member
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Assets24` to `Assets27` (`aetswg-004-0024` to `aetswg-004-0027`), an animation override whose
+  model is missing (warning), that finds no animation (error), that has neither (error), or whose animations do
+  not fit the object's model (warning). The game matches an animation's bones to the model's by position, not by
+  name. Every shipped override passes ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Level** - `Assets8` (`aetswg-004-0008`) and `Assets14` (`aetswg-004-0014`), a model name that is no `.alo`,
   are warnings and name the `.alo` the game loads in its place, where they were errors ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 

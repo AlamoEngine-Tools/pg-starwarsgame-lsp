@@ -35,6 +35,11 @@ public abstract class AssetFileFormatHandlerBase : XmlDiagnosticsHandler<XmlTagV
         if (fact.Tag.ReferenceKind != TargetKind)
             return [];
 
+        // The game reads only an animation override's base name and never loads its .alo;
+        // AnimationOverrideHandler owns the tag.
+        if (AnimationOverrideTags.IsOverride(fact.Tag.Tag))
+            return [];
+
         var results = new List<XmlDiagnosticResult>();
         foreach (var (name, offset, length) in AssetValueNames.Of(fact.RawValue, fact.Tag.ValueType))
             if (!AllowedExtensions.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase)))

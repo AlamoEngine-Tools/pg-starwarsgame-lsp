@@ -51,6 +51,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     private readonly ILogger<XmlDiagnosticsPublisher> _logger;
     private readonly IMessageCatalog _messages;
     private readonly IModelTextureIndex _modelTextures;
+    private readonly IAnimationTrackIndex _animationTracks;
     private readonly IXmlParseCache _parseCache;
 
     /// <summary>
@@ -99,11 +100,13 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         IIconRepackStatusProvider iconRepack,
         IModelTextureIndex modelTextures,
         IGameAssetResolver assets,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        IAnimationTrackIndex animationTracks)
         : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
     {
         _iconRepack = iconRepack;
         _modelTextures = modelTextures;
+        _animationTracks = animationTracks;
         _assets = assets;
         _messages = messages;
         _variantTagSource = variantTagSource;
@@ -143,7 +146,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         // The configured locale picks the schema's notes; the server's own texts come from the one
         // injected catalogue, which reads the same setting.
         var ctx = new DiagnosticsContext(_schema, index, canonicalUri, _configProvider.Current.Locale,
-            _iconRepack.IconsAwaitingRepack, _modelTextures, _assets, objects)
+            _iconRepack.IconsAwaitingRepack, _modelTextures, _assets, objects, _animationTracks)
         {
             Messages = _messages
         };
