@@ -72,7 +72,6 @@ public sealed class StoryDialogScopeService : IStoryDialogScope
 
         var document = StoryDialogParser.Parse(_fileHelper.FileSystem.File.ReadAllText(path));
         var chapters = document.Chapters
-            .Where(c => c.Index != StoryDialogChapter.AnonymousIndex)
             .Select(c => c.Index)
             .ToHashSet();
 

@@ -31,7 +31,7 @@ public sealed class DialogValidationTest
             Command("WAIT", parameters: Param(0, XmlValueType.UInt)),
             Command("PAUSE", parameters: Param(0, XmlValueType.Boolean)),
             Command("WAIT_SPEECH"),
-            Command("CLEAR_TEXT", true)
+            Command("CLEARTEXT", true)
         ]
     }).Build();
 
@@ -66,13 +66,12 @@ public sealed class DialogValidationTest
         var facts = new DialogFactProducer(Schema).Produce(doc, Uri);
         var registry = new DialogDiagnosticsHandlerRegistry(
         [
-            new UnknownDialogCommandHandler(),
-            new DialogCommandArityHandler(),
             new DialogArgValueHandler(),
             new UntestedDialogCommandHandler(),
             new DialogArgReferenceHandler()
         ]);
-        return facts.SelectMany(f => registry.Dispatch(f, index ?? GameIndex.Empty)).ToList();
+        return doc.Problems.Select(DialogDiagnosticsPublisher.ToDiagnostic)
+            .Concat(facts.SelectMany(f => registry.Dispatch(f, index ?? GameIndex.Empty))).ToList();
     }
 
     private static GameIndex IndexWith(string[] localisationKeys, params GameSymbol[] symbols)
@@ -94,15 +93,21 @@ public sealed class DialogValidationTest
 
     // ── Unknown command ──────────────────────────────────────────────────────
 
+    private static string Text(DialogDiagnostic diagnostic)
+    {
+        return ResxMessageCatalog.Server("en").Format(diagnostic.Message);
+    }
+
     [Fact]
-    public void UnknownCommand_ProducesError()
+    public void UnknownCommand_IsAnErrorThatDropsTheScript()
     {
         // Real vanilla typo: "TEXTCOLOR255 255 255 176" in Dialog_tutorial_07.txt.
-        var diags = Validate("TEXTCOLOR255 255 255 176");
+        var diag = Assert.Single(Validate("TEXTCOLOR255 255 255 176"));
 
-        var diag = Assert.Single(diags);
+        Assert.Equal(DiagnosticIds.DialogUnknownCommand, diag.Id);
         Assert.Equal(DiagnosticLevel.Error, diag.Severity);
-        Assert.Contains("TEXTCOLOR255", ResxMessageCatalog.Server("en").Format(diag.Message));
+        Assert.Contains("TEXTCOLOR255", Text(diag));
+        Assert.Contains("drops the whole script", Text(diag));
         Assert.Equal(1, diag.Line);
         Assert.Equal(0, diag.Column);
         Assert.Equal("TEXTCOLOR255".Length, diag.EndColumn);
@@ -111,59 +116,80 @@ public sealed class DialogValidationTest
     [Fact]
     public void KnownCommand_WithValidArgs_ProducesNothing()
     {
-        Assert.Empty(Validate("TEXTCOLOR 255 255 255 176\nWAIT SPEECH"));
+        Assert.Empty(Validate("TEXTCOLOR 255 255 255 176\nWAIT 100"));
+    }
+
+    [Fact]
+    public void ABracketWordThatIsNoKeyword_IsAParseError()
+    {
+        var diag = Assert.Single(StoryDialogParser.Parse("[ CHAPTER 0]").Problems
+            .Select(DialogDiagnosticsPublisher.ToDiagnostic));
+
+        Assert.Equal(DiagnosticIds.DialogParseError, diag.Id);
+        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
     }
 
     // ── Arity ────────────────────────────────────────────────────────────────
 
+    // The game takes the next word wherever it is; the word after that is then read as a command.
     [Fact]
-    public void TooFewArguments_ProducesError()
+    public void AnArgumentFromALaterLine_IsAWarning_AndTheNextWordAnUnknownCommand()
     {
-        var diags = Validate("TEXTCOLOR 255 255 176");
+        var diags = Validate("TEXTCOLOR 255 255 176\nWAIT 100");
 
-        var diag = Assert.Single(diags);
-        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
-        Assert.Contains("expected 4", ResxMessageCatalog.Server("en").Format(diag.Message));
-        Assert.Contains("got 3", ResxMessageCatalog.Server("en").Format(diag.Message));
+        var arity = Assert.Single(diags, d => d.Id == DiagnosticIds.DialogCommandArity);
+        Assert.Equal(DiagnosticLevel.Warning, arity.Severity);
+        Assert.Contains("'WAIT'", Text(arity));
+        Assert.Contains(diags, d => d.Id == DiagnosticIds.DialogUnknownCommand && d.Line == 2);
     }
 
     [Fact]
-    public void TooManyArguments_ProducesErrorOnExtraTokens()
+    public void AnArgumentTheFileEndsBefore_IsAnError()
     {
-        var diags = Validate("WAIT 500 extra");
+        var diag = Assert.Single(Validate("TEXT"));
 
-        var diag = Assert.Single(diags);
+        Assert.Equal(DiagnosticIds.DialogCommandArity, diag.Id);
         Assert.Equal(DiagnosticLevel.Error, diag.Severity);
-        Assert.Contains("got 2", ResxMessageCatalog.Server("en").Format(diag.Message));
+    }
+
+    [Fact]
+    public void AWordTooMany_IsReadAsACommand()
+    {
+        var diag = Assert.Single(Validate("WAIT 500 extra"));
+
+        Assert.Equal(DiagnosticIds.DialogUnknownCommand, diag.Id);
+        Assert.Contains("WAIT", Text(diag));
         Assert.Equal("WAIT 500 ".Length, diag.Column);
         Assert.Equal("WAIT 500 extra".Length, diag.EndColumn);
     }
 
-    [Fact]
-    public void ZeroArgCommand_WithArgument_ProducesError()
-    {
-        var diags = Validate("WAIT_SPEECH now");
-
-        var diag = Assert.Single(diags);
-        Assert.Contains("no arguments", ResxMessageCatalog.Server("en").Format(diag.Message));
-    }
-
-    // ── Argument types ───────────────────────────────────────────────────────
+    // ── Argument values: what atoi reads ─────────────────────────────────────
 
     [Fact]
-    public void NonNumericUIntArgument_ProducesErrorAtArgRange()
+    public void ANumberThatIsNoNumber_IsAWarningNamingWhatTheGameReads()
     {
-        var diags = Validate("WAIT soon");
+        var diag = Assert.Single(Validate("WAIT soon"));
 
-        var diag = Assert.Single(diags);
-        Assert.Equal(DiagnosticLevel.Error, diag.Severity);
-        Assert.Contains("'soon'", ResxMessageCatalog.Server("en").Format(diag.Message));
+        Assert.Equal(DiagnosticIds.DialogArgValue, diag.Id);
+        Assert.Equal(DiagnosticLevel.Warning, diag.Severity);
+        Assert.Contains("'soon'", Text(diag));
+        Assert.Contains("as 0", Text(diag));
         Assert.Equal("WAIT ".Length, diag.Column);
         Assert.Equal("WAIT soon".Length, diag.EndColumn);
     }
 
+    // The shipped scripts' "WAIT SPEECH": WAIT with the argument 0, which does not wait.
     [Fact]
-    public void NegativeUIntArgument_ProducesError()
+    public void WaitSpeechInTwoWords_ReadsAsWaitZero()
+    {
+        var diag = Assert.Single(Validate("WAIT SPEECH"));
+
+        Assert.Contains("'SPEECH'", Text(diag));
+        Assert.Contains("as 0", Text(diag));
+    }
+
+    [Fact]
+    public void NegativeUIntArgument_IsReported()
     {
         Assert.Single(Validate("WAIT -5"));
     }
@@ -176,12 +202,17 @@ public sealed class DialogValidationTest
         Assert.Empty(Validate(line));
     }
 
-    [Fact]
-    public void PauseWithOtherValue_ProducesError()
+    // A switch is on when the lowest byte of the number is not zero.
+    [Theory]
+    [InlineData("PAUSE 2", "as 1")]
+    [InlineData("PAUSE 256", "as 0")]
+    [InlineData("PAUSE yes", "as 0")]
+    public void PauseWithOtherValue_NamesWhatTheGameReads(string line, string reads)
     {
-        var diag = Assert.Single(Validate("PAUSE yes"));
-        Assert.Contains("1", ResxMessageCatalog.Server("en").Format(diag.Message));
-        Assert.Contains("0", ResxMessageCatalog.Server("en").Format(diag.Message));
+        var diag = Assert.Single(Validate(line));
+
+        Assert.Equal(DiagnosticLevel.Warning, diag.Severity);
+        Assert.Contains(reads, Text(diag));
     }
 
     // ── Untested commands ────────────────────────────────────────────────────
@@ -189,7 +220,7 @@ public sealed class DialogValidationTest
     [Fact]
     public void UntestedCommand_ProducesWarning()
     {
-        var diag = Assert.Single(Validate("CLEAR_TEXT"));
+        var diag = Assert.Single(Validate("CLEARTEXT"));
         Assert.Equal(DiagnosticLevel.Warning, diag.Severity);
         Assert.Contains("untested", ResxMessageCatalog.Server("en").Format(diag.Message),
             StringComparison.OrdinalIgnoreCase);

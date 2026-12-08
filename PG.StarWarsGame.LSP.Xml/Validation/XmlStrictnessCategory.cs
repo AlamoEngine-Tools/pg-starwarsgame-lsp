@@ -5,7 +5,8 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 
 /// <summary>
 ///     What is wrong with an XML document's structure, judged against the game's own XML reader
-///     and against standard XML. Each category has its own id in the XML strictness group.
+///     and against standard XML. Each category has its own id: one in the Syntax group where the game
+///     drops the file, one in the XML strictness group otherwise.
 /// </summary>
 public enum XmlStrictnessCategory
 {

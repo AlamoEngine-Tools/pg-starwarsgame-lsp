@@ -459,20 +459,14 @@
   <data name="DialogArgValue_NotNonNegative" xml:space="preserve">
     <value>'{0}' is not a valid non-negative number for '{1}' argument {2}.</value>
   </data>
-  <data name="DialogArgValue_NotNumber" xml:space="preserve">
-    <value>'{0}' is not a valid number for '{1}' argument {2}.</value>
+  <data name="DialogArgValue_ReadsAs" xml:space="preserve">
+    <value>'{0}' is no number: {1} reads it as {2}.</value>
   </data>
   <data name="DialogArgValue_NotSwitch" xml:space="preserve">
-    <value>'{0}' is not valid for '{1}': Use 1 (on) or 0 (off).</value>
+    <value>'{0}' is neither 1 nor 0: {1} reads it as {2}.</value>
   </data>
   <data name="DialogCodeAction_ChapterTarget" xml:space="preserve">
     <value>chapter</value>
-  </data>
-  <data name="DialogCommandArity_TakesNone" xml:space="preserve">
-    <value>'{0}' takes no arguments, got {1}.</value>
-  </data>
-  <data name="DialogCommandArity_WrongCount" xml:space="preserve">
-    <value>Wrong argument count for '{0}' - expected {1}, got {2}.</value>
   </data>
   <data name="DisallowedOrOperator_DoesNotSupportOrEvery" xml:space="preserve">
     <value>&lt;{0}&gt; does not support '|' (OR) - every listed value is required (AND only). This engine only supports OR-expressions on tags explicitly documented for it (e.g. Required_Special_Structures).</value>
@@ -2282,13 +2276,31 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Story dialog '{0}' does not resolve to a .txt script under the project's storyDialog directories.</value>
   </data>
   <data name="StoryDialog_BeforeFirstChapter" xml:space="preserve">
-    <value>'{0}' appears before the first [CHAPTER &lt;number&gt;] header.</value>
+    <value>'{0}' comes before the first [CHAPTER n] header: The game adds it to no chapter and reads an invalid address.</value>
   </data>
-  <data name="StoryDialog_ChapterDefinedTwice" xml:space="preserve">
-    <value>Chapter {0} is already defined in this file.</value>
+  <data name="StoryDialog_NotAChapterHeader" xml:space="preserve">
+    <value>'{0}' is no keyword: The game reads a chapter header only as '[CHAPTER' and a number, and drops the whole script.</value>
   </data>
-  <data name="StoryDialog_MalformedChapterHeader" xml:space="preserve">
-    <value>Malformed chapter header '{0}': Expected '[CHAPTER &lt;number&gt;]'.</value>
+  <data name="StoryDialog_UnknownCommand" xml:space="preserve">
+    <value>'{0}' is no story dialog command: The game drops the whole script.</value>
+  </data>
+  <data name="StoryDialog_UnknownAfterArguments" xml:space="preserve">
+    <value>'{0}' follows the arguments of {1} and is read as a command: There is none of that name, so the game drops the whole script.</value>
+  </data>
+  <data name="StoryDialog_ArgumentOnLaterLine" xml:space="preserve">
+    <value>{0} reads '{1}' from line {2} as an argument.</value>
+  </data>
+  <data name="StoryDialog_ArgumentMissing" xml:space="preserve">
+    <value>{0} has no argument before the end of the file: The game reads an argument that does not exist.</value>
+  </data>
+  <data name="StoryDialog_ChapterNumberRead" xml:space="preserve">
+    <value>'{0}' reads as chapter {1}.</value>
+  </data>
+  <data name="StoryDialog_ChapterNeverPlayed" xml:space="preserve">
+    <value>Chapter {0} is never played: The game plays its definition on line {1}.</value>
+  </data>
+  <data name="StoryDialog_CommentSwallowsLine" xml:space="preserve">
+    <value>The game skips this line as part of the comment on line {0}.</value>
   </data>
   <data name="StoryEditingFeature_Disabled" xml:space="preserve">
     <value>Story editing is disabled. Enable 'aet-eaw-edit.experimental.storyEditing' in the editor settings.</value>
@@ -2775,9 +2787,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="UnitSpawnTable_IsNotAValidUnit" xml:space="preserve">
     <value>'{0}' is not a valid unit spawn entry for &lt;{1}&gt;. Expected: UnitTypeName, Integer &gt;= -1.</value>
-  </data>
-  <data name="UnknownDialogCommand_Unknown" xml:space="preserve">
-    <value>Unknown story-dialog command '{0}'.</value>
   </data>
   <data name="UnknownTag_IsNotAKnownTag" xml:space="preserve">
     <value>&lt;{0}&gt; is not a known {1} tag. The engine discards it.</value>

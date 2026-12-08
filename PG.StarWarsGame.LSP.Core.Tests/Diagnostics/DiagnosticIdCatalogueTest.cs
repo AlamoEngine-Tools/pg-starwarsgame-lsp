@@ -141,7 +141,8 @@ public sealed class DiagnosticIdCatalogueTest
         DiagnosticGroup.Localisation,
         DiagnosticGroup.Story,
         DiagnosticGroup.Symbols,
-        DiagnosticGroup.Engine
+        DiagnosticGroup.Engine,
+        DiagnosticGroup.Syntax
     };
 
     [Fact]
