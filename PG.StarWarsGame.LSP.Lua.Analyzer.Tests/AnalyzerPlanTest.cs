@@ -25,4 +25,16 @@ public sealed class AnalyzerPlanTest
         Assert.Contains("undefined-global", disabled);
         Assert.Contains("unresolved-require", disabled);
     }
+
+    // iter-variable-reassign is off by default in emmylua_ls 0.25.1, so the id it maps to was never
+    // raised; turned on through 'enables', it reports (measured).
+    [Fact]
+    public void TheConfiguration_TurnsOnTheRulesTheAnalyzerLeavesOff()
+    {
+        using var json = JsonDocument.Parse(new AnalyzerPlan([], []).ToJson());
+
+        var enabled = json.RootElement.GetProperty("diagnostics").GetProperty("enables").EnumerateArray()
+            .Select(e => e.GetString());
+        Assert.Equal(["iter-variable-reassign"], enabled);
+    }
 }
