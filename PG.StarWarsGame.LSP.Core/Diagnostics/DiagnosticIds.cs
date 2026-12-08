@@ -643,7 +643,10 @@ public static class DiagnosticIds
     public static readonly DiagnosticId DeathCloneSpec = new(DiagnosticGroup.Values, 5);
 
     /// <summary>A tag that holds a number, holding something else.</summary>
-    /// <remarks>Checked for every tag whose value is a single decimal number.</remarks>
+    /// <remarks>
+    ///     Checked for every tag whose value is a single decimal number, the hardware figures of the
+    ///     graphics settings such as <c>CPUSpeed</c> included: the game reads them as decimals too.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatValue = new(DiagnosticGroup.Values, 6);
 
@@ -783,10 +786,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId AmbientSfxEventIntermittent = new(DiagnosticGroup.Values, 23);
 
     /// <summary>A tag that holds a whole number of zero or more, holding something that is not a number.</summary>
-    /// <remarks>
-    ///     Also checked for the hardware figures of the graphics settings, such as <c>CPUSpeed</c>. A
-    ///     negative or fractional number is <c>aetswg-003-0054</c>.
-    /// </remarks>
+    /// <remarks>A negative or fractional number is <c>aetswg-003-0054</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId Uint = new(DiagnosticGroup.Values, 24);
 

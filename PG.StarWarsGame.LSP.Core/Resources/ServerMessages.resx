@@ -2926,9 +2926,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="ValueTypeHint_FormatUnitTypeProbabilityPairs" xml:space="preserve">
     <value>**Format:** `UnitType, probability` pairs</value>
   </data>
-  <data name="ValueTypeHint_FormatUnsignedInteger" xml:space="preserve">
-    <value>**Format:** unsigned integer</value>
-  </data>
   <data name="ValueTypeHint_FormatXYTwoComma" xml:space="preserve">
     <value>**Format:** `X, Y` - two comma-separated floats</value>
   </data>

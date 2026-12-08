@@ -815,8 +815,19 @@
 - **Reported** - `LuaAnalyzer7` (`aetswg-016-0007`, error: an assignment to a for loop's control variable, whose
   effect Lua 5.0 leaves undefined) was never raised: the analyzer leaves the rule off, and it is now turned on. None
   of the shipped scripts has one ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Moved** - the hardware figures of the graphics settings, such as `CPUSpeed` and `TextureMemory`, are checked as
+  decimals by `Values6` (`aetswg-003-0006`), where `Values24` (`aetswg-003-0024`) and `Values54`
+  (`aetswg-003-0054`) took them for whole numbers of zero or more. The game reads them as decimals, so `1.5` and
+  `-1` are no longer reported ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
 
 ### Breaking changes
+
+- **Value types named** - the schema's value types `Type11`, `Type24`, `Type25`, `Type26`, `Type35` to `Type38`,
+  `Type46`, `Type49`, `Type51` and `HardwareUInt` are now `NormalizedDouble`, `StringList`, `IntVector`,
+  `HexUIntList`, `WeatherSfxEventLoop`, `WeatherSfxEventIntermittent`, `SfxEventPerWeatherMap`,
+  `AmbientSfxEventIntermittent`, `QuadraticCurve`, `FloatPairList`, `Ignored` and `Double`, each measured in the
+  game. A schema file naming an old type no longer loads
+  ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
 
 - **Schema 3.0.0** - the server reads schema 3.x only. The hardcoded sets are enums, and the `hardcodedSet`
   reference kind is gone ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
