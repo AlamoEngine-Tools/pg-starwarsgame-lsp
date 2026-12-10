@@ -85,10 +85,10 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, SpeechEventReferenceHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, MusicEventReferenceHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, SfxEventHudReferenceHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type35Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type36Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type37Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type38Handler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, WeatherSfxEventLoopHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, WeatherSfxEventIntermittentHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, SfxEventPerWeatherMapHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, AmbientSfxEventIntermittentHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, AbilityDefinitionSubObjectListHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, GuiActivatedAbilityDefinitionSubObjectListHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, NameReferenceListHandler>();

@@ -14,9 +14,6 @@ public sealed class UintHandlerTest
     private static readonly XmlTagDefinition UintTag =
         XmlHandlerTestFixtures.MakeTag("Population_Limit", XmlValueType.UInt);
 
-    private static readonly XmlTagDefinition HardwareUIntTag =
-        XmlHandlerTestFixtures.MakeTag("Hardware_Flags", XmlValueType.HardwareUInt);
-
     [Theory]
     [InlineData("0")]
     [InlineData("42")]
@@ -25,8 +22,6 @@ public sealed class UintHandlerTest
     public void Valid_uint_values_return_no_diagnostics(string value)
     {
         Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx));
-        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(HardwareUIntTag, value),
-            XmlHandlerTestFixtures.EmptyCtx));
     }
 
     [Theory]
@@ -36,10 +31,6 @@ public sealed class UintHandlerTest
     {
         var r1 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         Assert.Equal(DiagnosticLevel.Error, Assert.Single(r1).Severity);
-
-        var r2 = Sut.Handle(XmlHandlerTestFixtures.MakeFact(HardwareUIntTag, value), XmlHandlerTestFixtures.EmptyCtx)
-            .ToList();
-        Assert.Equal(DiagnosticLevel.Error, Assert.Single(r2).Severity);
     }
 
     [Theory]
@@ -48,14 +39,11 @@ public sealed class UintHandlerTest
     [InlineData("-0.7", "0")]
     public void Float_or_negative_returns_warning_with_clamped_fix(string value, string expectedFix)
     {
-        foreach (var tag in new[] { UintTag, HardwareUIntTag })
-        {
-            var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, value), XmlHandlerTestFixtures.EmptyCtx)
-                .ToList();
-            var d = Assert.Single(results);
-            Assert.Equal(DiagnosticLevel.Warning, d.Severity);
-            Assert.Equal(expectedFix, d.SuggestedFix);
-        }
+        var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(UintTag, value), XmlHandlerTestFixtures.EmptyCtx)
+            .ToList();
+        var d = Assert.Single(results);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
+        Assert.Equal(expectedFix, d.SuggestedFix);
     }
 
     [Fact]
@@ -63,5 +51,16 @@ public sealed class UintHandlerTest
     {
         var floatTag = XmlHandlerTestFixtures.MakeTag("Speed", XmlValueType.Float);
         Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(floatTag, "abc"), XmlHandlerTestFixtures.EmptyCtx));
+    }
+
+    // A Double (the hardware figures) is read with atof, not as an unsigned integer (measured): a
+    // fraction or a negative number is a value the game reads.
+    [Fact]
+    public void A_double_is_not_checked_as_an_unsigned_integer()
+    {
+        var doubleTag = XmlHandlerTestFixtures.MakeTag("CPUSpeed", XmlValueType.Double);
+
+        Assert.DoesNotContain(XmlValueType.Double, Sut.HandledValueTypes);
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(doubleTag, "1.5"), XmlHandlerTestFixtures.EmptyCtx));
     }
 }

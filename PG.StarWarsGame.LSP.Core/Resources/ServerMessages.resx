@@ -1963,6 +1963,21 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SfxEventHudReference_Noun" xml:space="preserve">
     <value>SFX HUD event reference</value>
   </data>
+  <data name="SfxEventPerWeatherMap_UnknownWeather" xml:space="preserve">
+    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in exactly that case</value>
+  </data>
+  <data name="SoundEntry_ShapeAmbientIntermittent" xml:space="preserve">
+    <value>name, SFX event, number, number</value>
+  </data>
+  <data name="SoundEntry_ShapeWeatherIntermittent" xml:space="preserve">
+    <value>weather, number, SFX event, number, number</value>
+  </data>
+  <data name="SoundEntry_ShapeWeatherLoop" xml:space="preserve">
+    <value>weather, number, SFX event</value>
+  </data>
+  <data name="SoundEntry_TooFewItems" xml:space="preserve">
+    <value>&lt;{0}&gt; holds {1} of its {2} items, so the game adds nothing: Expected {3}</value>
+  </data>
   <data name="SfxEventType_Noun" xml:space="preserve">
     <value>SFX event</value>
   </data>
@@ -2925,9 +2940,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="ValueTypeHint_FormatUnitTypeProbabilityPairs" xml:space="preserve">
     <value>**Format:** `UnitType, probability` pairs</value>
-  </data>
-  <data name="ValueTypeHint_FormatUnsignedInteger" xml:space="preserve">
-    <value>**Format:** unsigned integer</value>
   </data>
   <data name="ValueTypeHint_FormatXYTwoComma" xml:space="preserve">
     <value>**Format:** `X, Y` - two comma-separated floats</value>

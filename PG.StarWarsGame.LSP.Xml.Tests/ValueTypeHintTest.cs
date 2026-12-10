@@ -79,6 +79,14 @@ public sealed class ValueTypeHintTest
         Assert.Contains("1.0f", hint);
     }
 
+    // Measured: the game reads a Double with atof, as it reads a Float, so the format is the same.
+    [Fact]
+    public void Double_HasTheFloatsFormat()
+    {
+        Assert.Equal(ValueTypeHint.Build(Tag(XmlValueType.Float), TestCatalogues.English),
+            ValueTypeHint.Build(Tag(XmlValueType.Double), TestCatalogues.English));
+    }
+
     [Fact]
     public void NormalizedFloat_HintContainsRange()
     {
