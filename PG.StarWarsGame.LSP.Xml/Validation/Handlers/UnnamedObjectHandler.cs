@@ -24,7 +24,7 @@ public sealed class UnnamedObjectHandler : XmlDiagnosticsHandler<XmlUnnamedObjec
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("UnnamedObject_HasNoItCannotBe", fact.ElementName, fact.NameTag, fact.TypeName))
         ];
     }

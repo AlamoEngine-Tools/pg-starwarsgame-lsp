@@ -54,7 +54,7 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
             particles.Select(particle => particle.Bone), declared.Select(a => a.Type));
 
         foreach (var (ability, names) in bound.Unbound)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewUnboundAbilityEffect, "info",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewUnboundAbilityEffect,
                 messages.Format("PreviewScene_UnboundAbilityEffect", string.Join(", ", names), ability)));
 
         var abilities = new List<PreviewAbility>();

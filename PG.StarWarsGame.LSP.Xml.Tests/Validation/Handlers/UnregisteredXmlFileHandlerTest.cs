@@ -40,7 +40,7 @@ public sealed class UnregisteredXmlFileHandlerTest
     {
         var result = Assert.Single(Sut.Handle(Fact(), Ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
     }
 
     [Fact]

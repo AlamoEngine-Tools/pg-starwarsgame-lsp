@@ -24,8 +24,7 @@ internal static class LuaTransitiveRequireResolver
 
             foreach (var arg in doc.RequireArgs)
             {
-                if (LuaRequireResolver.IsRelative(arg)) continue;
-                var resolved = LuaRequireResolver.Resolve(arg, allDocuments, fileHelper);
+                var resolved = LuaRequireResolver.Resolve(arg, allDocuments);
                 if (resolved is null) continue;
                 if (visited.Add(resolved))
                     queue.Enqueue(resolved);

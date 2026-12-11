@@ -166,10 +166,14 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
             if (_analyzerFindings.TryGetValue(_fileHelper.NormalizeUri(uri), out var found))
                 diagnostics.AddRange(found.Where(f =>
                     LuaAnalyzerRulePolicy.Holds(f, parsed.Tree, _schemaProvider.DeclaredGlobalNames)));
+
+            // What the analyzer reads without a word and this server's parser would have rejected.
+            diagnostics.AddRange(LuaVersionSyntaxAnalyzer.Labels(parsed.Tree, _messages));
         }
         else
         {
             CollectSyntaxErrors(parsed.Tree, diagnostics);
+            diagnostics.AddRange(LuaVersionSyntaxAnalyzer.StatementsAfterReturn(parsed.Tree, _messages));
         }
 
         // What 5.1 added: both parsers read 5.1 and accept it, the game's 5.0 does not (#157).
@@ -193,7 +197,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         // Applied once, on the way out, so every analyzer above is covered without any of them
         // having to know about scopes - and using the parse already in hand.
         var scan = LuaSuppressionCommentParser.Parse(parsed.Tree);
-        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n')));
+        diagnostics.AddRange(scan.ProblemDiagnostics(text.Split('\n'), _messages));
 
         var kept = FilterSuppressed(diagnostics, scan.Ranges);
 
@@ -268,7 +272,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
                         // rather than named here, so the two cannot disagree about which id an
                         // outcome carries.
                         Code = new LspDiagnosticCode(eval.Value.Id.ToString()),
-                        Severity = eval.Value.Severity.ToLsp(),
+                        Severity = eval.Value.Id.DeclaredLevel.ToLsp(),
                         Message = eval.Value.Message,
                         Range = range,
                         Source = AppProperties.LspServerId
@@ -282,7 +286,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
                     diagnostics.Add(new LspDiagnostic
                     {
                         Code = new LspDiagnosticCode(DiagnosticIds.LocalisationKeyExistence.ToString()),
-                        Severity = LspDiagnosticSeverity.Warning,
+                        Severity = DiagnosticIds.LocalisationKeyExistence.DeclaredLevel.ToLsp(),
                         Message =
                             messages.Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound",
                                 reference.TargetId),

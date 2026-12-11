@@ -19,7 +19,7 @@ public sealed class ConditionalSfxEventHandler : CommaSeparatedPairHandlerBase
         if (parts.Length != 2 || parts[0].Trim().Length == 0 || parts[1].Trim().Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("ConditionalSfxEvent_IsNotAValidConditional", fact.RawValue.Trim(),
                         fact.Tag.Tag))
             ];

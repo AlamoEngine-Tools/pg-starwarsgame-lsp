@@ -65,7 +65,7 @@ public sealed record LuaPooledState(
             .Any(f => f.Name is SimpleFunctionNameSyntax { Name.Text: "Flush_G" }));
         var resolved = documents.TryGetValue(scriptUri, out var document) &&
                        (document.RequireArgs.IsDefaultOrEmpty || document.RequireArgs.All(arg =>
-                           LuaRequireResolver.Resolve(arg, documents, fileHelper, scriptUri) is not null));
+                           LuaRequireResolver.Resolve(arg, documents) is not null));
         // By module name, as require looks it up: one flat namespace, the file name without .lua.
         var module = Path.GetFileNameWithoutExtension(fileHelper.FileUriToPath(scriptUri) ?? scriptUri);
         var requiredByOthers = documents.Any(d =>
@@ -227,12 +227,12 @@ internal static class LuaPooledStateAnalyzer
             return diagnostics;
 
         if (!state.HasFlushG && state.RequiresResolved)
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptWithoutFlushG, LspDiagnosticSeverity.Warning,
+            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptWithoutFlushG,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_NoFlushG")));
 
         if (!state.ResetsEvents && state.RequiresResolved)
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptEventsNotReset, LspDiagnosticSeverity.Warning,
+            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptEventsNotReset,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_EventsNotReset")));
 
@@ -313,7 +313,7 @@ internal static class LuaPooledStateAnalyzer
                 var where = name is "Definitions" or "Base_Definitions"
                     ? name
                     : messages.Format("LuaPooledState_RunsAtDefinitionTime", name);
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaHostGlobalInDefinitions, LspDiagnosticSeverity.Error,
+                diagnostics.Add(Diagnostic(DiagnosticIds.LuaHostGlobalInDefinitions,
                     RangeOf(read.GetLocation()),
                     messages.Format("LuaPooledState_HostGlobalTooEarly", read.Name, where)));
             }
@@ -350,7 +350,7 @@ internal static class LuaPooledStateAnalyzer
                 // A value always overwritten before it is read carries nothing over.
                 if (!bodies.Any(b => LuaGlobalWrites.ReadsFirst(b, name.Name))) continue;
                 reported.Add(name.Name);
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaGlobalBleedsBetweenInstances, LspDiagnosticSeverity.Warning,
+                diagnostics.Add(Diagnostic(DiagnosticIds.LuaGlobalBleedsBetweenInstances,
                     RangeOf(name.GetLocation()),
                     messages.Format("LuaPooledState_BleedsBetweenInstances", name.Name)));
             }
@@ -388,13 +388,13 @@ internal static class LuaPooledStateAnalyzer
             new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character));
     }
 
-    private static LspDiagnostic Diagnostic(DiagnosticId id, LspDiagnosticSeverity severity, LspRange range,
+    private static LspDiagnostic Diagnostic(DiagnosticId id, LspRange range,
         string message)
     {
         return new LspDiagnostic
         {
             Code = new LspDiagnosticCode(id.ToString()),
-            Severity = severity,
+            Severity = id.DeclaredLevel.ToLsp(),
             Message = message,
             Range = range,
             Source = AppProperties.LspServerId

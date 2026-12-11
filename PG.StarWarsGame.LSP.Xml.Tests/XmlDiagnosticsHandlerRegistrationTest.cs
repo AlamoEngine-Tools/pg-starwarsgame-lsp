@@ -84,8 +84,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // which no XML tag mentions and nothing therefore validated. Reported against the tag that
         // pulls the model in, because that is the only place in the document it can be anchored.
         // 109 -> 110: DamageStageNotOnModelHandler added - Land_Damage_Alternates naming a damage
-        // stage nothing in the object's model is tagged _ALT<n> for, so the unit reaches that state
-        // and does not change. One direction only: a model staging MORE than the XML uses is an
+        // stage nothing in the object's model is tagged _ALT<n> for. One direction only: a model staging MORE than the XML uses is an
         // asset carrying more than this object asks of it, and is never reported.
         // 110 -> 111: UnnamedObjectHandler added - an object element whose Name attribute is empty
         // or absent. The parser skips it with a debug log, so it becomes no symbol at all: nothing
@@ -339,7 +338,15 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // ION_STUN_EFFECT behaviour draws from the start.
         // 165 -> 164: HardcodedSetValueHandler retired (#503). The hardcoded sets are schema-fixed
         // enums, and DynamicEnumValueHandler checks every tag naming enum members token by token.
-        const int expectedHandlerCount = 164;
+        // 164 -> 165: AnimationOverrideHandler, fed by AnimationOverrideRule (#464). The game finds an
+        // override's clips by its base name in the folder of the object's own model and never loads its .alo.
+        // 165 -> 165: DamageTypesIncompleteHandler and DamageTypeOutOfOrderHandler retired for
+        // BuiltInDamageTypeMissingHandler and DamageListOverflowHandler (#464). The game finds a built-in
+        // damage type's row by its exact name among the first 128 entries, never by position.
+        // 165 -> 165: RequiredFirstEntryHandler retired for DefaultArmorTypeMissingHandler (#464). No lookup
+        // falls back to entry 0: the default names are found by name, so what matters is that the lists
+        // hold them, not where.
+        const int expectedHandlerCount = 165;
 
         Assert.Equal(expectedHandlerCount, RegisteredHandlerTypes().Count);
     }
@@ -349,7 +356,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
     ///     diagnostics come out in - so it is pinned here, as the publisher's own phases had it before
     ///     the producers became one collection (#307): the document's facts, the index's, the variant
     ///     chain's, the layers', the hardpoints', the damage stages', the cloaks', the story's, then the damage
-    ///     type rule that used to run after dispatch. The hardcoded-set rule beside it became a handler of
+    ///     lists, whose rule used to run after dispatch. The hardcoded-set rule beside it became a handler of
     ///     the document's own facts (#503).
     /// </summary>
     [Fact]
@@ -367,7 +374,7 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         [
             typeof(XmlDocumentFactProducer), typeof(XmlIndexFactProducer), typeof(XmlVariantFactProducer),
             typeof(XmlHardpointFactProducer), typeof(XmlDamageStageFactProducer), typeof(XmlCloakFactProducer),
-            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(DamageTypeTailFactProducer)
+            typeof(XmlIonStunEffectFactProducer), typeof(StoryFactProducer), typeof(DamageListFactProducer)
         ], producers);
     }
 

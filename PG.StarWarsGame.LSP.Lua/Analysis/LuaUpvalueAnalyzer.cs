@@ -18,6 +18,12 @@ using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
+/// <summary>
+///     File-level locals - variables and local functions - that a global function uses, which makes them
+///     upvalues of that function. A saved game writes a Lua function's upvalue count but not the upvalues,
+///     and loading leaves the slots unset (measured in the FoC x64 save serializer), so after a load the
+///     function refers to nothing valid. One shipped script of 635 does this.
+/// </summary>
 internal static class LuaUpvalueAnalyzer
 {
     private static readonly LuaParseOptions s_parseOptions = new(LuaSyntaxOptions.Lua51);
@@ -62,6 +68,14 @@ internal static class LuaUpvalueAnalyzer
             var suppressed = HasUpvalueOkAnnotation(localDecl);
             foreach (var nameDecl in localDecl.Names)
                 locals[nameDecl.Name] = new LocalInfo(suppressed, line);
+        }
+
+        foreach (var localFunction in root.DescendantNodes().OfType<LocalFunctionDeclarationStatementSyntax>())
+        {
+            if (IsInsideFunction(localFunction)) continue;
+
+            var line = localFunction.GetLocation().GetLineSpan().StartLinePosition.Line;
+            locals[localFunction.Name.Name] = new LocalInfo(HasUpvalueOkAnnotation(localFunction), line);
         }
 
         return locals;
@@ -182,7 +196,7 @@ internal static class LuaUpvalueAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaEngineUpvalue.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaEngineUpvalue.DeclaredLevel.ToLsp(),
                 Message = messages.Format("LuaUpvalue_Captured", name, functionName),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),

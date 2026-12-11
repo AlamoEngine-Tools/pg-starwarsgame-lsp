@@ -231,11 +231,12 @@ Every diagnostic carries a stable id `aetswg-<group>-<number>`, shown in the Pro
 | `aetswg:suppress-file` | the whole file |
 
 A scope with no target covers its own line only. Project-wide suppressions live in `.aetswg/suppressions.json`; commit it.
+They also silence the model preview's problem list, which no comment can reach.
 
 ### Lists, wildcards, and reasons
 
 ```xml
-<!-- aetswg:suppress aetswg-010-0002, aetswg-010-0003 reason:: deliberate shadow, cleared with the art team -->
+<!-- aetswg:suppress aetswg-010-0006, aetswg-010-0008 reason:: deliberate override, cleared with the art team -->
 ```
 
 `*` in place of the number silences a group:
@@ -255,13 +256,15 @@ A scope with no target covers its own line only. Project-wide suppressions live 
 | `aetswg-011-*` | Engine constraints |
 | `aetswg-012-*` | Syntax errors, and XML files the game drops |
 | `aetswg-013-*` | Suppression comments themselves |
+| `aetswg-014-*` | Model preview: what assembling a unit or reading a particle file found |
 | `aetswg-015-*` | XML strictness: XML the game reads that standard tools reject, or reads differently |
-| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unreachable code, annotation errors |
+| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unbalanced assignments, annotation errors |
 
 ### When a directive is wrong
 
 - `aetswg-013-0001` - an entry that is not an id or wildcard (e.g. `aetswg-4-1` for `aetswg-004-0001`)
 - `aetswg-013-0002` - a directive naming no diagnostic
+- `aetswg-013-0003` - an entry naming no rule, no group, or a retired rule
 
 Only the bad entry is rejected.
 

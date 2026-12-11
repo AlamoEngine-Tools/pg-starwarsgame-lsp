@@ -75,7 +75,7 @@ public sealed class VehicleThiefCloneHandlerTest
         var d = Assert.Single(Sut.Handle(fact,
             Ctx("HAV_Juggernaut_Captured", Abilities, ("LandBehavior", "SELECTABLE, GARRISON_VEHICLE"))).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.VehicleThiefCloneGarrison, d.Id);
         Assert.Contains("HAV_Juggernaut_Captured", d.Message);
         Assert.Contains("GARRISON_VEHICLE", d.Message);
@@ -124,7 +124,7 @@ public sealed class VehicleThiefCloneHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(CloneTag(), "Pod_Walker_Captured");
 
         var d = Assert.Single(Sut.Handle(fact, Ctx("Pod_Walker_Captured", NoEject)).ToList());
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("Pod_Walker_Captured", d.Message);
         Assert.Contains("EJECT_VEHICLE_THIEF", d.Message);
     }

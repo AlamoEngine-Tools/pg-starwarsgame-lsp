@@ -11,19 +11,18 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.Uint;
 
-    public override IEnumerable<XmlValueType> HandledValueTypes =>
-        [XmlValueType.UInt, XmlValueType.HardwareUInt];
+    public override XmlValueType? HandledValueType => XmlValueType.UInt;
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
-        if (fact.Tag.ValueType is not (XmlValueType.UInt or XmlValueType.HardwareUInt))
+        if (fact.Tag.ValueType is not XmlValueType.UInt)
             return [];
 
         var trimmed = fact.RawValue.Trim();
         if (!EngineNumber.TryParseFloat(trimmed, out var floatVal))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("Uint_IsNotAValidNumber", trimmed, fact.Tag.Tag))
             ];
 
@@ -34,7 +33,7 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
         var corrected = ((uint)clamped).ToString();
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("Uint_IsNotAValidNon", trimmed, fact.Tag.Tag, corrected),
                 SuggestedFix: corrected, Id: DiagnosticIds.UintNegativeOrFractional)
         ];

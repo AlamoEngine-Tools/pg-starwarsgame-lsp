@@ -48,6 +48,18 @@ public sealed class ModelTextureExistenceHandlerTest
         Assert.Empty(Sut.Handle(fact, ctx));
     }
 
+    // The game never loads an animation override's .alo, so its textures are never asked for.
+    [Fact]
+    public void AnAnimationOverridesTextures_AreNotChecked()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Land_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        var fact = XmlHandlerTestFixtures.MakeFact(tag, "ev_ship.alo");
+        var ctx = CtxWith(new FakeModelTextures("gone.tga"), "data/art/models/ev_ship.alo");
+
+        Assert.Empty(Sut.Handle(fact, ctx));
+    }
+
     [Fact]
     public void MissingTexture_WarnsAndNamesBothTheModelAndTheTexture()
     {
@@ -59,7 +71,7 @@ public sealed class ModelTextureExistenceHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("gone.tga", d.Message);
         Assert.Contains("ev_ship.alo", d.Message);
     }
@@ -79,7 +91,7 @@ public sealed class ModelTextureExistenceHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, d.Severity);
+        Assert.Equal(DiagnosticLevel.Information, d.Severity);
         Assert.Equal(DiagnosticIds.ModelTextureNamedByPath, d.Id);
         Assert.Contains(@"C:\Projects\Starwars\Art\Textures\Game\p_particle_master.tga", d.Message);
         Assert.Contains("p_particle_master.tga", d.Message);
@@ -96,7 +108,7 @@ public sealed class ModelTextureExistenceHandlerTest
         var results = Sut.Handle(fact, ctx).ToList();
 
         Assert.Equal(2, results.Count);
-        Assert.Contains(results, r => r.Severity == XmlDiagnosticSeverity.Warning && r.Message.Contains("p_gone.tga"));
+        Assert.Contains(results, r => r.Severity == DiagnosticLevel.Warning && r.Message.Contains("p_gone.tga"));
         Assert.Contains(results, r => r.Id == DiagnosticIds.ModelTextureNamedByPath);
     }
 
@@ -156,7 +168,7 @@ public sealed class ModelTextureExistenceHandlerTest
             ["data/art/models/ev_ship.alo", .. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
 
         Assert.Equal(expected is null,
-            Sut.Handle(fact, ctx).Any(d => d.Severity == XmlDiagnosticSeverity.Warning));
+            Sut.Handle(fact, ctx).Any(d => d.Severity == DiagnosticLevel.Warning));
     }
 
     [Fact]
@@ -168,7 +180,7 @@ public sealed class ModelTextureExistenceHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("'hull.dds'", d.Message);
         Assert.Contains("'hull.tga' exists, but the game does not look for it", d.Message);
     }
@@ -182,7 +194,7 @@ public sealed class ModelTextureExistenceHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Information, d.Severity);
+        Assert.Equal(DiagnosticLevel.Information, d.Severity);
         Assert.Equal(DiagnosticIds.TextureIsPng, d.Id);
         Assert.Contains("ev_ship.alo", d.Message);
         Assert.Contains("'hull.png'", d.Message);
@@ -226,7 +238,7 @@ public sealed class ModelTextureExistenceHandlerTest
 
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.TextureDdsNotReached, d.Id);
         Assert.Contains("ev_ship.alo", d.Message);
         Assert.Contains("'hull.tga'", d.Message);

@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
+using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
@@ -37,7 +38,42 @@ public sealed class AbilityModFlagHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
+    }
+
+    // ── AbilityFlagType first-field validation ──────────────────────────────
+
+    private static DiagnosticsContext CtxWithFlagTypes(params string[] names)
+    {
+        var flagTypes = new EnumDefinition
+        {
+            Name = AbilityModFlagHandler.FlagTypeEnum,
+            Kind = EnumKind.SchemaFixed,
+            Values = names.Select(n => new EnumValueDefinition { Name = n }).ToList()
+        };
+        return new DiagnosticsContext(new SchemaProviderBuilder().WithEnum(flagTypes).Build(), GameIndex.Empty,
+            "file:///test.xml", "en") { Messages = TestCatalogues.English };
+    }
+
+    [Theory]
+    [InlineData("ALLOW_TARGET_DIMINISHING_FIREPOWER, false")]
+    [InlineData("can_be_squashed, true")]
+    public void Known_flag_returns_no_diagnostics(string value)
+    {
+        var ctx = CtxWithFlagTypes("ALLOW_TARGET_DIMINISHING_FIREPOWER", "CAN_BE_SQUASHED");
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), ctx));
+    }
+
+    [Fact]
+    public void Unknown_flag_returns_error_on_the_flag()
+    {
+        var ctx = CtxWithFlagTypes("ALLOW_TARGET_DIMINISHING_FIREPOWER", "CAN_BE_SQUASHED");
+
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "STEALTH_FLAG, true"), ctx));
+
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
+        Assert.Contains("STEALTH_FLAG", d.Message);
+        Assert.Equal("STEALTH_FLAG".Length, d.OverrideLength);
     }
 
     [Fact]

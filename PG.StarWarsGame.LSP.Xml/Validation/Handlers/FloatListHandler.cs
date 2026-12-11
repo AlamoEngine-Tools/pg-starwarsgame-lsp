@@ -20,7 +20,7 @@ public sealed partial class FloatListHandler : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatList_IsNotAValidFloat", fact.Tag.Tag), Id: DiagnosticIds.FloatListEmpty)
             ];
 
@@ -28,7 +28,7 @@ public sealed partial class FloatListHandler : SingleValueTypeHandlerBase
         if (parts.Any(p => !EngineNumber.TryParseFloat(p, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatList_IsNotAValidFloat2", trimmed, fact.Tag.Tag))
             ];
 

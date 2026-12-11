@@ -42,13 +42,12 @@ public sealed class StoryParamValueNotesHandler : XmlDiagnosticsHandler<StoryPar
         var results = new List<XmlDiagnosticResult>();
         foreach (var note in SchemaNote.Ranked(value.Notes))
         {
-            var severity = SchemaNoteDiagnostics.SeverityOf(note.Kind);
-            if (severity is null) continue;
+            if (!SchemaNoteDiagnostics.IsReported(note.Kind)) continue;
 
             var message = Message(note, value.Name, ctx.Locale, ctx.Messages);
             if (message is null) continue;
 
-            results.Add(new XmlDiagnosticResult(severity.Value, message,
+            results.Add(new XmlDiagnosticResult(message,
                 Tags: SchemaNoteDiagnostics.TagsFor(note.Kind), Id: IdFor(note.Kind)));
         }
 

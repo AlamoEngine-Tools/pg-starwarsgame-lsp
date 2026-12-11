@@ -90,7 +90,7 @@ public sealed class AttackDistanceBeyondHardpointRangeHandler : XmlDiagnosticsHa
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message,
+            new XmlDiagnosticResult(message,
                 SuggestedFix: fact.AnchoredOnAttackDistance ? longestText : null,
                 Id: DiagnosticIds.AttackDistanceBeyondHardpointRange,
                 FixTitle: fact.AnchoredOnAttackDistance

@@ -56,7 +56,7 @@ internal static class LuaPlanAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaPlanThreadFunctionMissing.ToString()),
-                Severity = LspDiagnosticSeverity.Error,
+                Severity = DiagnosticIds.LuaPlanThreadFunctionMissing.DeclaredLevel.ToLsp(),
                 Message =
                     messages.Format("LuaPlan_NoThreadFunction", name, expected),
                 Range = new LspRange(

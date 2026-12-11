@@ -140,11 +140,33 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
             .Select(e => $"'{e.Id}'")
             .ToList();
 
-        if (bad.Count == 0) return;
+        if (bad.Count > 0)
+        {
+            foreach (var id in bad) _logger.LogWarning("Ignoring unreadable suppression id {Id}", id);
+            Report(_messages.Format("Suppressions_UnreadableEntries", string.Join(", ", bad)) + WhereToLook());
+        }
 
-        foreach (var id in bad) _logger.LogWarning("Ignoring unreadable suppression id {Id}", id);
+        // Well-formed but naming nothing live: kept, since they match nothing anyway, and said, with
+        // the cause, as a comment naming them is.
+        var dead = document.Entries
+            .Select(e =>
+                SuppressionMatcher.TryParse(e.Id, out var m) ? (e.Id, Kind: m.NamesNothingLive()) : (e.Id, null))
+            .Where(e => e.Kind is not null)
+            .Select(e => _messages.Format("Suppressions_DeadEntry", e.Id, _messages.Format(CauseKey(e.Kind!.Value))))
+            .ToList();
 
-        Report(_messages.Format("Suppressions_UnreadableEntries", string.Join(", ", bad)) + WhereToLook());
+        if (dead.Count > 0)
+            Report(_messages.Format("Suppressions_DeadEntries", string.Join(", ", dead)) + WhereToLook());
+    }
+
+    private static string CauseKey(SuppressionProblemKind kind)
+    {
+        return kind switch
+        {
+            SuppressionProblemKind.NoSuchGroup => "Suppressions_CauseNoSuchGroup",
+            SuppressionProblemKind.RetiredRule => "Suppressions_CauseRetiredRule",
+            _ => "Suppressions_CauseNoSuchRule"
+        };
     }
 
     private string WhereToLook()

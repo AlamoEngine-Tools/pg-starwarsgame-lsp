@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
+using PG.StarWarsGame.LSP.Core.Messages;
 
 namespace PG.StarWarsGame.LSP.Core.Tests.Diagnostics.Suppression;
 
@@ -210,7 +211,18 @@ public sealed class SuppressionDirectiveParserTest
         var problem = Assert.Single(result.Problems);
         Assert.Equal(SuppressionProblemKind.UnknownRule, problem.Kind);
         Assert.Equal(DiagnosticIds.SuppressionUnknownRule, problem.Id);
-        Assert.Contains("aetswg-4-1", problem.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "'aetswg-4-1' is no rule id and suppresses nothing: Expected aetswg-<group>-<number> or aetswg-<group>-*",
+            TestCatalogues.English.Format(problem.Message));
+    }
+
+    [Fact]
+    public void DirectiveNamingNothing_SaysSo()
+    {
+        var problem = Assert.Single(SuppressionDirectiveParser.Parse("aetswg:suppress").Problems);
+
+        Assert.Equal("Suppression directive names no rule and suppresses nothing",
+            TestCatalogues.English.Format(problem.Message));
     }
 
     // The whole point of parsing entries independently: the good ones still work, and the user is
@@ -219,10 +231,10 @@ public sealed class SuppressionDirectiveParserTest
     public void MixedList_KeepsTheValidIdsAndReportsOnlyTheBadOne()
     {
         var result = SuppressionDirectiveParser.Parse(
-            "aetswg:suppress aetswg-004-0001, nonsense, aetswg-010-0002");
+            "aetswg:suppress aetswg-004-0001, nonsense, aetswg-010-0006");
 
         Assert.Equal(2, result.Directive!.Matchers.Count);
-        Assert.Contains("nonsense", Assert.Single(result.Problems).Message, StringComparison.Ordinal);
+        Assert.Equal(["nonsense"], Assert.Single(result.Problems).Message.Args);
     }
 
     [Fact]
@@ -249,6 +261,30 @@ public sealed class SuppressionDirectiveParserTest
             .Problems.Select(p => p.Kind);
 
         Assert.Equal([SuppressionProblemKind.UnknownRule], kinds);
+    }
+
+    // A well-formed id is still a typo when no rule has it, and a retired one is a suppression that
+    // stopped doing anything: both silence nothing, so both are said.
+    [Theory]
+    [InlineData("aetswg-004-9999", "'aetswg-004-9999' names no rule and suppresses nothing")]
+    [InlineData("aetswg-099-*", "'aetswg-099-*' names no group and suppresses nothing")]
+    [InlineData("aetswg-003-0074", "'aetswg-003-0074' names a retired rule and suppresses nothing")]
+    public void WellFormedEntryNamingNoLiveRule_IsReported(string entry, string message)
+    {
+        var result = SuppressionDirectiveParser.Parse($"aetswg:suppress aetswg-004-0001, {entry}");
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal(DiagnosticIds.SuppressionNoSuchRule, problem.Id);
+        Assert.Equal(message, TestCatalogues.English.Format(problem.Message));
+        Assert.Equal(2, result.Directive!.Matchers.Count);
+    }
+
+    [Theory]
+    [InlineData("aetswg-004-0001")]
+    [InlineData("aetswg-013-*")]
+    public void EntryNamingALiveRuleOrGroup_IsNotReported(string entry)
+    {
+        Assert.Empty(SuppressionDirectiveParser.Parse($"aetswg:suppress {entry}").Problems);
     }
 
     [Fact]

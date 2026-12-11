@@ -34,7 +34,7 @@ public sealed class PerFactionIntMapHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class PerFactionIntMapHandlerTest
             XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal("5", d.SuggestedFix);
         Assert.Equal(8, d.OverrideColumn);
     }

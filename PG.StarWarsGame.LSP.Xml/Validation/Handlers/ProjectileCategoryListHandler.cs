@@ -45,7 +45,7 @@ public sealed class ProjectileCategoryListHandler : NamedEnumValueHandlerBase
             if (!valid.Contains(token))
                 return
                 [
-                    new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                    new XmlDiagnosticResult(
                         ctx.Messages.Format("ProjectileCategoryList_IsNotAKnownOn", token, fact.Tag.Enum!.Name,
                             fact.Tag.Tag))
                 ];

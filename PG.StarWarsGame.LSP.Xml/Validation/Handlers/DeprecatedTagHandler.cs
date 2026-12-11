@@ -24,6 +24,6 @@ public sealed class DeprecatedTagHandler : XmlDiagnosticsHandler<XmlTagValueFact
             && !string.IsNullOrWhiteSpace(reason))
             message += " " + reason.Trim();
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message)];
+        return [new XmlDiagnosticResult(message)];
     }
 }

@@ -24,7 +24,7 @@ public sealed class StoryParamRequiredHandlerTest
         var fact = new StoryParamFact("file:///test.xml", 1, 0, 0, "MY_EVENT", false, 0, def, "");
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("MY_EVENT", d.Message);
         Assert.Contains("Event_Param1", d.Message);
     }

@@ -27,7 +27,7 @@ public sealed partial class PrerequisiteExpressionHandler : SingleValueTypeHandl
         if (string.IsNullOrEmpty(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PrerequisiteExpression_ExpectsAPrerequisiteExpressionValue", fact.Tag.Tag),
                     Id: DiagnosticIds.PrerequisiteExpressionEmpty)
             ];
@@ -35,7 +35,7 @@ public sealed partial class PrerequisiteExpressionHandler : SingleValueTypeHandl
         if (!ExpressionPattern().IsMatch(trimmed))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PrerequisiteExpression_IsNotAValidPrerequisite", trimmed, fact.Tag.Tag))
             ];
 

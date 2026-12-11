@@ -98,7 +98,7 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
         // ReSharper disable once InvertIf - a guard, read as one; the weapon stays the last word.
         if (bones.Count == 0)
         {
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewNoMuzzleBones, "warning",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewNoMuzzleBones,
                 messages.Format("PreviewScene_NoMuzzleBones", effective.ObjectId)));
             return null;
         }

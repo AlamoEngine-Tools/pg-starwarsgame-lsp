@@ -11,10 +11,10 @@ namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 
 public sealed class LuaFileClassifierTest
 {
-    private const string LibraryUri = "file:///scripts/library/pgstatemachine.lua";
-    private const string DependencyUri = "file:///scripts/heroplansonly.lua";
-    private const string StandaloneA = "file:///scripts/ai/plan_a.lua";
-    private const string StandaloneB = "file:///scripts/ai/plan_b.lua";
+    private const string LibraryUri = "file:///mod/data/scripts/library/pgstatemachine.lua";
+    private const string DependencyUri = "file:///mod/data/scripts/miscellaneous/heroplansonly.lua";
+    private const string StandaloneA = "file:///mod/data/scripts/ai/plan_a.lua";
+    private const string StandaloneB = "file:///mod/data/scripts/ai/plan_b.lua";
     private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     private static DocumentIndex MakeDoc(string uri, params string[] requireArgs)

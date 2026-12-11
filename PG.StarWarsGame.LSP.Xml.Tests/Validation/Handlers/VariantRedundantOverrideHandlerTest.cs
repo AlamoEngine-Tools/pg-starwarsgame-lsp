@@ -22,7 +22,7 @@ public sealed class VariantRedundantOverrideHandlerTest
         var results = Sut.Handle(MakeFact(), XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var result = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Hint, result.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, result.Severity);
     }
 
     [Fact]

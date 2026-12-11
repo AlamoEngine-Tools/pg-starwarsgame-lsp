@@ -87,7 +87,7 @@ public abstract class NumericRangeHandlerBase : XmlDiagnosticsHandler<XmlTagValu
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("NumericRangeHandlerBase_", fact.Tag.Tag, ctx.Messages.Format(ExpectationKey),
                     consequence),
                 SuggestedFix: repair,

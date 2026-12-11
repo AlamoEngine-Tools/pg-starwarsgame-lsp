@@ -50,7 +50,7 @@ public sealed class FiresForwardHandlerTest
     {
         var d = Assert.Single(Sut.Handle(Fact(), Ctx(Tag("Behavior", "SELECTABLE"))).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Equal(DiagnosticIds.FiresForwardWithoutWeapon, d.Id);
         Assert.Contains("WEAPON", d.Message);
         Assert.Contains("Y-Wing_Bombing_Run", d.Message);
@@ -70,7 +70,7 @@ public sealed class FiresForwardHandlerTest
             Tag("Turret_Rotate_Extent_Degrees", "20"),
             Tag("Turret_Elevate_Extent_Degrees", "20"))).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Hint, d.Severity);
+        Assert.Equal(DiagnosticLevel.Hint, d.Severity);
         Assert.Equal(DiagnosticIds.FiresForwardIgnoresArc, d.Id);
         Assert.Contains("Turret_Rotate_Extent_Degrees", d.Message);
         Assert.Contains("Turret_Elevate_Extent_Degrees", d.Message);

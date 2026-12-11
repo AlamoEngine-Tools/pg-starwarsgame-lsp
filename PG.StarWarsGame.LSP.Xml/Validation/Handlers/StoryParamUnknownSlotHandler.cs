@@ -19,7 +19,7 @@ public sealed class StoryParamUnknownSlotHandler : XmlDiagnosticsHandler<StoryPa
         var tagName = $"{prefix}{fact.SlotPosition + 1}";
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("StoryParamUnknownSlot_IsNotUsedBy", tagName, fact.EventType))
         ];
     }

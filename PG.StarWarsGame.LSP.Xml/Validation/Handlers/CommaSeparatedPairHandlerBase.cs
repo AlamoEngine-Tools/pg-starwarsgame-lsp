@@ -79,7 +79,7 @@ public abstract class CommaSeparatedPairHandlerBase : SingleValueTypeHandlerBase
             return null;
         if (index.ResolveOfType(sfxEventName, GameTypeNames.SfxEvent) is not null)
             return null;
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             messages.Format("CommaSeparatedPairHandlerBase_CouldNotBeResolvedAs", sfxEventName, tagName));
     }
 
@@ -90,7 +90,7 @@ public abstract class CommaSeparatedPairHandlerBase : SingleValueTypeHandlerBase
             return null;
         if (index.ResolveOfType(name, GameTypeNames.GameObjectType) is not null)
             return null;
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             messages.Format("CommaSeparatedPairHandlerBase_CouldNotBeResolvedAs2", name, tagName));
     }
 }

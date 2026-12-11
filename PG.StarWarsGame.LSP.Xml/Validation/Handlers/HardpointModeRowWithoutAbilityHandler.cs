@@ -38,7 +38,7 @@ public sealed class HardpointModeRowWithoutAbilityHandler
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("HardpointModeRowWithoutAbility_HardpointSetsWhichNeverApplies", fact.HardpointId,
                     fact.TagName, tail))
         ];

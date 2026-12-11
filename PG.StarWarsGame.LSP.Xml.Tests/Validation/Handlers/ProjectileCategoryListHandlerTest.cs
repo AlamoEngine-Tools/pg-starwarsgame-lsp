@@ -69,7 +69,7 @@ public sealed class ProjectileCategoryListHandlerTest
         var result = Assert.Single(
             Sut.Handle(Fact("MISSILE, ROKCET"), XmlHandlerTestFixtures.EmptyCtx).ToList());
 
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("ROKCET", result.Message);
     }
 

@@ -26,7 +26,7 @@ public sealed class SquadronOffsetsMismatchHandlerTest
         var fact = MakeFact(5, 2);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("5", d.Message);
         Assert.Contains("2", d.Message);
         Assert.Contains("3", d.Message);
@@ -38,7 +38,7 @@ public sealed class SquadronOffsetsMismatchHandlerTest
         var fact = MakeFact(3, 7);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("3", d.Message);
         Assert.Contains("7", d.Message);
         Assert.Contains("4", d.Message);
@@ -50,7 +50,7 @@ public sealed class SquadronOffsetsMismatchHandlerTest
         var fact = MakeFact(4, 0);
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("4", d.Message);
     }
 

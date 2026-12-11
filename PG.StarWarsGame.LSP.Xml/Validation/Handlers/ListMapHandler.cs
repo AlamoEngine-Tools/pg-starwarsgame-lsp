@@ -28,9 +28,6 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 /// </remarks>
 public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
 {
-    /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.ListMap;
-
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlListMapFact fact, DiagnosticsContext ctx)
     {
         var tag = fact.Tag;
@@ -55,7 +52,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
         {
             var last = fact.Occurrences[^1];
             foreach (var dead in fact.Occurrences.Take(fact.Occurrences.Count - 1))
-                results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                results.Add(new XmlDiagnosticResult(
                     ctx.Messages.Format("ListMap_AVariantReadsOnlyIts", tag.Tag, last.Line + 1),
                     dead.Line, dead.Column, dead.Length, Id: DiagnosticIds.ListMapReplacedInVariant));
             read = [last];
@@ -73,13 +70,13 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 if (isKey(item.Text))
                 {
                     if (currentKey is not null && NamesAnObject(item.Text, keySlot, keyType, ctx.Index))
-                        results.Add(At(item, XmlDiagnosticSeverity.Warning,
+                        results.Add(At(item,
                             ctx.Messages.Format("ListMap_IsAsWellAsAn", item.Text, Article(keySlot.Label),
                                 Describe(keySlot), currentKey),
                             DiagnosticIds.ListMapItemNamesAKey));
 
                     if (keysSeen.TryGetValue(item.Text, out var firstLine))
-                        results.Add(At(item, XmlDiagnosticSeverity.Warning,
+                        results.Add(At(item,
                             ctx.Messages.Format("ListMap_AlreadyStartsAGroupOf", item.Text, tag.Tag, firstLine + 1),
                             DiagnosticIds.ListMapRepeatedKey));
                     else
@@ -92,7 +89,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 if (currentKey is null)
                 {
                     // The engine stops reading the value here and keeps nothing of it.
-                    results.Add(At(item, XmlDiagnosticSeverity.Error,
+                    results.Add(At(item,
                         ctx.Messages.Format("ListMap_HasToStartWithIs", tag.Tag, Article(keySlot.Label),
                             Describe(keySlot), item.Text),
                         DiagnosticIds.ListMapFirstItemNotAKey));
@@ -100,13 +97,13 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 }
 
                 if (i == 0)
-                    results.Add(At(item, XmlDiagnosticSeverity.Warning,
+                    results.Add(At(item,
                         ctx.Messages.Format("ListMap_StartsWithWhichIsNo", tag.Tag, item.Text, Describe(keySlot),
                             currentKey, tag.Tag),
                         DiagnosticIds.ListMapContinuesPreviousKey));
 
                 if (ValueKindProblem(item.Text, tag, valueSlot, ctx.Index, ctx.Messages) is { } kindMessage)
-                    results.Add(At(item, XmlDiagnosticSeverity.Warning, kindMessage, DiagnosticIds.ListMapValueKind));
+                    results.Add(At(item, kindMessage, DiagnosticIds.ListMapValueKind));
 
                 if ((SlotItemChecks.Enum(tag, valueSlot, item.Text, ctx) ??
                      SlotItemChecks.Asset(tag, valueSlot, item.Text, ctx))
@@ -170,9 +167,8 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
         return word.Length > 0 && "AEIOUaeiou".Contains(word[0]) ? "an" : "a";
     }
 
-    private static XmlDiagnosticResult At(ListMapItem item, XmlDiagnosticSeverity severity, string message,
-        DiagnosticId id)
+    private static XmlDiagnosticResult At(ListMapItem item, string message, DiagnosticId id)
     {
-        return new XmlDiagnosticResult(severity, message, item.Line, item.Column, item.Text.Length, Id: id);
+        return new XmlDiagnosticResult(message, item.Line, item.Column, item.Text.Length, Id: id);
     }
 }

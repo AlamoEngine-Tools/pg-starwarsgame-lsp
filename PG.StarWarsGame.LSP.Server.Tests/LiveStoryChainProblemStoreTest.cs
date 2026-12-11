@@ -24,7 +24,7 @@ public sealed class LiveStoryChainProblemStoreTest
         return new StoryChainProblem(
             "Campaigns_Test.xml", uri, 2, 4, 2, 20,
             StoryChainProblemKind.UnresolvedStoryName, "Story_Plots_X.xml", new CatalogueText(message),
-            XmlDiagnosticSeverity.Error);
+            DiagnosticLevel.Error);
     }
 
     private static StoryChainScanResult ResultWith(params StoryChainProblem[] problems)

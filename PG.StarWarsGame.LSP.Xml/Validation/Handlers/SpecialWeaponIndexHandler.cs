@@ -53,7 +53,7 @@ public sealed class SpecialWeaponIndexHandler : XmlDiagnosticsHandler<XmlTagValu
         if (text is null)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("SpecialWeaponIndex_HasNoSoTheGame", value, IndexTag),
                     Id: DiagnosticIds.SpecialWeaponIndex)
             ];
@@ -64,7 +64,7 @@ public sealed class SpecialWeaponIndexHandler : XmlDiagnosticsHandler<XmlTagValu
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("SpecialWeaponIndex_HasOutsideToSoThe", value, IndexTag, text,
                     MaxSpecialWeapons - 1),
                 Id: DiagnosticIds.SpecialWeaponIndex)

@@ -47,7 +47,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
         if (name.Contains('\\'))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("LuaScriptReference_LuaScriptContainsABackslash", name),
                     Id: DiagnosticIds.LuaScriptBackslash)
             ];
@@ -55,7 +55,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
         if (name.Split('/').Contains(".."))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("LuaScriptReference_LuaScriptClimbsOutOf", name),
                     Id: DiagnosticIds.LuaScriptParentPath)
             ];
@@ -64,7 +64,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
             name.EndsWith(".lc", StringComparison.OrdinalIgnoreCase))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("LuaScriptReference_LuaScriptCarriesItsExtension", name, name),
                     Id: DiagnosticIds.LuaScriptExtension)
             ];
@@ -73,7 +73,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
         if (candidates.Count == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("LuaScriptReference_LuaScriptWasNotFound", name, name, name),
                     Id: DiagnosticIds.LuaScriptExistence)
             ];
@@ -89,7 +89,7 @@ public sealed class LuaScriptReferenceHandler : XmlDiagnosticsHandler<XmlTagValu
             : ctx.Messages.Format("LuaScriptReference_LuaScriptLoadsFromWhich", name, loaded, shadowed);
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message,
+            new XmlDiagnosticResult(message,
                 Id: DiagnosticIds.LuaScriptOutsideGameObject)
         ];
     }

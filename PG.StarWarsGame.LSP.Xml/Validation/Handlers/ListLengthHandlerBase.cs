@@ -68,7 +68,7 @@ public abstract class ListLengthHandlerBase : XmlDiagnosticsHandler<XmlTagValueF
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("ListLengthHandlerBase_ButHasTheEngineRejects", fact.Tag.Tag,
                     ctx.Messages.Format(ExpectationKey), entries))
         ];

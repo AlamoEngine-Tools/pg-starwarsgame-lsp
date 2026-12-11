@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -42,11 +44,40 @@ public sealed class PreviewHandlersTest
         var assets = new StubAssets();
         var handler =
             new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
-                new PrioritisedModels());
+                new PrioritisedModels(), new FakeGlobalSuppressionStore());
 
         var result = await handler.Handle(new GetPreviewSceneParams(), CancellationToken.None);
 
         Assert.Contains(result.Scene.Problems, p => p.Severity == "error");
+    }
+
+    // A preview problem has no line in a file, so no suppression comment can reach it; the entries
+    // of .aetswg/suppressions.json hold for the whole project, the preview included.
+    [Fact]
+    public async Task GetPreviewScene_LeavesOutAProblemSuppressedForTheProject()
+    {
+        var assets = new StubAssets();
+        var suppressions =
+            new FakeGlobalSuppressionStore(SuppressionMatcher.ForId(DiagnosticIds.PreviewSubjectNotFound));
+        var handler = new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
+            new PrioritisedModels(), suppressions);
+
+        var result = await handler.Handle(new GetPreviewSceneParams(), CancellationToken.None);
+
+        Assert.Empty(result.Scene.Problems);
+    }
+
+    [Fact]
+    public async Task GetPreviewScene_KeepsAProblemNoSuppressionNames()
+    {
+        var assets = new StubAssets();
+        var suppressions = new FakeGlobalSuppressionStore(SuppressionMatcher.ForId(DiagnosticIds.PreviewNoMuzzleBones));
+        var handler = new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
+            new PrioritisedModels(), suppressions);
+
+        var result = await handler.Handle(new GetPreviewSceneParams(), CancellationToken.None);
+
+        Assert.Equal(DiagnosticIds.PreviewSubjectNotFound, Assert.Single(result.Scene.Problems).DiagnosticId);
     }
 
     [Fact]
@@ -57,7 +88,7 @@ public sealed class PreviewHandlersTest
         var prioritised = new PrioritisedModels();
         var handler =
             new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
-                prioritised);
+                prioritised, new FakeGlobalSuppressionStore());
 
         var result = await handler.Handle(
             new GetPreviewSceneParams
@@ -100,7 +131,7 @@ public sealed class PreviewHandlersTest
             tags, assets, ResxMessageCatalog.Server("en"));
         var prioritised = new PrioritisedModels();
         var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English,
-            prioritised);
+            prioritised, new FakeGlobalSuppressionStore());
 
         var result = await handler.Handle(
             new GetPreviewSceneParams { ObjectId = "Trooper", Environment = "Arctic" }, CancellationToken.None);
@@ -135,7 +166,7 @@ public sealed class PreviewHandlersTest
             tags, assets, ResxMessageCatalog.Server("en"));
         var prioritised = new PrioritisedModels();
         var handler = new GetPreviewSceneHandler(builder, assets, TestCatalogues.English,
-            prioritised);
+            prioritised, new FakeGlobalSuppressionStore());
 
         await handler.Handle(new GetPreviewSceneParams { ObjectId = "Trooper" }, CancellationToken.None);
 
@@ -1160,6 +1191,21 @@ public sealed class PreviewHandlersTest
         Assert.Equal("Emitters 0-2 - property 0x06 is read past by the game and has no effect", problem.Message);
     }
 
+    [Fact]
+    public async Task GetParticleSystem_LeavesOutAGroupSuppressedForTheProject()
+    {
+        var bytes = ParticleFileBytes.ParticleSystem(
+            ParticleFileBytes.Emitter(null, ParticleFileBytes.Mini(0x06, ParticleFileBytes.I32(1))));
+        var assets = new StubAssets().With("Data/Art/Models/p_rb_station_damage.alo", bytes);
+        var suppressions = new FakeGlobalSuppressionStore(SuppressionMatcher.ForGroup(DiagnosticGroup.Preview));
+
+        var result = await Particles(assets, new FakeVariantTagSource(), suppressions).Handle(
+            new GetParticleSystemParams { Name = "p_rb_station_damage" }, CancellationToken.None);
+
+        Assert.NotNull(result.System);
+        Assert.Empty(result.Problems);
+    }
+
     [Theory]
     [InlineData("p_alterac")]
     [InlineData("p_lodestone")]
@@ -1298,6 +1344,13 @@ public sealed class PreviewHandlersTest
     private static GetParticleSystemHandler Particles(
         StubAssets assets, FakeVariantTagSource tags, params GameSymbol[] symbols)
     {
+        return Particles(assets, tags, new FakeGlobalSuppressionStore(), symbols);
+    }
+
+    private static GetParticleSystemHandler Particles(
+        StubAssets assets, FakeVariantTagSource tags, IGlobalSuppressionStore suppressions,
+        params GameSymbol[] symbols)
+    {
         var index = GameIndex.Empty with
         {
             WorkspaceDefinitions = symbols.ToImmutableDictionary(
@@ -1305,7 +1358,8 @@ public sealed class PreviewHandlersTest
         };
 
         return new GetParticleSystemHandler(
-            assets, TestCatalogues.English, new FakeGameIndexService(index), new SchemaProviderBuilder().Build(), tags);
+            assets, TestCatalogues.English, new FakeGameIndexService(index), new SchemaProviderBuilder().Build(), tags,
+            suppressions);
     }
 
     private static VariantTag Tag(string name, string value)

@@ -20,7 +20,7 @@ public sealed partial class IntListHandler : SingleValueTypeHandlerBase
         if (trimmed.Length == 0)
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("IntList_IsNotAValidInteger", fact.Tag.Tag), Id: DiagnosticIds.IntListEmpty)
             ];
 
@@ -30,7 +30,7 @@ public sealed partial class IntListHandler : SingleValueTypeHandlerBase
         if (parts.Any(p => !EngineNumber.TryParseFloat(p, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("IntList_IsNotAValidInteger2", trimmed, fact.Tag.Tag))
             ];
 
@@ -49,7 +49,7 @@ public sealed partial class IntListHandler : SingleValueTypeHandlerBase
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IntList_ContainsFloatValuesButExpects", trimmed, fact.Tag.Tag, corrected),
                 SuggestedFix: corrected, Id: DiagnosticIds.IntListFloatWhereIntExpected)
         ];

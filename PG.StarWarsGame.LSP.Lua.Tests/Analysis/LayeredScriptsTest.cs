@@ -39,13 +39,11 @@ public sealed class LayeredScriptsTest
             setup.Script(0, Machine),
             setup.Script(setup.LeafRank, Script, ["PGBase", "PGStateMachine"])
         ]);
-        var fileHelper = new FileHelper(setup.Disk());
-        var from = setup.ScriptUri(setup.LeafRank, Script);
 
         Assert.Equal(setup.ScriptUri(setup.LeafRank, Base),
-            LuaRequireResolver.Resolve("PGBase", documents, fileHelper, from), DocumentUris.Comparer);
+            LuaRequireResolver.Resolve("PGBase", documents), DocumentUris.Comparer);
         Assert.Equal(setup.ScriptUri(0, Machine),
-            LuaRequireResolver.Resolve("PGStateMachine", documents, fileHelper, from), DocumentUris.Comparer);
+            LuaRequireResolver.Resolve("PGStateMachine", documents), DocumentUris.Comparer);
     }
 
     // The tree crosses layers: the script, the lowest layer's state machine, and the base library it

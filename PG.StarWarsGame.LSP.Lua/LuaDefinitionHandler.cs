@@ -185,7 +185,7 @@ public sealed class LuaDefinitionHandler : DefinitionHandlerBase
         if (found is null)
             return null;
 
-        var target = LuaRequireResolver.Resolve(found.Value.ArgText, documents, fileHelper, callerUri);
+        var target = LuaRequireResolver.Resolve(found.Value.ArgText, documents);
         if (target is null)
             return null;
 

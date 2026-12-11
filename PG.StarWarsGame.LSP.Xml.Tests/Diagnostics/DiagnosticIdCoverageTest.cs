@@ -2,20 +2,24 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.DependencyInjection;
+using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Xml.Tests.Validation.Handlers;
 using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Diagnostics;
 
 /// <summary>
-///     The rule that makes suppression-by-id complete (#68): every registered handler declares a
-///     <see cref="IXmlDiagnosticsHandler.DefaultId" />, so no diagnostic can reach the client
-///     without a code. Handlers reporting several distinct kinds still set
-///     <see cref="XmlDiagnosticResult.Id" /> per result - the default is the floor, not the whole
-///     story.
+///     The rule that makes suppression-by-id complete (#68): no diagnostic reaches the client
+///     without a code. A result names its id, or its handler's
+///     <see cref="IXmlDiagnosticsHandler.DefaultId" /> stamps one; a handler whose every result
+///     names its own has no default, because there is no single kind it reports.
 /// </summary>
 public sealed class DiagnosticIdCoverageTest
 {
+    private static readonly XmlTagDefinition Tag = XmlHandlerTestFixtures.MakeTag("X", XmlValueType.Float);
+
     private static IReadOnlyList<IXmlDiagnosticsHandler> RegisteredHandlers()
     {
         var services = new ServiceCollection();
@@ -26,16 +30,36 @@ public sealed class DiagnosticIdCoverageTest
     }
 
     [Fact]
-    public void EveryRegisteredHandler_DeclaresADefaultId()
+    public void AResultWithoutAnId_FromAHandlerWithoutADefault_IsRefused()
     {
-        var missing = RegisteredHandlers()
-            .Where(h => h.DefaultId is null)
-            .Select(h => h.GetType().Name)
-            .Distinct()
-            .OrderBy(n => n)
-            .ToList();
+#if !DEBUG
+        Assert.Skip("The check is [Conditional(\"DEBUG\")]: a Release build carries none.");
+#endif
+        var handler = new NoDefault(new XmlDiagnosticResult("m", Level: DiagnosticLevel.Warning));
 
-        Assert.Empty(missing);
+        var thrown = Assert.Throws<InvalidOperationException>(() => Run(handler));
+        Assert.Contains(nameof(NoDefault), thrown.Message);
+    }
+
+    [Fact]
+    public void AHandlerWithoutADefault_ReportsTheIdsItsResultsName()
+    {
+        var handler = new NoDefault(new XmlDiagnosticResult("m", Id: DiagnosticIds.ListMapItemNamesAKey));
+
+        Assert.Equal(DiagnosticIds.ListMapItemNamesAKey, Assert.Single(Run(handler)).Id);
+    }
+
+    private static List<XmlDiagnosticResult> Run(IXmlDiagnosticsHandler handler)
+    {
+        return handler.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "1"), XmlHandlerTestFixtures.EmptyCtx).ToList();
+    }
+
+    private sealed class NoDefault(XmlDiagnosticResult result) : XmlDiagnosticsHandler<XmlTagValueFact>
+    {
+        protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
+        {
+            return [result];
+        }
     }
 
     // Two diagnostics are built directly by XmlDiagnosticsPublisher instead of by a handler - the
@@ -45,23 +69,11 @@ public sealed class DiagnosticIdCoverageTest
     [Fact]
     public void EveryPublisherBuiltDiagnostic_SetsACode()
     {
-        var source = File.ReadAllText(PublisherSourcePath());
-
-        // Each `new Diagnostic { ... }` object initialiser must assign Code before its closing
-        // brace. Splitting on the initialiser keyword keeps this readable without a C# parser.
-        //
-        // The split must not catch `new DiagnosticRelatedInformation`, which shares the prefix. That
-        // false block used to be harmless only by accident - nothing after it in the file contained
-        // a `};`, so its body came out empty and was skipped - and it turned into a failure the
-        // moment an unrelated object initialiser was added further down. An initialiser is
-        // identified by the `{` that follows the type name.
-        var blocks = source.Split("new Diagnostic")
-            .Skip(1)
-            .Where(b => b.TrimStart().StartsWith('{'))
-            .ToList();
+        // Each `new Diagnostic { ... }` object initialiser must assign Code.
+        var blocks = ObjectInitialisers.Bodies(File.ReadAllText(PublisherSourcePath()), "Diagnostic");
         var uncoded = blocks
-            .Select((b, i) => (Index: i + 1, Body: b[..Math.Max(0, b.IndexOf("};", StringComparison.Ordinal))]))
-            .Where(b => b.Body.Length > 0 && !b.Body.Contains("Code =", StringComparison.Ordinal))
+            .Select((body, i) => (Index: i + 1, Body: body))
+            .Where(b => !b.Body.Contains("Code =", StringComparison.Ordinal))
             .Select(b => $"#{b.Index}")
             .ToList();
 

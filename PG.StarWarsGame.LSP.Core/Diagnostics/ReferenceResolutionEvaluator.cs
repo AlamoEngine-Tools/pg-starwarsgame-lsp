@@ -41,10 +41,37 @@ public static class ReferenceResolutionEvaluator
     ///     The game reaches this target by the name as written (a Lua <c>StoryModeEvents</c> key),
     ///     so a definition that matches only by case is reported rather than accepted.
     /// </param>
-    public static (XmlDiagnosticSeverity Severity, string Message, DiagnosticId Id)? Evaluate(
+    public static (string Message, DiagnosticId Id)? Evaluate(
         string targetId, string? expectedTypeName, GameSymbol? resolved, IMessageCatalog messages,
         IReadOnlySet<string>? indexedTypeNames = null,
         ObjectKindDefinition? expectedKind = null, GameIndex? index = null, bool exactCase = false)
+    {
+        // A kind is judged by what the object IS, so it is answered here and the type name is never
+        // consulted: the index types a planet "GameObjectType" like everything else in its file, and
+        // comparing that against "Planet" is the mismatch kinds exist to stop reporting.
+        if (resolved is not null && expectedKind is not null && !IsCaseOnlyMatch(targetId, resolved, exactCase))
+            return KindMismatch(targetId, resolved, expectedKind, messages, index);
+
+        return EvaluateByType(targetId, expectedTypeName, resolved, indexedTypeNames, exactCase) is { } judged
+            ? (messages.Format(judged.Message), judged.Id)
+            : null;
+    }
+
+    /// <summary>
+    ///     <see cref="Evaluate" /> for a slot that names a type rather than a kind, with the message
+    ///     left as catalogue text for a caller that formats at the edge, such as a story dialog script.
+    /// </summary>
+    /// <param name="targetId">The referenced id, as written.</param>
+    /// <param name="expectedTypeName">The type the slot expects, or null when any type will do.</param>
+    /// <param name="resolved">
+    ///     The symbol the id resolved to, preferring <paramref name="expectedTypeName" />'s id space,
+    ///     or null when nothing did.
+    /// </param>
+    /// <param name="indexedTypeNames">As for <see cref="Evaluate" />.</param>
+    /// <param name="exactCase">As for <see cref="Evaluate" />.</param>
+    public static (CatalogueText Message, DiagnosticId Id)? EvaluateByType(
+        string targetId, string? expectedTypeName, GameSymbol? resolved,
+        IReadOnlySet<string>? indexedTypeNames = null, bool exactCase = false)
     {
         // Scoped ability IDs are stored as "OWNER$name"; show only the bare name to the user.
         var displayId = StripOwnerPrefix(targetId);
@@ -58,39 +85,16 @@ public static class ReferenceResolutionEvaluator
                                              && !indexedTypeNames.Contains(expectedTypeName))
                 // The gap is the tool's (the AI tree, for one, is a later milestone), so the notice
                 // names it as an unsupported check rather than as something missing from the data.
-                return (XmlDiagnosticSeverity.Information,
-                    messages.Format("ReferenceResolution_CannotVerify", displayId, expectedTypeName),
+                return (new CatalogueText("ReferenceResolution_CannotVerify", displayId, expectedTypeName),
                     DiagnosticIds.ReferenceTypeNotIndexed);
 
-            return (XmlDiagnosticSeverity.Error,
-                messages.Format("ReferenceResolution_CannotResolve", displayId),
+            return (new CatalogueText("ReferenceResolution_CannotResolve", displayId),
                 DiagnosticIds.UnresolvedReference);
         }
 
-        // The index folds case, as the game does for almost every name. Where the game does not,
-        // a definition found only by case is one the game never finds.
-        if (exactCase && !string.Equals(resolved.Id, targetId, StringComparison.Ordinal))
-            return (XmlDiagnosticSeverity.Warning,
-                messages.Format("ReferenceResolution_CaseOnlyMatch", displayId, resolved.Id),
+        if (IsCaseOnlyMatch(targetId, resolved, exactCase))
+            return (new CatalogueText("ReferenceResolution_CaseOnlyMatch", displayId, resolved.Id),
                 DiagnosticIds.CaseOnlyMatch);
-
-        // A kind is judged by what the object IS, so it is answered here and the type name below is
-        // never consulted: the index types a planet "GameObjectType" like everything else in its
-        // file, and comparing that against "Planet" is the mismatch this whole change exists to
-        // stop reporting.
-        if (expectedKind is not null)
-        {
-            if (index is null || ObjectKinds.Match(index, resolved, expectedKind) != KindMatch.No)
-                return null;
-
-            var because = expectedKind.Behaviors.Count > 0
-                ? messages.Format("ReferenceResolution_NoBehaviour",
-                    string.Join(messages.Format("ReferenceResolution_BehaviourSeparator"), expectedKind.Behaviors))
-                : string.Empty;
-            return (XmlDiagnosticSeverity.Error,
-                messages.Format("ReferenceResolution_KindMismatch", displayId, expectedKind.Kind, because),
-                DiagnosticIds.TypeMismatch);
-        }
 
         if (expectedTypeName is null)
             return null;
@@ -108,9 +112,29 @@ public static class ReferenceResolutionEvaluator
             resolved.TypeName is not null && SpecialAbilityTypeFamily.TypeNames.Contains(resolved.TypeName))
             return null;
 
-        return (XmlDiagnosticSeverity.Error,
-            messages.Format("ReferenceResolution_TypeMismatch", displayId, expectedTypeName, resolved.TypeName),
-            DiagnosticIds.UnresolvedReference);
+        return (new CatalogueText("ReferenceResolution_TypeMismatch", displayId, expectedTypeName, resolved.TypeName),
+            DiagnosticIds.TypeMismatch);
+    }
+
+    // The index folds case, as the game does for almost every name. Where the game does not, a
+    // definition found only by case is one the game never finds.
+    private static bool IsCaseOnlyMatch(string targetId, GameSymbol resolved, bool exactCase)
+    {
+        return exactCase && !string.Equals(resolved.Id, targetId, StringComparison.Ordinal);
+    }
+
+    private static (string Message, DiagnosticId Id)? KindMismatch(string targetId, GameSymbol resolved,
+        ObjectKindDefinition expectedKind, IMessageCatalog messages, GameIndex? index)
+    {
+        if (index is null || ObjectKinds.Match(index, resolved, expectedKind) != KindMatch.No)
+            return null;
+
+        var because = expectedKind.Behaviors.Count > 0
+            ? messages.Format("ReferenceResolution_NoBehaviour",
+                string.Join(messages.Format("ReferenceResolution_BehaviourSeparator"), expectedKind.Behaviors))
+            : string.Empty;
+        return (messages.Format("ReferenceResolution_KindMismatch", StripOwnerPrefix(targetId), expectedKind.Kind,
+            because), DiagnosticIds.TypeMismatch);
     }
 
     /// <summary>

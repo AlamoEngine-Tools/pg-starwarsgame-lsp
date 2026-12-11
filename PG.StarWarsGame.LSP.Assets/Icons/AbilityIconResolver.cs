@@ -79,9 +79,9 @@ public static class AbilityIconResolver
         {
             var overridden = catalog.Resolve(alternateIconName.Trim());
 
-            // A declared override that is not there draws the placeholder - the engine would draw
-            // missing art, so showing it is fidelity. Falling back to the default here would hide a
-            // broken reference behind a plausible icon the game will never show.
+            // A declared override that is not there draws the placeholder. Falling back to the
+            // default here would hide a broken reference behind a plausible icon the override
+            // replaced.
             return overridden is null ? AbilityIcon.Missing : AbilityIcon.Found(overridden);
         }
 

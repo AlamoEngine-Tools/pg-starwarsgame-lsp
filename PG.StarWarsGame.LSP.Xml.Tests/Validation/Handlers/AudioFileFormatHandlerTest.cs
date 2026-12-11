@@ -46,7 +46,7 @@ public sealed class AudioFileFormatHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(AudioTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class AudioFileFormatHandlerTest
             XmlHandlerTestFixtures.MakeFact(AudioTag, "hit.wav\n  bad.ogg\n  boom.wav"),
             XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("bad.ogg", d.Message);
     }
 
@@ -67,7 +67,7 @@ public sealed class AudioFileFormatHandlerTest
             XmlHandlerTestFixtures.MakeFact(AudioTag, "bad.ogg\n  hit.wav\n  also_bad.tga"),
             XmlHandlerTestFixtures.EmptyCtx).ToList();
         Assert.Equal(2, results.Count);
-        Assert.All(results, r => Assert.Equal(XmlDiagnosticSeverity.Error, r.Severity));
+        Assert.All(results, r => Assert.Equal(DiagnosticLevel.Error, r.Severity));
     }
 
     [Fact]

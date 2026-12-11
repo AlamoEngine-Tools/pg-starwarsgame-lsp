@@ -113,7 +113,13 @@ public static partial class SuppressionDirectiveParser
             if (token.Length == 0) continue;
 
             if (SuppressionMatcher.TryParse(token, out var matcher))
+            {
+                // Kept even when it names nothing live: it silences nothing either way, and the
+                // directive's other entries must not change meaning because of it.
                 matchers.Add(matcher);
+                if (matcher.NamesNothingLive() is { } kind)
+                    problems.Add(new SuppressionDirectiveProblem(kind, token));
+            }
             else
                 problems.Add(new SuppressionDirectiveProblem(SuppressionProblemKind.UnknownRule, token));
         }

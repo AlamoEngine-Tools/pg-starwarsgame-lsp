@@ -28,25 +28,24 @@ public sealed class ModelSceneBuilder(
 
     public PreviewScene BuildForModel(GameIndex index, string modelReference)
     {
-        var path = PreviewModelReference.ModelPath(modelReference);
-        var location = assets.Locate(path);
+        var location = assets.LocateModel(modelReference);
         var resolved = location is not null;
 
         var problems = new List<PreviewProblem>();
         if (!resolved)
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelNotFound, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelNotFound,
                 messages.Format("PreviewScene_ModelWasNotFound", modelReference, assets.Tiers.Explain(messages))));
 
         var kind = PreviewSceneKind.Model;
         if (resolved)
-            switch (AloFile.Classify(assets.Read(path) ?? []))
+            switch (AloFile.Classify(assets.Read(location!) ?? []))
             {
                 case AloFileKind.Particle:
                     kind = PreviewSceneKind.Particle;
                     break;
 
                 case AloFileKind.Unknown:
-                    problems.Add(new PreviewProblem(DiagnosticIds.PreviewNotAModel, "error",
+                    problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewNotAModel,
                         messages.Format("PreviewScene_NotAModel", modelReference)));
                     break;
 
@@ -160,7 +159,7 @@ public sealed class ModelSceneBuilder(
     public IReadOnlyList<PreviewCamera> CamerasOf(
         string modelReference, List<PreviewProblem> problems)
     {
-        var bytes = assets.Read(PreviewModelReference.ModelPath(modelReference));
+        var bytes = assets.Read(assets.ModelPath(modelReference));
         if (bytes is null || AloFile.Classify(bytes) != AloFileKind.Model)
             return [];
 
@@ -170,8 +169,10 @@ public sealed class ModelSceneBuilder(
         }
         catch (AloFormatException e)
         {
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelUnreadable, "warning",
-                messages.Format("PreviewScene_CouldNotBeReadIts", modelReference, e.Message)));
+            // Below the id's Error: an unread camera costs the shot and nothing else.
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelUnreadable,
+                messages.Format("PreviewScene_CouldNotBeReadIts", modelReference, e.Message),
+                level: DiagnosticLevel.Warning));
             return [];
         }
     }

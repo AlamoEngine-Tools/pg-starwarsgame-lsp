@@ -222,11 +222,8 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
             if (!uri.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) continue;
             if (string.Equals(uri, currentUri, StringComparison.OrdinalIgnoreCase)) continue;
 
-            var normalized = GamePaths.Forward(uri);
-            var slashIdx = normalized.LastIndexOf('/');
-            var filename = slashIdx >= 0 ? normalized[(slashIdx + 1)..] : normalized;
-            if (!filename.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) continue;
-            var moduleName = filename[..^4];
+            // The name the game's search path loads this file by; one it cannot load is not offered.
+            if (LuaRequireResolver.NameFor(uri, index.Documents) is not { } moduleName) continue;
 
             // Determine tier and sort order
             string sortText;

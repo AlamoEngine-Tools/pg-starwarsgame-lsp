@@ -68,7 +68,7 @@ public static class ModelLevelTag
     ///         ONE direction. A model may tag more stages than the XML uses and that is never
     ///         reported - it is an asset carrying more than this object asks of it, the same shape as
     ///         a <c>PTE_</c> effect on a unit with no TURBO or a stealth shell on a unit with no
-    ///         cloak. The reverse is a unit that reaches a damage state and does not change.
+    ///         cloak. The reverse is a declared stage with nothing in the model tagged for it.
     ///     </para>
     ///     <para>
     ///         <b>Stage 0 is never asked for.</b> It is the undamaged state a model opens in, and

@@ -89,7 +89,7 @@ public sealed class ModelTextureIndex(
 
     private IReadOnlyList<string> Read(string modelReference)
     {
-        var bytes = assets.Read(PreviewModelReference.ModelPath(modelReference));
+        var bytes = assets.Read(assets.ModelPath(modelReference));
 
         if (bytes is null || bytes.Length == 0)
             return [];

@@ -27,11 +27,15 @@ public enum XmlValueType
     /// <summary>Floating-point value constrained to [0.0, 1.0] (fractions, multipliers, probabilities).</summary>
     NormalizedFloat = 9,
 
-    /// <summary>Unsigned integer for hardware capability metrics (CPU MHz, texture memory MB, fill/vertex rates).</summary>
-    HardwareUInt = 10,
+    /// <summary>
+    ///     A number the game reads as a double, unclamped: the hardware figures (CPU MHz, texture memory MB,
+    ///     fill and vertex rates).
+    /// </summary>
+    Double = 10,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type11 = 11,
+    /// <summary>A double the game clamps to [0.0, 1.0] with a warning; the double form of <see cref="NormalizedFloat" />.</summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    NormalizedDouble = 11,
 
     /// <summary>Hex-encoded DirectX shader version string (e.g. "0x0200" = SM 2.0).</summary>
     ShaderVersionHex = 12,
@@ -61,14 +65,22 @@ public enum XmlValueType
     /// </summary>
     NameReference = 23,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type24 = 24,
+    /// <summary>A list of strings, separated by spaces, commas, tabs or line breaks.</summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    StringList = 24,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type25 = 25,
+    /// <summary>
+    ///     A list of integers, read like <see cref="IntList" /> into another container; an item that is no
+    ///     number reads as 0.
+    /// </summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    IntVector = 25,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type26 = 26,
+    /// <summary>
+    ///     A list of hex numbers (<c>DeviceIDListHEX</c>); an item that is not hex reads as 0. The list form
+    ///     of <see cref="ShaderVersionHex" /> and <see cref="VendorIdHex" />.
+    /// </summary>
+    HexUIntList = 26,
 
     /// <summary>A space-separated list of named-object references. referenceType in YAML identifies the referenced pool.</summary>
     NameReferenceList = 27,
@@ -95,10 +107,32 @@ public enum XmlValueType
 
     /// <summary>Conditional SFX event override pair (unit type name + SFXEvent name).</summary>
     ConditionalSfxEvent = 34,
-    Type35 = 35,
-    Type36 = 36,
-    Type37 = 37,
-    Type38 = 38,
+
+    /// <summary>
+    ///     Weather, a number and an SFX event: one looped sound per value (<c>Weather_SFXEvent_Loop</c>). A
+    ///     value with fewer than three items adds nothing; items past the third are ignored.
+    /// </summary>
+    WeatherSfxEventLoop = 35,
+
+    /// <summary>
+    ///     Weather, a number, an SFX event and two more numbers: one sound played at intervals per value
+    ///     (<c>Weather_SFXEvent_Intermittent</c>). Fewer than five items add nothing.
+    /// </summary>
+    WeatherSfxEventIntermittent = 36,
+
+    /// <summary>
+    ///     Weather and an SFX event, one event per weather (<c>SFXEvent_Weather_Begin</c>,
+    ///     <c>SFXEvent_Weather_End</c>). The weather is <c>CLEAR</c>, <c>RAIN</c>, <c>SNOW</c>,
+    ///     <c>SANDSTORM</c>, or <c>ASH</c>, matched in that letter case; any other, or no event, stores
+    ///     nothing.
+    /// </summary>
+    SfxEventPerWeatherMap = 37,
+
+    /// <summary>
+    ///     A name, an SFX event and two numbers: one ambient sound played at intervals per value
+    ///     (<c>Ambient_SFXEvent_Intermittent</c>). Fewer than four items add nothing.
+    /// </summary>
+    AmbientSfxEventIntermittent = 38,
 
     /// <summary>A reference to an SFXEvent used for HUD feedback (special-weapon state changes, etc.).</summary>
     SfxEventHudReference = 39,
@@ -118,25 +152,32 @@ public enum XmlValueType
     /// <summary>Per-faction scalar value (e.g. starting credits per faction).</summary>
     PerFactionValue = 43,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
+    /// <summary>A code the game has no reader for: a tag of this type is an unprocessed entry.</summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
     Type44 = 44,
 
     /// <summary>Per-faction planet reference pair ("FactionName, PlanetName").</summary>
     PerFactionPlanet = 45,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type46 = 46,
+    /// <summary>
+    ///     A quadratic curve: up to three coefficients, two points (a straight line) or three points; equal x
+    ///     values leave it at y = x.
+    /// </summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    QuadraticCurve = 46,
     FloatTupleList = 47,
     IntFloatTupleList = 48,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type49 = 49,
+    /// <summary>Pairs of numbers, a leftover odd item dropped; what the game builds from them is not known.</summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    FloatPairList = 49,
 
     /// <summary>Ship class enum value (ShipClass, not the generic DynamicEnumValue).</summary>
     ShipClassType = 50,
 
-    [Obsolete("No usages found in EaW XML data files - see docs/xml_type_analysis.md.")]
-    Type51 = 51,
+    /// <summary>A value the game accepts and drops without a message.</summary>
+    [Obsolete("No tag in EaW or FoC has this type.")]
+    Ignored = 51,
 
     /// <summary>
     ///     The engine's generic repeating tuple - <c>Land_Terrain_Model_Mapping</c> (terrain, model)

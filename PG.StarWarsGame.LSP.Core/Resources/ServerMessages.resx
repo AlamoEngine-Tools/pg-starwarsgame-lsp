@@ -18,6 +18,9 @@
   <data name="AbilityModMultiplier_IsNotAValidAbility" xml:space="preserve">
     <value>'{0}' is not a valid ability multiplier for &lt;{1}&gt;. Expected: MultiplierType, Float.</value>
   </data>
+  <data name="AbilityModPair_IsNotAKnownValue" xml:space="preserve">
+    <value>'{0}' is not a known {1} value for &lt;{2}&gt;.</value>
+  </data>
   <data name="AbilitySfxMap_IsNotAKnownAbilitytype" xml:space="preserve">
     <value>'{0}' is not a known AbilityType value for &lt;{1}&gt;.</value>
   </data>
@@ -71,6 +74,24 @@
   </data>
   <data name="AssetFileExistenceHandlerBase_FileWasNotFoundIn" xml:space="preserve">
     <value>{0} file '{1}' was not found in the game data or workspace asset files.{2}</value>
+  </data>
+  <data name="AnimationOverride_ClipMovesAnotherBone" xml:space="preserve">
+    <value>Animation '{0}' moves bone {1} as '{2}', where the model has '{3}'</value>
+  </data>
+  <data name="AnimationOverride_ClipMovesFewerBones" xml:space="preserve">
+    <value>Animation '{0}' moves {1} of the model's {2} bones, and the game reads past its last bone for the rest</value>
+  </data>
+  <data name="AnimationOverride_ClipsDoNotFit" xml:space="preserve">
+    <value>{0} of {1} animations do not fit model '{2}'. {3}.</value>
+  </data>
+  <data name="AnimationOverride_ModelMissing" xml:space="preserve">
+    <value>Model '{0}' was not found. The game reads only its name, and loads the {1} animations of '{2}'.</value>
+  </data>
+  <data name="AnimationOverride_NoClips" xml:space="preserve">
+    <value>No animation file matches '{0}' in '{1}'. Object '{2}' plays no animation, as the override replaces its own model's.</value>
+  </data>
+  <data name="AnimationOverride_Nothing" xml:space="preserve">
+    <value>Model '{0}' was not found, and no animation file matches '{1}' in '{2}'. Object '{3}' plays no animation, as the override replaces its own model's.</value>
   </data>
   <data name="AssetFileExistence_AlsoChecked" xml:space="preserve">
     <value> Also checked {0}, which the game opens when the name as written is missing.</value>
@@ -151,7 +172,7 @@
     <value>turns it on</value>
   </data>
   <data name="BooleanValue_IsNotAValidBoolean" xml:space="preserve">
-    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes or No.</value>
+    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes, No, 1, or 0.</value>
   </data>
   <data name="CableRenderMode_IsNotAValidCable" xml:space="preserve">
     <value>'' is not a valid cable render mode for &lt;{0}&gt;.</value>
@@ -253,7 +274,7 @@
     <value>must be less than</value>
   </data>
   <data name="DamageStageNotOnModel_LandDamageAlternatesDeclaresDamage" xml:space="preserve">
-    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}. The unit reaches that state and does not change.</value>
+    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}</value>
   </data>
   <data name="DamageStageNotOnModel_Stage" xml:space="preserve">
     <value>stage {0}</value>
@@ -276,11 +297,26 @@
   <data name="DamageToArmorMod_IsNotAValidDamage" xml:space="preserve">
     <value>'{0}' is not a valid damage-to-armor modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
   </data>
-  <data name="DamageTypes_OutOfOrder" xml:space="preserve">
-    <value>'{0}' must be '{1}' - the last {2} entries of &lt;Damage_Types&gt; must exactly match the engine's hardcoded order or the game will crash.</value>
+  <data name="DamageTypes_BuiltInNotListed" xml:space="preserve">
+    <value>Built-in damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
   </data>
-  <data name="DamageTypes_TooShort" xml:space="preserve">
-    <value>&lt;Damage_Types&gt; must end with the engine's {1} hardcoded damage types, in order, or the game will crash. It holds {0}.</value>
+  <data name="DamageTypes_BuiltInInAnotherCase" xml:space="preserve">
+    <value>Built-in damage type '{0}' is written '{1}': The game matches the name with its letter case, so armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
+  </data>
+  <data name="DamageTypes_DefaultNotListed" xml:space="preserve">
+    <value>Default damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify the damage of a type or ability that names no damage type.</value>
+  </data>
+  <data name="DamageTypes_DefaultInAnotherCase" xml:space="preserve">
+    <value>Default damage type '{0}' is written '{1}': The game matches the name with its letter case, so armour does not modify the damage of a type or ability that names no damage type.</value>
+  </data>
+  <data name="ArmorTypes_DefaultNotListed" xml:space="preserve">
+    <value>Default armour type '{0}' is not in &lt;Armor_Types&gt;: Damage to a type that sets no &lt;{1}&gt; is not modified by armour.</value>
+  </data>
+  <data name="ArmorTypes_DefaultInAnotherCase" xml:space="preserve">
+    <value>Default armour type '{0}' is written '{1}': The game matches the name with its letter case, so damage to a type that sets no &lt;{2}&gt; is not modified by armour.</value>
+  </data>
+  <data name="DamageTypes_ListOverflow" xml:space="preserve">
+    <value>&lt;{0}&gt; holds {1} entries: The game reads the first {2}, so '{3}' and every entry after it have no damage-to-armour row.</value>
   </data>
   <data name="DeathAnimationClip_NoAnimation" xml:space="preserve">
     <value>'{0}' has no {1} animation</value>
@@ -323,6 +359,54 @@
   </data>
   <data name="DeprecatedTag_IsDeprecatedAndShouldNot" xml:space="preserve">
     <value>&lt;{0}&gt; is deprecated and should not be used.</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Assets" xml:space="preserve">
+    <value>Model, texture, audio, and map files that are missing or unreadable</value>
+  </data>
+  <data name="DiagnosticGroupDescription_CrossTag" xml:space="preserve">
+    <value>Rules that span two or more tags of one object</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Engine" xml:space="preserve">
+    <value>XML data and Lua scripts that conflict with behaviour compiled into the game engine</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Enums" xml:space="preserve">
+    <value>Values outside the set their enum allows</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Localisation" xml:space="preserve">
+    <value>Localisation keys and the text tables behind them</value>
+  </data>
+  <data name="DiagnosticGroupDescription_LuaAnalyzer" xml:space="preserve">
+    <value>Unused or redefined locals, unbalanced assignments, and other findings that hold for any Lua</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Preview" xml:space="preserve">
+    <value>Missing models, bones, and definitions found while assembling a unit for the model preview</value>
+  </data>
+  <data name="DiagnosticGroupDescription_References" xml:space="preserve">
+    <value>References that do not resolve, or are empty where a target is required</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Story" xml:space="preserve">
+    <value>Story chains, plot graphs, story event parameters, and campaign story attachment</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Structure" xml:space="preserve">
+    <value>Duplicated singleton tags and misplaced or repeated elements</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Suppression" xml:space="preserve">
+    <value>Suppression comments that name nothing valid or cover nothing</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Symbols" xml:space="preserve">
+    <value>Unnamed objects, names defined more than once, and names whose CRC-32 collides</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Syntax" xml:space="preserve">
+    <value>Files that do not parse, including XML files the game drops</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Values" xml:space="preserve">
+    <value>Malformed numbers, booleans, and tuples, and lists with the wrong number of items</value>
+  </data>
+  <data name="DiagnosticGroupDescription_Variants" xml:space="preserve">
+    <value>Inheritance through Variant_Of_Existing_Type</value>
+  </data>
+  <data name="DiagnosticGroupDescription_XmlStrictness" xml:space="preserve">
+    <value>XML the game reads that standard XML tools reject, or reads differently</value>
   </data>
   <data name="DiagnosticGroup_Assets" xml:space="preserve">
     <value>Asset files</value>
@@ -372,29 +456,17 @@
   <data name="DiagnosticGroup_XmlStrictness" xml:space="preserve">
     <value>XML strictness</value>
   </data>
-  <data name="DialogArgReference_UnknownLocalisationKey" xml:space="preserve">
-    <value>'{0}' is not a known localisation key.</value>
-  </data>
-  <data name="DialogArgReference_UnknownObject" xml:space="preserve">
-    <value>'{0}' is not a recognized {1}.</value>
-  </data>
   <data name="DialogArgValue_NotNonNegative" xml:space="preserve">
     <value>'{0}' is not a valid non-negative number for '{1}' argument {2}.</value>
   </data>
-  <data name="DialogArgValue_NotNumber" xml:space="preserve">
-    <value>'{0}' is not a valid number for '{1}' argument {2}.</value>
+  <data name="DialogArgValue_ReadsAs" xml:space="preserve">
+    <value>'{0}' is no number: {1} reads it as {2}.</value>
   </data>
   <data name="DialogArgValue_NotSwitch" xml:space="preserve">
-    <value>'{0}' is not valid for '{1}': Use 1 (on) or 0 (off).</value>
+    <value>'{0}' is neither 1 nor 0: {1} reads it as {2}.</value>
   </data>
   <data name="DialogCodeAction_ChapterTarget" xml:space="preserve">
     <value>chapter</value>
-  </data>
-  <data name="DialogCommandArity_TakesNone" xml:space="preserve">
-    <value>'{0}' takes no arguments, got {1}.</value>
-  </data>
-  <data name="DialogCommandArity_WrongCount" xml:space="preserve">
-    <value>Wrong argument count for '{0}' - expected {1}, got {2}.</value>
   </data>
   <data name="DisallowedOrOperator_DoesNotSupportOrEvery" xml:space="preserve">
     <value>&lt;{0}&gt; does not support '|' (OR) - every listed value is required (AND only). This engine only supports OR-expressions on tags explicitly documented for it (e.g. Required_Special_Structures).</value>
@@ -1224,6 +1296,9 @@
   <data name="LuaGlobalScope_RedundantRequire" xml:space="preserve">
     <value>require("{0}") is redundant, it is already transitively included by require("{1}").</value>
   </data>
+  <data name="LuaGlobalScope_RequiredUnderTwoSpellings" xml:space="preserve">
+    <value>require("{0}") runs '{1}' a second time: It is also required as '{2}', and the game loads a file once per spelling.</value>
+  </data>
   <data name="LuaGlobalScope_UnusedRequire" xml:space="preserve">
     <value>require("{0}") is unused - no exported globals are referenced.</value>
   </data>
@@ -1358,13 +1433,22 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>unknown script</value>
   </data>
   <data name="LuaUpvalue_Captured" xml:space="preserve">
-    <value>File-level local '{0}' is captured as an upvalue by '{1}'. This persists across save/load cycles and may corrupt save games. Move the variable inside the function, or use a global.</value>
+    <value>File-level local '{0}' is an upvalue of '{1}': A saved game does not store it, and after loading, '{1}' holds an invalid reference in its place.</value>
   </data>
   <data name="LuaUpvalue_FunctionDeclaration" xml:space="preserve">
     <value>function declaration</value>
   </data>
   <data name="LuaUpvalue_LocalDeclaration" xml:space="preserve">
     <value>local declaration</value>
+  </data>
+  <data name="LuaVersionSyntax_AfterBreak" xml:space="preserve">
+    <value>'break' is the last statement of its block in Lua: Lua 5.0 does not parse a statement after it; 'do break end' leaves a loop early.</value>
+  </data>
+  <data name="LuaVersionSyntax_AfterReturn" xml:space="preserve">
+    <value>'return' is the last statement of its block in Lua: Lua 5.0 does not parse a statement after it; 'do return end' leaves a function early.</value>
+  </data>
+  <data name="LuaVersionSyntax_Label" xml:space="preserve">
+    <value>Labels are Lua 5.2: The game runs Lua 5.0 and does not load this script.</value>
   </data>
   <data name="LuaVersionSyntax_Length" xml:space="preserve">
     <value>The length operator '#' is Lua 5.1: The game runs Lua 5.0 and does not load this script; use table.getn for a table, string.len for a string.</value>
@@ -1465,8 +1549,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="ModProject_ProjectReferencesMustBeArrayReferences" xml:space="preserve">
     <value>'projectReferences' must be an array of references - either path strings or {{ "path": "..." }} objects, e.g. [ {{ "path": "../core/core.pgproj" }} ].</value>
   </data>
-  <data name="ModelFileFormat_IsNotAValidModel" xml:space="preserve">
-    <value>'{0}' is not a valid model filename for &lt;{1}&gt;. Expected a .alo file.</value>
+  <data name="ModelFileFormat_LoadsTheAloOfItsStem" xml:space="preserve">
+    <value>'{0}' is not an .alo for &lt;{1}&gt;: The game loads '{2}' in its place.</value>
   </data>
   <data name="ModelTextureExistence_ModelReferencesTextureWhichWas" xml:space="preserve">
     <value>Model '{0}' references texture '{1}', which was not found in the game data or workspace asset files. The reference is inside the model, so the fix is in the art rather than on this line.</value>
@@ -1619,7 +1703,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid prerequisite expression for &lt;{1}&gt;. Expected game object names connected by '|' (OR) and ',' or spaces (AND). Example: "StructA | StructB, StructC" means (StructA OR StructB) AND StructC.</value>
   </data>
   <data name="PreviewAbility_IconNotFound" xml:space="preserve">
-    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources. The game will draw missing art.</value>
+    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources</value>
   </data>
   <data name="PreviewHandlers_CouldNotBeExported" xml:space="preserve">
     <value>'{0}' could not be exported: {1}</value>
@@ -1688,7 +1772,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The clips play, bound by bone index - where the two skeletons disagree, a clip drives whatever bone sits at that index.</value>
   </data>
   <data name="PreviewScene_BreakoffPropNotDefined" xml:space="preserve">
-    <value>Breakoff prop '{0}' is not defined in this project, so the hardpoint will vanish instead of breaking off.</value>
+    <value>Breakoff prop '{0}' is not defined in this project</value>
   </data>
   <data name="PreviewScene_CouldNotBeReadIts" xml:space="preserve">
     <value>'{0}' could not be read for its cameras: {1}</value>
@@ -1697,7 +1781,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' could not be read for its particle effects: {1}</value>
   </data>
   <data name="PreviewScene_DamageStageUntagged" xml:space="preserve">
-    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for. The unit reaches that state and does not change.</value>
+    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for</value>
   </data>
   <data name="PreviewScene_DeathCloneNotDefinedThis" xml:space="preserve">
     <value>Death clone '{0}' is not defined in this project.</value>
@@ -1736,13 +1820,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>No model name prefixes '{0}', so there is nothing to play it on.</value>
   </data>
   <data name="PreviewScene_NoMuzzleBones" xml:space="preserve">
-    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones, so the engine has no muzzle to fire from.</value>
+    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones</value>
   </data>
   <data name="PreviewScene_NoObjectNamedIndexed" xml:space="preserve">
     <value>No object named '{0}' is indexed.</value>
   </data>
   <data name="PreviewScene_NoReticle" xml:space="preserve">
-    <value>GameConstants maps no targeting reticle for hardpoint type '{0}', so the game draws nothing over those hardpoints.</value>
+    <value>GameConstants maps no targeting reticle for hardpoint type '{0}'</value>
   </data>
   <data name="PreviewScene_NotAModel" xml:space="preserve">
     <value>'{0}' is not an Alamo model or particle system: Its root chunk id is neither. The file may be renamed or truncated.</value>
@@ -1831,9 +1915,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="RemoveRedundantOverrideAction_RemoveRedundantOverride" xml:space="preserve">
     <value>Remove redundant override '{0}'</value>
   </data>
-  <data name="RequiredFirstEntry_MustListFirstItIs" xml:space="preserve">
-    <value>&lt;{0}&gt; must list '{1}' first - it is entry 0, which the engine hands out whenever a lookup misses, so putting '{2}' there silently repoints every default that falls back to it</value>
-  </data>
   <data name="RespawnTimeList_EntriesMustBeOrGreater" xml:space="preserve">
     <value>&lt;{0}&gt; entries must be 0 or greater. The engine discards the whole respawn table, min and max together</value>
   </data>
@@ -1882,6 +1963,21 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SfxEventHudReference_Noun" xml:space="preserve">
     <value>SFX HUD event reference</value>
   </data>
+  <data name="SfxEventPerWeatherMap_UnknownWeather" xml:space="preserve">
+    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in that letter case</value>
+  </data>
+  <data name="SoundEntry_ShapeAmbientIntermittent" xml:space="preserve">
+    <value>name, SFX event, number, number</value>
+  </data>
+  <data name="SoundEntry_ShapeWeatherIntermittent" xml:space="preserve">
+    <value>weather, number, SFX event, number, number</value>
+  </data>
+  <data name="SoundEntry_ShapeWeatherLoop" xml:space="preserve">
+    <value>weather, number, SFX event</value>
+  </data>
+  <data name="SoundEntry_TooFewItems" xml:space="preserve">
+    <value>&lt;{0}&gt; holds {1} of its {2} items, so the game adds nothing: Expected {3}</value>
+  </data>
   <data name="SfxEventType_Noun" xml:space="preserve">
     <value>SFX event</value>
   </data>
@@ -1890,9 +1986,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="ShaderVersionHex_IsNotAValidHex" xml:space="preserve">
     <value>'{0}' is not a valid hex literal for &lt;{1}&gt;. Expected format: 0x[0-9A-Fa-f]+.</value>
-  </data>
-  <data name="ShipClassType_IsNotAValidShip" xml:space="preserve">
-    <value>'' is not a valid ship class type for &lt;{0}&gt;.</value>
   </data>
   <data name="Sidecar_CouldNotBeBroughtForward" xml:space="preserve">
     <value>'{0}' could not be brought forward: {1}. Defaults are in use and the file was left alone.</value>
@@ -1936,8 +2029,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SlotItemChecks_FileWasNotFoundIn" xml:space="preserve">
     <value>{0} file '{1}' was not found in the game data or workspace asset files.</value>
   </data>
-  <data name="SlotItemChecks_IsNotAValidModel" xml:space="preserve">
-    <value>'{0}' is not a valid model filename for the {1} of &lt;{2}&gt;. Expected a .alo file.</value>
+  <data name="SlotItemChecks_LoadsTheAloOfItsStem" xml:space="preserve">
+    <value>'{0}' is not an .alo for the {1} of &lt;{2}&gt;: The game loads '{3}' in its place.</value>
   </data>
   <data name="SlotItemChecks_IsNotAValueWhich" xml:space="preserve">
     <value>'{0}' is not a {1} value, which the {2} of &lt;{3}&gt; has to be.</value>
@@ -2207,13 +2300,31 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Story dialog '{0}' does not resolve to a .txt script under the project's storyDialog directories.</value>
   </data>
   <data name="StoryDialog_BeforeFirstChapter" xml:space="preserve">
-    <value>'{0}' appears before the first [CHAPTER &lt;number&gt;] header.</value>
+    <value>'{0}' comes before the first [CHAPTER n] header: The game adds it to no chapter and reads an invalid address.</value>
   </data>
-  <data name="StoryDialog_ChapterDefinedTwice" xml:space="preserve">
-    <value>Chapter {0} is already defined in this file.</value>
+  <data name="StoryDialog_NotAChapterHeader" xml:space="preserve">
+    <value>'{0}' is no keyword: The game reads a chapter header only as '[CHAPTER' and a number, and drops the whole script.</value>
   </data>
-  <data name="StoryDialog_MalformedChapterHeader" xml:space="preserve">
-    <value>Malformed chapter header '{0}': Expected '[CHAPTER &lt;number&gt;]'.</value>
+  <data name="StoryDialog_UnknownCommand" xml:space="preserve">
+    <value>'{0}' is no story dialog command: The game drops the whole script.</value>
+  </data>
+  <data name="StoryDialog_UnknownAfterArguments" xml:space="preserve">
+    <value>'{0}' follows the arguments of {1} and is read as a command: There is none of that name, so the game drops the whole script.</value>
+  </data>
+  <data name="StoryDialog_ArgumentOnLaterLine" xml:space="preserve">
+    <value>{0} reads '{1}' from line {2} as an argument.</value>
+  </data>
+  <data name="StoryDialog_ArgumentMissing" xml:space="preserve">
+    <value>{0} has no argument before the end of the file: The game reads an argument that does not exist.</value>
+  </data>
+  <data name="StoryDialog_ChapterNumberRead" xml:space="preserve">
+    <value>'{0}' reads as chapter {1}.</value>
+  </data>
+  <data name="StoryDialog_ChapterNeverPlayed" xml:space="preserve">
+    <value>Chapter {0} is never played: The game plays its definition on line {1}.</value>
+  </data>
+  <data name="StoryDialog_CommentSwallowsLine" xml:space="preserve">
+    <value>The game skips this line as part of the comment on line {0}.</value>
   </data>
   <data name="StoryEditingFeature_Disabled" xml:space="preserve">
     <value>Story editing is disabled. Enable 'aet-eaw-edit.experimental.storyEditing' in the editor settings.</value>
@@ -2626,6 +2737,21 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="Suppressions_See" xml:space="preserve">
     <value> See '{0}'.</value>
   </data>
+  <data name="Suppressions_DeadEntries" xml:space="preserve">
+    <value>suppressions.json holds entries that suppress nothing - {0}.</value>
+  </data>
+  <data name="Suppressions_DeadEntry" xml:space="preserve">
+    <value>'{0}' ({1})</value>
+  </data>
+  <data name="Suppressions_CauseNoSuchRule" xml:space="preserve">
+    <value>no such rule</value>
+  </data>
+  <data name="Suppressions_CauseNoSuchGroup" xml:space="preserve">
+    <value>no such group</value>
+  </data>
+  <data name="Suppressions_CauseRetiredRule" xml:space="preserve">
+    <value>retired rule</value>
+  </data>
   <data name="Suppressions_UnreadableEntries" xml:space="preserve">
     <value>suppressions.json holds entries that are not diagnostic ids and suppress nothing - {0}. Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*.</value>
   </data>
@@ -2700,9 +2826,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="UnitSpawnTable_IsNotAValidUnit" xml:space="preserve">
     <value>'{0}' is not a valid unit spawn entry for &lt;{1}&gt;. Expected: UnitTypeName, Integer &gt;= -1.</value>
-  </data>
-  <data name="UnknownDialogCommand_Unknown" xml:space="preserve">
-    <value>Unknown story-dialog command '{0}'.</value>
   </data>
   <data name="UnknownTag_IsNotAKnownTag" xml:space="preserve">
     <value>&lt;{0}&gt; is not a known {1} tag. The engine discards it.</value>
@@ -2817,9 +2940,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="ValueTypeHint_FormatUnitTypeProbabilityPairs" xml:space="preserve">
     <value>**Format:** `UnitType, probability` pairs</value>
-  </data>
-  <data name="ValueTypeHint_FormatUnsignedInteger" xml:space="preserve">
-    <value>**Format:** unsigned integer</value>
   </data>
   <data name="ValueTypeHint_FormatXYTwoComma" xml:space="preserve">
     <value>**Format:** `X, Y` - two comma-separated floats</value>
@@ -3015,6 +3135,27 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="XmlGameReader_EndTagDoesNotMatch" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: The game compares them byte for byte and drops the whole file</value>
+  </data>
+  <data name="XmlStructure_EndTagDoesNotMatchEaw" xml:space="preserve">
+    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: Empire at War reads the file with a message, and Forces of Corruption drops the whole file</value>
+  </data>
+  <data name="Suppression_NoRules" xml:space="preserve">
+    <value>Suppression directive names no rule and suppresses nothing</value>
+  </data>
+  <data name="Suppression_UnknownRule" xml:space="preserve">
+    <value>'{0}' is no rule id and suppresses nothing: Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*</value>
+  </data>
+  <data name="Suppression_NoSuchRule" xml:space="preserve">
+    <value>'{0}' names no rule and suppresses nothing</value>
+  </data>
+  <data name="Suppression_NoSuchGroup" xml:space="preserve">
+    <value>'{0}' names no group and suppresses nothing</value>
+  </data>
+  <data name="Suppression_RetiredRule" xml:space="preserve">
+    <value>'{0}' names a retired rule and suppresses nothing</value>
+  </data>
+  <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
+    <value>&lt;{0}&gt; is never closed: Empire at War reads &lt;/{1}&gt; in its place with a message, and Forces of Corruption drops the whole file</value>
   </data>
   <data name="XmlGameReader_EndTagHasNoGame" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; has no '&gt;': The game drops the whole file</value>

@@ -80,7 +80,7 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
         if (string.IsNullOrEmpty(model) || !model.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
             return [];
 
-        var found = _assets.Names.Find(model, ModelExtensions, false) is not null;
+        var found = _assets.Names.Find(model, ModelExtensions, AssetLookup.Model) is not null;
         return
         [
             new CommandOrCodeAction(new CodeAction

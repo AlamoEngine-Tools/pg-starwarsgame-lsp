@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Preview;
@@ -15,8 +16,6 @@ namespace PG.StarWarsGame.LSP.Preview;
 /// </remarks>
 public static class PreviewModelReference
 {
-    private const string ModelDirectory = "Data/Art/Models/";
-
     public static string Normalise(string? reference)
     {
         if (string.IsNullOrWhiteSpace(reference))
@@ -33,10 +32,14 @@ public static class PreviewModelReference
         return lastSlash >= 0 ? value[(lastSlash + 1)..] : value;
     }
 
-    /// <summary>The game-relative path a model or animation reference resolves against.</summary>
+    /// <summary>
+    ///     The game-relative path an animation reference, or a model's name as written, is opened at. A model
+    ///     the game loads is found by <see cref="IGameAssetResolver.ModelPath" />, which also tries the
+    ///     <c>.alo</c> of its stem.
+    /// </summary>
     public static string ModelPath(string reference)
     {
-        return ModelDirectory + Normalise(reference);
+        return GameModelName.PathOf(Normalise(reference));
     }
 
     /// <summary>

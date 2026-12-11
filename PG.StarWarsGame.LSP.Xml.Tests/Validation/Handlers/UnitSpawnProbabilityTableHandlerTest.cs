@@ -83,7 +83,7 @@ public sealed class UnitSpawnProbabilityTableHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(2, d.OverrideLine);
         Assert.Equal(10, d.OverrideColumn); // "  Unit_B, " → "1.5" starts at col 10
         Assert.Equal(3, d.OverrideLength);
@@ -101,7 +101,7 @@ public sealed class UnitSpawnProbabilityTableHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class UnitSpawnProbabilityTableHandlerTest
             "file:///test.xml", "en") { Messages = TestCatalogues.English };
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "X_Wing, 0.5, Missing_Unit, 0.3"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Contains("Missing_Unit", d.Message);
     }
 
@@ -155,7 +155,7 @@ public sealed class UnitSpawnProbabilityTableHandlerTest
             "file:///test.xml", "en") { Messages = TestCatalogues.English };
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "Unknown_A, 0.5, Unknown_B, 0.3"), ctx).ToList();
         Assert.Equal(2, results.Count);
-        Assert.All(results, d => Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity));
+        Assert.All(results, d => Assert.Equal(DiagnosticLevel.Error, d.Severity));
     }
 
     [Fact]

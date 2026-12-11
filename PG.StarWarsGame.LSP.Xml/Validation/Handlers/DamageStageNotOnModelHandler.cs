@@ -34,7 +34,7 @@ public sealed class DamageStageNotOnModelHandler
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("DamageStageNotOnModel_LandDamageAlternatesDeclaresDamage", which, fact.ModelName,
                     has))
         ];

@@ -32,7 +32,7 @@ internal static class SlotItemChecks
         if (valid is null || valid.Contains(value))
             return null;
 
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             ctx.Messages.Format("SlotItemChecks_IsNotAValueWhich", value, slot.Enum!.Name, slot.Label, tag.Tag),
             Id: DiagnosticIds.TupleSlotEnumValue);
     }
@@ -49,24 +49,25 @@ internal static class SlotItemChecks
         if (AssetKindRules.For(slot.ReferenceKind) is not { } rule)
             return null;
 
-        // A model is the one kind whose format the engine depends on outright: the name is loaded as
-        // an .alo whatever it says.
-        if (slot.ReferenceKind == ReferenceKind.ModelFile &&
-            !value.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
-            return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
-                ctx.Messages.Format("SlotItemChecks_IsNotAValidModel", value, slot.Label, tag.Tag),
-                Id: DiagnosticIds.TupleSlotModelFileFormat);
-
-        if (ctx.Names.Find(value, rule.AllowedExtensions, rule.TextureLookup) is { } found)
+        if (ctx.Names.Find(value, rule.AllowedExtensions, rule.Lookup) is { } found)
         {
+            // The model loader opens the name as written, then the .alo of its stem (GameModelName): a
+            // name that is no .alo loads that file, which the item does not say.
+            if (slot.ReferenceKind == ReferenceKind.ModelFile &&
+                !value.EndsWith(GameModelName.FallbackExtension, StringComparison.OrdinalIgnoreCase))
+                return new XmlDiagnosticResult(
+                    ctx.Messages.Format("SlotItemChecks_LoadsTheAloOfItsStem", value, slot.Label, tag.Tag,
+                        GameModelName.Fallback(value)),
+                    Id: DiagnosticIds.TupleSlotModelFileFormat);
+
             if (rule.TextureLookup &&
                 ctx.Names.UnreachedDds(value, found, rule.AllowedExtensions) is { } dds)
-                return new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                return new XmlDiagnosticResult(
                     ctx.Messages.Format("TextureDdsNotReached_OpensTheNameAsWritten", value, found, dds),
                     Id: DiagnosticIds.TextureDdsNotReached);
 
             return rule.TextureLookup && GameTextureName.IsPng(found)
-                ? new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+                ? new XmlDiagnosticResult(
                     ctx.Messages.Format("TextureIsPng_ResolvesToAPngFile", value), Id: DiagnosticIds.TextureIsPng)
                 : null;
         }
@@ -74,13 +75,16 @@ internal static class SlotItemChecks
         if (rule.ResolvesFromMegaTexture && ctx.Names.IsIcon(value))
             return null;
 
-        return new XmlDiagnosticResult(rule.MissingSeverity,
+        // One id for every asset kind a slot can name, so the kind's cost decides the level: a
+        // missing map is the id's Error, a missing texture or sound less.
+        var id = slot.ReferenceKind == ReferenceKind.ModelFile
+            ? DiagnosticIds.TupleSlotModelFileExistence
+            : DiagnosticIds.TupleSlotAssetFileExistence;
+        return new XmlDiagnosticResult(
             ctx.Messages.Format("SlotItemChecks_FileWasNotFoundIn", ctx.Messages.Format(rule.NounKey), value)
             + (rule.TextureLookup
                 ? UnsearchedTgaHint.Of(ctx, value, rule.AllowedExtensions)
                 : string.Empty),
-            Id: slot.ReferenceKind == ReferenceKind.ModelFile
-                ? DiagnosticIds.TupleSlotModelFileExistence
-                : DiagnosticIds.TupleSlotAssetFileExistence);
+            Id: id, Level: id.LevelUnlessDefault(rule.MissingSeverity));
     }
 }

@@ -85,10 +85,10 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, SpeechEventReferenceHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, MusicEventReferenceHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, SfxEventHudReferenceHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type35Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type36Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type37Handler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, Type38Handler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, WeatherSfxEventLoopHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, WeatherSfxEventIntermittentHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, SfxEventPerWeatherMapHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, AmbientSfxEventIntermittentHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, AbilityDefinitionSubObjectListHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, GuiActivatedAbilityDefinitionSubObjectListHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, NameReferenceListHandler>();
@@ -159,7 +159,6 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, OwnerIncomeShareHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, IncomeSplitConflictHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, SystemSpyDurationHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, RequiredFirstEntryHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, GrenadeProjectileHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, AllowedValuesHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, ProjectileCategoryListHandler>();
@@ -220,6 +219,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, AttackDistanceBeyondHardpointRangeHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, HullFiringArcHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, DeathAnimationClipHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, AnimationOverrideHandler>();
 
         // Shared parse source: one HAP parse per (document, content) reused by indexing,
         // diagnostics, and every request handler. Capacity from ServerOptions.ParseCacheCapacity.
@@ -239,6 +239,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlCrossTagRule, AttackDistanceRule>();
         services.AddSingleton<IXmlCrossTagRule, HullFiringArcRule>();
         services.AddSingleton<IXmlCrossTagRule, DeathAnimationClipRule>();
+        services.AddSingleton<IXmlCrossTagRule, AnimationOverrideRule>();
         services.AddSingleton<IXmlCrossTagRule, HardpointAttachmentBoneRule>();
         services.AddSingleton<IXmlCrossTagRule, CampaignStoryAttachmentRule>();
         // The engine's "you must specify" asserts, each attributed to its owning class by the xref
@@ -299,9 +300,10 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlFactProducer, XmlCloakFactProducer>();
         services.AddSingleton<IXmlFactProducer, XmlIonStunEffectFactProducer>();
         services.AddSingleton<IXmlFactProducer, StoryFactProducer>();
-        services.AddSingleton<IXmlFactProducer, DamageTypeTailFactProducer>();
-        services.AddSingleton<IXmlDiagnosticsHandler, DamageTypesIncompleteHandler>();
-        services.AddSingleton<IXmlDiagnosticsHandler, DamageTypeOutOfOrderHandler>();
+        services.AddSingleton<IXmlFactProducer, DamageListFactProducer>();
+        services.AddSingleton<IXmlDiagnosticsHandler, BuiltInDamageTypeMissingHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, DefaultArmorTypeMissingHandler>();
+        services.AddSingleton<IXmlDiagnosticsHandler, DamageListOverflowHandler>();
 
         // Proposal system - add IXmlValueProposalProvider implementations here to register new providers
         services.AddSingleton<IXmlValueProposalProvider, BooleanValueProposalProvider>();

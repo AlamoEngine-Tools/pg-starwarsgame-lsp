@@ -11,10 +11,10 @@ namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 
 public sealed class LuaTransitiveRequireResolverTest
 {
-    private const string UriA = "file:///scripts/a.lua";
-    private const string UriB = "file:///scripts/b.lua";
-    private const string UriC = "file:///scripts/c.lua";
-    private const string UriD = "file:///scripts/d.lua";
+    private const string UriA = "file:///mod/data/scripts/library/a.lua";
+    private const string UriB = "file:///mod/data/scripts/library/b.lua";
+    private const string UriC = "file:///mod/data/scripts/library/c.lua";
+    private const string UriD = "file:///mod/data/scripts/library/d.lua";
     private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     // Build a DocumentIndex whose RequireArgs are set to the provided raw args.

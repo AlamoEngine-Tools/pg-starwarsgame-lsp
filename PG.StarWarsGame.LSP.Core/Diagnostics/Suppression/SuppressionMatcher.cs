@@ -6,7 +6,7 @@ using System.Globalization;
 namespace PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 
 /// <summary>
-///     What a suppression applies to: one diagnostic id (<c>aetswg-010-0001</c>) or every id in a
+///     What a suppression applies to: one diagnostic id (<c>aetswg-010-0006</c>) or every id in a
 ///     group (<c>aetswg-010-*</c>).
 ///     <para>
 ///         The group form exists because the useful bulk operation is "stop checking whether asset
@@ -37,6 +37,21 @@ public readonly record struct SuppressionMatcher
     public static SuppressionMatcher ForGroup(DiagnosticGroup group)
     {
         return new SuppressionMatcher((int)group, null);
+    }
+
+    /// <summary>
+    ///     Why this matcher silences nothing - no rule has its id, no group its number, or its rule is
+    ///     retired - or null when it names a live rule or a group. Comments and
+    ///     <c>suppressions.json</c> are held to the same answer.
+    /// </summary>
+    public SuppressionProblemKind? NamesNothingLive()
+    {
+        if (Number is not { } number)
+            return Enum.IsDefined(typeof(DiagnosticGroup), Group) ? null : SuppressionProblemKind.NoSuchGroup;
+
+        var id = new DiagnosticId(Group, number);
+        if (DiagnosticIds.IsRetired(id)) return SuppressionProblemKind.RetiredRule;
+        return id.DefaultLevel is null ? SuppressionProblemKind.NoSuchRule : null;
     }
 
     public bool Matches(DiagnosticId id)

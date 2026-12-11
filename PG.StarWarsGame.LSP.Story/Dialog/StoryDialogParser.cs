@@ -7,116 +7,234 @@ using PG.StarWarsGame.LSP.Core.Messages;
 namespace PG.StarWarsGame.LSP.Story.Dialog;
 
 /// <summary>
-///     Line-based parser for story-dialog .txt scripts: <c>[CHAPTER n]</c> section headers,
-///     <c>#</c> comment lines, one command per line. Purely structural - command semantics
-///     (arity, argument types, references) are validated downstream against the
-///     <c>StoryDialogCommand</c> schema enum.
+///     Reads a story-dialog .txt script as the game does: one stream of words, not lines.
 /// </summary>
+/// <remarks>
+///     <para>
+///         Measured in the game (FoC x64, 2024 release, parser at <c>0x14047eac0</c>): the script is split
+///         into words with the C library's <c>strtok</c>, at space, tab, CR, LF and <c>]</c>. A word is
+///         upper-cased and looked up in <see cref="StoryDialogKeywords" />; the words its arguments need
+///         come next, wherever they stand, on its line or a later one. A word starting with <c>#</c> where
+///         a keyword is expected starts a comment, and the game skips to the end of the line with a second
+///         <c>strtok</c> at CR and LF only. When the comment's word itself ended at the line break, that
+///         skip takes the whole next line.
+///     </para>
+///     <para>
+///         A word that is no keyword makes the game stop and drop the whole script, silently. This parser
+///         reports it and reads on from the next line, so the rest of the script is still checked. A duplicate chapter number
+///         keeps both chapters; playback takes the chapter at list position n when its number is n, and
+///         the last one numbered n otherwise.
+///     </para>
+/// </remarks>
 public static partial class StoryDialogParser
 {
-    [GeneratedRegex(@"^\[\s*CHAPTER\s+(\d+)\s*\]\s*$", RegexOptions.IgnoreCase)]
-    private static partial Regex ChapterHeader();
+    private const string KeywordDelimiters = " \n\t\r]";
+    private const string ArgumentDelimiters = " \r\n\t]";
+    private const string LineDelimiters = "\n\r";
+
+    [GeneratedRegex(@"^[+-]?[0-9]+$")]
+    private static partial Regex PlainInteger();
 
     public static StoryDialogDocument Parse(string text)
     {
-        var chapters = new List<StoryDialogChapter>();
+        var words = new WordReader(text);
+        var chapters = new List<(int Index, StoryDialogToken Header, List<StoryDialogCommand> Commands)>();
         var problems = new List<StoryDialogParseProblem>();
-        var seenIndices = new HashSet<int>();
-        List<StoryDialogCommand>? currentCommands = null;
+        List<StoryDialogCommand>? current = null;
+        StoryDialogCommand? previous = null;
 
-        var lines = text.Split('\n');
-        for (var lineNo = 0; lineNo < lines.Length; lineNo++)
+        while (words.Next(KeywordDelimiters) is { } word)
         {
-            var line = lines[lineNo].TrimEnd('\r');
-            var trimmed = line.TrimStart();
-            if (trimmed.Length == 0 || trimmed.StartsWith('#')) continue;
-
-            var indent = line.Length - trimmed.Length;
-            if (trimmed.StartsWith('['))
+            if (word.Text[0] == '#')
             {
-                var match = ChapterHeader().Match(trimmed);
-                if (!match.Success)
-                {
-                    problems.Add(new StoryDialogParseProblem(lineNo, indent, line.Length,
-                        new CatalogueText("StoryDialog_MalformedChapterHeader", trimmed.TrimEnd())));
-                    // Recover into an anonymous chapter so the commands below still get
-                    // command-level validation without cascading "before first chapter" noise.
-                    currentCommands = OpenChapter(chapters, StoryDialogChapter.AnonymousIndex, lineNo);
-                    continue;
-                }
-
-                var index = int.Parse(match.Groups[1].Value);
-                if (!seenIndices.Add(index))
-                {
-                    problems.Add(new StoryDialogParseProblem(lineNo, indent, line.Length,
-                        new CatalogueText("StoryDialog_ChapterDefinedTwice", index)));
-                    currentCommands = OpenChapter(chapters, StoryDialogChapter.AnonymousIndex, lineNo);
-                    continue;
-                }
-
-                currentCommands = OpenChapter(chapters, index, lineNo);
+                SkipComment(words, word, problems);
                 continue;
             }
 
-            var tokens = Tokenize(line, lineNo);
-            if (tokens.Count == 0) continue;
-
-            if (currentCommands is null)
+            var keyword = StoryDialogKeywords.Find(word.Text);
+            if (keyword is null)
             {
-                problems.Add(new StoryDialogParseProblem(lineNo, indent, line.Length,
-                    new CatalogueText("StoryDialog_BeforeFirstChapter", tokens[0].Text)));
+                // The game stops here. Reading on from the next line keeps the rest of the script checked
+                // without reporting every word of a line already known to be wrong.
+                problems.Add(Problem(Unknown(word, previous), word));
+                words.SkipRestOfLine();
                 continue;
             }
 
-            currentCommands.Add(ToCommand(tokens));
+            if (keyword.Name == StoryDialogKeywords.ChapterHeader)
+            {
+                var number = words.Next(ArgumentDelimiters);
+                if (number is null)
+                {
+                    problems.Add(Problem(StoryDialogProblemKind.ArgumentMissing, word,
+                        new CatalogueText("StoryDialog_ArgumentMissing", word.Text)));
+                    break;
+                }
+
+                if (number.Line > word.Line)
+                    problems.Add(Problem(StoryDialogProblemKind.ArgumentOnLaterLine, word,
+                        new CatalogueText("StoryDialog_ArgumentOnLaterLine", word.Text, number.Text, number.Line + 1)));
+                else if (!PlainInteger().IsMatch(number.Text))
+                    problems.Add(Problem(StoryDialogProblemKind.ChapterNumberRead, number,
+                        new CatalogueText("StoryDialog_ChapterNumberRead", number.Text, Atoi(number.Text))));
+
+                current = [];
+                chapters.Add((Atoi(number.Text), word, current));
+                previous = null;
+                continue;
+            }
+
+            var args = new List<StoryDialogToken>();
+            var complete = true;
+            for (var i = 0; i < keyword.RequiredArgs; i++)
+            {
+                if (words.Next(ArgumentDelimiters) is not { } arg)
+                {
+                    complete = false;
+                    break;
+                }
+
+                args.Add(arg);
+            }
+
+            // A colour's fourth value is read whenever any word follows, on any line.
+            if (complete && keyword.Kind == StoryDialogArgKind.Colour && words.Next(ArgumentDelimiters) is { } alpha)
+                args.Add(alpha);
+
+            var command = new StoryDialogCommand(keyword.Name, word.Text, word.Line, word.Column, args);
+            if (!complete)
+                problems.Add(Problem(StoryDialogProblemKind.ArgumentMissing, word,
+                    new CatalogueText("StoryDialog_ArgumentMissing", word.Text)));
+            else if (args.FirstOrDefault(a => a.Line > word.Line) is { } later)
+                problems.Add(Problem(StoryDialogProblemKind.ArgumentOnLaterLine, word,
+                    new CatalogueText("StoryDialog_ArgumentOnLaterLine", word.Text, later.Text, later.Line + 1)));
+
+            if (current is null)
+                problems.Add(Problem(StoryDialogProblemKind.CommandBeforeChapter, word,
+                    new CatalogueText("StoryDialog_BeforeFirstChapter", word.Text)));
+            else
+                current.Add(command);
+
+            previous = command;
+            if (!complete) break;
         }
 
-        return new StoryDialogDocument(chapters, problems);
+        problems.AddRange(NeverPlayed(chapters));
+        return new StoryDialogDocument(
+            chapters.Select(c => new StoryDialogChapter(c.Index, c.Header.Line, c.Commands)).ToList(),
+            problems);
     }
 
-    private static List<StoryDialogCommand> OpenChapter(List<StoryDialogChapter> chapters, int index, int headerLine)
+    // The skip reads to the next CR or LF; when the comment's word ended at one, it reads the next line.
+    private static void SkipComment(WordReader words, StoryDialogToken comment, List<StoryDialogParseProblem> problems)
     {
-        var commands = new List<StoryDialogCommand>();
-        chapters.Add(new StoryDialogChapter(index, headerLine, commands));
-        return commands;
+        if (words.Next(LineDelimiters) is not { } skipped || skipped.Line == comment.Line) return;
+
+        var content = skipped.Text.TrimStart(' ', '\t');
+        if (content.Length == 0 || content[0] == '#') return;
+
+        var column = skipped.Column + (skipped.Text.Length - content.Length);
+        var end = skipped.Column + skipped.Text.TrimEnd(' ', '\t').Length;
+        problems.Add(new StoryDialogParseProblem(StoryDialogProblemKind.CommentSwallowsLine, skipped.Line, column,
+            end, new CatalogueText("StoryDialog_CommentSwallowsLine", comment.Line + 1)));
     }
 
-    private static StoryDialogCommand ToCommand(List<StoryDialogToken> tokens)
+    private static (StoryDialogProblemKind, CatalogueText) Unknown(StoryDialogToken word, StoryDialogCommand? previous)
     {
-        var first = tokens[0];
-        var name = first.Text.ToUpperInvariant();
+        if (word.Text[0] == '[')
+            return (StoryDialogProblemKind.NotAChapterHeader,
+                new CatalogueText("StoryDialog_NotAChapterHeader", word.Text));
 
-        // Vanilla writes the doc's WAIT_SPEECH as two tokens: "WAIT SPEECH".
-        if (name == "WAIT" && tokens.Count >= 2 &&
-            tokens[1].Text.Equals("SPEECH", StringComparison.OrdinalIgnoreCase))
+        // A word after a command's arguments on the same line is an argument too many, read as a command.
+        if (previous is not null && previous.Line == word.Line)
+            return (StoryDialogProblemKind.UnknownCommand,
+                new CatalogueText("StoryDialog_UnknownAfterArguments", word.Text, previous.RawName));
+
+        return (StoryDialogProblemKind.UnknownCommand, new CatalogueText("StoryDialog_UnknownCommand", word.Text));
+    }
+
+    // Playback takes the chapter at list position n when it is numbered n, else the last one numbered n.
+    private static IEnumerable<StoryDialogParseProblem> NeverPlayed(
+        List<(int Index, StoryDialogToken Header, List<StoryDialogCommand> Commands)> chapters)
+    {
+        foreach (var group in chapters.Select((c, position) => (c, position)).GroupBy(x => x.c.Index)
+                     .Where(g => g.Count() > 1))
         {
-            var second = tokens[1];
-            var rawName = $"{first.Text} {second.Text}";
-            return new StoryDialogCommand("WAIT_SPEECH", rawName, first.Line, first.Column,
-                tokens.Skip(2).ToList());
+            var n = group.Key;
+            var played = n >= 0 && n < chapters.Count && chapters[n].Index == n ? n : group.Last().position;
+            foreach (var (chapter, position) in group)
+            {
+                if (position == played) continue;
+                yield return Problem(StoryDialogProblemKind.ChapterNeverPlayed, chapter.Header,
+                    new CatalogueText("StoryDialog_ChapterNeverPlayed", n, chapters[played].Header.Line + 1));
+            }
         }
-
-        return new StoryDialogCommand(name, first.Text, first.Line, first.Column,
-            tokens.Skip(1).ToList());
     }
 
-    private static List<StoryDialogToken> Tokenize(string line, int lineNo)
+    private static StoryDialogParseProblem Problem((StoryDialogProblemKind Kind, CatalogueText Message) found,
+        StoryDialogToken at)
     {
-        var tokens = new List<StoryDialogToken>();
+        return Problem(found.Kind, at, found.Message);
+    }
+
+    private static StoryDialogParseProblem Problem(StoryDialogProblemKind kind, StoryDialogToken at,
+        CatalogueText message)
+    {
+        return new StoryDialogParseProblem(kind, at.Line, at.Column, at.Column + at.Text.Length, message);
+    }
+
+    /// <summary>The number the C library's <c>atoi</c> reads from <paramref name="word" />: a sign, then digits.</summary>
+    public static int Atoi(string word)
+    {
         var i = 0;
-        while (i < line.Length)
+        while (i < word.Length && word[i] is ' ' or '\t' or '\n' or '\v' or '\f' or '\r') i++;
+        var negative = false;
+        if (i < word.Length && word[i] is '+' or '-') negative = word[i++] == '-';
+        long value = 0;
+        while (i < word.Length && word[i] is >= '0' and <= '9')
         {
-            if (char.IsWhiteSpace(line[i]))
-            {
-                i++;
-                continue;
-            }
-
-            var start = i;
-            while (i < line.Length && !char.IsWhiteSpace(line[i])) i++;
-            tokens.Add(new StoryDialogToken(line[start..i], lineNo, start));
+            value = Math.Min(value * 10 + (word[i++] - '0'), (long)int.MaxValue + 1);
         }
 
-        return tokens;
+        value = negative ? -value : value;
+        return (int)Math.Clamp(value, int.MinValue, int.MaxValue);
+    }
+
+    /// <summary>The C library's <c>strtok</c> over the script, keeping where each word starts.</summary>
+    private sealed class WordReader(string text)
+    {
+        private readonly List<int> _lineStarts = LineStarts(text);
+        private int _pos;
+
+        public StoryDialogToken? Next(string delimiters)
+        {
+            while (_pos < text.Length && delimiters.Contains(text[_pos])) _pos++;
+            if (_pos >= text.Length) return null;
+
+            var start = _pos;
+            while (_pos < text.Length && !delimiters.Contains(text[_pos])) _pos++;
+            var word = text[start.._pos];
+            if (_pos < text.Length) _pos++; // strtok ends the word on its delimiter and resumes after it
+
+            var line = _lineStarts.BinarySearch(start);
+            if (line < 0) line = ~line - 1;
+            return new StoryDialogToken(word, line, start - _lineStarts[line]);
+        }
+
+        /// <summary>Moves past the end of the current line, unless the last word already ended there.</summary>
+        public void SkipRestOfLine()
+        {
+            if (_pos > 0 && text[_pos - 1] is '\n' or '\r') return;
+            while (_pos < text.Length && text[_pos] != '\n') _pos++;
+        }
+
+        private static List<int> LineStarts(string text)
+        {
+            var starts = new List<int> { 0 };
+            for (var i = 0; i < text.Length; i++)
+                if (text[i] == '\n')
+                    starts.Add(i + 1);
+            return starts;
+        }
     }
 }

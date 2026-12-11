@@ -25,7 +25,7 @@ public sealed class XmlEmptyRepeatedTagHandler : XmlDiagnosticsHandler<XmlEmptyR
         // quick fix: that fix keeps the occurrence the game reads, which is not this one.
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, message, Tags: [XmlDiagnosticTag.Unnecessary])
+            new XmlDiagnosticResult(message, Tags: [XmlDiagnosticTag.Unnecessary])
         ];
     }
 }

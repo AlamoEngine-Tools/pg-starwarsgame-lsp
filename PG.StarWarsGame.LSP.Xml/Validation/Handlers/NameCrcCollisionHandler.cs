@@ -36,7 +36,7 @@ public sealed class NameCrcCollisionHandler : XmlDiagnosticsHandler<XmlNameCrcCo
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("NameCrcCollision_HasTheSameNameHash", fact.SymbolId, names, fact.Hash),
                 RelatedLocations: related.Count > 0 ? related : null)
         ];

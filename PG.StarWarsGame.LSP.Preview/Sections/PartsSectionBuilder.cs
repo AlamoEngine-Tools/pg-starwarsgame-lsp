@@ -48,7 +48,7 @@ public sealed class PartsSectionBuilder(
         var effective = resolver.Resolve(hardpointId, GameTypeNames.HardPoint);
         if (!effective.Found)
         {
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointNotDefined, "warning",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointNotDefined,
                 messages.Format("PreviewScene_HardpointMountedButNotDefined", hardpointId), hardpointId));
             return;
         }
@@ -60,7 +60,7 @@ public sealed class PartsSectionBuilder(
         if (!string.IsNullOrEmpty(model))
         {
             partId = $"hp:{hardpointId}";
-            var resolved = assets.Locate(PreviewModelReference.ModelPath(model)) is not null;
+            var resolved = assets.LocateModel(model) is not null;
 
             // Emitted even when unresolved: a hardpoint whose model is missing is exactly the kind of
             // authoring mistake this preview exists to surface, and dropping it would hide it.
@@ -68,7 +68,7 @@ public sealed class PartsSectionBuilder(
                 PreviewPartOrigin.Hardpoint, hardpointId, resolved));
 
             if (!resolved)
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointModelNotFound, "warning",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointModelNotFound,
                     messages.Format("PreviewScene_HardpointAttachesModelWhichWas", hardpointId, model),
                     hardpointId));
         }
@@ -97,26 +97,26 @@ public sealed class PartsSectionBuilder(
                 ? messages.Format("PreviewScene_PlacedAtOrigin")
                 : messages.Format("PreviewScene_PlacedAtFireBone", fireBoneA);
             if (isTargetable)
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewTargetableHardpointNoBone, "error",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewTargetableHardpointNoBone,
                     messages.Format(string.IsNullOrEmpty(fireBoneA)
                             ? "PreviewScene_TargetableNoBoneUnkillable"
                             : "PreviewScene_TargetableNoBone",
                         hardpointId, AttachmentBoneTag, placed),
                     hardpointId));
             else if (!string.IsNullOrEmpty(model))
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointNoBone, "error",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointNoBone,
                     messages.Format("PreviewScene_HardpointNoBoneModel", hardpointId, AttachmentBoneTag, model,
                         placed),
                     hardpointId));
             else if (string.IsNullOrEmpty(fireBoneA))
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointNoBone, "error",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointNoBone,
                     messages.Format("PreviewScene_HardpointNoBone", hardpointId, AttachmentBoneTag, placed),
                     hardpointId));
         }
         else if (hull is not null &&
                  !HardpointBoneModelResolver.ModelHasBone(index, hull, attachBone))
         {
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointBoneMissing, "warning",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointBoneMissing,
                 messages.Format("PreviewScene_HardpointBoneMissing", hardpointId, attachBone, hull), hardpointId));
         }
 
@@ -140,7 +140,7 @@ public sealed class PartsSectionBuilder(
         if (effective.BoolOf("Is_Destroyable")
             && diesWithHardpoints
             && string.IsNullOrWhiteSpace(effective.ValueOf("Collision_Mesh")))
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewHardpointUnreachable, "error",
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewHardpointUnreachable,
                 messages.Format("PreviewScene_HardpointUnreachable", hardpointId),
                 hardpointId));
 
@@ -198,7 +198,7 @@ public sealed class PartsSectionBuilder(
             var effective = resolver.Resolve(id, GameTypeNames.GameObjectType);
             if (!effective.Found)
             {
-                problems.Add(new PreviewProblem(DiagnosticIds.PreviewBreakoffPropNotDefined, "warning",
+                problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewBreakoffPropNotDefined,
                     messages.Format("PreviewScene_BreakoffPropNotDefined", id)));
                 props.Add(new PreviewBreakoffProp(id, null, false, null, null, null, null, null,
                     null, false));
@@ -267,7 +267,7 @@ public sealed class PartsSectionBuilder(
         IReadOnlyList<PreviewHardpoint> owning,
         List<PreviewProblem> problems)
     {
-        var bytes = assets.Read(PreviewModelReference.ModelPath(modelRef));
+        var bytes = assets.Read(assets.ModelPath(modelRef));
         if (bytes is null || AloFile.Classify(bytes) != AloFileKind.Model)
             return [];
 
@@ -279,9 +279,11 @@ public sealed class PartsSectionBuilder(
         }
         catch (AloFormatException e)
         {
-            // The geometry request will fail the same way and say so; this only costs the effects.
-            problems.Add(new PreviewProblem(DiagnosticIds.PreviewModelUnreadable, "warning",
-                messages.Format("PreviewScene_CouldNotBeReadIts2", modelRef, e.Message)));
+            // The geometry request will fail the same way and say so; this only costs the effects,
+            // so it stays below the id's Error.
+            problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewModelUnreadable,
+                messages.Format("PreviewScene_CouldNotBeReadIts2", modelRef, e.Message),
+                level: DiagnosticLevel.Warning));
             return [];
         }
     }

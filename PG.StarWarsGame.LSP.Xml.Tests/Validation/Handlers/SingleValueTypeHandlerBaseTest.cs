@@ -52,13 +52,15 @@ public sealed class SingleValueTypeHandlerBaseTest
 
     private sealed class RecordingHandler : SingleValueTypeHandlerBase
     {
+        public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
         public bool Delegated { get; private set; }
         protected override XmlValueType TargetType => XmlValueType.Float;
 
         protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
         {
             Delegated = true;
-            return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "delegated")];
+            return [new XmlDiagnosticResult("delegated", Level: DiagnosticLevel.Error)];
         }
     }
 }

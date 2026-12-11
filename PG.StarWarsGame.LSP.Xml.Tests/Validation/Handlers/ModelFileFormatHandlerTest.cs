@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
@@ -32,12 +33,24 @@ public sealed class ModelFileFormatHandlerTest
     [InlineData("unit.obj")]
     [InlineData("unit")]
     [InlineData("no_extension")]
-    public void Invalid_model_extension_returns_error(string value)
+    public void Invalid_model_extension_is_a_warning_naming_the_alo_the_game_loads(string value)
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(ModelTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
+        Assert.Contains($"'{GameModelName.Fallback(value)}'", d.Message);
+    }
+
+    // The game reads only an animation override's base name; its extension is dropped
+    // (AnimationOverrideHandler owns the tag).
+    [Fact]
+    public void Animation_override_tag_returns_no_diagnostics()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Land_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "NI_GMale_Urban_A"),
+            XmlHandlerTestFixtures.EmptyCtx));
     }
 
     [Fact]

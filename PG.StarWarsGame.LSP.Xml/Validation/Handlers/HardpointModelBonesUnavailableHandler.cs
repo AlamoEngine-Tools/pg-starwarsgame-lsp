@@ -21,7 +21,7 @@ public sealed class HardpointModelBonesUnavailableHandler
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("HardpointModelBonesUnavailable_NoBoneDataCouldBe", fact.ModelName, fact.OwnerId))
         ];
     }

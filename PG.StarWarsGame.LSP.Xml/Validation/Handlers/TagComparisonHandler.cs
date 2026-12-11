@@ -23,7 +23,7 @@ public sealed class TagComparisonHandler : XmlDiagnosticsHandler<TagComparisonFa
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("TagComparison_ButIsAgainst", fact.LeftTag,
                     ctx.Messages.Format(fact.ExpectationKey), fact.RightTag,
                     Show(fact.Left), Show(fact.Right)),

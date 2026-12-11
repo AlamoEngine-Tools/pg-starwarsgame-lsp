@@ -41,7 +41,7 @@ public sealed class IconAwaitingRepackHandlerTest
         var results = Run(Context("I_BUTTON_LUKE"), Fact("Icon_Name", "I_BUTTON_LUKE.TGA"));
 
         var result = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Contains("missing from this project's mega texture", result.Message);
         Assert.Contains("Rebuild the .mtd", result.Message);
     }

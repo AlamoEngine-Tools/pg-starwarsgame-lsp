@@ -28,9 +28,6 @@ public sealed class PlanetModeExclusionListHandler : CommaSeparatedPairHandlerBa
 {
     private const string ModeEnumName = "AutoresolveExclusionMode";
 
-    /// <inheritdoc />
-    public override DiagnosticId? DefaultId => DiagnosticIds.PlanetModeExclusionList;
-
     protected override XmlValueType TargetType => XmlValueType.TypeReferenceList;
 
     protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
@@ -51,7 +48,7 @@ public sealed class PlanetModeExclusionListHandler : CommaSeparatedPairHandlerBa
             if (validModes is null || validModes.Contains(mode)) continue;
 
             results.Add(AtToken(
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PlanetModeExclusionList_IsNotAKnownValue", mode, ModeEnumName, fact.Tag.Tag),
                     Id: DiagnosticIds.PlanetModeUnknownMode),
                 fact, offset, mode.Length));
@@ -63,7 +60,7 @@ public sealed class PlanetModeExclusionListHandler : CommaSeparatedPairHandlerBa
         {
             var (planet, offset) = tokens[^1];
             results.Add(AtToken(
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("PlanetModeExclusionList_HasNoModeIsA", planet, fact.Tag.Tag),
                     Id: DiagnosticIds.PlanetModeMissingMode),
                 fact, offset, planet.Length));

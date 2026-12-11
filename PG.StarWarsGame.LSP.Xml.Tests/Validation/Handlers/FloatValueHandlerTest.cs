@@ -38,7 +38,29 @@ public sealed class FloatValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(FloatTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
+    }
+
+    // Measured: the game reads a Double (the hardware figures, such as CPUSpeed) with atof and stores
+    // it unclamped, so a fraction or a negative number is a value it reads, and text is not.
+    private static readonly XmlTagDefinition DoubleTag =
+        XmlHandlerTestFixtures.MakeTag("CPUSpeed", XmlValueType.Double);
+
+    [Theory]
+    [InlineData("1500")]
+    [InlineData("1.5")]
+    [InlineData("-3")]
+    public void A_double_the_game_reads_returns_no_diagnostics(string value)
+    {
+        Assert.Empty(Sut.Handle(XmlHandlerTestFixtures.MakeFact(DoubleTag, value), XmlHandlerTestFixtures.EmptyCtx));
+    }
+
+    [Fact]
+    public void A_double_that_is_no_number_returns_an_error()
+    {
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(DoubleTag, "abc"),
+            XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(DiagnosticIds.FloatValue, d.Id);
     }
 
     [Fact]

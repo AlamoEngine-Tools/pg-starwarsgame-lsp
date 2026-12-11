@@ -23,7 +23,7 @@ public sealed class DeprecatedEventTypeHandlerTest
             });
         var results = Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("OLD_EVENT", d.Message);
         Assert.Contains("deprecated", d.Message, StringComparison.OrdinalIgnoreCase);
     }

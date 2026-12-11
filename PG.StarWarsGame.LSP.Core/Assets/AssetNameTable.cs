@@ -39,13 +39,13 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
     ///     The extensions a partial or bare name may be matched against, so it only meets listed names of the
     ///     right asset type. An empty list accepts any.
     /// </param>
-    /// <param name="textureLookup">
-    ///     Whether the name is looked up as the game looks up a texture (<see cref="GameTextureName.Candidates" />):
-    ///     as written, then its first-dot stem as a <c>.dds</c>. False means the name as written only.
+    /// <param name="lookup">
+    ///     How the game turns the name into files: as written only, or through its texture or model lookup
+    ///     (<see cref="AssetLookups.Candidates" />).
     /// </param>
-    public string? Find(string reference, IReadOnlyList<string> extensions, bool textureLookup)
+    public string? Find(string reference, IReadOnlyList<string> extensions, AssetLookup lookup)
     {
-        foreach (var candidate in textureLookup ? GameTextureName.Candidates(reference) : [reference])
+        foreach (var candidate in lookup.Candidates(reference))
             if (FindOne(candidate, extensions) is { } found)
                 return found;
 
@@ -108,12 +108,12 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
 
     /// <summary>
     ///     Every listed path <paramref name="reference" /> may mean, whole, partial or bare, of the extension it
-    ///     is written with; through the texture lookup's candidates when <paramref name="textureLookup" />, the
+    ///     is written with; through the candidates of <paramref name="lookup" />, the
     ///     first candidate that matches anything. What hover lists.
     /// </summary>
-    public IReadOnlyList<string> FindAll(string reference, bool textureLookup)
+    public IReadOnlyList<string> FindAll(string reference, AssetLookup lookup)
     {
-        foreach (var candidate in textureLookup ? GameTextureName.Candidates(reference) : [reference])
+        foreach (var candidate in lookup.Candidates(reference))
         {
             var canonical = Canonical(candidate);
             var fileName = MergedAssetFileIndex.FileNameOf(canonical);
@@ -156,18 +156,28 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
 
     /// <summary>
     ///     Every file the Lua script <paramref name="name" /> would load, in the game's search order
-    ///     (<see cref="LuaScriptLookup.SearchPaths" />); the first is the one it does load. A game object's
-    ///     <c>Lua_Script</c> and a script's <c>require</c> both ask this.
+    ///     (<see cref="LuaScriptLookup.Candidates" />); the first is the one it does load. A path reached
+    ///     through a <c>.</c> or <c>..</c> segment counts only as a loose file, never a packed one. A
+    ///     game object's <c>Lua_Script</c> and a script's <c>require</c> both ask this.
     /// </summary>
     public IEnumerable<string> ScriptsNamed(string name)
     {
-        return LuaScriptLookup.SearchPaths(name).Where(path => listing.Contains(path.ToLowerInvariant()));
+        return LuaScriptLookup.Candidates(name)
+            .Where(candidate => Opens(candidate))
+            .Select(candidate => candidate.Path)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        bool Opens(ScriptCandidate candidate)
+        {
+            var path = candidate.Path.ToLowerInvariant();
+            return listing.Contains(path) && !(candidate.LooseOnly && listing.IsPackedAsset(path));
+        }
     }
 
-    /// <summary>The names the lookup tries after the name as written: none unless it is a texture lookup.</summary>
-    public static IEnumerable<string> AlternateNames(string reference, bool textureLookup)
+    /// <summary>The names the lookup tries after the name as written: none for a lookup as written.</summary>
+    public static IEnumerable<string> AlternateNames(string reference, AssetLookup lookup)
     {
-        return textureLookup ? GameTextureName.Candidates(reference).Skip(1) : [];
+        return lookup.Candidates(reference).Skip(1);
     }
 
     /// <summary>

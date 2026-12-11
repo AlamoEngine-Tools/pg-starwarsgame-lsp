@@ -23,7 +23,7 @@ public sealed class DisallowedOrOperatorHandlerTest
             XmlHandlerTestFixtures.EmptyCtx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal("StructA, StructB", d.SuggestedFix);
     }
 

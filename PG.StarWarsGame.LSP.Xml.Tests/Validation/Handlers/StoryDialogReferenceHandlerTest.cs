@@ -42,7 +42,7 @@ public sealed class StoryDialogReferenceHandlerTest
         var scope = new FakeStoryDialogScope();
 
         var result = Assert.Single(Handle(Fact("dialog_gone"), scope));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, result.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, result.Severity);
         Assert.Contains("dialog_gone", result.Message);
         Assert.Contains("storyDialog", result.Message);
     }
@@ -69,7 +69,7 @@ public sealed class StoryDialogReferenceHandlerTest
         var scope = new FakeStoryDialogScope { Files = { ["dialog_mission"] = DialogUri }, Chapters = [0, 1] };
 
         var result = Assert.Single(Handle(Fact(chapter: 4, chapterLine: 6), scope));
-        Assert.Equal(XmlDiagnosticSeverity.Error, result.Severity);
+        Assert.Equal(DiagnosticLevel.Error, result.Severity);
         Assert.Contains("Chapter 4", result.Message);
         Assert.Contains("0, 1", result.Message);
         Assert.Equal(6, result.OverrideLine);

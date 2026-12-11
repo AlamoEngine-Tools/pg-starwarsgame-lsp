@@ -336,12 +336,48 @@
   centred. The thread lanes, chapter lanes and dotted grid stand in a pill on its right edge; zoom out, the
   zoom in percent, zoom in, fit and arrange in a pill on its lower-right corner. The zoom slider is gone from
   the story graph ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Every `.pgproj` key described on hover** - the directory lists, the project references, the modinfo fields,
+  and the array entries under them show a description in the editor, where 27 keys showed none.
+  `_typeVersion` names the current format, `aetswg-1.1.0`, and the format a file without it is read as,
+  `aetswg-1.0.0` ([#463](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/463))
+- **A default level for every diagnostic rule, and a description for every group** - each diagnostic ID
+  declares the level it is reported at, and a check reports at another level only where it raises or lowers
+  it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
+  of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Fixes
 
 - **The story graph is sharp at every zoom** - zoomed in to edit a field, a card's text was a stretched
   picture of the card drawn at another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **A `require` is resolved the way the game resolves it** - the name as written is looked for in the game folder
+  and the eleven script directories the game searches, `Data/Scripts/Library` first, as `.lua` or `.lc`. A
+  project script in any other folder was reached by its file name alone and is now reported as missing unless the
+  `require` spells out its path. A dot stays a dot, a `./` or `../` joins the script directories rather than the
+  requiring script and reaches only a loose file, and a relative `require` that reaches nothing is reported. Go to
+  definition, hover, and the require completion follow the same rule; completion offers the name that loads each
+  script, such as `eawx-std/ModContentLoader`
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **An upvalue's quick fix no longer cuts a declaration in half** - **Move local inside function** moved the
+  declaration's first line only, so a local table written over several lines was split and the file broken. It
+  is offered for a declaration on one line only; elsewhere the `---@upvalue-ok` mark remains
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **A model tag is resolved the way the game loads it** - the name as written, then its stem with `.alo`
+  appended, so `NI_EWOK` loads `NI_EWOK.alo`. The shipped models named without an extension were reported as
+  missing and as no `.alo`. The model checks, hover, the preview, and the Mod Browser follow the same rule
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Each name of an asset list is checked for its file type** - the type check read a list as one name, so a list
+  ending in a comma, such as the shipped `Quickmatch_Map_Exclusion_List`, was reported as no map, and only the
+  last name was checked. Each name now carries its own finding, and a list's `NOT_USED` slot filler is no name
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **An animation override is checked against the animations the game loads** - `Land_Model_Anim_Override_Name`
+  and `Space_Model_Anim_Override_Name` were checked as a model to load, so the shipped `NI_GMale_Urban_A` was
+  reported as no `.alo`. The game reads only the name: it loads `<name>_<TYPE>_<NN>.ala` from the folder of the
+  object's own model, for each of its 119 animation types. The model the name stands for is not loaded. The
+  override is now checked against those files ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **`Alternate_Icon_Prefix`, `Tech_Level_Icon_Name`, and `Demo_Attract_Maps` are not checked as files** - the first
+  two hold the start of icon names, such as `u_`, and the third a `.rec` recording. Each was reported as a
+  missing texture or map of the wrong type ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Tag names follow the game's own matching** - the game reads a tag in any letter case, except `Active_Plot`
   in a plot manifest, which only an exact spelling makes active. A mis-cased `Suspended_Plot` is no longer
   reported: the game never reads that name, and every element of a manifest other than `Active_Plot` and
@@ -709,6 +745,18 @@
   actions, line kinds, **Add language**, **Fill language** and **Save** are disabled and say
   `Convert to CSV or XML to edit`, and the dock's header says it once in full
   ([#339](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/339))
+- **Story dialog scripts are read as the game reads them** - one stream of words split at space, tab, CR, LF,
+  and `]`. A line break only separates words. A command takes the words after it as its arguments wherever they stand, a word too
+  many is read as the next command, and any word that is no command drops the whole script, which the game
+  does without a message. `[CHAPTER 3` is a header and `[ CHAPTER 3]` is not. The commands are the game's 20:
+  `MUSIC`, `ANIM`, `CLEARTEXT`, `LOADCINEMATIC`, `CLEARIMAGE`, `HIDECINEMATIC`, and `STOPMOVIE` are known now,
+  and `CLEAR_TEXT`, `CLEAR_TEXTCOLOR`, `FADE_IN`, and `FADE_OUT`, which the game does not have, are unknown.
+  `WAIT SPEECH` is `WAIT` with the argument 0, which does not wait, and `WAIT` counts milliseconds
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Project-wide suppressions reach the model preview** - the preview's problem list showed every finding, an
+  `aetswg-014-*` entry in `.aetswg/suppressions.json` included; only particle files in the Problems view
+  honoured it. The scene and every particle system the panel loads now leave out what the file suppresses
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 
 ### Diagnostic IDs
 
@@ -716,13 +764,130 @@
   type the schema does not know or marks deprecated: such a name reports `Enums9` (`aetswg-002-0009`) or
   `Structure14` (`aetswg-006-0014`), as a member of any enum does. The numbers are never reused
   ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
+- **Retired** - `References23` (`aetswg-001-0023`), an unresolved music event in a context pair: nothing reports
+  it. The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `References1` (`aetswg-001-0001`), `References8` (`aetswg-001-0008`), `References11`
+  (`aetswg-001-0011`), `References13` (`aetswg-001-0013`), `Story3` (`aetswg-009-0003`), and `CrossTag7`
+  (`aetswg-007-0007`): defaults of checks
+  whose every finding carries its own, more specific ID, so none of them was ever reported. The numbers are
+  never reused ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure21` (`aetswg-006-0021`, hint: a `require` none of whose globals the script uses) and
+  `Structure22` (`aetswg-006-0022`, warning: a global function replaces one from a required file without
+  `---@Override`). Both were reported without an ID and could not be suppressed
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Moved** - a Lua script naming an object of the wrong type reports `Structure5` (`aetswg-006-0005`), as the
+  same name in XML does, where it reported `References21` (`aetswg-001-0021`), the ID of a name that resolves
+  to nothing ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `References29` (`aetswg-001-0029`), a story dialog argument naming a missing localisation key or
+  object. A dialog script reports these as XML and Lua do: `Localisation1` (`aetswg-005-0001`, warning) for a
+  key, `References21` (`aetswg-001-0021`) for an object. The object is now checked against the type the command
+  declares, so a sound event given to `DIALOG` reports `Structure5` (`aetswg-006-0005`), and a type with nothing
+  indexed reports `References30` (`aetswg-001-0030`, information). The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Wider** - `Enums6` (`aetswg-002-0006`) reports a `Ship_Class` that is no member of `ShipClassType`, and
+  `Enums1` (`aetswg-002-0001`) a `Mod_Flag` whose flag is no member of `AbilityFlagType`. Both reported an
+  empty value only. Every shipped value is a member
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure23` (`aetswg-006-0023`, warning: a script whose require chain requires one file under two
+  spellings, such as `PGCommands` and `pgcommands`). The game remembers a required file by its name exactly as
+  written but finds it in any letter case, so it runs the file once per spelling. `Structure9` and `Structure10`
+  (`aetswg-006-0009`, `aetswg-006-0010`) now count the same spelling only
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Enums20` (`aetswg-002-0020`, error: a `Mod_Multiplier` whose name is no member of
+  `AbilityMultiplierType`). The name was not checked before; the rest of the entry stays with `Values1`
+  (`aetswg-003-0001`). Every shipped name is a member
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Assets24` to `Assets27` (`aetswg-004-0024` to `aetswg-004-0027`), an animation override whose
+  model is missing (warning), that finds no animation (error), that has neither (error), or whose animations do
+  not fit the object's model (warning). The game matches an animation's bones to the model's by position and compares no
+  name. Every shipped override passes ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Assets8` (`aetswg-004-0008`) and `Assets14` (`aetswg-004-0014`), a model name that is no `.alo`,
+  are warnings and name the `.alo` the game loads in its place, where they were errors ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Engine5` (`aetswg-011-0005`), a file-level local that a global function uses, is an error, where
+  it was a warning. A saved game keeps a Lua function's upvalue count but not the upvalues, so after loading the
+  function holds an invalid reference. It also covers a file-level `local function` now. One shipped script does
+  this ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `Engine1` (`aetswg-011-0001`) and `Engine2` (`aetswg-011-0002`), which required the built-in damage
+  types as the last 20 entries of `Damage_Types`, in order, and claimed the game crashed otherwise. They reported
+  the shipped Empire at War file, which lacks the three Forces of Corruption types. The game finds a built-in type's row by its exact name,
+  wherever it stands, and no list length crashes. The numbers are never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Engine19` (`aetswg-011-0019`, warning: a built-in damage type that `Damage_Types` does not hold by its
+  exact name, letter case included, so armour does not modify its damage) and `Engine20` (`aetswg-011-0020`,
+  warning: a `Damage_Types` or `Armor_Types` list past the 128 entries the game reads). The Forces of Corruption types are required
+  in a Forces of Corruption project only. Every shipped list passes
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Retired** - `Values74` (`aetswg-003-0074`), which required `Damage_Default` first in `Damage_Types` and
+  `Armor_Default` first in `Armor_Types`, claiming that a lookup that misses falls back to the first entry. No
+  lookup does: the game finds the default names by name, wherever they stand. The number is never reused
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Engine19` (`aetswg-011-0019`) also requires `Damage_Default` in `Damage_Types`, and `Engine21`
+  (`aetswg-011-0021`, warning) requires `Armor_Default` and `Shield_Default` in `Armor_Types`. A type that names
+  none of its own starts with these, and without them armour does not modify its damage. Every shipped list passes
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Values58` (`aetswg-003-0058`), a story dialog number the game reads as another value, is a warning
+  and names the value the game reads, where it was an error. It also covers a chapter number such as
+  `[CHAPTER x]`, which reads as 0 ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Changed** - `Values57` (`aetswg-003-0057`) reports a story dialog command that reads an argument from a
+  later line (warning) or finds none before the end of the file (error), in place of an argument count. `Syntax3000` (`aetswg-012-3000`) reports a word starting with `[` that is no
+  keyword, or a command before the first chapter, and `Enums16` (`aetswg-002-0016`) any other word that is no
+  command ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Structure24` (`aetswg-006-0024`, warning: a story dialog chapter defined again, whose other
+  definition the game plays) and `Syntax3012` (`aetswg-012-3012`, warning: a line the game skips as part of the
+  one-word comment before it) ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Level** - `Syntax3002` (`aetswg-012-3002`) and `Syntax3003` (`aetswg-012-3003`), an end tag that does not
+  match its start tag, are warnings in an Empire at War project, where they were errors. Empire at War reads the file with a
+  message; Forces of Corruption drops it, so they stay errors in a Forces of Corruption project. Six shipped
+  Empire at War files have a mismatched end tag, and one an
+  end tag in another letter case ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **New** - `Suppression3` (`aetswg-013-0003`, warning: a suppression entry naming no rule, no group, or a retired
+  rule, which silences nothing). The rule list of a directive was checked for its form only. Such an entry in
+  `.aetswg/suppressions.json` is reported in a notification, with its cause ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Changed** - the messages of `CrossTag10` (`aetswg-007-0010`), `Preview12` (`aetswg-014-0012`), `Preview15`
+  (`aetswg-014-0015`), `Preview17` (`aetswg-014-0017`), `Preview18` (`aetswg-014-0018`), and `Preview20`
+  (`aetswg-014-0020`) state the finding only, without what the game then does
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Wider** - `Syntax3011` (`aetswg-012-3011`) reports a label, which is Lua 5.2, and a statement after `break` or
+  `return`, which Lua 5.0 allows only as a block's last statement. With the Lua analyzer running, a label and a
+  statement after `break` went unreported; without it, a statement after `return` did. None of the shipped scripts
+  has one ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Reported** - `LuaAnalyzer7` (`aetswg-016-0007`, error: an assignment to a for loop's control variable, whose
+  effect Lua 5.0 leaves undefined) was never raised: the analyzer leaves the rule off, and it is now turned on. None
+  of the shipped scripts has one ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Moved** - the hardware figures of the graphics settings, such as `CPUSpeed` and `TextureMemory`, are checked as
+  decimals by `Values6` (`aetswg-003-0006`), where `Values24` (`aetswg-003-0024`) and `Values54`
+  (`aetswg-003-0054`) took them for whole numbers of zero or more. The game reads them as decimals, so `1.5` and
+  `-1` are no longer reported ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
+- **Wider** - `Values20` (`aetswg-003-0020`), `Values21` (`aetswg-003-0021`), and `Values23` (`aetswg-003-0023`)
+  report a `Weather_SFXEvent_Loop`, `Weather_SFXEvent_Intermittent`, or `Ambient_SFXEvent_Intermittent` with fewer
+  than its three, five, or four items, where they reported an empty one only. The game drops such an
+  entry without a message. None of the shipped files has one
+  ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
+- **New** - `Enums21` (`aetswg-002-0021`, error: a weather in `SFXEvent_Weather_Begin` or `SFXEvent_Weather_End`
+  other than `CLEAR`, `RAIN`, `SNOW`, `SANDSTORM`, or `ASH` in that letter case, for which the game stores
+  nothing) ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
 
 ### Breaking changes
+
+- **Value types named** - the schema's value types `Type11`, `Type24`, `Type25`, `Type26`, `Type35` to `Type38`,
+  `Type46`, `Type49`, `Type51`, and `HardwareUInt` are now `NormalizedDouble`, `StringList`, `IntVector`,
+  `HexUIntList`, `WeatherSfxEventLoop`, `WeatherSfxEventIntermittent`, `SfxEventPerWeatherMap`,
+  `AmbientSfxEventIntermittent`, `QuadraticCurve`, `FloatPairList`, `Ignored`, and `Double`, each measured in the
+  game. A schema file naming an old type no longer loads
+  ([#527](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/527))
 
 - **Schema 3.0.0** - the server reads schema 3.x only. The hardcoded sets are enums, and the `hardcodedSet`
   reference kind is gone ([#503](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/503))
 - **`aetswg-011-0003` and `aetswg-011-0004` suppressions** - silence nothing; the findings show under the enum IDs
   above
+- **`aetswg-001-0021` suppressions in Lua** - no longer silence a name of the wrong type, which reports
+  `aetswg-006-0005`
+- **`aetswg-011-0001` and `aetswg-011-0002` suppressions** - silence nothing; a built-in damage type missing
+  from `Damage_Types` reports `aetswg-011-0019`
+- **`aetswg-003-0074` suppressions** - silence nothing; a default name missing from `Damage_Types` reports
+  `aetswg-011-0019`, and one missing from `Armor_Types` reports `aetswg-011-0021`
+- **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
 
 ## 0.5.2
 

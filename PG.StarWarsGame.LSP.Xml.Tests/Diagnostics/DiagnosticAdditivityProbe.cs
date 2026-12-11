@@ -113,7 +113,7 @@ file sealed class FirstProbeHandler : XmlDiagnosticsHandler<XmlTagValueFact>
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning, "first", SuggestedFix: "FIX_ONE")];
+        return [new XmlDiagnosticResult("first", SuggestedFix: "FIX_ONE", Level: DiagnosticLevel.Warning)];
     }
 }
 
@@ -123,7 +123,7 @@ file sealed class SecondProbeHandler : XmlDiagnosticsHandler<XmlTagValueFact>
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, "second", SuggestedFix: "FIX_TWO")];
+        return [new XmlDiagnosticResult("second", SuggestedFix: "FIX_TWO", Level: DiagnosticLevel.Error)];
     }
 }
 

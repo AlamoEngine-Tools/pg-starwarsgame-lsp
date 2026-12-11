@@ -31,7 +31,7 @@ public sealed class DamageNonzeroHandlerTest
             .ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 
     [Theory]

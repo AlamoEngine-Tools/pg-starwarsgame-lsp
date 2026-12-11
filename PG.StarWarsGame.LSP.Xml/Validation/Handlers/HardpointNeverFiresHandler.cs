@@ -23,6 +23,6 @@ public sealed class HardpointNeverFiresHandler : XmlDiagnosticsHandler<Hardpoint
             : ctx.Messages.Format("HardpointNeverFires_HardpointNeverFiresOnFire", fact.HardpointId, fact.OwnerId,
                 fact.OwnerId);
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, message)];
+        return [new XmlDiagnosticResult(message)];
     }
 }

@@ -63,7 +63,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("missing.tga", d.Message);
     }
 
@@ -154,13 +154,13 @@ public sealed class AssetFileExistenceHandlerTest
         var index = new MergedAssetFileIndex([.. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
 
         var rule = AssetKindRules.For(ReferenceKind.TextureFile)!;
-        var found = new AssetNameTable(index).Find(named, rule.AllowedExtensions, rule.TextureLookup);
+        var found = new AssetNameTable(index).Find(named, rule.AllowedExtensions, rule.Lookup);
 
         Assert.Equal(expected?.ToLowerInvariant(), found is null ? null : MergedAssetFileIndex.FileNameOf(found));
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), named);
         var ctx = CtxWith([.. onDisk.Select(f => "data/art/textures/" + f.ToLowerInvariant())]);
         Assert.Equal(expected is null,
-            TextureSut.Handle(fact, ctx).Any(d => d.Severity == XmlDiagnosticSeverity.Warning));
+            TextureSut.Handle(fact, ctx).Any(d => d.Severity == DiagnosticLevel.Warning));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("'foo.dds'", d.Message);
         Assert.Contains("'foo.tga' exists, but the game does not look for it", d.Message);
     }
@@ -199,7 +199,7 @@ public sealed class AssetFileExistenceHandlerTest
         var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.TextureFile), "foo.png");
 
         var d = Assert.Single(TextureSut.Handle(fact, CtxWith("data/art/textures/foo.png")));
-        Assert.Equal(XmlDiagnosticSeverity.Information, d.Severity);
+        Assert.Equal(DiagnosticLevel.Information, d.Severity);
         Assert.Equal(DiagnosticIds.TextureIsPng, d.Id);
         Assert.Contains("'foo.png'", d.Message);
         Assert.Contains("DDS", d.Message);
@@ -269,7 +269,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxLayered(["data/art/textures/foo.tga"], ("data/art/textures/foo.dds", 0));
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.TextureDdsNotReached, d.Id);
         Assert.Contains("'foo.tga'", d.Message);
         Assert.Contains("'data/art/textures/foo.tga'", d.Message);
@@ -344,7 +344,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/textures/foo.tga");
 
         var d = Assert.Single(TextureSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("missing.tga", d.Message);
         Assert.Contains("missing.dds", d.Message);
     }
@@ -357,6 +357,28 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/models/missing.dds");
 
         Assert.Single(ModelSut.Handle(fact, ctx));
+    }
+
+    // The model loader: the name as written, then its stem as a .alo. The shipped NI_EWOK loads.
+    [Theory]
+    [InlineData("NI_EWOK")]
+    [InlineData("ni_ewok.obj")]
+    public void Model_WhoseStemsAloExists_EmitsNothing(string named)
+    {
+        var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.ModelFile), named);
+        var ctx = CtxWith("data/art/models/ni_ewok.alo");
+
+        Assert.Empty(ModelSut.Handle(fact, ctx));
+    }
+
+    [Fact]
+    public void Model_Absent_NamesTheAloOfItsStemAsAlsoChecked()
+    {
+        var fact = XmlHandlerTestFixtures.MakeFact(Tag(ReferenceKind.ModelFile), "NI_GONE");
+        var ctx = CtxWith("data/art/models/ni_ewok.alo");
+
+        var d = Assert.Single(ModelSut.Handle(fact, ctx));
+        Assert.Contains("'NI_GONE.alo'", d.Message);
     }
 
     // ── textures packed into a mega texture ──────────────────────────────────────
@@ -419,6 +441,17 @@ public sealed class AssetFileExistenceHandlerTest
     }
 
     // ── model / audio / map gating ───────────────────────────────────────────
+
+    // The game never loads an animation override's .alo (AnimationOverrideHandler owns the tag).
+    [Fact]
+    public void Model_AnimationOverrideTag_EmitsNothing()
+    {
+        var tag = XmlHandlerTestFixtures.MakeTag("Space_Model_Anim_Override_Name", XmlValueType.NameReference,
+            referenceKind: ReferenceKind.ModelFile);
+        var fact = XmlHandlerTestFixtures.MakeFact(tag, "missing.alo");
+
+        Assert.Empty(ModelSut.Handle(fact, CtxWith("data/art/models/bar.alo")));
+    }
 
     [Fact]
     public void Model_Present_EmitsNothing()
@@ -570,7 +603,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/maps/skirmish.ted");
 
         var d = Assert.Single(MapSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -582,7 +615,7 @@ public sealed class AssetFileExistenceHandlerTest
         var ctx = CtxWith("data/art/models/x.alo");
 
         var d = Assert.Single(ModelSut.Handle(fact, ctx));
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 
     [Fact]

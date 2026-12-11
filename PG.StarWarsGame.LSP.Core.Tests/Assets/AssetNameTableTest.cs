@@ -46,30 +46,41 @@ public sealed class AssetNameTableTest
     public void Find_MatchesAName_WholePartialOrBare(string reference)
     {
         // A whole path comes back as written; a partial or bare one as the listing spells it.
-        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(reference, Models, false),
+        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(reference, Models, AssetLookup.AsWritten),
             StringComparer.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void Find_AnchorsAPartialNameAtASegment_AndKeepsToTheKindsExtensions()
     {
-        Assert.Null(Table().Find("_tie.alo", Models, false));
-        Assert.Null(Table().Find("ev_tie.alo", Textures, false));
+        Assert.Null(Table().Find("_tie.alo", Models, AssetLookup.AsWritten));
+        Assert.Null(Table().Find("ev_tie.alo", Textures, AssetLookup.AsWritten));
     }
 
     // #420: the name as written, then its first-dot stem as a .dds.
     [Fact]
     public void Find_ThroughTheTextureLookup_TriesTheDdsOfTheStem()
     {
-        Assert.Equal("data/art/textures/shipped.dds", Table().Find("shipped.tga", Textures, true));
-        Assert.Null(Table().Find("shipped.tga", Textures, false));
+        Assert.Equal("data/art/textures/shipped.dds", Table().Find("shipped.tga", Textures, AssetLookup.Texture));
+        Assert.Null(Table().Find("shipped.tga", Textures, AssetLookup.AsWritten));
+    }
+
+    // The model loader: the name as written, then its stem as a .alo.
+    [Theory]
+    [InlineData("EV_TIE")]
+    [InlineData("ev_tie.obj")]
+    [InlineData("ev_tie.b.alo")]
+    public void Find_ThroughTheModelLookup_TriesTheAloOfTheStem(string named)
+    {
+        Assert.Equal("data/art/models/ev_tie.alo", Table().Find(named, Models, AssetLookup.Model));
+        Assert.Null(Table().Find(named, Models, AssetLookup.AsWritten));
     }
 
     [Fact]
     public void UnreachedDds_IsTheDdsOfAHigherLayer_TheNameAsWrittenWinsOver()
     {
         var table = Table();
-        var found = table.Find("hull.tga", Textures, true)!;
+        var found = table.Find("hull.tga", Textures, AssetLookup.Texture)!;
 
         Assert.Equal("data/art/textures/hull.tga", found);
         Assert.Equal("data/art/textures/hull.dds", table.UnreachedDds("hull.tga", found, Textures));
@@ -95,7 +106,7 @@ public sealed class AssetNameTableTest
     {
         var table = Table();
 
-        var matches = table.FindAll("hull.dds", true);
+        var matches = table.FindAll("hull.dds", AssetLookup.Texture);
 
         Assert.Equal(["data/art/textures/hull.dds"], matches);
         Assert.True(table.IsShipped("data/art/textures/hull.tga"));
@@ -133,5 +144,72 @@ public sealed class AssetNameTableTest
         Assert.Equal(["Data/Scripts/Library/PGBase.lua", "Data/Scripts/GameObject/PGBase.lc"],
             table.ScriptsNamed("PGBase"));
         Assert.Empty(table.ScriptsNamed("Missing"));
+    }
+
+    // Measured: LUA_PATH opens with ./?.lua;./?.lc, so the game folder is searched before every
+    // script directory.
+    [Fact]
+    public void ScriptsNamed_SearchesTheGameFolderFirst()
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex(["pgbase.lua", "data/scripts/library/pgbase.lua"]));
+
+        Assert.Equal(["PGBase.lua", "Data/Scripts/Library/PGBase.lua"], table.ScriptsNamed("PGBase"));
+    }
+
+    // The name is pasted in as written, so a path joins each directory and the game folder alike.
+    [Theory]
+    [InlineData("SpaceMode/Foo", "data/scripts/ai/spacemode/foo.lua", "Data/Scripts/AI/SpaceMode/Foo.lua")]
+    [InlineData("Data/Scripts/Library/PGBase", "data/scripts/library/pgbase.lua", "Data/Scripts/Library/PGBase.lua")]
+    [InlineData("SpaceMode\\Foo", "data/scripts/ai/spacemode/foo.lua", "Data/Scripts/AI/SpaceMode/Foo.lua")]
+    public void ScriptsNamed_APathJoinsEachDirectory(string name, string listed, string expected)
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex([listed]));
+
+        Assert.Equal([expected], table.ScriptsNamed(name));
+    }
+
+    // Lua 5.0's require turns no dot into a separator: a.b is the file a.b.lua.
+    [Fact]
+    public void ScriptsNamed_DotsStayDots()
+    {
+        var table = new AssetNameTable(new MergedAssetFileIndex(
+            ["data/scripts/library/a/b.lua", "data/scripts/library/a.b.lua"]));
+
+        Assert.Equal(["Data/Scripts/Library/a.b.lua"], table.ScriptsNamed("a.b"));
+    }
+
+    // Measured: a loose file opens through Windows, which resolves . and .., but the archive lookup
+    // collapses neither, so such a name never reaches a packed script.
+    [Theory]
+    [InlineData("../Story/Plot")]
+    [InlineData("./Plot")]
+    public void ScriptsNamed_DotSegments_ReachOnlyALooseFile(string name)
+    {
+        var listed = name.StartsWith("..", StringComparison.Ordinal)
+            ? "data/scripts/story/plot.lua"
+            : "data/scripts/library/plot.lua";
+        var packed = new AssetNameTable(MergedAssetFileIndex.Merge([listed], []));
+        var loose = new AssetNameTable(MergedAssetFileIndex.Merge([], [listed]));
+
+        Assert.Empty(packed.ScriptsNamed(name));
+        Assert.NotEmpty(loose.ScriptsNamed(name));
+    }
+
+    // Several templates can collapse onto one file; it is still one file.
+    [Fact]
+    public void ScriptsNamed_ListsAFileOnce()
+    {
+        var table = new AssetNameTable(MergedAssetFileIndex.Merge([], ["data/scripts/story/plot.lua"]));
+
+        Assert.Equal(["Data/Scripts/Story/Plot.lua"], table.ScriptsNamed("../Story/Plot"));
+    }
+
+    // A path that climbs out of the game folder names no file the game can open.
+    [Fact]
+    public void ScriptsNamed_APathAboveTheGameFolder_FindsNothing()
+    {
+        var table = new AssetNameTable(MergedAssetFileIndex.Merge([], ["plot.lua"]));
+
+        Assert.Empty(table.ScriptsNamed("../Plot"));
     }
 }

@@ -40,6 +40,11 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
         if (fact.Tag.ReferenceKind != ReferenceKind.ModelFile || ctx.ModelTextures is null)
             return [];
 
+        // The game reads only an animation override's base name and never loads its .alo;
+        // AnimationOverrideHandler owns the tag.
+        if (AnimationOverrideTags.IsOverride(fact.Tag.Tag))
+            return [];
+
         var value = fact.RawValue.Trim();
         if (string.IsNullOrEmpty(value))
             return [];
@@ -50,7 +55,7 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
         {
             // A model that does not resolve is ModelFileExistence's business. Following "this model
             // is missing" with "and so is every texture in it" buries the one useful line.
-            if (ctx.Names.Find(model, ModelExtensions, false) is null)
+            if (ctx.Names.Find(model, ModelExtensions, AssetLookup.Model) is null)
                 continue;
 
             // One entry per texture, not per sub-mesh: a model binds one skin across many of them,
@@ -69,27 +74,27 @@ public sealed class ModelTextureExistenceHandler : XmlDiagnosticsHandler<XmlTagV
                 // Emulate, then say so: the game resolves a path-named texture by its file name, so it
                 // is not missing - but an art machine's path is nobody's intention in a shipped file.
                 if (!string.Equals(name, texture.Trim(), StringComparison.Ordinal))
-                    results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+                    results.Add(new XmlDiagnosticResult(
                         ctx.Messages.Format("ModelTextureExistence_ModelNamesTextureByPath", model, texture.Trim(),
                             name), Id: DiagnosticIds.ModelTextureNamedByPath));
 
                 // The game's texture lookup, by the rule an XML texture reference gets (#420).
-                if (ctx.Names.Find(name, TextureRule.AllowedExtensions, TextureRule.TextureLookup) is { } found)
+                if (ctx.Names.Find(name, TextureRule.AllowedExtensions, TextureRule.Lookup) is { } found)
                 {
                     if (GameTextureName.IsPng(found))
-                        results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+                        results.Add(new XmlDiagnosticResult(
                             ctx.Messages.Format("ModelTextureExistence_ModelNamesAPngTexture", model, name),
                             Id: DiagnosticIds.TextureIsPng));
 
                     // Emulate, then warn: the game opens the name as written from below a layer's own .dds.
                     if (ctx.Names.UnreachedDds(name, found, TextureRule.AllowedExtensions) is { } dds)
-                        results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                        results.Add(new XmlDiagnosticResult(
                             ctx.Messages.Format("ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached",
                                 model, name, found, dds), Id: DiagnosticIds.TextureDdsNotReached));
                     continue;
                 }
 
-                results.Add(new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                results.Add(new XmlDiagnosticResult(
                     ctx.Messages.Format("ModelTextureExistence_ModelReferencesTextureWhichWas", model, name)
                     + UnsearchedTgaHint.Of(ctx, name, TextureRule.AllowedExtensions)));
             }

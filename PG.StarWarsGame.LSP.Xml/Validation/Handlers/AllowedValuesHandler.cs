@@ -12,8 +12,8 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Several ability classes accept exactly one value for a tag and say so in their own
-///         the engine's load-time validation: nine name a single <c>Activation_Style</c>, and
+///         Several ability classes accept exactly one value for a tag, and the engine's load-time
+///         validation of each says so: nine name a single <c>Activation_Style</c>, and
 ///         <c>GalacticSabotageAbility</c> demands <c>Causes_Despawn</c> be Yes. In every case the
 ///         engine REPAIRS the object rather than refusing it, so the ability runs on a value the
 ///         author did not write and nothing on screen says so.
@@ -48,7 +48,7 @@ public sealed class AllowedValuesHandler : XmlDiagnosticsHandler<XmlTagValueFact
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("AllowedValues_HereOnlySupportsTheEngine", fact.Tag.Tag, Listed(allowed)),
                 SuggestedFix: repair,
                 FixTitle: repair is null ? null : ctx.Messages.Format("FixTitle_ApplyTheEngineSOwn", repair))

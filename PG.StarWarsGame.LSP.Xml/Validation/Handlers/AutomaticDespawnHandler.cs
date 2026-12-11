@@ -23,7 +23,7 @@ public sealed class AutomaticDespawnHandler : XmlDiagnosticsHandler<AutomaticDes
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("AutomaticDespawn_CausesDespawnIsOnUnder", fact.ActivationStyle),
                 EngineRepair: fact.Repair is null
                     ? null

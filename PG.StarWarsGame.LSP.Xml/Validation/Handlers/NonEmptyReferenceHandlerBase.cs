@@ -22,7 +22,7 @@ public abstract class NonEmptyReferenceHandlerBase : SingleValueTypeHandlerBase
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("NonEmptyReferenceHandlerBase_IsNotAValidFor",
                     ctx.Messages.Format(ReferenceNounKey), fact.Tag.Tag))
         ];

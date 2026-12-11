@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 
 namespace PG.StarWarsGame.LSP.Preview;
 
@@ -82,7 +83,47 @@ public sealed record PreviewProblem(
     DiagnosticId DiagnosticId,
     string Severity,
     string Message,
-    string? HardpointId = null);
+    string? HardpointId = null)
+{
+    /// <summary>
+    ///     A problem at <paramref name="id" />'s declared level, or at <paramref name="level" /> where
+    ///     the call site promotes or demotes it.
+    /// </summary>
+    public static PreviewProblem Of(DiagnosticId id, string message, string? hardpointId = null,
+        DiagnosticLevel? level = null)
+    {
+        return new PreviewProblem(id, WireName(level ?? id.DeclaredLevel), message, hardpointId);
+    }
+
+    /// <summary>
+    ///     The problems no project-wide suppression silences.
+    /// </summary>
+    /// <remarks>
+    ///     A preview problem has no line in a file, so no suppression comment can reach it; only the
+    ///     entries of <c>.aetswg/suppressions.json</c> apply. Filtered where a problem list leaves the
+    ///     server, never in a builder, so every list the panel receives has gone through it once.
+    /// </remarks>
+    public static IReadOnlyList<PreviewProblem> Unsuppressed(
+        IReadOnlyList<PreviewProblem> problems, IReadOnlyList<SuppressionMatcher> suppressions)
+    {
+        if (problems.Count == 0 || suppressions.Count == 0)
+            return problems;
+
+        return [.. problems.Where(p => !suppressions.Any(m => m.Matches(p.DiagnosticId)))];
+    }
+
+    // The three the client draws; nothing in the preview is a hint.
+    private static string WireName(DiagnosticLevel level)
+    {
+        return level switch
+        {
+            DiagnosticLevel.Error => "error",
+            DiagnosticLevel.Warning => "warning",
+            DiagnosticLevel.Information => "info",
+            _ => throw new ArgumentOutOfRangeException(nameof(level), level, "The preview draws no hints.")
+        };
+    }
+}
 
 /// <summary>
 ///     Where a previewed model lives on disk, as far as an external tool is concerned.
@@ -337,6 +378,6 @@ public sealed record PreviewScene(
     public static PreviewScene NotFound(string subject, string message, GameAssetTiers tiers)
     {
         return new PreviewScene(PreviewSceneKind.Object, subject, [], [], [],
-            [new PreviewProblem(DiagnosticIds.PreviewSubjectNotFound, "error", message)], tiers);
+            [PreviewProblem.Of(DiagnosticIds.PreviewSubjectNotFound, message)], tiers);
     }
 }

@@ -22,10 +22,12 @@ public sealed class CloakHidesNothingHandler : XmlDiagnosticsHandler<CloakHidesN
         return
         [
             fact.LookChangesNothing
-                ? new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                ? new XmlDiagnosticResult(
                     ctx.Messages.Format("CloakHidesNothing_HidesNoPartLookUnchanged", fact.ModelName, fact.Ability))
-                : new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
-                    ctx.Messages.Format("CloakHidesNothing_HidesNoPart", fact.ModelName, fact.Ability))
+                : new XmlDiagnosticResult(
+                    ctx.Messages.Format("CloakHidesNothing_HidesNoPart", fact.ModelName, fact.Ability),
+                    // The look still changes, and a unit that only fades or tints may be meant.
+                    Level: DiagnosticLevel.Information)
         ];
     }
 }
@@ -44,10 +46,12 @@ public sealed class CloakShowsNoShellHandler : XmlDiagnosticsHandler<CloakShowsN
         return
         [
             fact.LookChangesNothing
-                ? new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+                ? new XmlDiagnosticResult(
                     ctx.Messages.Format("CloakShowsNoShell_ShowsNoPartLookUnchanged", fact.ModelName, fact.Ability))
-                : new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
-                    ctx.Messages.Format("CloakShowsNoShell_ShowsNoPart", fact.ModelName, fact.Ability))
+                : new XmlDiagnosticResult(
+                    ctx.Messages.Format("CloakShowsNoShell_ShowsNoPart", fact.ModelName, fact.Ability),
+                    // The look still changes, and a unit that only fades or tints may be meant.
+                    Level: DiagnosticLevel.Information)
         ];
     }
 }
@@ -66,7 +70,7 @@ public sealed class ForceCloakKeepsAttachedModelHandler : XmlDiagnosticsHandler<
     {
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("ForceCloakKeepsAttachedModel_StaysDrawn", fact.HardpointId, fact.AttachedModel))
         ];
     }
@@ -93,7 +97,7 @@ public sealed class CloakKeepsPartsHandler : XmlDiagnosticsHandler<CloakKeepsPar
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Information,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("CloakKeepsParts_StayDrawn", fact.ModelName, fact.Ability, parts))
         ];
     }

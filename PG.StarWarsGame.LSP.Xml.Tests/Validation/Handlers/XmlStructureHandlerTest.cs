@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
@@ -16,40 +17,40 @@ public sealed class XmlStructureHandlerTest
 {
     private static readonly XmlStructureHandler Sut = new();
 
-    public static TheoryData<XmlStrictnessCategory, DiagnosticId, XmlDiagnosticSeverity> Categories => new()
+    public static TheoryData<XmlStrictnessCategory, DiagnosticId, DiagnosticLevel> Categories => new()
     {
-        { XmlStrictnessCategory.MissingDeclaration, DiagnosticIds.XmlMissingDeclaration, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EndTagMismatch, DiagnosticIds.XmlEndTagMismatch, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EndTagCaseMismatch, DiagnosticIds.XmlEndTagCaseMismatch, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.StrayEndTag, DiagnosticIds.XmlStrayEndTag, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.EmptyRoot, DiagnosticIds.XmlEmptyRoot, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.MultipleRoots, DiagnosticIds.XmlMultipleRoots, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.AttributeSyntax, DiagnosticIds.XmlAttributeSyntax, XmlDiagnosticSeverity.Error },
-        { XmlStrictnessCategory.CommentSyntax, DiagnosticIds.XmlCommentSyntax, XmlDiagnosticSeverity.Error },
+        { XmlStrictnessCategory.MissingDeclaration, DiagnosticIds.XmlMissingDeclaration, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EndTagMismatch, DiagnosticIds.XmlEndTagMismatch, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EndTagCaseMismatch, DiagnosticIds.XmlEndTagCaseMismatch, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.StrayEndTag, DiagnosticIds.XmlStrayEndTag, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.EmptyRoot, DiagnosticIds.XmlEmptyRoot, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.MultipleRoots, DiagnosticIds.XmlMultipleRoots, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.AttributeSyntax, DiagnosticIds.XmlAttributeSyntax, DiagnosticLevel.Error },
+        { XmlStrictnessCategory.CommentSyntax, DiagnosticIds.XmlCommentSyntax, DiagnosticLevel.Error },
         {
-            XmlStrictnessCategory.UnexpectedEndOfFile, DiagnosticIds.XmlUnexpectedEndOfFile, XmlDiagnosticSeverity.Error
+            XmlStrictnessCategory.UnexpectedEndOfFile, DiagnosticIds.XmlUnexpectedEndOfFile, DiagnosticLevel.Error
         },
         {
             XmlStrictnessCategory.MalformedDeclaration, DiagnosticIds.XmlMalformedDeclaration,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
-        { XmlStrictnessCategory.StrayAmpersand, DiagnosticIds.XmlStrayAmpersand, XmlDiagnosticSeverity.Warning },
-        { XmlStrictnessCategory.StrictOnly, DiagnosticIds.XmlStrictOnly, XmlDiagnosticSeverity.Warning },
+        { XmlStrictnessCategory.StrayAmpersand, DiagnosticIds.XmlStrayAmpersand, DiagnosticLevel.Warning },
+        { XmlStrictnessCategory.StrictOnly, DiagnosticIds.XmlStrictOnly, DiagnosticLevel.Warning },
         {
             XmlStrictnessCategory.CharacterDataAfterChild, DiagnosticIds.XmlCharacterDataAfterChild,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
         {
             XmlStrictnessCategory.UntrimmedValueCharacter, DiagnosticIds.XmlUntrimmedValueCharacter,
-            XmlDiagnosticSeverity.Warning
+            DiagnosticLevel.Warning
         },
-        { XmlStrictnessCategory.CommentInsideValue, DiagnosticIds.XmlCommentInsideValue, XmlDiagnosticSeverity.Warning }
+        { XmlStrictnessCategory.CommentInsideValue, DiagnosticIds.XmlCommentInsideValue, DiagnosticLevel.Warning }
     };
 
     [Theory]
     [MemberData(nameof(Categories))]
     public void EachCategory_HasItsOwnIdAndSeverity(XmlStrictnessCategory category, DiagnosticId id,
-        XmlDiagnosticSeverity severity)
+        DiagnosticLevel severity)
     {
         var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5,
             new CatalogueText("XmlGameReader_NoRootElementGameDrops"), category);
@@ -57,6 +58,41 @@ public sealed class XmlStructureHandlerTest
         Assert.Equal(id, d.Id);
         Assert.Equal(severity, d.Severity);
         Assert.Equal("No root element: The game drops the whole file", d.Message);
+    }
+
+    // EaW reads a mismatched end tag with a message where FoC drops the file: the same id, a warning,
+    // and a message that names both games.
+    [Theory]
+    [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_EndTagDoesNotMatch",
+        "End tag </Name> does not match <Unit>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file")]
+    [InlineData(XmlStrictnessCategory.EndTagCaseMismatch, "XmlGameReader_EndTagDoesNotMatch",
+        "End tag </Name> does not match <Unit>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file")]
+    [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_NeverClosedGameReadsWhere",
+        "<Name> is never closed: Empire at War reads </Unit> in its place with a message, and Forces of Corruption drops the whole file")]
+    public void MismatchedEndTag_InAnEawProject_IsAWarningNamingBothGames(XmlStrictnessCategory category,
+        string reason, string message)
+    {
+        var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5, new CatalogueText(reason, "Name", "Unit"),
+            category);
+        var eaw = XmlHandlerTestFixtures.EmptyCtx with { Game = TargetGame.EAW };
+
+        var d = Assert.Single(Sut.Handle(fact, eaw));
+
+        Assert.Equal(XmlStructureHandler.IdOf(category), d.Id);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
+        Assert.Equal(message, d.Message);
+    }
+
+    [Fact]
+    public void MismatchedEndTag_InAFocProject_StaysAnError()
+    {
+        var fact = new XmlStructureFact("file:///test.xml", 3, 2, 5,
+            new CatalogueText("XmlGameReader_EndTagDoesNotMatch", "Name", "Unit"),
+            XmlStrictnessCategory.EndTagMismatch);
+
+        var d = Assert.Single(Sut.Handle(fact, XmlHandlerTestFixtures.EmptyCtx));
+
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -74,7 +110,7 @@ public sealed class XmlStructureHandlerTest
             var id = row.Data.Item2;
             var severity = row.Data.Item3;
             Assert.Equal(
-                (int)(severity == XmlDiagnosticSeverity.Error ? DiagnosticGroup.Syntax : DiagnosticGroup.XmlStrictness),
+                (int)(severity == DiagnosticLevel.Error ? DiagnosticGroup.Syntax : DiagnosticGroup.XmlStrictness),
                 id.Group);
         }
     }

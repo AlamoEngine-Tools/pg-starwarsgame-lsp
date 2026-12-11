@@ -14,9 +14,9 @@ namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
 
 public sealed class LuaGlobalScopeAnalyzerTest
 {
-    private const string CurrentUri = "file:///scripts/story/myscript.lua";
-    private const string LibUri = "file:///scripts/library/mylib.lua";
-    private const string OtherUri = "file:///scripts/other/other.lua";
+    private const string CurrentUri = "file:///mod/data/scripts/story/myscript.lua";
+    private const string LibUri = "file:///mod/data/scripts/library/mylib.lua";
+    private const string OtherUri = "file:///mod/data/scripts/miscellaneous/other.lua";
 
     private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
@@ -106,7 +106,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             new LuaStubFile("api.d.lua", "function Find_Player(name) end\n"),
             new LuaStubFile("pgbase.d.lua", "---@param time number\nfunction Sleep(time) end\n")
         ]);
-        var index = AddCurrentDoc(IndexWithLibGlobal("Sleep", "file:///scripts/library/pgbase.lua"));
+        var index = AddCurrentDoc(IndexWithLibGlobal("Sleep", "file:///mod/data/scripts/library/pgbase.lua"));
         var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "Sleep(1)", index, schema, s_fileHelper,
             TestCatalogues.English);
         var diagnostic = Assert.Single(result);
@@ -225,7 +225,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     {
         // Both LibUri (library by path) and OtherUri (dependency - required by a third file)
         // are shared files. Globals from both should trigger missing-require warnings.
-        const string requirer = "file:///scripts/ai/plan_x.lua";
+        const string requirer = "file:///mod/data/scripts/ai/plan_x.lua";
         const string text = """
                             HelperA()
                             HelperB()
@@ -299,6 +299,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
 
         var diag = Assert.Single(result);
         Assert.Equal(DiagnosticSeverity.Hint, diag.Severity);
+        Assert.Equal(DiagnosticIds.LuaUnusedRequire.ToString(), diag.Code?.String);
         Assert.Contains("mylib", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -365,8 +366,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     {
         // A requires B (in text), B.RequireArgs = ["c"] (so B transitively requires C),
         // C defines Foo → A calls Foo() → no warning.
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
                             require("b")
                             Foo()
@@ -423,7 +424,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         // A requires B (direct). B requires C and exports no globals used by A.
         // The unused-require hint should appear for B (A doesn't use B's exports),
         // NOT be suppressed because B transitively depends on something else.
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = """require("b")""";
         var symFoo = new GameSymbol("Foo", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(uriB, 0, null), null);
@@ -453,8 +454,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_DirectCycle_EmitsError()
     {
         // A requires B (in text), B.RequireArgs = ["a"] → B transitively requires A back → cycle.
-        const string uriA = "file:///scripts/a.lua";
-        const string uriB = "file:///scripts/b.lua";
+        const string uriA = "file:///mod/data/scripts/library/a.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = """require("b")""";
         var docB = new DocumentIndex(uriB, 1, [], [],
             ImmutableArray.Create("a")); // B requires "a" → resolves back to uriA
@@ -479,9 +480,9 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_IndirectCycle_EmitsError()
     {
         // A requires B (text), B.RequireArgs = ["c"], C.RequireArgs = ["a"] → A→B→C→A cycle.
-        const string uriA = "file:///scripts/a.lua";
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriA = "file:///mod/data/scripts/library/a.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """require("b")""";
         var docB = new DocumentIndex(uriB, 1, [], [], ImmutableArray.Create("c"));
         var docC = new DocumentIndex(uriC, 1, [], [], ImmutableArray.Create("a"));
@@ -695,13 +696,14 @@ public sealed class LuaGlobalScopeAnalyzerTest
             d.Message.Text().Contains("overrides", StringComparison.OrdinalIgnoreCase)).ToList();
         var warning = Assert.Single(overrideWarnings);
         Assert.Contains("Foo", warning.Message.Text());
+        Assert.Equal(DiagnosticIds.LuaRequiredGlobalOverridden.ToString(), warning.Code?.String);
     }
 
     [Fact]
     public void Analyze_TransitivelyRequiredFile_GlobalRedeclared_EmitsOverrideWarning()
     {
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
                             require("b")
                             function Foo() end
@@ -813,8 +815,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_RequiredFile_AlreadyTransitivelyRequired_EmitsRedundantWarning()
     {
         // A requires both B and C; B transitively requires C → require("c") is redundant.
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
                             require("b")
                             require("c")
@@ -843,8 +845,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_RequiredFiles_NoTransitiveOverlap_NoRedundantWarning()
     {
         // A requires B and C; neither requires the other → no redundant.
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
                             require("b")
                             require("c")
@@ -869,7 +871,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_SingleRequire_NoRedundantWarning()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = """require("b")""";
         var index = GameIndex.Empty with
         {
@@ -889,8 +891,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_RedundantRequire_MessageMentionsCoveringModule()
     {
         // A requires PGStateMachine and PGBase; PGStateMachine.RequireArgs=["pgbase"].
-        const string uriSm = "file:///scripts/pgstatemachine.lua";
-        const string uriBase = "file:///scripts/pgbase.lua";
+        const string uriSm = "file:///mod/data/scripts/library/pgstatemachine.lua";
+        const string uriBase = "file:///mod/data/scripts/library/pgbase.lua";
         const string text = """
                             require("PGStateMachine")
                             require("PGBase")
@@ -918,9 +920,9 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_DeepTransitiveRedundant_EmitsWarning()
     {
         // A requires B and D; B→C→D (deep chain) → require("d") is redundant.
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
-        const string uriD = "file:///scripts/d.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
+        const string uriD = "file:///mod/data/scripts/library/d.lua";
         const string text = """
                             require("b")
                             require("d")
@@ -951,7 +953,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_SameRequireTwice_EmitsDuplicateWarningOnSecond()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = "require(\"b\")\nrequire(\"b\")";
         var index = GameIndex.Empty with
         {
@@ -973,7 +975,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_SameRequireThreeTimes_EmitsTwoDuplicateWarnings()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = "require(\"b\")\nrequire(\"b\")\nrequire(\"b\")";
         var index = GameIndex.Empty with
         {
@@ -993,7 +995,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_SingleRequire_NoDuplicateWarning()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = "require(\"b\")";
         var index = GameIndex.Empty with
         {
@@ -1011,8 +1013,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_DifferentRequires_NoDuplicateWarning()
     {
-        const string uriB = "file:///scripts/b.lua";
-        const string uriC = "file:///scripts/c.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
+        const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = "require(\"b\")\nrequire(\"c\")";
         var index = GameIndex.Empty with
         {
@@ -1050,7 +1052,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_DuplicateRequire_DiagnosticCodeIsDuplicateRequire()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = "require(\"b\")\nrequire(\"b\")";
         var index = GameIndex.Empty with
         {
@@ -1070,7 +1072,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_DuplicateRequire_MessageMentionsOriginalLineNumber()
     {
-        const string uriB = "file:///scripts/b.lua";
+        const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = "require(\"b\")\nrequire(\"b\")";
         var index = GameIndex.Empty with
         {
@@ -1095,7 +1097,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         // PlanB is standalone (nobody requires it). CurrentUri uses "Definitions" which happens
         // to be defined in PlanB, but CurrentUri also defines its own Definitions.
         // After sandbox isolation: PlanB's global is invisible → no missing-require warning.
-        const string planB = "file:///scripts/ai/plan_b.lua";
+        const string planB = "file:///mod/data/scripts/ai/plan_b.lua";
         const string text = """
                             function Definitions() end
                             Definitions()
@@ -1123,7 +1125,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     {
         // PlanB defines UniqueHelper(). CurrentUri calls UniqueHelper() but doesn't define it.
         // PlanB is standalone (nobody requires it) → UniqueHelper is invisible → no warning.
-        const string planB = "file:///scripts/ai/plan_b.lua";
+        const string planB = "file:///mod/data/scripts/ai/plan_b.lua";
         const string text = "UniqueHelper()";
         var sym = new GameSymbol("UniqueHelper", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(planB, 0, null), null);
@@ -1159,8 +1161,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_DependencyGlobalUsedByStandalone_NotRequired_EmitsWarning()
     {
         // Dependency files (Tier 2: required by some other file) are shared - their globals trigger warnings.
-        const string depUri = "file:///scripts/pgstatemachine.lua";
-        const string requirer = "file:///scripts/ai/plan_x.lua";
+        const string depUri = "file:///mod/data/scripts/library/pgstatemachine.lua";
+        const string requirer = "file:///mod/data/scripts/ai/plan_x.lua";
         const string text = "StateMachineInit()";
         var sym = new GameSymbol("StateMachineInit", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(depUri, 0, null), null);
@@ -1198,7 +1200,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             new FileOrigin(OtherUri, 0, null), null);
         var libDoc = new DocumentIndex(LibUri, 1, [symA], []);
         // Make OtherUri a dependency so it's in the shared set
-        const string requirer = "file:///scripts/ai/plan_x.lua";
+        const string requirer = "file:///mod/data/scripts/ai/plan_x.lua";
         var otherDoc = new DocumentIndex(OtherUri, 1, [symB], []);
         var requirerDoc = new DocumentIndex(requirer, 1, [], [], ImmutableArray.Create("other"));
         var index = GameIndex.Empty with
@@ -1226,10 +1228,10 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_ALibrarysHook_IsInScopeWhereARequiringStateDefinesIt(bool definerRequiresLibrary,
         bool warns)
     {
-        const string library = "file:///scripts/library/pgbasedefinitions.lua";
-        const string definer = "file:///scripts/freestore/galacticherofreestore.lua";
-        const string requirer = "file:///scripts/freestore/galacticfreestore.lua";
-        const string elsewhere = "file:///scripts/ai/plan_x.lua";
+        const string library = "file:///mod/data/scripts/library/pgbasedefinitions.lua";
+        const string definer = "file:///mod/data/scripts/freestore/galacticherofreestore.lua";
+        const string requirer = "file:///mod/data/scripts/freestore/galacticfreestore.lua";
+        const string elsewhere = "file:///mod/data/scripts/ai/plan_x.lua";
         var sym = new GameSymbol("Definitions", GameSymbolKind.LuaGlobal, null, new FileOrigin(definer, 0, null),
             null);
         var index = GameIndex.Empty with
@@ -1257,10 +1259,10 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [InlineData(false, true)]
     public void Analyze_ALibrarysHook_IsInScopeWhereARequiringScriptDefinesIt(bool scriptDefinesIt, bool warns)
     {
-        const string library = "file:///scripts/library/pgstatemachine.lua";
-        const string script = "file:///scripts/gameobject/darthvader.lua";
-        const string unrelated = "file:///scripts/freestore/galacticherofreestore.lua";
-        const string itsRequirer = "file:///scripts/freestore/galacticfreestore.lua";
+        const string library = "file:///mod/data/scripts/library/pgstatemachine.lua";
+        const string script = "file:///mod/data/scripts/gameobject/darthvader.lua";
+        const string unrelated = "file:///mod/data/scripts/freestore/galacticherofreestore.lua";
+        const string itsRequirer = "file:///mod/data/scripts/freestore/galacticfreestore.lua";
         var shared = new GameSymbol("Definitions", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(unrelated, 0, null), null);
         var own = new GameSymbol("Definitions", GameSymbolKind.LuaGlobal, null, new FileOrigin(script, 0, null),
@@ -1282,5 +1284,71 @@ public sealed class LuaGlobalScopeAnalyzerTest
             EmptySchema, s_fileHelper, TestCatalogues.English);
 
         Assert.Equal(warns, result.Any(d => d.Message.Text().Contains("Definitions")));
+    }
+
+    // ── one file required under two spellings ────────────────────────────────
+
+    private const string EventsUri = "file:///mod/data/scripts/library/pgevents.lua";
+    private const string CommandsUri = "file:///mod/data/scripts/library/pgcommands.lua";
+
+    private static GameIndex IndexWithEventsRequiring(string commandsSpelling)
+    {
+        return GameIndex.Empty with
+        {
+            Documents = GameIndex.Empty.Documents
+                .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
+                .Add(EventsUri, new DocumentIndex(EventsUri, 1, [], [], ImmutableArray.Create(commandsSpelling)))
+                .Add(CommandsUri, new DocumentIndex(CommandsUri, 1, [], []))
+        };
+    }
+
+    // Measured: _LOADED is keyed by the name as written and the file is found without regard to
+    // case, so a second spelling runs the file again - the shipped intervention scripts do it with
+    // PGCommands and pgcommands.
+    [Fact]
+    public void Analyze_AFileRequiredUnderTwoSpellings_IsReportedOnTheScriptsOwnRequire()
+    {
+        const string text = """
+                            require("pgevents")
+                            require("pgcommands")
+                            """;
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("PGCommands"),
+            EmptySchema, s_fileHelper, TestCatalogues.English);
+
+        var twice = Assert.Single(result,
+            d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString());
+        Assert.Equal(1, twice.Range.Start.Line);
+        Assert.Equal(DiagnosticSeverity.Warning, twice.Severity);
+        Assert.Contains("'PGCommands'", twice.Message.Text());
+    }
+
+    [Fact]
+    public void Analyze_AFileRequiredUnderOneSpelling_IsNotReported()
+    {
+        const string text = """
+                            require("pgevents")
+                            require("PGCommands")
+                            """;
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("PGCommands"),
+            EmptySchema, s_fileHelper, TestCatalogues.English);
+
+        Assert.DoesNotContain(result,
+            d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString());
+    }
+
+    [Fact]
+    public void Analyze_TwoSpellingsInTheSameScript_AreEachReported()
+    {
+        const string text = """
+                            require("PGCommands")
+                            require("pgcommands")
+                            """;
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("x"),
+            EmptySchema, s_fileHelper, TestCatalogues.English);
+
+        Assert.Equal(2, result.Count(d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString()));
     }
 }

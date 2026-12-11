@@ -268,7 +268,8 @@ Scripts under the declared `scripts` directories are indexed and checked.
   release that never empties the event queue
 - **Lua 5.0, as the game runs it** - `#`, `%`, `...` as a value and long strings with `=` levels are Lua 5.1 and
   reported as errors (`Syntax3011`): the game does not load a script that uses them. A long comment with `=` levels
-  over several lines is reported too: Lua 5.0 reads `--[=[` as a line comment and the rest as code
+  over several lines is reported too: Lua 5.0 reads `--[=[` as a line comment and the rest as code. So are a label,
+  which is Lua 5.2, and a statement after `break` or `return`, which Lua 5.0 allows only as a block's last statement
 
 ### Lua analyzer
 
@@ -406,14 +407,14 @@ A directive may share a longer comment. A scope with no target (an `-object` dir
 directive) covers its own line only.
 
 Project-wide suppressions live in `.aetswg/suppressions.json`, written by the **across the project** quick fix. Commit
-that file.
+that file. They also silence the model preview's problem list, which no comment can reach.
 
 ### Lists, wildcards, and reasons
 
 Several ids per directive, comma-separated; a note after `reason::`:
 
 ```xml
-<!-- aetswg:suppress aetswg-010-0002, aetswg-010-0003 reason:: deliberate shadow, cleared with the art team -->
+<!-- aetswg:suppress aetswg-010-0006, aetswg-010-0008 reason:: deliberate override, cleared with the art team -->
 ```
 
 `*` in place of the number silences a group, e.g. `aetswg-004-*` for every asset-file check:
@@ -435,7 +436,7 @@ Several ids per directive, comma-separated; a note after `reason::`:
 | `aetswg-013-*` | Suppression comments themselves                                                                                |
 | `aetswg-014-*` | Model preview: what assembling a unit or reading a particle file found                                         |
 | `aetswg-015-*` | XML strictness: XML the game reads that standard tools reject, or reads differently                            |
-| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unreachable code, annotation errors |
+| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unbalanced assignments, annotation errors |
 
 Groups classify the problem, not the language: `aetswg-001-*` covers XML and Lua alike.
 
@@ -444,6 +445,7 @@ Groups classify the problem, not the language: `aetswg-001-*` covers XML and Lua
 - `aetswg-013-0001` - an entry that is not an id or wildcard (typo, or missing leading zeros: `aetswg-4-1` for
   `aetswg-004-0001`)
 - `aetswg-013-0002` - a directive naming no diagnostic
+- `aetswg-013-0003` - an entry naming no rule, no group, or a retired rule
 
 Only the bad entry is rejected; the rest of the list applies. Silence these with `aetswg-013-*`.
 

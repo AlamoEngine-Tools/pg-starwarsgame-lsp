@@ -54,6 +54,7 @@ using PG.StarWarsGame.LSP.Server.Localisation;
 using PG.StarWarsGame.LSP.Server.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Project;
+using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Server.ShipNames;
 using PG.StarWarsGame.LSP.Server.Startup;
 using PG.StarWarsGame.LSP.Server.Status;
@@ -338,8 +339,6 @@ public static class ServerConfigurator
                 // Story-dialog (.txt) language service, scoped by the pgproj storyDialog node.
                 services.AddSingleton<IStoryDialogScope, StoryDialogScopeService>();
                 services.AddSingleton<DialogFactProducer>();
-                services.AddSingleton<IDialogDiagnosticsHandler, UnknownDialogCommandHandler>();
-                services.AddSingleton<IDialogDiagnosticsHandler, DialogCommandArityHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, DialogArgValueHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, UntestedDialogCommandHandler>();
                 services.AddSingleton<IDialogDiagnosticsHandler, DialogArgReferenceHandler>();
@@ -605,6 +604,18 @@ public static class ServerConfigurator
                 services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<ModelTextureIndex>());
                 services.AddSingleton<IModelTextureIndex>(sp =>
                     sp.GetRequiredService<ModelTextureIndex>());
+
+                // The bone names an animation clip carries, for the animation override check; behind the
+                // Core-side contract for the same reason.
+                services.AddSingleton<AnimationTrackIndex>();
+                services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+                services.AddSingleton<IAnimationTrackIndex>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+
+                // The game the loaded project targets, for the rules the two executables answer
+                // differently. Read through the reload service on each use and resolved lazily: the
+                // reload service reaches the indexer, which reaches the diagnostics publisher.
+                services.AddSingleton<ITargetGameSource>(sp =>
+                    new ProjectTargetGameSource(sp.GetRequiredService<IModProjectReloadService>));
 
                 // Assembles a unit from its XML. Holds no index: every build captures one snapshot
                 // and passes it down, so a re-index mid-build cannot mix two into one scene, and a

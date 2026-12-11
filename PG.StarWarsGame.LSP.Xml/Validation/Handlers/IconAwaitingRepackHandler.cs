@@ -49,7 +49,7 @@ public sealed class IconAwaitingRepackHandler : XmlDiagnosticsHandler<XmlTagValu
 
         return
         [
-            new XmlDiagnosticResult(XmlDiagnosticSeverity.Warning,
+            new XmlDiagnosticResult(
                 ctx.Messages.Format("IconAwaitingRepack_IconExistsAsASource", value))
         ];
     }

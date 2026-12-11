@@ -12,7 +12,6 @@ using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
 using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -38,7 +37,7 @@ internal static class LuaGlobalScopeAnalyzer
         var diagnostics = new List<LspDiagnostic>();
 
         // Phase 1: collect resolved require calls.
-        var requireCalls = CollectRequireCalls(root, index.Documents, fileHelper, documentUri);
+        var requireCalls = CollectRequireCalls(root, index.Documents);
         var requiredUris = new HashSet<string>(
             requireCalls.Where(r => r.ResolvedUri is not null).Select(r => r.ResolvedUri!),
             StringComparer.OrdinalIgnoreCase);
@@ -60,7 +59,7 @@ internal static class LuaGlobalScopeAnalyzer
         // Phase 3: missing-require diagnostics (uses transitive set + locallyBound skip).
         EmitMissingRequireDiagnostics(
             root, documentUri, index, schemaProvider,
-            locallyBound, transitiveRequiredUris, sharedUris, new Requirers(index.Documents, fileHelper),
+            locallyBound, transitiveRequiredUris, sharedUris, new Requirers(index.Documents),
             diagnostics, messages);
 
         // Phase 4: unused-require diagnostics (transitive scope per required file).
@@ -79,12 +78,14 @@ internal static class LuaGlobalScopeAnalyzer
         // Phase 8: duplicate require diagnostics.
         EmitDuplicateRequireDiagnostics(requireCalls, diagnostics, messages);
 
+        // Phase 9: a file the chain requires under two spellings.
+        EmitTwoSpellingsDiagnostics(requireCalls, index.Documents, diagnostics, messages);
+
         return diagnostics;
     }
 
-    private static List<RequireCall> CollectRequireCalls(
-        SyntaxNode root, IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper,
-        string callerUri)
+    private static List<RequireCall> CollectRequireCalls(SyntaxNode root,
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var calls = new List<RequireCall>();
 
@@ -95,7 +96,7 @@ internal static class LuaGlobalScopeAnalyzer
             var arg = ExtractStringArg(call);
             if (arg is null) continue;
 
-            var resolved = LuaRequireResolver.Resolve(arg, documents, fileHelper, callerUri);
+            var resolved = LuaRequireResolver.Resolve(arg, documents);
             calls.Add(new RequireCall(arg, resolved, call));
         }
 
@@ -159,7 +160,7 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaGlobalNotRequired.DeclaredLevel.ToLsp(),
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaGlobalNotRequired.ToString()),
                 Message = messages.Format("LuaGlobalScope_DefinedInNotRequired", name, filename),
                 Range = new LspRange(
@@ -182,7 +183,7 @@ internal static class LuaGlobalScopeAnalyzer
     }
 
     /// <summary>The files requiring a file, transitively: the states that hold it are theirs.</summary>
-    private sealed class Requirers(IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper)
+    private sealed class Requirers(IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         private readonly Dictionary<string, HashSet<string>> _cache = new(StringComparer.OrdinalIgnoreCase);
         private Dictionary<string, List<string>>? _requiredBy;
@@ -212,7 +213,7 @@ internal static class LuaGlobalScopeAnalyzer
                 if (doc.RequireArgs.IsDefaultOrEmpty) continue;
                 foreach (var arg in doc.RequireArgs)
                 {
-                    var resolved = LuaRequireResolver.Resolve(arg, documents, fileHelper, caller);
+                    var resolved = LuaRequireResolver.Resolve(arg, documents);
                     if (resolved is null) continue;
                     if (!map.TryGetValue(resolved, out var callers)) map[resolved] = callers = [];
                     callers.Add(caller);
@@ -279,7 +280,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Hint,
+                Severity = DiagnosticIds.LuaUnusedRequire.DeclaredLevel.ToLsp(),
+                Code = new LspDiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
                 Message = messages.Format("LuaGlobalScope_UnusedRequire", arg),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
@@ -315,7 +317,7 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Error,
+                Severity = DiagnosticIds.LuaCyclicRequire.DeclaredLevel.ToLsp(),
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaCyclicRequire.ToString()),
                 Message = messages.Format("LuaGlobalScope_CyclicRequire", arg),
                 Range = new LspRange(
@@ -362,7 +364,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             diagnostics.Add(new LspDiagnostic
             {
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaRequiredGlobalOverridden.DeclaredLevel.ToLsp(),
+                Code = new LspDiagnosticCode(DiagnosticIds.LuaRequiredGlobalOverridden.ToString()),
                 Message = messages.Format("LuaGlobalScope_OverridesRequired", name),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
@@ -399,6 +402,14 @@ internal static class LuaGlobalScopeAnalyzer
 
             if (!transitiveOfOthers.Contains(thisUri)) continue;
 
+            // Covered only under another spelling, this require runs the file again: that is the
+            // two-spellings finding, not a redundant one.
+            var others = requireCalls.Where(r =>
+                !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase));
+            if (!SpellingsInChain(others, index.Documents).TryGetValue(thisUri, out var spellings) ||
+                !spellings.Contains(arg))
+                continue;
+
             // Find which direct require already covers this one (for the message).
             var coveringArg = resolved
                 .Where(r => !string.Equals(r.ResolvedUri, thisUri, StringComparison.OrdinalIgnoreCase))
@@ -417,7 +428,7 @@ internal static class LuaGlobalScopeAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaRedundantRequire.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaRedundantRequire.DeclaredLevel.ToLsp(),
                 Message =
                     messages.Format("LuaGlobalScope_RedundantRequire", arg, coveringArg),
                 Range = new LspRange(
@@ -434,12 +445,14 @@ internal static class LuaGlobalScopeAnalyzer
         List<RequireCall> requireCalls,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
-        // Key: resolved URI when available (case-insensitive), otherwise the raw arg.
-        var seen = new Dictionary<string, RequireCall>(StringComparer.OrdinalIgnoreCase);
+        // Key: the file and the name exactly as written. The game remembers a required file by that
+        // name, so only the same spelling is a duplicate that does nothing; another spelling runs the
+        // file again and is the two-spellings finding.
+        var seen = new Dictionary<(string File, string Name), RequireCall>();
 
         foreach (var rc in requireCalls)
         {
-            var key = rc.ResolvedUri ?? rc.Arg;
+            var key = (rc.ResolvedUri?.ToLowerInvariant() ?? string.Empty, rc.Arg);
             if (!seen.TryGetValue(key, out var first))
             {
                 seen[key] = rc;
@@ -454,13 +467,73 @@ internal static class LuaGlobalScopeAnalyzer
             diagnostics.Add(new LspDiagnostic
             {
                 Code = new LspDiagnosticCode(DiagnosticIds.LuaDuplicateRequire.ToString()),
-                Severity = LspDiagnosticSeverity.Warning,
+                Severity = DiagnosticIds.LuaDuplicateRequire.DeclaredLevel.ToLsp(),
                 Message = messages.Format("LuaGlobalScope_DuplicateRequire", rc.Arg, firstLine),
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
                     new LspPosition(end.Line, end.Character)),
                 Source = AppProperties.LspServerId
             });
+        }
+    }
+
+    // ── phase 9: one file under two spellings ─────────────────────────────────
+
+    // Measured: the game keys a required file by its name exactly as written but finds the file
+    // without regard to case, so every spelling of one file in a script's chain runs it once more.
+    private static void EmitTwoSpellingsDiagnostics(
+        List<RequireCall> requireCalls, IReadOnlyDictionary<string, DocumentIndex> documents,
+        List<LspDiagnostic> diagnostics, IMessageCatalog messages)
+    {
+        var spellings = SpellingsInChain(requireCalls, documents);
+        foreach (var (arg, resolvedUri, callNode) in requireCalls)
+        {
+            if (resolvedUri is null || !spellings.TryGetValue(resolvedUri, out var names)) continue;
+            var other = names.Where(name => !string.Equals(name, arg, StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal).FirstOrDefault();
+            if (other is null) continue;
+
+            var span = callNode.GetLocation().GetLineSpan();
+            diagnostics.Add(new LspDiagnostic
+            {
+                Code = new LspDiagnosticCode(DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString()),
+                Severity = DiagnosticIds.LuaRequiredUnderTwoSpellings.DeclaredLevel.ToLsp(),
+                Message = messages.Format("LuaGlobalScope_RequiredUnderTwoSpellings", arg,
+                    Path.GetFileName(Uri.UnescapeDataString(resolvedUri)), other),
+                Range = new LspRange(
+                    new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
+                    new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character)),
+                Source = AppProperties.LspServerId
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Every file the given requires reach, directly or through the files they require, with the
+    ///     names it is required under, compared exactly as the game compares them.
+    /// </summary>
+    private static Dictionary<string, HashSet<string>> SpellingsInChain(
+        IEnumerable<RequireCall> requireCalls, IReadOnlyDictionary<string, DocumentIndex> documents)
+    {
+        var spellings = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Queue<string>();
+        foreach (var call in requireCalls) Note(call.Arg, call.ResolvedUri);
+        while (pending.TryDequeue(out var uri))
+            if (documents.TryGetValue(uri, out var doc) && !doc.RequireArgs.IsDefaultOrEmpty)
+                foreach (var arg in doc.RequireArgs)
+                    Note(arg, LuaRequireResolver.Resolve(arg, documents));
+        return spellings;
+
+        void Note(string name, string? uri)
+        {
+            if (uri is null) return;
+            if (!spellings.TryGetValue(uri, out var names))
+            {
+                spellings[uri] = names = new HashSet<string>(StringComparer.Ordinal);
+                pending.Enqueue(uri);
+            }
+
+            names.Add(name);
         }
     }
 

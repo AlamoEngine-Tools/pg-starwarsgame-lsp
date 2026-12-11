@@ -21,7 +21,7 @@ public sealed partial class FloatVector3Handler : SingleValueTypeHandlerBase
         if (parts.Length != 3 || parts.Any(p => !EngineNumber.TryParseFloat(p, out _)))
             return
             [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                new XmlDiagnosticResult(
                     ctx.Messages.Format("FloatVector3_IsNotAValidFloat", trimmed, fact.Tag.Tag))
             ];
 

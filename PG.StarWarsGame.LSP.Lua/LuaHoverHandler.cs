@@ -190,7 +190,7 @@ public sealed class LuaHoverHandler : IHoverProvider
             new Position(startLine, startChar),
             new Position(endLine, endChar));
 
-        var resolved = LuaRequireResolver.Resolve(requireArg, documents, fileHelper, callerUri);
+        var resolved = LuaRequireResolver.Resolve(requireArg, documents);
         string markdown;
         if (resolved is not null)
         {

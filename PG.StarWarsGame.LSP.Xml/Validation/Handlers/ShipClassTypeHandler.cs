@@ -6,22 +6,14 @@ using PG.StarWarsGame.LSP.Core.Schema;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
-public sealed class ShipClassTypeHandler : SingleValueTypeHandlerBase
+/// <summary>
+///     <c>Ship_Class</c>: a member of <c>ShipClassType</c>, which the schema fixes. Every shipped value
+///     is one, in some letter case.
+/// </summary>
+public sealed class ShipClassTypeHandler : NamedEnumValueHandlerBase
 {
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.ShipClassType;
 
     protected override XmlValueType TargetType => XmlValueType.ShipClassType;
-
-    protected override IEnumerable<XmlDiagnosticResult> HandleValue(XmlTagValueFact fact, DiagnosticsContext ctx)
-    {
-        if (fact.RawValue.Trim().Length == 0)
-            return
-            [
-                new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
-                    ctx.Messages.Format("ShipClassType_IsNotAValidShip", fact.Tag.Tag))
-            ];
-
-        return [];
-    }
 }

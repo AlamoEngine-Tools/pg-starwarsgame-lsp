@@ -84,7 +84,7 @@ public sealed class DynamicEnumValueHandlerTest
     {
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx).ToList();
         Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, results[0].Severity);
+        Assert.Equal(DiagnosticLevel.Error, results[0].Severity);
     }
 
     [Theory]
@@ -96,7 +96,7 @@ public sealed class DynamicEnumValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(FlagTag, value), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, results[0].Severity);
+        Assert.Equal(DiagnosticLevel.Error, results[0].Severity);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class DynamicEnumValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "INVALID_VALUE"), XmlHandlerTestFixtures.EmptyCtx)
             .ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Error, d.Severity);
+        Assert.Equal(DiagnosticLevel.Error, d.Severity);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class DynamicEnumValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "MADE_UP"), ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("MADE_UP", d.Message);
     }
 
@@ -213,7 +213,7 @@ public sealed class DynamicEnumValueHandlerTest
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "Fighter | UNKNOWN_CAT"), ctx).ToList();
 
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Contains("UNKNOWN_CAT", d.Message);
     }
 
@@ -306,7 +306,7 @@ public sealed class DynamicEnumValueHandlerTest
 
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(tag, "TOTALLY_UNKNOWN"), ctx).ToList();
         var d = Assert.Single(results);
-        Assert.Equal(XmlDiagnosticSeverity.Warning, d.Severity);
+        Assert.Equal(DiagnosticLevel.Warning, d.Severity);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

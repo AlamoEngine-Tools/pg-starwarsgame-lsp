@@ -24,7 +24,7 @@ public sealed class StoryParamEnumHandler : XmlDiagnosticsHandler<StoryParamFact
             if (!enumDef.Values.Any(v => string.Equals(v.Name, token, StringComparison.OrdinalIgnoreCase)))
                 return
                 [
-                    new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                    new XmlDiagnosticResult(
                         ctx.Messages.Format("StoryParamEnum_IsNotAValidValue", token, enumDef.Name))
                 ];
 

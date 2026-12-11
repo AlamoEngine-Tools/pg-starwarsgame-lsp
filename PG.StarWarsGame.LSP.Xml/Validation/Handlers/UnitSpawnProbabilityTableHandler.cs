@@ -33,7 +33,7 @@ public sealed class UnitSpawnProbabilityTableHandler : CommaSeparatedPairHandler
             if (!EngineNumber.TryParseFloat(prob, out var probability) ||
                 probability < 0.0f || probability > 1.0f)
             {
-                results.Add(AtToken(new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+                results.Add(AtToken(new XmlDiagnosticResult(
                         ctx.Messages.Format("UnitSpawnProbabilityTable_IsNotAValidSpawn", prob, fact.Tag.Tag),
                         Id: DiagnosticIds.UnitSpawnProbabilityInvalid),
                     fact, probOffset, prob.Length));
@@ -50,7 +50,7 @@ public sealed class UnitSpawnProbabilityTableHandler : CommaSeparatedPairHandler
 
     private static XmlDiagnosticResult Error(XmlTagValueFact fact, string trimmed, IMessageCatalog messages)
     {
-        return new XmlDiagnosticResult(XmlDiagnosticSeverity.Error,
+        return new XmlDiagnosticResult(
             messages.Format("UnitSpawnProbabilityTable_IsNotAValidSpawn2", trimmed, fact.Tag.Tag));
     }
 }

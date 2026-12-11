@@ -12,7 +12,7 @@ internal static class ValueTypeHint
     {
         return tag.ValueType switch
         {
-            XmlValueType.Float =>
+            XmlValueType.Float or XmlValueType.Double =>
                 messages.Format("ValueTypeHint_FormatF"),
 
             XmlValueType.NormalizedFloat =>
@@ -26,9 +26,6 @@ internal static class ValueTypeHint
 
             XmlValueType.SfxPercentage =>
                 messages.Format("ValueTypeHint_FormatInteger"),
-
-            XmlValueType.HardwareUInt =>
-                messages.Format("ValueTypeHint_FormatUnsignedInteger"),
 
             XmlValueType.UvSlotIndex =>
                 messages.Format("ValueTypeHint_FormatInteger2"),

@@ -6,8 +6,10 @@ using PG.StarWarsGame.LSP.Core.Schema;
 namespace PG.StarWarsGame.LSP.Story.Dialog;
 
 /// <summary>
-///     Pairs every parsed dialog command with its <c>StoryDialogCommand</c> schema definition so
-///     the handlers stay schema-driven - no hardcoded command table in C#.
+///     Pairs every parsed dialog command with its <c>StoryDialogCommand</c> schema definition, so the
+///     handlers judge arguments by the schema's parameters. Which words are commands, and how many
+///     words each reads, is the game's own table in <see cref="StoryDialogKeywords" />; a test holds the
+///     schema to it.
 /// </summary>
 public sealed class DialogFactProducer(ISchemaProvider schema)
 {

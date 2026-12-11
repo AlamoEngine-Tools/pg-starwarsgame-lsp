@@ -391,8 +391,8 @@ public sealed class StoryChainScanner
             // Vanilla data ships broken story links (debug plots); a user cannot fix those in a
             // baseline-shipped file, so problems there are warnings instead of errors.
             var severity = resolver.IsKnownToBaseline(origin.SourceFile)
-                ? XmlDiagnosticSeverity.Warning
-                : XmlDiagnosticSeverity.Error;
+                ? DiagnosticLevel.Warning
+                : DiagnosticIds.StoryChain.DeclaredLevel;
             Problems.Add(new StoryChainProblem(origin.SourceFile, origin.DocumentUri,
                 origin.Line, origin.Column, origin.Line, origin.Column + origin.Reference.Length,
                 kind, origin.Reference, message, severity));

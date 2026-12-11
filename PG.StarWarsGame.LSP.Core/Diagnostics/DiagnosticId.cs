@@ -45,6 +45,34 @@ public readonly record struct DiagnosticId
     /// <summary>Number within the group, unique per group.</summary>
     public int Number { get; }
 
+    /// <summary>
+    ///     The level the rule declares in <see cref="DiagnosticIds" />, or <see langword="null" /> for an
+    ///     id no rule declares (a retired one, or one mapped from another tool's numbering).
+    /// </summary>
+    /// <remarks>
+    ///     Looked up rather than stored: a stored level would join the record's equality, and an id
+    ///     parsed back from a suppression comment would stop matching the one it names.
+    /// </remarks>
+    // A lookup, not part of the id: a serializer that walks properties must not write it.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DiagnosticLevel? DefaultLevel => DiagnosticIds.DefaultLevelOf(this);
+
+    /// <summary>The level the rule declares, for code raising an id it knows is declared.</summary>
+    /// <exception cref="InvalidOperationException">No rule declares this id.</exception>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DiagnosticLevel DeclaredLevel =>
+        DefaultLevel ?? throw new InvalidOperationException($"{this} declares no default level.");
+
+    /// <summary>
+    ///     <paramref name="level" /> as an override of this id's default, or <see langword="null" /> when
+    ///     it is the default. For a level computed from data, which promotes or demotes only for some
+    ///     values: a map slot costs what the id declares, a texture slot less.
+    /// </summary>
+    public DiagnosticLevel? LevelUnlessDefault(DiagnosticLevel level)
+    {
+        return level == DefaultLevel ? null : level;
+    }
+
     public override string ToString()
     {
         return string.Create(CultureInfo.InvariantCulture, $"{Prefix}-{Group:D3}-{Number:D4}");

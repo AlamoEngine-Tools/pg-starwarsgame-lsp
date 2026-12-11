@@ -210,6 +210,34 @@ public sealed class LuaDiagnosticsPublisherTest
         Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(published.Last()));
     }
 
+    // Loretta accepts a statement after return; the analyzer does not, so ours speaks only without it.
+    [Fact]
+    public void AStatementAfterReturn_IsOursOnlyWithoutTheAnalyzer()
+    {
+        const string text = "function f()\n  return 1\n  print(2)\nend";
+        var (withAnalyzer, host, _, index) = BuildWithAnalyzer();
+        host.With(LuaUri, text);
+        index.Raise(GameIndex.Empty);
+        var (withoutAnalyzer, hostWithout, _, indexWithout) = BuildWithAnalyzer(false);
+        hostWithout.With(LuaUri, text);
+        indexWithout.Raise(GameIndex.Empty);
+
+        Assert.DoesNotContain(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(withAnalyzer.Last()));
+        Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(withoutAnalyzer.Last()));
+    }
+
+    // A label is read without a word by the analyzer and, with goto accepted, by this parser too.
+    [Fact]
+    public void WithTheAnalyzerRunning_ALabelIsStillReported()
+    {
+        var (published, host, _, index) = BuildWithAnalyzer();
+        host.With(LuaUri, "::top::\nprint(1)");
+
+        index.Raise(GameIndex.Empty);
+
+        Assert.Contains(DiagnosticIds.LuaSyntaxNotInLua50.ToString(), Codes(published.Last()));
+    }
+
     [Fact]
     public void WithoutTheAnalyzer_OurOwnParserStillReportsSyntaxErrors()
     {
@@ -361,7 +389,7 @@ public sealed class LuaDiagnosticsPublisherTest
     [Fact]
     public void OnIndexChanged_TransitionToAnUnregisteredState_PublishesTheStateMachineDiagnostic()
     {
-        const string library = "file:///library/pgstatemachine.lua";
+        const string library = "file:///mods/mymod/data/scripts/library/pgstatemachine.lua";
         var (_, published, indexService, workspaceHost) = Build();
         workspaceHost.With(LuaUri, "require(\"PGStateMachine\")\nSet_Next_State(\"Nowhere\")\n");
         workspaceHost.With(library, "function Define_State(s, f) end\n" +
@@ -630,6 +658,24 @@ public sealed class LuaDiagnosticsPublisherTest
         Assert.Equal(DiagnosticSeverity.Error, diag.Severity);
         Assert.Contains("UNIT_A", diag.Message.Text());
         Assert.Contains("Faction", diag.Message.Text());
+    }
+
+    // The XML side reports a target of the wrong type as a type mismatch; a suppression of it has to
+    // cover the same finding in a script.
+    [Fact]
+    public void OnIndexChanged_TypeMismatch_CarriesTheXmlSidesId()
+    {
+        var (_, published, indexService, workspaceHost) = Build();
+        workspaceHost.With(LuaUri, """Find_Player("UNIT_A")""");
+        var symbol = new GameSymbol("UNIT_A", GameSymbolKind.XmlObject, "Unit",
+            new FileOrigin(XmlUri, 0, null), null);
+        var index = IndexWithLuaRef(LuaUri, "UNIT_A",
+            "Faction", symbol);
+
+        indexService.Raise(index);
+
+        var diag = Assert.Single(Assert.Single(published).Diagnostics);
+        Assert.Equal(DiagnosticIds.TypeMismatch.ToString(), diag.Code?.String);
     }
 
     [Fact]

@@ -31,6 +31,6 @@ public sealed class HardpointUnhittableHandler : XmlDiagnosticsHandler<Hardpoint
             ? ctx.Messages.Format("HardpointUnhittable_SharesItsCollisionMeshWith", fact.HardpointId, first)
             : ctx.Messages.Format("HardpointUnhittable_IsDestroyableButNamesNo", fact.HardpointId);
 
-        return [new XmlDiagnosticResult(XmlDiagnosticSeverity.Error, message)];
+        return [new XmlDiagnosticResult(message)];
     }
 }

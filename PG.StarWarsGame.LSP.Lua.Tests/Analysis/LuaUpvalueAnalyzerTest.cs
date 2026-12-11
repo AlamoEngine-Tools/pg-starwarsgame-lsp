@@ -72,24 +72,12 @@ public sealed class LuaUpvalueAnalyzerTest
         Assert.Empty(result);
     }
 
-    [Fact]
-    public void LocalFunctionDeclaration_NoDiagnosticForName()
-    {
-        // A local function is itself locally bound - not a file-level local
-        const string text = """
-                            local function Helper() end
-                            function Foo()
-                                Helper()
-                            end
-                            """;
-        var result = Analyze(text);
-        Assert.Empty(result);
-    }
-
     // ── upvalue detection ─────────────────────────────────────────────────────
 
+    // A saved game keeps a Lua function's upvalue count but not the upvalues, and loading leaves the
+    // slots unset (measured in the FoC x64 save serializer), so the function is broken after a load.
     [Fact]
-    public void FileLevelLocal_CapturedByTopLevelFunction_EmitsWarning()
+    public void FileLevelLocal_CapturedByTopLevelFunction_IsAnError()
     {
         const string text = """
                             local counter = 0
@@ -99,9 +87,51 @@ public sealed class LuaUpvalueAnalyzerTest
                             """;
         var result = Analyze(text);
         var diag = Assert.Single(result);
-        Assert.Equal(DiagnosticSeverity.Warning, diag.Severity);
+        Assert.Equal(DiagnosticSeverity.Error, diag.Severity);
         Assert.Contains("counter", diag.Message.Text());
         Assert.Contains("Update_Thread", diag.Message.Text());
+    }
+
+    // A file-level local function is a local like any other: the global function that calls it holds
+    // it as an upvalue, and loses it in a saved game.
+    [Fact]
+    public void FileLevelLocalFunction_CalledByTopLevelFunction_IsReported()
+    {
+        const string text = """
+                            local function Helper() end
+                            function Foo()
+                                Helper()
+                            end
+                            """;
+        var result = Analyze(text);
+        var diag = Assert.Single(result);
+        Assert.Contains("'Helper'", diag.Message.Text());
+        Assert.Contains("Foo", diag.Message.Text());
+    }
+
+    [Fact]
+    public void FileLevelLocalFunction_WithUpvalueOkAnnotation_IsNotReported()
+    {
+        const string text = """
+                            ---@upvalue-ok
+                            local function Helper() end
+                            function Foo()
+                                Helper()
+                            end
+                            """;
+        Assert.Empty(Analyze(text));
+    }
+
+    [Fact]
+    public void FileLevelLocalFunction_ShadowedByAParameter_IsNotReported()
+    {
+        const string text = """
+                            local function Helper() end
+                            function Foo(Helper)
+                                Helper()
+                            end
+                            """;
+        Assert.Empty(Analyze(text));
     }
 
     [Fact]
@@ -274,6 +304,8 @@ public sealed class LuaUpvalueAnalyzerTest
         var result = Analyze(text);
         var diag = Assert.Single(result);
         Assert.Contains("save", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
+        // The value is not kept at all: nothing "persists".
+        Assert.DoesNotContain("persists", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
     }
 
     // ── related information ───────────────────────────────────────────────────
