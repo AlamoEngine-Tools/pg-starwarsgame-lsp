@@ -436,7 +436,7 @@ Several ids per directive, comma-separated; a note after `reason::`:
 | `aetswg-013-*` | Suppression comments themselves                                                                                |
 | `aetswg-014-*` | Model preview: what assembling a unit or reading a particle file found                                         |
 | `aetswg-015-*` | XML strictness: XML the game reads that standard tools reject, or reads differently                            |
-| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unreachable code, annotation errors |
+| `aetswg-016-*` | Lua analyzer: findings that hold for any Lua - unused or redefined locals, unbalanced assignments, annotation errors |
 
 Groups classify the problem, not the language: `aetswg-001-*` covers XML and Lua alike.
 
@@ -445,7 +445,7 @@ Groups classify the problem, not the language: `aetswg-001-*` covers XML and Lua
 - `aetswg-013-0001` - an entry that is not an id or wildcard (typo, or missing leading zeros: `aetswg-4-1` for
   `aetswg-004-0001`)
 - `aetswg-013-0002` - a directive naming no diagnostic
-- `aetswg-013-0003` - an entry naming no rule, no group or a retired rule
+- `aetswg-013-0003` - an entry naming no rule, no group, or a retired rule
 
 Only the bad entry is rejected; the rest of the list applies. Silence these with `aetswg-013-*`.
 

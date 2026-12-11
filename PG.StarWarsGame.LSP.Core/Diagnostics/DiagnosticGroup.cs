@@ -30,11 +30,11 @@ public enum DiagnosticGroup
     /// <remarks>A value outside the set its enum allows.</remarks>
     Enums = 2,
 
-    /// <summary>Malformed numbers, booleans and tuples, and lists with the wrong number of items</summary>
+    /// <summary>Malformed numbers, booleans, and tuples, and lists with the wrong number of items</summary>
     /// <remarks>Malformed scalars and tuples: numbers, booleans, value shape and arity.</remarks>
     Values = 3,
 
-    /// <summary>Model, texture, audio and map files that are missing or unreadable</summary>
+    /// <summary>Model, texture, audio, and map files that are missing or unreadable</summary>
     /// <remarks>Referenced asset file (model, texture, audio, map) is missing or unreadable.</remarks>
     Assets = 4,
 
@@ -45,7 +45,7 @@ public enum DiagnosticGroup
     /// <remarks>Document structure: duplicated singleton tags, misplaced or repeated elements.</remarks>
     Structure = 6,
 
-    /// <summary>Rules spanning several tags of one object</summary>
+    /// <summary>Rules that span two or more tags of one object</summary>
     /// <remarks>Constraints spanning sibling tags of one object.</remarks>
     CrossTag = 7,
 
@@ -53,7 +53,7 @@ public enum DiagnosticGroup
     /// <remarks>Variant inheritance (<c>Variant_Of_Existing_Type</c>) behaviour.</remarks>
     Variants = 8,
 
-    /// <summary>Story chains, plot graphs, story event parameters and campaign story attachment</summary>
+    /// <summary>Story chains, plot graphs, story event parameters, and campaign story attachment</summary>
     /// <remarks>Campaign story chain, plot graph and story events.</remarks>
     Story = 9,
 
@@ -94,7 +94,7 @@ public enum DiagnosticGroup
     /// </remarks>
     Suppression = 13,
 
-    /// <summary>Missing models, bones and definitions found while assembling a unit for the model preview</summary>
+    /// <summary>Missing models, bones, and definitions found while assembling a unit for the model preview</summary>
     /// <remarks>
     ///     What the model preview found while assembling a subject: a hull that is not there, a
     ///     hardpoint anchored to a bone the model does not have, a death clone named but never
@@ -117,7 +117,7 @@ public enum DiagnosticGroup
     /// </remarks>
     XmlStrictness = 15,
 
-    /// <summary>Unused or redefined locals, unreachable code and other findings that hold for any Lua</summary>
+    /// <summary>Unused or redefined locals, unbalanced assignments, and other findings that hold for any Lua</summary>
     /// <remarks>
     ///     Findings folded in from the Lua analyzer sidecar: one id per analyzer rule name, assigned
     ///     in order of adoption and never renumbered. Separate from <see cref="Syntax" /> (the

@@ -172,7 +172,7 @@
     <value>turns it on</value>
   </data>
   <data name="BooleanValue_IsNotAValidBoolean" xml:space="preserve">
-    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes, No, 1 or 0.</value>
+    <value>'{0}' is not a valid Boolean for &lt;{1}&gt;. Expected: True, False, Yes, No, 1, or 0.</value>
   </data>
   <data name="CableRenderMode_IsNotAValidCable" xml:space="preserve">
     <value>'' is not a valid cable render mode for &lt;{0}&gt;.</value>
@@ -361,10 +361,10 @@
     <value>&lt;{0}&gt; is deprecated and should not be used.</value>
   </data>
   <data name="DiagnosticGroupDescription_Assets" xml:space="preserve">
-    <value>Model, texture, audio and map files that are missing or unreadable</value>
+    <value>Model, texture, audio, and map files that are missing or unreadable</value>
   </data>
   <data name="DiagnosticGroupDescription_CrossTag" xml:space="preserve">
-    <value>Rules spanning several tags of one object</value>
+    <value>Rules that span two or more tags of one object</value>
   </data>
   <data name="DiagnosticGroupDescription_Engine" xml:space="preserve">
     <value>XML data and Lua scripts that conflict with behaviour compiled into the game engine</value>
@@ -376,16 +376,16 @@
     <value>Localisation keys and the text tables behind them</value>
   </data>
   <data name="DiagnosticGroupDescription_LuaAnalyzer" xml:space="preserve">
-    <value>Unused or redefined locals, unreachable code and other findings that hold for any Lua</value>
+    <value>Unused or redefined locals, unbalanced assignments, and other findings that hold for any Lua</value>
   </data>
   <data name="DiagnosticGroupDescription_Preview" xml:space="preserve">
-    <value>Missing models, bones and definitions found while assembling a unit for the model preview</value>
+    <value>Missing models, bones, and definitions found while assembling a unit for the model preview</value>
   </data>
   <data name="DiagnosticGroupDescription_References" xml:space="preserve">
     <value>References that do not resolve, or are empty where a target is required</value>
   </data>
   <data name="DiagnosticGroupDescription_Story" xml:space="preserve">
-    <value>Story chains, plot graphs, story event parameters and campaign story attachment</value>
+    <value>Story chains, plot graphs, story event parameters, and campaign story attachment</value>
   </data>
   <data name="DiagnosticGroupDescription_Structure" xml:space="preserve">
     <value>Duplicated singleton tags and misplaced or repeated elements</value>
@@ -400,7 +400,7 @@
     <value>Files that do not parse, including XML files the game drops</value>
   </data>
   <data name="DiagnosticGroupDescription_Values" xml:space="preserve">
-    <value>Malformed numbers, booleans and tuples, and lists with the wrong number of items</value>
+    <value>Malformed numbers, booleans, and tuples, and lists with the wrong number of items</value>
   </data>
   <data name="DiagnosticGroupDescription_Variants" xml:space="preserve">
     <value>Inheritance through Variant_Of_Existing_Type</value>
@@ -1964,7 +1964,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>SFX HUD event reference</value>
   </data>
   <data name="SfxEventPerWeatherMap_UnknownWeather" xml:space="preserve">
-    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in exactly that case</value>
+    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in that letter case</value>
   </data>
   <data name="SoundEntry_ShapeAmbientIntermittent" xml:space="preserve">
     <value>name, SFX event, number, number</value>
@@ -3137,7 +3137,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: The game compares them byte for byte and drops the whole file</value>
   </data>
   <data name="XmlStructure_EndTagDoesNotMatchEaw" xml:space="preserve">
-    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: EaW reads the file with a message, FoC drops the whole file</value>
+    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: Empire at War reads the file with a message, and Forces of Corruption drops the whole file</value>
   </data>
   <data name="Suppression_NoRules" xml:space="preserve">
     <value>Suppression directive names no rule and suppresses nothing</value>
@@ -3155,7 +3155,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' names a retired rule and suppresses nothing</value>
   </data>
   <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
-    <value>&lt;{0}&gt; is never closed: EaW reads &lt;/{1}&gt; in its place with a message, FoC drops the whole file</value>
+    <value>&lt;{0}&gt; is never closed: Empire at War reads &lt;/{1}&gt; in its place with a message, and Forces of Corruption drops the whole file</value>
   </data>
   <data name="XmlGameReader_EndTagHasNoGame" xml:space="preserve">
     <value>End tag &lt;/{0}&gt; has no '&gt;': The game drops the whole file</value>

@@ -123,7 +123,7 @@ public enum XmlValueType
     /// <summary>
     ///     Weather and an SFX event, one event per weather (<c>SFXEvent_Weather_Begin</c>,
     ///     <c>SFXEvent_Weather_End</c>). The weather is <c>CLEAR</c>, <c>RAIN</c>, <c>SNOW</c>,
-    ///     <c>SANDSTORM</c> or <c>ASH</c>, matched in exactly that case; any other, or no event, stores
+    ///     <c>SANDSTORM</c>, or <c>ASH</c>, matched in that letter case; any other, or no event, stores
     ///     nothing.
     /// </summary>
     SfxEventPerWeatherMap = 37,

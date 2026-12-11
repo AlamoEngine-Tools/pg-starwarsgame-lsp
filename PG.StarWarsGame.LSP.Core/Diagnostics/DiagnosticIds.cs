@@ -80,30 +80,29 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSfxEvent = new(DiagnosticGroup.References, 3);
 
-    /// <summary>A conditional speech event with fewer than two comma-separated parts, or with an empty part.</summary>
+    /// <summary>A conditional speech event with fewer than two comma-separated items, or with an empty item.</summary>
     /// <remarks>
     ///     Checked in the tactical intro speech tags, such as
-    ///     <c>SpeechEvent_Tactical_Intro_Land_Attacker_Conditional_And</c>. The value holds at least a
-    ///     condition and a speech event, <c>UnitTypeCondition, SpeechEventName</c>. Only the shape of the
-    ///     value is checked here.
+    ///     <c>SpeechEvent_Tactical_Intro_Land_Attacker_Conditional_And</c>. The value holds at least a condition
+    ///     and a speech event, <c>UnitTypeCondition, SpeechEventName</c>. Only the shape of the value is checked
+    ///     here.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ConditionalSpeechEvent = new(DiagnosticGroup.References, 4);
 
     /// <summary>A list of groups whose item count is not a whole, non-zero number of groups.</summary>
     /// <remarks>
-    ///     Checked in <c>Land_Terrain_Model_Mapping</c>, <c>Music_Event_List_Ambient</c> and
-    ///     <c>Music_Event_List_Battle</c>, which hold any number of groups in one value. The engine reads
-    ///     the value group by group until the items run out, and the finding names the group the tag
-    ///     expects. What each item is, such as a terrain, a model or a music event, is checked item by
-    ///     item by the rules for those values.
+    ///     Checked in <c>Land_Terrain_Model_Mapping</c>, <c>Music_Event_List_Ambient</c>, and
+    ///     <c>Music_Event_List_Battle</c>, which hold any number of groups in one value. The game reads the value
+    ///     group by group until the items run out, and the finding names the group the tag expects. What each item
+    ///     is, such as a terrain, a model, or a music event, is checked item by item by the rules for those values.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ContextNameList = new(DiagnosticGroup.References, 5);
 
     /// <summary>
-    ///     No longer raised: it was the "exactly one pair" rule of the faction music lists, and the
-    ///     engine reads any number of pairs from one tag. Kept so a suppression naming it stays inert.
+    ///     No longer raised: it was the "exactly one pair" rule of the faction music lists, and the game reads any
+    ///     number of pairs from one tag. Kept so a suppression naming it stays inert.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ContextNamePair = new(DiagnosticGroup.References, 6);
@@ -167,14 +166,14 @@ public static class DiagnosticIds
     public static readonly DiagnosticId ListMap = new(DiagnosticGroup.References, 13);
 
     /// <summary>
-    ///     A per-faction planet that is not a faction and a planet separated by a comma, or that holds
-    ///     more than one entry.
+    ///     A per-faction planet that is not a faction and a planet separated by a comma, or that holds more than
+    ///     one entry.
     /// </summary>
     /// <remarks>
-    ///     Checked in <c>Home_Location</c>, whose value is <c>Faction, Planet</c>. A value with either
-    ///     side empty is an error. The game reads two tokens per tag and ignores the rest, so
-    ///     <c>Rebel, Yavin, Empire, Coruscant</c> sets the Rebel home planet only. That finding is a
-    ///     warning, and a second entry needs its own <c>Home_Location</c>.
+    ///     Checked in <c>Home_Location</c>, whose value is <c>Faction, Planet</c>. A value with either side empty
+    ///     is an error. The game reads two tokens per tag and ignores the rest, so <c>Rebel, Yavin, Empire,
+    ///     Coruscant</c> sets the Rebel home planet only. More than one entry is a warning, and a second entry
+    ///     needs its own <c>Home_Location</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PerFactionPlanet = new(DiagnosticGroup.References, 14);
@@ -215,8 +214,8 @@ public static class DiagnosticIds
 
     /// <summary>An empty value where a list of names belongs.</summary>
     /// <remarks>
-    ///     The names may be objects, enum members, localisation keys, bones or files, as the tag
-    ///     declares. Whether each one exists is checked by the rule for what it names.
+    ///     The names may be objects, enum members, localisation keys, bones, or files, as the tag declares. Whether
+    ///     each one exists is checked by the rule for what it names.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeReferenceList = new(DiagnosticGroup.References, 20);
@@ -224,14 +223,14 @@ public static class DiagnosticIds
     /// <summary>A name of an object that does not exist.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported in XML, in Lua and in story dialog scripts wherever a value names an object, such
-    ///         as a unit in a build list or the speech event of a <c>DIALOG</c> command. The name is
-    ///         looked up in the game's own files and in the project. Letter case is ignored, as the
-    ///         game ignores it for nearly every name.
+    ///         Reported in XML, in Lua, and in story dialog scripts wherever a value names an object, such as a
+    ///         unit in a build list or the speech event of a <c>DIALOG</c> command. The name is looked up in the
+    ///         game's own files and in the project. Letter case is ignored, as the game ignores it for nearly every
+    ///         name.
     ///     </para>
     ///     <para>
-    ///         A name that exists with another type reports <c>aetswg-006-0005</c>. A name whose type
-    ///         has no object indexed at all reports <c>aetswg-001-0030</c>, at Information.
+    ///         A name that exists with another type reports <c>aetswg-006-0005</c>. A name whose type has no object
+    ///         indexed reports <c>aetswg-001-0030</c> as information.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -265,22 +264,19 @@ public static class DiagnosticIds
     // and ListMapEmptyValue (26, retired) predate the type's generic name and keep their numbers; only
     // their field names changed, and the number is the id. The rest of the family is 31 to 35 below.
 
-    /// <summary>
-    ///     A <c>ListMap</c> value whose first item is no key, so the engine drops the whole value.
-    /// </summary>
+    /// <summary>A <c>ListMap</c> value whose first item is no key, so the game drops the whole value.</summary>
     /// <remarks>
-    ///     A <c>ListMap</c>, such as <c>Tactical_Buildable_Objects_Campaign</c>, holds keys, each
-    ///     followed by the items that belong to it. The engine tries every item as a key first and adds
-    ///     it to the last key's group otherwise. A value that starts with an item that is no key, with
-    ///     no earlier occurrence of the tag to continue, has no group to join: the engine stops reading
-    ///     it there and keeps none of it.
+    ///     A <c>ListMap</c>, such as <c>Tactical_Buildable_Objects_Campaign</c>, holds keys, each followed by the
+    ///     items that belong to it. The game tries every item as a key first and adds it to the last key's group
+    ///     otherwise. A value that starts with an item that is no key, with no earlier occurrence of the tag to
+    ///     continue, has no group to join. The game stops reading the value there and keeps none of it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ListMapFirstItemNotAKey = new(DiagnosticGroup.References, 25);
 
     /// <summary>
-    ///     No longer raised: the engine never parses an empty value - it keeps the list it had - so
-    ///     there is nothing wrong to report.
+    ///     No longer raised: the game never parses an empty value - it keeps the list it had - so there is nothing
+    ///     wrong to report.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId ListMapEmptyValue = new(DiagnosticGroup.References, 26);
@@ -300,37 +296,36 @@ public static class DiagnosticIds
     // Warning because nothing is wrong with what they wrote. The rule is a zero-instance count, not a
     // list of unsupported scopes, so it needs no maintenance and stops by itself once a type indexes.
 
-    /// <summary>A name whose expected type has no object indexed at all, so the name is not checked.</summary>
+    /// <summary>A name whose expected type has no object indexed, so the name is not checked.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported where <c>aetswg-001-0021</c> would otherwise say that no object of the name
-    ///         exists, although the tool reads no object of the expected type anywhere. Two places reach
-    ///         it: the AI files, which the tool does not read yet, and <c>GraphicDetails.xml</c>, whose
-    ///         objects it does not index yet. The name may well be right.
+    ///         Reported in place of <c>aetswg-001-0021</c> where the server reads no object of the expected type
+    ///         anywhere. Two places reach it: the AI files, which the server does not read yet, and
+    ///         <c>GraphicDetails.xml</c>, whose objects it does not index yet. The name may be right.
     ///     </para>
     ///     <para>
     ///         The finding stops by itself once objects of the type are indexed. Suppressing it leaves
-    ///         <c>aetswg-001-0021</c> in force for names that really are missing.
+    ///         <c>aetswg-001-0021</c> in force for names that are missing.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId ReferenceTypeNotIndexed = new(DiagnosticGroup.References, 30);
 
-    /// <summary>A <c>require</c> naming a script found nowhere in the project, its dependencies or the game.</summary>
+    /// <summary>A <c>require</c> naming a script found nowhere in the project, its dependencies, or the game.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured: the game pastes the name as written into its search path - the game folder,
-    ///         then <c>Data/Scripts/Library</c>, <c>GameObject</c>, <c>FreeStore</c>,
+    ///         Measured: the game pastes the name as written into each directory of its search path, as <c>.lua</c>
+    ///         and <c>.lc</c>, and loads the first file it finds. The search path is the game folder, then these
+    ///         directories of <c>Data/Scripts</c>: <c>Library</c>, <c>GameObject</c>, <c>FreeStore</c>,
     ///         <c>Miscellaneous</c>, <c>Story</c>, <c>AI</c>, <c>AI/SpaceMode</c>, <c>AI/LandMode</c>,
-    ///         <c>AI/StoryArc</c>, <c>Interventions</c> and <c>Evaluators</c> - as <c>.lua</c> and
-    ///         <c>.lc</c>, and loads the first file it finds. A script anywhere else is reached only by
-    ///         its whole path from the game folder. A dot stays a dot: <c>a.b</c> is the file
+    ///         <c>AI/StoryArc</c>, <c>Interventions</c>, and <c>Evaluators</c>. A script anywhere else is reached
+    ///         only by its whole path from the game folder. A dot stays a dot: <c>a.b</c> is the file
     ///         <c>a.b.lua</c>.
     ///     </para>
     ///     <para>
-    ///         A name with <c>./</c> or <c>../</c> is joined onto the same directories, not onto the
-    ///         requiring script, and reaches only a loose file: the game's archives resolve neither.
-    ///         A script the game ships counts even when the project holds no copy of it.
+    ///         A name with <c>./</c> or <c>../</c> is joined onto the same directories, not onto the requiring
+    ///         script, and reaches only a loose file: the game's archives resolve neither. A script the game ships
+    ///         counts even when the project holds no copy of it.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -338,84 +333,80 @@ public static class DiagnosticIds
 
     /// <summary>
     ///     No longer raised: a story dialog argument naming a missing localisation key or object reports
-    ///     <c>aetswg-005-0001</c>, <c>aetswg-001-0021</c>, <c>aetswg-006-0005</c> or
-    ///     <c>aetswg-001-0030</c>, as the same name in XML or Lua does. Kept so that a suppression naming
-    ///     it stays inert.
+    ///     <c>aetswg-005-0001</c>, <c>aetswg-001-0021</c>, <c>aetswg-006-0005</c>, or <c>aetswg-001-0030</c>, as
+    ///     the same name in XML or Lua does. Kept so that a suppression naming it stays inert.
     /// </summary>
     [Obsolete("No longer emitted. Never reuse the number.")]
     public static readonly DiagnosticId DialogArgReference = new(DiagnosticGroup.References, 29);
 
     /// <summary>
-    ///     A repeated <c>ListMap</c> tag starts with an item that is no key, so its items join the
-    ///     last key of the previous occurrence.
+    ///     A repeated <c>ListMap</c> tag whose first item is no key, so its items join the last key of the previous
+    ///     occurrence.
     /// </summary>
     /// <remarks>
-    ///     Outside a variant the engine appends every occurrence of the tag to one list, so an
-    ///     occurrence that starts with an item rather than a key continues the group of the last key
-    ///     before it. The finding names that key.
+    ///     Outside a variant the game appends every occurrence of the tag to one list, so an occurrence whose first
+    ///     item is no key continues the group of the last key before it. The finding names that key.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapContinuesPreviousKey = new(DiagnosticGroup.References, 31);
 
     /// <summary>
-    ///     An item of a <c>ListMap</c> names a key as well as an object, so the engine reads it as a
-    ///     new key.
+    ///     An item of a <c>ListMap</c> that names both a key and an object, so the game reads it as a new key.
     /// </summary>
     /// <remarks>
-    ///     The engine tries every item as a key first. An item whose name is both a key and an object
-    ///     starts a new group rather than joining the group before it.
+    ///     The game tries every item as a key first. An item whose name is both a key and an object starts a new
+    ///     group rather than joining the group before it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapItemNamesAKey = new(DiagnosticGroup.References, 32);
 
-    /// <summary>A key appears twice in one object's <c>ListMap</c>.</summary>
+    /// <summary>A key that appears twice in one object's <c>ListMap</c>.</summary>
     /// <remarks>
-    ///     The engine keeps the two groups apart, and what reads the tag does not merge them. The second
-    ///     group may be in another occurrence of the tag; the finding names the line of the first.
+    ///     The game keeps the two groups apart, and what reads the tag does not merge them. The second group may be
+    ///     in another occurrence of the tag; the finding names the line of the first.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapRepeatedKey = new(DiagnosticGroup.References, 33);
 
-    /// <summary>An item of a <c>ListMap</c> is not of the type or kind its tag expects.</summary>
+    /// <summary>An item of a <c>ListMap</c> that is not of the type or kind its tag expects.</summary>
     /// <remarks>
-    ///     The engine accepts any object there and loads it all the same, so the finding is about
-    ///     intent rather than a load failure. An item that names no object at all reports
-    ///     <c>aetswg-001-0021</c>.
+    ///     The game accepts any object there and loads it. The finding marks a name that is likely a mistake. An
+    ///     item that names no object reports <c>aetswg-001-0021</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapValueKind = new(DiagnosticGroup.References, 34);
 
-    /// <summary>A variant repeats a <c>ListMap</c> tag, so only the last occurrence survives.</summary>
+    /// <summary>A <c>ListMap</c> tag repeated in a variant, so only the last occurrence survives.</summary>
     /// <remarks>
-    ///     Outside a variant, repeats of the tag append to one list. In a variant, each occurrence
-    ///     clears the list first, so every occurrence but the last is reported.
+    ///     Outside a variant, every occurrence of the tag appends to one list. In a variant, each occurrence clears
+    ///     the list first, so every occurrence but the last is reported.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ListMapReplacedInVariant = new(DiagnosticGroup.References, 35);
 
     /// <summary>
-    ///     A name the game matches as written differs from its definition only by letter case, so the
-    ///     game never finds it.
+    ///     A name that the game matches as written and that differs from its definition only by letter case, so the
+    ///     game does not find it.
     /// </summary>
     /// <remarks>
-    ///     Names are matched without regard to case, as the game matches nearly every name. Where the
-    ///     game matches a name as written, a definition found only by ignoring case is one the game
-    ///     never reaches. A key of the Lua <c>StoryModeEvents</c> table is such a name: the shipped
-    ///     story-mode library looks it up with the event's name as the XML writes it.
+    ///     Names are matched without regard to letter case, as the game matches nearly every name. Where the game
+    ///     matches a name as written, a definition found only by ignoring case is one the game never reaches. A key
+    ///     of the Lua <c>StoryModeEvents</c> table is such a name: the shipped story-mode library looks it up with
+    ///     the event's name as the XML writes it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CaseOnlyMatch = new(DiagnosticGroup.References, 36);
 
     // ── Enums ──
     /// <summary>
-    ///     An ability flag that is not a flag name and a boolean separated by a comma, or whose flag is
-    ///     no member of <c>AbilityFlagType</c>.
+    ///     An ability flag that is not a flag name and a boolean separated by a comma, or whose flag is no member
+    ///     of <c>AbilityFlagType</c>.
     /// </summary>
     /// <remarks>
     ///     Checked in <c>Mod_Flag</c>, whose value is <c>FlagType, Boolean</c>, such as
-    ///     <c>ALLOW_TARGET_DIMINISHING_FIREPOWER, false</c>. The boolean is one of <c>true</c>,
-    ///     <c>false</c>, <c>yes</c>, <c>no</c>, <c>1</c> or <c>0</c>, in any letter case. The flag is
-    ///     matched without regard to letter case.
+    ///     <c>ALLOW_TARGET_DIMINISHING_FIREPOWER, false</c>. The boolean is one of <c>true</c>, <c>false</c>,
+    ///     <c>yes</c>, <c>no</c>, <c>1</c>, or <c>0</c>, in any letter case. The flag is matched without regard to
+    ///     letter case.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModFlag = new(DiagnosticGroup.Enums, 1);
@@ -452,8 +443,8 @@ public static class DiagnosticIds
 
     /// <summary>A story event or reward parameter that names no member of its enum.</summary>
     /// <remarks>
-    ///     Checked for the parameters the event or reward type declares as an enum. The value may hold
-    ///     several members separated by spaces, and each is checked. Letter case is ignored.
+    ///     Checked for the parameters the event or reward type declares as an enum. The value may hold more than
+    ///     one member, separated by spaces, and each is checked. Letter case is ignored.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryParamEnum = new(DiagnosticGroup.Enums, 7);
@@ -471,17 +462,16 @@ public static class DiagnosticIds
     /// <summary>A value that names no member of its tag's enum.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported wherever a tag holds one or more enum members by name, each unknown name on
-    ///         itself. Letter case is ignored. A tag limited to some groups of its enum accepts only the
-    ///         members of those groups and the members in no group.
+    ///         Reported wherever a tag holds one or more enum members by name, with one finding on each unknown
+    ///         name. Letter case is ignored. A tag limited to some groups of its enum accepts only the members of
+    ///         those groups and the members in no group.
     ///     </para>
     ///     <para>
-    ///         An enum whose members are defined in the game's data files, such as armour or damage
-    ///         types, is known only as far as the game's files and the project define it, so an
-    ///         unknown member of one is a warning. Other findings on such a value have rules of their
-    ///         own: an empty value <c>aetswg-003-0040</c>, a <c>|</c> where one member belongs
-    ///         <c>aetswg-003-0039</c>, a name that is not an identifier <c>aetswg-003-0038</c> and a
-    ///         deprecated member <c>aetswg-006-0014</c>.
+    ///         An enum whose members are defined in the game's data files, such as armour or damage types, is known
+    ///         only as far as the game's data files and the project define it. An unknown member of such an enum is
+    ///         a warning. Other findings on an enum value have rules of their own: an empty value
+    ///         <c>aetswg-003-0040</c>, a <c>|</c> where one member belongs <c>aetswg-003-0039</c>, a name that is
+    ///         not an identifier <c>aetswg-003-0038</c>, and a deprecated member <c>aetswg-006-0014</c>.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -496,20 +486,20 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilitySfxMapUnknownAbilityType = new(DiagnosticGroup.Enums, 10);
 
-    /// <summary>A damage modifier whose armour type no armour type definition names.</summary>
+    /// <summary>A damage modifier whose armour type has no definition.</summary>
     /// <remarks>
-    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
-    ///     Armour types are defined in the game's data files, so they are known only as far as the
-    ///     game's files and the project define them, and the finding is a warning.
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>. Armour
+    ///     types are defined in the game's data files, so they are known only as far as the game's data files and
+    ///     the project define them, and the finding is a warning.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownArmorType = new(DiagnosticGroup.Enums, 11);
 
-    /// <summary>A damage modifier whose damage type no damage type definition names.</summary>
+    /// <summary>A damage modifier whose damage type has no definition.</summary>
     /// <remarks>
-    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
-    ///     Damage types are defined in the game's data files, so they are known only as far as the
-    ///     game's files and the project define them, and the finding is a warning.
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>. Damage
+    ///     types are defined in the game's data files, so they are known only as far as the game's data files and
+    ///     the project define them, and the finding is a warning.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageToArmorModUnknownDamageType = new(DiagnosticGroup.Enums, 12);
@@ -522,11 +512,11 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardPointSfxMapUnknownType = new(DiagnosticGroup.Enums, 13);
 
-    /// <summary>An inaccuracy entry whose category no game object category names.</summary>
+    /// <summary>An inaccuracy entry whose category is no game object category.</summary>
     /// <remarks>
-    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, whose value
-    ///     is a category and a number, such as <c>Infantry, 2.0</c>. The categories are defined in the
-    ///     game's data files and are checked once the game's files are indexed.
+    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, whose value is a
+    ///     category and a number, such as <c>Infantry, 2.0</c>. The categories are defined in the game's data files
+    ///     and are checked once those files are indexed.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMapUnknownCategory = new(DiagnosticGroup.Enums, 14);
@@ -540,18 +530,18 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PlanetModeUnknownMode = new(DiagnosticGroup.Enums, 15);
 
-    /// <summary>A word of a story dialog script that the game reads as a command and knows no command by.</summary>
+    /// <summary>A word of a story dialog script that the game reads as a command but that names no command.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: the game reads a dialog script as one stream of words and looks each word that
-    ///         is not an argument up among its 20 commands, in any letter case. A word it does not find makes
-    ///         it stop reading and drop the whole script without a message, so every chapter of it is missing
-    ///         in the game.
+    ///         Measured in Forces of Corruption: the game reads a dialog script as one stream of words and looks up
+    ///         each word that is not an argument among its 20 commands, in any letter case. A word it does not find
+    ///         makes it stop reading and drop the whole script without a message, so every chapter of the script is
+    ///         missing in the game.
     ///     </para>
     ///     <para>
     ///         A missing space reads as an unknown command: <c>TEXTCOLOR255 255 255 176</c> in the shipped
-    ///         <c>Dialog_tutorial_07.txt</c> is the command <c>TEXTCOLOR255</c>, and FoC does not load that
-    ///         script. A word too many after a command's arguments is read as the next command, and the
+    ///         <c>Dialog_tutorial_07.txt</c> is the command <c>TEXTCOLOR255</c>, and Forces of Corruption does not
+    ///         load that script. A word too many after a command's arguments is read as the next command, and the
     ///         finding says so.
     ///     </para>
     /// </remarks>
@@ -561,35 +551,35 @@ public static class DiagnosticIds
     // Separate from DynamicEnumValue, which reports a value no owner accepts: suppressing "this
     // ability is fussier than the enum" must not silence "that value does not exist".
 
-    /// <summary>A value the tag allows elsewhere but its owning type does not, which the engine overwrites.</summary>
+    /// <summary>A value the tag allows elsewhere but its owning type does not, which the game overwrites.</summary>
     /// <remarks>
     ///     Some ability types accept only one value of a tag, such as one <c>Activation_Style</c>, or
-    ///     <c>Causes_Despawn</c> set to yes. The engine does not refuse another value: it replaces it
-    ///     with the one it supports, so the ability runs on a value the file does not hold. Where one
-    ///     value is allowed, the finding offers to write it.
+    ///     <c>Causes_Despawn</c> set to yes. The game does not refuse another value: it replaces that value with
+    ///     the one it supports, so the ability runs on a value the file does not hold. Where one value is allowed,
+    ///     the finding offers to write it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueNotAllowedHere = new(DiagnosticGroup.Enums, 17);
 
     /// <summary>
-    ///     An unknown projectile category in <c>Projectile_Types_Targeted</c>, which makes a point
-    ///     defence ignore that projectile.
+    ///     An unknown projectile category in <c>Projectile_Types_Targeted</c>, which makes a point defence ignore
+    ///     that projectile.
     /// </summary>
     /// <remarks>
-    ///     The tag lists the projectile categories a point defence laser shoots down. A misspelt
-    ///     category does not fail the load; it never matches, so the turret does not fire at that
-    ///     projectile. Letter case is ignored, and items may be written one per line.
+    ///     The tag lists the projectile categories a point defence shoots down. A misspelt category does not fail
+    ///     the load; it never matches, so the point defence does not fire at that projectile. Letter case is
+    ///     ignored, and items may be written one per line.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ProjectileCategoryList = new(DiagnosticGroup.Enums, 18);
 
     // Its own id rather than the whole-tag enum check's, so the two can be suppressed apart.
 
-    /// <summary>An item of a tuple value that names no member of the enum its place in the tuple expects.</summary>
+    /// <summary>An item of a group that names no member of the enum its place in the group expects.</summary>
     /// <remarks>
     ///     Checked item by item in tags that hold groups of items, such as the terrain of each
-    ///     <c>Land_Terrain_Model_Mapping</c> pair, and in the items of a <c>ListMap</c>. Letter case is
-    ///     ignored. An enum defined in the game's data files is checked once its members are indexed.
+    ///     <c>Land_Terrain_Model_Mapping</c> pair, and in the items of a <c>ListMap</c>. Letter case is ignored. An
+    ///     enum defined in the game's data files is checked once its members are indexed.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotEnumValue = new(DiagnosticGroup.Enums, 19);
@@ -602,12 +592,14 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AbilityModMultiplierUnknownType = new(DiagnosticGroup.Enums, 20);
 
-    /// <summary>A weather the game does not know, in <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.</summary>
+    /// <summary>
+    ///     A weather the game does not know, in <c>SFXEvent_Weather_Begin</c> or <c>SFXEvent_Weather_End</c>.
+    /// </summary>
     /// <remarks>
-    ///     Measured: the game knows <c>CLEAR</c>, <c>RAIN</c>, <c>SNOW</c>, <c>SANDSTORM</c> and <c>ASH</c>, in exactly
-    ///     that case, so <c>snow</c> is not one. For any other weather it stores nothing, without a message. A
-    ///     weather with no SFX event after it stores nothing too, but is not reported: the shipped values write
-    ///     it on purpose, as <c>SNOW,</c>.
+    ///     Measured: the game knows <c>CLEAR</c>, <c>RAIN</c>, <c>SNOW</c>, <c>SANDSTORM</c>, and <c>ASH</c>, in
+    ///     that letter case, so <c>snow</c> is not one. For any other weather it stores nothing, without a message.
+    ///     For a weather with no SFX event after it the game stores nothing either. That is not reported, since the
+    ///     shipped values are written that way, as <c>SNOW,</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId WeatherNameUnknown = new(DiagnosticGroup.Enums, 21);
@@ -624,25 +616,26 @@ public static class DiagnosticIds
 
     /// <summary>An audio parameter that is not a whole number.</summary>
     /// <remarks>
-    ///     Checked in <c>Priority</c>, <c>Min_Pitch</c>, <c>Max_Pitch</c>, <c>Min_Pan2D</c> and
-    ///     <c>Max_Pan2D</c>. A number with a fractional part is a warning, and the finding offers a whole
-    ///     number in its place.
+    ///     Checked in <c>Priority</c>, <c>Min_Pitch</c>, <c>Max_Pitch</c>, <c>Min_Pan2D</c>, and <c>Max_Pan2D</c>.
+    ///     A number with a fractional part is a warning, and the finding offers a whole number in its place.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AudioParamInt = new(DiagnosticGroup.Values, 2);
 
-    /// <summary>A boolean tag holding a value the engine does not read as true or false.</summary>
+    /// <summary>A boolean tag holding a value the game does not read as true or false.</summary>
     /// <remarks>
-    ///     The engine reads <c>True</c>, <c>Yes</c> and <c>1</c> as true and <c>False</c>, <c>No</c> and
-    ///     <c>0</c> as false, in any letter case.
+    ///     The game reads <c>True</c>, <c>Yes</c>, and <c>1</c> as true and <c>False</c>, <c>No</c>, and <c>0</c>
+    ///     as false, in any letter case.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanValue = new(DiagnosticGroup.Values, 3);
 
-    /// <summary>A damage modifier that is not a damage type, an armour type and a number separated by commas.</summary>
+    /// <summary>
+    ///     A damage modifier that is not a damage type, an armour type, and a number separated by commas.
+    /// </summary>
     /// <remarks>
-    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>.
-    ///     An unknown damage or armour type is <c>aetswg-002-0012</c> or <c>aetswg-002-0011</c>.
+    ///     Checked in <c>Damage_To_Armor_Mod</c>, whose value is <c>DamageType, ArmorType, Multiplier</c>. An
+    ///     unknown damage or armour type is <c>aetswg-002-0012</c> or <c>aetswg-002-0011</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DamageToArmorMod = new(DiagnosticGroup.Values, 4);
@@ -661,20 +654,20 @@ public static class DiagnosticIds
     public static readonly DiagnosticId FloatValue = new(DiagnosticGroup.Values, 6);
 
     /// <summary>
-    ///     A force deployment entry that is not a faction, a planet and an object type separated by commas.
+    ///     A force deployment entry that is not a faction, a planet, and an object type separated by commas.
     /// </summary>
     /// <remarks>
-    ///     Checked in <c>Starting_Forces</c> and <c>Special_Case_Production</c>. Measured: the game reads
-    ///     three tokens per tag and ignores the rest, so a second entry needs a tag of its own; tokens past
-    ///     the third are a warning.
+    ///     Checked in <c>Starting_Forces</c> and <c>Special_Case_Production</c>. Measured: the game reads three
+    ///     tokens per tag and ignores the rest, so a second entry needs a tag of its own; tokens past the third are
+    ///     a warning.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId ForceDeploymentList = new(DiagnosticGroup.Values, 7);
 
     /// <summary>An inaccuracy entry that is not a category and a number separated by a comma.</summary>
     /// <remarks>
-    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, such as
-    ///     <c>Infantry, 2.0</c>. A category no game object category names is <c>aetswg-002-0014</c>.
+    ///     Checked in <c>Targeting_Fire_Inaccuracy</c> and <c>Fire_Inaccuracy_Distance</c>, such as <c>Infantry,
+    ///     2.0</c>. A category that is no game object category is <c>aetswg-002-0014</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId InaccuracyMap = new(DiagnosticGroup.Values, 8);
@@ -699,8 +692,7 @@ public static class DiagnosticIds
     /// <summary>A movie trigger that is not an event and a frame number of zero or more separated by a comma.</summary>
     /// <remarks>
     ///     Checked in <c>SFXEvent_Frame</c>, <c>SpeechEvent_Frame</c>, <c>MusicEvent_Frame</c>,
-    ///     <c>Caption_Frame</c> and <c>Caption_Duration</c>. A fractional frame is
-    ///     <c>aetswg-003-0049</c>.
+    ///     <c>Caption_Frame</c>, and <c>Caption_Duration</c>. A fractional frame is <c>aetswg-003-0049</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId MovieFrameTrigger = new(DiagnosticGroup.Values, 11);
@@ -724,13 +716,13 @@ public static class DiagnosticIds
     /// <summary>A per-faction entry that is not a faction and a number separated by a comma.</summary>
     /// <remarks>
     ///     <para>
-    ///         Checked in <c>Starting_Credits</c>, <c>Starting_Tech_Level</c> and <c>Max_Tech_Level</c>, and
-    ///         in <c>Corruption_Level_Override</c>, which pairs a planet with a number instead.
+    ///         Checked in <c>Starting_Credits</c>, <c>Starting_Tech_Level</c>, and <c>Max_Tech_Level</c>, and in
+    ///         <c>Corruption_Level_Override</c>, which pairs a planet with a number instead.
     ///     </para>
     ///     <para>
-    ///         Measured: the game reads two tokens per tag and ignores the rest, so
-    ///         <c>Rebel, 1000, Empire, 2000</c> sets the Rebel credits only. The dropped tokens are a
-    ///         warning, and a second entry needs a tag of its own.
+    ///         Measured: the game reads two tokens per tag and ignores the rest, so <c>Rebel, 1000, Empire,
+    ///         2000</c> sets the Rebel credits only. The dropped tokens are a warning, and a second entry needs a
+    ///         tag of its own.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -751,8 +743,8 @@ public static class DiagnosticIds
 
     /// <summary>An SFX percentage outside 0 to 100.</summary>
     /// <remarks>
-    ///     Checked in <c>Volume_Percent</c>, <c>Min_Volume</c>, <c>Max_Volume</c> and <c>Probability</c>
-    ///     of an SFX event. The finding offers the nearest valid value.
+    ///     Checked in <c>Volume_Percent</c>, <c>Min_Volume</c>, <c>Max_Volume</c>, and <c>Probability</c> of an SFX
+    ///     event. The finding offers the nearest valid value.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId SfxPercentage = new(DiagnosticGroup.Values, 17);
@@ -767,20 +759,19 @@ public static class DiagnosticIds
 
     /// <summary>A list of groups whose item count is not a whole, non-zero number of groups.</summary>
     /// <remarks>
-    ///     The default check of a list of groups. The three tags of that kind,
-    ///     <c>Land_Terrain_Model_Mapping</c>, <c>Music_Event_List_Ambient</c> and
-    ///     <c>Music_Event_List_Battle</c>, are checked by <c>aetswg-001-0005</c> instead, so no tag in the
-    ///     current schema reaches this rule.
+    ///     The default check of a list of groups. The three tags of that kind, <c>Land_Terrain_Model_Mapping</c>,
+    ///     <c>Music_Event_List_Ambient</c>, and <c>Music_Event_List_Battle</c>, are checked by
+    ///     <c>aetswg-001-0005</c> instead, so no tag in the current schema reaches this rule.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleList = new(DiagnosticGroup.Values, 19);
 
     /// <summary>A <c>Weather_SFXEvent_Loop</c> with fewer than three items, which the game adds nothing for.</summary>
     /// <remarks>
-    ///     Measured: the game splits the value at spaces, commas, tabs and line breaks and reads weather, a
-    ///     number and an SFX event. With fewer items it adds nothing and says nothing; an empty value is the
-    ///     case of none. Items past the third are ignored and not reported. The SFX event is not checked
-    ///     against the SFX events.
+    ///     Measured: the game splits the value at spaces, commas, tabs, and line breaks and reads weather, a
+    ///     number, and an SFX event. With fewer items it adds nothing, without a message. An empty value is
+    ///     reported too. Items past the third are ignored and not reported. The SFX event is not checked against
+    ///     the SFX events.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId WeatherSfxEventLoop = new(DiagnosticGroup.Values, 20);
@@ -789,9 +780,9 @@ public static class DiagnosticIds
     ///     A <c>Weather_SFXEvent_Intermittent</c> with fewer than five items, which the game adds nothing for.
     /// </summary>
     /// <remarks>
-    ///     Measured: the game reads weather, a number, an SFX event and two more numbers, and with fewer items
-    ///     adds nothing and says nothing; an empty value is the case of none. The SFX event is not checked
-    ///     against the SFX events.
+    ///     Measured: the game reads weather, a number, an SFX event, and two more numbers. With fewer items it adds
+    ///     nothing, without a message. An empty value is reported too. The SFX event is not checked against the SFX
+    ///     events.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId WeatherSfxEventIntermittent = new(DiagnosticGroup.Values, 21);
@@ -808,9 +799,8 @@ public static class DiagnosticIds
     ///     An <c>Ambient_SFXEvent_Intermittent</c> with fewer than four items, which the game adds nothing for.
     /// </summary>
     /// <remarks>
-    ///     Measured: the game reads a name, an SFX event and two numbers, and with fewer items adds nothing and
-    ///     says nothing; an empty value is the case of none. The SFX event is not checked against the SFX
-    ///     events.
+    ///     Measured: the game reads a name, an SFX event, and two numbers. With fewer items it adds nothing,
+    ///     without a message. An empty value is reported too. The SFX event is not checked against the SFX events.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AmbientSfxEventIntermittent = new(DiagnosticGroup.Values, 23);
@@ -841,7 +831,7 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UvSlotIndex = new(DiagnosticGroup.Values, 27);
 
-    /// <summary>A graphics card vendor ID that is not a hexadecimal number written as <c>0x</c> and digits.</summary>
+    /// <summary>A video card vendor ID that is not a hexadecimal number written as <c>0x</c> and digits.</summary>
     /// <remarks>Checked in <c>VendorIDHEX</c>.</remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VendorIdHex = new(DiagnosticGroup.Values, 28);
@@ -856,9 +846,9 @@ public static class DiagnosticIds
 
     /// <summary>A list of numbers in groups holding something that is not a number.</summary>
     /// <remarks>
-    ///     Checked in <c>Diminishing_Firepower</c>, <c>Distance_Spline</c>, <c>Pitch_Spline</c> and
-    ///     <c>Progressive_Taxation</c>, whose numbers are separated by spaces or commas. An empty value
-    ///     is <c>aetswg-003-0042</c>.
+    ///     Checked in <c>Diminishing_Firepower</c>, <c>Distance_Spline</c>, <c>Pitch_Spline</c>, and
+    ///     <c>Progressive_Taxation</c>, whose numbers are separated by spaces or commas. An empty value is
+    ///     <c>aetswg-003-0042</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatTupleList = new(DiagnosticGroup.Values, 30);
@@ -886,19 +876,18 @@ public static class DiagnosticIds
 
     /// <summary>A value that is not four numbers separated by spaces or commas.</summary>
     /// <remarks>
-    ///     Checked in <c>Battle_Load_Planet_Viewport</c>, <c>Shield_Normal_Color</c>,
-    ///     <c>Shield_Upgraded_Color</c>, <c>Dynamic_Transform_Start_Color</c> and
-    ///     <c>Dynamic_Transform_End_Color</c>.
+    ///     Checked in <c>Battle_Load_Planet_Viewport</c>, <c>Shield_Normal_Color</c>, <c>Shield_Upgraded_Color</c>,
+    ///     <c>Dynamic_Transform_Start_Color</c>, and <c>Dynamic_Transform_End_Color</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId FloatVector4 = new(DiagnosticGroup.Values, 34);
 
     /// <summary>A list of whole numbers holding something that is not a number.</summary>
     /// <remarks>
-    ///     Checked in <c>Land_Damage_Alternates</c>, <c>Bombardment_Distribution</c>,
-    ///     <c>Planet_Ability_RGBs</c>, <c>Projectile_Appearance_Delay_Frames</c> and
-    ///     <c>Demo_Attract_Map_Cycle_Delay_Seconds</c>, whose numbers are separated by spaces. A
-    ///     fractional number is <c>aetswg-003-0045</c>, an empty list <c>aetswg-003-0046</c>.
+    ///     Checked in <c>Land_Damage_Alternates</c>, <c>Bombardment_Distribution</c>, <c>Planet_Ability_RGBs</c>,
+    ///     <c>Projectile_Appearance_Delay_Frames</c>, and <c>Demo_Attract_Map_Cycle_Delay_Seconds</c>, whose
+    ///     numbers are separated by spaces. A fractional number is <c>aetswg-003-0045</c>, an empty list
+    ///     <c>aetswg-003-0046</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IntList = new(DiagnosticGroup.Values, 35);
@@ -922,8 +911,8 @@ public static class DiagnosticIds
 
     /// <summary>An enum value that is not an identifier.</summary>
     /// <remarks>
-    ///     Checked in tags that hold one enum member or a list of flags. Each name may hold letters,
-    ///     digits, underscores and spaces only.
+    ///     Checked in tags that hold one enum member or a list of flags. Each name may hold letters, digits,
+    ///     underscores, and spaces only.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DynamicEnumInvalidIdentifier = new(DiagnosticGroup.Values, 38);
@@ -959,7 +948,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId IntFloatTupleListFloatWhereIntExpected = new(DiagnosticGroup.Values, 44);
 
     /// <summary>A fractional number in a list of whole numbers.</summary>
-    /// <remarks>The finding offers whole numbers in their place.</remarks>
+    /// <remarks>The finding offers the nearest whole numbers.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IntListFloatWhereIntExpected = new(DiagnosticGroup.Values, 45);
 
@@ -999,7 +988,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId PrerequisiteExpressionEmpty = new(DiagnosticGroup.Values, 52);
 
     /// <summary>A colour with a fractional component.</summary>
-    /// <remarks>The finding offers whole numbers in their place.</remarks>
+    /// <remarks>The finding offers the nearest whole numbers.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId RgbaValueFloatWhereIntExpected = new(DiagnosticGroup.Values, 53);
 
@@ -1019,33 +1008,39 @@ public static class DiagnosticIds
     public static readonly DiagnosticId UnitSpawnTableFloatWhereIntExpected = new(DiagnosticGroup.Values, 56);
 
     // Dialog command arguments: how many there are, and whether each is a value the command accepts.
-    /// <summary>A story dialog command that reads an argument from a later line, or finds none before the end of the file.</summary>
+    /// <summary>
+    ///     A story dialog command that reads an argument from a later line, or finds none before the end of the
+    ///     file.
+    /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: the game reads a dialog script as one stream of words, and a command takes the
-    ///         words after it as its arguments wherever they stand. <c>TEXTCOLOR</c> takes three numbers, and
-    ///         a fourth whenever any word follows; every other command takes one word or none. A command
-    ///         without its argument on its own line takes the next word, usually the next command, and the
-    ///         word after that is read as a command in turn. That is a warning, since the game reads it, but
-    ///         the misreading usually ends in aetswg-002-0016.
+    ///         Measured in Forces of Corruption: the game reads a dialog script as one stream of words, and a
+    ///         command takes the words after it as its arguments wherever they stand. <c>TEXTCOLOR</c> takes three
+    ///         numbers, and a fourth whenever any word follows; every other command takes one word or none. A
+    ///         command without its argument on its own line takes the next word, usually the next command, and the
+    ///         word after that is read as a command in turn. Such a command is a warning, since the game reads the
+    ///         script, but the misreading usually ends in <c>aetswg-002-0016</c>.
     ///     </para>
     ///     <para>
-    ///         A file that ends before an argument is an error: the game reads the missing argument through
-    ///         a null pointer, which is inferred to crash it. A word too many is read as the next command and
-    ///         reported there.
+    ///         A file that ends before an argument is an error: the game reads the missing argument through a null
+    ///         pointer, which is inferred to crash it. A word too many is read as the next command and reported
+    ///         there.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DialogCommandArity = new(DiagnosticGroup.Values, 57);
 
-    /// <summary>A story dialog number, switch or chapter number that the game reads as another value than written.</summary>
+    /// <summary>
+    ///     A story dialog number, switch, or chapter number that the game reads as a value other than the one
+    ///     written.
+    /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: the game reads every number of a dialog script with the C library's
-    ///         <c>atoi</c>, so it accepts any word, and one that is no number reads as its leading digits, or
-    ///         as 0. A switch such as <c>PAUSE</c>'s is on when the lowest byte of that number is not zero. The
-    ///         finding names the value the game reads. A count, such as <c>WAIT</c>'s milliseconds, is also
-    ///         reported below zero.
+    ///         Measured in Forces of Corruption: the game reads every number of a dialog script with the C
+    ///         library's <c>atoi</c>, so it accepts any word, and one that is no number reads as its leading
+    ///         digits, or as 0. A switch such as <c>PAUSE</c>'s is on when the lowest byte of that number is not
+    ///         zero. The finding names the value the game reads. A count, such as <c>WAIT</c>'s milliseconds, is
+    ///         also reported below zero.
     ///     </para>
     ///     <para>
     ///         The shipped scripts write <c>WAIT SPEECH</c> 136 times. The game reads it as <c>WAIT</c> with the
@@ -1058,27 +1053,27 @@ public static class DiagnosticIds
 
     // Range rules the engine states about dozens of tags in its own error messages, opted into per
     // tag by validationId rather than carried by a value type.
-    /// <summary>A negative value in a tag the engine requires to be zero or more.</summary>
+    /// <summary>A negative value in a tag the game requires to be zero or more.</summary>
     /// <remarks>
-    ///     The engine states the rule in its own load-time check, for tags such as
-    ///     <c>Damage_Absorb_Amount</c> and <c>Charging_Time_In_Seconds</c>.
+    ///     The game states the rule in its own load-time check, for tags such as <c>Damage_Absorb_Amount</c> and
+    ///     <c>Charging_Time_In_Seconds</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBeNonNegative = new(DiagnosticGroup.Values, 59);
 
-    /// <summary>A value of zero or less in a tag the engine requires to be greater than zero.</summary>
+    /// <summary>A value of zero or less in a tag the game requires to be greater than zero.</summary>
     /// <remarks>
-    ///     The engine states the rule in its own load-time check, for tags such as
-    ///     <c>Damage_Radius</c> and <c>Berserker_Damage</c>.
+    ///     The game states the rule in its own load-time check, for tags such as <c>Damage_Radius</c> and
+    ///     <c>Berserker_Damage</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueMustBePositive = new(DiagnosticGroup.Values, 60);
 
-    /// <summary>A bonus percentage of -1.0 or less, which the engine rejects.</summary>
+    /// <summary>A bonus percentage of -1.0 or less, which the game rejects.</summary>
     /// <remarks>
-    ///     Checked in the eight <c>*_Bonus_Percentage</c> tags, such as <c>Health_Bonus_Percentage</c>.
-    ///     The value is added to 1.0 as a multiplier, so -1.0 cancels the stat. A negative value above
-    ///     -1.0 is a valid penalty.
+    ///     Checked in the eight <c>*_Bonus_Percentage</c> tags, such as <c>Health_Bonus_Percentage</c>. The value
+    ///     is added to 1.0 as a multiplier, so -1.0 cancels the stat. A negative value above -1.0 is a valid
+    ///     penalty.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId BonusPercentageTooLow = new(DiagnosticGroup.Values, 61);
@@ -1115,7 +1110,7 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId FractionNotBelowOne = new(DiagnosticGroup.Values, 65);
 
-    /// <summary>A value of 1.0 or more where the engine requires less than 1.0.</summary>
+    /// <summary>A value of 1.0 or more where the game requires less than 1.0.</summary>
     /// <remarks>
     ///     Checked in <c>Price_Reduction_Percentage</c> and <c>Defense_Bonus_Percentage</c>, and in
     ///     <c>Time_Reduction_Percentage</c> where its owner tests only the upper bound.
@@ -1125,8 +1120,8 @@ public static class DiagnosticIds
 
     /// <summary>A curve with fewer than two control points.</summary>
     /// <remarks>
-    ///     Each point is a pair of numbers, so a curve needs at least four. A single point gives the
-    ///     engine nothing to interpolate between. Checked in the curves and cost modifiers, such as
+    ///     Each point is a pair of numbers, so a curve needs at least four numbers. A single point gives the game
+    ///     nothing to interpolate between. Checked in the curves and cost modifiers, such as
     ///     <c>Cost_Mod_By_Base_Level</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1135,7 +1130,7 @@ public static class DiagnosticIds
     // Its own id rather than sharing BonusPercentageTooLow: that rule excludes -1.0 and this one allows
     // it, so a suppression aimed at one must not silence the other.
 
-    /// <summary>A value below -1.0 where the engine allows -1.0 itself.</summary>
+    /// <summary>A value below -1.0 where the game allows -1.0 itself.</summary>
     /// <remarks>Checked in <c>Percentage_Income_Modifier</c>, where -1.0 is a total loss of income.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ValueBelowNegativeOne = new(DiagnosticGroup.Values, 68);
@@ -1143,10 +1138,10 @@ public static class DiagnosticIds
     // Its own id rather than a shared minimum: the bound is a unit of time rather than a fraction, and
     // it applies to one owner of a tag name three types share.
 
-    /// <summary>A duration below one second, which the engine raises to one second.</summary>
+    /// <summary>A duration below one second, which the game raises to one second.</summary>
     /// <remarks>
-    ///     Checked in <c>Duration_In_Secs</c> of a shield leech ability. A half-second duration runs for a
-    ///     full second while the file still says half.
+    ///     Checked in <c>Duration_In_Secs</c> of a shield leech ability. A half-second duration runs for a full
+    ///     second while the file still says half.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DurationBelowOneSecond = new(DiagnosticGroup.Values, 69);
@@ -1157,8 +1152,8 @@ public static class DiagnosticIds
     /// <summary>The owner's share of a split income below 0, or of 1 or more.</summary>
     /// <remarks>
     ///     Checked in <c>Owner_Income_Percentage</c> only while <c>Split_Favors_Owner</c> and
-    ///     <c>Split_Income_With_Allies</c> are both on; otherwise the game never reads it. The engine
-    ///     clamps the value to 0.0 or 0.99, and the finding offers that value.
+    ///     <c>Split_Income_With_Allies</c> are both on; otherwise the game never reads it. The game clamps the
+    ///     value to 0.0 or 0.99, and the finding offers that value.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId OwnerIncomeShareOutOfRange = new(DiagnosticGroup.Values, 70);
@@ -1166,18 +1161,18 @@ public static class DiagnosticIds
     // One id for all three checks, because the engine discards the same thing whichever fails.
 
     /// <summary>
-    ///     A per-tech-level respawn table the engine refuses - wrong length, a negative entry, or a zero
-    ///     among non-zeros.
+    ///     A per-tech-level respawn table the game refuses - wrong length, a negative entry, or a zero among
+    ///     non-zeros.
     /// </summary>
     /// <remarks>
     ///     <para>
     ///         Checked in <c>Min_Respawn_Times</c>, <c>Max_Respawn_Times</c>,
-    ///         <c>Min_Respawn_Time_Per_Tech_Level</c> and <c>Max_Respawn_Time_Per_Tech_Level</c>.
+    ///         <c>Min_Respawn_Time_Per_Tech_Level</c>, and <c>Max_Respawn_Time_Per_Tech_Level</c>.
     ///     </para>
     ///     <para>
-    ///         Any failed check makes the engine discard the minimum and maximum lists together, so the
-    ///         ability loses its respawn feature. Zero in every entry switches the feature off; a zero
-    ///         among other values is refused.
+    ///         Any failed check makes the game discard the minimum and maximum lists together, so the ability loses
+    ///         its respawn feature. Zero in every entry switches the feature off; a zero among other values is
+    ///         refused.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1186,12 +1181,11 @@ public static class DiagnosticIds
     // Its own id, and one nobody should suppress lightly - unlike every other rule here, the
     // consequence is not a silent behaviour change but a game that will not load.
 
-    /// <summary>Text longer than the fixed buffer the engine copies it into, so the game does not start.</summary>
+    /// <summary>Text longer than the fixed buffer the game copies it into, so the game does not start.</summary>
     /// <remarks>
-    ///     The engine copies an object's name into a buffer of 128 bytes, and the value of a list-type
-    ///     tag into one of 8192 bytes, without checking the length. Text that does not fit corrupts
-    ///     memory while the game loads. The finding counts in characters, which differ from bytes for
-    ///     text outside ASCII.
+    ///     The game copies an object's name into a buffer of 128 bytes, and the value of a list-type tag into one
+    ///     of 8192 bytes, without checking the length. Text that does not fit corrupts memory while the game loads.
+    ///     The finding counts in characters, which differ from bytes for text outside ASCII.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EngineTextLimit = new(DiagnosticGroup.Values, 72);
@@ -1199,21 +1193,20 @@ public static class DiagnosticIds
     // Its own id so it can be silenced on its own without also silencing EngineTextLimit, which
     // reports a game that will not load.
 
-    /// <summary>Text within a tenth of the engine's fixed buffer, still inside it.</summary>
+    /// <summary>Text within a tenth of the game's fixed buffer, still inside it.</summary>
     /// <remarks>
-    ///     These limits are reached a little at a time, by another list entry or a longer name, so the
+    ///     The game's text limits are reached a little at a time, by another list entry or a longer name, so the
     ///     warning comes while there is still room. Text over the limit is <c>aetswg-003-0072</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EngineTextLimitApproaching = new(DiagnosticGroup.Values, 73);
 
     /// <summary>
-    ///     RETIRED in 0.6.0 - never reuse the number. It required <c>Damage_Default</c> first in
-    ///     <c>Damage_Types</c> and <c>Armor_Default</c> first in <c>Armor_Types</c>, claiming that a lookup
-    ///     that misses falls back to entry 0. Measured in the game, a lookup that misses finds no row and the
-    ///     damage is not modified; the default names are looked up by name wherever they stand. A default
-    ///     name the list lacks is aetswg-011-0019 or aetswg-011-0021. A suppression naming this id now
-    ///     silences nothing.
+    ///     No longer raised since 0.6.0. It required <c>Damage_Default</c> first in <c>Damage_Types</c> and
+    ///     <c>Armor_Default</c> first in <c>Armor_Types</c>, claiming that a lookup that misses falls back to entry
+    ///     0. Measured in the game, a lookup that misses finds no row and the damage is not modified; the default
+    ///     names are looked up by name wherever they stand. A default name the list lacks is <c>aetswg-011-0019</c>
+    ///     or <c>aetswg-011-0021</c>. A suppression naming this ID now silences nothing.
     /// </summary>
     [Obsolete("Retired in 0.6.0: no lookup falls back to entry 0. See ArmorDefaultNotListed. Never reuse the number.")]
     public static readonly DiagnosticId RequiredFirstListEntry = new(DiagnosticGroup.Values, 74);
@@ -1224,13 +1217,13 @@ public static class DiagnosticIds
     /// <summary>A weapon hardpoint's fire cone of zero or less, or wider than a full turn.</summary>
     /// <remarks>
     ///     <para>
-    ///         Checked in <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c>. Measured: the engine
-    ///         asserts both are greater than zero for every weapon hardpoint, and at zero a hardpoint
-    ///         without a turret rejects every bearing off dead centre.
+    ///         Checked in <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c>. Measured: the game asserts both are
+    ///         greater than zero for every weapon hardpoint, and at zero a hardpoint without a turret rejects every
+    ///         bearing off dead centre.
     ///     </para>
     ///     <para>
-    ///         Inferred: a cone wider than 360 degrees does nothing more than 360, since the deviation it
-    ///         is compared against never exceeds 180.
+    ///         Inferred: a cone wider than 360 degrees does nothing more than 360, since the deviation it is
+    ///         compared against never exceeds 180.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1239,11 +1232,11 @@ public static class DiagnosticIds
     // Rare by design: nearly every tag is case-insensitive, and the exceptions are the ones with a
     // hand-rolled parser.
 
-    /// <summary>A tag spelled in a letter case the game does not accept for it.</summary>
+    /// <summary>A tag spelt in a letter case the game does not accept for it.</summary>
     /// <remarks>
-    ///     The game reads nearly every tag in any letter case. <c>Active_Plot</c> in a plot manifest
-    ///     is matched letter by letter: spelt any other way, the plot loads suspended and never
-    ///     starts. The finding names the exact spelling and offers to write it.
+    ///     The game reads nearly every tag in any letter case. <c>Active_Plot</c> in a plot manifest is matched
+    ///     letter by letter: spelt any other way, the plot loads suspended and never starts. The finding names the
+    ///     exact spelling and offers to write it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CaseSensitiveTag = new(DiagnosticGroup.Structure, 13);
@@ -1252,8 +1245,8 @@ public static class DiagnosticIds
     /// <summary>An audio sample name that resolves to no file.</summary>
     /// <remarks>
     ///     Each name of a sample list, such as <c>Samples</c> or <c>Files</c>, is looked up as written in the
-    ///     project, its dependencies and the game files. A name that is no <c>.wav</c> or <c>.mp3</c> is
-    ///     aetswg-004-0002.
+    ///     project, its dependencies, and the game files. A name that is no <c>.wav</c> or <c>.mp3</c> is
+    ///     <c>aetswg-004-0002</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId AudioFileExistence = new(DiagnosticGroup.Assets, 1);
@@ -1287,12 +1280,12 @@ public static class DiagnosticIds
     /// <summary>A tactical map name that resolves to no file.</summary>
     /// <remarks>
     ///     <para>
-    ///         Looked up as written in the project, its dependencies and the game files, for tags such as
+    ///         Looked up as written in the project, its dependencies, and the game files, for tags such as
     ///         <c>Space_Tactical_Map</c> and <c>Land_Tactical_Map</c>.
     ///     </para>
     ///     <para>
-    ///         An error rather than a warning. Measured in the 2018 build: when the map does not open, the load
-    ///         fails. The default maps stand in for an empty name only, never for a name that finds no file.
+    ///         An error: measured in the 2018 build, the load fails when the map does not open. The default maps
+    ///         stand in for an empty name only.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -1314,8 +1307,8 @@ public static class DiagnosticIds
     ///         model is loaded, and the game reports nothing. The finding lists the second name as also checked.
     ///     </para>
     ///     <para>
-    ///         An animation override tag is not checked here: the game reads only its name (aetswg-004-0024 to
-    ///         aetswg-004-0027).
+    ///         An animation override tag is not checked here: the game reads only its name (<c>aetswg-004-0024</c>
+    ///         to <c>aetswg-004-0027</c>).
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1324,10 +1317,10 @@ public static class DiagnosticIds
     /// <summary>A model name that is no <c>.alo</c>, which the game loads as the <c>.alo</c> of its stem.</summary>
     /// <remarks>
     ///     Measured in the game: the model loader opens the name as written, and when no such file exists, the part
-    ///     of its file name up to the first dot with <c>.alo</c> appended, so <c>NI_EWOK</c> loads
-    ///     <c>NI_EWOK.alo</c>. A warning, since the name does not say which file is loaded. The folder of the
-    ///     second open is the folder of the last model loaded, inferred to be <c>Data/Art/Models</c>. Whether that
-    ///     file exists is aetswg-004-0007.
+    ///     of its file name up to the first dot with <c>.alo</c> appended. <c>NI_EWOK</c> loads <c>NI_EWOK.alo</c>.
+    ///     A warning, since the name does not say which file is loaded. The second attempt opens the file in the
+    ///     folder of the last model loaded, inferred to be <c>Data/Art/Models</c>. Whether that file exists is
+    ///     <c>aetswg-004-0007</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId ModelFileFormat = new(DiagnosticGroup.Assets, 8);
@@ -1347,10 +1340,10 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureFileExistence = new(DiagnosticGroup.Assets, 9);
 
-    /// <summary>A texture name that is no <c>.dds</c>, <c>.tga</c> or <c>.png</c>.</summary>
+    /// <summary>A texture name that is no <c>.dds</c>, <c>.tga</c>, or <c>.png</c>.</summary>
     /// <remarks>
-    ///     The formats the texture lookup records. Each name of a texture list is checked on its own, and the slot
-    ///     filler <c>NOT_USED</c> is no name.
+    ///     These are the formats the texture lookup records. Each name of a texture list is checked on its own, and
+    ///     the slot filler <c>NOT_USED</c> is no name.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TextureFileFormat = new(DiagnosticGroup.Assets, 10);
@@ -1359,9 +1352,9 @@ public static class DiagnosticIds
     ///     An <c>Icon_Name</c> whose art exists as a source image but is missing from the project's mega texture.
     /// </summary>
     /// <remarks>
-    ///     The art is drawn, but the mega texture has not been rebuilt since. Raised only when the project ships a
-    ///     mega texture. Kept apart from aetswg-004-0009, a texture that resolves to no file, since the fix is a
-    ///     repack and not new art.
+    ///     The art is drawn, but the mega texture has not been rebuilt since. Reported only when the project ships
+    ///     a mega texture. Kept apart from <c>aetswg-004-0009</c>, a texture that resolves to no file, since the
+    ///     fix is a repack.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId IconAwaitingRepack = new(DiagnosticGroup.Assets, 11);
@@ -1370,12 +1363,12 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         Reported on the tag that names the model, the one place in the XML a model's own textures show. The
-    ///         fix is in the model, not in the tag. The texture is looked up as an XML texture name is, through the
-    ///         game's texture lookup.
+    ///         fix is made in the model. The texture is looked up as an XML texture name is, through the game's
+    ///         texture lookup.
     ///     </para>
     ///     <para>
-    ///         A model that does not resolve is aetswg-004-0007, and its textures are not checked. Neither are the
-    ///         textures of an animation override's model, which the game does not load.
+    ///         A model that does not resolve is <c>aetswg-004-0007</c>, and its textures are not checked. Neither
+    ///         are the textures of an animation override's model, which the game does not load.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1387,7 +1380,7 @@ public static class DiagnosticIds
     /// </summary>
     /// <remarks>
     ///     Looked up as a whole model tag is: as written, then as the <c>.alo</c> of its stem. Other asset items
-    ///     report aetswg-004-0015.
+    ///     report <c>aetswg-004-0015</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileExistence = new(DiagnosticGroup.Assets, 13);
@@ -1397,16 +1390,16 @@ public static class DiagnosticIds
     ///     stem.
     /// </summary>
     /// <remarks>
-    ///     As aetswg-004-0008 for a whole model tag. Raised only when that <c>.alo</c> exists; when it does not,
-    ///     the item is aetswg-004-0013.
+    ///     As <c>aetswg-004-0008</c> for a whole model tag. Reported only when that <c>.alo</c> exists; when it
+    ///     does not, the item is <c>aetswg-004-0013</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TupleSlotModelFileFormat = new(DiagnosticGroup.Assets, 14);
 
-    /// <summary>A texture, audio or map item of a slotted value that resolves to no file.</summary>
+    /// <summary>A texture, audio, or map item of a slotted value that resolves to no file.</summary>
     /// <remarks>
     ///     The level follows what a missing file of that kind costs a whole tag: a map is an error, a texture or a
-    ///     sample a warning. Models report aetswg-004-0013.
+    ///     sample a warning. Models report <c>aetswg-004-0013</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TupleSlotAssetFileExistence = new(DiagnosticGroup.Assets, 15);
@@ -1457,7 +1450,7 @@ public static class DiagnosticIds
     // #292.
     // #292.
     // #292.
-    /// <summary>A texture named inside a model or particle system by a path rather than a file name.</summary>
+    /// <summary>A texture that a model or particle system names by a path.</summary>
     /// <remarks>
     ///     Measured in the game: the texture loader keeps the part after the last backslash and looks that up in
     ///     its texture directories, so the texture resolves. The shipped particle systems carry such paths from the
@@ -1488,7 +1481,7 @@ public static class DiagnosticIds
     ///     Measured in the game: the name as written is looked for through the whole file system - mod folders,
     ///     loose files, archives - before the <c>.dds</c> is tried anywhere. A mod's <c>.dds</c> replacing a
     ///     texture the game or a dependency ships as <c>.tga</c> is therefore never opened for a name that says
-    ///     <c>.tga</c>, and nothing in the files says why the replacement does not show.
+    ///     <c>.tga</c>. Nothing in the files says why the replacement does not show.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TextureDdsNotReached = new(DiagnosticGroup.Assets, 23);
@@ -1507,9 +1500,9 @@ public static class DiagnosticIds
     ///     <para>
     ///         Measured in the game: with an override set, the animations are
     ///         <c>&lt;name&gt;_&lt;TYPE&gt;_&lt;NN&gt;.ala</c> in the folder of the object's own model, for each of
-    ///         the game's 119 animation types such as <c>IDLE</c> and <c>MOVE</c>, takes counted from <c>00</c> up
-    ///         to the first missing one. The object's own model's animations are not tried. When no type has a take
-    ///         <c>00</c>, the object plays no animation.
+    ///         the game's 119 animation types, such as <c>IDLE</c> and <c>MOVE</c>. Takes are counted from
+    ///         <c>00</c> up to the first missing one. The object's own model's animations are not tried. When no
+    ///         type has a take <c>00</c>, the object plays no animation.
     ///     </para>
     ///     <para>
     ///         A clip of another type name, such as <c>_TRANSITION_</c>, or of a longer model name, such as
@@ -1523,7 +1516,8 @@ public static class DiagnosticIds
     ///     An animation override naming neither a model nor any animation file, so the object plays none.
     /// </summary>
     /// <remarks>
-    ///     The two findings of aetswg-004-0024 and aetswg-004-0025 in one: most likely a misspelt name.
+    ///     The two findings of <c>aetswg-004-0024</c> and <c>aetswg-004-0025</c> in one: most likely a misspelt
+    ///     name.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId AnimationOverrideNothing = new(DiagnosticGroup.Assets, 26);
@@ -1533,9 +1527,9 @@ public static class DiagnosticIds
     ///     <para>
     ///         Measured in the game: an animation drives the model's bones by position, its first track the bone
     ///         after the root, and no bone name is compared. An animation whose track names another bone than the
-    ///         model has at that position moves that bone anyway. One that moves fewer bones than the model has is
-    ///         read past its last track, unchecked; what that shows is not measured. Tracks past the model's last
-    ///         bone are never read and are not reported.
+    ///         model has at that position moves the model's bone at that position anyway. One that moves fewer
+    ///         bones than the model has is read past its last track, unchecked; what that shows is not measured.
+    ///         Tracks past the model's last bone are never read and are not reported.
     ///     </para>
     ///     <para>
     ///         Checked only where both the model's bones and the animation files can be read. Every shipped
@@ -1551,15 +1545,15 @@ public static class DiagnosticIds
     /// <summary>A localisation key that no loaded text table holds.</summary>
     /// <remarks>
     ///     <para>
-    ///         Raised for a tag that names one key, such as <c>Defeat_Text</c>, for the key argument of the
-    ///         Lua functions <c>Game_Message</c>, <c>Add_Objective</c>, <c>GUI_Component_Text</c> and
+    ///         Reported for a tag that names one key, such as <c>Defeat_Text</c>, for the key argument of the Lua
+    ///         functions <c>Game_Message</c>, <c>Add_Objective</c>, <c>GUI_Component_Text</c>, and
     ///         <c>StoryEvent.Add_Dialog_Text</c>, and for a story dialog command's text argument.
     ///     </para>
     ///     <para>
-    ///         The key is looked up in the game's text tables and those of the project and its dependencies.
-    ///         It is matched exactly, letter case included: the game addresses an entry by a checksum of its
-    ///         key's bytes, so <c>TEXT_A</c> and <c>text_a</c> are two entries. Credits files are not read for
-    ///         this, since only the end credits use their keys. In XML, the finding offers to create the key.
+    ///         The key is looked up in the game's text tables and those of the project and its dependencies. It is
+    ///         matched exactly, letter case included: the game addresses an entry by a checksum of its key's bytes,
+    ///         so <c>TEXT_A</c> and <c>text_a</c> are two entries. Credits files are not read for this, since only
+    ///         the end credits use their keys. In XML, the finding offers to create the key.
     ///     </para>
     ///     <para>
     ///         The game shows a missing key on screen as written, in place of its text. Releases before the
@@ -1571,8 +1565,8 @@ public static class DiagnosticIds
 
     /// <summary>A key of a localisation key list that no loaded text table holds.</summary>
     /// <remarks>
-    ///     Raised for each key of a list, such as <c>Encyclopedia_Text</c> or <c>Tooltip_Text</c>, and marked
-    ///     where it stands in the list. Looked up as aetswg-005-0001 looks up a single key.
+    ///     Reported for each key of a list, such as <c>Encyclopedia_Text</c> or <c>Tooltip_Text</c>, and marked
+    ///     where it stands in the list. Looked up as <c>aetswg-005-0001</c> looks up a single key.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LocalisationKeyListExistence = new(DiagnosticGroup.Localisation, 2);
@@ -1600,8 +1594,8 @@ public static class DiagnosticIds
 
     /// <summary>A remark the schema keeps on a story event or reward parameter, shown on its value.</summary>
     /// <remarks>
-    ///     A hint carrying the schema's own words. An empty parameter shows none. Notes on the enum
-    ///     member the value names are <c>aetswg-006-0014</c> to <c>aetswg-006-0016</c>.
+    ///     A hint carrying the schema's own words. An empty parameter shows none. Remarks on the enum member the
+    ///     value names are <c>aetswg-006-0014</c> to <c>aetswg-006-0016</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId StoryParamNotes = new(DiagnosticGroup.Structure, 4);
@@ -1609,24 +1603,23 @@ public static class DiagnosticIds
     /// <summary>A name that matches an object of another type than its place expects.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported in XML, in Lua and in story dialog scripts. A place that accepts any game object
-    ///         accepts every type, and one that expects a special ability accepts every concrete ability
-    ///         type.
+    ///         Reported in XML, in Lua, and in story dialog scripts. A place that accepts any game object accepts
+    ///         every type, and one that expects a special ability accepts every concrete ability type.
     ///     </para>
     ///     <para>
-    ///         Some places expect a kind rather than a type, such as a planet or a hero. An object is
-    ///         of a kind by what it holds; where the kind is defined by behaviours, the finding names
-    ///         them. A name that matches no object at all is <c>aetswg-001-0021</c>.
+    ///         Other places expect a kind, such as a planet or a hero. An object is of a kind by what it holds;
+    ///         where the kind is defined by behaviours, the finding names them. A name that matches no object is
+    ///         <c>aetswg-001-0021</c>.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId TypeMismatch = new(DiagnosticGroup.Structure, 5);
 
-    /// <summary>A tag that takes one value appears more than once in one object.</summary>
+    /// <summary>A tag that takes one value, written more than once in one object.</summary>
     /// <remarks>
-    ///     The game keeps the last occurrence with a value, so the others are dead text and are shown
-    ///     faded. Every occurrence offers to remove the ones the game ignores. An empty or <c>TBD</c>
-    ///     occurrence after a value is <c>aetswg-006-0018</c> instead.
+    ///     The game keeps the last occurrence with a value, so the others are dead text and are shown faded. Every
+    ///     occurrence offers to remove the ones the game ignores. An empty or <c>TBD</c> occurrence after a value
+    ///     is <c>aetswg-006-0018</c> instead.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlDuplicateTag = new(DiagnosticGroup.Structure, 6);
@@ -1640,7 +1633,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId XmlNotes = new(DiagnosticGroup.Structure, 7);
 
     /// <summary>
-    ///     RETIRED in 0.5.0 - never reuse the number. It was the single always-Error diagnostic of
+    ///     No longer raised since 0.5.0. It was the single always-Error diagnostic of
     ///     the strict XML pass; the game's own reader now decides, and the findings carry one id per
     ///     category: file-level read errors in the Syntax group from <see cref="XmlMissingDeclaration" />,
     ///     the rest in <see cref="DiagnosticGroup.XmlStrictness" />. A suppression naming this id
@@ -1666,18 +1659,14 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId EnumValueDeprecated = new(DiagnosticGroup.Structure, 14);
 
-    /// <summary>A story parameter value the schema documents but marks as not verified against the engine.</summary>
-    /// <remarks>
-    ///     The value may not work in the game. Information, since nothing is known to be wrong with
-    ///     it.
-    /// </remarks>
+    /// <summary>A story parameter value the schema documents but marks as not verified against the game.</summary>
+    /// <remarks>The value may not work in the game. Information, since nothing is known to be wrong with it.</remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId EnumValueUntested = new(DiagnosticGroup.Structure, 15);
 
     /// <summary>A remark the schema keeps on the enum member a story parameter names, shown on the value.</summary>
     /// <remarks>
-    ///     A hint carrying the schema's own words. A member the engine accepts but ignores is
-    ///     <c>aetswg-011-0006</c>.
+    ///     A hint carrying the schema's own words. A member the game accepts but ignores is <c>aetswg-011-0006</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId EnumValueNotes = new(DiagnosticGroup.Structure, 16);
@@ -1710,9 +1699,9 @@ public static class DiagnosticIds
 
     /// <summary>A global the script uses from a library or dependency file it does not require.</summary>
     /// <remarks>
-    ///     A file the script requires counts with every file it requires in turn. Names the engine
-    ///     itself provides are never reported, nor names the script defines. Each name is reported
-    ///     once, and the finding names the file that defines it.
+    ///     A file the script requires counts with every file it requires in turn. Names the game itself provides
+    ///     are never reported, nor names the script defines. Each name is reported once, and the finding names the
+    ///     file that defines it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaGlobalNotRequired = new(DiagnosticGroup.Structure, 19);
@@ -1748,7 +1737,7 @@ public static class DiagnosticIds
     ///         finds the file without regard to letter case. <c>require("PGCommands")</c> and
     ///         <c>require("pgcommands")</c> therefore run one file twice in the same script, which
     ///         resets whatever the file sets up when it runs and restores any of its functions the
-    ///         script has replaced in between.
+    ///         script has replaced since.
     ///     </para>
     ///     <para>
     ///         Reported on each require of the script itself whose file the chain also reaches under
@@ -1759,7 +1748,7 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaRequiredUnderTwoSpellings = new(DiagnosticGroup.Structure, 23);
 
-    /// <summary>A story dialog command the schema documents but marks as not verified against the engine.</summary>
+    /// <summary>A story dialog command the schema documents but marks as not verified against the game.</summary>
     /// <remarks>The command may not work in the game.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DialogUntestedCommand = new(DiagnosticGroup.Structure, 11);
@@ -1770,16 +1759,16 @@ public static class DiagnosticIds
     // being unknown to the schema is weaker evidence than being unknown to the engine.
 
     /// <summary>
-    ///     An element written where a tag belongs that the schema has no tag by that name for, so
-    ///     the engine reads and discards it.
+    ///     An element written where a tag belongs, under a name the schema has no tag for, so the game reads and
+    ///     discards it.
     /// </summary>
     /// <remarks>
     ///     <para>
     ///         Where a known tag of the object is spelt nearly the same, the finding names it.
     ///     </para>
     ///     <para>
-    ///         The shipped game's own files hold many such tags, and a mod may carry tags meant for
-    ///         another tool, so the rule is a warning with an ID of its own to suppress.
+    ///         The shipped game's own files hold many such tags, and a mod may carry tags meant for another tool,
+    ///         so the rule is a warning with its own ID to suppress.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -1789,12 +1778,10 @@ public static class DiagnosticIds
     // blocks rather than in numeric order, so the next free number is not the one below the next
     // declaration.
 
-    /// <summary>
-    ///     An XML file in the workspace that no registry names, so the engine never opens it.
-    /// </summary>
+    /// <summary>An XML file in the workspace that no registry names, so the game never opens it.</summary>
     /// <remarks>
-    ///     A file is read when a metafile or another registry of the project or the game lists it. A
-    ///     file under a directory the engine reads whole is exempt. The file itself may be valid.
+    ///     A file is read when a metafile or another registry of the project or the game lists it. A file under a
+    ///     directory the game reads whole is exempt. The file itself may be valid.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId UnregisteredXmlFile = new(DiagnosticGroup.Structure, 17);
@@ -1812,63 +1799,64 @@ public static class DiagnosticIds
 
     /// <summary>A story dialog chapter defined again in its script, whose other definition the game plays.</summary>
     /// <remarks>
-    ///     Measured in FoC: the game keeps every chapter it reads, a duplicate number included. To play
-    ///     chapter n it takes the chapter at position n of the script, counted from 0, when that one is
-    ///     numbered n, and otherwise the last chapter numbered n. Raised on every definition that is never
+    ///     Measured in Forces of Corruption: the game keeps every chapter it reads, a duplicate number included. To
+    ///     play chapter n it takes the chapter at position n of the script, counted from 0, when that one is
+    ///     numbered n, and otherwise the last chapter numbered n. Reported on every definition that is never
     ///     played; the finding names the line of the one that is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DialogChapterNeverPlayed = new(DiagnosticGroup.Structure, 24);
 
     // ── CrossTag ──
-    /// <summary>A game object's <c>Damage</c> of zero or less, which keeps the AI from using it.</summary>
+    /// <summary>A game object's <c>Damage</c> of zero or less, which keeps the AI from using the object.</summary>
     /// <remarks>
-    ///     The schema records <c>Damage</c> as a leftover tag that has to be greater than zero for the
-    ///     AI to use the unit. An object without the tag is not reported.
+    ///     The schema records <c>Damage</c> as a leftover tag that has to be greater than zero for the AI to use
+    ///     the unit. An object without the tag is not reported.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageNonzero = new(DiagnosticGroup.CrossTag, 1);
 
-    /// <summary>A <c>|</c> in a list of names that does not read it as OR.</summary>
+    /// <summary>A <c>|</c> in a list of names whose tag does not read it as OR.</summary>
     /// <remarks>
-    ///     Only tags made for prerequisite expressions, such as <c>Required_Special_Structures</c>,
-    ///     read <c>|</c> as OR. Everywhere else it separates names like a comma, so every name listed
-    ///     is required. The finding offers to write the list with commas.
+    ///     Only tags made for prerequisite expressions, such as <c>Required_Special_Structures</c>, read <c>|</c>
+    ///     as OR. Everywhere else it separates names like a comma, so every name listed is required. The finding
+    ///     offers to write the list with commas.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId DisallowedOrOperator = new(DiagnosticGroup.CrossTag, 2);
 
     /// <summary>A hardpoint that enables an ability its owning object does not have.</summary>
     /// <remarks>
-    ///     The ability named in <c>Special_Ability_Name</c> has to be declared on the object the
-    ///     hardpoint attaches to, or on an object it inherits from, or it never fires. The finding
-    ///     says whether no object declares the ability or another object does.
+    ///     The ability named in <c>Special_Ability_Name</c> has to be declared on the hardpoint's owning object, or
+    ///     on an object that one inherits from, or the ability never fires. The finding says whether no object
+    ///     declares the ability or another object does.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointAbilityNotOnOwner = new(DiagnosticGroup.CrossTag, 3);
 
-    /// <summary>A hardpoint naming a bone that the model attaching it does not have.</summary>
+    /// <summary>A hardpoint naming a bone that its owner's model does not have.</summary>
     /// <remarks>
-    ///     The bones are read from the model file. <c>Collision_Mesh</c> may also name a mesh, of the
-    ///     owner's model or of the model the hardpoint attaches, and the finding offers a mesh of a
-    ///     similar name where there is one. A warning, since a model read only in part would report
-    ///     bones that exist.
+    ///     The bones are read from the model file. <c>Collision_Mesh</c> may also name a mesh, of the owner's model
+    ///     or of the model the hardpoint attaches, and the finding offers a mesh of a similar name where there is
+    ///     one. A warning, since a model read only in part would report bones that exist.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointBoneNotOnModel = new(DiagnosticGroup.CrossTag, 4);
 
     /// <summary>A destroyable hardpoint with no <c>Attachment_Bone</c>.</summary>
     /// <remarks>
-    ///     Without the bone the engine cannot attach the hardpoint to the model, so it can never be
-    ///     shot off although <c>Is_Destroyable</c> says it can. Checked without the model file.
+    ///     Without the bone the game cannot attach the hardpoint to the model, so the hardpoint can never be shot
+    ///     off although <c>Is_Destroyable</c> says it can. Checked without the model file.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointMissingAttachmentBone = new(DiagnosticGroup.CrossTag, 5);
 
-    /// <summary>A model whose bones could not be read, so the hardpoint bones naming it are not checked.</summary>
+    /// <summary>
+    ///     A model whose bones could not be read, so the bones that hardpoints name on it are not checked.
+    /// </summary>
     /// <remarks>
-    ///     The model may be missing, unreadable or of a model file version the tool does not read.
-    ///     Reported so that an unchecked bone is not taken for a checked one.
+    ///     The model may be missing, unreadable, or of a model file version the server does not read. Reported so
+    ///     that an unchecked bone is not taken for a checked one.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModelBonesUnavailable = new(DiagnosticGroup.CrossTag, 6);
@@ -1882,9 +1870,9 @@ public static class DiagnosticIds
 
     /// <summary>A squadron whose number of <c>Squadron_Offsets</c> differs from its number of units.</summary>
     /// <remarks>
-    ///     Each unit in <c>Squadron_Units</c> takes one offset. A squadron with no
-    ///     <c>Squadron_Offsets</c> at all is not reported, as several shipped squadrons have none. The
-    ///     finding says how many offsets to add or remove and offers to do it.
+    ///     Each unit in <c>Squadron_Units</c> takes one offset. A squadron with no <c>Squadron_Offsets</c> is not
+    ///     reported, as shipped squadrons also have none. The finding says how many offsets to add or remove and
+    ///     offers to do it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SquadronOffsetsMismatch = new(DiagnosticGroup.CrossTag, 8);
@@ -1924,9 +1912,8 @@ public static class DiagnosticIds
 
     /// <summary>A vehicle thief's clone without the <c>EJECT_VEHICLE_THIEF</c> ability.</summary>
     /// <remarks>
-    ///     Checked in <c>Vehicle_Thief_Inside_Clone</c>. The game lets the thief out of the stolen
-    ///     vehicle only through that ability, so without it the thief never gets out. A clone keeping
-    ///     <c>GARRISON_VEHICLE</c> is <c>aetswg-007-0024</c>.
+    ///     Checked in <c>Vehicle_Thief_Inside_Clone</c>. The game lets the thief out of the stolen vehicle only
+    ///     through that ability. A clone keeping <c>GARRISON_VEHICLE</c> is <c>aetswg-007-0024</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VehicleThiefCloneAbility = new(DiagnosticGroup.CrossTag, 13);
@@ -1936,13 +1923,12 @@ public static class DiagnosticIds
     // game trips - see LandDamageTableRule for the measurement.
 
     /// <summary>
-    ///     <c>Land_Damage_Thresholds</c> and <c>Land_Damage_Alternates</c> carry a different number
-    ///     of entries, so the tail of the longer column pairs with nothing.
+    ///     <c>Land_Damage_Thresholds</c> and <c>Land_Damage_Alternates</c> with a different number of entries, so
+    ///     the last entries of the longer one pair with nothing.
     /// </summary>
     /// <remarks>
-    ///     The two tags pair by position, the first threshold with the first alternate. The finding
-    ///     names both counts and the tag whose last entries pair with nothing.
-    ///     <c>Land_Damage_SFX</c> is not compared.
+    ///     The two tags pair by position, the first threshold with the first alternate. The finding names both
+    ///     counts and the tag whose last entries pair with nothing. <c>Land_Damage_SFX</c> is not compared.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LandDamageTableMismatch = new(DiagnosticGroup.CrossTag, 14);
@@ -1951,32 +1937,31 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         Checked for a fixed set of owners, such as <c>Bomb_Type</c> on a demolition ability,
-    ///         <c>Attack_Animation</c> on the attack abilities, the beam tags of a shield leech
-    ///         ability and <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c> on a weapon hardpoint.
+    ///         <c>Attack_Animation</c> on the attack abilities, the beam tags of a shield leech ability, and
+    ///         <c>Fire_Cone_Width</c> and <c>Fire_Cone_Height</c> on a weapon hardpoint.
     ///     </para>
     ///     <para>
-    ///         The game loads the object and reports the tag as unset, or puts a value of its own in
-    ///         its place, which the finding names and offers to write.
+    ///         The game loads the object and reports the tag as unset, or puts a value of its own in its place,
+    ///         which the finding names and offers to write.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId MissingRequiredTag = new(DiagnosticGroup.CrossTag, 15);
 
-    /// <summary>Two tags whose values do not hold the order the engine requires between them.</summary>
+    /// <summary>Two tags whose values do not hold the order the game requires between them.</summary>
     /// <remarks>
-    ///     Checked for <c>Damage_Radius</c> against <c>Chase_Radius</c>, and for
-    ///     <c>Min_Respawn_Time</c> against <c>Max_Respawn_Time</c>. The game reports the pair at load.
-    ///     Where it corrects the pair by swapping the two values, the finding offers to do the same.
+    ///     Checked for <c>Damage_Radius</c> against <c>Chase_Radius</c>, and for <c>Min_Respawn_Time</c> against
+    ///     <c>Max_Respawn_Time</c>. The game reports the pair at load. Where it corrects the pair by swapping the
+    ///     two values, the finding offers to do the same.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId TagComparison = new(DiagnosticGroup.CrossTag, 16);
 
-    /// <summary>A flag switched on without the tag the engine requires beside it.</summary>
+    /// <summary>A flag switched on without the tag the game requires beside it.</summary>
     /// <remarks>
     ///     Six pairs, such as <c>See_Fleet_Contents</c>, which needs <c>See_Num_Fleets</c> on, and
-    ///     <c>Can_Halt_Credit_Production</c>, which needs <c>Duration_Of_Credit_Halt</c>. The game
-    ///     reports the pair at load and puts a value of its own in place of the one written; the
-    ///     finding names it.
+    ///     <c>Can_Halt_Credit_Production</c>, which needs <c>Duration_Of_Credit_Halt</c>. The game reports the pair
+    ///     at load and puts a value of its own in place of the one written; the finding names it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId BooleanGatedRequirement = new(DiagnosticGroup.CrossTag, 17);
@@ -1986,12 +1971,12 @@ public static class DiagnosticIds
     // deliberately covers neither case" must not thereby silence "the engine is about to overwrite
     // your value".
 
-    /// <summary>Both tags of an either/or pair are off or empty, so the ability loads and does nothing.</summary>
+    /// <summary>Both tags of an either/or pair off or empty, so the ability loads and does nothing.</summary>
     /// <remarks>
     ///     Three pairs of flags, such as <c>Can_Assassinate_Minor_Heroes</c> and
     ///     <c>Can_Assassinate_Major_Heroes</c>, of which one has to be on. And on 30 ability types,
-    ///     <c>Applicable_Unit_Categories</c> and <c>Applicable_Unit_Types</c>, of which one has to list
-    ///     at least one unit category or type.
+    ///     <c>Applicable_Unit_Categories</c> and <c>Applicable_Unit_Types</c>, of which one has to list at least
+    ///     one unit category or type.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EitherOrRequirement = new(DiagnosticGroup.CrossTag, 18);
@@ -2009,10 +1994,9 @@ public static class DiagnosticIds
 
     /// <summary>A flag combination on an income stream that the game refuses and clears.</summary>
     /// <remarks>
-    ///     <c>Split_Favors_Owner</c> does nothing without <c>Split_Income_With_Allies</c>: the game
-    ///     turns it off and zeroes <c>Owner_Income_Percentage</c>. Set together with
-    ///     <c>Full_Amount_To_Everyone</c>, the game turns both off. The finding offers the same
-    ///     correction.
+    ///     <c>Split_Favors_Owner</c> does nothing without <c>Split_Income_With_Allies</c>: the game turns it off
+    ///     and zeroes <c>Owner_Income_Percentage</c>. When it is set together with <c>Full_Amount_To_Everyone</c>,
+    ///     the game turns both off. The finding offers the same correction.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId IncomeSplitConflict = new(DiagnosticGroup.CrossTag, 20);
@@ -2082,13 +2066,12 @@ public static class DiagnosticIds
     // overruling each other on purpose, as vanilla's own bombing run does.
 
     /// <summary>
-    ///     <c>Fires_Forward</c> on a <c>WEAPON</c> object that also sets turret extents, which then no
-    ///     longer limit the shot.
+    ///     <c>Fires_Forward</c> on a <c>WEAPON</c> object that also sets turret extents, which then no longer limit
+    ///     the shot.
     /// </summary>
     /// <remarks>
-    ///     <c>Fires_Forward</c> skips the firing arc check, so the extents may still turn a turret but
-    ///     no longer limit where the object fires. A hint, since the shipped bombing run sets both on
-    ///     purpose.
+    ///     <c>Fires_Forward</c> skips the firing arc check, so the extents may still turn a turret but no longer
+    ///     limit where the object fires. A hint, since the shipped bombing run sets both.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId FiresForwardIgnoresArc = new(DiagnosticGroup.CrossTag, 26);
@@ -2105,12 +2088,10 @@ public static class DiagnosticIds
     public static readonly DiagnosticId AttackDistanceBeyondHardpointRange = new(DiagnosticGroup.CrossTag, 27);
 
     /// <summary>
-    ///     A <c>WEAPON</c> unit without the <c>TURRET</c> behaviour whose turret extent tags restrict
-    ///     the shot.
+    ///     A <c>WEAPON</c> unit without the <c>TURRET</c> behaviour whose turret extent tags restrict the shot.
     /// </summary>
     /// <remarks>
-    ///     Without a turret, the extent tags are the firing arc of the hull itself, not the turn of a
-    ///     turret. A hint, since fighters set them on purpose.
+    ///     Without a turret, the extent tags set the firing arc of the hull. A hint, since fighters set them.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId HullFiringArc = new(DiagnosticGroup.CrossTag, 28);
@@ -2127,27 +2108,24 @@ public static class DiagnosticIds
     public static readonly DiagnosticId SpecialWeaponIndex = new(DiagnosticGroup.CrossTag, 29);
 
     /// <summary>
-    ///     <c>Specific_Death_Anim_Type</c> names a type the model has no clip for, or an index past
-    ///     its last take, so no death animation plays.
+    ///     A <c>Specific_Death_Anim_Type</c> naming a type the model has no clip for, or an index past its last
+    ///     take, so no death animation plays.
     /// </summary>
-    /// <remarks>
-    ///     With <c>Remove_Upon_Death</c> on as well, the unit vanishes the moment it dies.
-    /// </remarks>
+    /// <remarks>With <c>Remove_Upon_Death</c> on as well, the unit vanishes the moment it dies.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DeathAnimationClip = new(DiagnosticGroup.CrossTag, 30);
 
     // #140. Shipped trees: 20 hardpoints carry such rows; no shipped hardpoint file raises this.
 
     /// <summary>
-    ///     A hardpoint's unit mode row - a <c>*_Mode_Weapon_Delay_Multiplier</c> or a
-    ///     <c>Fire_When_In_*_Mode</c> flag - on a hardpoint whose attaching object has no ability of
-    ///     the type the row needs in a slot the game consults, so the row never applies.
+    ///     A unit mode row - a <c>*_Mode_Weapon_Delay_Multiplier</c> or a <c>Fire_When_In_*_Mode</c> flag - on a
+    ///     hardpoint whose owner has no ability of the type the row needs in a slot the game consults, so the row
+    ///     never applies.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: the rows are read for the owner's first and second unit ability only,
-    ///     by that ability's type, while it is active, and the rocket flag against a
-    ///     <c>ROCKET_ATTACK</c> ability in any slot. The slots follow the order of the ability list,
-    ///     and a variant's own list replaces its base's.
+    ///     Measured in the game: the rows are read for the owner's first and second unit ability only, by that
+    ///     ability's type, while it is active. The rocket flag is read against a <c>ROCKET_ATTACK</c> ability in
+    ///     any slot. The slots follow the order of the ability list, and a variant's own list replaces its base's.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId HardpointModeRowWithoutAbility = new(DiagnosticGroup.CrossTag, 31);
@@ -2155,13 +2133,14 @@ public static class DiagnosticIds
     // #140.
 
     /// <summary>
-    ///     A hardpoint whose rocket attack flags leave it no state to fire in: both flags off, or the
-    ///     normal flag off on an object with no <c>ROCKET_ATTACK</c> ability.
+    ///     A hardpoint whose rocket attack flags leave it no state to fire in: both flags off, or the normal flag
+    ///     off on an object with no <c>ROCKET_ATTACK</c> ability.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: with <c>Fire_When_In_Normal_Attack_Mode</c> off the hardpoint fires
-    ///     only while <c>ROCKET_ATTACK</c> is active, and with the rocket flag off it does not fire
-    ///     while it is. Both flags off is reported once per hardpoint, since it holds for any owner.
+    ///     Measured in the game: with <c>Fire_When_In_Normal_Attack_Mode</c> off the hardpoint fires only while
+    ///     <c>ROCKET_ATTACK</c> is active, and with the rocket flag off the hardpoint does not fire while
+    ///     <c>ROCKET_ATTACK</c> is active. Both flags off is reported once per hardpoint, since it holds for any
+    ///     owner.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId HardpointNeverFires = new(DiagnosticGroup.CrossTag, 32);
@@ -2169,13 +2148,13 @@ public static class DiagnosticIds
     // The cloak rules, #449.
 
     /// <summary>
-    ///     A unit with a stealth or a Force cloak whose model has no part with <c>BASEMESH</c> in its
-    ///     name, so the cloak hides no part.
+    ///     A unit with a stealth or a Force cloak whose model has no part with <c>BASEMESH</c> in its name, so the
+    ///     cloak hides no part.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: a cloak hides every part whose name contains <c>BASEMESH</c>. A
-    ///     warning when the cloak's look changes nothing either - a white opaque colour or no
-    ///     transition time - and information otherwise. Reported on the unit, never on the model.
+    ///     Measured in the game: a cloak hides every part whose name contains <c>BASEMESH</c>. A warning when the
+    ///     cloak's look changes nothing either - a white opaque colour or no transition time - and information
+    ///     otherwise. Reported on the unit.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CloakHidesNothing = new(DiagnosticGroup.CrossTag, 33);
@@ -2204,28 +2183,27 @@ public static class DiagnosticIds
     public static readonly DiagnosticId ForceCloakKeepsAttachedModel = new(DiagnosticGroup.CrossTag, 35);
 
     /// <summary>
-    ///     A unit with a stealth or a Force cloak whose model draws parts the cloak neither hides nor
-    ///     shows, which stay drawn under the cloak's look.
+    ///     A unit with a stealth or a Force cloak whose model draws parts the cloak neither hides nor shows, which
+    ///     stay drawn under the cloak's look.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: a cloak leaves every part whose name contains neither
-    ///     <c>BASEMESH</c> nor <c>STEALTH</c> as it was. Counted are the parts the model file marks
-    ///     visible that are drawn at all - surfaces and effects, never a shadow volume. Silent for a
-    ///     model whose parts the tool does not know.
+    ///     Measured in the game: a cloak leaves every part whose name contains neither <c>BASEMESH</c> nor
+    ///     <c>STEALTH</c> as it was. Counted are the parts the model file marks visible that are drawn: surfaces
+    ///     and effects. A shadow volume does not count. Silent for a model whose parts the server does not know.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CloakKeepsParts = new(DiagnosticGroup.CrossTag, 36);
 
     /// <summary>
-    ///     A type without the <c>ION_STUN_EFFECT</c> behaviour whose model draws ion stun effects,
-    ///     which are then drawn from the start and never hidden.
+    ///     A type without the <c>ION_STUN_EFFECT</c> behaviour whose model draws ion stun effects, which are then
+    ///     drawn from the start and never hidden.
     /// </summary>
     /// <remarks>
-    ///     Measured in the game: the <c>ION_STUN_EFFECT</c> behaviour hides every effect whose name
-    ///     starts with <c>pi</c> when the object is created, shows them for a stun and hides them at
-    ///     its end, and nothing else does. Counted are the effects the model file marks visible.
-    ///     Information, since a wreck meant to spark for as long as it lies there gives the same
-    ///     finding. Silent for a model whose parts the tool does not know.
+    ///     Measured in the game: the <c>ION_STUN_EFFECT</c> behaviour hides every effect whose name starts with
+    ///     <c>pi</c> when the object is created, shows them for a stun, and hides them at its end. Nothing else
+    ///     hides them. Counted are the effects the model file marks visible. Information, since a wreck meant to
+    ///     spark for as long as it lies there gives the same finding. Silent for a model whose parts the server
+    ///     does not know.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId IonEffectsNeverHidden = new(DiagnosticGroup.CrossTag, 37);
@@ -2233,11 +2211,11 @@ public static class DiagnosticIds
     // Never the reverse - see PreviewDamageStageNotInModel, which is the same finding reported inside
     // the preview.
 
-    /// <summary><c>Land_Damage_Alternates</c> names a stage the object's model tags nothing for.</summary>
+    /// <summary>A <c>Land_Damage_Alternates</c> stage the object's model tags nothing for.</summary>
     /// <remarks>
-    ///     No bone or mesh in the model carries the stage's <c>_ALT&lt;n&gt;</c> tag; stage 0, the
-    ///     undamaged state, is never asked for. A model may tag more stages than the object uses;
-    ///     that is never reported. The finding names the stages the model does tag. The model preview reports the same finding as
+    ///     No bone or mesh in the model carries the stage's <c>_ALT&lt;n&gt;</c> tag; stage 0, the undamaged state,
+    ///     is never asked for. A model may tag more stages than the object uses; that is never reported. The
+    ///     finding names the stages the model does tag. The model preview reports the same finding as
     ///     <c>aetswg-014-0020</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2247,11 +2225,11 @@ public static class DiagnosticIds
     // Information, not a warning: setting an additive tag on a variant is legal and often intended,
     // so this states the consequence rather than calling it a mistake.
 
-    /// <summary>A variant sets a tag whose value is added to the base's rather than replacing it.</summary>
+    /// <summary>A variant setting a tag whose value is added to the base's value.</summary>
     /// <remarks>
-    ///     The variant keeps the entries it inherits and adds its own; the finding names the first
-    ///     inherited entries. To drop an inherited entry, the base has to change. Reported once per
-    ///     tag, however many occurrences the variant writes.
+    ///     The variant keeps the entries it inherits and adds its own; the finding names the first inherited
+    ///     entries. To drop an inherited entry, the base has to change. Reported once per tag, however many
+    ///     occurrences the variant writes.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId VariantAdditiveMerge = new(DiagnosticGroup.Variants, 1);
@@ -2268,18 +2246,18 @@ public static class DiagnosticIds
     // merge, none ignored), so VariantIgnoredOverrideHandler, itself obsolete, never fires. It stays
     // for a tag the engine is found to refuse on variants.
 
-    /// <summary>A variant sets a tag the schema marks as ignored on variants.</summary>
+    /// <summary>A variant setting a tag the schema marks as ignored on variants.</summary>
     /// <remarks>
-    ///     The engine does not apply such a tag on a variant, so the base's value stays. No tag in the
-    ///     current schema is marked so.
+    ///     The game does not apply such a tag on a variant, so the base's value stays. No tag in the current schema
+    ///     is marked so.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantIgnoredOverride = new(DiagnosticGroup.Variants, 3);
 
-    /// <summary>A variant sets a tag to the value it already inherits.</summary>
+    /// <summary>A variant setting a tag to the value it already inherits.</summary>
     /// <remarks>
-    ///     The values are compared exactly as written, apart from surrounding white space. The tag is
-    ///     shown faded, and the finding offers to remove it.
+    ///     The values are compared exactly as written, apart from surrounding white space. The tag is shown faded,
+    ///     and the finding offers to remove it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId VariantRedundantOverride = new(DiagnosticGroup.Variants, 4);
@@ -2288,94 +2266,94 @@ public static class DiagnosticIds
     // assert, no log line, only a unit behaving like a blank slate.
 
     /// <summary>
-    ///     A <c>Variant_Of_Existing_Type</c> naming a base that does not resolve. The engine ignores
-    ///     the tag without a word, so the object loads as a blank slate.
+    ///     A <c>Variant_Of_Existing_Type</c> naming a base that does not resolve. The game ignores the tag without
+    ///     a message, so the object loads with none of the base's values.
     /// </summary>
     /// <remarks>
-    ///     The base is looked up among the objects of the variant's own type. The usual causes are a
-    ///     misspelt base, a base in a file the game does not load, or a base whose own base does not
-    ///     resolve.
+    ///     The base is looked up among the objects of the variant's own type. The usual causes are a misspelt base,
+    ///     a base in a file the game does not load, or a base whose own base does not resolve.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId VariantBaseUnresolved = new(DiagnosticGroup.Variants, 5);
 
     /// <summary>
-    ///     A base chain longer than the ten sweeps the engine gives variant resolution, which
-    ///     therefore resolves or not depending on declaration order.
+    ///     A base chain longer than the ten sweeps the game gives variant resolution, which therefore resolves or
+    ///     not depending on declaration order.
     /// </summary>
     /// <remarks>
-    ///     A chain declared base first resolves in one sweep however long it is; declared the other
-    ///     way round it needs one sweep per link. So a chain of more than ten links resolves or not
-    ///     depending on the order the files load in, and fails silently. A warning, since the outcome
-    ///     cannot be told from the files alone.
+    ///     A chain declared base first resolves in one sweep however long it is; declared the other way round it
+    ///     needs one sweep per link. Such a chain fails without a message when it does not resolve. A warning,
+    ///     since the outcome cannot be told from the files alone.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantChainTooDeep = new(DiagnosticGroup.Variants, 6);
 
     /// <summary>
-    ///     <c>Variant_Of_Existing_Type</c> on an object type that has no variant machinery, where the
-    ///     engine parses the tag, fails to recognise it and logs an "Unprocessed entry" warning.
+    ///     <c>Variant_Of_Existing_Type</c> on an object type that has no variant machinery, where the game parses
+    ///     the tag, fails to recognise it, and logs an "Unprocessed entry" warning.
     /// </summary>
-    /// <remarks>
-    ///     Only game objects inherit from a base. The object loads without the tag and inherits
-    ///     nothing.
-    /// </remarks>
+    /// <remarks>Only game objects inherit from a base. The object loads without the tag and inherits nothing.</remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId VariantTagNotSupported = new(DiagnosticGroup.Variants, 7);
 
     // ── Story ──
     /// <summary>
-    ///     A break in the chain from a campaign to its plot manifests and story threads: a file the
-    ///     chain names that no project layer and no baseline holds, or a plot manifest without its
-    ///     root element.
+    ///     A break in the chain from a campaign to its plot manifests and story threads: a file the chain names
+    ///     that no project layer and no baseline holds, or a plot manifest without its root element.
     /// </summary>
     /// <remarks>
-    ///     The chain runs from a campaign's <c>*_Story_Name</c> tags to the plot manifest, from the
-    ///     manifest's <c>Active_Plot</c> and <c>Suspended_Plot</c> entries to the story threads, and
-    ///     from a thread's tactical references (<c>LINK_TACTICAL</c> and the <c>STORY_*_TACTICAL</c>
-    ///     types) to their plots. When a file of the
-    ///     same name exists at another path, the message names that path: the game opens only the
-    ///     path the entry lists. A manifest needs <c>&lt;Story_Mode_Plots&gt;</c> as its root. The chain
-    ///     is checked when the project loads, not while a file is edited. In a file the baseline
-    ///     ships, the finding is a Warning, because the shipped games contain broken links of their
-    ///     own.
+    ///     The chain runs from a campaign's <c>*_Story_Name</c> tags to the plot manifest, from the manifest's
+    ///     <c>Active_Plot</c> and <c>Suspended_Plot</c> entries to the story threads, and from a thread's tactical
+    ///     references (<c>LINK_TACTICAL</c> and the <c>STORY_*_TACTICAL</c> types) to their plots. When a file of
+    ///     the same name exists at another path, the finding names that path: the game opens only the path the
+    ///     entry lists. A manifest needs <c>&lt;Story_Mode_Plots&gt;</c> as its root. The chain is checked when the
+    ///     project loads, and an edit does not check it again. In a file the baseline ships, the finding is a
+    ///     warning, because the shipped games contain broken links of their own.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId StoryChain = new(DiagnosticGroup.Story, 1);
 
     /// <summary>
-    ///     A problem in the event graph of a campaign: an event name, a prerequisite chain or a flag
-    ///     the engine can't follow, or an event that never fires.
+    ///     A problem in the event graph of a campaign: an event name, a prerequisite chain, or a flag the game
+    ///     cannot follow, or an event that never fires.
     /// </summary>
     /// <remarks>
-    ///     Each finding has its own level.
     ///     <para>
-    ///         Error: a prerequisite, reset or disable target that matches no event in the campaign.
+    ///         Each finding has its own level.
     ///     </para>
     ///     <para>
-    ///         Error: a target that names an event in another plot file. The engine looks only in the
-    ///         event's own file and asserts.
+    ///         Error: a prerequisite, reset, or disable target that matches no event in the campaign.
     ///     </para>
-    ///     <para>Error: an event name defined more than once in one plot file.</para>
-    ///     <para>Error: a flag name longer than 31 characters. The engine truncates it at 31.</para>
     ///     <para>
-    ///         Warning: a target that names more than one event in its plot file. The engine's pick is
-    ///         undefined.
+    ///         Error: a target that names an event in another plot file. The game looks only in the event's own
+    ///         file and asserts.
     ///     </para>
-    ///     <para>Warning: an event in a prerequisite cycle. No event of the cycle can arm.</para>
-    ///     <para>Warning: an event with no satisfiable prerequisite line that nothing triggers.</para>
+    ///     <para>
+    ///         Error: an event name defined more than once in one plot file.
+    ///     </para>
+    ///     <para>
+    ///         Error: a flag name longer than 31 characters. The game truncates it at 31.
+    ///     </para>
+    ///     <para>
+    ///         Warning: a target that names more than one event in its plot file. The game's pick is undefined.
+    ///     </para>
+    ///     <para>
+    ///         Warning: an event in a prerequisite cycle. No event of the cycle can arm.
+    ///     </para>
+    ///     <para>
+    ///         Warning: an event with no satisfiable prerequisite line that nothing triggers.
+    ///     </para>
     ///     <para>
     ///         Warning: a <c>STORY_GENERIC</c> listener for a name the game never raises and no
     ///         <c>TRIGGER_EVENT</c> pushes.
     ///     </para>
     ///     <para>
-    ///         Warning: a <c>STORY_MISSION_LOST</c> listener that arms only after the battle summary
-    ///         closes. The game delivers the loss before the summary closes, so the listener never
-    ///         fires.
+    ///         Warning: a <c>STORY_MISSION_LOST</c> listener that arms only after the battle summary closes. The
+    ///         game delivers the loss before the summary closes, so the listener never fires.
     ///     </para>
     ///     <para>
-    ///         Information: a suspended plot that no <c>STORY_ELEMENT</c> reward activates. A Lua script
-    ///         of the same name counts as activating it.
+    ///         Information: a suspended plot that no <c>STORY_ELEMENT</c> reward activates. A Lua script of the
+    ///         same name counts as activating it.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -2389,36 +2367,35 @@ public static class DiagnosticIds
     public static readonly DiagnosticId CampaignStoryAttachment = new(DiagnosticGroup.Story, 3);
 
     /// <summary>
-    ///     An empty or missing <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or
-    ///     reward type requires.
+    ///     An empty or missing <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or reward type
+    ///     requires.
     /// </summary>
     /// <remarks>
-    ///     Each event and reward type reads its own set of parameter slots, and the schema marks
-    ///     which ones are optional. The message names the slot and, where the schema has one, its
-    ///     meaning, the same label the story graph shows.
+    ///     Each event and reward type reads its own set of parameter slots, and the schema marks which ones are
+    ///     optional. The finding names the slot and, where the schema has one, its meaning, the same label the
+    ///     story graph shows.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamRequired = new(DiagnosticGroup.Story, 4);
 
     /// <summary>
-    ///     A value in an <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or reward
-    ///     type doesn't read.
+    ///     A value in an <c>Event_Param</c> or <c>Reward_Param</c> slot that the event or reward type does not
+    ///     read.
     /// </summary>
     /// <remarks>
-    ///     The game ignores the value. A value in an unread slot often belongs in a neighbouring
-    ///     slot or with a different type.
+    ///     The game ignores the value. A value in an unread slot often belongs in a neighbouring slot or with a
+    ///     different type.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamUnknownSlot = new(DiagnosticGroup.Story, 5);
 
     /// <summary>
-    ///     An <c>Event_Param</c> or <c>Reward_Param</c> value that doesn't parse as the type its
-    ///     slot reads: an integer, a number, a boolean, or a 3D vector.
+    ///     An <c>Event_Param</c> or <c>Reward_Param</c> value that does not parse as the type its slot reads: an
+    ///     integer, a number, a boolean, or a 3D vector.
     /// </summary>
     /// <remarks>
-    ///     A boolean is <c>0</c>, <c>1</c>, <c>true</c> or <c>false</c>. A 3D vector is three
-    ///     numbers separated by spaces or commas. Names and enum values in a slot are checked by
-    ///     other rules.
+    ///     A boolean is <c>0</c>, <c>1</c>, <c>true</c>, or <c>false</c>. A 3D vector is three numbers separated by
+    ///     spaces or commas. Names and enum values in a slot are checked by other rules.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId StoryParamValue = new(DiagnosticGroup.Story, 6);
@@ -2436,42 +2413,37 @@ public static class DiagnosticIds
     public static readonly DiagnosticId CampaignStoryTupleInFactionTag = new(DiagnosticGroup.Story, 7);
 
     /// <summary>
-    ///     A campaign that attaches plots through both the faction-specific
-    ///     <c>{Faction}_Story_Name</c> tags and the generic <c>Story_Name</c> tuple list.
+    ///     A campaign that attaches plots through both the faction-specific <c>{Faction}_Story_Name</c> tags and
+    ///     the generic <c>Story_Name</c> tuple list.
     /// </summary>
     /// <remarks>
-    ///     The engine reads both forms into one list, so the campaign works. Only the generic form
-    ///     can attach a faction that isn't one of the major factions. Not reported when a faction
-    ///     is attached more than once, where <c>aetswg-009-0009</c> or <c>aetswg-009-0010</c>
-    ///     applies instead.
+    ///     The game reads both forms into one list, so the campaign works. Only the generic form can attach a
+    ///     faction that is not one of the major factions. Not reported when a faction is attached more than once,
+    ///     where <c>aetswg-009-0009</c> or <c>aetswg-009-0010</c> applies instead.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId CampaignStoryMixedAuthoringForms = new(DiagnosticGroup.Story, 8);
 
-    /// <summary>
-    ///     A faction attached to two or more different plot manifests in one campaign.
-    /// </summary>
+    /// <summary>A faction attached to two or more different plot manifests in one campaign.</summary>
     /// <remarks>
-    ///     The engine merges every attachment of both authoring forms into one list, so the
-    ///     campaign file no longer says which manifest the faction gets. Reported on every
-    ///     attachment of the faction, with the lines of the others.
+    ///     The game merges every attachment of both authoring forms into one list, so the campaign file no longer
+    ///     says which manifest the faction gets. Reported on every attachment of the faction, with the lines of the
+    ///     others.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId CampaignStoryConflictingAttachment = new(DiagnosticGroup.Story, 9);
 
-    /// <summary>
-    ///     A faction attached to the same plot manifest more than once in one campaign.
-    /// </summary>
+    /// <summary>A faction attached to the same plot manifest more than once in one campaign.</summary>
     /// <remarks>
-    ///     One attachment is enough. Paths that differ only in case, in their separators, or in a
-    ///     leading <c>Data/XML/</c> count as the same file.
+    ///     One attachment is enough. Paths that differ only in letter case, in their separators, or in a leading
+    ///     <c>Data/XML/</c> count as the same file.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId CampaignStoryRedundantAttachment = new(DiagnosticGroup.Story, 10);
 
     // ── Symbols ──
     /// <summary>
-    ///     RETIRED in 0.5.0 - never reuse the number. It flagged one name defined twice on one project
+    ///     No longer raised since 0.5.0. It flagged one name defined twice on one project
     ///     layer as an error and said nothing across layers. The game has no layers: which definition
     ///     counts follows from the load order and the registry's rule, reported by
     ///     <see cref="DefinitionNotUsed" />, <see cref="DefinitionMerged" /> and
@@ -2481,7 +2453,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId DuplicateSymbol = new(DiagnosticGroup.Symbols, 1);
 
     /// <summary>
-    ///     RETIRED in 0.5.0 - never reuse the number. It warned that a leaf project's definition
+    ///     No longer raised since 0.5.0. It warned that a leaf project's definition
     ///     overrode a dependency's, unless an Override comment declared it. A dependency's copy of a
     ///     file the mod ships is never opened, and a definition in another file wins or loses by the
     ///     registry's rule, which <see cref="DefinitionNotUsed" /> reports on the loser. A suppression
@@ -2491,7 +2463,7 @@ public static class DiagnosticIds
     public static readonly DiagnosticId CrossLayerShadow = new(DiagnosticGroup.Symbols, 2);
 
     /// <summary>
-    ///     RETIRED in 0.5.0 - never reuse the number. It warned that an id defined in two types was
+    ///     No longer raised since 0.5.0. It warned that an id defined in two types was
     ///     resolved by layer rank where no type was asked for. Every type is an id space of its own -
     ///     the metafile that lists a file types it - and every lookup now names the type it means, so
     ///     a faction and a unit of one name are two objects, as they are to the game, and nothing to
@@ -2515,19 +2487,17 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId UnnamedObject = new(DiagnosticGroup.Symbols, 4);
 
-    /// <summary>
-    ///     Two game objects whose different names share the CRC-32 the engine files objects under.
-    /// </summary>
+    /// <summary>Two game objects whose different names share the CRC-32 the game files objects under.</summary>
     /// <remarks>
     ///     <para>
-    ///         The engine files a game object under the CRC-32 of its name in capitals, keeps the first one
-    ///         it loads under each value, and can never find the other. The same name in another letter case
-    ///         is one name, so it is not reported here.
+    ///         The game files a game object under the CRC-32 of its name in capitals, keeps the first one it loads
+    ///         under each value, and cannot find the other. The same name in another letter case is one name, so it
+    ///         is not reported here.
     ///     </para>
     ///     <para>
-    ///         Raised on every object of the clash, naming the others, the game's own objects included: which
-    ///         one loads first is not worked out here. No two of the 22,425 shipped objects share a value, so
-    ///         every clash involves a mod's object.
+    ///         Reported on every object of the clash, naming the others, the game's own objects included: which one
+    ///         loads first is not worked out here. No two of the 22,425 shipped objects share a value, so every
+    ///         clash involves a mod's object.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2536,18 +2506,17 @@ public static class DiagnosticIds
     /// <summary>A definition the game never uses, because its registry keeps another one of the same name.</summary>
     /// <remarks>
     ///     <para>
-    ///         Raised where both definitions load through one registry file. The files load in the order the
+    ///         Reported where both definitions load through one registry file. The files load in the order the
     ///         registry lists them, and the definitions of a file in the order they are written. Measured per
-    ///         registry, the game keeps the first for game objects and SFX events, and the last for command
-    ///         bar components, campaigns, hardpoints, trade routes and mouse pointers. Of two factions, both
-    ///         stay in the faction list, and a lookup by name finds the first.
+    ///         registry, the game keeps the first for game objects and SFX events, and the last for command bar
+    ///         components, campaigns, hardpoints, trade routes, and mouse pointers. Of two factions, both stay in
+    ///         the faction list, and a lookup by name finds the first.
     ///     </para>
     ///     <para>
-    ///         Only the definition the game drops is reported, and the finding points to the one it keeps,
-    ///         which can be the game's own. A project's copy of a shipped file replaces that file, so its
-    ///         definitions do not count against the shipped ones. A duplicate of a placeholder name
-    ///         (<c>Default</c>, <c>Null</c>, <c>None</c>) is reported as Information, since the shipped files
-    ///         redefine those on purpose.
+    ///         Only the definition the game drops is reported, and the finding points to the one it keeps, which
+    ///         can be the game's own. A project's copy of a shipped file replaces that file, so its definitions do
+    ///         not count against the shipped ones. A duplicate of a placeholder name (<c>Default</c>, <c>Null</c>,
+    ///         <c>None</c>) is reported as information, since the shipped files redefine those.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2555,9 +2524,9 @@ public static class DiagnosticIds
 
     /// <summary>A second targeting priority set of one name, which the game parses into the first.</summary>
     /// <remarks>
-    ///     Measured in the game: every definition of one name in <c>TargetingPrioritySetFiles.xml</c> is
-    ///     parsed onto the first, as if its tags were repeated there. Raised on each later definition, and the
-    ///     finding points to the first.
+    ///     Measured in the game: every definition of one name in <c>TargetingPrioritySetFiles.xml</c> is parsed
+    ///     into the first, as if its tags were repeated there. Reported on each later definition, and the finding
+    ///     points to the first.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId DefinitionMerged = new(DiagnosticGroup.Symbols, 7);
@@ -2565,14 +2534,14 @@ public static class DiagnosticIds
     /// <summary>One name defined twice where no registry orders the definitions.</summary>
     /// <remarks>
     ///     <para>
-    ///         Raised for two definitions of one type in the same project, such as two entries of one name in a
-    ///         file the game opens by name (<c>MusicEvents.xml</c>, <c>HeroClash.xml</c>). Which one the game
-    ///         uses is not measured, so each definition is told of the others.
+    ///         Reported for two definitions of one type in the same project, such as two entries of one name in a
+    ///         file the game opens by name (<c>MusicEvents.xml</c>, <c>HeroClash.xml</c>). Which one the game uses
+    ///         is not measured, so the finding on each definition names the others.
     ///     </para>
     ///     <para>
-    ///         Not raised for one name in two types, which are two objects to the game, or for story events
-    ///         and flags, which the story checks cover per campaign. A duplicate of a placeholder name
-    ///         (<c>Default</c>, <c>Null</c>, <c>None</c>) is reported as Information.
+    ///         Not reported for one name in two types, which are two objects to the game, or for story events and
+    ///         flags, which the story checks cover per campaign. A duplicate of a placeholder name (<c>Default</c>,
+    ///         <c>Null</c>, <c>None</c>) is reported as information.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2582,26 +2551,26 @@ public static class DiagnosticIds
     // Values and code the engine expects of a file beyond what the schema can describe: its own
     // tables, the names it builds, and the contract of the game's Lua libraries.
     /// <summary>
-    ///     RETIRED in 0.6.0 - never reuse the number. It required a <c>Damage_Types</c> list of at least 20
-    ///     entries, claiming the game crashed on a shorter one. Measured in the game, no list length
-    ///     crashes: a built-in damage type the list lacks is aetswg-011-0019. A suppression naming this id
-    ///     now silences nothing.
+    ///     No longer raised since 0.6.0. It required a <c>Damage_Types</c> list of at least 20
+    ///     entries, claiming the game crashed on a shorter one. Measured in the game, no list length crashes: a
+    ///     built-in damage type the list lacks is <c>aetswg-011-0019</c>. A suppression naming this id now silences
+    ///     nothing.
     /// </summary>
     [Obsolete("Retired in 0.6.0: the game reads no fixed tail. See DamageTypeNotListed. Never reuse the number.")]
     public static readonly DiagnosticId DamageTypesIncomplete = new(DiagnosticGroup.Engine, 1);
 
     /// <summary>
-    ///     RETIRED in 0.6.0 - never reuse the number. It required the built-in damage types as the last 20
-    ///     entries of <c>Damage_Types</c>, in a fixed order. Measured in the game, a built-in damage type
-    ///     finds its row by its name wherever it stands; one the list lacks is aetswg-011-0019. A
-    ///     suppression naming this id now silences nothing.
+    ///     No longer raised since 0.6.0. It required the built-in damage types as the last 20 entries
+    ///     of <c>Damage_Types</c>, in a fixed order. Measured in the game, a built-in damage type finds its row by
+    ///     its name wherever it stands; one the list lacks is <c>aetswg-011-0019</c>. A suppression naming this id
+    ///     now silences nothing.
     /// </summary>
     [Obsolete(
         "Retired in 0.6.0: the game finds a damage type by name. See DamageTypeNotListed. Never reuse the number.")]
     public static readonly DiagnosticId DamageTypesOutOfOrder = new(DiagnosticGroup.Engine, 2);
 
     /// <summary>
-    ///     RETIRED in schema 3.0.0 - never reuse the number. A token of a hardcoded set the set does not
+    ///     No longer raised since schema 3.0.0. A token of a hardcoded set the set does not
     ///     know. The sets are schema-fixed enums now, and an unknown member reports
     ///     <see cref="DynamicEnumValue" /> as for any enum (#503). A suppression naming this id now
     ///     silences nothing, so the findings it hid show again; reusing it would silence the wrong thing.
@@ -2610,27 +2579,30 @@ public static class DiagnosticIds
     public static readonly DiagnosticId UnknownHardcodedSetValue = new(DiagnosticGroup.Engine, 3);
 
     /// <summary>
-    ///     RETIRED in schema 3.0.0 - never reuse the number. A deprecated token of a hardcoded set; a
+    ///     No longer raised since schema 3.0.0. A deprecated token of a hardcoded set; a
     ///     deprecated enum member reports <see cref="EnumValueDeprecated" /> now (#503).
     /// </summary>
     [Obsolete(
         "Retired with schema 3.0.0: a deprecated enum member reports EnumValueDeprecated. Never reuse the number.")]
     public static readonly DiagnosticId DeprecatedHardcodedSetValue = new(DiagnosticGroup.Engine, 4);
 
-    /// <summary>A file-level local that a global function of the script uses, which makes it an upvalue of that function.</summary>
+    /// <summary>
+    ///     A file-level local that a global function of the script uses, which makes it an upvalue of that
+    ///     function.
+    /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: a saved game stores a Lua function's number of upvalues but not the
-    ///         upvalues, and loading the game leaves them unset. After a load, the function holds an invalid
+    ///         Measured in Forces of Corruption: a saved game stores a Lua function's number of upvalues but not
+    ///         the upvalues, and loading the game leaves them unset. After a load, the function holds an invalid
     ///         reference where the local was. Globals are saved with the rest of the script's state, and one
     ///         shipped script of 635 uses a file-level local this way.
     ///     </para>
     ///     <para>
-    ///         Covers local variables and local functions declared outside any function. Raised once per
-    ///         local and function, at the first use. A local the function declares itself, or takes as a
-    ///         parameter, is its own and not reported. <c>---@upvalue-ok</c> on the line above the local's
-    ///         declaration marks it as intended. The finding offers that mark, and, where only one function
-    ///         uses a local declared on one line, to move the declaration into it.
+    ///         Covers local variables and local functions declared outside any function. Reported once per local
+    ///         and function, at the first use. A local the function declares itself, or takes as a parameter, is
+    ///         its own and not reported. <c>---@upvalue-ok</c> on the line above the local's declaration marks it
+    ///         as intended. The finding offers to add that mark and, where only one function uses a local declared
+    ///         on one line, to move the declaration into that function.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -2639,32 +2611,30 @@ public static class DiagnosticIds
     /// <summary>A story parameter value the game accepts and then ignores or mishandles.</summary>
     /// <remarks>
     ///     <para>
-    ///         Raised where the schema marks the enum member a story event or reward parameter names as not
-    ///         working in the engine, with the schema's own words. <c>NOT_EQUAL_TO</c> of
-    ///         <c>StoryFlagCompareMethod</c> is one: it parses, its branch of the comparison does nothing,
-    ///         and the event never fires.
+    ///         Reported where a story event or reward parameter names an enum member the schema marks as not
+    ///         working in the game. The finding carries the schema's own words. <c>NOT_EQUAL_TO</c> of
+    ///         <c>StoryFlagCompareMethod</c> is one: it parses, its branch of the comparison does nothing, and the
+    ///         event never fires.
     ///     </para>
     ///     <para>
-    ///         An Error, because the file reads as correct and the game gives no sign of the problem.
+    ///         An error, because the file reads as correct and the game gives no sign of the problem.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId EnumValueBuggedInEngine = new(DiagnosticGroup.Engine, 6);
 
     /// <summary>
-    ///     A task force of a plan script's <c>TaskForce</c> table with no <c>&lt;Name&gt;_Thread</c>
-    ///     function.
+    ///     A task force of a plan script's <c>TaskForce</c> table with no <c>&lt;Name&gt;_Thread</c> function.
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in the game: when a plan loads, the engine makes each entry of the table a global of
-    ///         type TaskForce and starts a thread on the global function named after it with
-    ///         <c>_Thread</c> appended. Without that function it logs that the thread function was not
-    ///         found, and the task force never runs.
+    ///         Measured in the game: when a plan loads, the game makes each entry of the table a global of type
+    ///         TaskForce and starts a thread on the global function named after it with <c>_Thread</c> appended.
+    ///         Without that function it logs that the thread function was not found, and the task force never runs.
     ///     </para>
     ///     <para>
-    ///         Not raised in a library, whose table the plans that require it use and whose thread functions
-    ///         they define. Every shipped plan defines the function for each of its task forces.
+    ///         Not reported in a library: the plans that require it use its table and define its thread functions.
+    ///         Every shipped plan defines the function for each of its task forces.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -2675,45 +2645,46 @@ public static class DiagnosticIds
     // loads a library that has that contract. Counted over the shipped scripts that use the machine
     // (EaW 62, FoC 151).
 
-    /// <summary><c>Set_Next_State</c> names a state the script never registers.</summary>
+    /// <summary>A <c>Set_Next_State</c> call naming a state the script never registers.</summary>
     /// <remarks>
     ///     <para>
-    ///         The game's state machine library ignores a transition to an unregistered state without a
-    ///         message, so the machine stays where it is.
+    ///         The game's state machine library ignores a transition to an unregistered state without a message, so
+    ///         the machine stays where it is.
     ///     </para>
     ///     <para>
-    ///         Checked only in a script whose state loads the game's <c>PGStateMachine.lua</c>, or a
-    ///         replacement with the same contract, and not in a library. Not checked in a script that
-    ///         registers a state under a computed name, since which names it registers is not known. With
-    ///         <c>PGStoryMode.lua</c>, the story library's own first state, <c>PG_Story_State_Init</c>, counts
-    ///         as registered. No shipped
-    ///         script moves to an unregistered state.
+    ///         Checked only in a script whose Lua state loads the game's <c>PGStateMachine.lua</c>, or a
+    ///         replacement with the same contract, and not in a library. Not checked in a script that registers a
+    ///         state under a computed name, since which names it registers is not known. With
+    ///         <c>PGStoryMode.lua</c>, the story library's own first state, <c>PG_Story_State_Init</c>, counts as
+    ///         registered. No shipped script moves to an unregistered state.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateTransitionUnregistered = new(DiagnosticGroup.Engine, 8);
 
-    /// <summary><c>Define_State</c> registers a value that is not a function.</summary>
+    /// <summary>A <c>Define_State</c> call registering a value that is not a function.</summary>
     /// <remarks>
-    ///     The game's state machine library logs <c>Invalid State</c> when the machine reaches the state, and
-    ///     stops the machine. A name of a function defined in another file the script's state loads counts
-    ///     as a function. Checked where aetswg-011-0008 is.
+    ///     The game's state machine library logs <c>Invalid State</c> when the machine reaches the state, and stops
+    ///     the machine. A name of a function defined in another file the script's Lua state loads counts as a
+    ///     function. Checked where <c>aetswg-011-0008</c> is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaStateHandlerNotFunction = new(DiagnosticGroup.Engine, 9);
 
-    /// <summary>A <c>StoryModeEvents</c> entry that names an undefined function, or holds a value that is not a function.</summary>
+    /// <summary>
+    ///     A <c>StoryModeEvents</c> entry that names an undefined function, or holds a value that is not a
+    ///     function.
+    /// </summary>
     /// <remarks>
     ///     <para>
-    ///         An entry naming an undefined function is nil and so not in the table at all: the event is never
-    ///         registered and does nothing. Any other value that is not a function is skipped with an
-    ///         <c>Invalid function object</c> message box.
+    ///         An entry naming an undefined function is nil and so not in the table: the event is never registered
+    ///         and does nothing. Any other value that is not a function is skipped with an <c>Invalid function
+    ///         object</c> message box.
     ///     </para>
     ///     <para>
-    ///         Checked only where the script's state loads the game's <c>PGStoryMode.lua</c>, or a
-    ///         replacement that registers <c>StoryModeEvents</c> the same way. A Warning rather than an Error
-    ///         because the shipped scripts do this often: 8 entries in EaW and 202 in FoC name a function
-    ///         defined nowhere.
+    ///         Checked only where the script's Lua state loads the game's <c>PGStoryMode.lua</c>, or a replacement
+    ///         that registers <c>StoryModeEvents</c> the same way. A warning, because the shipped scripts do this:
+    ///         8 entries in Empire at War and 202 in Forces of Corruption name a function defined nowhere.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2723,27 +2694,29 @@ public static class DiagnosticIds
     /// <remarks>
     ///     The later function replaces the earlier one and keeps the earlier one's place in the order
     ///     <c>Advance_State</c> follows. Counts registrations through <c>Define_State</c> and, with
-    ///     <c>PGStoryMode.lua</c>, the entries of <c>StoryModeEvents</c>. Checked where aetswg-011-0008 is.
+    ///     <c>PGStoryMode.lua</c>, the entries of <c>StoryModeEvents</c>. Checked where <c>aetswg-011-0008</c> is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateRegisteredTwice = new(DiagnosticGroup.Engine, 11);
 
     /// <summary>A state handler that does not take exactly one parameter.</summary>
     /// <remarks>
-    ///     The game's state machine library calls a handler with one argument, the message: <c>OnEnter</c>
-    ///     once, <c>OnUpdate</c> every service tick and <c>OnExit</c> once. A handler with none cannot tell
-    ///     them apart, and further parameters are always nil. Every shipped handler but one per game takes
-    ///     exactly one. Checked where aetswg-011-0008 is.
+    ///     The game's state machine library calls a handler with one argument, the message: <c>OnEnter</c> once,
+    ///     <c>OnUpdate</c> every service tick, and <c>OnExit</c> once. A handler with none cannot tell them apart,
+    ///     and further parameters are always nil. Every shipped handler but one per game takes exactly one. Checked
+    ///     where <c>aetswg-011-0008</c> is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateHandlerParameters = new(DiagnosticGroup.Engine, 12);
 
-    /// <summary>A state handler that compares its message with something other than <c>OnEnter</c>, <c>OnUpdate</c> or <c>OnExit</c>.</summary>
+    /// <summary>
+    ///     A state handler that compares its message with something other than <c>OnEnter</c>, <c>OnUpdate</c>, or
+    ///     <c>OnExit</c>.
+    /// </summary>
     /// <remarks>
-    ///     Those three are the only values the game's state machine library passes, so a comparison with
-    ///     anything else tests for a message the handler never receives. Comparisons with <c>==</c> and
-    ///     <c>~=</c> are checked. Every shipped comparison uses one of the three. Checked where
-    ///     aetswg-011-0008 is.
+    ///     Those three are the only values the game's state machine library passes, so a comparison with anything
+    ///     else tests for a message the handler never receives. Comparisons with <c>==</c> and <c>~=</c> are
+    ///     checked. Every shipped comparison uses one of the three. Checked where <c>aetswg-011-0008</c> is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaStateMessageComparison = new(DiagnosticGroup.Engine, 13);
@@ -2758,13 +2731,13 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         The host globals are <c>Object</c>, <c>PlayerObject</c>, <c>Target</c>, <c>AITarget</c>,
-    ///         <c>Budget</c> and <c>FreeStore</c>. The game sets them only after <c>Base_Definitions</c>
-    ///         returns, so a read before then finds nil.
+    ///         <c>Budget</c>, and <c>FreeStore</c>. The game sets them only after <c>Base_Definitions</c> returns,
+    ///         so a read before then finds nil.
     ///     </para>
     ///     <para>
-    ///         Raised in those two functions and in every function they call, including one the script's
-    ///         other files call by name at that time. Setting one of them is not a read. Four shipped plans read <c>PlayerObject</c> in <c>Definitions</c>, behind a check
-    ///         that then always takes the Easy branch.
+    ///         Reported in those two functions and in every function they call, including one the script's other
+    ///         files call by name at that time. Setting one of them is not a read. Four shipped plans read
+    ///         <c>PlayerObject</c> in <c>Definitions</c>, behind a check that then always takes the Easy branch.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -2774,16 +2747,15 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         A pooled script is one the game attaches per instance and reuses, as described for
-    ///         aetswg-011-0016. Raised for a global the script sets at run time to a value <c>Flush_G</c>
-    ///         keeps, and reads somewhere before setting it, when nothing sets it again before the next
-    ///         instance runs: not <c>Definitions</c> or a function it calls, not what runs on release, and,
-    ///         in a state machine script, not the <c>OnUpdate</c> branch of a state handler that runs
-    ///         before any event can.
+    ///         <c>aetswg-011-0016</c>. Reported for a global the script sets at run time to a value <c>Flush_G</c>
+    ///         keeps, and reads somewhere before setting it, when nothing sets it again before the next instance
+    ///         runs. A set in <c>Definitions</c> or a function it calls, in what runs on release, or, in a state
+    ///         machine script, in the <c>OnUpdate</c> branch of a state handler that runs before any event can,
+    ///         counts as setting it again.
     ///     </para>
     ///     <para>
-    ///         A value counts when it is written as a number, string or boolean, an expression, or a
-    ///         function. A table is deleted on release, and the result of a call is not judged, since its
-    ///         type is not known.
+    ///         A value counts when it is written as a number, a string, a boolean, an expression, or a function. A
+    ///         table is deleted on release, and the result of a call is not judged, since its type is not known.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2808,9 +2780,9 @@ public static class DiagnosticIds
 
     /// <summary>A pooled script whose state never calls <c>GetEvent.Reset()</c> on release.</summary>
     /// <remarks>
-    ///     The game keeps a reused script's event queue, with the task force events not yet handled, and
-    ///     only the script can empty it. The game's library does so in <c>Common_Base_Definitions</c>, which
-    ///     its <c>Base_Definitions</c> calls. Checked where aetswg-011-0016 is.
+    ///     The game keeps a reused script's event queue, with the task force events not yet handled, and only the
+    ///     script can empty it. The game's library does so in <c>Common_Base_Definitions</c>, which its
+    ///     <c>Base_Definitions</c> calls. Checked where <c>aetswg-011-0016</c> is.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaPooledScriptEventsNotReset = new(DiagnosticGroup.Engine, 17);
@@ -2818,17 +2790,17 @@ public static class DiagnosticIds
     /// <summary>A call to an engine function that fits none of its call forms.</summary>
     /// <remarks>
     ///     <para>
-    ///         Some engine functions tell their call forms apart by the argument count and by the type they
-    ///         find at a position, such as <c>Find_Nearest</c> and <c>FindDeadlyEnemy</c>. The forms are
-    ///         measured from the order in which the engine tests them. A call that fits none is read as
-    ///         another form or rejected: <c>Find_Nearest(obj, player)</c> searches without the player.
+    ///         Engine functions such as <c>Find_Nearest</c> and <c>FindDeadlyEnemy</c> tell their call forms apart
+    ///         by the argument count and by the type they find at a position. The forms are measured from the order
+    ///         in which the game tests them. A call that fits none is read as another form or rejected:
+    ///         <c>Find_Nearest(obj, player)</c> searches without the player.
     ///     </para>
     ///     <para>
-    ///         Judged only from what the text shows: the argument count, the kind of a literal, and the type
-    ///         of an engine global the file does not set, such as <c>PlayerObject</c>. An argument of
-    ///         unknown type fits any position, and a call or <c>...</c> as the last argument can supply
-    ///         any count, so neither is judged. The Lua analyzer of the editor checks a call against the
-    ///         function's signature only, so it passes such a call.
+    ///         Judged only from what the text shows: the argument count, the kind of a literal, and the type of an
+    ///         engine global the file does not set, such as <c>PlayerObject</c>. An argument of unknown type fits
+    ///         any position, and a call or <c>...</c> as the last argument can supply any count, so neither is
+    ///         judged. The Lua analyzer of the editor checks a call against the function's signature only, so it
+    ///         passes such a call.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2843,28 +2815,28 @@ public static class DiagnosticIds
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: abilities, <c>Squash_Damage_Type</c>, <c>Internal_Damage_Type</c> and
-    ///         similar tags name damage types the game builds in, such as <c>Damage_Fire</c>. Where such damage
-    ///         is dealt, the game turns the type back into its name and finds the row of
-    ///         <c>Damage_Types</c> by a checksum of that name, letter case included, among the first 128
-    ///         entries. Where it is missing, the damage is not modified by any armour type, and every
-    ///         <c>Damage_To_Armor_Mod</c> row naming it is ignored. The game reports neither.
+    ///         Measured in Forces of Corruption: abilities, <c>Squash_Damage_Type</c>, <c>Internal_Damage_Type</c>,
+    ///         and similar tags name damage types the game builds in, such as <c>Damage_Fire</c>. Where such damage
+    ///         is dealt, the game turns the type back into its name and finds the row of <c>Damage_Types</c> by a
+    ///         checksum of that name, letter case included, among the first 128 entries. Where the name is missing,
+    ///         the damage is not modified by any armour type, and every <c>Damage_To_Armor_Mod</c> row naming it is
+    ///         ignored. The game reports neither.
     ///     </para>
     ///     <para>
-    ///         An object type and an ability start with the damage type <c>Damage_Default</c>; which of their
-    ///         tags replaces it is inferred, not measured. The game looks the name up the same way, so without
-    ///         it in the list that default damage is not modified by armour either.
+    ///         An object type and an ability start with the damage type <c>Damage_Default</c>. Which of their tags
+    ///         replaces it is inferred. The game looks the name up the same way, so without it in the list that
+    ///         default damage is not modified by armour either.
     ///     </para>
     ///     <para>
-    ///         The position of a name in the list makes no difference, and no lookup falls back to the first
-    ///         entry. The shipped file asks for the built-in types after a mod's own types; the game does not
-    ///         depend on it. An entry that differs only in letter case is named, and the finding sits on it.
+    ///         The position of a name in the list makes no difference, and no lookup falls back to the first entry.
+    ///         The shipped file asks for the built-in types after a mod's own types. The game does not depend on
+    ///         that order. An entry that differs only in letter case is named, and the finding sits on it.
     ///     </para>
     ///     <para>
-    ///         EaW builds in 17 of these types; <c>Damage_Infection</c>, <c>Damage_Remote_Bomb</c> and
-    ///         <c>Damage_Drain_Life</c> are required in a FoC project only. EaW's types are measured in its
-    ///         executable; that it reads the list as FoC does is assumed, not measured. Every shipped list
-    ///         holds the types of its game.
+    ///         Empire at War builds in 17 of these types; <c>Damage_Infection</c>, <c>Damage_Remote_Bomb</c>, and
+    ///         <c>Damage_Drain_Life</c> are required in a Forces of Corruption project only. Empire at War's types
+    ///         are measured in its executable. That it reads the list as Forces of Corruption does is assumed.
+    ///         Every shipped list holds the types of its game.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2872,32 +2844,30 @@ public static class DiagnosticIds
 
     /// <summary>A <c>Damage_Types</c> or <c>Armor_Types</c> list of more than 128 entries.</summary>
     /// <remarks>
-    ///     Measured in FoC: of each list, the first 128 entries are read, and the rest have no row in
-    ///     the damage-to-armour table. A damage type past them is not modified by armour, an armour type
-    ///     past them takes every damage type unmodified, and the <c>Damage_To_Armor_Mod</c> rows naming
-    ///     either are ignored. Raised on the first entry ignored. The shipped FoC lists hold 99 damage types
-    ///     and 53 armour types.
+    ///     Measured in Forces of Corruption: of each list, the first 128 entries are read, and the rest have no row
+    ///     in the damage-to-armour table. A damage type past them is not modified by armour, an armour type past
+    ///     them takes every damage type unmodified, and the <c>Damage_To_Armor_Mod</c> rows naming either are
+    ///     ignored. Reported on the first entry ignored. The shipped Forces of Corruption lists hold 99 damage
+    ///     types and 53 armour types.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId DamageListOverflow = new(DiagnosticGroup.Engine, 20);
 
     /// <summary>
-    ///     A default armour type, <c>Armor_Default</c> or <c>Shield_Default</c>, missing from
-    ///     <c>Armor_Types</c>.
+    ///     A default armour type, <c>Armor_Default</c> or <c>Shield_Default</c>, missing from <c>Armor_Types</c>.
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: an object type starts with the armour type <c>Armor_Default</c> and the shield
-    ///         armour type <c>Shield_Default</c>, which its <c>Armor_Type</c> and <c>Shield_Armor_Type</c>
-    ///         replace when set; which tag replaces which name is inferred from the order the type stores
-    ///         them. The game keeps a checksum of the name and finds the row of <c>Armor_Types</c> by it,
-    ///         letter case included, among the first 128 entries. Where the name is missing, damage to a
+    ///         Measured in Forces of Corruption: an object type starts with the armour type <c>Armor_Default</c>
+    ///         and the shield armour type <c>Shield_Default</c>, which its <c>Armor_Type</c> and
+    ///         <c>Shield_Armor_Type</c> replace when set. Which tag replaces which name is inferred from the order
+    ///         the type stores them. The game keeps a checksum of the name and finds the row of <c>Armor_Types</c>
+    ///         by it, letter case included, among the first 128 entries. Where the name is missing, damage to a
     ///         type that sets no armour of its own is not modified by armour, and the game reports nothing.
     ///     </para>
     ///     <para>
-    ///         Position makes no difference: no lookup falls back to the first entry. An entry that differs
-    ///         only in letter case is named, and the finding sits on it. The shipped lists of both games
-    ///         hold both names.
+    ///         Position makes no difference: no lookup falls back to the first entry. An entry that differs only in
+    ///         letter case is named, and the finding sits on it. The shipped lists of both games hold both names.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -2908,23 +2878,24 @@ public static class DiagnosticIds
     // LorettaDiagnosticIds, which owns 1-2999 of this group. Anything declared here must start at
     // LorettaDiagnosticIds.FirstOwnSyntaxNumber so the two can never collide.
 
-    /// <summary>A story dialog script the game cannot read: a broken chapter header, or a command before the first.</summary>
+    /// <summary>
+    ///     A story dialog script the game cannot read: a broken chapter header, or a command before the first.
+    /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: the game reads a dialog script as one stream of words, split at space, tab,
-    ///         CR, LF and <c>]</c>, not line by line. A chapter header is the word <c>[CHAPTER</c>, in any
-    ///         letter case, followed by its number as the next word; the closing <c>]</c> only ends the
-    ///         number. A word starting with <c>[</c> that is not exactly <c>[CHAPTER</c>, such as
-    ///         <c>[ CHAPTER</c>, <c>[CHAPTER1</c> or <c>[FOO]</c>, is no keyword, and the game stops reading
-    ///         and drops the whole script without a message. Every chapter of it is then missing in the
-    ///         game.
+    ///         Measured in Forces of Corruption: the game reads a dialog script as one stream of words, split at
+    ///         space, tab, CR, LF, and <c>]</c>. A line break only separates words. A chapter header is the word
+    ///         <c>[CHAPTER</c>, in any letter case, followed by its number as the next word; the closing <c>]</c>
+    ///         only ends the number. A word starting with <c>[</c> that is not exactly <c>[CHAPTER</c>, such as
+    ///         <c>[ CHAPTER</c>, <c>[CHAPTER1</c>, or <c>[FOO]</c>, is no keyword, and the game stops reading and
+    ///         drops the whole script without a message. Every chapter of it is then missing in the game.
     ///     </para>
     ///     <para>
-    ///         A command before the first chapter header is added to a chapter that does not exist: the game
-    ///         reads through an unset pointer, which is inferred to crash it.
+    ///         A command before the first chapter header is added to a chapter that does not exist: the game reads
+    ///         through an unset pointer, which is inferred to crash it.
     ///     </para>
     ///     <para>
-    ///         Any other word that is no command is aetswg-002-0016. This server reports each such word and
+    ///         Any other word that is no command is <c>aetswg-002-0016</c>. This server reports each such word and
     ///         reads on from the next line, so the rest of the script is still checked.
     ///     </para>
     /// </remarks>
@@ -2945,18 +2916,18 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlMissingDeclaration = new(DiagnosticGroup.Syntax, 3001);
 
-    /// <summary>An end tag naming a different element than its start tag.</summary>
+    /// <summary>An end tag that names an element other than the one its start tag opens.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in the game's XML reader: an end tag must repeat the name of the element it closes.
-    ///         FoC drops the whole file and every object in it, so the finding is an error. EaW reads the
-    ///         file and logs a message, so in an EaW project the finding is a warning.
+    ///         Measured in the game's XML reader: an end tag must repeat the name of the element it closes. Forces
+    ///         of Corruption drops the whole file and every object in it, so the finding is an error. Empire at War
+    ///         reads the file and logs a message, so in an Empire at War project the finding is a warning.
     ///     </para>
     ///     <para>
-    ///         Where the end tag names an element still open further up, the elements in between were never
-    ///         closed: the finding sits on the innermost of them, and a quick fix closes them. Otherwise a
-    ///         quick fix renames the end tag or removes it, whichever lets the game read further into the
-    ///         file. An end tag that differs from its start tag only in letter case is aetswg-012-3003.
+    ///         Where the end tag names an element still open further up, the elements between the two were never closed:
+    ///         the finding sits on the innermost of them, and a quick fix closes them. Otherwise a quick fix
+    ///         renames the end tag or removes it, whichever lets the game read further into the file. An end tag
+    ///         that differs from its start tag only in letter case is <c>aetswg-012-3003</c>.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -2965,10 +2936,10 @@ public static class DiagnosticIds
     /// <summary>An end tag differing from its start tag in letter case only.</summary>
     /// <remarks>
     ///     Measured in the game's XML reader: the end tag is compared with the start tag byte for byte, so
-    ///     <c>&lt;/name&gt;</c> does not close <c>&lt;Name&gt;</c>. As for any other mismatched end tag, FoC
-    ///     drops the whole file and every object in it, and EaW reads the file with a message, so the
-    ///     finding is a warning in an EaW project. Its own id because the cause and the fix differ: a quick
-    ///     fix renames the end tag to the start tag's spelling.
+    ///     <c>&lt;/name&gt;</c> does not close <c>&lt;Name&gt;</c>. As for any other mismatched end tag, Forces of
+    ///     Corruption drops the whole file and every object in it, and Empire at War reads the file with a message,
+    ///     so the finding is a warning in an Empire at War project. Its own ID because the cause and the fix
+    ///     differ: a quick fix renames the end tag to the start tag's spelling.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlEndTagCaseMismatch = new(DiagnosticGroup.Syntax, 3003);
@@ -3020,18 +2991,17 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId XmlCommentSyntax = new(DiagnosticGroup.Syntax, 3008);
 
-    /// <summary>The file ends inside markup or before an element is closed.</summary>
+    /// <summary>A file that ends inside markup or before an element is closed.</summary>
     /// <remarks>
     ///     <para>
     ///         Measured in the game's XML reader: a file that ends inside the declaration, a start tag, an
-    ///         attribute or other markup, an end tag without its <c>&gt;</c>, or an element never closed is
-    ///         dropped as a whole.
+    ///         attribute, or other markup, that ends in an end tag without its <c>&gt;</c>, or that leaves an
+    ///         element open is dropped as a whole.
     ///     </para>
     ///     <para>
-    ///         An element never closed is found at the end of the file, where the game notices it. Where an
-    ///         element below the root sits inside another of its own name, the end tag went missing there:
-    ///         the game pairs every later end tag one level off, and the finding names that element. A quick
-    ///         fix closes it.
+    ///         An element never closed is found at the end of the file, where the game notices it. Where an element
+    ///         below the root sits inside another of its own name, the end tag went missing there: the game pairs
+    ///         every later end tag one level off, and the finding names that element. A quick fix closes it.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -3040,20 +3010,20 @@ public static class DiagnosticIds
     /// <summary>A Lua script that does not parse.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported by the Lua analyzer while it runs. Without it, this server's own parser reports
-    ///         the same errors under the numbers below 3000 of this group, so one parser speaks on syntax at
-    ///         a time. Both parsers read Lua 5.1; syntax the game's Lua 5.0 does not parse is
-    ///         aetswg-012-3011.
+    ///         Reported by the Lua analyzer while it runs. Without it, this server's own parser reports the same
+    ///         errors under the numbers below 3000 of this group, so one parser speaks on syntax at a time. Both
+    ///         parsers read Lua 5.1; syntax the game's Lua 5.0 does not parse is <c>aetswg-012-3011</c>.
     ///     </para>
     ///     <para>
-    ///         Measured in the game: a script that fails to parse fails to load, and the game attaches no
-    ///         script.
+    ///         Measured in the game: a script that fails to parse fails to load, and the game attaches no script.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaSyntaxError = new(DiagnosticGroup.Syntax, 3010);
 
-    /// <summary>Lua syntax that the game's Lua 5.0 does not parse and a parser here accepts.</summary>
+    /// <summary>
+    ///     Lua syntax that the game's Lua 5.0 does not parse and this server's parser or the Lua analyzer accepts.
+    /// </summary>
     /// <remarks>
     ///     <para>
     ///         Measured on the game's own Lua 5.0.2 lexer and parser: the length operator <c>#</c>, the modulo
@@ -3061,21 +3031,22 @@ public static class DiagnosticIds
     ///         <c>[=[</c> do not parse. A script holding one fails to load, and the game attaches no script.
     ///     </para>
     ///     <para>
-    ///         A long comment with <c>=</c> levels, <c>--[=[</c>, is a line comment to Lua 5.0. On one line
-    ///         nothing changes; over several, every line after the first is read as code.
+    ///         A long comment with <c>=</c> levels, <c>--[=[</c>, is a line comment to Lua 5.0. On one line nothing
+    ///         changes; over several, every line after the first is read as code.
     ///     </para>
     ///     <para>
-    ///         A label, <c>::name::</c>, is Lua 5.2. The game's parser takes a statement to start with
-    ///         <c>(</c> or a name, so a label does not parse. The Lua 5.0 manual allows <c>break</c> and
-    ///         <c>return</c> only as the last statement of a block; that a statement after one keeps the
-    ///         script from loading follows from the manual and is not measured in the game.
+    ///         A label, <c>::name::</c>, is Lua 5.2. The game's parser takes a statement to start with <c>(</c> or
+    ///         a name, so a label does not parse. The Lua 5.0 manual allows <c>break</c> and <c>return</c> only as
+    ///         the last statement of a block. That a statement after one keeps the script from loading follows from
+    ///         the manual and is not measured in the game.
     ///     </para>
     ///     <para>
-    ///         This server's parser and the analyzer read Lua 5.1 and accept all of the above but labels and a
-    ///         statement after <c>return</c>, so this rule is the only one to report the rest. The analyzer
-    ///         accepts a label and this server's parser a statement after <c>return</c>: each is reported
-    ///         here while the parser that accepts it speaks on syntax, and by the other parser as a syntax
-    ///         error otherwise. None of the shipped EaW or FoC scripts uses any of it.
+    ///         This server's parser and the analyzer read Lua 5.1. Both accept everything above except a label,
+    ///         which only the analyzer accepts, and a statement after <c>return</c>, which only this server's
+    ///         parser accepts. This rule is the only one to report the rest. A label and a statement after
+    ///         <c>return</c> are each reported here while the parser that accepts them speaks on syntax, and by the
+    ///         other parser as a syntax error otherwise. None of the shipped Empire at War or Forces of Corruption
+    ///         scripts uses any of this syntax.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -3084,17 +3055,16 @@ public static class DiagnosticIds
     /// <summary>A line of a story dialog script that the game skips as part of the comment before it.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in FoC: where the game expects a command, a word starting with <c>#</c> starts a
-    ///         comment, and the game skips the rest of the line by reading to the next CR or LF. Line breaks
-    ///         before that text are skipped first. When nothing but the line break follows the comment's
-    ///         first word, as in <c>#</c> or <c>#note</c> alone on a line, or with one space after it, the
-    ///         skip finds the line empty and takes the next line instead. Blank lines in between make no
-    ///         difference. This follows from the C library's <c>strtok</c>, which the game reads the script
-    ///         with.
+    ///         Measured in Forces of Corruption: where the game expects a command, a word starting with <c>#</c>
+    ///         starts a comment, and the game skips the rest of the line by reading to the next CR or LF. Line
+    ///         breaks before that text are skipped first. When nothing but the line break follows the comment's
+    ///         first word, the skip finds the line empty and takes the next line instead. <c>#</c> or <c>#note</c>
+    ///         alone on a line, or with one space after it, does this. Blank lines between the two make no
+    ///         difference. This follows from the C library's <c>strtok</c>, which the game reads the script with.
     ///     </para>
     ///     <para>
-    ///         Raised on the skipped line when it holds more than another comment. A comment with a second
-    ///         word, such as <c># note</c>, skips only its own line. One shipped FoC script has comments
+    ///         Reported on the skipped line when it holds more than another comment. A comment with a second word,
+    ///         such as <c># note</c>, skips only its own line. One shipped Forces of Corruption script has comments
     ///         that skip the next line, each of them another comment.
     ///     </para>
     /// </remarks>
@@ -3126,28 +3096,28 @@ public static class DiagnosticIds
 
     /// <summary>Any other construct the game reads and standard XML tools reject.</summary>
     /// <remarks>
-    ///     A file the game reads is then read as a standard XML document, and the first error that reader
-    ///     reports is raised here with its own wording, unless it is aetswg-015-0001 or aetswg-015-0002.
-    ///     Only the first is reported, since a standard reader stops at it. No shipped file has one.
+    ///     A file the game reads is also read by a standard XML reader, and the first error of that reader is
+    ///     reported here with its own wording, unless it is <c>aetswg-015-0001</c> or <c>aetswg-015-0002</c>. Only
+    ///     the first is reported, since a standard reader stops at it. No shipped file has one.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlStrictOnly = new(DiagnosticGroup.XmlStrictness, 3);
 
     /// <summary>Text after a child element, which the game skips.</summary>
     /// <remarks>
-    ///     Measured in the game's XML reader: an element's value is the text before its first child element.
-    ///     Text after a child is skipped with a log message, so the game reads no value from it. A quick fix
-    ///     removes it. Two shipped EaW files and eight FoC files have it.
+    ///     Measured in the game's XML reader: an element's value is the text before its first child element. Text
+    ///     after a child is skipped with a log message, so the game reads no value from it. A quick fix removes it.
+    ///     Two shipped Empire at War files and eight Forces of Corruption files have it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlCharacterDataAfterChild = new(DiagnosticGroup.XmlStrictness, 4);
 
     /// <summary>A value ending in a whitespace character the game does not trim.</summary>
     /// <remarks>
-    ///     Measured in the game's XML reader: a value is trimmed of space, tab, CR and LF only. Any other
+    ///     Measured in the game's XML reader: a value is trimmed of space, tab, CR, and LF only. Any other
     ///     whitespace at its end, such as a no-break space or a form feed, stays part of the value, so a name
-    ///     ending in one names another object. A quick fix removes the character. One shipped FoC file has
-    ///     one.
+    ///     ending in one names another object. A quick fix removes the character. One shipped Forces of Corruption
+    ///     file has one.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId XmlUntrimmedValueCharacter = new(DiagnosticGroup.XmlStrictness, 5);
@@ -3177,16 +3147,15 @@ public static class DiagnosticIds
     /// <summary>An entry in a suppression directive that is no rule ID or group wildcard.</summary>
     /// <remarks>
     ///     <para>
-    ///         A suppression directive is a comment in an XML file, a Lua script or a story dialog script
-    ///         that starts with <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c> or
-    ///         <c>aetswg:suppress-file</c>, followed by a comma-separated list of rules and optionally
-    ///         <c>reason::</c> and a text. Each entry is a rule ID such as <c>aetswg-004-0001</c> or a group
-    ///         wildcard such as <c>aetswg-004-*</c>.
+    ///         A suppression directive is a comment in an XML file, a Lua script, or a story dialog script. It
+    ///         starts with <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c>, or <c>aetswg:suppress-file</c>,
+    ///         followed by a comma-separated list of rules and optionally <c>reason::</c> and a text. Each entry is
+    ///         a rule ID such as <c>aetswg-004-0001</c> or a group wildcard such as <c>aetswg-004-*</c>.
     ///     </para>
     ///     <para>
-    ///         An entry in neither form silences nothing, and is reported once on the directive's line; the
-    ///         other entries of the list still apply. An entry in the right form that names no rule, no group
-    ///         or a retired rule is aetswg-013-0003. Like every rule it can be suppressed, and
+    ///         An entry in neither form silences nothing, and is reported once on the directive's line; the other
+    ///         entries of the list still apply. An entry in the right form that names no rule, no group, or a
+    ///         retired rule is <c>aetswg-013-0003</c>. Like every rule, this one can be suppressed, and
     ///         <c>aetswg-013-*</c> silences the whole group.
     ///     </para>
     /// </remarks>
@@ -3195,27 +3164,25 @@ public static class DiagnosticIds
 
     /// <summary>A suppression directive that names no rule.</summary>
     /// <remarks>
-    ///     A comment holding <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c> or
-    ///     <c>aetswg:suppress-file</c> with no entry before the end of the comment or before <c>reason::</c>
-    ///     silences nothing. A directive whose entries are all invalid is reported as aetswg-013-0001, once
-    ///     per entry, and not as this rule.
+    ///     A comment holding <c>aetswg:suppress</c>, <c>aetswg:suppress-object</c>, or <c>aetswg:suppress-file</c>
+    ///     with no entry before the end of the comment or before <c>reason::</c> silences nothing. A directive
+    ///     whose entries are all invalid is reported as <c>aetswg-013-0001</c>, once per entry.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId SuppressionNoRules = new(DiagnosticGroup.Suppression, 2);
 
-    /// <summary>A suppression entry naming no rule, no group or a retired rule.</summary>
+    /// <summary>A suppression entry naming no rule, no group, or a retired rule.</summary>
     /// <remarks>
     ///     <para>
-    ///         An entry in the form of a rule ID or a group wildcard silences nothing when no rule has that ID,
-    ///         no group that number, or the rule is retired: a retired rule is raised nowhere, and its number
-    ///         is never given to another rule. The message says which of the three it is. A retired rule's
-    ///         description says why it was retired.
+    ///         An entry in the form of a rule ID or a group wildcard silences nothing when no rule has that ID, no
+    ///         group that number, or the rule is retired. A retired rule is reported nowhere, and its number is
+    ///         never given to another rule. The finding says which of the three it is. A retired rule's description
+    ///         says why it was retired.
     ///     </para>
     ///     <para>
-    ///         The entry stays in the directive and the other entries of the list still apply. Reported once
-    ///         per entry, on the directive's line. Such an entry in <c>.aetswg/suppressions.json</c> is held to
-    ///         the same check, and reported, with its cause, in a notification once per session rather
-    ///         than as this rule.
+    ///         The entry stays in the directive and the other entries of the list still apply. Reported once per
+    ///         entry, on the directive's line. Such an entry in <c>.aetswg/suppressions.json</c> is held to the
+    ///         same check and reported, with its cause, in a notification once per session.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -3229,18 +3196,18 @@ public static class DiagnosticIds
 
     /// <summary>A preview subject that resolves to nothing.</summary>
     /// <remarks>
-    ///     The preview opens an object by name, a model file or an animation file. Reported when no object
-    ///     of that name is indexed, when no catalogued model's skeleton fits the animation, or when the
-    ///     request names none of the three. The preview then has nothing to draw.
+    ///     The preview opens an object by name, a model file, or an animation file. Reported when no object of that
+    ///     name is indexed, when no catalogued model's skeleton fits the animation, or when the request names none
+    ///     of the three. The preview then has nothing to draw.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewSubjectNotFound = new(DiagnosticGroup.Preview, 1);
 
-    /// <summary>A model the preview subject names that is in no place files are read from.</summary>
+    /// <summary>A model the preview subject names that is in none of the places files are read from.</summary>
     /// <remarks>
-    ///     The object's tactical model, or the model file opened directly, is in neither the project nor
-    ///     the game data the server reaches. The message names the places files are read from. A
-    ///     hardpoint's missing model is aetswg-014-0008.
+    ///     The object's tactical model, or the model file opened directly, is in neither the project nor the game
+    ///     data the server reaches. The finding names the places files are read from. A hardpoint's missing model
+    ///     is <c>aetswg-014-0008</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelNotFound = new(DiagnosticGroup.Preview, 2);
@@ -3255,11 +3222,10 @@ public static class DiagnosticIds
 
     /// <summary>A model or particle file that is there but cannot be read.</summary>
     /// <remarks>
-    ///     The file is found and has the right kind, but its chunks do not parse; the message gives the
-    ///     reader's error. An error where the file itself is the subject, as a particle file in the
-    ///     project is in the editor's Problems view. A warning where only part of the preview is lost: the
-    ///     camera presets the model carries, or the effects on a model whose geometry is reported on its
-    ///     own.
+    ///     The file is found and has the right kind, but its chunks do not parse; the finding gives the reader's
+    ///     error. An error where the file itself is the subject, such as a particle file of the project in the
+    ///     editor's Problems view. A warning where only part of the preview is lost: the camera presets the model
+    ///     carries, or the effects on a model whose geometry is reported on its own.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewModelUnreadable = new(DiagnosticGroup.Preview, 4);
@@ -3290,36 +3256,35 @@ public static class DiagnosticIds
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointNotDefined = new(DiagnosticGroup.Preview, 7);
 
-    /// <summary>A hardpoint whose <c>Model_To_Attach</c> is in no place files are read from.</summary>
+    /// <summary>A hardpoint whose <c>Model_To_Attach</c> is in none of the places files are read from.</summary>
     /// <remarks>
-    ///     The hardpoint stays in the scene, marked as unresolved, so the missing part is visible where it
-    ///     belongs.
+    ///     The hardpoint stays in the scene, marked as unresolved, so the missing part is visible where it belongs.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointModelNotFound =
         new(DiagnosticGroup.Preview, 8);
 
-    /// <summary>A hardpoint naming no <c>Attachment_Bone</c> that loses its model or its place by it.</summary>
+    /// <summary>A hardpoint naming no <c>Attachment_Bone</c> and losing its model or its place as a result.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in the game (FoC x64, 2024 release): a hardpoint with no attachment bone is attached
-    ///         to nothing. It is placed at its <c>Fire_Bone_A</c>, or at the map origin when that is unset
-    ///         too, and its <c>Model_To_Attach</c> is never attached.
+    ///         Measured in the game (Forces of Corruption x64, 2024 release): a hardpoint with no attachment bone
+    ///         is attached to nothing. It is placed at its <c>Fire_Bone_A</c>, or at the map origin when that is
+    ///         unset too, and its <c>Model_To_Attach</c> is never attached.
     ///     </para>
     ///     <para>
-    ///         Reported when the hardpoint names a model, or names no fire bone either. One placed at its
-    ///         fire bone with no model loses nothing and is not reported: every shipped hardpoint without an
-    ///         attachment bone has that shape, 45 in EaW and 88 in FoC. A targetable hardpoint without one is
-    ///         aetswg-014-0019.
+    ///         Reported when the hardpoint names a model, or names no fire bone either. One placed at its fire bone
+    ///         with no model loses nothing and is not reported: every shipped hardpoint without an attachment bone
+    ///         has that shape, 45 in Empire at War and 88 in Forces of Corruption. A targetable hardpoint without
+    ///         one is <c>aetswg-014-0019</c>.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId PreviewHardpointNoBone = new(DiagnosticGroup.Preview, 9);
 
-    /// <summary>A hardpoint attached to a bone the hull's model does not have.</summary>
+    /// <summary>A hardpoint naming an <c>Attachment_Bone</c> the hull's model does not have.</summary>
     /// <remarks>
-    ///     The hardpoint's <c>Attachment_Bone</c> is no bone of the object's tactical model, so the preview
-    ///     cannot place the hardpoint on it.
+    ///     The hardpoint's <c>Attachment_Bone</c> is no bone of the hull's model, so the preview cannot place the
+    ///     hardpoint on it.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewHardpointBoneMissing =
@@ -3327,8 +3292,8 @@ public static class DiagnosticIds
 
     /// <summary>A death clone the preview subject names that is defined nowhere.</summary>
     /// <remarks>
-    ///     A <c>Death_Clone</c> entry names an object that the project and the game data do not define, so
-    ///     the preview shows no wreck for that damage type. An entry naming no object is skipped.
+    ///     A <c>Death_Clone</c> entry names an object that the project and the game data do not define, so the
+    ///     preview shows no wreck for the entry's damage type. An entry naming no object is skipped.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewDeathCloneNotDefined =
@@ -3354,12 +3319,14 @@ public static class DiagnosticIds
     public static readonly DiagnosticId PreviewProjectileNotDefined =
         new(DiagnosticGroup.Preview, 13);
 
-    /// <summary>An effect bound by its name's prefix to an ability the preview subject does not declare.</summary>
+    /// <summary>
+    ///     An effect whose bone name carries the prefix of an ability the preview subject does not declare.
+    /// </summary>
     /// <remarks>
-    ///     A particle effect in the model whose bone name starts with an ability's prefix belongs to that
-    ///     ability. When the object declares no such ability, the effect is bound to nothing. Information
-    ///     only: a model carrying effects for abilities the object does not use is common, and
-    ///     <c>Ev_mdu_fieldgen</c> in the shipped files is one.
+    ///     A particle effect in the model whose bone name starts with an ability's prefix belongs to that ability.
+    ///     When the object declares no such ability, the effect is bound to nothing. Information only: a model
+    ///     carrying effects for abilities the object does not use is common, and <c>Ev_mdu_fieldgen</c> in the
+    ///     shipped files is one.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewUnboundAbilityEffect =
@@ -3377,14 +3344,14 @@ public static class DiagnosticIds
     /// <summary>An animation override whose model's skeleton differs from the hull's.</summary>
     /// <remarks>
     ///     <para>
-    ///         The object takes its animations from another model, and the two models' bone lists differ.
-    ///         Measured in the game (FoC x64, 2024 release): a clip's tracks are bound to bones by position,
-    ///         and no bone name is compared. The clips play either way, and where the two skeletons put
+    ///         The object takes its animations from another model, and the two models' bone lists differ. Measured
+    ///         in the game (Forces of Corruption x64, 2024 release): a clip's tracks are bound to bones by
+    ///         position, and no bone name is compared. The clips play either way, and where the two skeletons put
     ///         different bones at one position, a clip moves whichever bone the hull has there.
     ///     </para>
     ///     <para>
     ///         Information only, since many shipped units animate correctly this way. Compared only when both
-    ///         models are catalogued. aetswg-004-0027 holds each clip the game loads against the hull itself.
+    ///         models are catalogued. <c>aetswg-004-0027</c> checks each clip the game loads against the hull.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
@@ -3393,8 +3360,8 @@ public static class DiagnosticIds
 
     /// <summary>An object with a <c>WEAPON</c> behaviour whose model has no <c>MuzzleA</c> bone.</summary>
     /// <remarks>
-    ///     Nothing in the XML says where such a unit's shot leaves from: the preview takes the hull's
-    ///     <c>MuzzleA_#</c> bones, one per volley. With none, the preview shows no weapon for the unit.
+    ///     Nothing in the XML says where such an object's shot leaves from: the preview takes the hull's
+    ///     <c>MuzzleA_#</c> bones, one per volley. With none, the preview shows no weapon for the object.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewNoMuzzleBones = new(DiagnosticGroup.Preview, 17);
@@ -3413,15 +3380,15 @@ public static class DiagnosticIds
     /// <summary>A targetable hardpoint naming no <c>Attachment_Bone</c>.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in the game (FoC x64, 2024 release): the hardpoint is attached to nothing. Its
-    ///         targeting reticle consults only the attachment bone and is drawn in the top-left corner of the
+    ///         Measured in the game (Forces of Corruption x64, 2024 release): the hardpoint is attached to nothing.
+    ///         Its targeting reticle consults only the attachment bone and is drawn in the top-left corner of the
     ///         screen. Damage reads no bone, so the hardpoint is hit only where the game places it: at its
-    ///         <c>Fire_Bone_A</c>, or at the map origin when that is unset too. No shot reaches the origin,
-    ///         so a unit that dies only once its hardpoints are destroyed cannot be killed.
+    ///         <c>Fire_Bone_A</c>, or at the map origin when that is unset too. No shot reaches the origin, so a
+    ///         unit that dies only once its hardpoints are destroyed cannot be killed.
     ///     </para>
     ///     <para>
-    ///         Its own ID rather than a level of aetswg-014-0009, so that suppressing a sloppily placed
-    ///         hardpoint never silences a unit that cannot be killed.
+    ///         Its own ID, apart from <c>aetswg-014-0009</c>, so that suppressing a sloppily placed hardpoint does
+    ///         not silence a unit that cannot be killed.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -3432,12 +3399,12 @@ public static class DiagnosticIds
     /// <remarks>
     ///     <para>
     ///         No bone or mesh in the hull's model carries the <c>_ALT&lt;n&gt;</c> tag of a stage in
-    ///         <c>Land_Damage_Alternates</c>. Read from the model catalogue the editor's aetswg-007-0010
+    ///         <c>Land_Damage_Alternates</c>. Read from the model catalogue the editor's <c>aetswg-007-0010</c>
     ///         reads too, so the two cannot disagree; silent for a model that is not catalogued.
     ///     </para>
     ///     <para>
-    ///         One direction only: a model tagging more stages than the object declares is not reported. The
-    ///         hull only; a hardpoint's model does not answer for a stage.
+    ///         One direction only: a model tagging more stages than the object declares is not reported. The hull
+    ///         only: a hardpoint's model does not answer for a stage.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -3447,17 +3414,17 @@ public static class DiagnosticIds
     /// <summary>A destroyable hardpoint with no <c>Collision_Mesh</c>, which no shot can reach.</summary>
     /// <remarks>
     ///     <para>
-    ///         Measured in the game: damage finds the hardpoint it hits by name, comparing the name of the
-    ///         mesh hit with each hardpoint's <c>Collision_Mesh</c> without regard to letter case. An empty
+    ///         Measured in the game: damage finds the hardpoint it hits by name, comparing the name of the mesh hit
+    ///         with each hardpoint's <c>Collision_Mesh</c> without regard to letter case. An empty
     ///         <c>Collision_Mesh</c> fails before that comparison, whether or not the shot was aimed at the
-    ///         hardpoint, so the hardpoint is never destroyed. A unit that dies with its hardpoints then
-    ///         never dies through them: the check that all are destroyed counts every destroyable one, and
-    ///         does not ask whether it can be reached.
+    ///         hardpoint, so the hardpoint is never destroyed. A unit that dies with its hardpoints then never dies
+    ///         through them: the check that all are destroyed counts every destroyable one, and does not ask
+    ///         whether it can be reached.
     ///     </para>
     ///     <para>
     ///         A <c>Collision_Mesh</c> the model lacks is not this rule: a shot aimed at the hardpoint uses the
-    ///         hardpoint's own value, so it still lands. The editor reports that case as aetswg-007-0004, a
-    ///         warning. Not reported for an object that does not die with its hardpoints.
+    ///         hardpoint's own value, so it still lands. The editor reports that case as <c>aetswg-007-0004</c>, a
+    ///         warning. Not reported for a unit that does not die with its hardpoints.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
@@ -3466,11 +3433,11 @@ public static class DiagnosticIds
 
     /// <summary>A particle file holding a chunk or property the game's reader has no case for.</summary>
     /// <remarks>
-    ///     Measured in the game's reader: the system, each emitter and the property block skip an unknown
-    ///     ID rather than fail, so the file loads and the setting does nothing. Nothing knows what it is
-    ///     meant to be, so it is a warning. Reported once per chunk or property, naming the emitters that
-    ///     carry it, in the preview and, for a particle file in the project, in the editor's Problems view.
-    ///     Two shipped files carry one such property.
+    ///     Measured in the game's reader: the system, each emitter, and the property block skip an unknown ID, so
+    ///     the file loads and the setting does nothing. What the setting is meant to be is not known, so the
+    ///     finding is a warning. Reported once per chunk or property, naming the emitters that carry it, in the
+    ///     preview and, for a particle file in the project, in the editor's Problems view. Two shipped files carry
+    ///     one such property.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewParticleUnreadByGame =
@@ -3478,10 +3445,10 @@ public static class DiagnosticIds
 
     /// <summary>A particle file holding known data the game does not apply.</summary>
     /// <remarks>
-    ///     Measured in the game's reader: the Particle Editor's link group is skipped like an unknown chunk,
-    ///     and property 0x06 is read past by its length. Both are editor state and do nothing in the game,
-    ///     so this is information. Reported once per chunk or property, naming the emitters that carry it,
-    ///     in the preview and, for a particle file in the project, in the editor's Problems view.
+    ///     Measured in the game's reader: the Particle Editor's link group is skipped like an unknown chunk, and
+    ///     property 0x06 is read past by its length. Both are Particle Editor state and do nothing in the game, so
+    ///     this is information. Reported once per chunk or property, naming the emitters that carry it, in the
+    ///     preview and, for a particle file in the project, in the editor's Problems view.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Information)]
     public static readonly DiagnosticId PreviewParticleIgnoredByGame =
@@ -3489,10 +3456,9 @@ public static class DiagnosticIds
 
     /// <summary>Animation files the game data lists for the previewed model that cannot be read.</summary>
     /// <remarks>
-    ///     The asset catalogue lists the clips, and no project, game folder or archive the server reaches
-    ///     holds them, so the model opens without them. Reported once per subject, naming the files and the
-    ///     places files are read from: a clip that is not offered otherwise looks like one that never
-    ///     existed.
+    ///     The asset catalogue lists the clips, and no project, game folder, or archive the server reaches holds
+    ///     them, so the model opens without them. Reported once per subject, naming the files and the places files
+    ///     are read from: a clip that is not offered otherwise looks like one that never existed.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId PreviewAnimationFilesUnread =
@@ -3504,11 +3470,11 @@ public static class DiagnosticIds
     // that rests on the engine stubs' types stays out until the stubs carry it (measured on vanilla
     // FoC: those are the bulk, and noise). LuaAnalyzerRulePolicy holds the mapping.
 
-    /// <summary>A local, local function, parameter or loop variable that is never used.</summary>
+    /// <summary>A local, local function, parameter, or loop variable that is never used.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message. Covers the parameters of a global function and
-    ///     the implicit <c>self</c> of a function defined with a colon. A name starting with an underscore is
-    ///     never reported, and neither is a local that is only assigned again: an assignment counts as a use.
+    ///     Reported by the Lua analyzer, with its own message. Covers the parameters of a global function and the
+    ///     implicit <c>self</c> of a function defined with a colon. A name starting with an underscore is never
+    ///     reported, and neither is a local that is only assigned again: an assignment counts as a use.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnused = new(DiagnosticGroup.LuaAnalyzer, 1);
@@ -3524,31 +3490,30 @@ public static class DiagnosticIds
 
     /// <summary>A label declared twice.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message. Labels are not Lua 5.0, which the game runs, or
-    ///     Lua 5.1, which the analyzer reads; every label is aetswg-012-3011. Measured on emmylua_ls 0.25.1:
-    ///     no duplicate label was reported, at the top of a script, in a function or in a block, with the rule
-    ///     on or off.
+    ///     Reported by the Lua analyzer, with its own message. Labels are not Lua 5.0, which the game runs, or Lua
+    ///     5.1, which the analyzer reads; every label is <c>aetswg-012-3011</c>. Measured on <c>emmylua_ls</c>
+    ///     0.25.1: no duplicate label was reported, at the top of a script, in a function, or in a block, with the
+    ///     rule on or off.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerRedefinedLabel = new(DiagnosticGroup.LuaAnalyzer, 3);
 
     /// <summary>Code after a statement that always leaves its block.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message. Measured on emmylua_ls 0.25.1: nothing was
-    ///     reported after <c>do return end</c>, <c>error</c>, <c>while true do end</c>, an <c>if</c> whose
-    ///     every branch returns, or <c>break</c>, with the rule on or off. A statement directly after
-    ///     <c>return</c> or <c>break</c> does not parse in Lua 5.0 and is a syntax error, aetswg-012-3010 or
-    ///     aetswg-012-3011.
+    ///     Reported by the Lua analyzer, with its own message. Measured on <c>emmylua_ls</c> 0.25.1: nothing was
+    ///     reported after <c>do return end</c>, <c>error</c>, <c>while true do end</c>, an <c>if</c> whose every
+    ///     branch returns, or <c>break</c>, with the rule on or off. A statement directly after <c>return</c> or
+    ///     <c>break</c> does not parse in Lua 5.0 and is a syntax error, <c>aetswg-012-3010</c> or
+    ///     <c>aetswg-012-3011</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaAnalyzerUnreachableCode = new(DiagnosticGroup.LuaAnalyzer, 4);
 
     /// <summary>A multiple assignment with more targets than values.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message. Lua assigns <c>nil</c> to the targets left
-    ///     over. A call as the last value returns any count, so <c>local a, b = f()</c> is not reported;
-    ///     neither are more values than targets, whose extra values Lua discards. Covers local and global
-    ///     targets alike.
+    ///     Reported by the Lua analyzer, with its own message. Lua assigns <c>nil</c> to the targets left over. A
+    ///     call as the last value returns any count, so <c>local a, b = f()</c> is not reported; neither are more
+    ///     values than targets, whose extra values Lua discards. Covers local and global targets.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerUnbalancedAssignments = new(DiagnosticGroup.LuaAnalyzer, 5);
@@ -3556,30 +3521,29 @@ public static class DiagnosticIds
     /// <summary>A table constructor giving one key twice.</summary>
     /// <remarks>
     ///     Reported by the Lua analyzer, with its own message, on each occurrence. Covers a named field and a
-    ///     bracketed string of the same name, such as <c>k = 1</c> and <c>["k"] = 2</c>, and the same
-    ///     bracketed key twice. A bracketed number that a positional field also fills, as in
-    ///     <c>{ [1] = "y", "x" }</c>, marks the bracketed one only. The Lua 5.0 manual does not say which
-    ///     value a repeated key keeps.
+    ///     bracketed string of the same name, such as <c>k = 1</c> and <c>["k"] = 2</c>, and the same bracketed key
+    ///     twice. Where a positional field also fills a bracketed number, as in <c>{ [1] = "y", "x" }</c>, only the
+    ///     bracketed one is marked. The Lua 5.0 manual does not say which value a repeated key keeps.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
     public static readonly DiagnosticId LuaAnalyzerDuplicateIndex = new(DiagnosticGroup.LuaAnalyzer, 6);
 
     /// <summary>A for loop's control variable assigned inside the loop.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message, on every assignment to a control variable. The
-    ///     Lua 5.0 manual leaves the behaviour undefined, for numeric and generic loops alike. The rule is off
-    ///     by default in emmylua_ls 0.25.1 and turned on by this server. None of the shipped EaW or FoC scripts
-    ///     assigns to a loop's control variable.
+    ///     Reported by the Lua analyzer, with its own message, on every assignment to a control variable. The Lua
+    ///     5.0 manual leaves the behaviour undefined, for numeric and generic loops. The rule is off by default in
+    ///     <c>emmylua_ls</c> 0.25.1 and turned on by this server. None of the shipped Empire at War or Forces of
+    ///     Corruption scripts assigns to a loop's control variable.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerIterVariableReassign = new(DiagnosticGroup.LuaAnalyzer, 7);
 
     /// <summary>A malformed annotation comment (<c>---@</c>).</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message, such as for a <c>---@param</c> with no name or
-    ///     a function type in <c>---@type</c> that is not closed. A <c>---@class</c> with no name is reported
-    ///     as a syntax error, aetswg-012-3010. Annotations are read by the analyzer only; the game reads them
-    ///     as comments.
+    ///     Reported by the Lua analyzer, with its own message. Examples are a <c>---@param</c> with no name and a
+    ///     function type in <c>---@type</c> that is not closed. A <c>---@class</c> with no name is reported as a
+    ///     syntax error, <c>aetswg-012-3010</c>. Annotations are read by the analyzer only; the game reads them as
+    ///     comments.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]
     public static readonly DiagnosticId LuaAnalyzerDocSyntaxError = new(DiagnosticGroup.LuaAnalyzer, 8);
@@ -3604,14 +3568,14 @@ public static class DiagnosticIds
     /// <summary>An argument past the parameters of the Lua function called.</summary>
     /// <remarks>
     ///     <para>
-    ///         Reported by the Lua analyzer, with its own message, on each surplus argument. Lua cuts the
-    ///         arguments to the parameters, so the surplus is dropped without a message; a function with
-    ///         <c>...</c> takes any count. The shipped scripts pass <c>SpawnList</c> a callback it never takes.
+    ///         Reported by the Lua analyzer, with its own message, on each surplus argument. Lua cuts the arguments
+    ///         to the parameters, so the surplus is dropped without a message; a function with <c>...</c> takes any
+    ///         count. The shipped scripts pass <c>SpawnList</c> a callback it never takes.
     ///     </para>
     ///     <para>
-    ///         Kept only on a call that names a function plainly and not one the engine binds: an engine
-    ///         function's calls are aetswg-011-0018, and a call through a table member or a method is left
-    ///         out, since its receiver is an engine object as often as not.
+    ///         Kept only on a call that names a function plainly, and only a function the game does not bind. An
+    ///         engine function's calls are <c>aetswg-011-0018</c>. A call through a table member or a method is
+    ///         left out, since its receiver may be an engine object.
     ///     </para>
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]
@@ -3619,9 +3583,9 @@ public static class DiagnosticIds
 
     /// <summary>A member an engine type does not have.</summary>
     /// <remarks>
-    ///     Reported by the Lua analyzer, with its own message, and kept only where the analyzer gives the
-    ///     receiver an engine type: the engine defines all of its members, while the members of a Lua table
-    ///     are the script's own. The shipped EaW scripts have two, <c>Is_Evil</c> on a <c>Player</c> and
+    ///     Reported by the Lua analyzer, with its own message, and kept only where the analyzer gives the receiver
+    ///     an engine type. The game defines all members of an engine type, while a script defines the members of a
+    ///     Lua table. The shipped Empire at War scripts have two, <c>Is_Evil</c> on a <c>Player</c> and
     ///     <c>GetFloat</c> on <c>GameRandom</c>.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Warning)]

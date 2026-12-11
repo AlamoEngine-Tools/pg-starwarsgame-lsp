@@ -64,11 +64,11 @@ public sealed class XmlStructureHandlerTest
     // and a message that names both games.
     [Theory]
     [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_EndTagDoesNotMatch",
-        "End tag </Name> does not match <Unit>: EaW reads the file with a message, FoC drops the whole file")]
+        "End tag </Name> does not match <Unit>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file")]
     [InlineData(XmlStrictnessCategory.EndTagCaseMismatch, "XmlGameReader_EndTagDoesNotMatch",
-        "End tag </Name> does not match <Unit>: EaW reads the file with a message, FoC drops the whole file")]
+        "End tag </Name> does not match <Unit>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file")]
     [InlineData(XmlStrictnessCategory.EndTagMismatch, "XmlGameReader_NeverClosedGameReadsWhere",
-        "<Name> is never closed: EaW reads </Unit> in its place with a message, FoC drops the whole file")]
+        "<Name> is never closed: Empire at War reads </Unit> in its place with a message, and Forces of Corruption drops the whole file")]
     public void MismatchedEndTag_InAnEawProject_IsAWarningNamingBothGames(XmlStrictnessCategory category,
         string reason, string message)
     {
