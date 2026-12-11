@@ -14,13 +14,13 @@ describe("particleNotices", () => {
                     diagnosticId: "aetswg-014-0022",
                     severity: "warning",
                     message:
-                        "Emitter 5 - chunk 0x7F is not read by the game and has no effect",
+                        "Emitter 5 - chunk 0x7F is not read by the game and has no effect.",
                 },
                 {
                     diagnosticId: "aetswg-014-0023",
                     severity: "info",
                     message:
-                        "Emitter 5 - the Particle Editor's link group is not read by the game and has no effect",
+                        "Emitter 5 - the Particle Editor's link group is not read by the game and has no effect.",
                 },
             ],
         });
@@ -30,14 +30,14 @@ describe("particleNotices", () => {
                 diagnosticId: "aetswg-014-0022",
                 severity: "warning",
                 message:
-                    "P_EXPLOSION_BIG00.ALO: Emitter 5 - chunk 0x7F is not read by the game and has no effect",
+                    "P_EXPLOSION_BIG00.ALO: Emitter 5 - chunk 0x7F is not read by the game and has no effect.",
                 hardpointId: null,
             },
             {
                 diagnosticId: "aetswg-014-0023",
                 severity: "info",
                 message:
-                    "P_EXPLOSION_BIG00.ALO: Emitter 5 - the Particle Editor's link group is not read by the game and has no effect",
+                    "P_EXPLOSION_BIG00.ALO: Emitter 5 - the Particle Editor's link group is not read by the game and has no effect.",
                 hardpointId: null,
             },
         ]);

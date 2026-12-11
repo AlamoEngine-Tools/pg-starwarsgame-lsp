@@ -789,7 +789,7 @@ function validateConfiguration(extensionPath: string): boolean {
     if (analyzerMissing) {
         void vscode.window.showErrorMessage(
             vscode.l10n.t(
-                'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one',
+                'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
                 analyzerMissing,
             ),
         );
@@ -1095,12 +1095,12 @@ function startProjectClient(
                 void vscode.window.showWarningMessage(
                     serverVersion
                         ? vscode.l10n.t(
-                              'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server',
+                              'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
                               serverVersion,
                               REQUIRED_SERVER_VERSION,
                           )
                         : vscode.l10n.t(
-                              'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server',
+                              'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
                           ),
                 );
             }

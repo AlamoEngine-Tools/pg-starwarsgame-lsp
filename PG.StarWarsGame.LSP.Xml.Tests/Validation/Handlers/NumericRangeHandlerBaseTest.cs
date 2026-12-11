@@ -105,7 +105,7 @@ public sealed class NumericRangeHandlerBaseTest
             XmlHandlerTestFixtures.MakeFact(XmlHandlerTestFixtures.MakeTag("T", XmlValueType.Float), value),
             XmlHandlerTestFixtures.EmptyCtx));
 
-        Assert.EndsWith("The engine rejects this value on load", d.Message, StringComparison.Ordinal);
+        Assert.EndsWith("The engine rejects this value on load.", d.Message, StringComparison.Ordinal);
     }
 
     // The schema refers to these by name; renaming one silently disables every tag using it.

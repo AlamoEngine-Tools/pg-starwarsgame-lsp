@@ -58,7 +58,7 @@ describe("PRV-54", () => {
             expect(station[0].tone).toBe("info");
             expect(station[0].id).toBe("aetswg-014-0023");
             expect(station[0].text).toMatch(
-                /: Emitters 0-2 - property 0x06 is read past by the game and has no effect$/,
+                /: Emitters 0-2 - property 0x06 is read past by the game and has no effect\.$/,
             );
         });
     });
@@ -75,7 +75,7 @@ describe("PRV-54", () => {
             const station = notes.filter((n) => /p_rb_station_damage/i.test(n.text));
             expect(station).toHaveLength(1);
             expect(station[0].text).toMatch(
-                /: Emitters 0-2 - property 0x06 is read past by the game and has no effect$/,
+                /: Emitters 0-2 - property 0x06 is read past by the game and has no effect\.$/,
             );
         });
     });

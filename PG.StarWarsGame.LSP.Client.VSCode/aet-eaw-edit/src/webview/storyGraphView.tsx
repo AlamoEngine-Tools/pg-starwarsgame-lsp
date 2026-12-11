@@ -4194,7 +4194,7 @@ export function StoryGraph(props: {
             if (owner) {
                 setStatus(
                     l10n.t(
-                        "{0}. Drop the event beside this project's own events",
+                        "{0}. Drop the event beside this project's own events.",
                         readOnlyMessage(owner),
                     ),
                 );

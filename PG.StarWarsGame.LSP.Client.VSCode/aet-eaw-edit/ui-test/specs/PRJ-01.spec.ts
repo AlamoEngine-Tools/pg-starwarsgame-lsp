@@ -24,8 +24,8 @@ describe("PRJ-01", () => {
             void vscode.commands.executeCommand("aet-eaw-edit.lsp.selectProject");
         });
         await browser.waitUntil(
-            async () => (await notifications()).some((n) => n.message === "EaWEdit: One project open"),
-            { timeout: 15_000, timeoutMsg: "No 'EaWEdit: One project open' message" },
+            async () => (await notifications()).some((n) => n.message === "EaWEdit: One project open."),
+            { timeout: 15_000, timeoutMsg: "No 'EaWEdit: One project open.' message" },
         );
         const picker = await browser.$(".quick-input-widget");
         expect((await picker.isExisting()) && (await picker.isDisplayed())).toBe(false);

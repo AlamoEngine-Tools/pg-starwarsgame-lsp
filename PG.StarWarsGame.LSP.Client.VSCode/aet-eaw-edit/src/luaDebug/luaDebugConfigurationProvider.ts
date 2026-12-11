@@ -84,7 +84,7 @@ export class LuaDebugConfigurationProvider
             if (!config.program) {
                 void vscode.window.showErrorMessage(
                     vscode.l10n.t(
-                        'No game executable is configured. Set "program" in the launch configuration to the debug build of the game',
+                        'No game executable is configured. Set "program" in the launch configuration to the debug build of the game.',
                     ),
                 );
                 return undefined;
@@ -96,7 +96,7 @@ export class LuaDebugConfigurationProvider
             if (override === undefined && layers === undefined) {
                 void vscode.window.showErrorMessage(
                     vscode.l10n.t(
-                        'The language server is not running, so the mod chain cannot be built. Start it, or set "modPaths" in the launch configuration',
+                        'The language server is not running, so the mod chain cannot be built. Start it, or set "modPaths" in the launch configuration.',
                     ),
                 );
                 return undefined;

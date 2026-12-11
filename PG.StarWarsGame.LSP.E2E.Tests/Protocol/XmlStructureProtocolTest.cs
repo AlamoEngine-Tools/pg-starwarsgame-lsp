@@ -95,7 +95,7 @@ public sealed class XmlStructureProtocolTest(XmlScratchFixture fixture) : IClass
         Assert.Equal(DiagnosticSeverity.Error, missing.Severity);
         Assert.Equal(0, missing.Range.Start.Character);
         Assert.Equal("No XML declaration: The game requires '<?xml ...?>' before the root element and drops the " +
-                     "whole file", missing.Message);
+                     "whole file.", missing.Message);
 
         var titles = (await document.CodeActionsAsync(missing)).Select(a => a.Title).ToList();
         Assert.Equal(
@@ -306,7 +306,7 @@ public sealed class XmlStructureProtocolTest(XmlScratchFixture fixture) : IClass
         await Task.Delay(500);
         lock (fixture.MessagesShown)
             Assert.Contains(fixture.MessagesShown.Skip(before),
-                m => m.Message == "Formatting refused: Not well-formed XML at line 3, column 36");
+                m => m.Message == "Formatting refused: Not well-formed XML at line 3, column 36.");
 
         await document.ReplaceLineAsync(1, "<?xml version=\"1.0\">");
         One(document, "aetswg-015-0001", 1);

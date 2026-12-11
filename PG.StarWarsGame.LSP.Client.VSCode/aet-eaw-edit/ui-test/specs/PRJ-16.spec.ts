@@ -9,7 +9,7 @@ describe("PRJ-16", () => {
 
     it("runs one server with one project", async () => {
         await command("aet-eaw-edit.lsp.selectProject");
-        await notification((m) => m === "EaWEdit: One project open", 15_000);
+        await notification((m) => m === "EaWEdit: One project open.", 15_000);
         expect([...logChannels().keys()]).toEqual(["Alamo Engine Tools - Empire at War Edit"]);
         expect(outputChannels().get("EaWEdit") ?? "").not.toMatch(/\] Projects:|^Projects:/m);
         await browser.pause(2_000);

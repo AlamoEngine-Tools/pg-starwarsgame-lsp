@@ -27,7 +27,62 @@ const MANIFEST_LABELS = new Set([
 
 /** Server keys whose text is a label: quick-fix titles, code lenses, inlay hints, nouns. */
 const SERVER_LABEL =
-    /^(FixTitle|AssetKind|DiagnosticGroup|Suppression|StartupPipeline|StartupProgress)_|Action_|CodeLens_|InlayHint_|_(Noun|RepairTitle|ChapterTarget|FunctionTarget)$/;
+    /^(FixTitle|AssetKind|DiagnosticGroup|StartupPipeline|StartupProgress)_|^Suppression_(AcrossProject|DiagnosticAcrossProject|ForThis|InThisFile|OpenReport|ReportOn)|Action_|CodeLens_|InlayHint_|_(Noun|RepairTitle|ChapterTarget|FunctionTarget)$/;
+
+/**
+ * Server keys whose text is a fragment, which owes no full stop (#530). Every other server text is a
+ * message, a sentence, and does. A new key is a message until its family is listed here.
+ */
+const SERVER_FRAGMENT = new RegExp(
+    [
+        // A part another message is composed from; the composing message carries the stop.
+        "_(Expectation|Consequence|Repair|Requirement|Problem|Separator)$",
+        "(Consequence|AndMore)$",
+        "^AnimationOverride_ClipMoves",
+        "^RunnableModLayout_",
+        "^TypeMigrator_",
+        "^SoundEntry_Shape",
+        "^Suppressions_(Cause|DeadEntry)",
+        "^DamageStageNotOnModel_(Stage|Stages|TagsNone|TagsOnly)$",
+        "^(ApplicableUnitRule|AssetTiers|BooleanGatedRequirement|CaseSensitiveTags|DamageAbsorbsNothing)_",
+        "^(DeathAnimationClip|LuaTypeNames|StoryDialogReference|HullFiringArc|PreviewSubMesh|CloakKeepsParts)_",
+        "^EitherOrRequirement_(DoesNothing|Off|SetOneToYes)$",
+        "^HardpointBoneNotOnModel_(NorOnAttached|OwnModel|OwnerModel)$",
+        "^HardpointModeRowWithoutAbility_(NoAbility|Abilities)$",
+        "^(EditBatch|LocLayer|StoryCommand)_A(LowerLayer|Dependency)$",
+        "^EngineTextLimit_(ObjectName|Tag)$",
+        "^MissingRequiredTag_(ReportsItAsUnset|AndTheEngine)$",
+        "^ReferenceResolution_(BehaviourSeparator|NoBehaviour)$",
+        "^ModProject_AtLine",
+        "^CampaignStoryAttachment_InCampaign$",
+        "^LuaPooledState_RunsAtDefinitionTime$",
+        "^LuaStateMachine_AnonymousHandler$",
+        "^LuaUpvalue_(Function|Local)Declaration$",
+        "^ParticleNotice_Emitters?$",
+        "^VariantAdditiveMerge_ItsValue$",
+        "^LuaDebugAdapter_Script$",
+        "^DuplicateDefinition_(Kept|Other)Definition$",
+        "^NameCrcCollision_SameNameHash$",
+        "^PreviewScene_(Muzzle|PlacedAt)",
+        "^IncomeSplitHandlers_TheEngine$",
+        "^TagComparison_ButIsAgainst$",
+        // A line of a hover card or a hint.
+        "^(HoverUtility|LuaHover|ValueTypeHint|TupleSlotHover|EffectiveObject|TupleItems)_",
+        // The title of an action: a quick fix, a command, an undo name.
+        "^StoryCommand_(Add|Attach|Create|Delete|Detach|Remove|Rename|Retarget|Set)",
+        "^XmlGameReader_(Insert|Move|Remove|Rename|Separate|Use|Close)",
+        "_ApplyTheEngineS",
+        "^XmlStructuralValidator_EndDeclaration$",
+        "^XmlStructureRepair_",
+        "^LocGetRows_DatIsBuilt$",
+        // A status line or an entry of the story simulator's log: a readout.
+        "^ServerStatus_",
+        "^StorySim(World|Lua|Service)?_",
+        "^StoryGraph_(ControlTarget|Prerequisite)$",
+        // A group's description: a noun phrase beside its name.
+        "^DiagnosticGroupDescription_",
+    ].join("|"),
+);
 
 const KEY = /^%([\w.-]+)%$/;
 
@@ -45,11 +100,13 @@ function resxEntries(xml) {
     const entries = [];
     const data = /<data name="([^"]+)"[^>]*>\s*<value>([\s\S]*?)<\/value>/g;
     for (let m = data.exec(xml); m !== null; m = data.exec(xml)) {
+        const label = SERVER_LABEL.test(m[1]);
         entries.push({
             source: "ServerMessages.resx",
             key: m[1],
             text: unescapeXml(m[2]),
-            label: SERVER_LABEL.test(m[1]),
+            label,
+            sentence: !label && !SERVER_FRAGMENT.test(m[1]),
         });
     }
     return entries;
@@ -70,6 +127,8 @@ function manifestEntries(manifest, nls) {
             key: match[1],
             text: nls[match[1]],
             label: false,
+            // A description is a tooltip: one clause takes no stop, several sentences keep theirs.
+            sentence: false,
         };
         entry.label = entry.label || MANIFEST_LABELS.has(field);
         seen.set(match[1], entry);
@@ -77,21 +136,27 @@ function manifestEntries(manifest, nls) {
     return [...seen.values()];
 }
 
-/** The bundle's texts, a label wherever any use of it is. */
+/**
+ * The bundle's texts, a label wherever any use of it is, and a message wherever one is a
+ * notification's own text. The bundle has no key families, so the place a text is shown is all that
+ * tells the two apart; a text shown anywhere else owes only the stop of a last sentence.
+ */
 function bundleEntries(bundle, calls) {
     const labels = new Set(calls.filter((c) => c.label).map((c) => c.text));
+    const messages = new Set(calls.filter((c) => c.message).map((c) => c.text));
     return Object.keys(bundle).map((text) => ({
         source: "bundle.l10n.json",
         key: text,
         text: typeof bundle[text] === "string" ? bundle[text] : bundle[text].message,
         label: labels.has(text),
+        sentence: !labels.has(text) && messages.has(text),
     }));
 }
 
 /** One line per broken rule. */
 function problemsIn(entries) {
     return entries.flatMap((e) =>
-        textProblems(e.text, {label: e.label}).map(
+        textProblems(e.text, {label: e.label, sentence: e.sentence}).map(
             (p) => `${e.source} ${e.key}: ${p.rule} - ${p.detail}`,
         ),
     );

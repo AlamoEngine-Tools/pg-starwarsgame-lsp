@@ -715,7 +715,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         );
         if (file === null) {
             void vscode.window.showWarningMessage(
-                vscode.l10n.t("EaWEdit: No file to open in {0}", tool.label),
+                vscode.l10n.t("EaWEdit: No file to open in {0}.", tool.label),
             );
             return;
         }

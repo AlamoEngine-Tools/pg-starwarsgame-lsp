@@ -46,7 +46,7 @@ export function readOnlyOwnerOf(
 /** Why an editing control is disabled, and where the edit does belong. */
 export function readOnlyMessage(owner: string): string {
     return l10n.t(
-        "Read-only: '{0}' is a referenced project. Edit this thread in '{0}' itself",
+        "Read-only: '{0}' is a referenced project. Edit this thread in '{0}' itself.",
         owner,
     );
 }

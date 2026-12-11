@@ -77,7 +77,7 @@ export function buildModChain(
         return {
             ok: false,
             message: l10n.t(
-                'No mod project is loaded, so there is nothing to launch the game with. Open a workspace with a .pgproj, or set "modPaths" in the launch configuration',
+                'No mod project is loaded, so there is nothing to launch the game with. Open a workspace with a .pgproj, or set "modPaths" in the launch configuration.',
             ),
         };
     }
@@ -88,7 +88,7 @@ export function buildModChain(
             return {
                 ok: false,
                 message: l10n.t(
-                    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder",
+                    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.",
                     layer.name,
                     layer.notRunnableReason ?? l10n.t("no reason given"),
                 ),

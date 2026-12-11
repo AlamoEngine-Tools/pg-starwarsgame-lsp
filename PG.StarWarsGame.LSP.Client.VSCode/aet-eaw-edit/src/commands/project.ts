@@ -36,7 +36,7 @@ export function register(
             async () => {
                 if (clients.size <= 1) {
                     void vscode.window.showInformationMessage(
-                        vscode.l10n.t("EaWEdit: One project open"),
+                        vscode.l10n.t("EaWEdit: One project open."),
                     );
                     return;
                 }

@@ -84,7 +84,7 @@ describe("SET-15", () => {
 
     it("copies the extended bug report", async () => {
         const report = await copyBugReport("Basic + extended stats");
-        await notification((m) => m === "EaWEdit: Bug report info copied", 15_000);
+        await notification((m) => m === "EaWEdit: Bug report info copied.", 15_000);
         expect(report).toContain("**Extended stats**");
         for (const line of ["- Dependencies:", "- Files:", "- Symbols:"]) expect(report).toContain(line);
     });

@@ -50,7 +50,7 @@ test("a game directory that is a Data folder names the folder above", () => {
 test("a game directory that holds no Data folder is reported", () => {
     assert.equal(
         gameDirectoryProblem(base, steam, folders(`${steam}\\GameData\\Data`)),
-        `EaWEdit: "${base}" holds no Data folder - ${steam}. Fix it, or clear it to find the game by itself`,
+        `EaWEdit: "${base}" holds no Data folder - ${steam}. Fix it, or clear it to find the game by itself.`,
     );
 });
 

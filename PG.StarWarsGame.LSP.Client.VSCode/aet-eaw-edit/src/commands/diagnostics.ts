@@ -132,7 +132,7 @@ async function reportDiagnosticOnGitHub(
     if (!issue.fits) {
         const choice = await vscode.window.showWarningMessage(
             vscode.l10n.t(
-                "EaWEdit: The report for {0} is too long to prefill an issue",
+                "EaWEdit: The report for {0} is too long to prefill an issue.",
                 report.id,
             ),
             vscode.l10n.t("Open report in editor"),
@@ -153,7 +153,7 @@ async function reportDiagnosticOnGitHub(
         );
         const choice = await vscode.window.showInformationMessage(
             vscode.l10n.t(
-                "EaWEdit: Issue prefill shortened - {0} left out",
+                "EaWEdit: Issue prefill shortened - {0} left out.",
                 left.join(vscode.l10n.t(" and ")),
             ),
             vscode.l10n.t("Open full report"),
@@ -269,7 +269,7 @@ export function register(
                 );
                 await vscode.env.clipboard.writeText(text);
                 void vscode.window.showInformationMessage(
-                    vscode.l10n.t("EaWEdit: Bug report info copied"),
+                    vscode.l10n.t("EaWEdit: Bug report info copied."),
                 );
             },
         ),

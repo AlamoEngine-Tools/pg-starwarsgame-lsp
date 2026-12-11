@@ -31,7 +31,7 @@
     <value>cannot absorb fire from any source</value>
   </data>
   <data name="AdoptModProject_NotAMod" xml:space="preserve">
-    <value>Not a mod - {0} holds none of the Data folders XML, Scripts, Art, Audio or Text, no MEG archive under Data and no modinfo.json</value>
+    <value>Not a mod - {0} holds none of the Data folders XML, Scripts, Art, Audio or Text, no MEG archive under Data and no modinfo.json.</value>
   </data>
   <data name="AdoptModProject_GameFolder" xml:space="preserve">
     <value>The game's own folder, not a mod - {0}</value>
@@ -46,10 +46,10 @@
     <value>Mod project not created: The game's own folder, not a mod - {0}</value>
   </data>
   <data name="NewModProject_NameRequired" xml:space="preserve">
-    <value>Mod project not created: A mod name is required</value>
+    <value>Mod project not created: A mod name is required.</value>
   </data>
   <data name="NewModProject_PathRequired" xml:space="preserve">
-    <value>Mod project not created: A target folder is required</value>
+    <value>Mod project not created: A target folder is required.</value>
   </data>
   <data name="NewModProject_Created" xml:space="preserve">
     <value>Mod project '{0}' created - {1}</value>
@@ -154,7 +154,7 @@
     <value>Apply the engine's own correction: Turn Causes_Despawn off</value>
   </data>
   <data name="AutomaticDespawn_CausesDespawnIsOnUnder" xml:space="preserve">
-    <value>&lt;Causes_Despawn&gt; is on under Activation_Style: {0} - the engine turns it off for every automatic style</value>
+    <value>&lt;Causes_Despawn&gt; is on under Activation_Style: {0} - the engine turns it off for every automatic style.</value>
   </data>
   <data name="BelowOne_Expectation" xml:space="preserve">
     <value>must be less than 1.0</value>
@@ -274,7 +274,7 @@
     <value>must be less than</value>
   </data>
   <data name="DamageStageNotOnModel_LandDamageAlternatesDeclaresDamage" xml:space="preserve">
-    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}</value>
+    <value>&lt;Land_Damage_Alternates&gt; declares damage {0}, but '{1}' {2}.</value>
   </data>
   <data name="DamageStageNotOnModel_Stage" xml:space="preserve">
     <value>stage {0}</value>
@@ -679,7 +679,7 @@
     <value>must be at least 0.0 and less than 1.0</value>
   </data>
   <data name="GrenadeProjectile_NamesWhoseIsThisAbility" xml:space="preserve">
-    <value>&lt;{0}&gt; names '{1}', whose &lt;{2}&gt; is {3} - this ability only accepts a {4} projectile and refuses anything else</value>
+    <value>&lt;{0}&gt; names '{1}', whose &lt;{2}&gt; is {3} - this ability only accepts a {4} projectile and refuses anything else.</value>
   </data>
   <data name="HardPointSfxMap_IsNotAKnownHardpointtype" xml:space="preserve">
     <value>'{0}' is not a known HardPointType value for &lt;{1}&gt;.</value>
@@ -745,10 +745,10 @@
     <value>Hardpoint '{0}' never fires on '{1}'. Fire_When_In_Normal_Attack_Mode is off, so it fires only while a ROCKET_ATTACK ability is active - and '{2}' has none.</value>
   </data>
   <data name="HardpointUnhittable_IsDestroyableButNamesNo" xml:space="preserve">
-    <value>'{0}' is destroyable but names no &lt;Collision_Mesh&gt; - damage reaches a hardpoint through its collision mesh, so nothing can ever hit this one</value>
+    <value>'{0}' is destroyable but names no &lt;Collision_Mesh&gt; - damage reaches a hardpoint through its collision mesh, so nothing can ever hit this one.</value>
   </data>
   <data name="HardpointUnhittable_SharesItsCollisionMeshWith" xml:space="preserve">
-    <value>'{0}' shares its &lt;Collision_Mesh&gt; with '{1}', which claims it first - damage routes to the first match, so this hardpoint can never be hit</value>
+    <value>'{0}' shares its &lt;Collision_Mesh&gt; with '{1}', which claims it first - damage routes to the first match, so this hardpoint can never be hit.</value>
   </data>
   <data name="HoverUtility_DefinedInADependency" xml:space="preserve">
     <value>Defined in a dependency project</value>
@@ -805,7 +805,7 @@
     <value>'{0}' is not a valid inaccuracy map entry for &lt;{1}&gt;. Expected: Category, Float.</value>
   </data>
   <data name="IncomeSplitHandlers_OwnerIncomePercentageIsBut" xml:space="preserve">
-    <value>&lt;Owner_Income_Percentage&gt; is {0}, but a split that favours the owner needs at least 0 and less than 1 - the engine clamps it to {1}</value>
+    <value>&lt;Owner_Income_Percentage&gt; is {0}, but a split that favours the owner needs at least 0 and less than 1 - the engine clamps it to {1}.</value>
   </data>
   <data name="IncomeSplitHandlers_TheEngine" xml:space="preserve">
     <value>&lt;{0}&gt; {1} - the engine {2}</value>
@@ -850,7 +850,7 @@
     <value>{0} has no text in {1} of {2} entries. Those entries are left out of the {0} build entirely, so the game falls back to whatever a lower layer provides - or shows nothing.</value>
   </data>
   <data name="ListLengthHandlerBase_ButHasTheEngineRejects" xml:space="preserve">
-    <value>&lt;{0}&gt; {1}, but has {2}. The engine rejects this value on load</value>
+    <value>&lt;{0}&gt; {1}, but has {2}. The engine rejects this value on load.</value>
   </data>
   <data name="ListMap_AVariantReadsOnlyIts" xml:space="preserve">
     <value>A variant reads only its last &lt;{0}&gt;, on line {1}. Each one replaces the list.</value>
@@ -1144,7 +1144,7 @@
     <value>'{0}' is not a valid localisation texture map for &lt;{1}&gt;. Expected: LocalisationKey, TextureName.</value>
   </data>
   <data name="LuaAnalyzerRename_RenameRefusedEditsWhichNot" xml:space="preserve">
-    <value>Rename refused: It edits {0}, which is not one of this project's scripts</value>
+    <value>Rename refused: It edits {0}, which is not one of this project's scripts.</value>
   </data>
   <data name="LuaCodeAction_FunctionTarget" xml:space="preserve">
     <value>function</value>
@@ -1162,124 +1162,124 @@
     <value>Suppress with ---@upvalue-ok</value>
   </data>
   <data name="LuaDebugAdapter_CannotResolveHostIPvAddress" xml:space="preserve">
-    <value>Cannot resolve host '{0}' to an IPv4 address</value>
+    <value>Cannot resolve host '{0}' to an IPv4 address.</value>
   </data>
   <data name="LuaDebugAdapter_FileUnderNoneConfiguredScript" xml:space="preserve">
-    <value>The file is under none of the configured script roots</value>
+    <value>The file is under none of the configured script roots.</value>
   </data>
   <data name="LuaDebugAdapter_FrameBelongsEarlierStop" xml:space="preserve">
-    <value>That frame belongs to an earlier stop</value>
+    <value>That frame belongs to an earlier stop.</value>
   </data>
   <data name="LuaDebugAdapter_GameDidNotAnswerWithin" xml:space="preserve">
     <value>The game did not answer on {0}:{1} within {2:0} s. Is it a debug build with the Lua debug server started (console command luadebug)?</value>
   </data>
   <data name="LuaDebugAdapter_GameDoesNotEvaluateBreakpoint" xml:space="preserve">
-    <value>The game does not evaluate breakpoint conditions, hit counts or log messages; the breakpoint was not set</value>
+    <value>The game does not evaluate breakpoint conditions, hit counts or log messages; the breakpoint was not set.</value>
   </data>
   <data name="LuaDebugAdapter_GameExitedCodeBeforeDebugger" xml:space="preserve">
-    <value>The game exited with code {0} before the debugger could attach</value>
+    <value>The game exited with code {0} before the debugger could attach.</value>
   </data>
   <data name="LuaDebugAdapter_LaunchConfigurationNamesNoGame" xml:space="preserve">
-    <value>The launch configuration names no game executable ('program')</value>
+    <value>The launch configuration names no game executable ('program').</value>
   </data>
   <data name="LuaDebugAdapter_NoFrameLevel" xml:space="preserve">
-    <value>No frame with level {0}</value>
+    <value>No frame with level {0}.</value>
   </data>
   <data name="LuaDebugAdapter_NoScriptSuspended" xml:space="preserve">
-    <value>No script is suspended</value>
+    <value>No script is suspended.</value>
   </data>
   <data name="LuaDebugAdapter_NotAttachedGame" xml:space="preserve">
-    <value>Not attached to the game</value>
+    <value>Not attached to the game.</value>
   </data>
   <data name="LuaDebugAdapter_OnlyPlainVariableNameCan" xml:space="preserve">
-    <value>Only a plain variable name can be read from the game; use the debug console to run Lua</value>
+    <value>Only a plain variable name can be read from the game; use the debug console to run Lua.</value>
   </data>
   <data name="LuaDebugAdapter_Script" xml:space="preserve">
     <value>script {0}</value>
   </data>
   <data name="LuaDebugAdapter_SelectScriptStopOneBefore" xml:space="preserve">
-    <value>Select a script or stop in one before evaluating</value>
+    <value>Select a script or stop in one before evaluating.</value>
   </data>
   <data name="LuaDebugAdapter_SourceHasNoFilePath" xml:space="preserve">
-    <value>The source has no file path</value>
+    <value>The source has no file path.</value>
   </data>
   <data name="LuaDebugAdapter_ThreadNotThreadScriptAny" xml:space="preserve">
-    <value>Thread {0} is not a thread of script {1} any more; refresh its threads</value>
+    <value>Thread {0} is not a thread of script {1} any more; refresh its threads.</value>
   </data>
   <data name="LuaDebugAdapter_UnknownVariableReference" xml:space="preserve">
-    <value>Unknown variable reference</value>
+    <value>Unknown variable reference.</value>
   </data>
   <data name="LuaDebugAdapter_VariableReferenceBelongsEarlierStop" xml:space="preserve">
-    <value>That variable reference belongs to an earlier stop</value>
+    <value>That variable reference belongs to an earlier stop.</value>
   </data>
   <data name="LuaDebugAdapter_WaitingGameBreakpointSetOnce" xml:space="preserve">
-    <value>Waiting for the game; the breakpoint is set once the debugger is attached</value>
+    <value>Waiting for the game; the breakpoint is set once the debugger is attached.</value>
   </data>
   <data name="LuaDebugConnection_ConnectionWasClosed" xml:space="preserve">
-    <value>The connection was closed</value>
+    <value>The connection was closed.</value>
   </data>
   <data name="LuaDebugConnection_DebuggerConnectionFailed" xml:space="preserve">
-    <value>The debugger connection failed</value>
+    <value>The debugger connection failed.</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete" xml:space="preserve">
     <value>The game at {0} did not complete the debugger handshake within {1:0.#} s. Is a debug build running with its Lua debug server started (console command luadebug)?</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete2" xml:space="preserve">
-    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s</value>
+    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s.</value>
   </data>
   <data name="LuaDebugConnection_GameClosedDebuggerConnection" xml:space="preserve">
-    <value>The game closed the debugger connection</value>
+    <value>The game closed the debugger connection.</value>
   </data>
   <data name="LuaDebugConnection_NoPacketFromGameS" xml:space="preserve">
-    <value>No packet from the game for {0:0.#} s; the connection is presumed lost</value>
+    <value>No packet from the game for {0:0.#} s; the connection is presumed lost.</value>
   </data>
   <data name="LuaDebugSession_BreakAlreadyArmedWaitingNext" xml:space="preserve">
-    <value>A break is already armed and waiting for the next Lua line</value>
+    <value>A break is already armed and waiting for the next Lua line.</value>
   </data>
   <data name="LuaDebugSession_CannotBreakScriptAlreadySuspended" xml:space="preserve">
-    <value>Cannot break: A script is already suspended; continue or step first</value>
+    <value>Cannot break: A script is already suspended; continue or step first.</value>
   </data>
   <data name="LuaDebugSession_CannotBreakThreadNoScript" xml:space="preserve">
-    <value>Cannot break a thread: No script is selected</value>
+    <value>Cannot break a thread: No script is selected.</value>
   </data>
   <data name="LuaDebugSession_CannotBreakThreadScriptAlready" xml:space="preserve">
-    <value>Cannot break a thread: A script is already suspended; continue first</value>
+    <value>Cannot break a thread: A script is already suspended; continue first.</value>
   </data>
   <data name="LuaDebugSession_CannotContinueNoScriptSuspended" xml:space="preserve">
-    <value>Cannot continue: No script is suspended</value>
+    <value>Cannot continue: No script is suspended.</value>
   </data>
   <data name="LuaDebugSession_CannotSelectFrameNoScript" xml:space="preserve">
-    <value>Cannot select a frame: No script is suspended</value>
+    <value>Cannot select a frame: No script is suspended.</value>
   </data>
   <data name="LuaDebugSession_CannotSelectScriptWhileOne" xml:space="preserve">
-    <value>Cannot select a script while one is suspended; continue first</value>
+    <value>Cannot select a script while one is suspended; continue first.</value>
   </data>
   <data name="LuaDebugSession_CannotStepNoScriptSuspended" xml:space="preserve">
-    <value>Cannot step: No script is suspended</value>
+    <value>Cannot step: No script is suspended.</value>
   </data>
   <data name="LuaDebugSession_CannotWhileDebugger" xml:space="preserve">
-    <value>Cannot {0} while the debugger is {1}</value>
+    <value>Cannot {0} while the debugger is {1}.</value>
   </data>
   <data name="LuaDebugSession_DebuggerConnectionGone" xml:space="preserve">
-    <value>The debugger connection is gone</value>
+    <value>The debugger connection is gone.</value>
   </data>
   <data name="LuaDebugSession_FrameOutsideCallStackFrames" xml:space="preserve">
-    <value>Frame {0} is outside the call stack of {1} frames</value>
+    <value>Frame {0} is outside the call stack of {1} frames.</value>
   </data>
   <data name="LuaDebugSession_GameDidNotAnswerWithin" xml:space="preserve">
-    <value>The game did not answer {0} within {1:0.#} s</value>
+    <value>The game did not answer {0} within {1:0.#} s.</value>
   </data>
   <data name="LuaDebugSession_ScriptNotGameSScript" xml:space="preserve">
-    <value>Script {0} is not in the game's script list; refresh it first</value>
+    <value>Script {0} is not in the game's script list; refresh it first.</value>
   </data>
   <data name="LuaDebugSession_SourceWideBreakpointNeedsThread" xml:space="preserve">
-    <value>A source-wide breakpoint needs thread id -1 as well as script id -1</value>
+    <value>A source-wide breakpoint needs thread id -1 as well as script id -1.</value>
   </data>
   <data name="LuaDebugSession_ThreadNotKnownThreadScript" xml:space="preserve">
-    <value>Thread {0} is not a known thread of script {1}; request its threads first</value>
+    <value>Thread {0} is not a known thread of script {1}; request its threads first.</value>
   </data>
   <data name="LuaDebugTransport_GameResetDebuggerConnection" xml:space="preserve">
-    <value>The game reset the debugger connection</value>
+    <value>The game reset the debugger connection.</value>
   </data>
   <data name="LuaGlobalScope_CyclicRequire" xml:space="preserve">
     <value>require("{0}") creates a cyclic dependency.</value>
@@ -1478,7 +1478,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Apply the engine's own default: &lt;{0}&gt;{1}&lt;/{0}&gt;</value>
   </data>
   <data name="MissingRequiredTag_IsNotSetNeedsIt" xml:space="preserve">
-    <value>&lt;{0}&gt; is not set. {1} needs it, {2}</value>
+    <value>&lt;{0}&gt; is not set. {1} needs it, {2}.</value>
   </data>
   <data name="MissingRequiredTag_ReportsItAsUnset" xml:space="preserve">
     <value>and the engine reports it as unset on load</value>
@@ -1610,7 +1610,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid number for &lt;{1}&gt;.</value>
   </data>
   <data name="NumericRangeHandlerBase_" xml:space="preserve">
-    <value>&lt;{0}&gt; {1}. {2}</value>
+    <value>&lt;{0}&gt; {1}. {2}.</value>
   </data>
   <data name="NumericRangeHandlerBase_Consequence" xml:space="preserve">
     <value>The engine rejects this value on load</value>
@@ -1628,7 +1628,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Malformed particle file: {0}</value>
   </data>
   <data name="ParticleNotice_ChunkNotRead" xml:space="preserve">
-    <value>{0} - chunk 0x{1} is not read by the game and has no effect</value>
+    <value>{0} - chunk 0x{1} is not read by the game and has no effect.</value>
   </data>
   <data name="ParticleNotice_Emitter" xml:space="preserve">
     <value>Emitter {0}</value>
@@ -1637,16 +1637,16 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Emitters {0}</value>
   </data>
   <data name="ParticleNotice_LinkGroupNotRead" xml:space="preserve">
-    <value>{0} - the Particle Editor's link group is not read by the game and has no effect</value>
+    <value>{0} - the Particle Editor's link group is not read by the game and has no effect.</value>
   </data>
   <data name="ParticleNotice_PropertyNotRead" xml:space="preserve">
-    <value>{0} - property 0x{1} is not read by the game and has no effect</value>
+    <value>{0} - property 0x{1} is not read by the game and has no effect.</value>
   </data>
   <data name="ParticleNotice_PropertyReadPast" xml:space="preserve">
-    <value>{0} - property 0x{1} is read past by the game and has no effect</value>
+    <value>{0} - property 0x{1} is read past by the game and has no effect.</value>
   </data>
   <data name="ParticleNotice_SystemChunkNotRead" xml:space="preserve">
-    <value>Particle system - chunk 0x{0} is not read by the game and has no effect</value>
+    <value>Particle system - chunk 0x{0} is not read by the game and has no effect.</value>
   </data>
   <data name="PerFactionIntMap_IsAFloatButExpects" xml:space="preserve">
     <value>'{0}' is a float but &lt;{1}&gt; expects an integer. {2} is the nearest valid value.</value>
@@ -1703,7 +1703,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid prerequisite expression for &lt;{1}&gt;. Expected game object names connected by '|' (OR) and ',' or spaces (AND). Example: "StructA | StructB, StructC" means (StructA OR StructB) AND StructC.</value>
   </data>
   <data name="PreviewAbility_IconNotFound" xml:space="preserve">
-    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources</value>
+    <value>Ability {0} names icon '{1}', which is not in this project's mega texture or icon sources.</value>
   </data>
   <data name="PreviewHandlers_CouldNotBeExported" xml:space="preserve">
     <value>'{0}' could not be exported: {1}</value>
@@ -1772,7 +1772,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The clips play, bound by bone index - where the two skeletons disagree, a clip drives whatever bone sits at that index.</value>
   </data>
   <data name="PreviewScene_BreakoffPropNotDefined" xml:space="preserve">
-    <value>Breakoff prop '{0}' is not defined in this project</value>
+    <value>Breakoff prop '{0}' is not defined in this project.</value>
   </data>
   <data name="PreviewScene_CouldNotBeReadIts" xml:space="preserve">
     <value>'{0}' could not be read for its cameras: {1}</value>
@@ -1781,7 +1781,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' could not be read for its particle effects: {1}</value>
   </data>
   <data name="PreviewScene_DamageStageUntagged" xml:space="preserve">
-    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for</value>
+    <value>'{0}' declares damage {1}, which nothing in '{2}' is tagged for.</value>
   </data>
   <data name="PreviewScene_DeathCloneNotDefinedThis" xml:space="preserve">
     <value>Death clone '{0}' is not defined in this project.</value>
@@ -1820,13 +1820,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>No model name prefixes '{0}', so there is nothing to play it on.</value>
   </data>
   <data name="PreviewScene_NoMuzzleBones" xml:space="preserve">
-    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones</value>
+    <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones.</value>
   </data>
   <data name="PreviewScene_NoObjectNamedIndexed" xml:space="preserve">
     <value>No object named '{0}' is indexed.</value>
   </data>
   <data name="PreviewScene_NoReticle" xml:space="preserve">
-    <value>GameConstants maps no targeting reticle for hardpoint type '{0}'</value>
+    <value>GameConstants maps no targeting reticle for hardpoint type '{0}'.</value>
   </data>
   <data name="PreviewScene_NotAModel" xml:space="preserve">
     <value>'{0}' is not an Alamo model or particle system: Its root chunk id is neither. The file may be renamed or truncated.</value>
@@ -1916,13 +1916,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Remove redundant override '{0}'</value>
   </data>
   <data name="RespawnTimeList_EntriesMustBeOrGreater" xml:space="preserve">
-    <value>&lt;{0}&gt; entries must be 0 or greater. The engine discards the whole respawn table, min and max together</value>
+    <value>&lt;{0}&gt; entries must be 0 or greater. The engine discards the whole respawn table, min and max together.</value>
   </data>
   <data name="RespawnTimeList_NeedsOneEntryPerTech" xml:space="preserve">
-    <value>&lt;{0}&gt; needs one entry per tech level - {1} values, but has {2}. The engine discards the whole respawn table, min and max together</value>
+    <value>&lt;{0}&gt; needs one entry per tech level - {1} values, but has {2}. The engine discards the whole respawn table, min and max together.</value>
   </data>
   <data name="RespawnTimeList_UsesZeroAsARespawn" xml:space="preserve">
-    <value>&lt;{0}&gt; uses zero as a respawn time, which is only allowed when every entry is zero - that is how the respawn feature is switched off. The engine discards the whole respawn table, min and max together</value>
+    <value>&lt;{0}&gt; uses zero as a respawn time, which is only allowed when every entry is zero - that is how the respawn feature is switched off. The engine discards the whole respawn table, min and max together.</value>
   </data>
   <data name="RespawnTimeOrderRule_Expectation" xml:space="preserve">
     <value>cannot be greater than</value>
@@ -1946,7 +1946,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>SFX event reference</value>
   </data>
   <data name="SchemaBootstrapper_NoSchemaPointAetEaw" xml:space="preserve">
-    <value>No schema in {0}. Point "aet-eaw-edit.lsp.schema.localPath" at the schema's eaw folder, the one holding _index.json</value>
+    <value>No schema in {0}. Point "aet-eaw-edit.lsp.schema.localPath" at the schema's eaw folder, the one holding _index.json.</value>
   </data>
   <data name="ServerStatus_AssetCatalogNoModels" xml:space="preserve">
     <value>Asset catalog: No models</value>
@@ -1964,7 +1964,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>SFX HUD event reference</value>
   </data>
   <data name="SfxEventPerWeatherMap_UnknownWeather" xml:space="preserve">
-    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in that letter case</value>
+    <value>'{0}' is no weather the game knows, so it stores nothing: Expected {1}, in that letter case.</value>
   </data>
   <data name="SoundEntry_ShapeAmbientIntermittent" xml:space="preserve">
     <value>name, SFX event, number, number</value>
@@ -1976,7 +1976,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>weather, number, SFX event</value>
   </data>
   <data name="SoundEntry_TooFewItems" xml:space="preserve">
-    <value>&lt;{0}&gt; holds {1} of its {2} items, so the game adds nothing: Expected {3}</value>
+    <value>&lt;{0}&gt; holds {1} of its {2} items, so the game adds nothing: Expected {3}.</value>
   </data>
   <data name="SfxEventType_Noun" xml:space="preserve">
     <value>SFX event</value>
@@ -2756,7 +2756,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>suppressions.json holds entries that are not diagnostic ids and suppress nothing - {0}. Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*.</value>
   </data>
   <data name="SystemSpyDuration_DurationInSecsIsBut" xml:space="preserve">
-    <value>&lt;Duration_In_Secs&gt; is {0}, but a {1} system spy needs a duration {2} - the engine overwrites it with {3}</value>
+    <value>&lt;Duration_In_Secs&gt; is {0}, but a {1} system spy needs a duration {2} - the engine overwrites it with {3}.</value>
   </data>
   <data name="TagComparison_ApplyTheEngineSCorrection" xml:space="preserve">
     <value>Apply the engine's own correction: Swap &lt;{0}&gt; and &lt;{1}&gt;</value>
@@ -3101,25 +3101,25 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value> Line numbers of the other occurrences - {0}.</value>
   </data>
   <data name="XmlEmptyRepeatedTag_EarlierValueStays" xml:space="preserve">
-    <value>Repeated &lt;{0}&gt; sets nothing: The game ignores an empty or TBD value, so '{1}' from line {2} stays</value>
+    <value>Repeated &lt;{0}&gt; sets nothing: The game ignores an empty or TBD value, so '{1}' from line {2} stays.</value>
   </data>
   <data name="XmlEmptyRepeatedTag_InheritedValueStays" xml:space="preserve">
-    <value>&lt;{0}&gt; sets nothing: The game ignores an empty or TBD value, so the inherited '{1}' stays</value>
+    <value>&lt;{0}&gt; sets nothing: The game ignores an empty or TBD value, so the inherited '{1}' stays.</value>
   </data>
   <data name="XmlFormatter_NotWellFormed" xml:space="preserve">
-    <value>Formatting refused: Not well-formed XML at line {0}, column {1}</value>
+    <value>Formatting refused: Not well-formed XML at line {0}, column {1}.</value>
   </data>
   <data name="XmlFormatter_WouldChangeContent" xml:space="preserve">
-    <value>Formatting refused: The result would change the document's content</value>
+    <value>Formatting refused: The result would change the document's content.</value>
   </data>
   <data name="XmlGameReader_AttributeHasNoGameDrops" xml:space="preserve">
-    <value>Attribute {0} on &lt;{1}&gt; has no '=': The game drops the whole file</value>
+    <value>Attribute {0} on &lt;{1}&gt; has no '=': The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_AttributeHasNoOpeningGame" xml:space="preserve">
-    <value>Attribute {0} on &lt;{1}&gt; has no opening '"': The game drops the whole file</value>
+    <value>Attribute {0} on &lt;{1}&gt; has no opening '"': The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_AttributeUsesSingleQuotesGame" xml:space="preserve">
-    <value>Attribute {0} on &lt;{1}&gt; uses single quotes: The game requires double quotes and drops the whole file</value>
+    <value>Attribute {0} on &lt;{1}&gt; uses single quotes: The game requires double quotes and drops the whole file.</value>
   </data>
   <data name="XmlGameReader_CloseAnd" xml:space="preserve">
     <value>Close {0} and {1}</value>
@@ -3128,55 +3128,55 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Close {0}</value>
   </data>
   <data name="XmlGameReader_CommentInsideValueGameCuts" xml:space="preserve">
-    <value>Comment inside a value: The game cuts it out and joins the text on both sides, but standard XML readers return two separate text nodes, so other tools may read a different value</value>
+    <value>Comment inside a value: The game cuts it out and joins the text on both sides, but standard XML readers return two separate text nodes, so other tools may read a different value.</value>
   </data>
   <data name="XmlGameReader_CommentNeverClosedGameDrops" xml:space="preserve">
-    <value>Comment is never closed: The game drops the whole file</value>
+    <value>Comment is never closed: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_EndTagDoesNotMatch" xml:space="preserve">
-    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: The game compares them byte for byte and drops the whole file</value>
+    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: The game compares them byte for byte and drops the whole file.</value>
   </data>
   <data name="XmlStructure_EndTagDoesNotMatchEaw" xml:space="preserve">
-    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: Empire at War reads the file with a message, and Forces of Corruption drops the whole file</value>
+    <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: Empire at War reads the file with a message, and Forces of Corruption drops the whole file.</value>
   </data>
   <data name="Suppression_NoRules" xml:space="preserve">
-    <value>Suppression directive names no rule and suppresses nothing</value>
+    <value>Suppression directive names no rule and suppresses nothing.</value>
   </data>
   <data name="Suppression_UnknownRule" xml:space="preserve">
-    <value>'{0}' is no rule id and suppresses nothing: Expected aetswg-&lt;group&gt;-&lt;number&gt; or aetswg-&lt;group&gt;-*</value>
+    <value>'{0}' is no rule id and suppresses nothing: Expected 'aetswg-&lt;group&gt;-&lt;number&gt;' or 'aetswg-&lt;group&gt;-*'.</value>
   </data>
   <data name="Suppression_NoSuchRule" xml:space="preserve">
-    <value>'{0}' names no rule and suppresses nothing</value>
+    <value>'{0}' names no rule and suppresses nothing.</value>
   </data>
   <data name="Suppression_NoSuchGroup" xml:space="preserve">
-    <value>'{0}' names no group and suppresses nothing</value>
+    <value>'{0}' names no group and suppresses nothing.</value>
   </data>
   <data name="Suppression_RetiredRule" xml:space="preserve">
-    <value>'{0}' names a retired rule and suppresses nothing</value>
+    <value>'{0}' names a retired rule and suppresses nothing.</value>
   </data>
   <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
-    <value>&lt;{0}&gt; is never closed: Empire at War reads &lt;/{1}&gt; in its place with a message, and Forces of Corruption drops the whole file</value>
+    <value>&lt;{0}&gt; is never closed: Empire at War reads &lt;/{1}&gt; in its place with a message, and Forces of Corruption drops the whole file.</value>
   </data>
   <data name="XmlGameReader_EndTagHasNoGame" xml:space="preserve">
-    <value>End tag &lt;/{0}&gt; has no '&gt;': The game drops the whole file</value>
+    <value>End tag &lt;/{0}&gt; has no '&gt;': The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_EndTagOutsideAnyElement" xml:space="preserve">
-    <value>End tag outside any element: The game drops the whole file</value>
+    <value>End tag outside any element: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_EndTagWhereStartTag" xml:space="preserve">
-    <value>End tag where a start tag is expected: The game drops the whole file</value>
+    <value>End tag where a start tag is expected: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_FileEndsInsideAttributeGame" xml:space="preserve">
-    <value>File ends inside attribute {0} of &lt;{1}&gt;: The game drops the whole file</value>
+    <value>File ends inside attribute {0} of &lt;{1}&gt;: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_FileEndsInsideMarkupGame" xml:space="preserve">
-    <value>File ends inside markup: The game drops the whole file</value>
+    <value>File ends inside markup: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_FileEndsInsideStartTag" xml:space="preserve">
-    <value>File ends inside the start tag of &lt;{0}&gt;: The game drops the whole file</value>
+    <value>File ends inside the start tag of &lt;{0}&gt;: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_FileEndsInsideXMLDeclaration" xml:space="preserve">
-    <value>File ends inside the XML declaration: The game drops the whole file</value>
+    <value>File ends inside the XML declaration: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_InsertXMLDeclaration" xml:space="preserve">
     <value>Insert the XML declaration</value>
@@ -3185,28 +3185,28 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Move the XML declaration to the top</value>
   </data>
   <data name="XmlGameReader_InsideCommentGameDropsWhole" xml:space="preserve">
-    <value>'--' inside a comment: The game drops the whole file</value>
+    <value>'--' inside a comment: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_MoveCommentAboveElement" xml:space="preserve">
     <value>Move the comment above the element</value>
   </data>
   <data name="XmlGameReader_NeverClosedGameDropsWhole" xml:space="preserve">
-    <value>&lt;{0}&gt; is never closed: The game drops the whole file</value>
+    <value>&lt;{0}&gt; is never closed: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_NeverClosedGamePairsEvery" xml:space="preserve">
-    <value>&lt;{0}&gt; is never closed: The game pairs every later end tag one level off and drops the whole file</value>
+    <value>&lt;{0}&gt; is never closed: The game pairs every later end tag one level off and drops the whole file.</value>
   </data>
   <data name="XmlGameReader_NeverClosedGameReadsWhere" xml:space="preserve">
-    <value>&lt;{0}&gt; is never closed: The game reads &lt;/{1}&gt; where it expects &lt;/{0}&gt; and drops the whole file</value>
+    <value>&lt;{0}&gt; is never closed: The game reads &lt;/{1}&gt; where it expects &lt;/{0}&gt; and drops the whole file.</value>
   </data>
   <data name="XmlGameReader_NoRootElementGameDrops" xml:space="preserve">
-    <value>No root element: The game drops the whole file</value>
+    <value>No root element: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_NoXMLDeclarationGameRequires" xml:space="preserve">
-    <value>No XML declaration: The game requires '&lt;?xml ...?&gt;' before the root element and drops the whole file</value>
+    <value>No XML declaration: The game requires '&lt;?xml ...?&gt;' before the root element and drops the whole file.</value>
   </data>
   <data name="XmlGameReader_NotFollowedByGameDrops" xml:space="preserve">
-    <value>'/' not followed by '&gt;' in &lt;{0}&gt;: The game drops the whole file</value>
+    <value>'/' not followed by '&gt;' in &lt;{0}&gt;: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_RemoveEndTag" xml:space="preserve">
     <value>Remove the end tag</value>
@@ -3221,34 +3221,34 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Rename the end tag to &lt;/{0}&gt;</value>
   </data>
   <data name="XmlGameReader_RootElementWithoutChildElements" xml:space="preserve">
-    <value>Root element without child elements: The game drops the whole file</value>
+    <value>Root element without child elements: The game drops the whole file.</value>
   </data>
   <data name="XmlGameReader_SecondRootElementGameReads" xml:space="preserve">
-    <value>Second root element: The game reads one root per file and drops the whole file</value>
+    <value>Second root element: The game reads one root per file and drops the whole file.</value>
   </data>
   <data name="XmlGameReader_SeparateHyphens" xml:space="preserve">
     <value>Separate the hyphens</value>
   </data>
   <data name="XmlGameReader_TextAfterChildElementGame" xml:space="preserve">
-    <value>Text after a child element: The game skips it; values must come before the first child</value>
+    <value>Text after a child element: The game skips it; values must come before the first child.</value>
   </data>
   <data name="XmlGameReader_UseDoubleQuotes" xml:space="preserve">
     <value>Use double quotes</value>
   </data>
   <data name="XmlGameReader_ValueEndsUGameTrims" xml:space="preserve">
-    <value>Value ends in U+{0:X4}: The game trims only space, tab, CR and LF, so the character is part of the value it reads</value>
+    <value>Value ends in U+{0:X4}: The game trims only space, tab, CR and LF, so the character is part of the value it reads.</value>
   </data>
   <data name="XmlStructuralValidator_EndDeclaration" xml:space="preserve">
     <value>End the declaration with '?&gt;'</value>
   </data>
   <data name="XmlStructuralValidator_InvalidXMLGameReadsFile" xml:space="preserve">
-    <value>Invalid XML ({0}): The game reads the file, standard XML tools reject it</value>
+    <value>Invalid XML ({0}): The game reads the file, standard XML tools reject it.</value>
   </data>
   <data name="XmlStructuralValidator_StartsNoEntityGameReads" xml:space="preserve">
-    <value>'&amp;' that starts no entity: The game reads it as a plain character, standard XML tools reject the file</value>
+    <value>'&amp;' that starts no entity: The game reads it as a plain character, standard XML tools reject the file.</value>
   </data>
   <data name="XmlStructuralValidator_XMLDeclarationMustEndGame" xml:space="preserve">
-    <value>XML declaration must end in '?&gt;': The game reads it, standard XML tools reject the file</value>
+    <value>XML declaration must end in '?&gt;': The game reads it, standard XML tools reject the file.</value>
   </data>
   <data name="XmlStructureRepair_FixAll" xml:space="preserve">
     <value>Fix all repairable XML structure problems in this file</value>
