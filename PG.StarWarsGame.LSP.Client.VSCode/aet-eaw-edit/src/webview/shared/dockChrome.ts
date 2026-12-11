@@ -2499,10 +2499,16 @@ export const searchPlateCss = `
            at twice the width gives it 135px, which is. */
         flex-wrap: wrap;
         gap: var(--space-4);
+    }
+
+    /* The plate itself, which a pill of tools over a canvas takes too (.tool-plate): rows or a
+       picture run underneath it, and a transparent strip over them is unreadable in both
+       directions. */
+
+    .search-plate,
+    .tool-plate {
         padding: var(--space-2);
         border-radius: var(--radius-6);
-        /* Its own plate. Rows run underneath it, and a transparent strip over a list of names is
-           unreadable in both directions. */
         background: color-mix(in srgb, var(--colour-sidebar) 88%, transparent);
         border: var(--space-1) solid var(--colour-line-strong);
     }

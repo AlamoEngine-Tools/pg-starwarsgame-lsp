@@ -5,36 +5,26 @@
 // there, the targets it can reach, and one disabled row counting the targets it cannot, with why.
 //
 // Portalled to the body and placed against the window at the point the wire was let go, as the path
-// menu is: a child of the canvas would be scaled by the zoom and clipped by the canvas.
+// menu is: a child of the canvas would be scaled by the zoom and clipped by the canvas. Its frame
+// and the ways it goes away are the portalled menu's (see PortalMenu); it opens where a context menu
+// would (see placeMenu).
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createGlobalStyle } from "styled-components";
 
 import { Icon } from "../shared/Icon";
-import { tokensRootCss } from "../shared/tokens";
+import { type MenuPlacement, placeMenu } from "../shared/menuPlacement";
+import { PortalMenuStyles, useMenuDismiss } from "../shared/PortalMenu";
 import { refusalText, type RewardOptions } from "./editor/rewardWiring";
 import { type NewTarget, type ReachableTarget } from "./rewardReach";
 
+// What this list adds to the portalled menu's look (see PortalMenu).
 const ListStyles = createGlobalStyle`
-    /* Portalled to the body, so the tokens interpolated into a panel's Shell do not reach it. */
-    ${tokensRootCss}
     .reward-drop {
-        position: fixed;
-        z-index: 40;
-        display: flex;
-        flex-direction: column;
         width: 260px;
         max-height: 360px;
-        padding: var(--space-4) 0;
-        border-radius: var(--radius-6);
-        border: var(--space-1) solid var(--colour-hover-widget-line);
-        background: var(--colour-hover-widget);
-        color: var(--colour-hover-widget-ink);
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-        font-family: var(--font-family-ui);
-        font-size: var(--font-size-12);
     }
 
     .reward-drop input {
@@ -59,26 +49,8 @@ const ListStyles = createGlobalStyle`
     }
 
     .reward-drop button {
-        display: flex;
-        align-items: center;
-        gap: var(--space-8);
-        box-sizing: border-box;
-        width: 100%;
-        padding: var(--space-4) var(--space-12);
-        border: none;
-        border-radius: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        cursor: pointer;
-    }
-
-    .reward-drop button:hover:not(:disabled) {
-        background: var(--colour-toolbar-hover);
     }
 
     .reward-drop button:disabled {
@@ -111,7 +83,6 @@ export interface RewardDropListBodyProps {
     onFilter(text: string): void;
     onPick(target: ReachableTarget): void;
     onCreate(target: NewTarget): void;
-    onClose(): void;
     style?: React.CSSProperties;
     ref?: React.Ref<HTMLDivElement>;
 }
@@ -123,7 +94,6 @@ export function RewardDropListBody({
     onFilter,
     onPick,
     onCreate,
-    onClose,
     style,
     ref,
 }: RewardDropListBodyProps): React.JSX.Element {
@@ -135,7 +105,7 @@ export function RewardDropListBody({
     return (
         <div
             ref={ref}
-            className="reward-drop"
+            className="portal-menu reward-drop"
             role="dialog"
             aria-label={l10n.t("Link the reward")}
             data-testid="reward-drop-list"
@@ -149,9 +119,8 @@ export function RewardDropListBody({
                 data-testid="reward-drop-filter"
                 onChange={(e) => onFilter(e.target.value)}
                 onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                        onClose();
-                    } else if (e.key === "Enter" && shown[0]) {
+                    // Escape is the portalled menu's own, wherever the focus is.
+                    if (e.key === "Enter" && shown[0]) {
                         onPick(shown[0]);
                     }
                 }}
@@ -229,42 +198,29 @@ export function RewardDropList({
     onClose,
 }: RewardDropListProps): React.JSX.Element {
     const [filter, setFilter] = useState("");
-    const [place, setPlace] = useState<{ left: number; top: number } | null>(
-        null,
-    );
+    const [place, setPlace] = useState<MenuPlacement | null>(null);
     const ref = useRef<HTMLDivElement>(null);
 
-    // At the point it was let go, pushed back inside the window where it would run off an edge.
+    // At the point the wire was let go, as a context menu opens at the pointer.
     useLayoutEffect(() => {
         const size = ref.current?.getBoundingClientRect();
         if (!size) {
             return;
         }
-        setPlace({
-            left: Math.max(0, Math.min(at.x, window.innerWidth - size.width)),
-            top: Math.max(0, Math.min(at.y, window.innerHeight - size.height)),
-        });
+        setPlace(
+            placeMenu(
+                at,
+                { width: size.width, height: size.height },
+                { width: window.innerWidth, height: window.innerHeight },
+            ),
+        );
     }, [at.x, at.y]);
 
-    // A press outside, a resize or a wheel closes it, as the path menu does.
-    useEffect(() => {
-        const onDown = (event: MouseEvent): void => {
-            if (!ref.current?.contains(event.target as Node)) {
-                onClose();
-            }
-        };
-        window.addEventListener("mousedown", onDown, true);
-        window.addEventListener("resize", onClose);
-        window.addEventListener("wheel", onClose, true);
-        return () => {
-            window.removeEventListener("mousedown", onDown, true);
-            window.removeEventListener("resize", onClose);
-            window.removeEventListener("wheel", onClose, true);
-        };
-    }, [onClose]);
+    useMenuDismiss(true, () => [ref.current], onClose);
 
     return createPortal(
         <>
+            <PortalMenuStyles />
             <ListStyles />
             <RewardDropListBody
                 ref={ref}
@@ -273,11 +229,14 @@ export function RewardDropList({
                 onFilter={setFilter}
                 onPick={onPick}
                 onCreate={onCreate}
-                onClose={onClose}
                 style={
                     place === null
                         ? { visibility: "hidden", left: 0, top: 0 }
-                        : { left: place.left, top: place.top }
+                        : {
+                              left: place.left,
+                              top: place.top,
+                              maxHeight: place.maxHeight ?? undefined,
+                          }
                 }
             />
         </>,

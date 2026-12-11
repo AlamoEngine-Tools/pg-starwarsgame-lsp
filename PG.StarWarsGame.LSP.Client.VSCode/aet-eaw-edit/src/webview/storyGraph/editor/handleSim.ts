@@ -19,17 +19,12 @@ import {
     resolvePath,
 } from "../../simPlayback";
 import { LIFECYCLE_TOKENS } from "../palette";
-import {
-    edgeKey,
-    edgeMerges,
-    mergingTargets,
-    routeThrough,
-} from "../edgeRoute";
 import { type SimLenses } from "../SimDock";
 import { type Branches } from "./branches";
 import { type EditorCore } from "./core";
+import { edgeTracer } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
-import { StoryConnection, edgeEnds, overviewToken } from "./node";
+import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
 
 export function simHandle(
@@ -381,10 +376,7 @@ export function simHandle(
             }
             const { k, x, y } = area.area.transform;
             // On the routes the edges under it take (see drawLodTo): square-cornered at every zoom.
-            const merging = mergingTargets(
-                core.lastEdges,
-                (id) => graphModel.get(id)?.dto,
-            );
+            const trace = edgeTracer(core, ctx, { k, x, y, w, h });
             const colour = colourResolver(container);
             ctx.strokeStyle = colour(LIFECYCLE_TOKENS.Fired);
             ctx.lineCap = "round";
@@ -403,36 +395,8 @@ export function simHandle(
                     if (s !== state) {
                         continue;
                     }
-                    const a = graphModel.get(edge.fromId),
-                        b = graphModel.get(edge.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    const ends = edgeEnds(session, edge, a, b);
-                    const x1 = ends.x1 * k + x,
-                        y1 = ends.y1 * k + y;
-                    const x2 = ends.x2 * k + x,
-                        y2 = ends.y2 * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    }
-                    any = true;
-                    ctx.moveTo(x1, y1);
-                    const route = routeThrough(
-                        { x: ends.x1, y: ends.y1 },
-                        session.waypoints.get(
-                            edgeKey(edge.fromId, edge.toId, edge.kind),
-                        ) ?? [],
-                        { x: ends.x2, y: ends.y2 },
-                        edgeMerges(edge, merging),
-                    );
-                    for (const q of route.slice(1)) {
-                        ctx.lineTo(q.x * k + x, q.y * k + y);
+                    if (trace(edge)) {
+                        any = true;
                     }
                 }
                 if (any) {

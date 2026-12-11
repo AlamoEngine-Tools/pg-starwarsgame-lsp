@@ -268,6 +268,54 @@ describe("EditorSession read-only threads", () => {
     });
 });
 
+// A corner set on a staged edge was gone after the next preview (see waypointOverlay).
+describe("EditorSession waypoints", () => {
+    const corner = {
+        fromId: "a",
+        toId: "b",
+        kind: "Flag",
+        waypoints: [{ x: 10, y: 20 }],
+    };
+    const key = "a>b|Flag";
+
+    it("draws an edge's corners at once and hands them to the page", () => {
+        const log: string[] = [];
+        const session = new EditorSession(page(log));
+
+        session.keepWaypoints(corner);
+
+        assert.deepEqual(session.waypoints.get(key), [{ x: 10, y: 20 }]);
+        assert.deepEqual(log, ["waypointsChanged"]);
+    });
+
+    it("keeps them over a preview that carries none, and sends nothing again", () => {
+        const log: string[] = [];
+        const session = new EditorSession(page(log));
+        session.keepWaypoints(corner);
+        log.length = 0;
+
+        session.takeWaypoints([], [corner], false);
+
+        assert.deepEqual(session.waypoints.get(key), [{ x: 10, y: 20 }]);
+        assert.deepEqual(log, []);
+    });
+
+    it("sends them again with a graph that is not a preview, until the layout answers", () => {
+        const log: string[] = [];
+        const session = new EditorSession(page(log));
+        session.keepWaypoints(corner);
+        log.length = 0;
+
+        session.takeWaypoints([], [corner], true);
+        assert.deepEqual(log, ["waypointsChanged"]);
+
+        session.takeWaypoints([corner], [corner], true);
+        assert.deepEqual(log, ["waypointsChanged"]);
+        assert.equal(session.unsavedWaypoints.size, 0);
+        assert.deepEqual(session.waypoints.get(key), [{ x: 10, y: 20 }]);
+    });
+});
+
 // What the module-level state could not do: a second editor on one page.
 describe("two EditorSessions", () => {
     it("keep their staged commands and folded sections apart", () => {

@@ -5,16 +5,15 @@
 // Before, the tools stood in a two-column grid at the minimap's right with a zoom slider under both.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
-
-const FOOT = ".right-dock .dock-overview";
-
-interface Box {
-    left: number;
-    right: number;
-    top: number;
-    bottom: number;
-}
+import {
+    type Box,
+    FOOT,
+    graphLoaded,
+    inNewestWebview,
+    openStoryGraph,
+    pressFootTool,
+    zoomPercent as percent,
+} from "./storyGraph.js";
 
 interface Foot {
     foot: Box;
@@ -61,23 +60,7 @@ async function foot(): Promise<Foot | null> {
     }, FOOT);
 }
 
-/** The zoom the readout says, in percent. */
-async function percent(): Promise<number> {
-    const text = (await foot())?.readout ?? "";
-    const match = /^(\d+)%$/.exec(text);
-    if (!match) throw new Error(`The readout says '${text}'`);
-    return Number(match[1]);
-}
-
-async function press(title: string): Promise<void> {
-    await browser.execute(
-        (selector: string, name: string) =>
-            document.querySelector<HTMLButtonElement>(`${selector} button[title="${name}"]`)?.click(),
-        FOOT,
-        title,
-    );
-    await browser.pause(600);
-}
+const press = (title: string): Promise<void> => pressFootTool(title, 600);
 
 const inside = (inner: Box, outer: Box) =>
     inner.left >= outer.left - 0.5 &&

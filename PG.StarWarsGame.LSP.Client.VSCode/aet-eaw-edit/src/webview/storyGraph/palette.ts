@@ -44,6 +44,17 @@ export const JUNCTION_TOKEN = "--colour-data-neutral";
 /** An event whose lifecycle the server did not name. Quiet, because it says nothing. */
 export const UNKNOWN_LIFECYCLE_TOKEN = "--colour-faint";
 
+/**
+ * How strongly a surface is washed in a family colour, in percent of the mix with the panel
+ * colour. Read by the card's CSS and by the canvas that draws the card zoomed out, so the two show
+ * one colour on either side of the zoom at which one takes over from the other.
+ */
+export const TILE_WASH = 20; // a palette tile, a badge, the reward's strip
+export const BAND_WASH = 36; // an event's headband: the node's head, stronger than the strip
+
+/** The width of the edge in the reward's colour on the left of its strip, in pixels at zoom 1. */
+export const STRIP_EDGE = 3;
+
 /** The token an event's lifecycle is drawn in; a lifecycle the server did not name is quiet. */
 export function lifecycleToken(lifecycle: string | null | undefined): string {
     return (

@@ -5,31 +5,21 @@
 // out of reach. A reward edge is not pulled off on the canvas. Before, a wire from the dot wrote nothing.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
-
-interface Point {
-    x: number;
-    y: number;
-}
+import {
+    doubleClickAt,
+    eventCard,
+    graphLoaded,
+    inNewestWebview,
+    middleOf,
+    openStoryGraph,
+    type Point,
+    pointerTarget,
+} from "./storyGraph.js";
 
 /** The middle of an event's band and of its dots, in screen pixels, or null. Run inside the panel. */
 async function card(label: string): Promise<{ band: Point; reward: Point | null; in: Point | null } | null> {
-    return browser.execute((name: string) => {
-        const node = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="node"]')).find(
-            (n) => (n.querySelector(".band .title")?.textContent ?? "").trim() === name,
-        );
-        if (!node) return null;
-        const middle = (el: Element | null) => {
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        };
-        return {
-            band: middle(node.querySelector(".band"))!,
-            reward: middle(node.querySelector(".reward-socket")),
-            in: middle(node.querySelector(".input-socket")),
-        };
-    }, label);
+    const found = await eventCard(label);
+    return found && { band: middleOf(found.band), reward: found.reward, in: found.in };
 }
 
 /** The events lit while a wire runs. Run inside the panel. */
@@ -47,21 +37,45 @@ async function flagEdges(): Promise<number> {
     return browser.execute(() => document.querySelectorAll('[data-testid="connection"].k-Flag').length);
 }
 
-/** Whether a drawn flag edge ends at an event's input dot. Run inside the panel. */
-async function flagEndsAt(label: string): Promise<boolean> {
+/**
+ * The flag edge that ends at an event's input dot: a point of its line on screen that no card
+ * covers, and how many corners it carries, or null when none ends there. Run inside the panel.
+ */
+async function flagEdgeTo(label: string): Promise<{ free: Point | null; waypoints: number } | null> {
     const input = (await card(label))?.in;
-    if (!input) return false;
+    if (!input) return null;
     return browser.execute((at: Point) => {
-        return Array.from(document.querySelectorAll('[data-testid="connection"].k-Flag')).some((svg) => {
+        for (const svg of Array.from(document.querySelectorAll('[data-testid="connection"].k-Flag'))) {
             const path = svg.querySelector<SVGPathElement>("path:not(.glow-underlay):not(.edge-hit)");
             const ctm = path?.getScreenCTM();
-            if (!path || !ctm) return false;
-            const end = path.getPointAtLength(path.getTotalLength());
-            const x = end.x * ctm.a + end.y * ctm.c + ctm.e;
-            const y = end.x * ctm.b + end.y * ctm.d + ctm.f;
-            return Math.hypot(x - at.x, y - at.y) < 24;
-        });
+            if (!path || !ctm) continue;
+            const screen = (q: DOMPoint) => ({
+                x: q.x * ctm.a + q.y * ctm.c + ctm.e,
+                y: q.x * ctm.b + q.y * ctm.d + ctm.f,
+            });
+            const end = screen(path.getPointAtLength(path.getTotalLength()));
+            if (Math.hypot(end.x - at.x, end.y - at.y) < 24) {
+                // The line runs behind the cards; a press only reaches it where it is on top.
+                let free: Point | null = null;
+                for (let share = 0.1; share < 0.95 && free === null; share += 0.05) {
+                    const q = screen(path.getPointAtLength(path.getTotalLength() * share));
+                    if (document.elementFromPoint(q.x, q.y)?.closest('[data-testid="connection"]') === svg) {
+                        free = q;
+                    }
+                }
+                return {
+                    free,
+                    waypoints: svg.querySelectorAll('[data-testid="waypoint"]').length,
+                };
+            }
+        }
+        return null;
     }, input);
+}
+
+/** Whether a drawn flag edge ends at an event's input dot. Run inside the panel. */
+async function flagEndsAt(label: string): Promise<boolean> {
+    return (await flagEdgeTo(label)) !== null;
 }
 
 /** A point of the canvas with no node and no edge under it. Run inside the panel. */
@@ -83,34 +97,22 @@ async function blank(): Promise<Point> {
     });
 }
 
-/** A point in the panel as a pointer target: an offset from the body's middle. Run inside the panel. */
-async function target(p: Point) {
-    const middle = await browser.execute(() => {
-        const r = document.body.getBoundingClientRect();
-        return {
-            x: (Math.max(r.left, 0) + Math.min(r.right, window.innerWidth)) / 2,
-            y: (Math.max(r.top, 0) + Math.min(r.bottom, window.innerHeight)) / 2,
-        };
-    });
-    return { origin: await browser.$("body"), x: Math.round(p.x - middle.x), y: Math.round(p.y - middle.y) };
-}
-
 /** Presses at `from` and moves to `to`, still pressed. */
 async function pressAndMove(from: Point, to: Point): Promise<void> {
     await browser
         .action("pointer")
-        .move(await target(from))
+        .move(await pointerTarget(from))
         .pause(100)
         .down()
         .pause(100)
-        .move({ ...(await target(to)), duration: 250 })
+        .move({ ...(await pointerTarget(to)), duration: 250 })
         .pause(100)
         .perform(true);
 }
 
 /** Lets go at `at`. A new action sequence starts its pointer elsewhere, so it moves there first. */
 async function letGo(at: Point): Promise<void> {
-    await browser.action("pointer").move(await target(at)).up().perform();
+    await browser.action("pointer").move(await pointerTarget(at)).up().perform();
     await browser.pause(400);
 }
 
@@ -118,6 +120,9 @@ async function wire(from: Point, to: Point): Promise<void> {
     await pressAndMove(from, to);
     await letGo(to);
 }
+
+const listShown = (): Promise<boolean> =>
+    browser.execute(() => document.querySelector('[data-testid="reward-drop-list"]') !== null);
 
 const status = (): Promise<string> =>
     browser.execute(() => document.querySelector("p.status")?.textContent ?? "");
@@ -169,6 +174,21 @@ describe("STY-17", () => {
         });
     });
 
+    it("keeps a corner set on an edge that is not saved yet through the next staged change", async () => {
+        await inNewestWebview(async () => {
+            // Setter's edge to Reader is staged: the plot file on disk does not hold it.
+            const at = (await flagEdgeTo("Reader"))!.free;
+            if (!at) throw new Error("No point of Setter's edge to Reader is in the clear");
+            await doubleClickAt(at);
+            expect((await flagEdgeTo("Reader"))!.waypoints).toBe(1);
+
+            // Another staged change asks for the graph again: Linker's reward names LINKED anew.
+            await wire((await card("Linker"))!.reward!, (await card("Linked"))!.band);
+            await browser.pause(2_500);
+            expect((await flagEdgeTo("Reader"))!.waypoints).toBe(1);
+        });
+    });
+
     it("changes nothing on a target that cannot take the reward, and says why", async () => {
         await inNewestWebview(async () => {
             const before = await flagEdges();
@@ -196,6 +216,15 @@ describe("STY-17", () => {
             expect(await texts("reward-drop-new")).toEqual(["Flag reader - GO"]);
             expect(await texts("reward-drop-existing")).toEqual(["Reader", "Linked"]);
             expect(await texts("reward-drop-out-of-reach")).toEqual(["2 out of reach: Reads no flag"]);
+
+            // The wheel over the list scrolls its rows; it does not close the list.
+            await browser.execute(() =>
+                document
+                    .querySelector('[data-testid="reward-drop-existing"]')!
+                    .dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 40 })),
+            );
+            await browser.pause(200);
+            expect(await listShown()).toBe(true);
 
             await (await browser.$('[data-testid="reward-drop-filter"]')).setValue("link");
             expect(await texts("reward-drop-existing")).toEqual(["Linked"]);
@@ -246,6 +275,9 @@ describe("STY-17", () => {
             await browser.pause(800);
             expect(await status()).toBe("A reward edge changes through the reward's parameter");
             expect(await flagEdges()).toBe(before);
+            // And starts no wire of the reward at the edge's other end: nothing is lit, no list opens.
+            expect((await lit()).wiring).toBe(false);
+            expect(await listShown()).toBe(false);
         });
     });
 });

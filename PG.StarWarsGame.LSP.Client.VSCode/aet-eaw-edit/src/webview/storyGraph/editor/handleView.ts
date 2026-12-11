@@ -13,18 +13,12 @@ import {
     canvasEdgeStyle,
 } from "../canvasEdgeStyle";
 import { zoomAboutCentre } from "../canvasZoom";
-import {
-    edgeKey,
-    edgeMerges,
-    mergePoint,
-    mergingTargets,
-    routeThrough,
-} from "../edgeRoute";
+import { mergePoint } from "../edgeRoute";
 import { LINE_RATIO, createLabelSizer, wrapLabel } from "../lodLabel";
 import { lodShape } from "../lodShape";
 import { blockLook, overviewLevel } from "../overviewLook";
 import { laneToken } from "../palette";
-import { rewardDot, rewardLinkedIds } from "../rewardDot";
+import { rewardDot } from "../rewardDot";
 import { type Branches } from "./branches";
 import {
     K_DETAIL,
@@ -34,11 +28,12 @@ import {
     LABEL_SAMPLE,
 } from "./constants";
 import { type EditorCore } from "./core";
+import { edgeTracer, rewardLinkedOf } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
 import { drawGround } from "./groundDraw";
 import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
-import { EVENT_BORDER, EVENT_STRIP_H, edgeEnds, rewardDotY } from "./node";
+import { EVENT_BORDER, rewardStripTop } from "./node";
 import { type NodeOps } from "./nodeOps";
 import { drawBlock, drawPlate } from "./overviewDraw";
 
@@ -164,9 +159,7 @@ export function viewHandle(
                 ...blockLook(m.dto, simulating),
                 lineY:
                     m.dto.kind === "Event"
-                        ? EVENT_BORDER +
-                          rewardDotY(session, m.dto) -
-                          EVENT_STRIP_H / 2
+                        ? EVENT_BORDER + rewardStripTop(session, m.dto)
                         : 0,
             }));
             const regions = showThreads
@@ -249,10 +242,7 @@ export function viewHandle(
             // layout. Drawn for ALL edges (windowed mode mounts no rete connections), so connections
             // are consistent regardless of what's on screen. The merge and waypoint dots only from
             // K_LABEL up: below it they are smaller than a pixel.
-            const merging = mergingTargets(
-                core.lastEdges,
-                (id) => graphModel.get(id)?.dto,
-            );
+            const trace = edgeTracer(core, ctx, { k, x, y, w, h });
             const showDots = k >= K_LABEL;
             const mergeRadius = 4 * k;
             // Coloured as a mounted connection is - Requires in its branch's colour, other kinds in
@@ -297,46 +287,12 @@ export function viewHandle(
                     });
                 };
                 for (const e of bucketEdges) {
-                    const a = graphModel.get(e.fromId),
-                        b = graphModel.get(e.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    // At the dots the mounted node draws: an event's band, or its reward dot.
-                    const ends = edgeEnds(session, e, a, b);
-                    const x1 = ends.x1 * k + x,
-                        y1 = ends.y1 * k + y;
-                    const x2 = ends.x2 * k + x,
-                        y2 = ends.y2 * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    } // fully off one side
-                    const merge = edgeMerges(e, merging);
-                    const end = { x: ends.x2, y: ends.y2 };
-                    const waypoints =
-                        session.waypoints.get(
-                            edgeKey(e.fromId, e.toId, e.kind),
-                        ) ?? [];
-                    const route = routeThrough(
-                        { x: ends.x1, y: ends.y1 },
-                        waypoints,
-                        end,
-                        merge,
-                    );
-                    ctx.moveTo(x1, y1);
-                    for (const q of route.slice(1)) {
-                        ctx.lineTo(q.x * k + x, q.y * k + y);
-                    }
-                    if (showDots) {
-                        if (merge) {
-                            dot(mergePoint(end));
+                    const traced = trace(e);
+                    if (traced && showDots) {
+                        if (traced.merges) {
+                            dot(mergePoint(traced.end));
                         }
-                        waypoints.forEach(dot);
+                        traced.waypoints.forEach(dot);
                     }
                 }
                 ctx.stroke();
@@ -403,10 +359,7 @@ export function viewHandle(
             // rewards an edge leaves, once for the frame.
             const level = overviewLevel(k);
             const simulating = session.mode === "simulate";
-            const linked = rewardLinkedIds(
-                core.lastEdges,
-                (id) => graphModel.get(id)?.dto,
-            );
+            const linked = rewardLinkedOf(core);
             // The event's name in its band, sized for the frame (see createLabelSizer).
             const writeName = (
                 label: string,
@@ -483,8 +436,7 @@ export function viewHandle(
                 if (m.dto.kind === "Event") {
                     const box = { sx, sy, sw, sh, k };
                     // The strip's top in the card's content box, where the mounted card has it.
-                    const stripY =
-                        rewardDotY(session, m.dto) - EVENT_STRIP_H / 2;
+                    const stripY = rewardStripTop(session, m.dto);
                     ctx.globalAlpha = dim;
                     if (level === "plate") {
                         drawPlate(

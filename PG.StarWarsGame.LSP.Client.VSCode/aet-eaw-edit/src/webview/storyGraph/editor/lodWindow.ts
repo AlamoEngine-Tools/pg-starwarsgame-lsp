@@ -7,12 +7,12 @@
 // in until the reader zooms in past K_DETAIL, and then only the nodes in view mount.
 
 import { shouldShowOverview } from "../lodPolicy";
-import { rewardLinkedIds } from "../rewardDot";
-import { edgeMerges, mergingTargets } from "../edgeRoute";
+import { edgeMerges } from "../edgeRoute";
 import { Extent, fitZoom } from "../viewportFit";
 import { type Branches } from "./branches";
 import { K_DETAIL, MEASURE_FRAME_BUDGET } from "./constants";
 import { type EditorCore, type ModelNode } from "./core";
+import { mergingOf, rewardLinkedOf } from "./edgeTrace";
 import { StoryConnection, StoryNode, sourceOutputOf } from "./node";
 import { type NodeOps } from "./nodeOps";
 
@@ -94,10 +94,7 @@ export function createLodWindow(
             );
             const hasIn = new Set(core.lastEdges.map((e) => e.toId));
             const hasOut = new Set(core.lastEdges.map((e) => e.fromId));
-            const rewardLinked = rewardLinkedIds(
-                core.lastEdges,
-                (id) => graphModel.get(id)?.dto,
-            );
+            const rewardLinked = rewardLinkedOf(core);
             const created = fresh.map((id) => {
                 const m = graphModel.get(id)!;
                 const node = new StoryNode(
@@ -125,10 +122,7 @@ export function createLodWindow(
             // endpoint is present. In windowed mode the LOD canvas draws ALL edges (on the same
             // routes) consistently, so there's no per-window connection churn or mixed edge styles.
             if (!core.windowed) {
-                const merging = mergingTargets(
-                    core.lastEdges,
-                    (id) => graphModel.get(id)?.dto,
-                );
+                const merging = mergingOf(core);
                 const conns: StoryConnection[] = [];
                 for (const edge of core.lastEdges) {
                     if (

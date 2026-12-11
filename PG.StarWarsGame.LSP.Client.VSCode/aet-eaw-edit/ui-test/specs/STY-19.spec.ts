@@ -4,30 +4,15 @@
 import { browser, expect } from "@wdio/globals";
 import { decode } from "fast-png";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
+import {
+    graphLoaded,
+    inNewestWebview,
+    openStoryGraph,
+    pressFootTool as press,
+    zoomPercent as percent,
+} from "./storyGraph.js";
 
-const FOOT = ".right-dock .dock-overview";
 
-async function percent(): Promise<number> {
-    const text: string = await browser.execute(
-        (selector: string) =>
-            (document.querySelector(`${selector} .zoom-readout`)?.textContent ?? "").trim(),
-        FOOT,
-    );
-    const match = /^(\d+)%$/.exec(text);
-    if (!match) throw new Error(`The readout says '${text}'`);
-    return Number(match[1]);
-}
-
-async function press(title: string): Promise<void> {
-    await browser.execute(
-        (selector: string, name: string) =>
-            document.querySelector<HTMLButtonElement>(`${selector} button[title="${name}"]`)?.click(),
-        FOOT,
-        title,
-    );
-    await browser.pause(300);
-}
 
 /** Zooms by the canvas tools until the readout says `target`, then lets the view settle. */
 async function zoomTo(target: number): Promise<void> {

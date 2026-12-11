@@ -5,9 +5,14 @@
 // Before, the canvas had no grid, and every lane had a border and its title inside its top edge.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { closeAll, graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
-
-const FOOT = ".right-dock .dock-overview";
+import {
+    closeAll,
+    FOOT,
+    graphLoaded,
+    inNewestWebview,
+    openStoryGraph,
+    pressFootTool as press,
+} from "./storyGraph.js";
 
 /**
  * What the canvas behind the nodes holds, read from its pixels: how many are drawn at all, the box
@@ -59,15 +64,6 @@ async function pressed(title: string): Promise<boolean> {
     );
 }
 
-async function press(title: string): Promise<void> {
-    await browser.execute(
-        (selector: string, name: string) =>
-            document.querySelector<HTMLButtonElement>(`${selector} button[title="${name}"]`)?.click(),
-        FOOT,
-        title,
-    );
-    await browser.pause(400);
-}
 
 /** Turns a toggle to `on`, whatever it was. */
 async function set(title: string, on: boolean): Promise<void> {

@@ -116,3 +116,115 @@ export async function graphLoaded(timeout = 120_000): Promise<void> {
 export async function closeAll(): Promise<void> {
     await browser.executeWorkbench((vscode) => vscode.commands.executeCommand("workbench.action.closeAllEditors"));
 }
+
+// What the story graph specs read and press, in one place: when the panel's markup moves, it is
+// corrected here and not in every spec that pressed the same button.
+
+/** A point on screen, in the panel. */
+export interface Point {
+    x: number;
+    y: number;
+}
+
+/** A box on screen, in the panel. */
+export interface Box {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+/** A dot of a card: its middle, and whether it is drawn as a ring. */
+export interface Dot extends Point {
+    hollow: boolean;
+}
+
+/** An event's card as drawn: its band, its reward strip and its dots. */
+export interface EventCard {
+    band: Box;
+    strip: Box | null;
+    in: Dot | null;
+    out: Dot | null;
+    reward: Dot | null;
+}
+
+export const middleOf = (box: Box): Point => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+
+/** The mounted card of the event with this name, or null while it is not drawn. Run inside the panel. */
+export async function eventCard(label: string): Promise<EventCard | null> {
+    return browser.execute((name: string) => {
+        const node = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="node"]')).find(
+            (n) => (n.querySelector(".band .title")?.textContent ?? "").trim() === name,
+        );
+        if (!node) return null;
+        const box = (el: Element | null) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        };
+        const dot = (selector: string) => {
+            const el = node.querySelector<HTMLElement>(selector);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2, hollow: el.classList.contains("hollow") };
+        };
+        return {
+            band: box(node.querySelector(".band"))!,
+            strip: box(node.querySelector(".reward-strip")),
+            in: dot(".input-socket"),
+            out: dot(".output-socket"),
+            reward: dot(".reward-socket"),
+        };
+    }, label);
+}
+
+/** The dock's foot: the minimap and the canvas tools over it. */
+export const FOOT = ".right-dock .dock-overview";
+
+/** Presses the foot's tool with this title, then gives the canvas `settle` ms to follow. Run inside the panel. */
+export async function pressFootTool(title: string, settle = 400): Promise<void> {
+    await browser.execute(
+        (selector: string, name: string) =>
+            document.querySelector<HTMLButtonElement>(`${selector} button[title="${name}"]`)?.click(),
+        FOOT,
+        title,
+    );
+    await browser.pause(settle);
+}
+
+/** The canvas's zoom in percent, as the foot's readout says it. Run inside the panel. */
+export async function zoomPercent(): Promise<number> {
+    const text: string = await browser.execute(
+        (selector: string) => (document.querySelector(`${selector} .zoom-readout`)?.textContent ?? "").trim(),
+        FOOT,
+    );
+    const match = /^(\d+)%$/.exec(text);
+    if (!match) throw new Error(`The readout says '${text}'`);
+    return Number(match[1]);
+}
+
+/** A point in the panel as a pointer target: an offset from the body's middle. Run inside the panel. */
+export async function pointerTarget(p: Point) {
+    const middle = await browser.execute(() => {
+        const r = document.body.getBoundingClientRect();
+        return {
+            x: (Math.max(r.left, 0) + Math.min(r.right, window.innerWidth)) / 2,
+            y: (Math.max(r.top, 0) + Math.min(r.bottom, window.innerHeight)) / 2,
+        };
+    });
+    return { origin: await browser.$("body"), x: Math.round(p.x - middle.x), y: Math.round(p.y - middle.y) };
+}
+
+/** Two presses at one point, close enough together to be a double-click. Run inside the panel. */
+export async function doubleClickAt(p: Point): Promise<void> {
+    await browser.action("pointer").move(await pointerTarget(p)).down().up().pause(60).down().up().perform();
+    await browser.pause(300);
+}
+
+/** The number pairs of a path's `d`, as points: the corners of a path drawn as straight lines. */
+export function pathCorners(d: string): Point[] {
+    const numbers = (d.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g) ?? []).map(Number);
+    const points: Point[] = [];
+    for (let i = 0; i + 1 < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
+    return points;
+}

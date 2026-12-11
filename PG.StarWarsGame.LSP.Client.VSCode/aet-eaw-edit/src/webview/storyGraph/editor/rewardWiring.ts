@@ -12,6 +12,7 @@
 import * as l10n from "@vscode/l10n";
 import { type StoryGraphNodeDto } from "../../../protocol";
 import { readOnlyMessage } from "../dependencyEdit";
+import { nameTaken } from "../eventNames";
 import {
     type NewTarget,
     type ReachRefusal,
@@ -24,9 +25,14 @@ import {
 import { sendCommand } from "./commands";
 import { type EditorCore } from "./core";
 import { type EditorHandle } from "./handle";
+import { eventLabels } from "./labels";
 
 /** The output a reward's edges leave from. */
 export const REWARD_OUTPUT = "reward";
+
+/** What the status line says when a reward's edge is pulled at on the canvas. */
+export const rewardEdgeFixedText = (): string =>
+    l10n.t("A reward edge changes through the reward's parameter");
 
 /** Why a target cannot take a reward, as the status line and the list say it. */
 export function refusalText(refusal: ReachRefusal): string {
@@ -78,6 +84,21 @@ export function installRewardWiring(
         pointer.x = e.clientX;
         pointer.y = e.clientY;
     };
+
+    // Whether the last press fell on a reward's own dot. The connection plugin also announces a
+    // reward's output as picked when the INPUT its edge enters is pressed - that is how it takes an
+    // existing edge off - and such a press must not start a wire of the reward at the edge's other
+    // end. Capturing, so it is known before the plugin's own listener on the dot runs.
+    let pressedRewardDot = false;
+    container.addEventListener(
+        "pointerdown",
+        (e) => {
+            pressedRewardDot =
+                e.target instanceof Element &&
+                e.target.closest(".reward-socket") !== null;
+        },
+        true,
+    );
 
     const light = (reach: ReadonlySet<string> | null): void => {
         container.classList.toggle("reward-wiring", reach !== null);
@@ -160,6 +181,11 @@ export function installRewardWiring(
             if (session.mode !== "edit") {
                 return undefined;
             }
+            // Pressed at the edge's far end: the edge stays, and no wire starts.
+            if (!pressedRewardDot) {
+                bus.emit("status", rewardEdgeFixedText());
+                return undefined;
+            }
             const source = dtoOf(context.data.socket.nodeId);
             const owner = session.threadReadOnlyOwner(source?.threadUri);
             if (!source || owner) {
@@ -205,11 +231,6 @@ export function installRewardWiring(
             if (!source) {
                 return null;
             }
-            const taken = new Set(
-                [...graphModel.values()]
-                    .filter((n) => n.dto.kind === "Event")
-                    .map((n) => n.dto.label.toLowerCase()),
-            );
             return {
                 source,
                 summary: rewardReachSummary(
@@ -217,8 +238,10 @@ export function installRewardWiring(
                     [...graphModel.values()].map((n) => n.dto),
                     schemas,
                 ),
-                created: rewardNewTargets(source, schemas, (name) =>
-                    taken.has(name.toLowerCase()),
+                created: rewardNewTargets(
+                    source,
+                    schemas,
+                    nameTaken(eventLabels(core)),
                 ),
             };
         },

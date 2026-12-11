@@ -8,29 +8,15 @@
 // the graph (StoryGraphBuilder.AddParamEdges) and for a speech, a movie or the tutorial dialog the
 // engine links to its listeners. A reward that can make neither has no dot - a dot on every strip
 // would offer a connection that cannot exist. One that can, with nothing at the other end yet, shows
-// its dot hollow.
+// its dot hollow. Which parameters and which rewards those are is one table, the one a wire from
+// the dot is ruled by (see rewardReach).
 
 import type {
     StoryGraphEdgeDto,
     StoryGraphNodeDto,
     StoryParamSchemaDto,
 } from "../../protocol";
-
-/** The reference types of a reward parameter the server draws an edge for. */
-export const REWARD_EDGE_REFERENCE_TYPES: ReadonlySet<string> = new Set([
-    "StoryEventName",
-    "StoryBranch",
-    "StoryFlag",
-    "StoryPlotFile",
-]);
-
-/** Rewards that start something a listener waits for: the server links them to those listeners. */
-export const LISTENED_REWARDS: ReadonlySet<string> = new Set([
-    "SPEECH",
-    "MULTIMEDIA",
-    "START_MOVIE",
-    "TUTORIAL_DIALOG",
-]);
+import { LISTENED_REWARDS, REWARD_EDGE_REFERENCE_TYPES } from "./rewardReach";
 
 /** No dot, a dot with nothing at the other end, or a dot an edge leaves from. */
 export type RewardDot = "none" | "hollow" | "linked";

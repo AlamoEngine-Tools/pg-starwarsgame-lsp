@@ -4,12 +4,16 @@
 // Outside Edit mode a double-click adds nothing. Before, an edge had no corners of its own.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { closeAll, graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
-
-interface Point {
-    x: number;
-    y: number;
-}
+import {
+    closeAll,
+    doubleClickAt,
+    graphLoaded,
+    inNewestWebview,
+    openStoryGraph,
+    pathCorners,
+    type Point,
+    pointerTarget,
+} from "./storyGraph.js";
 
 interface Waypoint {
     /** In the canvas's own coordinates, as saved. */
@@ -48,17 +52,9 @@ async function edge(): Promise<Edge | null> {
     });
 }
 
-/** The corners of a path drawn as straight lines. */
-function corners(d: string): Point[] {
-    const numbers = (d.match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g) ?? []).map(Number);
-    const points: Point[] = [];
-    for (let i = 0; i + 1 < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
-    return points;
-}
-
 /** Whether the line runs through the waypoint: at a corner, or along a straight stretch past it. */
 const passes = (d: string, w: Waypoint) => {
-    const points = corners(d);
+    const points = pathCorners(d);
     return points.slice(1).some((b, i) => {
         const a = points[i];
         const across = Math.abs(a.y - b.y) < 0.5 && Math.abs(a.y - w.cy) < 0.5;
@@ -70,28 +66,9 @@ const passes = (d: string, w: Waypoint) => {
     });
 };
 
-/** A point in the panel as a pointer target: an offset from the body's middle. Run inside the panel. */
-async function target(p: Point) {
-    const middle = await browser.execute(() => {
-        const r = document.body.getBoundingClientRect();
-        const left = Math.max(r.left, 0);
-        const top = Math.max(r.top, 0);
-        return {
-            x: (left + Math.min(r.right, window.innerWidth)) / 2,
-            y: (top + Math.min(r.bottom, window.innerHeight)) / 2,
-        };
-    });
-    return { origin: await browser.$("body"), x: Math.round(p.x - middle.x), y: Math.round(p.y - middle.y) };
-}
-
-async function doubleClick(p: Point): Promise<void> {
-    await browser.action("pointer").move(await target(p)).down().up().pause(60).down().up().perform();
-    await browser.pause(300);
-}
-
 async function drag(from: Point, to: Point): Promise<void> {
-    const a = await target(from);
-    const b = await target(to);
+    const a = await pointerTarget(from);
+    const b = await pointerTarget(to);
     await browser
         .action("pointer")
         .move(a)
@@ -137,7 +114,7 @@ describe("STY-16", () => {
 
     it("adds nothing on a double-click outside Edit mode", async () => {
         await inNewestWebview(async () => {
-            await doubleClick((await edgeDrawn()).mid);
+            await doubleClickAt((await edgeDrawn()).mid);
             expect((await edgeDrawn()).waypoints.length).toBe(0);
         });
     });
@@ -146,7 +123,7 @@ describe("STY-16", () => {
         await inNewestWebview(async () => {
             await enterEdit();
             const before = await edgeDrawn();
-            await doubleClick(before.mid);
+            await doubleClickAt(before.mid);
 
             const after = await edgeDrawn();
             expect(after.waypoints.length).toBe(1);
@@ -168,9 +145,9 @@ describe("STY-16", () => {
             expect(Math.abs(moved.y - (w.y + 60))).toBeLessThanOrEqual(3);
             expect(moved.cy).toBeGreaterThan(w.cy);
             expect(passes(after.d, moved)).toBe(true);
-            expect(corners(after.d).some((q) => Math.abs(q.x - moved.cx) < 0.5 && Math.abs(q.y - moved.cy) < 0.5)).toBe(
-                true,
-            );
+            expect(
+                pathCorners(after.d).some((q) => Math.abs(q.x - moved.cx) < 0.5 && Math.abs(q.y - moved.cy) < 0.5),
+            ).toBe(true);
         });
     });
 
@@ -206,10 +183,10 @@ describe("STY-16", () => {
             await browser.pause(300);
             expect((await edgeDrawn()).waypoints.length).toBe(0);
 
-            await doubleClick((await edgeDrawn()).mid);
+            await doubleClickAt((await edgeDrawn()).mid);
             const [added] = (await edgeDrawn()).waypoints;
             expect(added).toBeDefined();
-            await doubleClick(added);
+            await doubleClickAt(added);
             expect((await edgeDrawn()).waypoints.length).toBe(0);
         });
 

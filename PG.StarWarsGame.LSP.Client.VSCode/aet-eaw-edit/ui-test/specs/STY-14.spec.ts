@@ -6,54 +6,7 @@
 // edge left from one dot halfway down the card, whatever made it.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
-
-interface Box {
-    top: number;
-    bottom: number;
-}
-
-interface Dot {
-    x: number;
-    y: number;
-    hollow: boolean;
-}
-
-interface Card {
-    band: Box;
-    strip: Box | null;
-    in: Dot | null;
-    out: Dot | null;
-    reward: Dot | null;
-}
-
-/** An event's card and its dots, in screen pixels, or null while it is not mounted. Run inside the panel. */
-async function card(label: string): Promise<Card | null> {
-    return browser.execute((name: string) => {
-        const node = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="node"]')).find(
-            (n) => (n.querySelector(".band .title")?.textContent ?? "").trim() === name,
-        );
-        if (!node) return null;
-        const box = (el: Element | null) => {
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return { top: r.top, bottom: r.bottom };
-        };
-        const dot = (selector: string) => {
-            const el = node.querySelector<HTMLElement>(selector);
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2, hollow: el.classList.contains("hollow") };
-        };
-        return {
-            band: box(node.querySelector(".band"))!,
-            strip: box(node.querySelector(".reward-strip")),
-            in: dot(".input-socket"),
-            out: dot(".output-socket"),
-            reward: dot(".reward-socket"),
-        };
-    }, label);
-}
+import { type Box, eventCard as card, graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
 
 /** The first point of each drawn edge of a kind, in screen pixels. Run inside the panel. */
 async function edgeStarts(kind: string): Promise<{ x: number; y: number }[]> {

@@ -7,7 +7,7 @@
 
 import { type StoryGraphNodeDto } from "../../../protocol";
 import { type BlockLook } from "../overviewLook";
-import { stepToken } from "../palette";
+import { BAND_WASH, STRIP_EDGE, TILE_WASH, stepToken } from "../palette";
 import { type RewardDot } from "../rewardDot";
 import { EVENT_BAND_H, EVENT_BORDER, EVENT_STRIP_H } from "./node";
 
@@ -86,7 +86,7 @@ export function drawPlate(
         ctx,
         colour,
         dto.eventType ? stepToken("trigger", dto.eventType) : "--colour-input",
-        dto.eventType ? 0.36 : 0,
+        dto.eventType ? BAND_WASH / 100 : 0,
         sx + b,
         sy + b,
         sw - 2 * b,
@@ -97,9 +97,18 @@ export function drawPlate(
     const stripH = EVENT_STRIP_H * k;
     if (dto.rewardType) {
         const token = stepToken("reward", dto.rewardType);
-        washed(ctx, colour, token, 0.2, sx + b, stripTop, sw - 2 * b, stripH);
+        washed(
+            ctx,
+            colour,
+            token,
+            TILE_WASH / 100,
+            sx + b,
+            stripTop,
+            sw - 2 * b,
+            stripH,
+        );
         ctx.fillStyle = colour(token);
-        ctx.fillRect(sx + b, stripTop, Math.max(1, 3 * k), stripH);
+        ctx.fillRect(sx + b, stripTop, Math.max(1, STRIP_EDGE * k), stripH);
     }
     ctx.strokeStyle = colour(border);
     ctx.lineWidth = Math.max(1, 2 * k);

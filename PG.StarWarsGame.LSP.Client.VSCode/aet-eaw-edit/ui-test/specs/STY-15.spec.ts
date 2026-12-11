@@ -5,7 +5,7 @@
 // nothing marked a merge.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
+import { graphLoaded, inNewestWebview, openStoryGraph, pathCorners } from "./storyGraph.js";
 
 interface Drawn {
     kind: string;
@@ -54,11 +54,7 @@ const POLYLINE = new RegExp(`^M ${NUMBER} ${NUMBER}(?: L ${NUMBER} ${NUMBER})+$`
 
 /** The corners of a path drawn as straight lines, or null for anything else (a curve). */
 function corners(d: string): { x: number; y: number }[] | null {
-    if (!POLYLINE.test(d.trim())) return null;
-    const numbers = d.match(new RegExp(NUMBER, "g"))!.map(Number);
-    const points: { x: number; y: number }[] = [];
-    for (let i = 0; i < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
-    return points;
+    return POLYLINE.test(d.trim()) ? pathCorners(d) : null;
 }
 
 const square = (points: { x: number; y: number }[]) =>

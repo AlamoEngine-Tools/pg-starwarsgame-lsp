@@ -48,7 +48,6 @@ const render = (filter: string): string =>
             onFilter={noop}
             onPick={noop}
             onCreate={noop}
-            onClose={noop}
         />,
     );
 

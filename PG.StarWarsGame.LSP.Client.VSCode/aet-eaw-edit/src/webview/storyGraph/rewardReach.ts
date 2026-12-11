@@ -11,6 +11,7 @@
 // The tutorial dialog links to its listeners by the game alone, so a wire from it writes nothing.
 
 import type { StoryGraphNodeDto, StoryParamSchemaDto } from "../../protocol";
+import { freshName, NEW_EVENT_NAME } from "./eventNames";
 
 /** Why a target cannot take the reward. */
 export type ReachRefusal =
@@ -60,6 +61,24 @@ const LISTENER_TYPE: Readonly<Record<string, string>> = {
     speech: "STORY_SPEECH_DONE",
     movie: "STORY_MOVIE_DONE",
 };
+
+/**
+ * The reference types of a reward parameter the server draws an edge for - the ones a wire can
+ * write. The reward's dot is shown by the same table (see rewardDot), so a reward never shows a dot
+ * no wire can leave.
+ */
+export const REWARD_EDGE_REFERENCE_TYPES: ReadonlySet<string> = new Set(
+    Object.keys(RULE_OF_REFERENCE),
+);
+
+/**
+ * Rewards that start something a listener waits for: the server links them to those listeners.
+ * The tutorial dialog is among them and has no parameter a wire could write - the game links it.
+ */
+export const LISTENED_REWARDS: ReadonlySet<string> = new Set([
+    ...Object.keys(LISTENED_SLOTS),
+    "TUTORIAL_DIALOG",
+]);
 
 /** The list separators the server splits a flag list and a listener's names on. */
 const tokens = (raw: string | null | undefined): string[] =>
@@ -266,18 +285,6 @@ export type NewTarget =
     /** A battle, through the tactical link form. */
     | { kind: "battle"; position: number };
 
-/** A name not taken yet: `base`, then `base_2`, `base_3` and so on. */
-export function freshName(
-    base: string,
-    taken: (name: string) => boolean,
-): string {
-    let name = base;
-    for (let i = 2; taken(name); i++) {
-        name = `${base}_${i}`;
-    }
-    return name;
-}
-
 /** The trigger that reads a flag: STORY_FLAG where the schema has it, else the first that does. */
 function flagTrigger(schemas: ReachSchemas): string | undefined {
     const readers = [...schemas.eventTypes()].filter((type) =>
@@ -318,7 +325,7 @@ export function rewardNewTargets(
                     name:
                         value && !taken(value)
                             ? value
-                            : freshName("New_Event", taken),
+                            : freshName(NEW_EVENT_NAME, taken),
                 });
                 break;
             case "plotFile":

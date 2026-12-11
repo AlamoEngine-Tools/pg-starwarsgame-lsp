@@ -13,66 +13,22 @@
 // the bottom edge opens upwards.
 
 import * as l10n from "@vscode/l10n";
-import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createGlobalStyle } from "styled-components";
 
-import { tokensRootCss } from "../shared/tokens";
 import { Icon } from "../shared/Icon";
+import { PortalMenuStyles, useMenuDismiss } from "../shared/PortalMenu";
 import { placeTooltip, type TooltipPlacement } from "../shared/tooltipPlace";
 
 import { PATH_DIRECTIONS, type PathDirection } from "./pathDirection";
 
+// What this menu adds to the portalled menu's look (see PortalMenu).
 const MenuStyles = createGlobalStyle`
-    /* Portalled to the body, so it is inside no panel's Shell and inherits none of the tokens
-       interpolated there - the same trap the info tooltip documents. */
-    ${tokensRootCss}
-    .path-menu {
-        position: fixed;
-        z-index: 40;
-        display: flex;
-        flex-direction: column;
-        padding: var(--space-4) 0;
-        border-radius: var(--radius-6);
-        border: var(--space-1) solid var(--colour-hover-widget-line);
-        background: var(--colour-hover-widget);
-        color: var(--colour-hover-widget-ink);
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-        font-family: var(--font-family-ui);
-        font-size: var(--font-size-12);
-    }
-
-    /* Icon then label: the icon is what the reader learns to aim at, the label is what teaches it.
-       The whole row of the menu, which is what the highlight fills. */
-    .path-menu button {
-        display: flex;
-        align-items: center;
-        gap: var(--space-8);
-        box-sizing: border-box;
-        width: 100%;
-        padding: var(--space-4) var(--space-12);
-        border: none;
-        border-radius: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        white-space: nowrap;
-        cursor: pointer;
-    }
-
-    .path-menu button:hover {
-        background: var(--colour-toolbar-hover);
-    }
-
-    /* The direction already applied, so reopening the menu says where you are. */
-    .path-menu button[aria-checked="true"] {
+    /* The direction already applied, so reopening the menu says where you are - under the
+       pointer too, where the menu's own highlight would otherwise take it. */
+    .path-menu button[aria-checked="true"],
+    .path-menu button[aria-checked="true"]:enabled:hover {
         background: var(--colour-selected);
         color: var(--colour-selected-ink);
     }
@@ -126,41 +82,9 @@ export function PathFilterMenu({
         }
     }, [open, place]);
 
-    // A menu that stays behind after the pointer has gone elsewhere is a menu in the way. Escape and
-    // any press outside close it; so does scrolling or resizing, which would leave it detached from
-    // the node it belongs to.
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-
-        const close = (): void => setOpen(false);
-        const onKey = (event: KeyboardEvent): void => {
-            if (event.key === "Escape") {
-                close();
-            }
-        };
-        const onDown = (event: MouseEvent): void => {
-            const target = event.target as Node;
-            if (
-                !menuRef.current?.contains(target) &&
-                !buttonRef.current?.contains(target)
-            ) {
-                close();
-            }
-        };
-
-        window.addEventListener("keydown", onKey);
-        window.addEventListener("mousedown", onDown, true);
-        window.addEventListener("resize", close);
-        window.addEventListener("wheel", close, true);
-        return () => {
-            window.removeEventListener("keydown", onKey);
-            window.removeEventListener("mousedown", onDown, true);
-            window.removeEventListener("resize", close);
-            window.removeEventListener("wheel", close, true);
-        };
-    }, [open]);
+    // The button counts as the menu's own: its press closes the menu itself.
+    const close = useCallback(() => setOpen(false), []);
+    useMenuDismiss(open, () => [menuRef.current, buttonRef.current], close);
 
     return (
         <>
@@ -176,6 +100,7 @@ export function PathFilterMenu({
             {open &&
                 createPortal(
                     <>
+                        <PortalMenuStyles />
                         <MenuStyles />
                         <PathDirectionMenu
                             ref={menuRef}
@@ -215,7 +140,7 @@ export function PathDirectionMenu({
     return (
         <div
             ref={ref}
-            className="path-menu"
+            className="portal-menu path-menu"
             role="menu"
             aria-label={l10n.t("Filter by path")}
             style={

@@ -123,7 +123,10 @@ export interface EditorHandle {
         threads: string[],
     ): string | null;
 
-    /** Every current event node label - used to pick a unique default name for a new event. */
+    /**
+     * Every event's name on the graph, mounted or not - what a new event's name is picked against
+     * (see eventNames).
+     */
     eventLabels(): string[];
 
     /** The current viewport centre in graph coordinates - where a toolbar-created node lands. */

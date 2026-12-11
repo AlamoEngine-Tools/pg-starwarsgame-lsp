@@ -10,7 +10,7 @@ import { StoryGraphEdgeDto, StoryGraphNodeDto } from "../../../protocol";
 import { boxNodeSize } from "../battleOrder";
 import { type RoutePoint } from "../edgeRoute";
 import { JUNCTION_TOKEN, lifecycleToken } from "../palette";
-import { paramRowSpecs } from "../paramRows";
+import { paramRowCount } from "../paramRows";
 import { isRewardEdge } from "../rewardDot";
 import { type Session } from "./handle";
 
@@ -40,10 +40,10 @@ function triggerRows(session: Session, dto: StoryGraphNodeDto): number {
         1 +
         (session.isSectionCollapsed(dto.id, "trigger")
             ? 0
-            : paramRowSpecs(
+            : paramRowCount(
                   dto.eventParams,
                   session.eventTypeParams.get(dto.eventType) ?? [],
-              ).length)
+              ))
     );
 }
 
@@ -58,10 +58,10 @@ export function estimateEventNodeHeight(
     const rewardRows =
         !dto.rewardType || session.isSectionCollapsed(dto.id, "reward")
             ? 0
-            : paramRowSpecs(
+            : paramRowCount(
                   dto.rewardParams,
                   session.rewardTypeParams.get(dto.rewardType) ?? [],
-              ).length;
+              );
     const generalRows =
         1 + (session.isSectionCollapsed(dto.id, "general") ? 0 : 3);
     return (
@@ -78,11 +78,15 @@ export function estimateEventNodeHeight(
  * is for what draws the edges without one, the overview canvas.
  */
 export function rewardDotY(session: Session, dto: StoryGraphNodeDto): number {
-    return (
-        EVENT_BAND_H +
-        triggerRows(session, dto) * EVENT_ROW_H +
-        EVENT_STRIP_H / 2
-    );
+    return rewardStripTop(session, dto) + EVENT_STRIP_H / 2;
+}
+
+/** How far down the card's content box the reward strip begins: under the band and the Trigger section. */
+export function rewardStripTop(
+    session: Session,
+    dto: StoryGraphNodeDto,
+): number {
+    return EVENT_BAND_H + triggerRows(session, dto) * EVENT_ROW_H;
 }
 
 /** A node as the overview places it. */

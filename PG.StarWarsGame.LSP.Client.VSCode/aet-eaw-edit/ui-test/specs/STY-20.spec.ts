@@ -5,28 +5,15 @@
 // tinted in its lifecycle colour, and the minimap drew grey boxes.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { graphLoaded, inNewestWebview, openStoryGraph } from "./storyGraph.js";
+import {
+    graphLoaded,
+    inNewestWebview,
+    openStoryGraph,
+    pressFootTool as press,
+    zoomPercent as percent,
+} from "./storyGraph.js";
 
-const FOOT = ".right-dock .dock-overview";
 
-async function percent(): Promise<number> {
-    const text: string = await browser.execute(
-        (s: string) => (document.querySelector(`${s} .zoom-readout`)?.textContent ?? "").trim(),
-        FOOT,
-    );
-    const match = /^(\d+)%$/.exec(text);
-    if (!match) throw new Error(`The readout says '${text}'`);
-    return Number(match[1]);
-}
-
-async function press(title: string): Promise<void> {
-    await browser.execute(
-        (s: string, n: string) => document.querySelector<HTMLButtonElement>(`${s} button[title="${n}"]`)?.click(),
-        FOOT,
-        title,
-    );
-    await browser.pause(300);
-}
 
 /** Zooms out from where the view is until the readout is at most `most` percent. */
 async function zoomOutTo(most: number): Promise<void> {

@@ -90,7 +90,6 @@ import { eventIcon } from "./storyGraph/eventIcons";
 import { rewardIcon } from "./storyGraph/rewardIcons";
 import { rewardDot } from "./storyGraph/rewardDot";
 import {
-    edgeKey,
     mergePoint,
     routePath,
     routeThrough,
@@ -100,7 +99,8 @@ import {
 import { facetList } from "./storyGraph/facets";
 import { PathFilterMenu } from "./storyGraph/PathFilterMenu";
 import { RewardDropList } from "./storyGraph/RewardDropList";
-import { freshName, type NewTarget } from "./storyGraph/rewardReach";
+import { newEventName } from "./storyGraph/eventNames";
+import { type NewTarget } from "./storyGraph/rewardReach";
 import { noteBadge, type StoryNote } from "./storyGraph/typeNotes";
 import { noteLine, pillSeverity, type TypeDoc } from "./storyGraph/typeDocs";
 import { TypeInfoFlyout, type TypeInfo } from "./storyGraph/TypeInfoFlyout";
@@ -169,10 +169,13 @@ import { Button, IconButton } from "./shared/Button";
 import { DockSection } from "./shared/DockSection";
 import { SeverityTag } from "./shared/SeverityTag";
 import {
+    BAND_WASH,
     branchColours,
     EDGE_KINDS,
     LIFECYCLE_TOKENS,
     stepToken,
+    STRIP_EDGE,
+    TILE_WASH,
 } from "./storyGraph/palette";
 
 // The wire shapes come from ../protocol - one declaration shared with the extension host that
@@ -1727,7 +1730,7 @@ function RewardStrip(props: {
             className="reward-strip"
             style={{
                 background: fadedBg(colour),
-                boxShadow: `inset 3px 0 0 ${colour}`,
+                boxShadow: `inset ${STRIP_EDGE}px 0 0 ${colour}`,
             }}
         >
             <Drag.NoDrag>
@@ -2432,24 +2435,12 @@ function StoryConnectionView(props: {
     };
     const keep = (next: RoutePoint[]): void => {
         connection.waypoints = next;
-        const key = edgeKey(
-            connection.source,
-            connection.target,
-            connection.kind,
-        );
-        if (next.length > 0) {
-            session.waypoints.set(key, next);
-        } else {
-            session.waypoints.delete(key);
-        }
-        session.bus.emit("waypointsChanged", [
-            {
-                fromId: connection.source,
-                toId: connection.target,
-                kind: connection.kind,
-                waypoints: next.map((w) => ({ x: w.x, y: w.y })),
-            },
-        ]);
+        session.keepWaypoints({
+            fromId: connection.source,
+            toId: connection.target,
+            kind: connection.kind,
+            waypoints: next.map((w) => ({ x: w.x, y: w.y })),
+        });
         redraw((n) => n + 1);
     };
     const remove = (index: number): void =>
@@ -2899,17 +2890,13 @@ const Shell = styled.div`
         display: flex;
     }
 
-    /* A pill of icon tools over what they act on: the search plate's plate, holding buttons. */
+    /* A pill of icon tools over what they act on: the shared tool plate (dockChrome), placed. */
     .canvas-pill {
         position: absolute;
         z-index: 2;
         display: flex;
         align-items: center;
         gap: var(--space-2);
-        padding: var(--space-2);
-        border-radius: var(--radius-6);
-        background: color-mix(in srgb, var(--colour-sidebar) 88%, transparent);
-        border: var(--space-1) solid var(--colour-line-strong);
     }
 
     .canvas-pill.lanes {
@@ -4213,11 +4200,7 @@ export function StoryGraph(props: {
                 );
                 return;
             }
-            const taken = new Set(handle.eventLabels());
-            let name = "New_Event";
-            for (let i = 2; taken.has(name); i++) {
-                name = `New_Event_${i}`;
-            }
+            const name = newEventName(handle.eventLabels());
             handle.presetPosition(thread, name, position);
             // Open the new node's rename box as soon as it materialises - drop then type the name.
             session.pendingAutoRename.add(autoRenameKey(thread, name));
@@ -4262,9 +4245,6 @@ export function StoryGraph(props: {
                 });
                 return;
             }
-            const taken = new Set(
-                handle.eventLabels().map((label) => label.toLowerCase()),
-            );
             if (target.kind === "flagReader") {
                 if (!target.flag) {
                     return;
@@ -4272,9 +4252,7 @@ export function StoryGraph(props: {
                 const flagSlot = (
                     session.eventTypeParams.get(target.eventType) ?? []
                 ).find((p) => p.referenceType === "StoryFlag");
-                const name = freshName("New_Event", (n) =>
-                    taken.has(n.toLowerCase()),
-                );
+                const name = newEventName(handle.eventLabels());
                 handle.presetPosition(thread, name, position);
                 session.pendingAutoRename.add(autoRenameKey(thread, name));
                 sendCommand(session, {
@@ -4881,14 +4859,12 @@ export function StoryGraph(props: {
                     setSimGraphVersion((v) => v + 1);
                     // The stored corners, before the graph is applied: the build hands each
                     // connection its own as it creates it.
-                    session.waypoints.clear();
-                    for (const w of (msg.waypoints as
-                        StoryLayoutEdgeDto[] | undefined) ?? []) {
-                        session.waypoints.set(
-                            edgeKey(w.fromId, w.toId, w.kind),
-                            w.waypoints,
-                        );
-                    }
+                    session.takeWaypoints(
+                        (msg.waypoints as StoryLayoutEdgeDto[] | undefined) ??
+                            [],
+                        (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
+                        !msg.preview,
+                    );
                     // Colours follow the CAMPAIGN's branches, so a filter leaves them alone. Set
                     // before the graph is applied: the build reads the assignment as it goes.
                     const campaignBranches = facetList(
@@ -5731,7 +5707,7 @@ export function StoryGraph(props: {
                                     how laid out on its lower-right corner, what is drawn behind the
                                     nodes on its right edge. */}
                                     <div
-                                        className="canvas-pill zoom"
+                                        className="tool-plate canvas-pill zoom"
                                         role="toolbar"
                                         aria-label={l10n.t("Zoom and layout")}
                                     >
@@ -5808,7 +5784,7 @@ export function StoryGraph(props: {
                                         />
                                     </div>
                                     <div
-                                        className="canvas-pill lanes"
+                                        className="tool-plate canvas-pill lanes"
                                         role="toolbar"
                                         aria-label={l10n.t("Behind the nodes")}
                                     >
@@ -6427,7 +6403,7 @@ function stepColor(category: string, name: string | null): string {
 /** A tile/badge background: its family colour washed into the widget background (matches the palette). */
 function fadedBg(color: string): string {
     // l10n-exempt: a CSS colour value
-    return `color-mix(in srgb, ${color} 20%, var(--colour-panel))`;
+    return `color-mix(in srgb, ${color} ${TILE_WASH}%, var(--colour-panel))`;
 }
 
 /**
@@ -6436,7 +6412,7 @@ function fadedBg(color: string): string {
  */
 function bandBg(color: string): string {
     // l10n-exempt: a CSS colour value
-    return `color-mix(in srgb, ${color} 36%, var(--colour-panel))`;
+    return `color-mix(in srgb, ${color} ${BAND_WASH}%, var(--colour-panel))`;
 }
 
 /**
