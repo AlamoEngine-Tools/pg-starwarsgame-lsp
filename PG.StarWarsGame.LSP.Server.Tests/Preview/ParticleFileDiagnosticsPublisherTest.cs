@@ -59,9 +59,9 @@ public sealed class ParticleFileDiagnosticsPublisherTest
         await publisher.RepublishAllAsync(CancellationToken.None);
 
         Assert.Equal([
-                "Emitters 0-2 - chunk 0x7F is not read by the game and has no effect",
-                "Emitters 0-2 - the Particle Editor's link group is not read by the game and has no effect",
-                "Particle system - chunk 0x7E is not read by the game and has no effect"
+                "Emitters 0-2 - chunk 0x7F is not read by the game and has no effect.",
+                "Emitters 0-2 - the Particle Editor's link group is not read by the game and has no effect.",
+                "Particle system - chunk 0x7E is not read by the game and has no effect."
             ],
             Assert.Single(published).Diagnostics.Select(d => d.Message.Text()));
     }

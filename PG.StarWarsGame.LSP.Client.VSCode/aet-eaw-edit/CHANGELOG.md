@@ -757,6 +757,11 @@
   `aetswg-014-*` entry in `.aetswg/suppressions.json` included; only particle files in the Problems view
   honoured it. The scene and every particle system the panel loads now leave out what the file suppresses
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **A full stop after every sentence of a message** - a diagnostic, a notification, and an error message end
+  with a full stop, a one-sentence message included. 105 server messages, 21 client messages, and 8 debugger
+  setting descriptions were missing theirs. A suppression with an unknown rule ID names the two expected
+  forms in quotes. A project file with a nested object from a newer version reports it as a sentence with
+  its stop ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
 
 ### Diagnostic IDs
 

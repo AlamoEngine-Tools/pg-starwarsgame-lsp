@@ -301,7 +301,7 @@ export function register(
                 if (result) {
                     void vscode.window.showInformationMessage(
                         vscode.l10n.t(
-                            "Preview cache cleared - {0} converted models removed",
+                            "Preview cache cleared - {0} converted models removed.",
                             result.removed,
                         ),
                     );

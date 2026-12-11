@@ -212,7 +212,7 @@ public sealed class SuppressionDirectiveParserTest
         Assert.Equal(SuppressionProblemKind.UnknownRule, problem.Kind);
         Assert.Equal(DiagnosticIds.SuppressionUnknownRule, problem.Id);
         Assert.Equal(
-            "'aetswg-4-1' is no rule id and suppresses nothing: Expected aetswg-<group>-<number> or aetswg-<group>-*",
+            "'aetswg-4-1' is no rule id and suppresses nothing: Expected 'aetswg-<group>-<number>' or 'aetswg-<group>-*'.",
             TestCatalogues.English.Format(problem.Message));
     }
 
@@ -221,7 +221,7 @@ public sealed class SuppressionDirectiveParserTest
     {
         var problem = Assert.Single(SuppressionDirectiveParser.Parse("aetswg:suppress").Problems);
 
-        Assert.Equal("Suppression directive names no rule and suppresses nothing",
+        Assert.Equal("Suppression directive names no rule and suppresses nothing.",
             TestCatalogues.English.Format(problem.Message));
     }
 
@@ -266,9 +266,9 @@ public sealed class SuppressionDirectiveParserTest
     // A well-formed id is still a typo when no rule has it, and a retired one is a suppression that
     // stopped doing anything: both silence nothing, so both are said.
     [Theory]
-    [InlineData("aetswg-004-9999", "'aetswg-004-9999' names no rule and suppresses nothing")]
-    [InlineData("aetswg-099-*", "'aetswg-099-*' names no group and suppresses nothing")]
-    [InlineData("aetswg-003-0074", "'aetswg-003-0074' names a retired rule and suppresses nothing")]
+    [InlineData("aetswg-004-9999", "'aetswg-004-9999' names no rule and suppresses nothing.")]
+    [InlineData("aetswg-099-*", "'aetswg-099-*' names no group and suppresses nothing.")]
+    [InlineData("aetswg-003-0074", "'aetswg-003-0074' names a retired rule and suppresses nothing.")]
     public void WellFormedEntryNamingNoLiveRule_IsReported(string entry, string message)
     {
         var result = SuppressionDirectiveParser.Parse($"aetswg:suppress aetswg-004-0001, {entry}");

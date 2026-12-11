@@ -383,7 +383,17 @@ function isLabelSite(site, tree) {
     return false;
 }
 
-/** Every `l10n.t("...")` in one file, with whether that use is a label. */
+/** Where a catalogue text is a MESSAGE: a notification's own text, its first argument. */
+function isMessageSite(site) {
+    const parent = site.parent;
+    return (
+        ts.isCallExpression(parent) &&
+        parent.arguments.indexOf(site) === 0 &&
+        /^show(Information|Warning|Error)Message$/.test(calleeName(parent))
+    );
+}
+
+/** Every `l10n.t("...")` in one file, with whether that use is a label or a message. */
 function catalogueCalls(file, source = fs.readFileSync(file, "utf8")) {
     const tree = ts.createSourceFile(
         file,
@@ -401,9 +411,11 @@ function catalogueCalls(file, source = fs.readFileSync(file, "utf8")) {
             (ts.isStringLiteral(node.arguments[0]) ||
                 ts.isNoSubstitutionTemplateLiteral(node.arguments[0]))
         ) {
+            const site = valueSite(node);
             found.push({
                 text: node.arguments[0].text,
-                label: isLabelSite(valueSite(node), tree),
+                label: isLabelSite(site, tree),
+                message: isMessageSite(site),
             });
         }
         ts.forEachChild(node, visit);

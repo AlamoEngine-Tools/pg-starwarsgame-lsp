@@ -426,7 +426,7 @@ export function register(
                     {
                         title: vscode.l10n.t("Set Localisation Project Format"),
                         placeHolder: vscode.l10n.t(
-                            "Load the project's text from which format? No files are converted",
+                            "Load the project's text from which format? No files are converted.",
                         ),
                     },
                 );

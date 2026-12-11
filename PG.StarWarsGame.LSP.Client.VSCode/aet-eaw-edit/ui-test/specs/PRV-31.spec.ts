@@ -21,7 +21,7 @@ describe("PRV-31", () => {
             const notes = await previewNotes(1);
             expect(notes.map((n) => n.tone)).toEqual(["warning"]);
             expect(notes.map((n) => n.id)).toEqual(["aetswg-014-0022"]);
-            expect(notes[0].text).toMatch(/: Emitters 0-1 - property 0x49 is not read by the game and has no effect$/);
+            expect(notes[0].text).toMatch(/: Emitters 0-1 - property 0x49 is not read by the game and has no effect\.$/);
         });
     });
 });

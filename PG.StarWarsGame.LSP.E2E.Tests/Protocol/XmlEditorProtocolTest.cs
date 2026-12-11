@@ -188,7 +188,7 @@ public sealed class XmlEditorProtocolTest(XmlScratchFixture fixture) : IClassFix
         await Task.Delay(500);
         lock (fixture.MessagesShown)
             Assert.Contains(fixture.MessagesShown.Skip(before),
-                m => m.Message == "Formatting refused: Not well-formed XML at line 4, column 19");
+                m => m.Message == "Formatting refused: Not well-formed XML at line 4, column 19.");
         document.Close();
     }
 

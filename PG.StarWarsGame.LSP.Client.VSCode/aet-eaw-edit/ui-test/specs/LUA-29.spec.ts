@@ -33,7 +33,7 @@ describe("LUA-29", () => {
         await browser.pause(1_000);
         // Empty of scripts: its one row says why.
         const placeholder = await Promise.all((await section.getVisibleItems()).map((i: any) => i.getLabel()));
-        expect(placeholder).toEqual(["No Lua debug session. Start one from Run and Debug (Attach to Empire at War)"]);
+        expect(placeholder).toEqual(["No Lua debug session. Start one from Run and Debug (Attach to Empire at War)."]);
 
         await browser.executeWorkbench((vscode) => vscode.commands.executeCommand("workbench.action.showCommands"));
         const input = await browser.$(".quick-input-widget .quick-input-box input");

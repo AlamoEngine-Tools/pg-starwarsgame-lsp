@@ -159,7 +159,7 @@ export class LuaScriptsViewProvider
             return [
                 this._info(
                     vscode.l10n.t(
-                        "No Lua debug session. Start one from Run and Debug (Attach to Empire at War)",
+                        "No Lua debug session. Start one from Run and Debug (Attach to Empire at War).",
                     ),
                 ),
             ];
@@ -336,7 +336,7 @@ export class LuaScriptsViewProvider
         const session = this._session;
         if (session === undefined) {
             void vscode.window.showWarningMessage(
-                vscode.l10n.t("No Lua debug session is active"),
+                vscode.l10n.t("No Lua debug session is active."),
             );
             return undefined;
         }

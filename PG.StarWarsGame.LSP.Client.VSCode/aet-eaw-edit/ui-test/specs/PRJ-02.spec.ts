@@ -22,7 +22,7 @@ describe("PRJ-02", () => {
         fs.rmSync(path.join(eaw, ".aetswg", "indices"), { recursive: true, force: true });
         await restartServer();
         cold = await copyBugReport("Basic + extended stats");
-        await notification((m) => m === "EaWEdit: Bug report info copied", 15_000);
+        await notification((m) => m === "EaWEdit: Bug report info copied.", 15_000);
         await restartServer();
         warm = await copyBugReport("Basic + extended stats");
     });

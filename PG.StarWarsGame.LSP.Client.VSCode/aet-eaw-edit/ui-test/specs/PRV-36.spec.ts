@@ -26,10 +26,10 @@ describe("PRV-36", () => {
             expect(notes.find((n) => n.tone === "info")?.id).toBe("aetswg-014-0023");
             expect(notes.find((n) => n.tone === "warning")?.id).toBe("aetswg-014-0022");
             expect(notes.find((n) => n.tone === "info")?.text).toMatch(
-                /: Emitter 0 - the Particle Editor's link group is not read by the game and has no effect$/,
+                /: Emitter 0 - the Particle Editor's link group is not read by the game and has no effect\.$/,
             );
             expect(notes.find((n) => n.tone === "warning")?.text).toMatch(
-                /: Emitter 0 - chunk 0x7F is not read by the game and has no effect$/,
+                /: Emitter 0 - chunk 0x7F is not read by the game and has no effect\.$/,
             );
         });
     });

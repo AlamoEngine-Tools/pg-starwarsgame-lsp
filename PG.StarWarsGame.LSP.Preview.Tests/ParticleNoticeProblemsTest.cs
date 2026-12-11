@@ -43,20 +43,20 @@ public sealed class ParticleNoticeProblemsTest
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleUnreadByGame, p.DiagnosticId);
                 Assert.Equal("warning", p.Severity);
-                Assert.Equal("Emitters 0-2 - chunk 0x7F is not read by the game and has no effect", p.Message);
+                Assert.Equal("Emitters 0-2 - chunk 0x7F is not read by the game and has no effect.", p.Message);
             },
             p =>
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleIgnoredByGame, p.DiagnosticId);
                 Assert.Equal("info", p.Severity);
                 Assert.Equal(
-                    "Emitters 0, 2 - the Particle Editor's link group is not read by the game and has no effect",
+                    "Emitters 0, 2 - the Particle Editor's link group is not read by the game and has no effect.",
                     p.Message);
             },
             p =>
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleUnreadByGame, p.DiagnosticId);
-                Assert.Equal("Particle system - chunk 0x7E is not read by the game and has no effect", p.Message);
+                Assert.Equal("Particle system - chunk 0x7E is not read by the game and has no effect.", p.Message);
             });
     }
 
@@ -93,20 +93,20 @@ public sealed class ParticleNoticeProblemsTest
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleIgnoredByGame, p.DiagnosticId);
                 Assert.Equal("info", p.Severity);
-                Assert.Equal("Emitters 0-2, 5 - property 0x06 is read past by the game and has no effect",
+                Assert.Equal("Emitters 0-2, 5 - property 0x06 is read past by the game and has no effect.",
                     p.Message);
             },
             p =>
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleUnreadByGame, p.DiagnosticId);
                 Assert.Equal("warning", p.Severity);
-                Assert.Equal("Emitters 0, 2 - property 0x49 is not read by the game and has no effect",
+                Assert.Equal("Emitters 0, 2 - property 0x49 is not read by the game and has no effect.",
                     p.Message);
             },
             p =>
             {
                 Assert.Equal(DiagnosticIds.PreviewParticleUnreadByGame, p.DiagnosticId);
-                Assert.Equal("Emitter 5 - property 0x7F is not read by the game and has no effect", p.Message);
+                Assert.Equal("Emitter 5 - property 0x7F is not read by the game and has no effect.", p.Message);
             });
     }
 
@@ -125,6 +125,6 @@ public sealed class ParticleNoticeProblemsTest
 
         var problem = Assert.Single(ParticleNoticeProblems.For(system, Messages));
 
-        Assert.Equal("Emitter 3 - property 0x06 is read past by the game and has no effect", problem.Message);
+        Assert.Equal("Emitter 3 - property 0x06 is read past by the game and has no effect.", problem.Message);
     }
 }

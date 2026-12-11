@@ -205,6 +205,20 @@ describe("host strings", () => {
         );
     });
 
+    // #530: a notification's own text is a message and owes a full stop; its buttons are labels.
+    it("marks the text of a notification as a message", () => {
+        const calls = (source) =>
+            catalogueCalls("fixture.ts", source).map((c) => `${c.text}|${c.message}`);
+        assert.deepEqual(
+            calls(
+                'vscode.window.showWarningMessage(vscode.l10n.t("No project."), vscode.l10n.t("Open folder"));\n' +
+                'void window.showErrorMessage(broken ? l10n.t("Save failed") : l10n.t("Not saved"));\n' +
+                'const m = l10n.t("Saved to {0}.", path);',
+            ),
+            ["No project.|true", "Open folder|false", "Save failed|true", "Not saved|true", "Saved to {0}.|false"],
+        );
+    });
+
     /** Every text the webviews show a reader comes from the same bundle. */
     it("finds no text written in place in the webviews", () => {
         const found = webviewFiles(

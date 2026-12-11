@@ -21,6 +21,27 @@ const LOWER_AFTER_COLON = /: ([a-z]+)(?![\w.\-/<])/;
 /** A sentence boundary before the last character: the text runs to more than one clause. */
 const INNER_BOUNDARY = /[.!?;:]\s/;
 
+/** A sentence that ends before the text does: a stop, then a capital, a quote, a tag or a bracket. */
+const SENTENCE_BOUNDARY = /[.!?]\s+(?=[A-Z'"<(\[])/;
+
+/** An abbreviation's stops, which end no sentence. */
+const ABBREVIATION = /\b(?:e\.g|i\.e)\./g;
+
+/**
+ * An ending that owes no full stop: one is there, or an ellipsis, a question, an exclamation, a
+ * colon - closing markup or a closing bracket after it included.
+ */
+const CLOSED = /[.?!:][_*)'"]*$/;
+
+/**
+ * A value at the end, after `: ` or ` - `: a path or a nested error. A full stop after it would be
+ * copied with the path, or double the nested error's own.
+ */
+const VALUE_AT_END = /(?:: | - )(?:\{\d+[^}]*\})+$/;
+
+/** An inserted part at the end that follows a full stop, and so carries its own. */
+const PART_AFTER_STOP = /\.\s?(?:\{\d+[^}]*\})+$/;
+
 /**
  * A count of the game's own data: a grouped number, or a number of things the game holds. A limit,
  * a port or a range is a number too, but it says what the author may write, not how many of
@@ -33,8 +54,9 @@ const COUNT =
  * The rules a text breaks.
  *
  * @param {string} text The text as the catalogue holds it.
- * @param {{label?: boolean}} [options] `label`: the text is a label or a one-clause tooltip, where a
- *     full stop decorates rather than separates.
+ * @param {{label?: boolean, sentence?: boolean}} [options] `label`: the text is a label or a
+ *     one-clause tooltip, where a full stop decorates rather than separates. `sentence`: the text is
+ *     a message, whose every sentence ends in a full stop, the only one included.
  * @returns {{rule: string, detail: string}[]} One entry per broken rule.
  */
 function textProblems(text, options = {}) {
@@ -62,6 +84,16 @@ function textProblems(text, options = {}) {
         !INNER_BOUNDARY.test(prose.slice(0, -1))
     ) {
         problems.push({rule: "label-stop", detail: "a one-clause label ends in a full stop"});
+    }
+
+    const end = text.trimEnd();
+    const open = end.length > 0 && !CLOSED.test(end) && !VALUE_AT_END.test(end) && !PART_AFTER_STOP.test(end);
+    // A text that starts in lower case is a part of another sentence, which carries the stop.
+    const part = /^[a-z]/.test(end);
+    if (open && !part && SENTENCE_BOUNDARY.test(prose.replace(ABBREVIATION, "eg"))) {
+        problems.push({rule: "final-stop", detail: "the last sentence ends without a full stop"});
+    } else if (open && options.sentence) {
+        problems.push({rule: "sentence-stop", detail: "a message ends without a full stop"});
     }
 
     const count = COUNT.exec(prose);

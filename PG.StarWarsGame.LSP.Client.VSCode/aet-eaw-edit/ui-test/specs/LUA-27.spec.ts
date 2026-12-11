@@ -44,7 +44,7 @@ describe("LUA-27", () => {
 
     it("refuses a launch with no program", async () => {
         expect((await refusal("Aet no program")).join("\n")).toContain(
-            'No game executable is configured. Set "program" in the launch configuration to the debug build of the game',
+            'No game executable is configured. Set "program" in the launch configuration to the debug build of the game.',
         );
     });
 

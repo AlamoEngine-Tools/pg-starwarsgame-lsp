@@ -51,7 +51,7 @@ describe("LUA-02", () => {
         await notification(
             (m) =>
                 m ===
-                'EaWEdit: Lua analyzer not found - C:\\nope\\emmylua_ls.exe. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one',
+                'EaWEdit: Lua analyzer not found - C:\\nope\\emmylua_ls.exe. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
         );
         expect(serverStarts()).toBe(starts);
         await hoverWhen(interdictor, { line: 112, text: "FindDeadlyEnemy" }, (c) => c.join("\n").includes("---"));

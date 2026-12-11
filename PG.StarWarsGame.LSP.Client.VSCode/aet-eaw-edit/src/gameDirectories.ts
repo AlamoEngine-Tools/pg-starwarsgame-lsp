@@ -38,7 +38,7 @@ export function gameDirectoryProblem(
         );
     }
     return l10n.t(
-        'EaWEdit: "{0}" holds no Data folder - {1}. Fix it, or clear it to find the game by itself',
+        'EaWEdit: "{0}" holds no Data folder - {1}. Fix it, or clear it to find the game by itself.',
         setting,
         directory,
     );

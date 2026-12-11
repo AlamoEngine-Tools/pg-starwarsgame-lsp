@@ -45,7 +45,7 @@ describe("SET-14", () => {
 
     it("answers Select Project with one project open", async () => {
         await command("aet-eaw-edit.lsp.selectProject");
-        await notification((m) => m === "EaWEdit: One project open", 15_000);
+        await notification((m) => m === "EaWEdit: One project open.", 15_000);
     });
 
     it("words the float-for-integer warning and its fix", async () => {

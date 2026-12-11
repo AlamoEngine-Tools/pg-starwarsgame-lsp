@@ -637,7 +637,7 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
     {
         await Assert.ThrowsAnyAsync<Exception>(ScriptsAsync);
 
-        Assert.Equal("Not attached to the game", _harness.LastErrorMessage());
+        Assert.Equal("Not attached to the game.", _harness.LastErrorMessage());
     }
 
     [Fact]

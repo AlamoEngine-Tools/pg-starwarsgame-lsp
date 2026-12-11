@@ -146,7 +146,8 @@ public sealed class LuaRenameHandlerAnalyzerFallbackTest
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             handler.RenameAsync(RenameAt(ModScript), CancellationToken.None));
 
-        Assert.Equal("Rename refused: It edits api.d.lua, which is not one of this project's scripts", refusal.Message);
+        Assert.Equal("Rename refused: It edits api.d.lua, which is not one of this project's scripts.",
+            refusal.Message);
     }
 
     /// <summary>Nothing parsed is still ours: the refusal stands and the analyzer is not asked.</summary>

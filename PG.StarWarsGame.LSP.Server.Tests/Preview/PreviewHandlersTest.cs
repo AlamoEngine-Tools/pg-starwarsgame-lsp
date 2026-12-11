@@ -1188,7 +1188,7 @@ public sealed class PreviewHandlersTest
         Assert.Null(result.Error);
         Assert.Equal("p_rb_station_damage.alo", result.File);
         var problem = Assert.Single(result.Problems);
-        Assert.Equal("Emitters 0-2 - property 0x06 is read past by the game and has no effect", problem.Message);
+        Assert.Equal("Emitters 0-2 - property 0x06 is read past by the game and has no effect.", problem.Message);
     }
 
     [Fact]
