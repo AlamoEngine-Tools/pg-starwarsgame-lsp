@@ -21,8 +21,8 @@ import {
 import { LIFECYCLE_TOKENS } from "../palette";
 import { type SimLenses } from "../SimDock";
 import { type Branches } from "./branches";
-import { K_LABEL } from "./constants";
 import { type EditorCore } from "./core";
+import { edgeTracer } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
 import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
@@ -375,7 +375,8 @@ export function simHandle(
                 return flowByEdge.size > 0;
             }
             const { k, x, y } = area.area.transform;
-            const bezier = k >= K_LABEL;
+            // On the routes the edges under it take (see drawLodTo): square-cornered at every zoom.
+            const trace = edgeTracer(core, ctx, { k, x, y, w, h });
             const colour = colourResolver(container);
             ctx.strokeStyle = colour(LIFECYCLE_TOKENS.Fired);
             ctx.lineCap = "round";
@@ -394,30 +395,8 @@ export function simHandle(
                     if (s !== state) {
                         continue;
                     }
-                    const a = graphModel.get(edge.fromId),
-                        b = graphModel.get(edge.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    const x1 = (a.x + a.w) * k + x,
-                        y1 = (a.y + a.h / 2) * k + y;
-                    const x2 = b.x * k + x,
-                        y2 = (b.y + b.h / 2) * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    }
-                    any = true;
-                    ctx.moveTo(x1, y1);
-                    if (bezier) {
-                        const dx = Math.max(20, Math.abs(x2 - x1) * 0.4);
-                        ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
-                    } else {
-                        ctx.lineTo(x2, y2);
+                    if (trace(edge)) {
+                        any = true;
                     }
                 }
                 if (any) {

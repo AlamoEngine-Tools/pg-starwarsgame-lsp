@@ -13,6 +13,26 @@ namespace PG.StarWarsGame.LSP.Schema.Tests;
 /// </summary>
 public sealed class EawSchemaStoryTypeLabelTest
 {
+    /// <summary>The longest label a palette tile shows on its two lines.</summary>
+    private const int MaxLabelLength = 28;
+
+    /// <summary>The longest an allow-listed label may run.</summary>
+    private const int MaxLongLabelLength = 35;
+
+    /// <summary>
+    ///     Labels longer than <see cref="MaxLabelLength" /> on purpose, each by name: the reward's own name
+    ///     does not say that it switches something on or off, so its label says Toggle (the maintainer,
+    ///     2026-12-09). Not a blanket raise of the limit: any other label still has to fit.
+    /// </summary>
+    private static readonly HashSet<string> LongLabels = new(StringComparer.Ordinal)
+    {
+        "ENABLE_CAMPAIGN_VICTORY_MOVIE",
+        "ENABLE_GALACTIC_CORRUPTION_HOLOGRAM",
+        "RESTRICT_AUTORESOLVE",
+        "RESTRICT_BLACK_MARKET",
+        "RESTRICT_CORRUPTION"
+    };
+
     public static TheoryData<string> Enums => ["StoryEventType", "StoryRewardType"];
 
     private static IReadOnlyList<RawEnumValueDefinition> Values(string enumName)
@@ -61,7 +81,7 @@ public sealed class EawSchemaStoryTypeLabelTest
         var offenders = Values(enumName)
             .Select(v => (v.Name, Label: Label(v)))
             .Where(x => !string.IsNullOrWhiteSpace(x.Label))
-            .Where(x => x.Label!.Length > 28
+            .Where(x => x.Label!.Length > (LongLabels.Contains(x.Name) ? MaxLongLabelLength : MaxLabelLength)
                         || x.Label.Split(' ').Length > 4
                         || x.Label.EndsWith('.')
                         || !char.IsAsciiLetterUpper(x.Label[0])
@@ -87,5 +107,18 @@ public sealed class EawSchemaStoryTypeLabelTest
             .ToList();
 
         Assert.True(offenders.Count == 0, $"{enumName} labels that are identifiers: " + string.Join(", ", offenders));
+    }
+
+    // The allow-list stays exact: an entry names a reward type whose label still needs it, so a type
+    // renamed or a label shortened takes its exception with it.
+    [Fact]
+    public void TheLongLabelAllowList_NamesOnlyRewardsWhoseLabelNeedsIt()
+    {
+        var rewards = StoryEventSchema.AllRewards().ToDictionary(v => v.Name, Label, StringComparer.Ordinal);
+        var stale = LongLabels
+            .Where(name => !rewards.TryGetValue(name, out var label) || (label?.Length ?? 0) <= MaxLabelLength)
+            .ToList();
+
+        Assert.True(stale.Count == 0, "Allow-listed rewards that no longer need it: " + string.Join(", ", stale));
     }
 }

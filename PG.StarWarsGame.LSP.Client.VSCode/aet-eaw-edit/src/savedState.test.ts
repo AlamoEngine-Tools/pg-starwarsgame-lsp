@@ -50,7 +50,7 @@ function emptyView(): ViewStateDto {
 }
 
 function emptyUser(): UserStateDto {
-    return { docks: [], rooms: [], screens: [] };
+    return { docks: [], rooms: [], screens: [], canvases: [] };
 }
 
 /**
@@ -98,6 +98,7 @@ function server(
                         docks: put(user.docks, p.path, p.dock),
                         rooms: put(user.rooms, p.path, p.room),
                         screens: put(user.screens, p.path, p.screen),
+                        canvases: put(user.canvases, p.path, p.canvas),
                     };
                     return Promise.resolve({ ok: true, value: user });
                 default:
@@ -419,9 +420,39 @@ describe("user saved state", () => {
                     dock: { _type: "aetswg.DockSize", width: 300 },
                     room: null,
                     screen: null,
+                    canvas: null,
                 },
             },
         ]);
+    });
+
+    it("shows the story graph's grid until it is turned off, and keeps that at the canvas's UI path", async () => {
+        const srv = server();
+        const state = new UserSavedState(memento().scope);
+        await state.attach(srv.gateway);
+
+        assert.deepEqual(state.storyCanvas.read(), { grid: true });
+
+        state.storyCanvas.save({ grid: false });
+        await state.settled();
+
+        assert.deepEqual(srv.sets(), [
+            {
+                method: "aet/setUserEntry",
+                params: {
+                    path: "storyGraph/canvas",
+                    dock: null,
+                    room: null,
+                    screen: null,
+                    canvas: { _type: "aetswg.CanvasView", grid: false },
+                },
+            },
+        ]);
+        assert.deepEqual(state.storyCanvas.read(), { grid: false });
+
+        const again = new UserSavedState(memento().scope);
+        await again.attach(srv.gateway);
+        assert.deepEqual(again.storyCanvas.read(), { grid: false });
     });
 
     it("writes the room without the old hand-rolled version, and reads it back current", async () => {

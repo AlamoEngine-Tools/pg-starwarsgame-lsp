@@ -21,6 +21,7 @@ import {
     type MementoSlot,
 } from "./mementoSlot";
 import {
+    type CanvasView,
     isGeometry,
     ProjectSavedState,
     type StateGateway,
@@ -51,6 +52,8 @@ export interface Stores {
     readonly viewerSettings: MementoSlot<ViewerSettings>;
     /** The screen the encyclopedia card is drawn for. Per person: the display the modder targets. In the user state. */
     readonly encyclopediaScreen: MementoSlot<EncyclopediaScreen>;
+    /** Whether the story graph's canvas shows its dotted grid. Per person: a viewing habit. In the user state. */
+    readonly storyCanvas: MementoSlot<CanvasView>;
     /** The key of the project last picked for this window, when one was. */
     readonly chosenProject: MementoSlot<string | undefined>;
     /** The folders whose project file offer was declined for good. */
@@ -97,6 +100,7 @@ export function createStores(
         panelLayout: user.panelLayout,
         viewerSettings: user.viewerSettings,
         encyclopediaScreen: user.encyclopediaScreen,
+        storyCanvas: user.storyCanvas,
         chosenProject: mementoSlot(
             "aet-eaw-edit.chosenProject",
             optionalString,

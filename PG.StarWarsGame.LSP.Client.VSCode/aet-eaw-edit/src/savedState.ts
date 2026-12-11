@@ -61,6 +61,7 @@ export const UI_PATHS = {
     faction: "preview/faction",
     room: "preview/room",
     encyclopediaScreen: "encyclopedia/screen",
+    storyCanvas: "storyGraph/canvas",
 } as const;
 
 /** A dialog's old id, `loc.add-language`, as the UI path it is kept under now. */
@@ -404,6 +405,8 @@ export class UserSavedState {
     readonly panelLayout: MementoSlot<PanelLayout>;
     readonly viewerSettings: MementoSlot<ViewerSettings>;
     readonly encyclopediaScreen: MementoSlot<EncyclopediaScreen>;
+    /** What the story graph's canvas draws behind its nodes: the dotted grid. Per person, a viewing habit. */
+    readonly storyCanvas: MementoSlot<CanvasView>;
 
     private user: UserStateDto | undefined;
     private gateway: StateGateway | undefined;
@@ -429,6 +432,10 @@ export class UserSavedState {
         this.encyclopediaScreen = {
             read: () => this.readScreen(),
             save: (value) => this.saveScreen(value),
+        };
+        this.storyCanvas = {
+            read: () => this.readCanvas(),
+            save: (value) => this.apply(canvasEntry(canvasViewFrom(value))),
         };
     }
 
@@ -561,6 +568,15 @@ export class UserSavedState {
         this.apply(screenEntry(encyclopediaScreenFrom(value)));
     }
 
+    /** New with the user document, so it has no memento to carry over: the default until a server answers. */
+    private readCanvas(): CanvasView {
+        return canvasViewFrom(
+            this.user === undefined
+                ? undefined
+                : entryAt(this.user.canvases, UI_PATHS.storyCanvas),
+        );
+    }
+
     /**
      * Takes a change into what is read at once and sends it on. With no server to send it to, it is
      * kept for the session only, as a memento slot never had to.
@@ -577,6 +593,9 @@ export class UserSavedState {
             screens: entry.screen
                 ? put(user.screens, entry.path, entry.screen)
                 : user.screens,
+            canvases: entry.canvas
+                ? put(user.canvases, entry.path, entry.canvas)
+                : user.canvases,
         };
         const gateway = this.gateway;
         if (gateway !== undefined && this.answered) {
@@ -599,6 +618,7 @@ export class UserSavedState {
                 .map(asStored("dock")),
             rooms: [roomEntry(this.readRoom())].map(asStored("room")),
             screens: [screenEntry(this.readScreen())].map(asStored("screen")),
+            canvases: [],
         };
     }
 
@@ -619,6 +639,7 @@ export class UserSavedState {
             dock: null,
             room: null,
             screen: null,
+            canvas: null,
             ...entry,
         });
         if (answered.ok) {
@@ -652,6 +673,23 @@ function screenEntry(screen: EncyclopediaScreen): UserEntry {
             width: screen.width,
             height: screen.height,
         }),
+    };
+}
+
+/** What a graph canvas draws behind its nodes that is the reader's choice. */
+export interface CanvasView {
+    grid: boolean;
+}
+
+/** A stored canvas view, trusting nothing: the grid shows unless it was turned off. */
+export function canvasViewFrom(value: unknown): CanvasView {
+    return { grid: asRecord(value)?.grid !== false };
+}
+
+function canvasEntry(view: CanvasView): UserEntry {
+    return {
+        path: UI_PATHS.storyCanvas,
+        canvas: typed(DATA_OBJECT_TYPES.canvasView, { grid: view.grid }),
     };
 }
 

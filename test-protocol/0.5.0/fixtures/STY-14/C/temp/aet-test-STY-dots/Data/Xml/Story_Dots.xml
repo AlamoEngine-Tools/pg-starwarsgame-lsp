@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!-- Where an event's edges start and end. Opening writes a flag Reacts reads (a reward edge from
+     Opening's reward dot) and is a prerequisite of Reacts (an edge from the band). Lonely writes a
+     flag nothing reads, so its reward dot is hollow. Reacts pays credits, which link to nothing, so
+     it has no reward dot. Finale needs Opening and Lonely together, through an AND junction. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Ready</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Reacts">
+    <Event_Type>STORY_FLAG</Event_Type>
+    <Event_Param1>Ready</Event_Param1>
+    <Event_Param2>1</Event_Param2>
+    <Reward_Type>CREDITS</Reward_Type>
+    <Reward_Param1>100</Reward_Param1>
+    <Prereq>Opening</Prereq>
+  </Event>
+  <Event Name="Lonely">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>5</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Unread</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Finale">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>20</Event_Param1>
+    <Prereq>Opening Lonely</Prereq>
+  </Event>
+</Story>

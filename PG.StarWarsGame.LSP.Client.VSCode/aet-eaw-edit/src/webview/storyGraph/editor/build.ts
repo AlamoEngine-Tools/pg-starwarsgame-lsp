@@ -13,12 +13,19 @@ import { battleOrderEdges } from "../battleOrder";
 import { layoutEntryKey, nodeLayoutKey } from "../layoutReuse";
 import { shouldWindow } from "../lodPolicy";
 import { arrangePositions } from "../modelArrange";
+import { rewardLinkedIds } from "../rewardDot";
+import { edgeMerges, mergingTargets, samePoints } from "../edgeRoute";
 import { type Branches } from "./branches";
 import { andJunctionId } from "./constants";
 import { type EditorCore } from "./core";
 import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
-import { StoryConnection, StoryNode, overviewToken } from "./node";
+import {
+    StoryConnection,
+    StoryNode,
+    overviewToken,
+    sourceOutputOf,
+} from "./node";
 import { type NodeOps } from "./nodeOps";
 
 export function createBuild(
@@ -170,6 +177,8 @@ export function createBuild(
         const branches = branchIndex(nodes);
         const hasIn = new Set(edges.map((e) => e.toId));
         const hasOut = new Set(edges.map((e) => e.fromId));
+        const rewardLinked = rewardLinkedIds(edges, (id) => incoming.get(id));
+        const merging = mergingTargets(edges, (id) => incoming.get(id));
         const incomingConnections = new Set(
             edges.map((e) => connectionKey(e.fromId, e.toId, e.kind)),
         );
@@ -228,17 +237,20 @@ export function createBuild(
                         needsIn,
                         needsOut,
                     );
+                    rebuilt.rewardLinked = rewardLinked.has(dto.id);
                     decorateFromSim(rebuilt);
                     await editor.addNode(rebuilt);
                     if (position) {
                         await area.translate(rebuilt.id, position);
                     }
                 } else {
+                    existing.rewardLinked = rewardLinked.has(dto.id);
                     await remeasure(existing, dto);
                 }
             } else {
                 const node = new StoryNode(session, dto, needsIn, needsOut);
                 node.branchGlow = branchOfNodeId(dto.id, branches);
+                node.rewardLinked = rewardLinked.has(dto.id);
                 decorateFromSim(node);
                 await editor.addNode(node);
                 const key = nodeLayoutKey(dto);
@@ -302,19 +314,44 @@ export function createBuild(
             const source = editor.getNode(edge.fromId);
             const target = editor.getNode(edge.toId);
             if (source && target) {
-                await editor.addConnection(
-                    new StoryConnection(
-                        source,
-                        target,
-                        edge.kind,
-                        edgeBranchFrom(
-                            edge.fromId,
-                            edge.toId,
-                            edge.kind,
-                            branches,
-                        ),
-                    ),
+                const connection = new StoryConnection(
+                    source,
+                    target,
+                    edge.kind,
+                    edgeBranchFrom(edge.fromId, edge.toId, edge.kind, branches),
+                    sourceOutputOf(edge, source.dto),
                 );
+                connection.merges = edgeMerges(edge, merging);
+                connection.waypoints =
+                    session.waypoints.get(
+                        connectionKey(edge.fromId, edge.toId, edge.kind),
+                    ) ?? [];
+                await editor.addConnection(connection);
+            }
+        }
+
+        // An edge added or removed elsewhere can start or end a merge at a target already drawn,
+        // and the graph message that brought this patch carried the stored corners anew.
+        for (const connection of editor.getConnections()) {
+            const merges = edgeMerges(
+                { toId: connection.target, kind: connection.kind },
+                merging,
+            );
+            const waypoints =
+                session.waypoints.get(
+                    connectionKey(
+                        connection.source,
+                        connection.target,
+                        connection.kind,
+                    ),
+                ) ?? [];
+            if (
+                connection.merges !== merges ||
+                !samePoints(connection.waypoints, waypoints)
+            ) {
+                connection.merges = merges;
+                connection.waypoints = waypoints;
+                await area.update("connection", connection.id);
             }
         }
 

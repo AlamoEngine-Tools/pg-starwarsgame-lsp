@@ -141,7 +141,7 @@
   speaker. Weapon settings and Damage log stop at the same edge of the stage, and the tail shows which pill
   each belongs to ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
 - **Display names for story types** - the story graph's palette names an event or reward type in words, such
-  as *Time elapsed* for `STORY_ELAPSED`, on a smaller tile, and an event's tile carries a glyph of its own.
+  as *Seconds Elapsed* for `STORY_ELAPSED`, on a smaller tile, and an event's tile carries a glyph of its own.
   The tile's tooltip holds the technical name, and the palette's search finds a type by either name; a tile
   found by its technical name alone shows that name while the search is set. The new setting
   `aet-eaw-edit.editors.storyTypeNames` switches the tiles to the technical names, in a graph that is open
@@ -176,10 +176,9 @@
   that mode, so the graph shows the events the pattern means. The branch, the lifecycle and the plot
   state are pills on the line above the field. The filter icon clears all four and keeps the mode
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
-- **View controls only in the dock's foot** - the story graph's foot holds the minimap, the canvas
-  tools at its right - zoom in, zoom out, fit, arrange and the two lanes - and a zoom slider with the
-  zoom in percent under them, which follows the wheel and zooms about the middle of the view. The
-  encyclopedia card's zoom is the same slider, its size in percent where it read `Zoom 3.00x`
+- **View controls only in the dock's foot** - the story graph's foot holds the minimap and the canvas
+  tools, and nothing else; the zoom follows the wheel and zooms about the middle of the view. The
+  encyclopedia card's zoom is a slider, its size in percent where it read `Zoom 3.00x`
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
 - **The simulation trace's search on the plate** - the story simulation's trace is searched from the
   same plate, on the trace panel's lower right corner, and its copy button stands in the panel's bar.
@@ -300,9 +299,49 @@
   keeps the objects of any faction picked, with a pin like the other two. A variant without an affiliation of
   its own shows its base's, the game's own variants included. The column's filter narrows the loaded rows
   ([#286](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/286))
+- **A story event card with a headband and a reward strip** - an event's card opens with a band in its
+  trigger's colour: the trigger's glyph and type over the event's name, the type named in the form the
+  `aet-eaw-edit.editors.storyTypeNames` setting picks and the other form in its tooltip. The trigger's
+  parameters follow, then the reward as a strip in its own colour with its glyph, its name and its remove
+  button, then General. Every reward type has a glyph, and the palette's reward tiles show it. The schema's
+  display names are the reviewed ones ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Dots on the card, and square-cornered edges** - a requirement leaves and enters an event at the dots on
+  its band. A reward that names an event, a branch, a flag or a plot file, or plays a speech or a movie
+  someone waits for, has a dot on its strip, and its edges leave from there; the dot is hollow while nothing
+  is at the other end. Every edge runs square-cornered, at every zoom, with its arrowhead and its kind's
+  colour and dash. Edges of one kind that meet at one event without a junction join at a hollow dot in front
+  of it ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Waypoints on an edge** - in Edit mode a double-click on an edge adds a corner where it was clicked; a
+  corner drags, and a double-click on it or Delete removes it. The corners are saved with the layout, per
+  edge, in `.aetswg/story-layout.json`, and Arrange keeps them
+  ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Linking a reward from its dot** - in Edit mode a wire drawn from a reward's dot lights the events and
+  battles the reward can reach, by the rules its edges follow, and dims the rest. Let go on one, the reward's
+  parameter names it; on one that cannot take it, nothing changes and the status line says why. Let go on
+  empty canvas, a list opens there with a filter: New - an event that reads the reward's flag, an untyped
+  event named in the parameter, a battle through the tactical link form - and Existing, with the targets out
+  of reach counted on one row with their reasons. A reward's edge is not pulled off on the canvas: it changes
+  through the reward's parameter ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Thread and chapter regions, and a dotted grid** - a thread or a chapter is a tinted region without a
+  border, titled above it in its colour; with both on, the thread is the region and the chapter a dashed
+  outline over it, titled at its foot. The canvas draws a dotted grid behind the nodes, on until it is turned
+  off; the choice is kept per person in `~/.aetswg/settings/user.state.json`
+  ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **Plates and blocks zoomed out, and the minimap in colour** - between 12% and 32% an event is a plate: its
+  outline, the band in the trigger's colour with the name, the reward strip and the dots. Below 12% it is a
+  block in the trigger's colour with a line in the reward's colour, in the lifecycle colour while a
+  simulation runs. The minimap draws the same blocks and, with the thread lanes on, the thread regions
+  ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
+- **The canvas tools as pills over the minimap** - the minimap takes the whole of the story graph's foot,
+  centred. The thread lanes, chapter lanes and dotted grid stand in a pill on its right edge; zoom out, the
+  zoom in percent, zoom in, fit and arrange in a pill on its lower-right corner. The zoom slider is gone from
+  the story graph ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 
 ### Fixes
 
+- **The story graph is sharp at every zoom** - zoomed in to edit a field, a card's text was a stretched
+  picture of the card drawn at another zoom. The cards are drawn again at the zoom the view settles at
+  ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Tag names follow the game's own matching** - the game reads a tag in any letter case, except `Active_Plot`
   in a plot manifest, which only an exact spelling makes active. A mis-cased `Suspended_Plot` is no longer
   reported: the game never reads that name, and every element of a manifest other than `Active_Plot` and

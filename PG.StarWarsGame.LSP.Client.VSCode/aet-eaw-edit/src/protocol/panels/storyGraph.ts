@@ -9,6 +9,7 @@ import type {
     StoryDiagnosticDto,
     StoryGraphEdgeDto,
     StoryGraphNodeDto,
+    StoryLayoutEdgeDto,
     StoryLayoutEntryDto,
     StoryNoteDto,
     StoryParamSchemaDto,
@@ -38,6 +39,12 @@ export interface StoryGraphSetLanePref {
     showChapterLanes: boolean;
 }
 
+/** The canvas's dotted grid, kept as the person's preference. */
+export interface StoryGraphSetCanvasView {
+    type: "setCanvasView";
+    grid: boolean;
+}
+
 /** Re-fetch the graph under these filters. */
 export interface StoryGraphFetch {
     type: "fetch";
@@ -58,10 +65,11 @@ export interface StoryGraphCommand {
     confirm?: string;
 }
 
-/** The node positions to store. */
+/** The node positions to store, and the edges whose corners changed. */
 export interface StoryGraphSaveLayout {
     type: "saveLayout";
     entries: StoryLayoutEntryDto[];
+    edges?: StoryLayoutEdgeDto[];
 }
 
 /** Commit the staged batch. */
@@ -139,6 +147,7 @@ export interface StoryGraphRevealScope {
 export type StoryGraphToHost =
     | StoryGraphReady
     | StoryGraphSetLanePref
+    | StoryGraphSetCanvasView
     | StoryGraphFetch
     | StoryGraphOpenXml
     | StoryGraphCommand
@@ -198,6 +207,8 @@ export interface StoryGraphGraph {
     branches?: string[];
     threads?: string[];
     layout: StoryLayoutEntryDto[];
+    /** The corners set on the graph's edges. */
+    waypoints?: StoryLayoutEdgeDto[];
 }
 
 /** The simulation's state after a request, or null when there is none. */
@@ -245,6 +256,12 @@ export interface StoryGraphWorkspaceSettings {
     type: "workspaceSettings";
     showThreadLanes: boolean;
     showChapterLanes: boolean;
+}
+
+/** The person's view of the canvas: whether it shows the dotted grid. */
+export interface StoryGraphCanvasView {
+    type: "canvasView";
+    grid: boolean;
 }
 
 /** Which experimental modes the settings allow. */
@@ -297,6 +314,7 @@ export type StoryGraphToWebview =
     | StoryGraphDiagnostics
     | StoryGraphInvalidate
     | StoryGraphWorkspaceSettings
+    | StoryGraphCanvasView
     | StoryGraphAvailableModes
     | StoryGraphTypeNames
     | StoryGraphConfirmStageResult

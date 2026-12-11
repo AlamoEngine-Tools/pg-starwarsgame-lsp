@@ -20,6 +20,7 @@ import { type Branches } from "./branches";
 import { type Build } from "./build";
 import { type EditorCore } from "./core";
 import { type EditorHandle } from "./handle";
+import { eventLabels } from "./labels";
 import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
 import { StoryNode, overviewToken } from "./node";
@@ -47,6 +48,7 @@ export function graphHandle(
     | "refreshNode"
     | "patchEventNode"
     | "repaintNodes"
+    | "repaintAllNodes"
     | "repaintBranchColours"
     | "destroy"
 > {
@@ -265,10 +267,7 @@ export function graphHandle(
             return best ?? threads[0] ?? null;
         },
         eventLabels(): string[] {
-            return editor
-                .getNodes()
-                .filter((n) => n.dto.kind === "Event")
-                .map((n) => n.dto.label);
+            return eventLabels(core);
         },
         createStagingJunction(
             position: { x: number; y: number },
@@ -338,6 +337,11 @@ export function graphHandle(
                 if (editor.getNode(id)) {
                     void area.update("node", id);
                 }
+            }
+        },
+        repaintAllNodes(): void {
+            for (const node of editor.getNodes()) {
+                void area.update("node", node.id);
             }
         },
         repaintBranchColours(): void {

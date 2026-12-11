@@ -13,6 +13,7 @@
 // the host; the editor holds none, so it runs wherever a page mounts it.
 
 import {
+    type StoryLayoutEdgeDto,
     type StoryLayoutEntryDto,
     type StoryParamOptionDto,
 } from "../../../protocol";
@@ -49,6 +50,14 @@ export interface StoryEditorHandlers {
     ): void;
     /** Nodes were moved: the host keeps where they are. */
     layoutChanged(entries: StoryLayoutEntryDto[]): void;
+    /** An edge's corners changed: the host keeps them. */
+    waypointsChanged(edges: StoryLayoutEdgeDto[]): void;
+    /** A wire from a reward's dot was let go on empty canvas, at a client point. */
+    rewardWireReleased(
+        sourceId: string,
+        clientX: number,
+        clientY: number,
+    ): void;
     /** An event's plot file is asked for, at a line. */
     xmlRequested(threadUri: string, line: number): void;
     /** A reference-typed parameter value is asked for where it is defined. */

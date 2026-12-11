@@ -116,7 +116,8 @@ export function createModel(
                 });
             }
         }
-        const pad = 24;
+        // About 20 px around the nodes, as the reference draws its groups.
+        const pad = 20;
         return [...groups.entries()].map(([key, g]) => ({
             key,
             title: g.title,

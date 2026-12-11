@@ -10,7 +10,7 @@
 export const TYPE_NAMES_SETTING = "aet-eaw-edit.editors.storyTypeNames";
 
 /**
- * Which name a tile shows: the schema's display name for the type - Time elapsed - or the name XML
+ * Which name a tile shows: the schema's display name for the type - Seconds Elapsed - or the name XML
  * writes - STORY_ELAPSED.
  */
 export type TypeNameMode = "display" | "technical";

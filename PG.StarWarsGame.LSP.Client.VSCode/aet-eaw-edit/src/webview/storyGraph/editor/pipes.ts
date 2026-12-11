@@ -13,6 +13,7 @@ import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
 import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { REWARD_OUTPUT, rewardEdgeFixedText } from "./rewardWiring";
 
 export function installPipes(
     core: EditorCore,
@@ -43,6 +44,11 @@ export function installPipes(
     editor.addPipe((context) => {
         if (context.type === "connectioncreate" && !core.applyingServerGraph) {
             if (session.mode !== "edit") {
+                return undefined;
+            }
+            // The reward's dot carries the edges the reward's parameters make, never a requirement:
+            // its wire writes the parameter (rewardWiring) and never becomes a connection here.
+            if (context.data.sourceOutput === REWARD_OUTPUT) {
                 return undefined;
             }
             const source = editor.getNode(context.data.source);
@@ -122,6 +128,11 @@ export function installPipes(
                 return undefined;
             } // freeze: block the local removal too
             const removed = context.data as StoryConnection;
+            // A reward's edge is its parameter: it changes on the card, never by pulling it off.
+            if (removed.sourceOutput === REWARD_OUTPUT) {
+                bus.emit("status", rewardEdgeFixedText());
+                return undefined;
+            }
             const source = editor.getNode(removed.source);
             const target = editor.getNode(removed.target);
             if (

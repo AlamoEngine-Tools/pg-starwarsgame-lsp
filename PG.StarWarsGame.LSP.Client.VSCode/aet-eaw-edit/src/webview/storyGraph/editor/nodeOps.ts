@@ -8,6 +8,7 @@
 import { StoryGraphNodeDto } from "../../../protocol";
 import { battleKeyOfNode } from "../../../storyBattles";
 import { boxNodeSize } from "../battleOrder";
+import { edgeKey } from "../edgeRoute";
 import { andJunctionId } from "./constants";
 import { type EditorCore } from "./core";
 import { EVENT_NODE_WIDTH, StoryNode, estimateEventNodeHeight } from "./node";
@@ -70,11 +71,7 @@ export function createNodeOps(core: EditorCore) {
     const layoutKey = (dto: StoryGraphNodeDto): string =>
         `${dto.threadUri ?? ""} ${dto.label}`.toLowerCase();
 
-    const connectionKey = (
-        fromId: string,
-        toId: string,
-        kind: string,
-    ): string => `${fromId}>${toId}|${kind}`;
+    const connectionKey = edgeKey;
 
     const average = (
         positions: { x: number; y: number }[],

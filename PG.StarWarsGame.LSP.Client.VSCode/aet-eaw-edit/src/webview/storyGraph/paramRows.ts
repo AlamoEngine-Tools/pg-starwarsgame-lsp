@@ -51,3 +51,30 @@ export function paramRowSpecs(
     rows.sort((a, b) => a.position - b.position);
     return rows;
 }
+
+/**
+ * How many rows `paramRowSpecs` gives, without building them: every declared param, and every slot
+ * the XML holds beyond those, once. For what only needs a node's height - the overview canvas and
+ * the minimap ask for every event of a campaign on every pan and zoom frame.
+ */
+export function paramRowCount(
+    existing: { position: number; value: string }[] | null | undefined,
+    schema: StoryParamSchemaDto[],
+): number {
+    const params = existing ?? [];
+    let count = schema.length;
+    for (let i = 0; i < params.length; i++) {
+        const position = params[i].position;
+        if (schema.some((p) => p.position === position)) {
+            continue;
+        }
+        let repeated = false;
+        for (let j = 0; j < i && !repeated; j++) {
+            repeated = params[j].position === position;
+        }
+        if (!repeated) {
+            count += 1;
+        }
+    }
+    return count;
+}

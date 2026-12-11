@@ -34,7 +34,8 @@ public static class ViewDataObjects
         new("aetswg.WeaponBench", V1, typeof(WeaponBench)),
         new("aetswg.PreviewFaction", V1, typeof(PreviewFaction)),
         new("aetswg.EncyclopediaScreen", V1, typeof(EncyclopediaScreen)),
-        new("aetswg.TileLayout", V1, typeof(TileLayout))
+        new("aetswg.TileLayout", V1, typeof(TileLayout)),
+        new("aetswg.CanvasView", V1, typeof(CanvasView))
     ];
 
     /// <summary>Each object's shape at its version. See <see cref="DocumentSignature" />.</summary>
@@ -46,8 +47,17 @@ public static class ViewDataObjects
         new("aetswg.WeaponBench", V1, "5c5dbe44483120cc7d89e51d862e0d274257f6f6747c11d378ebdf4320c78652"),
         new("aetswg.PreviewFaction", V1, "8fbbf9aec914bc46a5d2dc4aebf2aabe39530a6510a4a84d6b358b5e6ad70752"),
         new("aetswg.EncyclopediaScreen", V1, "fac40621fa189945e641df7265f1e62cda122c542cfd53cc3565ee6ecc4f1dec"),
-        new("aetswg.TileLayout", V1, "e7724c6fb019292e09546575ded20edf0ea1c6ad6711d5c7658d787e1e170c42")
+        new("aetswg.TileLayout", V1, "e7724c6fb019292e09546575ded20edf0ea1c6ad6711d5c7658d787e1e170c42"),
+        new("aetswg.CanvasView", V1, "73f04c5eb612333f0db7f26f585e32ffa29eb6728f84f9e96c2bc7b394bf57cd")
     ];
+}
+
+/// <summary>What a graph canvas draws behind its nodes that is the reader's choice: the dotted grid.</summary>
+[PublicAPI]
+public sealed record CanvasView
+{
+    /// <summary>The dotted grid, shown unless turned off.</summary>
+    public bool Grid { get; init; } = true;
 }
 
 /// <summary>Where a dialog was last placed: its corner as a share of the room around it, and its size.</summary>

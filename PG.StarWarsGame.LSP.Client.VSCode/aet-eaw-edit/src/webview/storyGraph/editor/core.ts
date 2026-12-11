@@ -31,6 +31,9 @@ import {
 } from "./node";
 import { inSession } from "./sessionContext";
 
+/** How long after the last pan or zoom frame the canvas layer is dropped and drawn sharp again. */
+const LAYER_SETTLE_MS = 150;
+
 // GraphModel: authoritative geometry for EVERY node, independent of which nodes rete currently
 // has mounted. Minimap, swimlanes and save-layout read this (not area.nodeViews) so they stay
 // whole once node mounting is windowed. Synced by rebuildModel() after each full build/patch and
@@ -95,9 +98,24 @@ export function createCore(
     });
     AreaExtensions.simpleNodesOrder(area);
 
-    // Promote the transformed content to its own GPU layer so pan/zoom composites instead of
-    // repainting the whole node tree each frame - a cheap, large win on big campaigns.
-    (area.area.content.holder as HTMLElement).style.willChange = "transform";
+    // Promote the transformed content to its own GPU layer while it moves, so pan and zoom composite
+    // instead of repainting the whole node tree each frame - a cheap, large win on big campaigns.
+    // Only while it moves: a promoted layer keeps the picture drawn at one zoom and stretches it at
+    // every other, which blurred the cards at editing zoom (measured on a card title: edge score
+    // 66 at 100%, 26 at 200%). Once the view settles the layer is dropped, and the cards are drawn
+    // again at the zoom they stand at.
+    const holder = area.area.content.holder as HTMLElement;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    area.addPipe((context) => {
+        if (context.type === "translated" || context.type === "zoomed") {
+            holder.style.willChange = "transform";
+            clearTimeout(settle);
+            settle = setTimeout(() => {
+                holder.style.willChange = "";
+            }, LAYER_SETTLE_MS);
+        }
+        return context;
+    });
 
     // Where a server-synthesized AND/OR junction should land, keyed by its owner Event node id —
     // set when a staging junction is committed (the junction should appear where the user had
@@ -150,6 +168,7 @@ export function createCore(
         area,
         arrange,
         bus,
+        connection,
         container,
         editor,
         flowByEdge,

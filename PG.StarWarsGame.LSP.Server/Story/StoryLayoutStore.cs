@@ -23,6 +23,15 @@ public sealed record StoryLayoutEntry(string ThreadUri, string EventName, double
 /// <summary>A node the caller is holding, and can therefore name a stored key with.</summary>
 public sealed record StoryLayoutNode(string ThreadUri, string EventName, string? NodeId = null);
 
+/// <summary>An edge the caller is holding: its two ends and its kind.</summary>
+public sealed record StoryLayoutEdge(StoryLayoutNode From, StoryLayoutNode To, string Kind);
+
+/// <summary>A point on the canvas, in the coordinates node positions use.</summary>
+public sealed record StoryLayoutPoint(double X, double Y);
+
+/// <summary>The corners an author set on an edge, in the order the edge passes them.</summary>
+public sealed record StoryLayoutWaypoints(StoryLayoutEdge Edge, IReadOnlyList<StoryLayoutPoint> Points);
+
 /// <summary>Per campaign-faction story graph layout persistence.</summary>
 public interface IStoryLayoutStore
 {
@@ -38,6 +47,18 @@ public interface IStoryLayoutStore
 
     /// <summary>Upserts by node; entries not mentioned keep their stored position.</summary>
     void Set(StoryModelKey key, IReadOnlyList<StoryLayoutEntry> entries);
+
+    /// <summary>
+    ///     The saved corners of the edges the caller is holding, for those that have any. Named
+    ///     against the caller's edges for the reason <see cref="Get" /> is.
+    /// </summary>
+    IReadOnlyList<StoryLayoutWaypoints> GetWaypoints(StoryModelKey key, IReadOnlyList<StoryLayoutEdge> edges);
+
+    /// <summary>
+    ///     Upserts by edge; an edge with no points left loses its entry, and edges not mentioned keep
+    ///     theirs. Node positions are untouched.
+    /// </summary>
+    void SetWaypoints(StoryModelKey key, IReadOnlyList<StoryLayoutWaypoints> waypoints);
 }
 
 /// <summary>
@@ -121,6 +142,55 @@ public sealed class StoryLayoutStore : IStoryLayoutStore
         }
     }
 
+    public IReadOnlyList<StoryLayoutWaypoints> GetWaypoints(
+        StoryModelKey key, IReadOnlyList<StoryLayoutEdge> edges)
+    {
+        lock (_gate)
+        {
+            if (!_store.Load().Value.Waypoints.TryGetValue(GraphKeyOf(key), out var stored)) return [];
+
+            var byKey = new Dictionary<Guid, StoryLayoutEdge>();
+            foreach (var edge in edges)
+                if (EdgeKeyOf(edge) is { } edgeKey)
+                    byKey[edgeKey] = edge;
+
+            return
+            [
+                .. stored
+                    .Where(e => byKey.ContainsKey(e.Key) && e.Points.Count > 0)
+                    .Select(e => new StoryLayoutWaypoints(
+                        byKey[e.Key], [.. e.Points.Select(p => new StoryLayoutPoint(p.X, p.Y))]))
+            ];
+        }
+    }
+
+    public void SetWaypoints(StoryModelKey key, IReadOnlyList<StoryLayoutWaypoints> waypoints)
+    {
+        lock (_gate)
+        {
+            var document = _store.Load().Value;
+            if (!document.Waypoints.TryGetValue(GraphKeyOf(key), out var existing))
+                document.Waypoints[GraphKeyOf(key)] = existing = [];
+
+            foreach (var (edge, points) in waypoints)
+            {
+                // An end outside the project has no key that survives a clone, as for a position.
+                if (EdgeKeyOf(edge) is not { } edgeKey) continue;
+
+                existing.RemoveAll(e => e.Key == edgeKey);
+                if (points.Count > 0)
+                    existing.Add(new StoryLayoutDocument.EdgeWaypoints
+                    {
+                        Key = edgeKey,
+                        Points = [.. points.Select(p => new StoryLayoutDocument.Point { X = p.X, Y = p.Y })]
+                    });
+            }
+
+            if (existing.Count == 0) document.Waypoints.Remove(GraphKeyOf(key));
+            _store.TrySave(document, out _);
+        }
+    }
+
     /// <summary>
     ///     A version-zero bucket name to its key. Those buckets were <c>campaign/faction</c>, or the
     ///     campaign alone before layouts were faction-scoped; both are hashed as what they were.
@@ -142,5 +212,14 @@ public sealed class StoryLayoutStore : IStoryLayoutStore
     private Guid? KeyOf(string threadUri, string eventName, string? nodeId)
     {
         return nodeId is { Length: > 0 } ? _keys.VirtualNodeKey(nodeId) : _keys.NodeKey(threadUri, eventName);
+    }
+
+    /// <summary>An edge by its two ends' keys and its kind, hashed together; null when an end has no key.</summary>
+    private Guid? EdgeKeyOf(StoryLayoutEdge edge)
+    {
+        return KeyOf(edge.From.ThreadUri, edge.From.EventName, edge.From.NodeId) is { } from
+               && KeyOf(edge.To.ThreadUri, edge.To.EventName, edge.To.NodeId) is { } to
+            ? DocumentKey.Composite(from.ToString(), to.ToString(), edge.Kind)
+            : null;
     }
 }

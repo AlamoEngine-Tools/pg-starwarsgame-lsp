@@ -207,7 +207,7 @@ describe("STY-09", () => {
     it("reads the pattern as plain text, with wildcards or as a regular expression, by the mode in the field", async () => {
         await inNewestWebview(async () => {
             await pressIcon("Search the node types");
-            await type("time*elapsed");
+            await type("seconds*elapsed");
             // Plain text: no type has an asterisk in either name.
             expect(await groups()).toEqual({});
 

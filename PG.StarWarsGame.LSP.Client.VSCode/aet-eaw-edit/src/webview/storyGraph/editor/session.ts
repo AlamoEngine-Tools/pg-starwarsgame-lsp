@@ -13,6 +13,7 @@
 
 import {
     type StoryDiagnosticDto,
+    type StoryLayoutEdgeDto,
     type StoryParamSchemaDto,
 } from "../../../protocol";
 import {
@@ -21,11 +22,14 @@ import {
     PREVIEW_KINDS,
 } from "../../staging";
 import { readOnlyOwnerOf } from "../dependencyEdit";
+import { edgeKey, type RoutePoint } from "../edgeRoute";
 import { FrameNotifier } from "../frameNotifier";
 import { type BranchColour, branchColours } from "../palette";
 import { type PathDirection } from "../pathDirection";
 import { StagedRenames } from "../stagedRenames";
+import { type TypeNames } from "../typeNames";
 import { type StoryNote } from "../typeNotes";
+import { overlayWaypoints } from "../waypointOverlay";
 import { type StoryEditorBus } from "./bus";
 
 export type EditorMode = "view" | "edit" | "simulate";
@@ -73,9 +77,29 @@ export class EditorSession<TEditor extends SessionEditor = SessionEditor> {
     /** Event or reward type name to what the schema says about it. Set from the schema message. */
     readonly typeNotes = new Map<string, StoryNote[]>();
 
+    /**
+     * What a node's type chip calls a type: the name the type names setting picks, from the
+     * schema's display names. The page sets it from the schema message and the setting, as it does
+     * the palette's, and repaints the nodes; an empty map is the technical names.
+     */
+    typeNames: { event: TypeNames; reward: TypeNames } = {
+        event: { mode: "display", labels: new Map() },
+        reward: { mode: "display", labels: new Map() },
+    };
+
     /** Event or reward type name to its param schema. Set from the schema message. */
     readonly eventTypeParams = new Map<string, StoryParamSchemaDto[]>();
     readonly rewardTypeParams = new Map<string, StoryParamSchemaDto[]>();
+
+    /**
+     * The corners set on the graph's edges, by `edgeKey`: what the layout sidecar holds, as every
+     * graph message carries it, under the corners set here that it has not confirmed (see
+     * `takeWaypoints`). A connection and the canvases read an edge's from here.
+     */
+    readonly waypoints = new Map<string, readonly RoutePoint[]>();
+
+    /** Corners set here that the layout has not answered with yet, by `edgeKey`. */
+    readonly unsavedWaypoints = new Map<string, StoryLayoutEdgeDto>();
 
     /** Diagnostics per node id, from the Validate action. */
     readonly nodeDiagnostics = new Map<string, StoryDiagnosticDto[]>();
@@ -186,6 +210,56 @@ export class EditorSession<TEditor extends SessionEditor = SessionEditor> {
         this.staged.length = 0;
         this.stagedRenames.clear();
         this.bus.emit("pendingChanged");
+    }
+
+    /** Asks for a preview graph for a staged edit whose edges only the server can derive. */
+    requestPreview(): void {
+        if (this.mode === "edit") {
+            this.schedulePreview();
+        }
+    }
+
+    /**
+     * Keeps an edge's corners: they are drawn from now on, handed to the host for the layout, and
+     * remembered until the layout answers with them - it cannot hold them for an edge that is
+     * staged and not saved (see `waypointOverlay`).
+     */
+    keepWaypoints(edge: StoryLayoutEdgeDto): void {
+        const key = edgeKey(edge.fromId, edge.toId, edge.kind);
+        if (edge.waypoints.length > 0) {
+            this.waypoints.set(key, edge.waypoints);
+        } else {
+            this.waypoints.delete(key);
+        }
+        this.unsavedWaypoints.set(key, edge);
+        this.bus.emit("waypointsChanged", [edge]);
+    }
+
+    /**
+     * Takes the corners a graph message carried, before its graph is applied: the build hands each
+     * connection its own as it creates it. What was set here and is not confirmed stays over them,
+     * and goes to the host again with a graph that is not a preview.
+     */
+    takeWaypoints(
+        stored: readonly StoryLayoutEdgeDto[],
+        edges: readonly { fromId: string; toId: string; kind: string }[],
+        live: boolean,
+    ): void {
+        const overlay = overlayWaypoints(stored, this.unsavedWaypoints, edges, {
+            live,
+            staged: this.hasPendingChanges(),
+        });
+        this.waypoints.clear();
+        for (const [key, points] of overlay.shown) {
+            this.waypoints.set(key, points);
+        }
+        this.unsavedWaypoints.clear();
+        for (const [key, entry] of overlay.unsaved) {
+            this.unsavedWaypoints.set(key, entry);
+        }
+        if (overlay.resend.length > 0) {
+            this.bus.emit("waypointsChanged", overlay.resend);
+        }
     }
 
     /**

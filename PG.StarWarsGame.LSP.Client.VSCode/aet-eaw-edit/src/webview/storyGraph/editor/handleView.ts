@@ -13,9 +13,12 @@ import {
     canvasEdgeStyle,
 } from "../canvasEdgeStyle";
 import { zoomAboutCentre } from "../canvasZoom";
+import { mergePoint } from "../edgeRoute";
 import { LINE_RATIO, createLabelSizer, wrapLabel } from "../lodLabel";
 import { lodShape } from "../lodShape";
+import { blockLook, overviewLevel } from "../overviewLook";
 import { laneToken } from "../palette";
+import { rewardDot } from "../rewardDot";
 import { type Branches } from "./branches";
 import {
     K_DETAIL,
@@ -25,10 +28,14 @@ import {
     LABEL_SAMPLE,
 } from "./constants";
 import { type EditorCore } from "./core";
+import { edgeTracer, rewardLinkedOf } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
+import { drawGround } from "./groundDraw";
 import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
+import { EVENT_BORDER, rewardStripTop } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { drawBlock, drawPlate } from "./overviewDraw";
 
 export function viewHandle(
     core: EditorCore,
@@ -141,13 +148,29 @@ export function viewHandle(
                 y: (rect.height / 2 - y) / k,
             };
         },
-        getMinimap() {
+        getMinimap(showThreads: boolean) {
+            // The far view: the blocks the overview draws below K_LABEL, in their colours.
+            const simulating = session.mode === "simulate";
             const nodes = [...graphModel.values()].map((m) => ({
                 x: m.x,
                 y: m.y,
                 w: m.w,
                 h: m.h,
+                ...blockLook(m.dto, simulating),
+                lineY:
+                    m.dto.kind === "Event"
+                        ? EVENT_BORDER + rewardStripTop(session, m.dto)
+                        : 0,
             }));
+            const regions = showThreads
+                ? computeGroupBounds("thread").map((g) => ({
+                      x: g.x,
+                      y: g.y,
+                      w: g.w,
+                      h: g.h,
+                      token: laneToken("thread:" + g.key),
+                  }))
+                : [];
             const { k, x, y } = area.area.transform;
             const rect = container.getBoundingClientRect();
             // Visible canvas mapped back into graph coordinates (screen (0,0) → graph (-x/k, -y/k)).
@@ -157,7 +180,7 @@ export function viewHandle(
                 w: rect.width / k,
                 h: rect.height / k,
             };
-            return { nodes, viewport };
+            return { nodes, regions, viewport };
         },
         panTo(graphX: number, graphY: number): void {
             const { k } = area.area.transform;
@@ -213,11 +236,15 @@ export function viewHandle(
                 return;
             }
             const { k, x, y } = area.area.transform;
-            // Edges: culled to the viewport, and cheap straight lines when zoomed out but socket-
-            // anchored beziers once zoomed in (where the curve actually reads). Both go output (right)
-            // → input (left) to match the left-to-right layout. Drawn for ALL edges (windowed mode
-            // mounts no rete connections), so connections are consistent regardless of what's on screen.
-            const bezier = k >= K_LABEL;
+            // Edges: culled to the viewport, on the mounted connections' square-cornered routes at
+            // every zoom - straight lines across a large campaign zoomed out were a tangle (the
+            // maintainer, 2026-12-08). Output (right) → input (left) to match the left-to-right
+            // layout. Drawn for ALL edges (windowed mode mounts no rete connections), so connections
+            // are consistent regardless of what's on screen. The merge and waypoint dots only from
+            // K_LABEL up: below it they are smaller than a pixel.
+            const trace = edgeTracer(core, ctx, { k, x, y, w, h });
+            const showDots = k >= K_LABEL;
+            const mergeRadius = 4 * k;
             // Coloured as a mounted connection is - Requires in its branch's colour, other kinds in
             // theirs (see canvasEdgeStyle) - and bucketed by style, so a frame is one stroke per
             // distinct style rather than one per edge. No glow: that is what was too slow.
@@ -251,37 +278,40 @@ export function viewHandle(
                 ctx.lineWidth = plain ? 1 : 1.5;
                 ctx.setLineDash(style.dash as number[]);
                 ctx.beginPath();
+                // The hollow dots on the lines: merge points and waypoints, each drawn once.
+                const dots = new Map<string, { x: number; y: number }>();
+                const dot = (at: { x: number; y: number }): void => {
+                    dots.set(`${at.x},${at.y}`, {
+                        x: at.x * k + x,
+                        y: at.y * k + y,
+                    });
+                };
                 for (const e of bucketEdges) {
-                    const a = graphModel.get(e.fromId),
-                        b = graphModel.get(e.toId);
-                    if (!a || !b) {
-                        continue;
-                    }
-                    const x1 = (a.x + a.w) * k + x,
-                        y1 = (a.y + a.h / 2) * k + y;
-                    const x2 = b.x * k + x,
-                        y2 = (b.y + b.h / 2) * k + y;
-                    if (
-                        (x1 < 0 && x2 < 0) ||
-                        (x1 > w && x2 > w) ||
-                        (y1 < 0 && y2 < 0) ||
-                        (y1 > h && y2 > h)
-                    ) {
-                        continue;
-                    } // fully off one side
-                    ctx.moveTo(x1, y1);
-                    if (bezier) {
-                        const dx = Math.max(20, Math.abs(x2 - x1) * 0.4);
-                        ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
-                    } else {
-                        ctx.lineTo(x2, y2);
+                    const traced = trace(e);
+                    if (traced && showDots) {
+                        if (traced.merges) {
+                            dot(mergePoint(traced.end));
+                        }
+                        traced.waypoints.forEach(dot);
                     }
                 }
                 ctx.stroke();
+                if (dots.size > 0) {
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = colour("--colour-panel");
+                    ctx.beginPath();
+                    for (const at of dots.values()) {
+                        ctx.moveTo(at.x + mergeRadius, at.y);
+                        ctx.arc(at.x, at.y, mergeRadius, 0, 2 * Math.PI);
+                    }
+                    ctx.fill();
+                    ctx.stroke();
+                }
             }
             ctx.setLineDash([]);
-            // Nodes: coloured rects; from K_LABEL up the event title is drawn inside too (mid stage).
-            // Off-screen nodes skipped. Font/colour set once, labels truncated (no per-node clip).
+            // Nodes: an event is a plate from K_LABEL up, its name in the band, and a block below;
+            // junctions and stubs keep their silhouettes. Off-screen nodes skipped. Font and colours
+            // set once per frame, names truncated (no per-node clip).
             const showLabels = k >= K_LABEL;
             let advancePerPx = 0;
             let sizeFor:
@@ -325,6 +355,62 @@ export function viewHandle(
                 );
                 ctx.textBaseline = "middle";
             }
+            // An event is a plate or a block (see overviewLook); the reward dots need to know which
+            // rewards an edge leaves, once for the frame.
+            const level = overviewLevel(k);
+            const simulating = session.mode === "simulate";
+            const linked = rewardLinkedOf(core);
+            // The event's name in its band, sized for the frame (see createLabelSizer).
+            const writeName = (
+                label: string,
+                bx: number,
+                by: number,
+                bw: number,
+                bh: number,
+            ): void => {
+                if (sizeFor === null || bw <= 30) {
+                    return;
+                }
+                ctx.fillStyle = labelColor;
+                const sized = sizeFor(
+                    Math.max(0, bw - LABEL_PAD * 2),
+                    Math.max(0, bh - 2),
+                );
+                // Never taller than the band: zoomed out the band is a few pixels, and a name in the
+                // frame's size ran over its edges.
+                const fontPx = Math.max(
+                    5,
+                    Math.min(sized.fontPx, Math.floor(bh * 0.7)),
+                );
+                const maxLines = Math.max(
+                    1,
+                    Math.min(
+                        sized.maxLines,
+                        Math.floor(bh / (fontPx * LINE_RATIO)),
+                    ),
+                );
+                // Only when it actually changes: parsing the font shorthand per node is the cost
+                // that made one size per frame attractive, and nodes of a size cluster.
+                if (fontPx !== lastFontPx) {
+                    ctx.font = `${fontPx}px sans-serif`;
+                    lastFontPx = fontPx;
+                }
+                // Arithmetic from the measured advance rather than measureText per node -
+                // hundreds of these are drawn per frame.
+                const lines = wrapLabel(
+                    label,
+                    bw - LABEL_PAD * 2,
+                    maxLines,
+                    (s) => s.length * advancePerPx * fontPx,
+                );
+                // Centred in the band, so a one-line name still sits mid-band.
+                const step = fontPx * LINE_RATIO;
+                let ly = by + bh / 2 - ((lines.length - 1) * step) / 2;
+                for (const line of lines) {
+                    ctx.fillText(line, bx + LABEL_PAD, ly);
+                    ly += step;
+                }
+            };
             for (const m of graphModel.values()) {
                 // A mounted node draws itself; its stand-in rect would only sit behind it. For most
                 // nodes that is merely wasted paint, but a junction's box is transparent (the
@@ -347,6 +433,40 @@ export function viewHandle(
                     dimUnreached && m.dto.kind === "Event" && !reached(m.dto)
                         ? 0.25
                         : 1;
+                if (m.dto.kind === "Event") {
+                    const box = { sx, sy, sw, sh, k };
+                    // The strip's top in the card's content box, where the mounted card has it.
+                    const stripY = rewardStripTop(session, m.dto);
+                    ctx.globalAlpha = dim;
+                    if (level === "plate") {
+                        drawPlate(
+                            ctx,
+                            colour,
+                            m.dto,
+                            box,
+                            m.colorToken,
+                            stripY,
+                            rewardDot(
+                                m.dto,
+                                session.rewardTypeParams.get(
+                                    m.dto.rewardType ?? "",
+                                ) ?? [],
+                                linked.has(m.dto.id),
+                            ),
+                            (bx, by, bw, bh) =>
+                                writeName(m.dto.label, bx, by, bw, bh),
+                        );
+                    } else {
+                        drawBlock(
+                            ctx,
+                            colour,
+                            blockLook(m.dto, simulating),
+                            box,
+                            stripY,
+                        );
+                    }
+                    continue;
+                }
                 // A junction keeps the silhouette it has when mounted - a circle for AND, a
                 // rotated square for OR - so structure stays readable zoomed out instead of
                 // becoming another rectangle. Rects keep the cheap path: fillRect/strokeRect are
@@ -385,40 +505,6 @@ export function viewHandle(
                     ctx.lineWidth = 1.5;
                     ctx.stroke();
                 }
-                if (
-                    showLabels &&
-                    sizeFor !== null &&
-                    m.dto.kind === "Event" &&
-                    sw > 30
-                ) {
-                    ctx.globalAlpha = dim;
-                    ctx.fillStyle = labelColor;
-                    const { fontPx, maxLines } = sizeFor(
-                        Math.max(0, sw - LABEL_PAD * 2),
-                        Math.max(0, sh - LABEL_PAD * 2),
-                    );
-                    // Only when it actually changes: parsing the font shorthand per node is the
-                    // cost that made one size per frame attractive, and nodes of a size cluster.
-                    if (fontPx !== lastFontPx) {
-                        ctx.font = `${fontPx}px sans-serif`;
-                        lastFontPx = fontPx;
-                    }
-                    // Arithmetic from the measured advance rather than measureText per node -
-                    // hundreds of these are drawn per frame.
-                    const lines = wrapLabel(
-                        m.dto.label,
-                        sw - LABEL_PAD * 2,
-                        maxLines,
-                        (s) => s.length * advancePerPx * fontPx,
-                    );
-                    // Centre the block vertically, so a one-line label still sits mid-node.
-                    const step = fontPx * LINE_RATIO;
-                    let ly = sy + sh / 2 - ((lines.length - 1) * step) / 2;
-                    for (const line of lines) {
-                        ctx.fillText(line, sx + LABEL_PAD, ly);
-                        ly += step;
-                    }
-                }
             }
             ctx.globalAlpha = 1;
         },
@@ -429,6 +515,7 @@ export function viewHandle(
             canvas: HTMLCanvasElement,
             showThread: boolean,
             showChapter: boolean,
+            showGrid: boolean,
         ): void {
             const ctx = canvas.getContext("2d");
             if (!ctx) {
@@ -450,49 +537,11 @@ export function viewHandle(
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
             const { k, x, y } = area.area.transform;
-            const drawLanes = (
-                by: "thread" | "chapter",
-                dashed: boolean,
-            ): void => {
-                ctx.font = "bold 11px sans-serif";
-                ctx.textBaseline = "top";
-                for (const g of computeGroupBounds(by)) {
-                    const sx = g.x * k + x,
-                        sy = g.y * k + y,
-                        sw = g.w * k,
-                        sh = g.h * k;
-                    if (sx + sw < 0 || sy + sh < 0 || sx > w || sy > h) {
-                        continue;
-                    }
-                    const color = colour(laneToken(by + ":" + g.key));
-                    ctx.globalAlpha = 0.07;
-                    ctx.fillStyle = color;
-                    ctx.fillRect(sx, sy, sw, sh);
-                    ctx.globalAlpha = 0.9;
-                    ctx.strokeStyle = color;
-                    ctx.lineWidth = 1.5;
-                    ctx.setLineDash(dashed ? [8, 4] : []);
-                    ctx.strokeRect(sx, sy, sw, sh);
-                    ctx.setLineDash([]);
-                    ctx.globalAlpha = 0.85;
-                    ctx.fillStyle = color;
-                    ctx.textAlign = dashed ? "right" : "left"; // chapter labels on the right, thread on the left
-                    ctx.fillText(
-                        g.title,
-                        dashed ? sx + sw - 5 : sx + 6,
-                        sy + 4,
-                    );
-                }
-                ctx.textAlign = "left";
-            };
-            if (showThread) {
-                drawLanes("thread", false);
-            }
-            if (showChapter) {
-                drawLanes("chapter", true);
-            }
-            ctx.globalAlpha = 1;
-            ctx.setLineDash([]);
+            drawGround(ctx, colour, { k, x, y, w, h }, computeGroupBounds, {
+                thread: showThread,
+                chapter: showChapter,
+                grid: showGrid,
+            });
         },
     };
 }

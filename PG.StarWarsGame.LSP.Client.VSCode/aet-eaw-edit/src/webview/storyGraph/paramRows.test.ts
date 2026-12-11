@@ -5,11 +5,61 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { StoryParamSchemaDto } from "../../protocol";
-import { paramRowSpecs } from "./paramRows";
+import { paramRowCount, paramRowSpecs } from "./paramRows";
 
 function param(position: number, optional = false): StoryParamSchemaDto {
     return { position, valueType: "string", optional };
 }
+
+// The height model counts rows on every frame; it must count what the node renders.
+describe("paramRowCount", () => {
+    const cases: {
+        name: string;
+        existing: { position: number; value: string }[] | null;
+        schema: StoryParamSchemaDto[];
+    }[] = [
+        { name: "nothing at all", existing: null, schema: [] },
+        {
+            name: "declared params, some filled",
+            existing: [{ position: 0, value: "REBEL" }],
+            schema: [param(0), param(1)],
+        },
+        {
+            name: "a slot the schema does not declare",
+            existing: [
+                { position: 0, value: "A" },
+                { position: 7, value: "LEGACY" },
+            ],
+            schema: [param(0)],
+        },
+        {
+            name: "an undeclared slot the XML repeats",
+            existing: [
+                { position: 7, value: "A" },
+                { position: 7, value: "B" },
+                { position: 9, value: "C" },
+            ],
+            schema: [param(0, true)],
+        },
+        {
+            name: "values and no schema",
+            existing: [
+                { position: 2, value: "A" },
+                { position: 1, value: "B" },
+            ],
+            schema: [],
+        },
+    ];
+
+    for (const { name, existing, schema } of cases) {
+        it(`counts the rows paramRowSpecs gives for ${name}`, () => {
+            assert.equal(
+                paramRowCount(existing, schema),
+                paramRowSpecs(existing, schema).length,
+            );
+        });
+    }
+});
 
 describe("paramRowSpecs", () => {
     it("renders every declared param, filled or not", () => {

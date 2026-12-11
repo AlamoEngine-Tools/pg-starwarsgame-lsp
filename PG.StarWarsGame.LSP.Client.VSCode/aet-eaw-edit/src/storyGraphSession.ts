@@ -27,6 +27,7 @@ import {
     type EditBatchSubject,
     GraphFilters,
     type StoryDiagnosticDto,
+    type StoryLayoutEdgeDto,
     StoryLayoutEntryDto,
     RequestMethod,
     StorySimMethod,
@@ -175,6 +176,7 @@ export class StoryGraphSession {
                 this._sendTypeNames();
                 await this._sendSchema();
                 await this._sendWorkspaceSettings();
+                await this._sendCanvasView();
                 await this._sendGraph({});
                 break;
             case "setLanePref":
@@ -182,6 +184,11 @@ export class StoryGraphSession {
                     msg.showThreadLanes,
                     msg.showChapterLanes,
                 );
+                break;
+            case "setCanvasView":
+                this._owner.project.stores.storyCanvas.save({
+                    grid: msg.grid,
+                });
                 break;
             case "fetch":
                 await this._sendGraph(msg.filters);
@@ -193,7 +200,7 @@ export class StoryGraphSession {
                 await this._runCommand(msg.payload, msg.confirm);
                 break;
             case "saveLayout":
-                await this._saveLayout(msg.entries);
+                await this._saveLayout(msg.entries, msg.edges);
                 break;
             case "saveBatch":
                 await this._saveBatch(msg.commands);
@@ -559,6 +566,16 @@ export class StoryGraphSession {
         });
     }
 
+    /** Pushes the person's canvas view (the dotted grid) to the webview. */
+    private async _sendCanvasView(): Promise<void> {
+        // Read after the user's document has loaded: before it, the slot answers its default.
+        await this._owner.project.stores.loaded();
+        this._owner.post({
+            type: "canvasView",
+            grid: this._owner.project.stores.storyCanvas.read().grid,
+        });
+    }
+
     /** Persists the swimlane-lane toggles (best-effort). */
     private async _setLanePrefs(
         showThreadLanes: boolean,
@@ -655,7 +672,7 @@ export class StoryGraphSession {
             edges: result.edges ?? [],
             branches: result.branches ?? undefined,
             threads: result.threads ?? undefined,
-            layout: await this._layout(),
+            ...(await this._layout()),
         });
     }
 
@@ -688,14 +705,19 @@ export class StoryGraphSession {
         });
     }
 
-    private async _saveLayout(entries: StoryLayoutEntryDto[]): Promise<void> {
-        if (!entries?.length) {
+    private async _saveLayout(
+        entries: StoryLayoutEntryDto[],
+        edges: StoryLayoutEdgeDto[] | undefined,
+    ): Promise<void> {
+        if (!entries?.length && !edges?.length) {
             return;
         }
         await this._owner.project.gateway.notify("aet/setStoryLayout", {
             campaign: this._target.campaign,
             faction: this._target.faction,
-            entries,
+            entries: entries ?? [],
+            scope: this._target.scope ?? null,
+            ...(edges?.length ? { edges } : {}),
         });
     }
 
@@ -734,13 +756,16 @@ export class StoryGraphSession {
     }
 
     /**
-     * The stored node positions, or none.
+     * The stored node positions and edge corners, or none.
      *
      * Optional data: with no sidecar the webview auto-lays the graph out, so a failure here is not
      * worth a word. Shared by the live graph and the staged preview, which must place the same node
      * in the same spot or the preview looks like a different graph.
      */
-    private async _layout(): Promise<StoryLayoutEntryDto[]> {
+    private async _layout(): Promise<{
+        layout: StoryLayoutEntryDto[];
+        waypoints: StoryLayoutEdgeDto[];
+    }> {
         const stored = await this._owner.project.gateway.requestOr(
             "aet/getStoryLayout",
             {
@@ -750,7 +775,10 @@ export class StoryGraphSession {
             },
             { entries: [] },
         );
-        return stored.entries ?? [];
+        return {
+            layout: stored.entries ?? [],
+            waypoints: stored.edges ?? [],
+        };
     }
 
     private async _sendGraph(filters: GraphFilters): Promise<void> {
@@ -794,7 +822,7 @@ export class StoryGraphSession {
             edges: outcome.value.edges ?? [],
             branches: outcome.value.branches ?? undefined,
             threads: outcome.value.threads ?? undefined,
-            layout: await this._layout(),
+            ...(await this._layout()),
         });
         // The portal's landing spot, now that the graph holding it is on its way. The webview
         // parks the jump until the nodes are mounted, so ordering behind the graph is enough.

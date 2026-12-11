@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- One event with a trigger and a reward, small enough that the graph mounts it at once. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Ready</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+</Story>

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<!-- One event, so the zoom about the middle of the view keeps its card on screen at every level. -->
+<Story>
+  <Event Name="Sharp_Edges">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+  </Event>
+</Story>

@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!-- Setter sets a flag nobody reads: its reward dot is hollow and the wire starts there. Reader and
+     Linked read a flag; Plain and Linker read none. Linker's flag edge to Linked already exists. -->
+<Story>
+  <Event Name="Setter">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>5</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>READY</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Reader">
+    <Event_Type>STORY_FLAG</Event_Type>
+    <Event_Param1>GO</Event_Param1>
+    <Event_Param2>1</Event_Param2>
+  </Event>
+  <Event Name="Plain">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+  </Event>
+  <Event Name="Linker">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>3</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>LINKED</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+  <Event Name="Linked">
+    <Event_Type>STORY_FLAG</Event_Type>
+    <Event_Param1>LINKED</Event_Param1>
+    <Event_Param2>1</Event_Param2>
+  </Event>
+</Story>

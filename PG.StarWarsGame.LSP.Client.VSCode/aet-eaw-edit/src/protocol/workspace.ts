@@ -6,6 +6,7 @@
 // Variants/GetEffectiveObjectParams.cs and Project/AdoptModProjectHandler.cs.
 
 import type {
+    CanvasViewDo,
     DialogPlacementDo,
     DockSizeDo,
     EncyclopediaScreenDo,
@@ -102,6 +103,7 @@ export interface UserStateDto {
     docks: ViewEntryDto<DockSizeDo>[];
     rooms: ViewEntryDto<PreviewRoomDo>[];
     screens: ViewEntryDto<EncyclopediaScreenDo>[];
+    canvases: ViewEntryDto<CanvasViewDo>[];
 }
 
 /** Keeps one element's state at its UI path; no value removes it. At most one value. */
@@ -110,6 +112,7 @@ export interface SetUserEntryParams {
     dock: DockSizeDo | null;
     room: PreviewRoomDo | null;
     screen: EncyclopediaScreenDo | null;
+    canvas: CanvasViewDo | null;
 }
 
 // ── aet/getEffectiveObject - variant inheritance preview ─────────────────────

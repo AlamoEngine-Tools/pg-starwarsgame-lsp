@@ -205,35 +205,93 @@ public sealed class GetStoryLayoutHandler(
         // its node id, so the graph's own nodes - the scope's, since a battle's portals exist only
         // there - are what turn those keys back into nodes. A node the campaign no longer has
         // simply gets no entry back.
-        var model = models.GetCampaignModel(request.Campaign, request.Faction);
-        var nodes = model is null
-            ? []
-            : StoryGraphScoper.Scope(model, request.Scope).Nodes
-                .Select(n => n.Kind == StoryNodeKind.Event
-                    ? n.ThreadUri is null ? null : new StoryLayoutNode(n.ThreadUri, n.Label)
-                    : new StoryLayoutNode("", "", n.Id))
-                .Where(n => n is not null)
-                .Select(n => n!)
-                .ToList();
+        var key = new StoryModelKey(request.Campaign, request.Faction);
+        var graph = StoryLayoutGraph.Of(models, key, request.Scope);
 
-        var entries = store.Get(new StoryModelKey(request.Campaign, request.Faction), nodes)
+        var entries = store.Get(key, [.. graph.Nodes.Values])
             .Select(e => new StoryLayoutEntryDto(e.ThreadUri, e.EventName, e.X, e.Y, e.NodeId))
             .ToList();
-        return Task.FromResult(new GetStoryLayoutResult(entries));
+        // The edges likewise: the graph's own, and of those only the ones with corners come back.
+        var edges = store.GetWaypoints(key, [.. graph.Edges.Keys])
+            .Select(w => new StoryLayoutEdgeDto(
+                graph.Edges[w.Edge].FromId, graph.Edges[w.Edge].ToId, w.Edge.Kind,
+                [.. w.Points.Select(p => new StoryLayoutPointDto(p.X, p.Y))]))
+            .ToList();
+        return Task.FromResult(new GetStoryLayoutResult(entries, Edges: edges));
     }
 }
 
-public sealed class SetStoryLayoutHandler(IStoryLayoutStore store)
+public sealed class SetStoryLayoutHandler(IStoryLayoutStore store, IStoryModelService models)
     : IJsonRpcRequestHandler<SetStoryLayoutParams, SetStoryLayoutResult>
 {
     public Task<SetStoryLayoutResult> Handle(SetStoryLayoutParams request, CancellationToken ct)
     {
-        store.Set(new StoryModelKey(request.Campaign, request.Faction),
+        var key = new StoryModelKey(request.Campaign, request.Faction);
+        if (request.Entries.Count > 0)
+            store.Set(key,
+            [
+                .. request.Entries
+                    .Select(e => new StoryLayoutEntry(e.ThreadUri, e.EventName, e.X, e.Y, e.NodeId))
+            ]);
+
+        if (request.Edges is not { Count: > 0 } edges) return Task.FromResult(new SetStoryLayoutResult(true));
+
+        // An edge arrives by its node ids; the graph turns them into the ends the sidecar keys. An
+        // edge the graph does not hold is dropped rather than guessed.
+        var graph = StoryLayoutGraph.Of(models, key, request.Scope);
+        store.SetWaypoints(key,
         [
-            .. request.Entries
-                .Select(e => new StoryLayoutEntry(e.ThreadUri, e.EventName, e.X, e.Y, e.NodeId))
+            .. edges
+                .Select(e => graph.EdgeOf(e.FromId, e.ToId, e.Kind) is { } edge
+                    ? new StoryLayoutWaypoints(edge, [.. e.Waypoints.Select(p => new StoryLayoutPoint(p.X, p.Y))])
+                    : null)
+                .OfType<StoryLayoutWaypoints>()
         ]);
+
         return Task.FromResult(new SetStoryLayoutResult(true));
+    }
+}
+
+/// <summary>
+///     A scoped graph's nodes and edges as the layout sidecar names them: an event by thread and
+///     event, anything else by its id.
+/// </summary>
+internal sealed record StoryLayoutGraph(
+    IReadOnlyDictionary<string, StoryLayoutNode> Nodes,
+    IReadOnlyDictionary<StoryLayoutEdge, StoryEdge> Edges)
+{
+    public static StoryLayoutGraph Of(IStoryModelService models, StoryModelKey key, string? scope)
+    {
+        var model = models.GetCampaignModel(key.Campaign, key.Faction);
+        if (model is null)
+            return new StoryLayoutGraph(new Dictionary<string, StoryLayoutNode>(),
+                new Dictionary<StoryLayoutEdge, StoryEdge>());
+
+        var graph = StoryGraphScoper.Scope(model, scope);
+        var nodes = new Dictionary<string, StoryLayoutNode>(StringComparer.Ordinal);
+        foreach (var n in graph.Nodes)
+        {
+            if (n.Kind != StoryNodeKind.Event)
+                nodes[n.Id] = new StoryLayoutNode("", "", n.Id);
+            else if (n.ThreadUri is not null)
+                nodes[n.Id] = new StoryLayoutNode(n.ThreadUri, n.Label);
+        }
+
+        var edges = new Dictionary<StoryLayoutEdge, StoryEdge>();
+        foreach (var e in graph.Edges)
+            if (nodes.TryGetValue(e.FromId, out var from) && nodes.TryGetValue(e.ToId, out var to))
+                edges.TryAdd(new StoryLayoutEdge(from, to, e.Kind.ToString()), e);
+
+        return new StoryLayoutGraph(nodes, edges);
+    }
+
+    /// <summary>The edge with these node ids and kind, or null when the graph holds none.</summary>
+    public StoryLayoutEdge? EdgeOf(string fromId, string toId, string kind)
+    {
+        if (!Nodes.TryGetValue(fromId, out var from) || !Nodes.TryGetValue(toId, out var to)) return null;
+
+        var edge = new StoryLayoutEdge(from, to, kind);
+        return Edges.ContainsKey(edge) ? edge : null;
     }
 }
 

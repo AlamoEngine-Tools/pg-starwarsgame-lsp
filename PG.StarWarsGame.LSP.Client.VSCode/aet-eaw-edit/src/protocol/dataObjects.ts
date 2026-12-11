@@ -22,6 +22,7 @@ export const DATA_OBJECT_TYPES = {
     previewFaction: "aetswg.PreviewFaction",
     encyclopediaScreen: "aetswg.EncyclopediaScreen",
     tileLayout: "aetswg.TileLayout",
+    canvasView: "aetswg.CanvasView",
 } as const;
 
 /** Where a dialog was last placed: its corner as a share of the room around it, and its size. */
@@ -41,6 +42,11 @@ export interface DockSizeDo extends DoEntity {
 export interface EncyclopediaScreenDo extends DoEntity {
     width: number;
     height: number;
+}
+
+/** What a graph canvas draws behind its nodes that is the reader's choice: the dotted grid. */
+export interface CanvasViewDo extends DoEntity {
+    grid: boolean;
 }
 
 /** The faction a preview tints with, by name, or a colour chosen by hand as `#rrggbb`. */
