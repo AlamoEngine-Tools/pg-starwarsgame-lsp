@@ -82,6 +82,8 @@ describe("text rules", () => {
         assert.deepEqual(rules("**Format:** hex string, e.g. `0x0200` (= Shader Model 2.0)"), []);
         assert.deepEqual(rules("_No description available. Help with [a PR](https://example.org)._"), []);
         assert.deepEqual(rules("EaWEdit: Could not save - {0}{1}", {sentence: true}), []);
+        assert.deepEqual(rules("Total: {0:N0}", {sentence: true}), []);
+        assert.deepEqual(rules("Could not unpack the archive. {0,8}"), []);
     });
 
     it("finds a last sentence without a full stop, in a label too", () => {

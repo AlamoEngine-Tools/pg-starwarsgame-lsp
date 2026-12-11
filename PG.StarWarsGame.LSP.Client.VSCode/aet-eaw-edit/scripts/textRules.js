@@ -37,10 +37,10 @@ const CLOSED = /[.?!:][_*)'"]*$/;
  * A value at the end, after `: ` or ` - `: a path or a nested error. A full stop after it would be
  * copied with the path, or double the nested error's own.
  */
-const VALUE_AT_END = /(?:: | - )(?:\{\d+[^}]*\})+$/;
+const VALUE_AT_END = /(?:: | - )(?:\{\d+(?:[,:][^{}]*)?\})+$/;
 
 /** An inserted part at the end that follows a full stop, and so carries its own. */
-const PART_AFTER_STOP = /\.\s?(?:\{\d+[^}]*\})+$/;
+const PART_AFTER_STOP = /\.\s?(?:\{\d+(?:[,:][^{}]*)?\})+$/;
 
 /**
  * A count of the game's own data: a grouped number, or a number of things the game holds. A limit,
