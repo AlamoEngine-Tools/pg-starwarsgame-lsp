@@ -158,6 +158,31 @@ public sealed class ProjectIndexSerializerTest
     }
 
     [Fact]
+    public void FromEntry_PutsTheDocumentsOwnGroupMemberships_UnderTheUriItIsFoundAtNow()
+    {
+        // A membership names its member by where the member is defined, and a campaign's set is looked
+        // up by that place. Left under the spelling the snapshot was written under, it matches no
+        // definition: every campaign of a project opened under another spelling of its path lost its set.
+        const string written = "file:///D:/mods/foc/Data/XML/Campaigns.xml";
+        const string now = "file:///d:/mods/foc/Data/Xml/Campaigns.xml";
+        var own = new DocumentGroupMembership(
+            new GroupMembership("Sandbox_Set", "Campaign", new FileOrigin(written, 12, 16)), 14, 14, 11);
+        var elsewhere = new DocumentGroupMembership(
+            new GroupMembership("Sandbox_Set", "Campaign",
+                new FileOrigin("file:///D:/mods/foc/Data/XML/Other.xml", 3, 16)), 20, 14, 11);
+        var doc = new DocumentIndex(written, 3, [], [], [], [own, elsewhere], 0, "FoC");
+
+        var restored = ProjectIndexSerializer.FromEntry(
+            ProjectIndexSerializer.ToEntry("data/xml/campaigns.xml", "h", doc), now);
+
+        Assert.Equal(2, restored.GroupMemberships.Length);
+        Assert.Equal(new FileOrigin(now, 12, 16), restored.GroupMemberships[0].Membership.MemberOrigin);
+        Assert.Equal("Sandbox_Set", restored.GroupMemberships[0].Membership.GroupKey);
+        Assert.Equal(14, restored.GroupMemberships[0].TagLine);
+        Assert.Equal(elsewhere, restored.GroupMemberships[1]);
+    }
+
+    [Fact]
     public void Deserialize_WrongSchemaVersion_ReturnsNull()
     {
         var snapshot = new ProjectIndexSnapshot
