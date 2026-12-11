@@ -904,5 +904,8 @@
     "settings": {
       "aet-eaw-edit.experimental.storySimulator": true
     }
+  },
+  "XML-34": {
+    "open": "C:\\temp\\aet-test-XML-goto"
   }
 }

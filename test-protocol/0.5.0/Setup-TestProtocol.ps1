@@ -22,7 +22,8 @@
     PRV-56 copies a model from there and generates a TGA texture for it, PRV-58 copies two models from
     there, PRV-59 copies a model from there twice under renamed textures and generates PNG, TGA and DDS
     textures for them, and PRJ-24, PRJ-25, XML-29 and XML-30 copy the
-    repository's e2e-workspace-load-order to C:\temp\aet-test-load-order, which they edit.
+    repository's e2e-workspace-load-order to C:\temp\aet-test-load-order, which they edit. XML-34 copies a
+    model from the local game workspace.
 
 .PARAMETER Test
     One test id, e.g. XML-14. Omit to set up every test.
@@ -313,6 +314,14 @@ function Invoke-Extra([string] $testId) {
             python $make wav (Join-Path $dest 'Prv95_Tone.wav') 3
             python $make mp3 (Join-Path $dest 'Prv95_Silence.mp3') 3
             python $make unplayable (Join-Path $dest 'Prv95_Unplayable.wav')
+        }
+        'XML-34' {
+            # The model F12 opens: the waypoint beacon under a name of the fixture's own. Copied from the local
+            # game workspace, so no game file is part of the fixture.
+            $source = Join-Path $repo 'eaw\Data\Art\Models\W_waypoint_beacon.alo'
+            $dest = 'C:\temp\aet-test-XML-goto\Data\Art\Models\Xml_goto.alo'
+            if (Test-Path $source) { Copy-Item $source $dest -Force }
+            else { Write-Warning "XML-34: $source not found; $dest is missing." }
         }
     }
 }

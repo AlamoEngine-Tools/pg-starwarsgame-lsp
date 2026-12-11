@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using HtmlAgilityPack;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -12,7 +11,6 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.Util;
-using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 namespace PG.StarWarsGame.LSP.Xml.CodeActions;
 
@@ -58,24 +56,15 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
 
         // The element that ENCLOSES the cursor line, not the one that starts on it: a multi-line
         // value puts most of its items on lines where no element starts.
-        var node = XmlUtility.FindEnclosingElement(parsed.Html, position.Line);
-        if (node is null)
+        var value = ModelValue.Of(parsed, XmlUtility.FindEnclosingElement(parsed.Html, position.Line), _schema,
+            _indexService.Current);
+        if (value is null)
             return [];
 
-        // A container element has children, not a value.
-        if (node.ChildNodes.Any(c => c.NodeType == HtmlNodeType.Element))
-            return [];
-
-        var tag = _schema.GetTag(node.Name);
-        if (tag is null)
-            return [];
-
-        var index = _indexService.Current;
-        var model = tag.Slots.Count > 0
-            ? ModelItemUnderCursor(tag, node, parsed.Text, position, index)
-            : tag.ReferenceKind == ReferenceKind.ModelFile
-                ? node.InnerText.Trim()
-                : null;
+        // A tuple offers the model item under the cursor; a model tag offers its model from anywhere
+        // on its line.
+        var whole = value is { Slotted: false, Names.Count: > 0 } ? value.Names[0] : null;
+        var model = (value.At(position) ?? whole)?.Name;
 
         if (string.IsNullOrEmpty(model) || !model.EndsWith(".alo", StringComparison.OrdinalIgnoreCase))
             return [];
@@ -98,22 +87,5 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
                         { Reason = _messages.Format("PreviewModelAction_NotFound") }
             })
         ];
-    }
-
-    private static string? ModelItemUnderCursor(XmlTagDefinition tag, HtmlNode node, string text,
-        Position position, GameIndex index)
-    {
-        var lineIndex = new LineOffsetIndex(text);
-        var isKey = tag.ValueType == XmlValueType.ListMap ? ListMapKeys.FromIndex(tag, index) : null;
-        foreach (var item in TupleItems.Read(tag, node.InnerText, isKey))
-        {
-            var (line, column) = lineIndex.GetPosition(node.InnerStartIndex + item.Offset);
-            if (line != position.Line || position.Character < column || position.Character >= column + item.Text.Length)
-                continue;
-
-            return item.Slot?.ReferenceKind == ReferenceKind.ModelFile ? item.Text : null;
-        }
-
-        return null;
     }
 }

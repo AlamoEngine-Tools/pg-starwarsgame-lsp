@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Assets;
-using PG.StarWarsGame.LSP.Core.Localisation;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -19,6 +19,34 @@ public sealed class XmlDefinitionHandlerTest
 {
     private const string TestUri = "file:///test.xml";
     private const string TargetUri = "file:///units.xml";
+    private const string ModelsUri = "file:///test/units.xml";
+
+    //  line 0: <Units>
+    //  line 1: <Unit Name="A">
+    //  line 2: <Land_Model_Name>EI_TROOPER.ALO</Land_Model_Name>
+    //  line 3: <Land_Terrain_Model_Mapping>Temperate, EI_SNOW.ALO, Desert, EI_SAND.ALO</Land_Terrain_Model_Mapping>
+    //  line 4: <Space_Model_Name>EV_PACKED.ALO</Space_Model_Name>
+    //  line 5: <Land_Model_Name>EI_GONE.ALO</Land_Model_Name>
+    //  line 6: <Land_Model_Name>NI_EWOK</Land_Model_Name>
+    //  line 7: <Space_Model_Name>EV_SHIPPED.ALO</Space_Model_Name>
+    //  line 8: <Max_Speed>1.0</Max_Speed>
+    //  line 9: </Unit>
+    //  line 10: </Units>
+    private const string ModelsXml = """
+                                     <Units>
+                                     <Unit Name="A">
+                                     <Land_Model_Name>EI_TROOPER.ALO</Land_Model_Name>
+                                     <Land_Terrain_Model_Mapping>Temperate, EI_SNOW.ALO, Desert, EI_SAND.ALO</Land_Terrain_Model_Mapping>
+                                     <Space_Model_Name>EV_PACKED.ALO</Space_Model_Name>
+                                     <Land_Model_Name>EI_GONE.ALO</Land_Model_Name>
+                                     <Land_Model_Name>NI_EWOK</Land_Model_Name>
+                                     <Space_Model_Name>EV_SHIPPED.ALO</Space_Model_Name>
+                                     <Max_Speed>1.0</Max_Speed>
+                                     </Unit>
+                                     </Units>
+                                     """;
+
+    private static readonly string[] ModelsLines = [.. ModelsXml.Split('\n').Select(l => l.TrimEnd('\r'))];
 
     private static DefinitionParams At(int line, int character, string uri = TestUri)
     {
@@ -70,7 +98,33 @@ public sealed class XmlDefinitionHandlerTest
         var indexService = new FakeGameIndexService { Current = index };
         var fileHelper = new FileHelper(new MockFileSystem());
         return new XmlDefinitionHandler(indexService, fileHelper, NullLogger<XmlDefinitionHandler>.Instance,
-            ctx ?? new AllowAllEaWContext());
+            ctx ?? new AllowAllEaWContext(), TestParseCache.For(new FakeGameWorkspaceHost(), fileHelper),
+            new SchemaProviderBuilder().Build(), new FakeAssets());
+    }
+
+    // The model document open in the editor, and a resolver that finds each of its models in one place:
+    // the project, a game folder, an archive, the game's listing alone, or nowhere.
+    private static XmlDefinitionHandler ModelHandler(GameIndex? index = null)
+    {
+        var fileHelper = new FileHelper(new MockFileSystem());
+        var assets = new FakeAssets()
+            .LocatedAt("EI_TROOPER.ALO", @"C:\mod\Data\Art\Models\EI_TROOPER.ALO", GameAssetTier.Workspace)
+            .LocatedAt("EI_SNOW.ALO", @"C:\game\Data\Art\Models\EI_SNOW.ALO", GameAssetTier.BaseGameLoose)
+            .LocatedAt("NI_EWOK.alo", @"C:\mod\Data\Art\Models\NI_EWOK.ALO", GameAssetTier.Workspace)
+            .LocatedAt("EV_PACKED.ALO", "data/art/models/ev_packed.alo", GameAssetTier.Archive)
+            .LocatedAt("EV_SHIPPED.ALO", "data/art/models/ev_shipped.alo", GameAssetTier.Shipped);
+        return new XmlDefinitionHandler(new FakeGameIndexService { Current = index ?? GameIndex.Empty }, fileHelper,
+            NullLogger<XmlDefinitionHandler>.Instance, new AllowAllEaWContext(),
+            TestParseCache.For(new FakeGameWorkspaceHost(ModelsUri, ModelsXml), fileHelper),
+            DefinitionModelSchema.Build(), assets);
+    }
+
+    // The link F12 answers with two characters into `under` on a line of the model document; null for none.
+    private static async Task<LocationLink?> ModelLinkAt(int line, string under, GameIndex? index = null)
+    {
+        var character = ModelsLines[line].IndexOf(under, StringComparison.Ordinal) + 2;
+        var result = await ModelHandler(index).Handle(At(line, character, ModelsUri), CancellationToken.None);
+        return result is null ? null : Assert.Single(result).LocationLink;
     }
 
     // ── null / miss cases ─────────────────────────────────────────────────────
@@ -329,6 +383,90 @@ public sealed class XmlDefinitionHandlerTest
         Assert.Null(result);
     }
 
+    // ── model references (#185) ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_CursorOnAModelTag_OpensTheLooseModel()
+    {
+        var link = await ModelLinkAt(2, "EI_TROOPER");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/mod/Data/Art/Models/EI_TROOPER.ALO", link.TargetUri.ToString(), true);
+        Assert.Equal(0, link.TargetRange.Start.Line);
+        Assert.Equal(0, link.TargetRange.Start.Character);
+    }
+
+    [Fact]
+    public async Task Handle_CursorOnAModelTag_CarriesTheNameAsOriginSelectionRange()
+    {
+        var link = await ModelLinkAt(2, "EI_TROOPER");
+
+        var column = ModelsLines[2].IndexOf("EI_TROOPER", StringComparison.Ordinal);
+        var origin = link?.OriginSelectionRange;
+        Assert.NotNull(origin);
+        Assert.Equal(2, origin.Start.Line);
+        Assert.Equal(column, origin.Start.Character);
+        Assert.Equal(2, origin.End.Line);
+        Assert.Equal(column + "EI_TROOPER.ALO".Length, origin.End.Character);
+    }
+
+    [Fact]
+    public async Task Handle_CursorOnAModelItemOfATuple_OpensThatModel()
+    {
+        // A loose file of a game folder is a file as much as the project's own.
+        var link = await ModelLinkAt(3, "EI_SNOW");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/game/Data/Art/Models/EI_SNOW.ALO", link.TargetUri.ToString(), true);
+        var column = ModelsLines[3].IndexOf("EI_SNOW", StringComparison.Ordinal);
+        Assert.Equal(column, link.OriginSelectionRange?.Start.Character);
+        Assert.Equal(column + "EI_SNOW.ALO".Length, link.OriginSelectionRange?.End.Character);
+    }
+
+    [Fact]
+    public async Task Handle_CursorOnAnItemOfATupleThatIsNoModel_ReturnsNull()
+    {
+        Assert.Null(await ModelLinkAt(3, "Temperate"));
+    }
+
+    [Fact]
+    public async Task Handle_AModelNamedWithoutAnExtension_OpensTheAloTheGameOpens()
+    {
+        // The game opens the name as written, then its stem with .alo: NI_EWOK loads NI_EWOK.alo.
+        var link = await ModelLinkAt(6, "NI_EWOK");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/mod/Data/Art/Models/NI_EWOK.ALO", link.TargetUri.ToString(), true);
+    }
+
+    [Theory]
+    [InlineData(4, "EV_PACKED")] // an entry of an archive
+    [InlineData(7, "EV_SHIPPED")] // a name the game lists, with no install to read it from
+    [InlineData(5, "EI_GONE")] // nowhere
+    public async Task Handle_AModelWithNoFileOnDisk_ReturnsNull(int line, string under)
+    {
+        Assert.Null(await ModelLinkAt(line, under));
+    }
+
+    [Fact]
+    public async Task Handle_AModelWithNoFileOnDisk_DoesNotOpenADefinitionOfTheSameLine()
+    {
+        // A definition is found by its line alone. A model name that opens nothing must not fall through to
+        // one that happens to start on the line the name is written on.
+        var onTheLine = SymbolAt("UNIT_A", ModelsUri, 5);
+        var doc = new DocumentIndex(ModelsUri, 1, [onTheLine], ImmutableArray<GameReference>.Empty);
+
+        Assert.Null(await ModelLinkAt(5, "EI_GONE", IndexWith(doc, onTheLine)));
+    }
+
+    [Fact]
+    public async Task Handle_CursorOnTheTagNameOfAModelTag_ReturnsNull()
+    {
+        var result = await ModelHandler().Handle(At(2, 3, ModelsUri), CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
     // ── EaW directory gating ─────────────────────────────────────────────────
 
     [Fact]
@@ -340,4 +478,37 @@ public sealed class XmlDefinitionHandlerTest
     }
 
     // ── fakes ─────────────────────────────────────────────────────────────────
+}
+
+file static class DefinitionModelSchema
+{
+    private static readonly XmlTagDefinition[] Tags =
+    [
+        new()
+        {
+            Tag = "Land_Model_Name", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.ModelFile
+        },
+        new()
+        {
+            Tag = "Space_Model_Name", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.ModelFile
+        },
+        new() { Tag = "Max_Speed", ValueType = XmlValueType.Float },
+        new()
+        {
+            Tag = "Land_Terrain_Model_Mapping", ValueType = XmlValueType.TupleList,
+            Slots =
+            [
+                new TupleSlotDefinition { Label = "Terrain", ReferenceKind = ReferenceKind.Enum },
+                new TupleSlotDefinition { Label = "Model", ReferenceKind = ReferenceKind.ModelFile }
+            ]
+        }
+    ];
+
+    public static FakeSchemaProvider Build()
+    {
+        var builder = new SchemaProviderBuilder();
+        foreach (var tag in Tags)
+            builder.WithTag(tag);
+        return builder.Build();
+    }
 }

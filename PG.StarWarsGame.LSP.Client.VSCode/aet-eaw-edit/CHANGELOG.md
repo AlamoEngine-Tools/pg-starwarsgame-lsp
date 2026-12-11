@@ -344,6 +344,11 @@
   declares the level it is reported at, and a check reports at another level only where it raises or lowers
   it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
   of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Go to definition on a model reference** - `F12` on the name in a model tag, or on a model item of a
+  tuple such as `Land_Terrain_Model_Mapping`, opens the model in the model preview. It opens the file the
+  game opens for the name, a name written without an extension included, from the project, a dependency or
+  a game folder. A model that exists only in an archive, and one that is not found, open nothing
+  ([#185](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/185))
 
 ### Fixes
 
