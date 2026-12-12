@@ -29,6 +29,7 @@ public sealed partial class SymbolRelations
         {
             "models" => [new ModelParticleSystems(this), new NamedTextures(this), new ObjectsUsing(this)],
             "particleSystems" => [new NamedTextures(this), new ParticleSystemUsers(this)],
+            "animations" => [new ClipPlayers(this, false), new ClipPlayers(this, true)],
             "textures" => [new TextureUsers(this)],
             "audio" => [new ObjectsUsing(this)],
             "luaScripts" => [new ScriptLoaders(this), new ScriptRequires(this)],
@@ -127,6 +128,9 @@ public sealed partial class SymbolRelations
         ///     has asked for its rows, never on opening its entry.
         /// </summary>
         public virtual bool NeedsEveryObject => false;
+
+        /// <summary>What reading every object's tags for it is kept under, on the index: asked for once, it counts.</summary>
+        public virtual string EveryObjectKey => AssetUsersKey;
     }
 
     private sealed class ModelParticleSystems(SymbolRelations on) : IndexReference(on)
@@ -212,6 +216,22 @@ public sealed partial class SymbolRelations
         public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
         {
             return [.. On.RequiredBy(entry)];
+        }
+    }
+
+    /// <summary>
+    ///     The objects that play a clip (#293): as their own model's, or through their animation override.
+    /// </summary>
+    private sealed class ClipPlayers(SymbolRelations on, bool throughOverride) : IndexReference(on)
+    {
+        public override string Key => throughOverride ? PlayedThroughOverride : PlayedBy;
+        public override string Lists => GameObjects;
+        public override bool NeedsEveryObject => true;
+        public override string EveryObjectKey => ClipPlayersKey;
+
+        public override IReadOnlyList<SymbolRow> Rows(SymbolRow entry)
+        {
+            return [.. On.PlayersOf(entry, throughOverride)];
         }
     }
 

@@ -118,6 +118,11 @@ public static class PreviewPages
             "particleSystems" => Fixed(page, "particleSystem", 6,
                 (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Problems, 2, 0, 2, 2), ("textures", 0, 2, 4, 4),
                 (PreviewTiles.UsedBy, 4, 0, 2, 6)),
+            // An animation's usage (#293): the model whose clip it is, then the objects that play it as
+            // their own model's and the objects that borrow it through their animation override.
+            "animations" => Fixed(page, "animation", 6,
+                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Problems, 2, 0, 2, 2), ("model", 4, 0, 2, 2),
+                ("playedBy", 0, 2, 3, 4), ("playedThroughOverride", 3, 2, 3, 4)),
             "textures" => Fixed(page, "texture", 6,
                 (PreviewTiles.Identity, 0, 0, 3, 2), ("texture", 0, 2, 3, 2), (PreviewTiles.UsedBy, 0, 4, 3, 2),
                 ("picture", 3, 0, 3, 6)),

@@ -170,7 +170,11 @@ public sealed class AssetRelationsTest
             ("animations", SymbolRoles.Page), ("particleSystems", SymbolRoles.Reference),
             ("textures", SymbolRoles.Reference), ("usedBy", SymbolRoles.Reference)
         ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Role)));
-        Assert.Equal([("model", SymbolRoles.Page)],
+        Assert.Equal(
+            [
+                ("model", SymbolRoles.Page), ("playedBy", SymbolRoles.Reference),
+                ("playedThroughOverride", SymbolRoles.Reference)
+            ],
             relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Role)));
         Assert.Equal([("loadedBy", SymbolRoles.Reference), ("requires", SymbolRoles.Reference)],
             relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Role)));
@@ -191,8 +195,8 @@ public sealed class AssetRelationsTest
         var model = outlines.Page(new GetSymbolPageParams("animations")
             { Parent = new SymbolParent("animations", "ev_tie_die.ala", "model"), Path = beneathItsModel });
 
-        Assert.Equal(["model"], atTheRoot.Relations.Select(r => r.Relation));
-        Assert.Equal(["model"], beneath.Relations.Select(r => r.Relation));
+        Assert.Equal(["model", "playedBy", "playedThroughOverride"], atTheRoot.Relations.Select(r => r.Relation));
+        Assert.Equal(["model", "playedBy", "playedThroughOverride"], beneath.Relations.Select(r => r.Relation));
         Assert.Equal(["ev_tie.alo"], model.Rows.Select(r => r.Name));
     }
 
@@ -237,7 +241,11 @@ public sealed class AssetRelationsTest
             ("animations", "animations"), ("particleSystems", "particleSystems"), ("textures", "textures"),
             ("usedBy", null)
         ], relations.Node("models", "ev_tie.alo").Relations.Select(r => (r.Relation, r.Lists)));
-        Assert.Equal([("model", "models")],
+        Assert.Equal(
+            [
+                ("model", "models"), ("playedBy", "xml:GameObjectType"),
+                ("playedThroughOverride", "xml:GameObjectType")
+            ],
             relations.Node("animations", "ev_tie_die.ala").Relations.Select(r => (r.Relation, r.Lists)));
         Assert.Equal([("loadedBy", null), ("requires", "luaScripts")],
             relations.Node("luaScripts", "tiescript.lua").Relations.Select(r => (r.Relation, r.Lists)));
@@ -333,7 +341,7 @@ public sealed class AssetRelationsTest
     }
 
     // An entry opens into its preview; one whose preview would be its header alone has none, and
-    // says so rather than opening an empty tab.
+    // says so rather than opening an empty tab. An animation opens too, since who plays it is known (#293).
     [Fact]
     public void AnEntry_OpensOnlyWhereItsTypeHasAPreview()
     {
@@ -342,7 +350,7 @@ public sealed class AssetRelationsTest
         Assert.Equal(new SymbolAction("open", null), relations.Node("models", "ev_tie.alo").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("luaScripts", "tiescript.lua").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("textures", "tie.tga").Open);
-        Assert.Equal(new SymbolAction("open", "noPreview"), relations.Node("animations", "ev_tie_die.ala").Open);
+        Assert.Equal(new SymbolAction("open", null), relations.Node("animations", "ev_tie_die.ala").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("enums", "AnimationType").Open);
         Assert.Equal(new SymbolAction("open", null), relations.Node("xml:GameObjectType", "Tie_Fighter").Open);
     }
