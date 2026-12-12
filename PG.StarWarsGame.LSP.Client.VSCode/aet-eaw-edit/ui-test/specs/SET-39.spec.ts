@@ -26,7 +26,7 @@ describe("SET-39", () => {
         expect(shown.type).toBe("warning");
         expect(shown.message).toBe(
             `EaWEdit: "aet-eaw-edit.lsp.source.expansionDirectory" holds no Data folder - ${game}\\corruption. ` +
-                "Fix it, or clear it to find the game by itself",
+                "Fix it, or clear it to find the game by itself.",
         );
     });
 });

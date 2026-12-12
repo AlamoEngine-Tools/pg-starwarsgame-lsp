@@ -16,24 +16,26 @@ describe("XML-22", () => {
     it("reports Guidialogs.xml's mismatched end tag once, with its fix, and refuses to format it", async () => {
         const all = await diagnosticsWhen(xml("Guidialogs.xml"), (d) => d.some((x) => x.code.startsWith("aetswg-012-")));
         const structure = all.filter((d) => d.code.startsWith("aetswg-012-"));
-        expect(structure.map((d) => [d.code, d.line, d.severity])).toEqual([["aetswg-012-3002", 3181, 0]]);
+        // A warning in this Empire at War project: its game reads the file with a message, where Forces of
+        // Corruption drops it.
+        expect(structure.map((d) => [d.code, d.line, d.severity])).toEqual([["aetswg-012-3002", 3181, 1]]);
         expect(structure[0].message).toBe(
-            "End tag </Bottom_Color> does not match <Top_Color>: The game compares them byte for byte and drops the whole file.",
+            "End tag </Bottom_Color> does not match <Top_Color>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file.",
         );
         const fixes = await quickFixes(xml("Guidialogs.xml"), 3181, "</Bottom_Color>");
         expect(fixes.find((f) => f.preferred)?.title).toBe("Rename the end tag to </Top_Color>");
 
         await formatDocument(xml("Guidialogs.xml"));
         const refused = await notification((m) => m.startsWith("Formatting refused"));
-        expect(refused).toMatchObject({ type: "warning", message: "Formatting refused: Not well-formed XML at line 3181, column 31" });
+        expect(refused).toMatchObject({ type: "warning", message: "Formatting refused: Not well-formed XML at line 3181, column 31." });
     });
 
     it("reports Surfacefx.xml's end tag with its fix", async () => {
         const all = await diagnosticsWhen(xml("Surfacefx.xml"), (d) => d.some((x) => x.code.startsWith("aetswg-012-")));
         const structure = all.filter((d) => d.code.startsWith("aetswg-012-"));
-        expect(structure.map((d) => [d.code, d.line, d.severity])).toEqual([["aetswg-012-3003", 227, 0]]);
+        expect(structure.map((d) => [d.code, d.line, d.severity])).toEqual([["aetswg-012-3003", 227, 1]]);
         expect(structure[0].message).toBe(
-            "End tag </SoundFX_name> does not match <SoundFX_Name>: The game compares them byte for byte and drops the whole file.",
+            "End tag </SoundFX_name> does not match <SoundFX_Name>: Empire at War reads the file with a message, and Forces of Corruption drops the whole file.",
         );
         const fixes = await quickFixes(xml("Surfacefx.xml"), 227, "</SoundFX_name>");
         expect(fixes.map((f) => f.title)).toContain("Rename the end tag to </SoundFX_Name>");
