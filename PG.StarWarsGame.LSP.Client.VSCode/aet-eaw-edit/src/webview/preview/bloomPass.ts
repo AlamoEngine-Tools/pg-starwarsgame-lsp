@@ -1,21 +1,20 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The engine's bloom, as the last link of the frame's pass chain.
+// The game's bloom, as the last link of the frame's pass chain.
 //
-// `Engine/SceneBloom.fx` runs in three passes - a bright filter, a blur ping-ponged between two
-// render targets, and a combine - and this runs the same three:
+// Three steps over the finished frame, the structure AloViewer runs too:
 //
-//   1. BRIGHT FILTER. Not a threshold: below `BloomCutoff`, which luminance never reaches, a pixel
-//      takes a fifth-power roll-off that keeps the near-white and crushes everything else,
-//      smoothly. This replaced three's `UnrealBloomPass`, whose hard threshold switches on at an
-//      edge: with a cutoff a hull at 0.84 contributes nothing and at 0.86 contributes fully, where
-//      the engine has it fading in from the bottom.
-//   2. BLUR, four taps at the corners of a square, averaged, ping-ponged between two buffers with
-//      the square widening each time.
-//   3. COMBINE, `BloomStrength * texel` blended over the frame with `SrcBlend = ONE,
-//      DestBlend = INVSRCCOLOR`. That is D3D's "AddSmooth": `dst + src * (1 - dst)`, which rolls off
-//      as the destination approaches white instead of clipping the way a plain add does.
+//   1. BRIGHT FILTER. Not a threshold: below the cutoff a pixel fades out on a steep curve that
+//      keeps the near-white and crushes everything else, smoothly. This replaced three's
+//      `UnrealBloomPass`, whose hard threshold switches a hull on at an edge.
+//   2. BLUR, ping-ponged between two buffers with the reach widening each time.
+//   3. COMBINE, blended over the frame so that it rolls off as the destination approaches white
+//      instead of clipping the way a plain add does.
+//
+// How strong each step is belongs to the effect the game draws bloom with, and is read from the
+// reader's own copy of it at run time (#418): no value of the effect's is kept here, and without a
+// copy there is no bloom.
 //
 // It works in GAMMA space, on the frame exactly as the canvas drew it, because the engine composites
 // through plain `D3DFMT_A8R8G8B8` surfaces and has no colour management anywhere. Nothing here
@@ -24,30 +23,39 @@
 
 import * as THREE from "three";
 
-/**
- * `BloomCutoff` - above this luminance a pixel passes through the bright filter untouched.
- *
- * Shipped at 1.0, which luminance cannot exceed, so in practice nothing takes that branch. Kept
- * because it IS the shader's parameter and a mod could lower it.
- */
-const BLOOM_CUTOFF = 1;
+import { collectUniformDefaults } from "./fx/semantics";
 
-/** `BloomStrength` - how much of the blurred hotspot is added back. */
-const BLOOM_STRENGTH = 0.1;
+/** The effect the game draws bloom with, fetched from the reader's own shader copy. */
+export const BLOOM_EFFECT = "SceneBloom.fx";
 
-/** `BloomSize` - the blur's reach, in half-texels, before the per-iteration widening. */
-export const BLOOM_SIZE = 0.25;
+/** What the bloom draws with, as {@link BLOOM_EFFECT} declares it. */
+export interface BloomParameters {
+    /** The luminance above which a pixel passes the bright filter untouched. */
+    cutoff: number;
+    /** How much of the blurred picture is added back. */
+    strength: number;
+    /** The blur's reach, in half-texels, before it widens. */
+    size: number;
+}
+
+/** The values the effect's source declares, or null when one of them is not there. */
+export function bloomParametersFrom(source: string): BloomParameters | null {
+    const declared = collectUniformDefaults(source);
+    const cutoff = declared.get("BloomCutoff")?.[0];
+    const strength = declared.get("BloomStrength")?.[0];
+    const size = declared.get("BloomSize")?.[0];
+
+    return cutoff === undefined || strength === undefined || size === undefined
+        ? null
+        : { cutoff, strength, size };
+}
 
 /**
  * How many times the blur is ping-ponged, and how far down the buffers are scaled.
  *
  * The game's: measured in the game (FoC x64, 2024 release), four ping-pong passes between two
- * buffers at a quarter of the frame's resolution. Neither `SceneBloom.fx` nor AloViewer says it -
- * AloViewer runs the three passes once each straight onto the back buffer.
- *
- * The reach follows from the shader's own delta schedule: a tap sits `BloomSize * (1 + 2i)`
- * half-texels out, so four iterations at quarter resolution carry light a handful of screen pixels -
- * a glow around an engine nozzle rather than a haze over the whole hull.
+ * buffers at a quarter of the frame's resolution. AloViewer runs the steps once each straight onto
+ * the back buffer.
  */
 const ITERATIONS = 4;
 
@@ -60,18 +68,20 @@ const DOWNSAMPLE = 4;
  * Exported for its tests: the curve IS the effect, and it is worth being able to state what a given
  * pixel contributes without a GPU in the room.
  */
-export function brightPass(value: number, cutoff = BLOOM_CUTOFF): number {
+export function brightPass(value: number, cutoff: number): number {
     return value > cutoff ? value : value ** 5;
 }
 
 /**
- * How far one blur tap sits from the centre, in texture coordinates.
- *
- * `BloomSize * (1 + 2i)` half-texels out on iteration `i`, a half-texel being `0.5 / width` -
- * AloViewer fills `m_resolutionConstants.zw` with exactly that.
+ * How far one blur tap sits from the centre, in texture coordinates: the declared reach in
+ * half-texels of a buffer `size` pixels wide, one step further out on each iteration.
  */
-export function blurDelta(iteration: number, size: number): number {
-    return BLOOM_SIZE * (1 + 2 * iteration) * (0.5 / Math.max(1, size));
+export function blurDelta(
+    iteration: number,
+    size: number,
+    reach: number,
+): number {
+    return (reach * (1 + 2 * iteration)) / (2 * Math.max(1, size));
 }
 
 const QUAD_VERTEX_SHADER = `
@@ -94,8 +104,7 @@ uniform float uCutoff;
 void main() {
     vec4 texel = texture2D(tScene, vUv);
 
-    // The engine dots against (0.299, 0.587, 0.114, 0.0) - a float4 dot whose alpha weight is zero,
-    // so alpha never reaches the luminance however the frame buffer was cleared.
+    // Rec. 601 luma. Alpha stays out of it, however the frame buffer was cleared.
     float luminance = dot(texel.rgb, vec3(0.299, 0.587, 0.114));
 
     vec3 crushed = texel.rgb * texel.rgb * texel.rgb * texel.rgb * texel.rgb;
@@ -113,8 +122,7 @@ uniform sampler2D tScene;
 uniform vec2 uDelta;
 
 void main() {
-    // The four corners of a square, averaged. The engine reaches them through four samplers bound
-    // to the same texture, which is a shader-model-1 way of writing one sampler four times.
+    // The four corners of a square, averaged.
     vec4 sum = texture2D(tScene, vUv + uDelta);
     sum += texture2D(tScene, vUv - uDelta);
     sum += texture2D(tScene, vUv + vec2(uDelta.x, -uDelta.y));
@@ -167,7 +175,7 @@ export class BloomPass {
             ...flat,
             uniforms: {
                 tScene: { value: null },
-                uCutoff: { value: BLOOM_CUTOFF },
+                uCutoff: { value: 0 },
             },
             vertexShader: QUAD_VERTEX_SHADER,
             fragmentShader: BRIGHT_FRAGMENT_SHADER,
@@ -183,13 +191,13 @@ export class BloomPass {
             fragmentShader: BLUR_FRAGMENT_SHADER,
         });
 
-        // `SrcBlend = ONE, DestBlend = INVSRCCOLOR` - the shader's own pass state, and the reason
-        // this can be added straight over the canvas without blowing the highlights to flat white.
+        // Added in full and the canvas kept by what is left to white, which is why this can go
+        // straight over the canvas without blowing the highlights to flat white.
         this.combine = new THREE.ShaderMaterial({
             ...flat,
             uniforms: {
                 tScene: { value: null },
-                uStrength: { value: BLOOM_STRENGTH },
+                uStrength: { value: 0 },
             },
             vertexShader: QUAD_VERTEX_SHADER,
             fragmentShader: COMBINE_FRAGMENT_SHADER,
@@ -207,7 +215,14 @@ export class BloomPass {
     }
 
     /** Blooms `frame` onto the canvas, over the picture already there. */
-    render(renderer: THREE.WebGLRenderer, frame: THREE.Texture): void {
+    render(
+        renderer: THREE.WebGLRenderer,
+        frame: THREE.Texture,
+        parameters: BloomParameters,
+    ): void {
+        this.bright.uniforms.uCutoff.value = parameters.cutoff;
+        this.combine.uniforms.uStrength.value = parameters.strength;
+
         // The combine pass ADDS to what is on the canvas, so the canvas must survive being drawn
         // to. Three clears before every render by default, which wiped the scene and left the
         // faint bloom ghost on its own - the picture simply disappeared the moment bloom was
@@ -229,8 +244,8 @@ export class BloomPass {
 
         for (let i = 0; i < ITERATIONS; i++) {
             (this.blur.uniforms.uDelta.value as THREE.Vector2).set(
-                blurDelta(i, width),
-                blurDelta(i, height),
+                blurDelta(i, width, parameters.size),
+                blurDelta(i, height, parameters.size),
             );
 
             this.draw(renderer, this.blur, read.texture, write);
@@ -273,9 +288,8 @@ export class BloomPass {
      * The ping-pong pair, built on first use and resized with the canvas.
      *
      * Plain eight-bit buffers with no colour space, because the whole chain works on the frame as
-     * the canvas drew it - see the note at the top. `LinearFilter` matters: the shader's own
-     * samplers all declare `MINFILTER=LINEAR; MAGFILTER=LINEAR`, and the taps sit fractions of a
-     * texel apart, so nearest sampling would collapse the blur to a copy.
+     * the canvas drew it - see the note at the top. `LinearFilter` matters: the taps sit fractions
+     * of a texel apart, so nearest sampling would collapse the blur to a copy.
      */
     private buffers(
         width: number,
@@ -289,8 +303,8 @@ export class BloomPass {
                     depthBuffer: false,
                 });
 
-                // CLAMP on both axes, as every sampler in the effect declares - a tap that wrapped
-                // would drag a hotspot from one edge of the screen to the other.
+                // CLAMP on both axes: a tap that wrapped would drag a hotspot from one edge of the
+                // screen to the other.
                 target.texture.wrapS = THREE.ClampToEdgeWrapping;
                 target.texture.wrapT = THREE.ClampToEdgeWrapping;
 

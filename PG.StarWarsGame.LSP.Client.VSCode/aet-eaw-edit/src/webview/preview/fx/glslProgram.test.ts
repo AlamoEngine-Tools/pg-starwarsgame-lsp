@@ -33,14 +33,14 @@ sampler BaseSampler = sampler_state
     MinFilter = Linear;
 };
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     float4 Pos : POSITION;
     float2 Tex0 : TEXCOORD0;
     float4 Diff : COLOR0;
 };
 
-float4 example_ps_main(VS_OUTPUT In) : COLOR
+float4 example_ps_main(ExampleOut In) : COLOR
 {
     float4 baseTexel = tex2D(BaseSampler, In.Tex0);
     return float4(baseTexel.rgb * Colorization, In.Diff.a);
@@ -51,7 +51,7 @@ describe("findStructs", () => {
     it("reads a struct and its fields with their semantics", () => {
         const struct = findStructs(SHADER)[0];
 
-        assert.equal(struct.name, "VS_OUTPUT");
+        assert.equal(struct.name, "ExampleOut");
         assert.deepEqual(
             struct.fields.map((f) => f.name),
             ["Pos", "Tex0", "Diff"],
@@ -66,7 +66,7 @@ describe("findEntry", () => {
         const entry = findEntry(SHADER, "example_ps_main");
 
         assert.equal(entry?.returnType, "float4");
-        assert.equal(entry?.parameterType, "VS_OUTPUT");
+        assert.equal(entry?.parameterType, "ExampleOut");
         assert.equal(entry?.parameterName, "In");
         assert.equal(entry?.semantic, "COLOR");
     });
@@ -161,11 +161,11 @@ describe("buildFragmentShader", () => {
     });
 
     it("flattens the input struct into one input per field", () => {
-        // An `in VS_OUTPUT` looks natural and will not compile: an interface variable must be of
+        // An `in ExampleOut` looks natural and will not compile: an interface variable must be of
         // basic types only.
         assert.match(built.source!, /in vec2 v_Tex0;/);
         assert.match(built.source!, /in vec4 v_Diff;/);
-        assert.doesNotMatch(built.source!, /in VS_OUTPUT/);
+        assert.doesNotMatch(built.source!, /in ExampleOut/);
 
         // Not the POSITION field. D3D9 ps_2_0 cannot read POSITION at all, and measured across the
         // corpus not one of the thirty pixel entries does - so declaring it would only burn an
@@ -191,7 +191,7 @@ describe("buildFragmentShader", () => {
     });
 
     it("rebuilds the struct in main and calls the entry point", () => {
-        assert.match(built.source!, /VS_OUTPUT In;/);
+        assert.match(built.source!, /ExampleOut In;/);
         assert.match(built.source!, /In\.Tex0 = v_Tex0;/);
         assert.match(built.source!, /aet_fragColour = example_ps_main\(In\);/);
     });
@@ -231,22 +231,22 @@ float4x4 m_worldViewProj : WORLDVIEWPROJECTION;
 sampler BaseSampler : register(s0);
 sampler DepthSampler : register(s1);
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     float4 Pos : POSITION;
     float2 Tex0 : TEXCOORD0;
     float3 Tex1 : TEXCOORD1;
 };
 
-struct PS_OUTPUT
+struct ExampleTarget
 {
     float4 Color : COLOR0;
     float Depth : DEPTH;
 };
 
-PS_OUTPUT example_depth_main(VS_OUTPUT In)
+ExampleTarget example_depth_main(ExampleOut In)
 {
-    PS_OUTPUT Out = (PS_OUTPUT)0;
+    ExampleTarget Out = (ExampleTarget)0;
     float4 depthTexel = tex2D(DepthSampler, In.Tex0);
     Out.Color = tex2D(BaseSampler, In.Tex0);
     Out.Depth = dot(In.Tex1, depthTexel.rgb);
@@ -263,7 +263,7 @@ PS_OUTPUT example_depth_main(VS_OUTPUT In)
     it("keeps the struct and takes the colour from its COLOR field", () => {
         assert.match(
             built.source!,
-            /PS_OUTPUT Out = example_depth_main\(In\);/,
+            /ExampleTarget Out = example_depth_main\(In\);/,
         );
         assert.match(built.source!, /aet_fragColour = Out\.Color;/);
         assert.doesNotMatch(
@@ -296,7 +296,7 @@ PS_OUTPUT example_depth_main(VS_OUTPUT In)
         );
 
         assert.equal(colourless.source, null);
-        assert.match(colourless.refusal!, /PS_OUTPUT/);
+        assert.match(colourless.refusal!, /ExampleTarget/);
         assert.match(colourless.refusal!, /COLOR/);
     });
 });
@@ -321,12 +321,11 @@ float4 f() { return float4(0, 0, 0, 1); }
     it("removes an asm shader block, which is DX8 assembly and not shader code", () => {
         // The depth-sprite effects carry their PS1.x fallbacks this way, beside the ps_2_0 entry.
         const stripped = stripFxScaffolding(`
-pixelshader ps14_depth_sprite_bin = asm
+pixelshader example_fallback_bin = asm
 {
 	ps.1.4
-	texld r1,t0;
-	phase
-	texdepth r5
+	texld r0,t2;
+	mov r0,c3
 };
 
 float4 f() { return float4(0, 0, 0, 1); }
@@ -342,11 +341,11 @@ float4 f() { return float4(0, 0, 0, 1); }
         // HLSL lets a function take a compile-time constant this way; the technique supplies the
         // value in its `compile` call. GLSL has no such qualifier, but the parameter is still real.
         const stripped = stripFxScaffolding(
-            "float4 ps(VS_OUTPUT In, uniform int DO_FOW) : COLOR\n{\n    return In.Diff;\n}\n",
+            "float4 ps(ExampleOut In, uniform int DO_FOW) : COLOR\n{\n    return In.Diff;\n}\n",
         );
 
         assert.ok(!/uniform/.test(stripped), stripped);
-        assert.ok(/ps\(VS_OUTPUT In, int DO_FOW\)/.test(stripped), stripped);
+        assert.ok(/ps\(ExampleOut In, int DO_FOW\)/.test(stripped), stripped);
     });
 });
 
@@ -356,11 +355,11 @@ describe("resolveShaderHandle, on casing", () => {
         // forty-one writes `PixelShader` where the rest write `pixelshader`, and that one alone was
         // left resolving the handle name as though it were the function.
         const handle = resolveShaderHandle(
-            "PixelShader ps_main_gloss_bin = compile ps_1_1 ps_main_gloss();",
-            "ps_main_gloss_bin",
+            "PixelShader example_handle = compile ps_1_1 example_entry();",
+            "example_handle",
         );
 
-        assert.equal(handle.entry, "ps_main_gloss");
+        assert.equal(handle.entry, "example_entry");
     });
 
     it("strips a handle declaration however it is capitalised", () => {
@@ -428,21 +427,21 @@ describe("the GLSL ES 3.00 target", () => {
 const VERTEX_SHADER = `
 float4x4 m_worldViewProj : WORLDVIEWPROJECTION;
 
-struct VS_INPUT
+struct ExampleIn
 {
     float4 Pos : POSITION;
     float2 Tex : TEXCOORD0;
 };
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     float4 Pos : POSITION;
     float2 Tex0 : TEXCOORD0;
 };
 
-VS_OUTPUT example_vs_main(VS_INPUT In)
+ExampleOut example_vs_main(ExampleIn In)
 {
-    VS_OUTPUT Out = (VS_OUTPUT)0;
+    ExampleOut Out = (ExampleOut)0;
     Out.Pos = mul(In.Pos, m_worldViewProj);
     Out.Tex0 = In.Tex;
     return Out;
@@ -484,10 +483,10 @@ describe("buildVertexShader", () => {
     });
 
     it("calls the entry point with the assembled input struct", () => {
-        assert.match(built.source!, /VS_OUTPUT Out = example_vs_main\(In\);/);
+        assert.match(built.source!, /ExampleOut Out = example_vs_main\(In\);/);
         assert.match(
             built.source!,
-            /VS_INPUT In = VS_INPUT\(vec4\(0\.0\), vec2\(0\.0\)\);/,
+            /ExampleIn In = ExampleIn\(vec4\(0\.0\), vec2\(0\.0\)\);/,
         );
     });
 });

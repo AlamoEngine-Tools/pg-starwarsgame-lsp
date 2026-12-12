@@ -331,7 +331,7 @@ export function LightSection({
                 info={
                     <>
                         {l10n.t(
-                            "One global specular for all three lights, as the engine keeps it. Only the translated effect shaders read it.",
+                            "The colour of the sun's highlights. The two fill lights give none, as in the game. Only the translated effect shaders read it.",
                         )}
                     </>
                 }

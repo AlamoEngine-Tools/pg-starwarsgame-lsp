@@ -351,7 +351,7 @@ function floatLiteral(value: string): string {
  * transposed matrix) those rows are exactly GLSL's columns.
  *
  * Runs after the type rename, so the types are already GLSL's. A float initialised with an integer
- * literal - `float BloomIteration = 0;` - is widened on the way, which GLSL ES will not do itself.
+ * literal - `float Step = 0;` - is widened on the way, which GLSL ES will not do itself.
  */
 function rewriteBraceInitialisers(text: string): string {
     const out = text.replace(

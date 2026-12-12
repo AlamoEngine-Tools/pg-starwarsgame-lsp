@@ -28,7 +28,7 @@ import {
 import { HeatPass } from "./heatPass";
 import { type Look, PLAIN_LOOK } from "./cloakFade";
 import { ShadowVolumePass } from "./shadowVolumePass";
-import { BloomPass } from "./bloomPass";
+import { type BloomParameters, BloomPass } from "./bloomPass";
 import { shadowCatcherOpacity } from "./materialState";
 import { starPositions, skyGradient, VIEWPORT_BACKGROUND } from "./backdrop";
 import { type BoundingSphere } from "./framing";
@@ -172,6 +172,8 @@ export class EnvironmentRig {
     /** Built the first time bloom is switched on, like the heat buffers - it is not free either. */
     private bloom: BloomPass | null = null;
     private bloomEnabled = false;
+    /** What the bloom effect declares, or null while none is in hand - and then no bloom is drawn. */
+    private bloomParameters: BloomParameters | null = null;
     /**
      * Where the frame goes when something comes after it.
      *
@@ -528,11 +530,23 @@ export class EnvironmentRig {
         this.bloomEnabled = on;
 
         if (!on) {
-            // Give the buffer back rather than holding a full-screen copy of the canvas for a
-            // switch the reader has turned off.
-            this.frameCopy?.dispose();
-            this.frameCopy = null;
+            this.releaseFrameCopy();
         }
+    }
+
+    /** What the bloom draws with, as its effect declares it; null for no bloom. See `BLOOM_EFFECT`. */
+    setBloomParameters(parameters: BloomParameters | null): void {
+        this.bloomParameters = parameters;
+
+        if (parameters === null) {
+            this.releaseFrameCopy();
+        }
+    }
+
+    /** Gives the buffer back rather than holding a full-screen copy of the canvas nothing reads. */
+    private releaseFrameCopy(): void {
+        this.frameCopy?.dispose();
+        this.frameCopy = null;
     }
 
     /**
@@ -1000,9 +1014,7 @@ export class EnvironmentRig {
      */
     renderFrame(): void {
         const bending = this.distorting();
-        const bloom = this.bloomEnabled
-            ? (this.bloom ??= new BloomPass())
-            : null;
+        const bloom = this.bloomEnabled ? this.bloomParameters : null;
 
         // Everything draws to the CANVAS and the next step copies it, which is the structure the
         // reference renderer uses for both effects - `StretchRect(pBackBuffer -> pBloomSurface)` in
@@ -1037,7 +1049,11 @@ export class EnvironmentRig {
             const frame = this.frameBuffer();
 
             this.context.renderer.copyFramebufferToTexture(frame);
-            bloom.render(this.context.renderer, frame);
+            (this.bloom ??= new BloomPass()).render(
+                this.context.renderer,
+                frame,
+                bloom,
+            );
         }
     }
 

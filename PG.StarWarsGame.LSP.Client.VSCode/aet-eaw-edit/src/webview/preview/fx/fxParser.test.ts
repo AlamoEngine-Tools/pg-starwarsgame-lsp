@@ -50,12 +50,12 @@ technique shaded
 {
     pass shaded_p0
     {
-        ZWriteEnable = true;
-        ZFunc = LESSEQUAL;
-        AlphaBlendEnable = false;
-        SrcBlend = SRCALPHA;
-        DestBlend = INVSRCALPHA;
         CullMode = CCW;
+        SrcBlend = SRCALPHA;
+        ZFunc = LESSEQUAL;
+        DestBlend = INVSRCALPHA;
+        ZWriteEnable = true;
+        AlphaBlendEnable = false;
 
         VertexShader = (shaded_vs_bin);
         PixelShader  = (shaded_ps_bin);
@@ -345,12 +345,10 @@ technique t0
 {
     pass t0_p0
     {
-        ZWriteEnable = FALSE;
         SrcBlend = ONE;
-
-        // shaders
-        VertexShader = compile vs_1_1 vs_main();
-        PixelShader  = compile ps_1_1 additive_ps_main();
+        VertexShader = compile vs_1_1 example_vs();
+        ZWriteEnable = FALSE;
+        PixelShader  = compile ps_1_1 example_ps();
     }
 }
 `;
@@ -358,8 +356,8 @@ technique t0
     it("reads the entry point out of a compile assignment", () => {
         const pass = parseFxManifest(COMPILED).techniques[0].passes[0];
 
-        assert.equal(pass.vertexShader, "vs_main");
-        assert.equal(pass.pixelShader, "additive_ps_main");
+        assert.equal(pass.vertexShader, "example_vs");
+        assert.equal(pass.pixelShader, "example_ps");
     });
 
     it("does not leave the profile or the keyword behind as render state", () => {
@@ -407,10 +405,10 @@ technique t0 { pass p { VertexShader = NULL; PixelShader = NULL; } }
     it("records an indexed texture-stage state", () => {
         const pass = parseFxManifest(`
 technique t0 { pass p {
-    ColorOp[0]=MODULATE2X;
-    ColorArg1[0]=TEXTURE;
     AlphaOp[0]=MODULATE;
+    ColorOp[0]=MODULATE2X;
     ColorOp[1]=DISABLE;
+    ColorArg1[0]=TEXTURE;
 } }
 `).techniques[0].passes[0];
 

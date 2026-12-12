@@ -17,6 +17,8 @@ import { ModeSelector } from "../../shared/ModeSelector";
 export interface EffectsSectionProps {
     anyShaderSource: boolean;
     bloom: boolean;
+    /** Whether the bloom has the values it draws with, which the game's own effect declares. */
+    bloomReady: boolean;
     folded: ReadonlySet<string>;
     heatDebug: boolean;
     heatOn: boolean;
@@ -33,6 +35,7 @@ export interface EffectsSectionProps {
 export function EffectsSection({
     anyShaderSource,
     bloom,
+    bloomReady,
     folded,
     heatDebug,
     heatOn,
@@ -175,10 +178,18 @@ export function EffectsSection({
                 // The checkbox and its word are one <label>, so pressing the word toggles it -
                 // and the mark stays OUTSIDE that label, or pressing the mark would toggle it too.
                 label={
-                    <label className="field-label">
+                    <label
+                        className="field-label"
+                        title={
+                            bloomReady
+                                ? undefined
+                                : l10n.t("Bloom - No shader sources")
+                        }
+                    >
                         <input
                             type="checkbox"
-                            checked={bloom}
+                            checked={bloom && bloomReady}
+                            disabled={!bloomReady}
                             onChange={(e) => setBloom(e.target.checked)}
                         />
                         {l10n.t("Bloom")}
@@ -187,7 +198,7 @@ export function EffectsSection({
                 info={
                     <>
                         {l10n.t(
-                            "Off by default, as it is in the game. It runs after the heat pass, so the two compose in that order rather than fighting over the frame.",
+                            "Off by default, as it is in the game. Drawn after the heat, with the values the game's own effect declares, which the .fx sources hold.",
                         )}
                     </>
                 }

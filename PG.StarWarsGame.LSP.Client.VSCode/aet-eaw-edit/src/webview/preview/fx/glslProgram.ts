@@ -64,15 +64,15 @@ export interface EntrySignature {
 /** A `compile` handle: the function it names, and the constants it specialises it with. */
 export interface ShaderHandle {
     entry: string;
-    /** Compile-time arguments, e.g. the `1` in `compile ps_1_1 alpha_ps_main( 1 )`. */
+    /** Compile-time arguments, in the order the handle's declaration writes them. */
     args: string[];
 }
 
 /**
  * Resolves what a technique's `PixelShader = (name)` actually refers to.
  *
- * A technique names a HANDLE, not a function: `PixelShader = (alpha_ps_main_bin);`, with the effect
- * separately declaring `pixelshader alpha_ps_main_bin = compile ps_1_1 alpha_ps_main( 1 );`. Taking
+ * A technique names a HANDLE, not a function: `PixelShader = (handle);`, with the effect
+ * separately declaring that handle as an entry point compiled with its arguments. Taking
  * the handle for the function name finds nothing - every one of the 41 effects failed exactly that
  * way until a real GLSL compiler was asked.
  *

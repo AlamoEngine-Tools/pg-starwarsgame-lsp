@@ -50,6 +50,7 @@ import {
 
 export { ACTIVE_SUBJECT, BREAKOFF_ATTACHMENT };
 import { VIEWPORT_BACKGROUND } from "./backdrop";
+import { type BloomParameters } from "./bloomPass";
 export { VIEWPORT_BACKGROUND };
 import { TurretRig } from "./turretRig";
 import { ParticleRig } from "./particleRig";
@@ -1207,6 +1208,11 @@ export class PreviewViewport {
 
     setBloom(on: boolean): void {
         this.environment.setBloom(on);
+    }
+
+    /** What the bloom draws with, as its effect declares it. See `EnvironmentRig.setBloomParameters`. */
+    setBloomParameters(parameters: BloomParameters | null): void {
+        this.environment.setBloomParameters(parameters);
     }
 
     /** The reader's draw-distance multiplier. See `CameraRig.setDrawDistance`. */

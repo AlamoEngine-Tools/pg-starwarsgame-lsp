@@ -608,7 +608,8 @@
   uncompressed DDS keeping the levels it ships. In Game rendering the heat haze bends by the strength the
   heat effect in the shader folder declares, the sun's highlight is twice its specular times its intensity,
   the fill lights hand the shaders no light values of their own, the sun direction no longer changes with
-  the model's distance from the origin, bloom blurs in the game's four passes, and the screen resolution the
+  the model's distance from the origin, bloom blurs in the game's four passes and takes its cutoff, strength and
+  size from the bloom effect in the shader folder, and the screen resolution the
   shaders read is the drawing buffer's with its half-texel terms. The shadow colour is disabled with its
   reason while a cloak, a clip or the detail level switches the shadow mesh off
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
@@ -939,6 +940,9 @@
 - **`aetswg-003-0074` suppressions** - silence nothing; a default name missing from `Damage_Types` reports
   `aetswg-011-0019`, and one missing from `Armor_Types` reports `aetswg-011-0021`
 - **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
+- **No bloom without shader sources** - the preview's bloom draws with the values the game's own effect declares,
+  so without the .fx sources there is none, and its checkbox is disabled with the reason
+  ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
 
 ## 0.5.2
 

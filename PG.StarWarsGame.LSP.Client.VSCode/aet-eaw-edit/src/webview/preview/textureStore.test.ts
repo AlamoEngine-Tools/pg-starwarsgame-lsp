@@ -118,6 +118,7 @@ function loaderOverAStore(): {
         },
         forgetTranslatedEffects: () => undefined,
         setHeatStrength: () => undefined,
+        setBloomParameters: () => undefined,
         uploadTexture: () => undefined,
     };
     const events: AssetLoaderEvents = {
@@ -126,6 +127,7 @@ function loaderOverAStore(): {
         shaderRequested: () => undefined,
         shaderSourceFound: () => undefined,
         shaderSourcesForgotten: () => undefined,
+        bloomReady: () => undefined,
         translated: () => undefined,
         problem: () => undefined,
     };
@@ -236,6 +238,7 @@ describe("the textures a preview keeps", () => {
             },
             forgetTranslatedEffects: () => undefined,
             setHeatStrength: () => undefined,
+            setBloomParameters: () => undefined,
             uploadTexture: () => undefined,
         };
         const loader = new PreviewAssetLoader(
@@ -246,6 +249,7 @@ describe("the textures a preview keeps", () => {
                 shaderRequested: () => undefined,
                 shaderSourceFound: () => undefined,
                 shaderSourcesForgotten: () => undefined,
+                bloomReady: () => undefined,
                 translated: () => undefined,
                 problem: () => undefined,
             },

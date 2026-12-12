@@ -364,6 +364,8 @@ function ModelPreview(): React.JSX.Element {
      * back null and the count is 0 for a reason the reader can actually act on.
      */
     const [anyShaderSource, setAnyShaderSource] = useState(false);
+    /** Whether the bloom has the values it draws with, read from the game's own effect. */
+    const [bloomReady, setBloomReady] = useState(false);
     /** Whether this scene asked for any effect at all; a particle system asks for none. */
     const [shaderRequested, setShaderRequested] = useState(false);
 
@@ -392,6 +394,7 @@ function ModelPreview(): React.JSX.Element {
                 shaderRequested: () => setShaderRequested(true),
                 shaderSourceFound: () => setAnyShaderSource(true),
                 shaderSourcesForgotten: () => setAnyShaderSource(false),
+                bloomReady: (ready) => setBloomReady(ready),
                 translated: (coverage) => setTranslatedCount(coverage),
                 problem: (severity, message) =>
                     setProblems((current) =>
@@ -1568,6 +1571,7 @@ function ModelPreview(): React.JSX.Element {
                         {worldOpen && (
                             <SceneFlyout
                                 anyShaderSource={anyShaderSource}
+                                bloomReady={bloomReady}
                                 cameraState={cameraState}
                                 editing={editing}
                                 flyouts={flyouts}

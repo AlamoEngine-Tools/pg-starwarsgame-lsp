@@ -280,6 +280,7 @@ export function useHostMessages({
                     }
                     forgetSystems();
                     assets.clearLedgers();
+                    assets.requestBloom();
 
                     // The scene on screen is what is kept: a model this scene has no part for is let
                     // go here. An XML edit can drop a hardpoint and the model it attached. Its

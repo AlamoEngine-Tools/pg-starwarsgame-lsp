@@ -115,6 +115,7 @@ function effects(): {
         shaderRequested: () => undefined,
         shaderSourceFound: () => undefined,
         shaderSourcesForgotten: () => undefined,
+        bloomReady: () => undefined,
         translated: () => undefined,
         problem: () => undefined,
     });
