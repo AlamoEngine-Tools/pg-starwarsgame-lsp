@@ -1667,6 +1667,190 @@ export const Shell = styled.div`
     /* The card itself is shared chrome (playCardCss), the sound player's sounds being cards too. */
     ${playCardCss}
 
+    /* The animation set's pill (#164): the stage pills' shape as a button, in the Animations
+       title. The title's capitals and spacing are a heading's, and a model's name is not one. */
+    button.pill-select.anim-set-pill {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 190px;
+        background: none;
+        font-family: inherit;
+        font-size: var(--font-size-11);
+        font-weight: normal;
+        letter-spacing: normal;
+        text-transform: none;
+        cursor: pointer;
+    }
+
+    .anim-set-pill:hover,
+    .anim-set-pill.active {
+        border-color: var(--colour-action);
+    }
+
+    .anim-set-pill.active {
+        background: color-mix(in srgb, var(--colour-action) 22%, transparent);
+    }
+
+    /* The longest shipped name is sixteen letters: cut with an ellipsis where the title runs out. */
+    .anim-set-pill .pill-value {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+        font-family: var(--font-family-code);
+    }
+
+    .anim-set-pill .pill-flag {
+        display: flex;
+        flex-shrink: 0;
+    }
+
+    .anim-set-pill .pill-flag.declared {
+        color: var(--colour-heading);
+    }
+    .anim-set-pill .pill-flag.chosen {
+        color: var(--colour-warning);
+    }
+
+    /* Its list, beside the title. The two sets the game takes and the search stay put; only the
+       other models' rows scroll, so the box itself does not. */
+    .anim-set-flyout {
+        width: 280px;
+    }
+
+    .anim-set-flyout .details-body {
+        overflow: hidden;
+    }
+
+    .anim-set-group {
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+
+    .anim-set-group.others {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .anim-set-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-8);
+        width: 100%;
+        box-sizing: border-box;
+        padding: var(--space-4) var(--space-8);
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-3);
+        background: var(--colour-panel);
+        color: var(--colour-ink);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .anim-set-row:hover:not(:disabled) {
+        background: var(--colour-hover);
+    }
+
+    .anim-set-row.active {
+        border-color: var(--colour-action);
+        background: color-mix(in srgb, var(--colour-action) 22%, transparent);
+    }
+
+    .anim-set-row:disabled {
+        border-style: dashed;
+        background: transparent;
+        color: var(--colour-muted);
+        cursor: default;
+    }
+
+    .anim-set-text {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+
+    .anim-set-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-6);
+        font-family: var(--font-family-code);
+        font-size: var(--font-size-smaller);
+        overflow-wrap: anywhere;
+    }
+
+    .anim-set-detail,
+    .anim-set-count {
+        color: var(--colour-muted);
+        font-size: var(--font-size-smaller);
+    }
+
+    .anim-set-count {
+        flex-shrink: 0;
+    }
+
+    /* One box of rows under the search, each a line: the two sets above are cards, these are a list. */
+    .anim-set-list {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-3);
+    }
+
+    .anim-set-list .anim-set-row {
+        flex: 0 0 auto;
+        padding: var(--space-2) var(--space-8);
+        border: none;
+        border-radius: 0;
+        background: none;
+    }
+
+    .anim-set-list .anim-set-row + .anim-set-row {
+        border-top: var(--space-1) solid var(--colour-line);
+    }
+
+    .anim-set-list .anim-set-row.active {
+        background: var(--colour-selected);
+        color: var(--colour-selected-ink);
+    }
+
+    .anim-set-list .anim-set-row.active .anim-set-count {
+        color: inherit;
+    }
+
+    .anim-set-field {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        padding: var(--space-2) var(--space-8);
+        border: var(--space-1) solid var(--colour-input-line);
+        border-radius: var(--radius-3);
+        background: var(--colour-input);
+        color: var(--colour-muted);
+    }
+
+    .anim-set-field:focus-within {
+        border-color: var(--colour-focus);
+    }
+
+    .anim-set-search {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--colour-input-ink);
+        font: inherit;
+    }
+
     /* WRAPS, where the tile scrolled. Nine idle takes fit on one line at full width and a model
        with thirty gets a second - which is readable, and a scrollbar over thirty was not. */
 

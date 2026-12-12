@@ -27,6 +27,9 @@ export interface DockSectionProps {
     /** Shown beside the title where the number tells the reader something. */
     count?: number | string;
 
+    /** What stands before the count in the title's end, such as a pick of what the count is of. */
+    lead?: ReactNode;
+
     /**
      * Chips or a button, packed against the far edge after the count.
      *
@@ -52,6 +55,7 @@ export interface DockSectionProps {
 export function DockSection({
     title,
     count,
+    lead,
     end,
     id,
     collapsed = false,
@@ -69,8 +73,11 @@ export function DockSection({
             <span className="dock-section-name">{title}</span>
 
             {/* ONE auto margin, and it lives on this wrapper. */}
-            {(count !== undefined || end !== undefined) && (
+            {(count !== undefined ||
+                lead !== undefined ||
+                end !== undefined) && (
                 <span className="title-end">
+                    {lead}
                     {count !== undefined && (
                         <span className="section-count">{count}</span>
                     )}

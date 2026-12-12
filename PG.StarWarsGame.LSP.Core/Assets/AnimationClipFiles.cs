@@ -146,10 +146,13 @@ public static class AnimationClipFiles
 /// </remarks>
 public static class AnimationOverrideTags
 {
+    /// <summary>The tag of the land model, which a model of a map environment stands in for.</summary>
+    public const string LandModel = "Land_Model_Name";
+
     /// <summary>Each override tag and the model tag it belongs to.</summary>
     public static IReadOnlyList<(string Override, string Model)> Pairs { get; } =
     [
-        ("Land_Model_Anim_Override_Name", "Land_Model_Name"),
+        ("Land_Model_Anim_Override_Name", LandModel),
         ("Space_Model_Anim_Override_Name", "Space_Model_Name")
     ];
 

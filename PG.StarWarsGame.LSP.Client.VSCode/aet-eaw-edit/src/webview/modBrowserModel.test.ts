@@ -614,11 +614,11 @@ describe("actionChoices", () => {
         assert.equal(actionReasonLabel("copiesNoPreset"), "Copies no preset");
     });
 
-    it("names the keys that do the same", () => {
+    it("names the key of the list that does the same, and none for a command of the editor", () => {
         const [first] = actionChoices(true, []);
         assert.deepEqual(
             first.map((c) => c.keys),
-            ["Enter", "F12"],
+            ["Enter", undefined],
         );
     });
 

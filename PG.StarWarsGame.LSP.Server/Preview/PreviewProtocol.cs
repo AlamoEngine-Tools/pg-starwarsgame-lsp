@@ -40,6 +40,12 @@ public sealed record GetPreviewSceneParams : IRequest<GetPreviewSceneResult>
     ///     names - or null for its default model. Read only with <see cref="ObjectId" />.
     /// </summary>
     public string? Environment { get; init; }
+
+    /// <summary>
+    ///     The model whose clips the scene lists in place of the ones the game plays (#164) - a name
+    ///     <c>aet/getAnimationSets</c> lists - or null for the game's own choice.
+    /// </summary>
+    public string? AnimationSet { get; init; }
 }
 
 /// <summary>Result of <c>aet/getPreviewScene</c>.</summary>
@@ -48,6 +54,14 @@ public sealed record GetPreviewSceneParams : IRequest<GetPreviewSceneResult>
 ///     null: the panel always has something to show, even if that is only why it cannot show a model.
 /// </param>
 public sealed record GetPreviewSceneResult(PreviewScene Scene);
+
+/// <summary>Request for every animation set a scene can be given (#164).</summary>
+[Method("aet/getAnimationSets", Direction.ClientToServer)]
+public sealed record GetAnimationSetsParams : IRequest<GetAnimationSetsResult>;
+
+/// <summary>Result of <c>aet/getAnimationSets</c>.</summary>
+/// <param name="Sets">Every model that has clips, with their count, in name order.</param>
+public sealed record GetAnimationSetsResult(IReadOnlyList<PreviewAnimationSet> Sets);
 
 /// <summary>Request for every model the project can preview, for the "Preview Model" picker.</summary>
 [Method("aet/listModels", Direction.ClientToServer)]

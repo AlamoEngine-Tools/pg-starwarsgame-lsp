@@ -119,7 +119,7 @@ public sealed class XmlDefinitionHandlerTest
             DefinitionModelSchema.Build(), assets);
     }
 
-    // The link F12 answers with two characters into `under` on a line of the model document; null for none.
+    // The link a definition request answers with two characters into `under` on a line of the model document; null for none.
     private static async Task<LocationLink?> ModelLinkAt(int line, string under, GameIndex? index = null)
     {
         var character = ModelsLines[line].IndexOf(under, StringComparison.Ordinal) + 2;

@@ -47,5 +47,11 @@ export function register(
                 );
             },
         ),
+        // Go to definition on the row the keys are on. A command with its default key in the
+        // manifest rather than a key the webview reads, so Keyboard Shortcuts lists and changes it.
+        vscode.commands.registerCommand(
+            "aet-eaw-edit.lsp.modBrowserGoToDefinition",
+            () => ModBrowserPanel.definition(),
+        ),
     );
 }

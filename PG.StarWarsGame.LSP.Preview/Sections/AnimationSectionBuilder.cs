@@ -5,8 +5,6 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -22,7 +20,7 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
     /// <remarks>
     ///     An <c>.ala</c> names no model, so the pairing is the filename: the clips sit beside their
     ///     model under a <c>&lt;model&gt;_</c> prefix, which is the same rule
-    ///     <see cref="BuildForAnimation" /> uses in reverse. The separator matters -
+    ///     <see cref="ModelSceneBuilder.BuildForAnimation" /> uses in reverse. The separator matters -
     ///     <c>Ei_bobafettish_wave.ala</c> is not Boba Fett's.
     ///     Offered, not verified: each is checked against the skeleton when it is actually loaded,
     ///     and 50 of the shipped animations sit beside a model they do not fit. Listing one that
@@ -100,11 +98,9 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
     ///     </para>
     /// </remarks>
     public string? ResolveAnimationOverride(GameIndex index,
-        EffectiveObject effective, string? hull, List<PreviewProblem> problems)
+        EffectiveObject effective, string? hull, List<PreviewProblem> problems, bool onLand = false)
     {
-        var overrideModel = Core.Assets.AnimationOverrideTags.Pairs
-            .Select(pair => effective.ValueOf(pair.Override))
-            .FirstOrDefault(value => value is not null);
+        var overrideModel = OverrideFor(effective, hull, onLand)?.Model;
 
         if (overrideModel is null)
             return null;
@@ -123,5 +119,84 @@ public sealed class AnimationSectionBuilder(IMessageCatalog messages)
                     overrideBones.Length, hullBones.Length)));
 
         return overrideModel;
+    }
+
+    /// <summary>
+    ///     The animation override that goes with the model on stage, and the tag that names it; null
+    ///     where the object names none for that model.
+    /// </summary>
+    /// <remarks>
+    ///     Measured in the game: the land override is taken with the land model and the space override
+    ///     with the space model. A model neither model tag of the pairs names - one from
+    ///     <c>Model_Name</c>, or no model at all - keeps the first override written, as it had before
+    ///     the pairing was known; that case is not measured.
+    /// </remarks>
+    /// <param name="effective">The object.</param>
+    /// <param name="hull">The model on stage, or null where the object has none.</param>
+    /// <param name="onLand">
+    ///     True when the model on stage is one a map environment puts in the land model's place, which
+    ///     no model tag names.
+    /// </param>
+    public static (string Model, string Tag)? OverrideFor(EffectiveObject effective, string? hull,
+        bool onLand = false)
+    {
+        var pairs = AnimationOverrideTags.Pairs;
+        var own = pairs
+            .Where(pair => onLand
+                ? pair.Model.Equals(AnimationOverrideTags.LandModel, StringComparison.OrdinalIgnoreCase)
+                : hull is not null && effective.ValueOf(pair.Model) is { } model && SameSet(model, hull))
+            .ToList();
+
+        foreach (var pair in own.Count > 0 ? own : pairs)
+            if (effective.ValueOf(pair.Override) is { } named && !string.IsNullOrWhiteSpace(named))
+                return (named, pair.Override);
+
+        return null;
+    }
+
+    /// <summary>
+    ///     The set a scene plays beside the two the game would take (#164): the override where the
+    ///     object names one for the model on stage, else that model's own, unless the request names
+    ///     another.
+    /// </summary>
+    /// <param name="index">The known models, for the clips' owners.</param>
+    /// <param name="names">The resolver's name table, which lists the clips.</param>
+    /// <param name="own">The model on stage.</param>
+    /// <param name="declared">The object's override for it, as <see cref="OverrideFor" /> gives it.</param>
+    /// <param name="chosen">The model the request names, or null for the game's choice.</param>
+    public static PreviewAnimationSets Sets(GameIndex index, AssetNameTable names, string own,
+        (string Model, string Tag)? declared, string? chosen)
+    {
+        var played = declared?.Model ?? own;
+        var isChoice = !string.IsNullOrWhiteSpace(chosen) && !SameSet(chosen, played);
+
+        return new PreviewAnimationSets(
+            isChoice ? chosen!.Trim() : played,
+            new PreviewAnimationSet(own, AnimationsFor(index, names, own).Count),
+            declared is { } named
+                ? new PreviewAnimationSet(named.Model, AnimationsFor(index, names, named.Model).Count, named.Tag)
+                : null,
+            isChoice);
+    }
+
+    /// <summary>
+    ///     The model whose name stands in for the hull's on the scene's clips: the set's where it is
+    ///     another model's, null where the scene plays the hull's own.
+    /// </summary>
+    /// <param name="sets">The scene's sets.</param>
+    /// <param name="declared">The object's override, which is named even where it names the hull.</param>
+    public static string? SourceOf(PreviewAnimationSets sets, string? declared)
+    {
+        if (!sets.Chosen)
+            return declared;
+
+        return SameSet(sets.Current, sets.Own.Model) ? null : sets.Current;
+    }
+
+    /// <summary>Whether two model references name the same set: one file name, whatever folder, extension or case.</summary>
+    private static bool SameSet(string one, string other)
+    {
+        return AnimationClipFiles.BaseName(one)
+            .Equals(AnimationClipFiles.BaseName(other), StringComparison.OrdinalIgnoreCase);
     }
 }

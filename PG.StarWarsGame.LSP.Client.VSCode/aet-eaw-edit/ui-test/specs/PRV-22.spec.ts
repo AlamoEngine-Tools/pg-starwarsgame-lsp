@@ -1,7 +1,8 @@
-// PRV-22: a click selects, a double click or Enter opens into the preview tab, pinning keeps it, F12 goes to
-// the definition - and back in the browser the previews that were open are still drawn. The rail pins the path of
-// its topmost row, as VS Code's tree does, and Reveal in tree goes to what is open (#497). The rail's full
-// keyboard walk stays a hand check; its Up and Down are checked here.
+// PRV-22: a click selects, a double click or Enter opens into the preview tab, pinning keeps it, the editor's
+// Go to Definition command goes to the definition of the row the keys are on, by its default key and when run
+// by name - and back in the browser the previews that were open are still drawn. The rail pins the path of its
+// topmost row, as VS Code's tree does, and Reveal in tree goes to what is open (#497). The rail's full keyboard
+// walk stays a hand check; its Up and Down are checked here.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
@@ -211,6 +212,44 @@ describe("PRV-22", () => {
                 timeoutMsg: `The preview of ${pinned} is not drawn after the file was opened`,
             });
         });
+    });
+
+    it("goes to the definition of the row the keys are on when the command runs, in a table and in the tree", async () => {
+        const goes = async (name: string): Promise<void> => {
+            await browser.executeWorkbench((vscode) =>
+                vscode.commands.executeCommand("aet-eaw-edit.lsp.modBrowserGoToDefinition").then(undefined, () => undefined),
+            );
+            await browser.waitUntil(
+                async () => {
+                    const line: string = await browser.executeWorkbench((vscode) => {
+                        const editor = vscode.window.activeTextEditor;
+                        return editor ? editor.document.lineAt(editor.selection.active.line).text : "";
+                    });
+                    return line.toLowerCase().includes(`"${name.toLowerCase()}"`);
+                },
+                { timeout: 30_000, timeoutMsg: `The command did not go to the definition of ${name}` },
+            );
+        };
+
+        let other = "";
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await (await browser.$("button.editor-tab-name=Game Objects")).click();
+            await tableReady();
+            other = (await rows()).map((r) => r.cells[0]).find((n) => n !== "Nebulon_B_Frigate")!;
+            await selectRow(other);
+        });
+        await goes(other);
+
+        // The tree's row holds the keys, not the table's: the command is for that one.
+        await openOutline("Game Data");
+        await inNewestWebview(async () => {
+            await railClick("Nebulon_B_Frigate", 1);
+            await browser.execute(() =>
+                document.querySelector<HTMLElement>('nav.rail [role="treeitem"].selected')!.focus(),
+            );
+        });
+        await goes("Nebulon_B_Frigate");
     });
 
     it("reveals what is open in the tree", async () => {

@@ -572,6 +572,8 @@ persist per campaign faction in `.aetswg/story-layout.json`.
   - Scene and light settings
 - **Animation lens**
   - Clip library by family, action and take
+  - Animation set in the library's title: an object's animation override, the model's own animations, or any
+    other model's from a searched list; a picked set is marked and lasts until the preview is opened again
   - The game's loop rule: idle repeats, death does not
   - Transport, playback speed
 - **Gameplay lens**
@@ -621,7 +623,7 @@ Read-only.
 - **Rail** - VS Code's tree of lists, their loaded entries and each entry's relations, a picture per kind; the
   path to the open one is the breadcrumb
   - Keys: up and down, `Page Up`, `Page Down`, `Home`, `End`; right opens a row, then goes to its first child;
-    left closes it, then goes to its parent; `Enter` opens, `Space` selects, `F12` goes to the definition
+    left closes it, then goes to its parent; `Enter` opens, `Space` selects
   - A click on a list's row opens that entry's relations in the rail; the keys select without opening
   - Width dragged by its right edge, and kept
 - **Lists** - each entry once, as the definition the game uses, with its origin - the project or dependency
@@ -656,10 +658,14 @@ Read-only.
   - Schema type, tag and behaviour: its documentation - value type, what it references, its enum and values,
     whether it repeats, description, notes
   - Enum: whether it is built in or dynamic, its documentation, every value, the tags typed with it
-  - Textures, audio and animations: none; selecting one shows its relations
+  - Animation: header, problems, its model, the objects that play it and those that play it through an
+    animation override
+  - Textures and audio: none; selecting one shows its relations
 - **Tabs** - a click selects; a double click or `Enter` opens the entry in a tab beside the table's own, which keeps
   its search, scroll and selection. One preview tab, in italics, is reused until it is pinned
-- **Actions** - `F12` goes to the definition. The context menu lists only what can be done; a row's hover icons
+- **Actions** - the command `EaWEdit: Go to Definition in Mod Browser` goes to the definition of the row the keys
+  are on, in the rail and in a list; its key is `F12` until Keyboard Shortcuts binds another. The context menu
+  lists only what can be done; a row's hover icons
   and the entry's page offer Preview unit, Show encyclopedia card, Show effective object, Preview model,
   Preview on its model (an animation, with its model's clip selected), Reveal in File Explorer and Copy name,
   an unavailable one disabled with the reason
@@ -738,6 +744,7 @@ Command Palette (`Ctrl+Shift+P`).
 | EaWEdit: Set Up Base Shader Sources                    | Fetches the shader sources into `aet-eaw-edit.shaders.directory` |
 | EaWEdit: Preview Encyclopedia Popup                    | The encyclopedia card of the GameObject under the cursor         |
 | EaWEdit: Open Mod Browser                              | Lists what the project indexes, by type                          |
+| EaWEdit: Go to Definition in Mod Browser               | The definition of the Mod Browser row the keys are on; `F12`     |
 | EaWEdit: Open Story Graph                              | A faction's story graph                                          |
 | EaWEdit: Refresh Story Navigator                       | Rebuilds the campaign tree                                       |
 | EaWEdit: New Localisation Project                      | Initialise from baseline, or import                              |

@@ -323,6 +323,16 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": null,
   "Environment": null,
+  "AnimationSets": {
+    "Current": "p_Shield_Penetration_Generic.alo",
+    "Own": {
+      "Model": "p_Shield_Penetration_Generic.alo",
+      "Clips": 0,
+      "Tag": null
+    },
+    "Override": null,
+    "Chosen": false
+  },
   "TerrainModels": [],
   "Behaviors": [],
   "DamageStages": [],

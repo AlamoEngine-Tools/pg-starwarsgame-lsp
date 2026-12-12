@@ -72,6 +72,24 @@ describe("DockSection", () => {
         assert.match(wrapper[1], /section-count/);
         assert.match(wrapper[1], /Add/);
     });
+
+    it("puts what leads the count before it, inside the same wrapper", () => {
+        const html = render(
+            <DockSection
+                title="Animations"
+                count={52}
+                lead={<button type="button">Set</button>}
+            >
+                <p>body</p>
+            </DockSection>,
+        );
+
+        assert.equal((html.match(/title-end/g) ?? []).length, 1, html);
+        assert.match(
+            html,
+            /<span class="title-end"><button type="button">Set<\/button><span class="section-count">52<\/span><\/span>/,
+        );
+    });
 });
 
 describe("a foldable DockSection", () => {

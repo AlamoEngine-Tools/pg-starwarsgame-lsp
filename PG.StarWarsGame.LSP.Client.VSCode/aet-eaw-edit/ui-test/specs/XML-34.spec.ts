@@ -1,6 +1,6 @@
-// XML-34 (#185): F12 on a model reference opens the model. A model tag and a model item of a tuple answer
-// with the loose .alo the game opens for the name. A model the game ships and a model that is nowhere
-// answer with nothing, and no error. The link opens in the preview, the editor an .alo has.
+// XML-34 (#185): Go to Definition on a model reference opens the model. A model tag and a model item of a
+// tuple answer with the loose .alo the game opens for the name. A model the game ships and a model that is
+// nowhere answer with nothing, and no error. The link opens in the preview, the editor an .alo has.
 import { browser, expect } from "@wdio/globals";
 import { type Finding, findings, openFile, serverReady } from "../protocol.js";
 import { definition } from "./luaEditor.js";
@@ -33,7 +33,7 @@ describe("XML-34", () => {
         await browser.waitUntil(async () => (found = await targets(4, "Xml_goto")).length > 0, {
             timeout: 120_000,
             interval: 2_000,
-            timeoutMsg: "F12 on Space_Model_Name never answered",
+            timeoutMsg: "Go to Definition on Space_Model_Name never answered",
         });
         expect(found).toEqual([model]);
     });
@@ -58,7 +58,7 @@ describe("XML-34", () => {
         expect(await targets(10, "Xml_goto_gone")).toEqual([]);
     });
 
-    it("opens the model in the preview on F12", async () => {
+    it("opens the model in the preview on Go to Definition", async () => {
         await browser.executeWorkbench(async (vscode, target: string) => {
             const document = await vscode.workspace.openTextDocument(vscode.Uri.file(target));
             const editor = await vscode.window.showTextDocument(document, { preview: false });
@@ -68,7 +68,7 @@ describe("XML-34", () => {
         }, file);
         await browser.waitUntil(async () => (await activeEditor()).label.toLowerCase() === "xml_goto.alo", {
             timeout: 60_000,
-            timeoutMsg: "F12 never opened the model",
+            timeoutMsg: "Go to Definition never opened the model",
         });
         expect((await activeEditor()).viewType).toBe("aet-eaw-edit.modelPreview");
     });

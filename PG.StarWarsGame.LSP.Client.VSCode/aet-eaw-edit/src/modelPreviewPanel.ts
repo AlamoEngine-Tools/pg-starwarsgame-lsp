@@ -115,6 +115,14 @@ export class ModelPreviewPanel extends WebviewPanelHost<
      * map the unit stands on is a question asked of this look at it, not a fact about the unit.
      */
     private environment: string | null = null;
+    /**
+     * The model whose animations the scene plays in place of the game's own (#164), or null for
+     * the game's.
+     *
+     * Held on the panel as the environment is, so it resets when the preview opens: a set picked
+     * to look at is a question asked of this look at the subject, not a fact about it.
+     */
+    private animationSet: string | null = null;
 
     private constructor(
         // Kept, not just passed up: opening the inspector tab needs it again later.
@@ -379,6 +387,25 @@ export class ModelPreviewPanel extends WebviewPanelHost<
                 await this.sendScene(true);
                 return;
 
+            case "setAnimationSet":
+                // As a refresh too: the camera and the reader's state stay, the clips change.
+                this.animationSet = message.animationSet;
+                await this.sendScene(true);
+                return;
+
+            case "requestAnimationSets": {
+                const sets = await this.project.gateway.request(
+                    "aet/getAnimationSets",
+                    {},
+                );
+                // An empty list on a failure: the two sets the scene itself names stay on offer.
+                this.post({
+                    type: "animationSets",
+                    sets: sets.ok ? sets.value.sets : [],
+                });
+                return;
+            }
+
             default:
                 return;
         }
@@ -479,7 +506,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
     ): Promise<void> {
         const result = await this.project.gateway.request(
             "aet/getPreviewScene",
-            requestFor(this.subject, this.environment),
+            requestFor(this.subject, this.environment, this.animationSet),
         );
 
         if (!result.ok) {
@@ -752,16 +779,20 @@ function subjectKey(subject: PreviewSubject): string {
 function requestFor(
     subject: PreviewSubject,
     environment: string | null,
+    animationSet: string | null,
 ): Record<string, string> {
+    const set: Record<string, string> =
+        animationSet === null ? {} : { animationSet };
+
     switch (subject.kind) {
         case "object":
             return environment === null
-                ? { objectId: subject.objectId }
-                : { objectId: subject.objectId, environment };
+                ? { objectId: subject.objectId, ...set }
+                : { objectId: subject.objectId, environment, ...set };
         case "model":
-            return { modelReference: subject.modelReference };
+            return { modelReference: subject.modelReference, ...set };
         default:
-            return { animationReference: subject.animationReference };
+            return { animationReference: subject.animationReference, ...set };
     }
 }
 

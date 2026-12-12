@@ -133,7 +133,16 @@ export function DockContent({
                 />
             )}
 
-            {mode === "animation" && <AnimationsSection player={player} />}
+            {mode === "animation" && (
+                <AnimationsSection
+                    player={player}
+                    sets={scene?.animationSets ?? null}
+                    setOpen={flyouts.animationSetOpen}
+                    onToggleSet={() =>
+                        flyouts.setAnimationSetOpen((open) => !open)
+                    }
+                />
+            )}
 
             {/* Nothing to say only when the subject is unarmed, unattached AND unable.
                             A fighter carries its guns on the unit itself and declares no hardpoints

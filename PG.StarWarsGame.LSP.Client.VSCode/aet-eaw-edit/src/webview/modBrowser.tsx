@@ -10,9 +10,10 @@
 //
 // A click selects a row, in the table and the rail alike; a double click or Enter opens the entry
 // in a tab beside the table's own, which keeps the table as it was left. One preview tab is reused
-// until it is pinned, as VS Code's italic preview tab. F12 goes to the definition, and the twisty
-// only expands. What else an entry offers - the code lens set - is on its context menu, which lists
-// only what can be done, on the row's hover icons and on its page.
+// until it is pinned, as VS Code's italic preview tab. The editor's Go to Definition command goes to
+// the definition of the row the keys are on - the host passes it on, and no key is read for it here -
+// and the twisty only expands. What else an entry offers - the code lens set - is on its context
+// menu, which lists only what can be done, on the row's hover icons and on its page.
 //
 // Every request goes through the host, which sends it to this panel's own project's server.
 
@@ -692,6 +693,8 @@ function App(): React.JSX.Element {
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
+    // What the editor's Go to Definition command does here, as the browser stands at the last draw.
+    const definitionAtKeys = useRef<() => void>(() => undefined);
     /** How many levels of the topmost row's path the rail pins, by its height. */
     const [pinned, setPinned] = useState(0);
     /** The node to be brought into sight once the rail lists it, by its key. */
@@ -748,6 +751,9 @@ function App(): React.JSX.Element {
             }
             if (msg.type === "goTo" && msg.target) {
                 setTarget(msg.target);
+            }
+            if (msg.type === "definition") {
+                definitionAtKeys.current();
             }
         });
         post({ type: "ready" });
@@ -1794,11 +1800,6 @@ function App(): React.JSX.Element {
             }
             return;
         }
-        if (e.key === "F12" && node.kind === "entry" && !focused.more) {
-            e.preventDefault();
-            void act("definition", node);
-            return;
-        }
         const page = Math.max(
             1,
             Math.floor((railRef.current?.clientHeight ?? 240) / 24) - 1,
@@ -2000,6 +2001,34 @@ function App(): React.JSX.Element {
         current?.kind === "entry" && current.key.startsWith(`${list.key}\n`)
             ? current.row.id
             : null;
+
+    // The command is for the row the keys are on: the rail's focused entry, or a row of the list's
+    // table that is an entry of its own. Anywhere else on the page, and with the keys outside the
+    // panel, it is for nothing here.
+    definitionAtKeys.current = () => {
+        const at = document.hasFocus() ? document.activeElement : null;
+        if (at === null) {
+            return;
+        }
+        if (railRef.current?.contains(at)) {
+            if (
+                railRows.includes(focused) &&
+                focused.node.kind === "entry" &&
+                !focused.more
+            ) {
+                void act("definition", focused.node);
+            }
+            return;
+        }
+        const key = at.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
+        const row =
+            activeTab || localisation
+                ? undefined
+                : rows.find((r) => r.id === key);
+        if (row && rowInertReason(row) === undefined) {
+            void act("definition", entryOf(list, row));
+        }
+    };
 
     return (
         <ViewPinsProvider pins={pins}>
@@ -2403,7 +2432,7 @@ function inertReason(node: RailNode): string {
     return rowInertReason(node.row) ?? "";
 }
 
-/** A list's rows as the shared table: a click selects, a double click or Enter opens, F12 goes to the definition. */
+/** A list's rows as the shared table: a click selects, a double click or Enter opens. */
 function ListPage({
     label,
     rows,
@@ -2577,13 +2606,6 @@ function ListPage({
             inert={rowInertReason}
             onSelect={onSelect}
             onOpen={(r) => onAct("open", r)}
-            onKey={(key, r) => {
-                if (key !== "F12" || rowInertReason(r) !== undefined) {
-                    return false;
-                }
-                onAct("definition", r);
-                return true;
-            }}
             onMenu={onMenu}
             onRest={rest}
             actions={(r, index) => (

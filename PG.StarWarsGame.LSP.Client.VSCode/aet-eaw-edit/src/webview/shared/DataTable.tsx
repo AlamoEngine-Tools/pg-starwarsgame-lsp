@@ -67,8 +67,6 @@ export interface DataTableProps<R> {
     onSelect?: (row: R, via: SelectedVia) => void;
     /** A double click or Enter. */
     onOpen?: (row: R) => void;
-    /** Any other key on a row; true when it was handled. */
-    onKey?: (key: string, row: R) => boolean;
     /** The context menu: a right click, the menu key or Shift+F10, at the given point. */
     onMenu?: (x: number, y: number, row: R, index: number) => void;
     /** The pointer or focus resting on a row, before anything is pressed. */
@@ -159,7 +157,6 @@ export function DataTable<R>({
     onSort,
     onSelect,
     onOpen,
-    onKey,
     onMenu,
     onRest,
     actions,
@@ -353,8 +350,6 @@ export function DataTable<R>({
             e.preventDefault();
             const box = e.currentTarget.getBoundingClientRect();
             onMenu(box.left + 16, box.bottom, row, index);
-        } else if (onKey?.(e.key, row)) {
-            e.preventDefault();
         }
     };
 

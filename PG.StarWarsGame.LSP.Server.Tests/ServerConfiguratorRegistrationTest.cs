@@ -161,6 +161,7 @@ public sealed class ServerConfiguratorRegistrationTest
         Assert.NotNull(ActivatorUtilities.CreateInstance<GetModelGlbHandler>(provider));
         Assert.NotNull(ActivatorUtilities.CreateInstance<GetModelTextureHandler>(provider));
         Assert.NotNull(ActivatorUtilities.CreateInstance<ListModelsHandler>(provider));
+        Assert.NotNull(ActivatorUtilities.CreateInstance<GetAnimationSetsHandler>(provider));
     }
 
     [Fact]

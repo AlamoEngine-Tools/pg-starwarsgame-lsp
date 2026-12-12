@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { AnimationTransport } from "../useAnimationTransport";
+import type { PreviewAnimationSets } from "../../../protocol/modelPreview";
 import { AnimationsSection } from "./AnimationsSection";
 
 /** The library of a model with one clip, `Idle`, shown with `animation` as the current one. */
@@ -72,5 +73,89 @@ describe("AnimationsSection, the rest pose (#294)", () => {
             restPose(library("ei_trooper_idle_00")),
             /^<div class="play-card">/,
         );
+    });
+});
+
+describe("AnimationsSection, the animation set (#164)", () => {
+    const pilot: PreviewAnimationSets = {
+        current: "RI_INFANTRY.ALO",
+        own: { model: "RI_PILOT.ALO", clips: 0 },
+        override: {
+            model: "RI_INFANTRY.ALO",
+            clips: 52,
+            tag: "Land_Model_Anim_Override_Name",
+        },
+        chosen: false,
+    };
+
+    function section(
+        sets: PreviewAnimationSets | null,
+        animations: string[],
+        open = false,
+    ): string {
+        const player = {
+            animations,
+            animation: null,
+            playing: false,
+            foldedFamilies: new Set<string>(),
+            animationGroups: [],
+            setAnimation: () => undefined,
+            toggleFamily: () => undefined,
+            pressAction: () => undefined,
+            pressTake: () => undefined,
+        } as unknown as AnimationTransport;
+
+        return renderToStaticMarkup(
+            <AnimationsSection
+                player={player}
+                sets={sets}
+                setOpen={open}
+                onToggleSet={() => undefined}
+            />,
+        );
+    }
+
+    it("names the set in the title, before the count, as a pill that opens its list", () => {
+        const html = section(pilot, ["ri_infantry_idle_00"]);
+
+        assert.match(
+            html,
+            /<span class="title-end"><button type="button" class="pill-select anim-set-pill" aria-haspopup="dialog" aria-expanded="false" title="Animation set - RI_INFANTRY"><span class="pill-value">RI_INFANTRY<\/span>.*?<\/button><span class="section-count">1<\/span><\/span>/,
+        );
+        // The game plays it through the object's override, which the pill marks.
+        assert.match(html, /class="pill-flag declared"/);
+    });
+
+    it("marks a set picked in place of the game's, and shows its list is open", () => {
+        const html = section(
+            { ...pilot, current: "ei_trooper.alo", chosen: true },
+            ["ei_trooper_idle_00"],
+            true,
+        );
+
+        assert.match(
+            html,
+            /class="pill-select anim-set-pill chosen active" aria-haspopup="dialog" aria-expanded="true"/,
+        );
+        assert.match(html, /class="pill-flag chosen"/);
+        assert.doesNotMatch(html, /class="pill-flag declared"/);
+    });
+
+    it("says no animation is named after the set when it has none", () => {
+        const html = section(
+            { ...pilot, current: "RI_PILOT.ALO", chosen: true },
+            [],
+        );
+
+        assert.match(
+            html,
+            /<div class="field-note">No animations named after RI_PILOT<\/div>/,
+        );
+        // Still there to pick another from.
+        assert.match(html, /anim-set-pill/);
+    });
+
+    it("has no pill for a scene that names no sets", () => {
+        assert.doesNotMatch(section(null, []), /anim-set-pill/);
     });
 });

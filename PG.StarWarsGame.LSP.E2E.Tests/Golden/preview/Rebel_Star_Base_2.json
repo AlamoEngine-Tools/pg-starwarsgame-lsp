@@ -752,6 +752,16 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": null,
   "Environment": null,
+  "AnimationSets": {
+    "Current": "RB_STATION_02.ALO",
+    "Own": {
+      "Model": "RB_STATION_02.ALO",
+      "Clips": 0,
+      "Tag": null
+    },
+    "Override": null,
+    "Chosen": false
+  },
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_STAR_BASE",

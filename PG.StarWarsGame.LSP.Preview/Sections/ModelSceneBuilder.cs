@@ -7,8 +7,6 @@ using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -26,7 +24,7 @@ public sealed class ModelSceneBuilder(
     private readonly FactionSectionBuilder _factions = new(schema, tagSource);
     private readonly PartsSectionBuilder _parts = new(assets, tagSource, messages);
 
-    public PreviewScene BuildForModel(GameIndex index, string modelReference)
+    public PreviewScene BuildForModel(GameIndex index, string modelReference, string? animationSet = null)
     {
         var location = assets.LocateModel(modelReference);
         var resolved = location is not null;
@@ -62,9 +60,15 @@ public sealed class ModelSceneBuilder(
             ? _parts.ParticlesOf(part, [], problems)
             : [];
 
+        // Its own clips, or those of the set the request names (#164). A particle system plays none.
+        var sets = kind == PreviewSceneKind.Particle
+            ? null
+            : AnimationSectionBuilder.Sets(index, assets.Names, modelReference, null, animationSet);
+        var animationModel = sets?.Current ?? modelReference;
+
         // A model that was not found is the finding; its clips are not a second one.
-        var animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, modelReference);
-        if (resolved && AnimationSectionBuilder.UnreadClips(assets, messages, modelReference, animations) is { } unread)
+        var animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, animationModel);
+        if (resolved && AnimationSectionBuilder.UnreadClips(assets, messages, animationModel, animations) is { } unread)
             problems.Add(unread);
 
         return new PreviewScene(
@@ -75,12 +79,13 @@ public sealed class ModelSceneBuilder(
             _factions.Factions(index),
             problems,
             assets.Tiers,
-            null,
+            sets is null ? null : AnimationSectionBuilder.SourceOf(sets, null),
             particles,
             animations,
             resolved ? CamerasOf(modelReference, problems) : [])
         {
-            SourceFile = SourceFileOf(location)
+            SourceFile = SourceFileOf(location),
+            AnimationSets = sets
         };
     }
 
@@ -100,7 +105,8 @@ public sealed class ModelSceneBuilder(
     ///         no filesystem walk and the same layered view of the game the rest of the server has.
     ///     </para>
     /// </remarks>
-    public PreviewScene BuildForAnimation(GameIndex index, string animationReference)
+    public PreviewScene BuildForAnimation(GameIndex index, string animationReference,
+        string? animationSet = null)
     {
         var animation = PreviewModelReference.Normalise(animationReference);
         var stem = Path.GetFileNameWithoutExtension(animation).ToLowerInvariant();
@@ -132,7 +138,7 @@ public sealed class ModelSceneBuilder(
             if (clip is null || !clip.MatchesModel(index.ModelBones[key]))
                 continue;
 
-            var scene = BuildForModel(index, key);
+            var scene = BuildForModel(index, key, animationSet);
             return scene with
             {
                 Subject = animation,

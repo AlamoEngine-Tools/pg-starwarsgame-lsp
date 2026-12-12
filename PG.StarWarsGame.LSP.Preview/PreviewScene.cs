@@ -136,6 +136,33 @@ public sealed record PreviewProblem(
 [PublicAPI]
 public sealed record PreviewSourceFile(string? Path, bool Packed);
 
+/// <summary>An animation set: the clips named after one model.</summary>
+/// <param name="Model">The model the clips are named after, as the object or the request writes it.</param>
+/// <param name="Clips">How many clips a scene lists under that name.</param>
+/// <param name="Tag">The tag that names it, for the set an object's animation override hands it.</param>
+[PublicAPI]
+public sealed record PreviewAnimationSet(string Model, int Clips, string? Tag = null);
+
+/// <summary>
+///     The animation set a scene plays, beside the two the game would take the clips from (#164).
+/// </summary>
+/// <param name="Current">The model the scene's clips are named after.</param>
+/// <param name="Own">The set of the model on stage itself.</param>
+/// <param name="Override">
+///     The set the object's animation override names for the model on stage, or null where it names
+///     none - a bare model has no object to name one.
+/// </param>
+/// <param name="Chosen">
+///     True when the request named the set and it is not the one the game plays: the override where
+///     the object names one, else the model's own.
+/// </param>
+[PublicAPI]
+public sealed record PreviewAnimationSets(
+    string Current,
+    PreviewAnimationSet Own,
+    PreviewAnimationSet? Override,
+    bool Chosen);
+
 /// <summary>The land model a unit wears on one map environment, from its <c>Land_Terrain_Model_Mapping</c>.</summary>
 /// <param name="Environment">The environment as the first pair for it writes it, trimmed.</param>
 /// <param name="Model">The model that pair names.</param>
@@ -164,13 +191,14 @@ public sealed record PreviewTerrainModel(
 ///     to the server when a slider moves.
 /// </remarks>
 /// <param name="AnimationSource">
-///     The model whose animation set applies, when it is not the hull's own.
+///     The model whose animation set the scene plays, when it is not the hull's own: the object's
+///     animation override, or the set the request named (#164).
 ///     <para>
 ///         <c>Land_Model_Anim_Override_Name</c> and its space counterpart hand a unit another model's
-///         animations. That only works because the two skeletons are identical - verified across all
-///         20 shipped land overrides, every one a bone-for-bone match - so the clips are named after
-///         the OVERRIDE model, not the hull. Without this the preview would offer a unit no animations
-///         at all while the game plays a full set.
+///         animations, and the clips are named after the OVERRIDE model, not the hull. Without this the
+///         preview would offer a unit no animations at all while the game plays a full set. The two
+///         skeletons need not be the same: the game binds a clip's tracks by position, and a pair that
+///         differs is noted against the object as information.
 ///     </para>
 /// </param>
 [PublicAPI]
@@ -330,7 +358,10 @@ public sealed record PreviewScene(
     IReadOnlyList<PreviewTerrainModel>? TerrainModels = null,
     // The environment the scene was assembled for, as TerrainModels spells it, or null when it was
     // assembled on the unit's default model - no environment asked for, or one the unit does not map.
-    string? Environment = null)
+    string? Environment = null,
+    // Which animation set the scene's clips are, and the two the game itself would take them from
+    // (#164). Null for a scene with no model on stage and for a particle system.
+    PreviewAnimationSets? AnimationSets = null)
 {
     /// <summary>Never null, so the client has one shape to walk.</summary>
     public IReadOnlyList<PreviewTerrainModel> TerrainModels { get; init; } = TerrainModels ?? [];

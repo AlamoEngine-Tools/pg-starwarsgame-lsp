@@ -910,5 +910,8 @@
   },
   "PRV-101": {
     "open": "{repo}\\eaw"
+  },
+  "PRV-102": {
+    "open": "{repo}\\eaw"
   }
 }

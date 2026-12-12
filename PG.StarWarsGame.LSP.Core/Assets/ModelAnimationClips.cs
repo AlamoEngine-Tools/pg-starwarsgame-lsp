@@ -26,10 +26,9 @@ namespace PG.StarWarsGame.LSP.Core.Assets;
 public static partial class ModelAnimationClips
 {
     /// <summary>The clip file names that belong to <paramref name="modelReference" />, in name order.</summary>
-    /// <param name="index">Supplies the animation files and the known models.</param>
-    /// <param name="modelReference">A model name, with or without a path or extension, in any case.</param>
     /// <param name="index">The models' bones, which say which other models' names start this one's.</param>
     /// <param name="names">The resolver's name table, which lists the clips (#498).</param>
+    /// <param name="modelReference">A model name, with or without a path or extension, in any case.</param>
     public static IReadOnlyList<string> For(GameIndex index, AssetNameTable names, string modelReference)
     {
         var stem = Stem(modelReference);
@@ -56,6 +55,40 @@ public static partial class ModelAnimationClips
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.OrdinalIgnoreCase)
         ];
+    }
+
+    /// <summary>
+    ///     Every model that has clips, with how many <see cref="For" /> lists for it, in name order.
+    /// </summary>
+    /// <param name="index">The known models: a clip belongs to the longest of their names that starts its own.</param>
+    /// <param name="names">The resolver's name table, which lists the clips.</param>
+    public static IReadOnlyList<(string Model, int Clips)> Sets(GameIndex index, AssetNameTable names)
+    {
+        // Each model once, by the name its clips carry.
+        var models = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in index.ModelBones.Keys.Order(StringComparer.OrdinalIgnoreCase))
+            models.TryAdd(Stem(key), key);
+
+        var clips = names
+            .Enumerate(".ala")
+            .Select(Path.GetFileName)
+            .Where(name => name is not null)
+            .Select(name => name!)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var clip in clips)
+            // From the last separator back, so the first model found is the longest name: the owner.
+            for (var cut = clip.LastIndexOf('_'); cut > 0; cut = clip.LastIndexOf('_', cut - 1))
+            {
+                if (!models.TryGetValue(clip[..cut], out var model))
+                    continue;
+
+                counts[model] = counts.GetValueOrDefault(model) + 1;
+                break;
+            }
+
+        return [.. counts.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase).Select(c => (c.Key, c.Value))];
     }
 
     /// <summary>

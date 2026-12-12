@@ -27,6 +27,7 @@ import { createRoot } from "react-dom/client";
 import type { PreviewBreakoffProp } from "../protocol/modelPreview";
 import {
     ModelDetail,
+    PREVIEW_SCENE_KIND,
     PreviewProblem,
     PreviewScene,
 } from "../protocol/modelPreview";
@@ -47,6 +48,7 @@ import { SubjectStateControls } from "./preview/panels/SubjectStateControls";
 import { UnitStateControls } from "./preview/panels/UnitStateControls";
 import { turnedTurretCount } from "./preview/turretHandles";
 import { CardInfoFlyout } from "./preview/panels/CardInfoFlyout";
+import { AnimationSetFlyout } from "./preview/panels/AnimationSetFlyout";
 import { DamageLogFlyout } from "./preview/panels/DamageLogFlyout";
 import { StageTopEdge } from "./preview/panels/StageTopEdge";
 import { DockContent } from "./preview/panels/DockContent";
@@ -1832,6 +1834,24 @@ function ModelPreview(): React.JSX.Element {
                         setInfoCard={setInfoCard}
                     />
                 )}
+
+                {/* Whose animations the scene plays (#164), beside the pill in the Animations
+                    title - there while that title is, so it goes with the lens. */}
+                {flyouts.animationSetOpen &&
+                    mode === "animation" &&
+                    scene?.animationSets && (
+                        <AnimationSetFlyout
+                            at={flyouts.animationSetAt}
+                            flyoutRef={flyouts.animationSetRef}
+                            sets={scene.animationSets}
+                            hasObject={scene.kind === PREVIEW_SCENE_KIND.object}
+                            onPick={(animationSet) => {
+                                flyouts.setAnimationSetOpen(false);
+                                post({ type: "setAnimationSet", animationSet });
+                            }}
+                            onClose={() => flyouts.setAnimationSetOpen(false)}
+                        />
+                    )}
             </div>
         </Shell>
     );

@@ -316,8 +316,8 @@ function Invoke-Extra([string] $testId) {
             python $make unplayable (Join-Path $dest 'Prv95_Unplayable.wav')
         }
         'XML-34' {
-            # The model F12 opens: the waypoint beacon under a name of the fixture's own. Copied from the local
-            # game workspace, so no game file is part of the fixture.
+            # The model Go to Definition opens: the waypoint beacon under a name of the fixture's own. Copied
+            # from the local game workspace, so no game file is part of the fixture.
             $source = Join-Path $repo 'eaw\Data\Art\Models\W_waypoint_beacon.alo'
             $dest = 'C:\temp\aet-test-XML-goto\Data\Art\Models\Xml_goto.alo'
             if (Test-Path $source) { Copy-Item $source $dest -Force }

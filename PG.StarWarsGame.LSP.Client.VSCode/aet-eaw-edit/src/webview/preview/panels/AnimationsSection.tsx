@@ -5,28 +5,78 @@
 
 import type { AnimationTransport } from "../useAnimationTransport";
 import * as l10n from "@vscode/l10n";
+import type { PreviewAnimationSets } from "../../../protocol/modelPreview";
 import { DockSection } from "../../shared/DockSection";
 import { Icon } from "../../shared/Icon";
 import { PlayCard } from "../../shared/PlayCard";
 import { AnimationTile } from "../AnimationTile";
+import { animationSetPill, setName } from "../animationSets";
 
 export interface AnimationsSectionProps {
     player: AnimationTransport;
+    /** The set the scene plays (#164), or null for a scene that names none. */
+    sets?: PreviewAnimationSets | null;
+    /** Whether the list of sets is open beside the section. */
+    setOpen?: boolean;
+    onToggleSet?: () => void;
 }
 
 export function AnimationsSection({
     player,
+    sets = null,
+    setOpen = false,
+    onToggleSet,
 }: AnimationsSectionProps): React.JSX.Element {
+    const pill = sets === null ? null : animationSetPill(sets);
+
     return (
         <DockSection
             title={l10n.t("Animations")}
             count={player.animations.length}
+            lead={
+                pill !== null &&
+                sets !== null && (
+                    // Whose clips the list holds, and the way to another model's. In the title
+                    // because it says what the count beside it is a count of.
+                    <button
+                        type="button"
+                        className={
+                            "pill-select anim-set-pill" +
+                            (pill.chosen ? " chosen" : "") +
+                            (setOpen ? " active" : "")
+                        }
+                        aria-haspopup="dialog"
+                        aria-expanded={setOpen}
+                        title={pill.title}
+                        onClick={onToggleSet}
+                    >
+                        <span className="pill-value">{pill.name}</span>
+                        {pill.chosen ? (
+                            <span className="pill-flag chosen">
+                                <Icon name="warning" size={12} />
+                            </span>
+                        ) : (
+                            sets.override && (
+                                <span className="pill-flag declared">
+                                    <Icon name="animationOverride" size={12} />
+                                </span>
+                            )
+                        )}
+                        <span className="pill-mark" aria-hidden="true">
+                            <Icon name="picker" size={12} />
+                        </span>
+                    </button>
+                )
+            }
         >
             {player.animations.length === 0 ? (
                 <div className="field-note">
-                    {l10n.t(
-                        "This model carries no animations. An .ala beside it only counts when its skeleton matches.",
-                    )}
+                    {sets === null
+                        ? l10n.t("No animations")
+                        : l10n.t(
+                              "No animations named after {0}",
+                              setName(sets.current),
+                          )}
                 </div>
             ) : (
                 <div className="anim-list">

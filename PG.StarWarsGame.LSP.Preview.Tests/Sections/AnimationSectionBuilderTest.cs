@@ -5,8 +5,6 @@ using System.Collections.Immutable;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Preview.Sections;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 using PG.StarWarsGame.LSP.Core.Assets;
 
 namespace PG.StarWarsGame.LSP.Preview.Tests.Sections;
@@ -87,5 +85,38 @@ public sealed class AnimationSectionBuilderTest
         Assert.Equal("borrowed.alo", builder.ResolveAnimationOverride(GameIndex.Empty, unit, "hull.alo", problems));
         Assert.Equal("borrowed.alo", builder.ResolveAnimationOverride(same, unit, null, problems));
         Assert.Empty(problems);
+    }
+
+    // Measured in the game: each override is taken with its own model. A model neither tag pair names -
+    // one from Model_Name - keeps the first override written, as before.
+    [Fact]
+    public void ResolveAnimationOverride_TakesTheOverrideOfTheModelOnStage()
+    {
+        var builder = new AnimationSectionBuilder(TestCatalogues.English);
+        var both = Unit(("Space_Model_Name", "ship.alo"), ("Land_Model_Name", "walker.alo"),
+            ("Land_Model_Anim_Override_Name", "land.alo"), ("Space_Model_Anim_Override_Name", "space.alo"));
+        var landOnly = Unit(("Space_Model_Name", "ship.alo"), ("Land_Model_Name", "walker.alo"),
+            ("Land_Model_Anim_Override_Name", "land.alo"));
+
+        Assert.Equal("space.alo", builder.ResolveAnimationOverride(GameIndex.Empty, both, "SHIP.ALO", []));
+        Assert.Equal("land.alo", builder.ResolveAnimationOverride(GameIndex.Empty, both, "walker.alo", []));
+        Assert.Null(builder.ResolveAnimationOverride(GameIndex.Empty, landOnly, "ship.alo", []));
+        Assert.Equal("land.alo", builder.ResolveAnimationOverride(GameIndex.Empty, landOnly, "other.alo", []));
+    }
+
+    // A model its map environment puts in Land_Model_Name's place is the land model: the space override
+    // is not its own, though no tag names the model.
+    [Fact]
+    public void ResolveAnimationOverride_TakesTheLandOverride_ForAModelOfAMapEnvironment()
+    {
+        var builder = new AnimationSectionBuilder(TestCatalogues.English);
+        var both = Unit(("Space_Model_Name", "ship.alo"), ("Land_Model_Name", "walker.alo"),
+            ("Land_Model_Anim_Override_Name", "land.alo"), ("Space_Model_Anim_Override_Name", "space.alo"));
+        var spaceOnly = Unit(("Space_Model_Name", "ship.alo"), ("Land_Model_Name", "walker.alo"),
+            ("Space_Model_Anim_Override_Name", "space.alo"));
+
+        Assert.Equal("land.alo",
+            builder.ResolveAnimationOverride(GameIndex.Empty, both, "walker_snow.alo", [], true));
+        Assert.Null(builder.ResolveAnimationOverride(GameIndex.Empty, spaceOnly, "walker_snow.alo", [], true));
     }
 }

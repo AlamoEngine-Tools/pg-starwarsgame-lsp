@@ -154,6 +154,19 @@ export class ModBrowserPanel extends WebviewPanelHost<
     }
 
     /**
+     * Passes the Go to Definition command to the panel in front, which knows the row its keys are on.
+     * The command is bound on the Mod Browser's tab alone, so one of the panels is in front.
+     */
+    static definition(): void {
+        const front = ModBrowserPanel._panels.all.find(
+            (panel) => panel.panel.active,
+        );
+        if (front?._ready) {
+            front.post({ type: "definition" });
+        }
+    }
+
+    /**
      * Tells every open localisation page of one project its files may have changed underneath it.
      * The page decides: one with nothing staged re-reads, one with staged edits does not.
      */

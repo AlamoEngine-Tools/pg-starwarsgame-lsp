@@ -940,7 +940,7 @@ export function actionChoices(
         return [
             [
                 disabled(choice("open", null, "Enter"), none),
-                disabled(choice("definition", null, "F12"), none),
+                disabled(choice("definition", null), none),
             ],
             [choice("copyName", null)],
         ];
@@ -957,11 +957,8 @@ export function actionChoices(
         [
             choice("open", open?.reason, "Enter"),
             definition
-                ? choice("definition", definition.reason, "F12")
-                : disabled(
-                      choice("definition", null, "F12"),
-                      l10n.t("Loading..."),
-                  ),
+                ? choice("definition", definition.reason)
+                : disabled(choice("definition", null), l10n.t("Loading...")),
         ],
         ...(offered.length
             ? [offered.map((a) => choice(a.action, a.reason))]
