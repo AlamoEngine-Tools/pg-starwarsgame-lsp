@@ -10,6 +10,7 @@ import {
     openInPreview,
     openSceneSettings,
     pickRenderer as pick,
+    press,
     textureSampling as sampling,
 } from "./preview.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -166,4 +167,56 @@ describe("PRV-56", () => {
             expect(early).toEqual([]);
         });
     });
+
+    it("draws the bloom once it is on, with the values the shader folder's effect declares", async () => {
+        await closeAll();
+        await openInPreview(MODEL);
+        await inNewestWebview(async () => {
+            await loaded();
+            await openSceneSettings();
+            const box = "//label[normalize-space()='Bloom']/input";
+            const checkbox = await browser.$(box);
+            await browser.waitUntil(async () => checkbox.isEnabled(), {
+                timeout: 30_000,
+                timeoutMsg: "Bloom stayed disabled with the shader sources there",
+            });
+
+            const off = await bloomFrames();
+            expect(off.drawn).toBe(false);
+            // What the values are is the effect's own business, and stays out of this repository.
+            expect(off.declared).toEqual(["cutoff", "size", "strength"]);
+
+            await press(box);
+            await browser.pause(1_000);
+            expect((await bloomFrames()).drawn).toBe(true);
+
+            await press(box);
+            await browser.pause(1_000);
+            expect((await bloomFrames()).drawn).toBe(false);
+        });
+    });
 });
+
+/** Whether a frame runs the bloom, and which of its values are in hand. Run inside the preview. */
+async function bloomFrames(): Promise<{ drawn: boolean; declared: string[] }> {
+    return browser.execute(async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const v = (window as any).aetDebugViewport;
+        const copy = v.renderer.copyFramebufferToTexture;
+        let copies = 0;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        v.renderer.copyFramebufferToTexture = function (...args: any[]) {
+            copies++;
+            return copy.apply(this, args);
+        };
+        v.environment.renderFrame();
+        v.renderer.copyFramebufferToTexture = copy;
+        const held = v.environment.bloomParameters ?? {};
+        return {
+            drawn: copies > 0,
+            declared: Object.keys(held)
+                .filter((name) => Number.isFinite(held[name]))
+                .sort(),
+        };
+    });
+}
