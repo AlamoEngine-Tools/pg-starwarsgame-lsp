@@ -8,8 +8,9 @@
 // own name and nothing else that differs, and one system placed on every engine of a ship. What
 // follows from the emitters alone - the order they run in, which of them another one spawns,
 // whether any is born on a mesh - is the same answer for all of those, so it is worked out for the
-// first and read for the rest. What belongs to one placement - its buffers, its clock, its
-// materials' textures - stays with the instance.
+// first and read for the rest. So are the materials the emitters are drawn with: a capital ship of a
+// mod holds 4,840 emitters and a handful of distinct ones. What belongs to one placement - its buffers,
+// its clock, whether it has anything to draw - stays with the instance.
 //
 // `emitsFromMesh` is the answer that pays. A system born on a mesh needs the attached geometry
 // copied into its own space, and on a capital ship that geometry is the hull: MEASURED, 546 ms of
@@ -20,6 +21,7 @@ import type {
     AlamoEmitter,
     AlamoParticleContent,
 } from "../../protocol/modelPreview";
+import { EmitterMaterials } from "./particleMaterials";
 
 /** What a system's emitters decide, the same for every placement of it. */
 export interface PreparedParticleSystem {
@@ -29,6 +31,8 @@ export interface PreparedParticleSystem {
     readonly dependent: ReadonlySet<number>;
     /** Whether any emitter is born on the attached geometry, so that geometry has to be read. */
     readonly emitsFromMesh: boolean;
+    /** What each emitter is drawn with, by file index, worn by every placement. */
+    readonly materials: readonly EmitterMaterials[];
 }
 
 /**
@@ -58,7 +62,10 @@ export function emitterIndexOf(
     return emitters.findIndex((e) => e.properties.priorityTicket === link);
 }
 
-/** Works out what a system's emitters decide. Pure: the same system gives the same answer. */
+/**
+ * Works out what a system's emitters decide, and builds what they are drawn with. Whoever asks owns the
+ * materials and disposes them.
+ */
 export function prepareParticleSystem(
     system: AlamoParticleContent,
 ): PreparedParticleSystem {
@@ -94,6 +101,7 @@ export function prepareParticleSystem(
         emitsFromMesh: emitters.some(
             (e) => e.properties.emitFromMesh !== "Disabled",
         ),
+        materials: emitters.map((emitter) => new EmitterMaterials(emitter)),
     };
 }
 
@@ -142,7 +150,11 @@ export class ParticlePreparations {
         return prepared;
     }
 
+    /** Forgets every system and disposes its materials. The placements wearing them go first. */
     clear(): void {
+        for (const prepared of this.byContent.values()) {
+            prepared.materials.forEach((materials) => materials.dispose());
+        }
         this.byObject = new WeakMap();
         this.byContent.clear();
     }

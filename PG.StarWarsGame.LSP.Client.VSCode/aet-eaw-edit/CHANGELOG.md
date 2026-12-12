@@ -746,7 +746,8 @@
   changed on disk. The project's models are converted in the background once its first index is complete,
   shown as a notification that can be cancelled; a subject opened meanwhile goes to the front of the
   queue, and a model, a clip or a `.meg` archive written to disk is converted again. A subject no longer
-  shown releases its textures, and a particle system saved under several names is prepared once.
+  shown releases its textures, and a particle system saved under several names is prepared once, its materials
+  included.
   `EaWEdit: Clear Preview Cache` empties the folder
   ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
 - **A unit or model opens at its highest detail level** - a unit whose parts arrive one by one opened at
