@@ -273,6 +273,8 @@ function ModelPreview(): React.JSX.Element {
      * update would not be visible to the closure that is already running.
      */
     const refreshingRef = useRef(false);
+    /** The clip last handed to the viewport, for how long the switch to the next one takes. */
+    const playedRef = useRef<string | null>(null);
 
     const player = useAnimationTransport({
         scene,
@@ -288,6 +290,7 @@ function ModelPreview(): React.JSX.Element {
         animationLoop,
         playhead,
         setPlayhead,
+        setOverlay,
         scrubbingRef,
     } = player;
 
@@ -1091,7 +1094,12 @@ function ModelPreview(): React.JSX.Element {
         // would throw away the restored name every time, on the strength of a mixer that had
         // nothing loaded to refuse it with.
         const loaded = viewportRef.current?.animationNames ?? [];
-        const started = viewportRef.current?.play(animation) ?? false;
+        const started =
+            viewportRef.current?.play(
+                animation,
+                player.blendBetween(playedRef.current, animation),
+            ) ?? false;
+        playedRef.current = animation;
 
         if (animation !== null && !started && loaded.length > 0) {
             setAnimation(null);
@@ -1248,6 +1256,7 @@ function ModelPreview(): React.JSX.Element {
         scene,
         scrubbingRef,
         setPlayhead,
+        setOverlay,
         stats,
         sweepable,
         sweeping,

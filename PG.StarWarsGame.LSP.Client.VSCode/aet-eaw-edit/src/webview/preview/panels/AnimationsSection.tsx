@@ -165,6 +165,10 @@ export function AnimationsSection({
                                                 action={action}
                                                 playing={player.animation}
                                                 running={player.playing}
+                                                overlay={player.overlay}
+                                                goesOver={player.playsOver(
+                                                    action.takes[0].name,
+                                                )}
                                                 onPress={player.pressAction}
                                                 onPressTake={player.pressTake}
                                             />

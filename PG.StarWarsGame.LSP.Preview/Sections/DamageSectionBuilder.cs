@@ -124,13 +124,7 @@ public sealed class DamageSectionBuilder(
     /// </summary>
     public float? DeathPersistenceOverride(GameIndex index)
     {
-        foreach (var value in RepeatedTagReader.Values(
-                     index, tagSource, EncyclopediaTags.GameConstantsId,
-                     "Override_Death_Persistence_Duration"))
-            if (EngineNumber.ReadFloat(value) is { } parsed)
-                return parsed;
-
-        return null;
+        return PreviewTagReader.GameConstant(index, tagSource, "Override_Death_Persistence_Duration");
     }
 
     /// <summary>

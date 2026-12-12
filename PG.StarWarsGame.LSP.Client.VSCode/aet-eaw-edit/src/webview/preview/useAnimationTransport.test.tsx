@@ -130,6 +130,30 @@ describe("AnimationTile", () => {
             />,
         );
 
+    it("reads as playing while its clip plays over another, and says that pressing it does that", () => {
+        const over = renderToStaticMarkup(
+            <AnimationTile
+                action={action}
+                playing="Probe_IDLE_00"
+                running
+                overlay="Probe_DIE_01"
+                goesOver
+                onPress={() => undefined}
+                onPressTake={() => undefined}
+            />,
+        );
+
+        assert.match(over, /play-card active/);
+        assert.match(over, /aria-pressed="true"/);
+        assert.match(over, /anim-take active" title="Probe_DIE_01"/);
+        assert.match(
+            over,
+            /title="Play Die over the current clip, as the game does"/,
+        );
+        // Pressing it starts it again, so the glyph stays.
+        assert.match(over, /player-play/);
+    });
+
     it("reads as playing only while its clip runs", () => {
         assert.match(tile(true), /aria-pressed="true"/);
         assert.match(tile(true), /player-pause/);

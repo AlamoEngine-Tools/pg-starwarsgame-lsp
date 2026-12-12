@@ -562,6 +562,15 @@
   its scrubber and its "Last frame" button now do the same, death clones included. A looping clip still wraps
   at its last frame
   ([#447](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/447))
+- **An attack plays over the running clip, and clips blend** - a unit whose type sets
+  `Attack_Animation_Is_Overlay`, such as the AT-ST, dropped its idle or walk for the attack. Pressing an attack
+  while another clip runs now plays it over that clip as the game does: at three times its speed, on the bones
+  it takes over, and gone once it is done. With no clip running it plays by itself. Switching clips in a unit
+  preview blends from one to the next over the time the game takes, from `MoveBlendTime`, `IdleWalkBlendTime`
+  and the other blend times, and a part is shown while either clip shows it. A model opened as a file switches
+  at once
+  ([#445](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/445),
+  [#447](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/447))
 - **A death clone stays for its persistence** - a death clone disappeared the moment its clip ended. It now
   holds its last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End`, or fades
   over `Death_Fade_Time` (0.25 seconds when unset) when it names none. A type that never sets the persistence

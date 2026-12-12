@@ -15,7 +15,7 @@ import {
 } from "./loadedPart";
 import { alamoBoneName, alamoNodeName } from "./skeleton";
 import { type MaterialExtras, resolveMaterial } from "./materials";
-import { clipsSay, poseSays } from "./boneVisibility";
+import { clipsSay, poseSays, shownByFile } from "./boneVisibility";
 import { runningClips } from "./clipEnd";
 import { skinVisibilityBone } from "./skinBone";
 import {
@@ -757,7 +757,7 @@ export class PartAssembly {
             const said =
                 bone === undefined
                     ? undefined
-                    : clipsSay(running, alamoNodeName(bone));
+                    : clipsSay(running, alamoNodeName(bone), shownByFile(bone));
             const facts: RowFacts = {
                 ...meshSwitches(
                     extras,

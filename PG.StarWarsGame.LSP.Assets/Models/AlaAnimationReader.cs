@@ -45,7 +45,7 @@ public static class AlaAnimationReader
     private const byte MiniTranslationScale = 7;
     private const byte MiniScaleOffset = 8;
     private const byte MiniScaleScale = 9;
-    private const byte MiniIgnored = 10;
+    private const byte MiniBoneFlags = 10;
     private const byte MiniRotationStride = 11;
     private const byte MiniTranslationStride = 12;
     private const byte MiniScaleStride = 13;
@@ -53,6 +53,9 @@ public static class AlaAnimationReader
     private const byte MiniScaleSlot = 15;
     private const byte MiniRotationSlot = 16;
     private const byte MiniDefaultRotation = 17;
+
+    /// <summary>An overlay clip leaves the bone's pose to the clip under it.</summary>
+    private const int LeavesPoseFlag = 1;
 
     /// <summary>Three <c>uint16</c>.</summary>
     private const int PackedVectorSize = 3 * sizeof(ushort);
@@ -228,8 +231,8 @@ public static class AlaAnimationReader
         var scaleOffset = ReadVector3(bytes, Require(by, MiniScaleOffset, "a scale offset").BodyStart);
         var scaleScale = ReadVector3(bytes, Require(by, MiniScaleScale, "a scale scale").BodyStart);
 
-        // Mini-chunk 10 is present on nearly every descriptor and means nothing to the engine.
-        _ = by.ContainsKey(MiniIgnored);
+        // Present on nearly every descriptor; a bone without it has no flag set.
+        var flags = by.TryGetValue(MiniBoneFlags, out var flagged) ? ReadInt32(bytes, flagged.BodyStart) : 0;
 
         // The reference leaves this uninitialised for a v1 bone with no rotation track, so its pose is
         // whatever was on the stack. Identity is the only defensible answer.
@@ -282,7 +285,7 @@ public static class AlaAnimationReader
                 tracks.Visibility is not { } bits || IsVisible(bytes, bits, f)));
         }
 
-        return new AlamoAnimationBone(boneIndex, name, frames);
+        return new AlamoAnimationBone(boneIndex, name, frames, (flags & LeavesPoseFlag) != 0);
     }
 
     private static OwnTracks ReadOwnTracks(List<AloChunk> children, string name, Header header)

@@ -13,6 +13,7 @@ import {
     playedOnce,
     runningClips,
 } from "./clipEnd";
+import { LayeredClip } from "./clipLayers";
 import { type SubjectAnimation } from "./subjectAnimation";
 
 /** A clip of `frames` frames at 30 fps, a key on every frame, as the exporter writes one. */
@@ -91,7 +92,10 @@ describe("clipDone and runningClips", () => {
             ]),
             nodeByName: new Map(),
             restPose: new Map(),
+            leavesPose: new Map(),
             action,
+            fading: null,
+            overlay: null,
             death: null,
         };
     }
@@ -107,6 +111,32 @@ describe("clipDone and runningClips", () => {
         assert.equal(running.done, true);
         assert.equal(running.seconds, Math.fround(2 / 30));
         assert.equal(running.track?.bones.get("Hull#1"), "1100");
+    });
+
+    it("lists the clip fading out, the one playing and the overlay, in the order they lie", () => {
+        const subject = subjectPlaying(THREE.LoopRepeat);
+        const root = subject.mixer!.getRoot() as THREE.Object3D;
+        const clip = subject.clips[0];
+        subject.fading = {
+            from: new LayeredClip(root, clip, { time: 1 / 30 }),
+            elapsed: 0,
+            seconds: 1,
+            nodes: new Set(),
+        };
+        subject.overlay = new LayeredClip(root, playedOnce(clip));
+
+        const running = runningClips(subject);
+
+        assert.deepEqual(
+            running.map(({ overlay, done }) => ({ overlay, done })),
+            [
+                { overlay: undefined, done: false },
+                { overlay: undefined, done: false },
+                { overlay: true, done: false },
+            ],
+        );
+        assert.equal(running[0].seconds, 1 / 30);
+        assert.equal(running[2].track?.bones.get("Hull#1"), "1100");
     });
 
     it("never calls a looping clip done", () => {

@@ -46,6 +46,7 @@ public sealed class PreviewSceneBuilder(
     private readonly AbilitySectionBuilder _abilities = new(messages);
     private readonly PartsSectionBuilder _parts = new(assets, tagSource, messages);
     private readonly DamageSectionBuilder _damage = new(tagSource, assets, messages);
+    private readonly ClipSwitchSectionBuilder _clipSwitches = new(tagSource);
     private readonly ModelSceneBuilder _models = new(assets, schema, tagSource, messages);
 
     /// <summary>
@@ -224,7 +225,8 @@ public sealed class PreviewSceneBuilder(
             MaxSpeed: effective.FloatOf("Max_Speed"),
             TerrainModels: terrainEntries,
             Environment: terrain?.Environment,
-            AnimationSets: sets);
+            AnimationSets: sets,
+            ClipSwitches: _clipSwitches.ClipSwitches(index, effective));
     }
 
     // ── hardpoints ────────────────────────────────────────────────────────────

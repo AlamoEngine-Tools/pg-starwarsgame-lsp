@@ -1269,6 +1269,7 @@
   "'{0}' has not loaded, so nothing can attach to its bone '{1}'.": "'{0}' has not loaded, so nothing can attach to its bone '{1}'.",
   "'{0}' has no bone '{1}', so nothing can attach to it.": "'{0}' has no bone '{1}', so nothing can attach to it.",
   "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.": "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.",
+  "Play {0} over the current clip, as the game does": "Play {0} over the current clip, as the game does",
   "Play {0} - a take at random each time round, as the game does": "Play {0} - a take at random each time round, as the game does",
   "Animation set - {0}. The game plays {1}.": "Animation set - {0}. The game plays {1}.",
   "Animation set - {0}": "Animation set - {0}",

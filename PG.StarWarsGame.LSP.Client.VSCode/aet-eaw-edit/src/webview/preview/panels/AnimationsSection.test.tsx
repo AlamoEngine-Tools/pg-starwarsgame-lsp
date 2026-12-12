@@ -33,6 +33,8 @@ function library(animation: string | null): string {
         ],
         setAnimation: () => undefined,
         toggleFamily: () => undefined,
+        playsOver: () => false,
+        overlay: null,
         pressAction: () => undefined,
         pressTake: () => undefined,
     } as unknown as AnimationTransport;

@@ -56,6 +56,24 @@ export interface PreviewCloak {
 }
 
 /**
+ * How the game goes from one of a unit's clips to the next. Every time is the one the game uses, in
+ * seconds; 0 is a cut. Mirrors the C# `PreviewClipSwitches`.
+ */
+export interface PreviewClipSwitches {
+    /** An attack plays over the clip that runs. The type's `Attack_Animation_Is_Overlay`. */
+    attackIsOverlay: boolean;
+    toMoveSeconds: number;
+    toMoveCrouchedSeconds: number;
+    toIdleSeconds: number;
+    toIdleCrouchedSeconds: number;
+    /** Into a turn on the spot. */
+    turnSeconds: number;
+    /** Into and out of a flinch. */
+    flinchSeconds: number;
+    cinematicSeconds: number;
+}
+
+/**
  * One model instance in the scene.
  *
  * `modelRef` is the name as the XML writes it, deliberately unresolved - ask for the GLB by this
@@ -775,6 +793,8 @@ export interface PreviewScene {
      * (#164). Absent for a scene with no model on stage and for a particle system.
      */
     animationSets?: PreviewAnimationSets | null;
+    /** How the unit goes from one clip to the next (#445), or absent for a bare model. */
+    clipSwitches?: PreviewClipSwitches | null;
     /**
      * What the type's `Stealth_Ability` writes about the look of its cloak, or absent where it has
      * none: `Stealth_Color` and `Stealth_Transition_Time`.

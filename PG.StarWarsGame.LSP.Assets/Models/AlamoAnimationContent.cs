@@ -31,10 +31,16 @@ public readonly record struct AlamoAnimationFrame(
 ///     confirms an animation belongs to a given model - the check that makes it possible to work out
 ///     which of 1363 <c>.ala</c> files pair with which <c>.alo</c>.
 /// </param>
+/// <param name="LeavesPose">
+///     Whether the clip, played over another one, leaves this bone's pose to the clip under it: bit 0 of
+///     the bone's flags. Measured in the game, where every other bone takes the overlay's pose whole.
+///     Played by itself, a clip drives the bone either way.
+/// </param>
 public sealed record AlamoAnimationBone(
     int BoneIndex,
     string Name,
-    IReadOnlyList<AlamoAnimationFrame> Frames);
+    IReadOnlyList<AlamoAnimationFrame> Frames,
+    bool LeavesPose = false);
 
 /// <summary>
 ///     A parsed <c>.ala</c> animation.

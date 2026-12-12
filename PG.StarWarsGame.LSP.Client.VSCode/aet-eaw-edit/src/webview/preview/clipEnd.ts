@@ -10,7 +10,13 @@
 
 import * as THREE from "three";
 
-import { type RunningClip } from "./boneVisibility";
+import {
+    type RunningClip,
+    type VisibilityTrack,
+    clipsSay,
+    shownByFile,
+} from "./boneVisibility";
+import { type BoneId } from "./boneIds";
 import { type SubjectAnimation } from "./subjectAnimation";
 
 /** Each clip's play-once copy, and each copy's clip, so a loop change can swap one for the other. */
@@ -74,21 +80,55 @@ export function clipDone(action: THREE.AnimationAction): boolean {
 }
 
 /**
- * The clips running on a subject right now, for the animation switch - see `clipsSay`.
+ * The clips running on a subject right now, for the animation switch - see `clipsSay`: the one fading
+ * out, the one playing and the overlay over them.
  *
- * One at most: the preview runs one clip per subject. A finished clip is still running - it holds its
- * frame - and says so, which is what lets an overlay be dropped when it is done.
+ * A finished clip is still running - it holds its frame - and says so, which is what lets an overlay be
+ * dropped when it is done.
  */
 export function runningClips(subject: SubjectAnimation): RunningClip[] {
-    const action = subject.action;
+    const { action, fading, overlay } = subject;
+    const trackOf = (clip: THREE.AnimationClip): VisibilityTrack | undefined =>
+        subject.visibility.get(clip.name);
 
-    return action === null
-        ? []
-        : [
-              {
-                  track: subject.visibility.get(action.getClip().name),
-                  seconds: action.time,
-                  done: clipDone(action),
-              },
-          ];
+    if (action === null) {
+        return [];
+    }
+
+    const running: RunningClip[] = [
+        {
+            track: trackOf(action.getClip()),
+            seconds: action.time,
+            done: clipDone(action),
+        },
+    ];
+
+    if (fading) {
+        running.unshift({
+            track: trackOf(fading.from.clip),
+            seconds: fading.from.time,
+            done: fading.from.done,
+        });
+    }
+    if (overlay) {
+        running.push({
+            track: trackOf(overlay.clip),
+            seconds: overlay.time,
+            overlay: true,
+            done: overlay.done,
+        });
+    }
+
+    return running;
+}
+
+/** What the clips running on a subject say about one of its bones - see `clipsSay`. */
+export function subjectSays(
+    subject: SubjectAnimation,
+    running: readonly RunningClip[],
+    id: BoneId | undefined,
+): boolean | undefined {
+    return running.length === 0 || id === undefined
+        ? undefined
+        : clipsSay(running, id, shownByFile(subject.nodeByName.get(id)));
 }

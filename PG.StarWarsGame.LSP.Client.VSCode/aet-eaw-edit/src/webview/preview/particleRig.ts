@@ -17,7 +17,9 @@ import { type Vector3 as Vector3Like } from "./lighting";
 import { type AlamoParticleContent } from "../../protocol/modelPreview";
 import { proxyAltVisibleAt } from "./levels";
 import { type StateSwitch, fileState } from "./visibility";
-import { type VisibilityTrack, hiddenAt } from "./boneVisibility";
+import { type BoneId } from "./boneIds";
+import { type RunningClip } from "./boneVisibility";
+import { subjectSays } from "./clipEnd";
 import { ACTIVE_SUBJECT } from "./loadedPart";
 import { emissionMeshFor } from "./emissionSource";
 import { missingTexture } from "./missingTexture";
@@ -675,9 +677,10 @@ export class ParticleRig {
      */
     applyEmitterGating(
         subjectId: string,
-        track: VisibilityTrack | undefined,
-        action: THREE.AnimationAction | null,
+        running: readonly RunningClip[],
     ): void {
+        const subject = this.context.animation.subjectAnimation(subjectId);
+
         for (const entry of this.particleSystems.values()) {
             if (
                 entry.attachBone === undefined ||
@@ -690,19 +693,16 @@ export class ParticleRig {
                 continue;
             }
 
-            const bits = track?.bones.get(
-                `${entry.attachBone}#${entry.attachBoneIndex}`,
+            const said = subjectSays(
+                subject,
+                running,
+                `${entry.attachBone}#${entry.attachBoneIndex}` as BoneId,
             );
 
             // A clip that says nothing about this proxy lifts only the CLIP's hold. It is not a
             // permission to spawn: the part this system is attached to may be hidden, and this runs
             // every frame, so voting yes here re-armed a held emitter one frame after it was held.
-            entry.instance.hold(
-                "clip",
-                bits !== undefined &&
-                    action !== null &&
-                    hiddenAt(bits, track!.fps, action.time),
-            );
+            entry.instance.hold("clip", said === false);
         }
     }
 

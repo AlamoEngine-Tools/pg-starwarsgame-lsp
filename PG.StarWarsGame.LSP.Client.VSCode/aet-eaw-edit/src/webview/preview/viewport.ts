@@ -983,8 +983,18 @@ export class PreviewViewport {
     }
 
     /** Starts a clip by name, answering whether one actually started. See `AnimationRig.play`. */
-    play(name: string | null): boolean {
-        return this.animation.play(name);
+    play(name: string | null, blend = 0): boolean {
+        return this.animation.play(name, blend);
+    }
+
+    /** Plays a clip once over the one that runs. See `AnimationRig.playOver`. */
+    playOver(name: string): boolean {
+        return this.animation.playOver(name);
+    }
+
+    /** The clip playing over the one that runs, or null. See `AnimationRig.overlayClip`. */
+    overlayClip(): string | null {
+        return this.animation.overlayClip();
     }
 
     /** The clip the arriving model could not play, once. See `AnimationRig.takeRefusedClip`. */

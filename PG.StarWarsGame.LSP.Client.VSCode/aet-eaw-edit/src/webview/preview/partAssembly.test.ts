@@ -179,6 +179,7 @@ function loaderWith(): {
             scene: make(name),
             clips: [],
             visibility: new Map(),
+            leavesPose: new Map(),
         }),
     };
 }

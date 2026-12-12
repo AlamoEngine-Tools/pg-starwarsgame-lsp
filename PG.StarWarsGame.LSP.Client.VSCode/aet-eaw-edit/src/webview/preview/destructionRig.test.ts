@@ -138,6 +138,7 @@ describe("DestructionRig", () => {
         scene: new THREE.Group(),
         clips: [],
         visibility: new Map(),
+        leavesPose: new Map(),
     };
 
     it("loads a wreck as a subject of its own, where its bone is", async () => {

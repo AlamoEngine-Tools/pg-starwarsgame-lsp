@@ -7,8 +7,8 @@
 
 import * as THREE from "three";
 import { type BoneId } from "./boneIds";
-import { clipsSay, poseSays, trackSays } from "./boneVisibility";
-import { runningClips } from "./clipEnd";
+import { poseSays, trackSays } from "./boneVisibility";
+import { runningClips, subjectSays } from "./clipEnd";
 import {
     type RowOverride,
     type Resolution,
@@ -1132,7 +1132,9 @@ export class ModelRows {
      * and treating silence as a hide is how an animation came to blink meshes out.
      */
     private animatedVisibilityOf(id: BoneId | undefined): boolean | undefined {
-        return clipsSay(runningClips(this.context.animation.active), id);
+        const active = this.context.animation.active;
+
+        return subjectSays(active, runningClips(active), id);
     }
 
     /**
