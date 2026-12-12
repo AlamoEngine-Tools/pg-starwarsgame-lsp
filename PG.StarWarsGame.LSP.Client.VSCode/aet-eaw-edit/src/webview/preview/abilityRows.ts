@@ -18,6 +18,7 @@ import type {
     PreviewParticle,
 } from "../../protocol/modelPreview";
 import { groupsSwitchedBy, inGroup } from "./effectGroups";
+import { blastTouches, isBlast } from "./blastStages";
 import { isCloak } from "./cloakWrites";
 
 /** One row in the Gameplay dock's Abilities section. */
@@ -137,6 +138,14 @@ export function revealsStealth(abilityType: string): boolean {
     return isCloak(abilityType);
 }
 
+/**
+ * How long this ability's blast builds up, or null for any other ability and for one whose type has no
+ * block that says: the game has nothing to apply then.
+ */
+export function blastCharge(ability: PreviewAbility): number | null {
+    return isBlast(ability.type) ? (ability.chargeUpSeconds ?? null) : null;
+}
+
 /** Whether any active ability is currently holding the shield mesh visible. */
 export function shieldRevealed(active: ReadonlySet<string>): boolean {
     for (const type of active) {
@@ -172,6 +181,8 @@ export interface AbilityOwnership {
      * parts and the attached models, see `cloakWrites.ts`.
      */
     cloak: string | null;
+    /** Whether it is the blast, which speaks for its `buildup` and `charged` parts. */
+    blast: boolean;
 }
 
 /** What switching one ability takes back from the reader. */
@@ -180,15 +191,21 @@ export function abilityOwnership(
     particles: readonly PreviewParticle[],
 ): AbilityOwnership {
     const groups = groupsSwitchedBy(type);
+    const blast = isBlast(type);
 
     return {
         systemIds: particles
-            .filter((particle) =>
-                groups.some((group) => inGroup(particle.systemRef, group)),
+            .filter(
+                (particle) =>
+                    groups.some((group) =>
+                        inGroup(particle.systemRef, group),
+                    ) ||
+                    (blast && blastTouches(particle.systemRef)),
             )
             .map((particle) => particle.id),
         shieldMesh: revealsShield(type),
         cloak: revealsStealth(type) ? type : null,
+        blast,
     };
 }
 
@@ -227,6 +244,7 @@ export function abilityRows(
             deployClip !== null ||
             revealsShield(ability.type) ||
             revealsStealth(ability.type) ||
+            blastCharge(ability) !== null ||
             (ability.ownerAttachmentBone ?? "") !== "" ||
             (ability.particleEffect ?? "") !== "";
 

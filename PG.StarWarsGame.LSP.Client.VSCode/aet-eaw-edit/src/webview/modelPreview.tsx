@@ -738,6 +738,7 @@ function ModelPreview(): React.JSX.Element {
 
         // Orbiting leaves the preset behind, so the preset stops claiming to be where you are.
         viewport.onCameraMoved = () => setCameraView(null);
+        viewport.onRowsSwitched = () => setTreeItems(viewport.treeItems());
         viewport.onReticleClicked = (id) => selectHardpoint(id);
 
         const observer = new ResizeObserver(() => viewport.resize());

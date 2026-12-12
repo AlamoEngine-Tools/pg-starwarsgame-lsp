@@ -6,6 +6,7 @@
 // the reader's show and hide overrides. It reads the parts, the skeleton and the particle systems; nothing else.
 
 import * as THREE from "three";
+import { blastTouches } from "./blastStages";
 import { type BoneId } from "./boneIds";
 import { poseSays, trackSays } from "./boneVisibility";
 import { runningClips, subjectSays } from "./clipEnd";
@@ -653,7 +654,7 @@ export class ModelRows {
 
         const cloak = ownership.cloak;
 
-        if (ownership.shieldMesh || cloak !== null) {
+        if (ownership.shieldMesh || cloak !== null || ownership.blast) {
             for (const [rowId, target] of this.rowTargets) {
                 if (target.mesh !== undefined) {
                     const extras = (target.mesh.userData.alamo ??
@@ -661,6 +662,8 @@ export class ModelRows {
 
                     if (
                         (ownership.shieldMesh && isShieldMesh(extras)) ||
+                        (ownership.blast &&
+                            blastTouches(extras.alamoMesh ?? "")) ||
                         (cloak !== null &&
                             cloakTouches(
                                 cloak,

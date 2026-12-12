@@ -150,6 +150,11 @@ describe("abilityOwnership", () => {
         );
     });
 
+    it("claims the blast's parts for the blast alone", () => {
+        assert.equal(abilityOwnership("BLAST", proxies).blast, true);
+        assert.equal(abilityOwnership("DEFEND", proxies).blast, false);
+    });
+
     it("claims nothing for an ability that drives nothing on this model", () => {
         const claim = abilityOwnership("SPREAD_OUT", proxies);
 
@@ -296,6 +301,24 @@ describe("abilityRows", () => {
 
         assert.equal(rows[0].drivesSomething, false);
         assert.match(rows[0].title, /nothing on this model/i);
+    });
+
+    it("gives the blast a switch where its block says how long it charges", () => {
+        const blast = (chargeUpSeconds: number | null): boolean =>
+            abilityRows(
+                [
+                    {
+                        type: "BLAST",
+                        proxyNames: [],
+                        modifiers: [],
+                        chargeUpSeconds,
+                    },
+                ],
+                new Map(),
+            )[0].drivesSomething;
+
+        assert.equal(blast(5), true);
+        assert.equal(blast(null), false);
     });
 
     it("counts a row as driving something when it has proxies", () => {

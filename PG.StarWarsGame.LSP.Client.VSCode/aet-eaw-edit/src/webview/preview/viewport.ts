@@ -102,6 +102,8 @@ export class PreviewViewport {
      * in, and the control has to admit that as soon as the camera moves.
      */
     onCameraMoved: (() => void) | null = null;
+    /** Parts came on or went off by themselves, with nothing pressed: the dock's rows follow. */
+    onRowsSwitched: (() => void) | null = null;
     /**
      * Told when a piece of wreckage reaches the end of its declared lifetime.
      *
@@ -606,6 +608,16 @@ export class PreviewViewport {
     ): void {
         this.animation.cloak.setHasCloak(hasCloak);
         this.animation.cloak.set(cloak?.look ?? null, cloak?.kind);
+    }
+
+    /** The unit's special weapons, by hardpoint id. See `UnitRules.setSpecialWeapons`. */
+    setSpecialWeapons(hardpoints: readonly string[]): void {
+        this.rules.setSpecialWeapons(hardpoints);
+    }
+
+    /** Applies the blast ability, or ends it. See `UnitRules.setBlast`. */
+    setBlast(chargeSeconds: number | null): void {
+        this.rules.setBlast(chargeSeconds);
     }
 
     /** The abilities switched on. See `UnitRules.setActiveAbilities`. */
@@ -1298,6 +1310,9 @@ export class PreviewViewport {
         // `cloakFade.ts`. The shadow map is not the cloak's.
         this.animation.cloak.step(dt);
         this.rules.setCloakShadowsOff(this.animation.cloak.volumesOff());
+        if (this.rules.stepBlast(dt)) {
+            this.onRowsSwitched?.();
+        }
 
         this.controls.update();
 

@@ -373,6 +373,11 @@ export interface PreviewAbility {
     rechargeSeconds?: number | null;
     expirationSeconds?: number | null;
     proxyNames: string[];
+    /**
+     * How long the blast ability builds up before its weapon is charged, as the game reads it. Absent for
+     * every other ability, and for a type with no `Blast_Ability` block.
+     */
+    chargeUpSeconds?: number | null;
     /** The clip this plays on activation, when the model ships one. Both sides are optional. */
     deployClip?: string | null;
     undeployClip?: string | null;

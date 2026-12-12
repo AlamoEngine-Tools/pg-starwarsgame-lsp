@@ -386,6 +386,7 @@ describe("ModelRows", () => {
         rows.releaseAbilityRows({
             systemIds: [],
             shieldMesh: false,
+            blast: false,
             cloak: "STEALTH",
         });
 
@@ -401,6 +402,7 @@ describe("ModelRows", () => {
         rows.releaseAbilityRows({
             systemIds: [],
             shieldMesh: false,
+            blast: false,
             cloak: "STEALTH",
         });
 

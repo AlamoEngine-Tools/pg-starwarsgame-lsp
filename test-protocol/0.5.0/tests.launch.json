@@ -922,5 +922,8 @@
   },
   "PRV-104": {
     "open": "{repo}\\eaw"
+  },
+  "PRV-105": {
+    "open": "{repo}\\foc"
   }
 }

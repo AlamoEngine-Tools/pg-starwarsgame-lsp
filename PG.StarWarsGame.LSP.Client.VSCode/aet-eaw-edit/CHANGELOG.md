@@ -571,6 +571,12 @@
   at once
   ([#445](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/445),
   [#447](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/447))
+- **The blast ability shows its build-up and its charged weapon** - the Peacebringer's blast was a switch that
+  did nothing, and the model's `buildup` and `charged` parts stayed hidden for good. Switched on, the ability
+  now shows the `buildup` parts for the `Charge_Up_Seconds` of its `Blast_Ability`, then the `charged` ones in
+  their place. The game hides them with the last shot of the unit's special weapons; the previewed unit fires
+  nothing, so they stay until the ability is switched off
+  ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))
 - **A death clone stays for its persistence** - a death clone disappeared the moment its clip ended. It now
   holds its last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End`, or fades
   over `Death_Fade_Time` (0.25 seconds when unset) when it names none. A type that never sets the persistence

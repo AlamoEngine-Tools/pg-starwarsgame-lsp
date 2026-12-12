@@ -953,6 +953,84 @@ describe("UnitRules, deaths and abilities in the order they happened", () => {
 });
 
 /**
+ * Measured in the game: applying the blast shows the `buildup` parts, the charge running out hides them
+ * and shows the `charged` ones, and the last shot of the special weapons hides both - which here is the
+ * ability switched off. See `blastStages.ts`.
+ */
+describe("UnitRules, the blast", () => {
+    const drawn = (unit: UnitRules): Record<string, boolean> => ({
+        buildup: unit.meshState(drawnInFile, { alamoMesh: "buildup" }).shown,
+        charged: unit.meshState(drawnInFile, { alamoMesh: "charged" }).shown,
+        buildupEffect: unit.effectState(
+            drawnInFile,
+            undefined,
+            "p_weapon_buildup",
+        ).shown,
+        chargedEffect: unit.effectState(
+            drawnInFile,
+            undefined,
+            "p_weapon_charged",
+        ).shown,
+    });
+    const none = {
+        buildup: false,
+        charged: false,
+        buildupEffect: false,
+        chargedEffect: false,
+    };
+    const buildup = { ...none, buildup: true, buildupEffect: true };
+    const charged = { ...none, charged: true, chargedEffect: true };
+
+    it("shows the build-up, then the charged weapon, then neither", () => {
+        const { unit, applied } = rulesWith("game");
+        unit.setSpecialWeapons(["HP_ION", "HP_DAMAGE"]);
+        assert.deepEqual(drawn(unit), none);
+
+        unit.setBlast(5);
+        assert.deepEqual(drawn(unit), buildup);
+
+        const before = applied();
+        assert.equal(unit.stepBlast(2), false);
+        assert.equal(applied(), before, "nothing changed, nothing asked");
+        assert.equal(unit.stepBlast(3), true);
+        assert.equal(applied(), before + 1);
+        assert.deepEqual(drawn(unit), charged);
+
+        unit.setBlast(null);
+        assert.deepEqual(drawn(unit), none);
+    });
+
+    it("drops the charged weapon at once when every special weapon was destroyed", () => {
+        const { unit } = rulesWith("game");
+        unit.setSpecialWeapons(["HP_ION"]);
+        unit.setHardpoints(
+            writes({ deaths: [death({ hardpoint: "HP_ION" })] }),
+        );
+        unit.setBlast(1);
+        unit.stepBlast(1);
+        assert.deepEqual(drawn(unit), charged);
+
+        unit.stepBlast(0.04);
+
+        assert.deepEqual(drawn(unit), none);
+    });
+
+    it("shows nothing of it in a model preview, and forgets it with the model", () => {
+        const file = rulesWith("file").unit;
+        file.setBlast(5);
+        assert.deepEqual(
+            file.meshState(fileState(false), { alamoMesh: "buildup" }),
+            fileState(false),
+        );
+
+        const { unit } = rulesWith("game");
+        unit.setBlast(5);
+        unit.forgetModel();
+        assert.deepEqual(drawn(unit), none);
+    });
+});
+
+/**
  * Measured in the game: stealth hides every part whose name contains BASEMESH and every model a
  * hardpoint attaches, and shows every part whose name contains STEALTH; Force cloak does the same
  * without the attached models. Either ending shows the BASEMESH parts and the attached models again

@@ -45,7 +45,8 @@ import {
     poolsFor,
     resolveHitWithWorkings,
 } from "./attacker";
-import { shieldRevealed } from "./abilityRows";
+import { blastCharge, shieldRevealed } from "./abilityRows";
+import { SPECIAL_WEAPON } from "./blastStages";
 import { cloakLookFor } from "./cloakFade";
 import { effectState } from "./visibility";
 import {
@@ -555,6 +556,21 @@ export function useCombatLens({
             viewport.setBehaviors(scene.behaviors ?? []);
             viewport.setMaxSpeed(scene.maxSpeed ?? null);
             viewport.setActiveAbilities(activeAbilities);
+            viewport.setSpecialWeapons(
+                scene.hardpoints
+                    .filter(
+                        (hardpoint) =>
+                            hardpoint.type?.trim().toUpperCase() ===
+                            SPECIAL_WEAPON,
+                    )
+                    .map((hardpoint) => hardpoint.id),
+            );
+            viewport.setBlast(
+                (scene.abilities ?? [])
+                    .filter((ability) => activeAbilities.has(ability.type))
+                    .map(blastCharge)
+                    .find((seconds) => seconds !== null) ?? null,
+            );
 
             // Each effect's own flag, which the unit's rules above write over. Through the same call as
             // every other effect deliberately: a held proxy then rides the emission gate, so its burst
