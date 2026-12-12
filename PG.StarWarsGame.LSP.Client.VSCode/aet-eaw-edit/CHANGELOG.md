@@ -353,8 +353,10 @@
   dependency or a game folder. A model that exists only in an archive, and one that is not found, open nothing
   ([#185](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/185))
 - **An animation's usage in the Mod Browser** - an animation lists the objects that play it: those that
-  play it as their own model's clip, and those that borrow it through `Land_Model_Anim_Override_Name` or
-  `Space_Model_Anim_Override_Name`, each with the model of its own that the clip moves. An object is listed
+  play it as the clip of a model they name in any model tag, a planet's galactic model and a hardpoint's
+  attached one included, and those that borrow it through `Land_Model_Anim_Override_Name` or
+  `Space_Model_Anim_Override_Name`, each with the models of its own that the clip moves, those of
+  `Land_Terrain_Model_Mapping` included. An object is listed
   only where the game loads the clip for it, so an object with an override is not listed under its own
   model's clips. An animation opens a preview page with its model and both lists. A clip the game never
   opens, by a name that holds none of the game's animation types or by a take after a missing one, says so

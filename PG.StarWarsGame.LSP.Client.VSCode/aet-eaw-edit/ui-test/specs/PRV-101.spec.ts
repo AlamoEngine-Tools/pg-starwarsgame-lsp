@@ -1,6 +1,6 @@
 // PRV-101 (#293): an animation in the Mod Browser. Its rail lists its model and who plays it: the objects
 // that play it as their own model's clip, and the objects that borrow it through their animation override.
-// Its page shows the same as tiles, each borrowing object with the model of its own the clip moves. A clip
+// Its page shows the same as tiles, each borrowing object with the models of its own the clip moves. A clip
 // the game never opens - its name holds no animation type of the game's - says so under Problems.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
@@ -94,7 +94,11 @@ describe("PRV-101", () => {
             expect(own).not.toContain("Rebel_Pilot");
 
             const borrowed = await entries("Played through the override");
-            expect(borrowed.map((e) => e.name)).not.toContain("Rebel_Trooper");
+            // The models it wears on other maps take the clips through the override, and only those are named.
+            const trooper = borrowed.filter((e) => e.name === "Rebel_Trooper");
+            expect(trooper).toHaveLength(1);
+            expect(trooper[0].detail.toLowerCase().split(", ")).toContain("ri_infantry_snow.alo");
+            expect(trooper[0].detail.toLowerCase().split(", ")).not.toContain("ri_infantry.alo");
             expect(borrowed.find((e) => e.name === "Rebel_Pilot")?.detail.toLowerCase()).toBe("ri_pilot.alo");
             expect(borrowed.map((e) => e.name)).toContain("Generic_Field_Commander_Rebel");
         });

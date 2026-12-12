@@ -67,6 +67,7 @@ public sealed class SymbolPreviewsTest
     private static readonly Dictionary<string, XmlTagDefinition> s_tags = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Space_Model_Name"] = Tag("Space_Model_Name", ReferenceKind.ModelFile),
+        ["Land_Model_Name"] = Tag("Land_Model_Name", ReferenceKind.ModelFile),
         ["Samples"] = Tag("Samples", ReferenceKind.AudioFile),
         ["Max_Speed"] = Tag("Max_Speed", ReferenceKind.None),
         ["HardPoints"] = Tag("HardPoints", ReferenceKind.XmlObject) with { ReferenceTypeName = "HardPoint" },

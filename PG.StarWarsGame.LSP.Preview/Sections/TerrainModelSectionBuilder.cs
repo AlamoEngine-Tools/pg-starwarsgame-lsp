@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
@@ -18,7 +19,7 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 /// </remarks>
 internal static class TerrainModelSectionBuilder
 {
-    public const string MappingTag = "Land_Terrain_Model_Mapping";
+    public const string MappingTag = AnimationOverrideTags.EnvironmentModels;
 
     // The shape to read the value with when the schema does not know the tag: plain pairs.
     private static readonly XmlTagDefinition Pairs = new() { Tag = MappingTag, ValueType = XmlValueType.TupleList };
