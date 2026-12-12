@@ -65,9 +65,10 @@ public static class ProjectIndexSerializer
     /// <remarks>
     ///     The entry is matched by relative path and hash, so it outlives the absolute path it was
     ///     written under - a moved project, or a directory now spelled as the disk spells it (#291).
-    ///     Its own symbols and references are put under <paramref name="absoluteUri" />: a URI that
-    ///     names the entry's relative path, in any case, is this document's. A symbol from another
-    ///     file keeps its origin.
+    ///     Its own symbols, references and group memberships are put under
+    ///     <paramref name="absoluteUri" />: a URI that names the entry's relative path, in any case, is
+    ///     this document's. A symbol or a group member from another file keeps its origin. A membership
+    ///     left under the old spelling matches no definition, and a campaign is then in no set.
     /// </remarks>
     public static DocumentIndex FromEntry(ProjectFileEntry entry, string absoluteUri)
     {
@@ -90,7 +91,12 @@ public static class ProjectIndexSerializer
             d.References.Select(r => r.ToRuntime()).Select(r => r with { DocumentUri = Here(r.DocumentUri) })
                 .ToImmutableArray(),
             d.RequireArgs.ToImmutableArray(),
-            d.GroupMemberships.Select(gm => gm.ToRuntime()).ToImmutableArray(),
+            d.GroupMemberships.Select(gm => gm.ToRuntime())
+                .Select(gm => gm.Membership.MemberOrigin is FileOrigin origin && Here(origin.Uri) is var uri
+                                                                              && uri != origin.Uri
+                    ? gm with { Membership = gm.Membership with { MemberOrigin = origin with { Uri = uri } } }
+                    : gm)
+                .ToImmutableArray(),
             d.LayerRank,
             d.LayerName
         );

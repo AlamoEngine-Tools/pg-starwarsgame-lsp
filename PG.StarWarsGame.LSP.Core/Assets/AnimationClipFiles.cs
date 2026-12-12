@@ -101,6 +101,37 @@ public static class AnimationClipFiles
 
         return clips;
     }
+
+    /// <summary>
+    ///     The takes a clip's file name can be: each base name, type and take number the game builds this
+    ///     name from (<see cref="FileName" />). Usually one. Two where one type's name ends another's:
+    ///     <c>X_SPACE_IDLE_00.ala</c> is the <c>SPACE_IDLE</c> take of <c>X</c> and the <c>IDLE</c> take of
+    ///     <c>X_SPACE</c>. None for a name no base builds - a type the table does not hold, or a take
+    ///     not written as the game writes it - which the game therefore never opens.
+    /// </summary>
+    /// <param name="fileName">The clip's file name, in any case, with or without a folder.</param>
+    public static IReadOnlyList<(string Base, string Type, int Take)> TakesNamed(string fileName)
+    {
+        var stem = BaseName(fileName);
+        var cut = stem.LastIndexOf('_');
+        if (cut <= 0) return [];
+
+        // The take as FileName writes it: two digits, more only once two cannot hold it.
+        var digits = stem[(cut + 1)..];
+        if (!digits.All(char.IsAsciiDigit)
+            || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var take)
+            || take.ToString("00", CultureInfo.InvariantCulture) != digits)
+            return [];
+
+        var named = stem[..cut];
+        return
+        [
+            .. Types
+                .Where(type => named.Length > type.Length + 1
+                               && named.EndsWith("_" + type, StringComparison.OrdinalIgnoreCase))
+                .Select(type => (named[..^(type.Length + 1)], type, take))
+        ];
+    }
 }
 
 /// <summary>

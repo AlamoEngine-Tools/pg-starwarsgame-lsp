@@ -238,6 +238,37 @@ describe("the columns of a kind", () => {
         );
     });
 
+    // Who plays an animation (#293): the objects that play it as their own model's clip, and the
+    // objects that borrow it - each of those says which of its models the clip moves.
+    it("names who plays an animation, and the model a borrowed clip moves", () => {
+        assert.equal(relationLabel("playedBy"), "Played by");
+        assert.equal(
+            relationLabel("playedThroughOverride"),
+            "Played through the override",
+        );
+        assert.equal(
+            tileLabel("playedThroughOverride"),
+            "Played through the override",
+        );
+        assert.equal(relationIcon("playedBy"), "gameObject");
+        assert.equal(relationIcon("playedThroughOverride"), "gameObject");
+        assert.deepEqual(
+            listColumns("xml:GameObjectType", "playedThroughOverride"),
+            ["name", "value", "type", "kinds", "factions", "origin"],
+        );
+        assert.equal(
+            valueColumnLabel("xml:GameObjectType", "playedThroughOverride"),
+            "Model",
+        );
+        assert.deepEqual(listColumns("xml:GameObjectType", "playedBy"), [
+            "name",
+            "type",
+            "kinds",
+            "factions",
+            "origin",
+        ]);
+    });
+
     it("keeps a kind's arrangement under the kind, and a list of several kinds under its relation", () => {
         assert.equal(columnTable("models"), "modBrowser.columns.models");
         assert.notEqual(columnTable("usedBy"), columnTable("models"));
@@ -845,6 +876,23 @@ describe("problemMessage", () => {
                 reason: "missingParticleSystem",
             }),
             "No file holds the particle system - p_missing.alo",
+        );
+    });
+
+    it("says why the game never opens an animation, by its reason (#293)", () => {
+        assert.equal(
+            problemMessage({
+                name: "ev_crowded_fly_00.ala",
+                reason: "clipTypeUnknown",
+            }),
+            "The game opens no animation of this name - ev_crowded_fly_00.ala",
+        );
+        assert.equal(
+            problemMessage({
+                name: "ev_crowded_DIE_00.ala",
+                reason: "clipTakeNotReached",
+            }),
+            "The game stops at a missing earlier take - ev_crowded_DIE_00.ala",
         );
     });
 

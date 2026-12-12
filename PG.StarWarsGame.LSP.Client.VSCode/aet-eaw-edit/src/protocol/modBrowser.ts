@@ -289,7 +289,10 @@ export interface PreviewEntry {
     location?: SymbolLocation | null;
     /** A problem's severity, "error" or "warning". */
     severity?: string | null;
-    /** A problem the server found in an asset: "missingTexture" or "missingParticleSystem". */
+    /**
+     * A problem the server found in an asset: "missingTexture" or "missingParticleSystem", and for an
+     * animation the game never opens "clipTypeUnknown" or "clipTakeNotReached".
+     */
     reason?: string | null;
 }
 

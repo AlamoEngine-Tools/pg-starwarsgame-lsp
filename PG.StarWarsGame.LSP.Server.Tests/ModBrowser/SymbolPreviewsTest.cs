@@ -33,6 +33,10 @@ public sealed class SymbolPreviewsTest
     private const string Idle = "data/art/models/ev_stardestroyer_idle_00.ala";
     private const string Crowded = "data/art/models/ev_crowded.alo";
 
+    // Two clips the game never opens: a type its table does not hold, and a take whose take 00 is missing.
+    private const string NoSuchType = "data/art/models/ev_crowded_fly_00.ala";
+    private const string AfterAGap = "data/art/models/ev_crowded_die_01.ala";
+
     // A script opens with a comment banner, as the game's own do; its source starts after it.
     private static readonly string s_script = string.Join("\n",
         "-- A banner the source skips",
@@ -118,6 +122,11 @@ public sealed class SymbolPreviewsTest
                 ("Space_Model_Name", "EV_StarDestroyer.alo"), ("Encyclopedia_Text", "TEXT_SD"), ("Max_Speed", "2.0")
             ],
             ["Star_Destroyer_Mk2"] = [("Variant_Of_Existing_Type", "Star_Destroyer"), ("Max_Speed", "3.0")],
+            // Its own model, moved by the Star Destroyer's clips.
+            ["Borrowing_Pilot"] =
+            [
+                ("Land_Model_Name", "RI_PILOT.ALO"), ("Land_Model_Anim_Override_Name", "EV_StarDestroyer.alo")
+            ],
             ["Unit_Select_SD"] = [("Samples", "U_Select_1.wav")],
             ["Coruscant"] = [("Encyclopedia_Text", "TEXT_CORUSCANT")],
             ["Nebulon_B"] =
@@ -198,6 +207,7 @@ public sealed class SymbolPreviewsTest
         [
             Object("Star_Destroyer", 1, "GameObjectType"),
             Object("Star_Destroyer_Mk2", 6, "GameObjectType", "Star_Destroyer"),
+            Object("Borrowing_Pilot", 8, "GameObjectType"),
             Object("Unit_Select_SD", 10, "SFXEvent"),
             // A planet whose text defines a body, as the vanilla planets' do.
             new GameSymbol("Coruscant", GameSymbolKind.XmlObject, "GameObjectType", new FileOrigin(Units, 13, 2), null,
@@ -228,8 +238,8 @@ public sealed class SymbolPreviewsTest
                 .Add(Script, new DocumentIndex(Script, 1, [], [], ["PGStateMachine"], LayerRank: 0, LayerName: "Mod")),
             WorkspaceDefinitions =
             symbols.Concat(fleet).ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s)),
-            AssetFiles = MergedAssetFileIndex.Merge([Model, Engine, Idle, Crowded, "data/art/textures/sd.dds", Blast],
-                []),
+            AssetFiles = MergedAssetFileIndex.Merge(
+                [Model, Engine, Idle, Crowded, "data/art/textures/sd.dds", Blast, NoSuchType, AfterAGap], []),
             // The model's three bones and two textures, one of which no file holds - the other is
             // named as a .tga the project ships as a .dds, which the game takes for the same texture;
             // the engine effect's one texture.
@@ -550,19 +560,61 @@ public sealed class SymbolPreviewsTest
         Assert.Equal(("outOfScope", "planet"), (encyclopedia.State, encyclopedia.Reason));
     }
 
-    // A preview that would be its header alone is none: a sound and an animation have nothing to
-    // show yet (maintainer, 2026-10-22).
+    // An entry that is not there has no preview. An animation has one since its users are known (#293).
     [Fact]
-    public void AnEntryWhosePreviewWouldBeItsHeaderAlone_OrNoEntryAtAll_HasNoPreview()
+    public void NoEntryAtAll_HasNoPreview()
     {
         var previews = Previews();
 
-        Assert.Null(previews.Preview("animations", Idle).Adapter);
+        Assert.Null(previews.Preview("animations", "nothing_idle_00.ala").Adapter);
         Assert.Null(previews.Preview("models", "nothing.alo").Adapter);
         Assert.Null(previews.Preview(Page, "Nothing_By_This_Name").Adapter);
-        Assert.False(SymbolPreviews.HasPreview("animations"));
+        Assert.True(SymbolPreviews.HasPreview("animations"));
         Assert.True(SymbolPreviews.HasPreview("models"));
         Assert.True(SymbolPreviews.HasPreview("xml:SFXEvent"));
+    }
+
+    // An animation's usage (#293): the model whose clip it is beside the header, then the objects that
+    // play it as their own model's and the objects that borrow it, side by side.
+    [Fact]
+    public void AnAnimation_ShowsItsModel_AndWhoPlaysIt_OwnAndBorrowed()
+    {
+        var preview = Previews().Preview("animations", Idle);
+
+        Assert.Equal("animation", preview.Adapter);
+        Assert.Equal((6, 6), (preview.Columns, preview.Rows));
+        Assert.Equal(
+            [
+                ("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("entries", 4, 0, 2, 2),
+                ("entries", 0, 2, 3, 4), ("entries", 3, 2, 3, 4)
+            ],
+            Layout(preview));
+        var lists = preview.Tiles.Where(t => t.Kind == "entries").ToList();
+        Assert.Equal(["model", "playedBy", "playedThroughOverride"], lists.Select(t => t.Relation));
+        Assert.Equal(["ev_stardestroyer.alo"], lists[0].Entries.Select(e => e.Name));
+        // The variant inherits its base's model.
+        Assert.Equal(["Star_Destroyer", "Star_Destroyer_Mk2"], lists[1].Entries.Select(e => e.Name));
+        // An object that borrows the clip says which of its models the clip moves.
+        Assert.Equal([("Borrowing_Pilot", "RI_PILOT.ALO")], lists[2].Entries.Select(e => (e.Name, e.Detail)));
+    }
+
+    // The game opens a clip only under a name it builds: a type of its table, in a run of takes from 00.
+    [Fact]
+    public void AnAnimationsProblems_SayWhenTheGameNeverOpensIt()
+    {
+        var previews = Previews();
+
+        PreviewTile Problems(string clip)
+        {
+            return Assert.Single(previews.Preview("animations", clip).Tiles, t => t.Kind == "problems");
+        }
+
+        Assert.Equal((PreviewTileStates.Empty, "noProblems"), (Problems(Idle).State, Problems(Idle).Reason));
+        Assert.Equal([("ev_crowded_fly_00.ala", "clipTypeUnknown", "warning")],
+            Problems(NoSuchType).Entries.Select(e => (e.Name, e.Reason, e.Severity)));
+        // Named by the take the game stops at.
+        Assert.Equal([("ev_crowded_DIE_00.ala", "clipTakeNotReached", "warning")],
+            Problems(AfterAGap).Entries.Select(e => (e.Name, e.Reason, e.Severity)));
     }
 
     // The picture is the page's main content, down the right half; what the decoded file says about

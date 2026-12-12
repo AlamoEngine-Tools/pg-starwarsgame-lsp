@@ -66,6 +66,33 @@ public sealed class AnimationClipFilesTest
         Assert.Empty(AnimationClipFiles.Loaded(names, "Data/Art/Models/", "NI_EWOK"));
     }
 
+    // A clip names no model: the game builds the name from a base, and the name is read back the same way.
+    [Fact]
+    public void TakesNamed_ReadsTheBaseTheTypeAndTheTake()
+    {
+        Assert.Equal([("Ri_infantry", "ATTACK", 1)], AnimationClipFiles.TakesNamed("Ri_infantry_attack_01.ala"));
+        Assert.Equal([("NI_GMale_Urban_A", "FLINCHL", 0)],
+            AnimationClipFiles.TakesNamed(@"Data\Art\Models\NI_GMale_Urban_A_FLINCHL_00.ALA"));
+    }
+
+    // SPACE_IDLE ends in IDLE: the name is a take of either base, and only the listing can say which.
+    [Fact]
+    public void TakesNamed_IsEveryBaseATypeLeaves_WhereOneTypeEndsAnother()
+    {
+        Assert.Equal([("ev_tie", "SPACE_IDLE", 0), ("ev_tie_space", "IDLE", 0)],
+            AnimationClipFiles.TakesNamed("ev_tie_space_idle_00.ala").OrderBy(t => t.Base.Length));
+    }
+
+    [Theory]
+    [InlineData("ri_infantry_transition_00.ala")] // a type the table does not hold
+    [InlineData("ri_infantry_idle.ala")] // no take
+    [InlineData("ri_infantry_idle_0.ala")] // a take in one digit
+    [InlineData("idle_00.ala")] // no base
+    public void TakesNamed_IsNothing_ForANameTheGameNeverBuilds(string fileName)
+    {
+        Assert.Empty(AnimationClipFiles.TakesNamed(fileName));
+    }
+
     [Theory]
     [InlineData("Land_Model_Anim_Override_Name", "Land_Model_Name")]
     [InlineData("space_model_anim_override_name", "Space_Model_Name")]

@@ -4,6 +4,7 @@
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -56,12 +57,19 @@ public sealed partial class SymbolRelations(
     private const string LoadedBy = "loadedBy";
     private const string Requires = "requires";
     private const string Objects = "objects";
+    private const string PlayedBy = "playedBy";
+    private const string PlayedThroughOverride = "playedThroughOverride";
     private static readonly char[] s_separators = [',', ' ', '\t', '\n', '\r'];
 
     // Which objects name each asset: every object's tags, read once per index on the first request
     // that needs it, never on open (about 830 ms on the EaW tree - measured in code comments). Kept
     // on the index snapshot under this key (#311).
     private const string AssetUsersKey = "assetUsers";
+
+    // Which objects play the clips of each base name: every game object's model and override tags,
+    // read once per index on the first request that asks who plays a clip, and kept like the asset
+    // users (#293).
+    private const string ClipPlayersKey = "clipPlayers";
 
     /// <summary>Whether a page lists the schema's own elements: no file of their own, nothing to reveal.</summary>
     private static bool IsSchema(string page)
@@ -86,7 +94,8 @@ public sealed partial class SymbolRelations(
             return new GetSymbolNodeResult(entry,
             [
                 .. RelationsOf(page)
-                    .Select(r => r is IndexReference { NeedsEveryObject: true } && !index.HasDerived(AssetUsersKey)
+                    .Select(r => r is IndexReference { NeedsEveryObject: true } needing
+                                 && !index.HasDerived(needing.EveryObjectKey)
                         ? new SymbolRelation(r.Key, null, null) { Role = r.Role, Lists = r.Lists }
                         : Counted(r, RowsOf(r, entry).Count, "none"))
             ])
@@ -391,6 +400,99 @@ public sealed partial class SymbolRelations(
         return index.WorkspaceReferences.TryGetValue(key, out var references)
             ? Containing(references).Select(o => catalog.FindObject(o.Id, o.Type) ?? Missing(o.Id, null))
             : [];
+    }
+
+    /// <summary>
+    ///     Why the game never opens a clip, with the file name that says so; null for a clip it reaches
+    ///     under some base name, and for no clip at all (#293).
+    /// </summary>
+    /// <remarks>
+    ///     <c>clipTypeUnknown</c>: its name is no take of a type of the game's table, so no base name builds
+    ///     it - named by the clip. <c>clipTakeNotReached</c>: an earlier take is missing, and the game stops a
+    ///     type at its first missing take - named by that take.
+    /// </remarks>
+    public (string Reason, string Name)? NeverOpened(string id)
+    {
+        if (catalog.Find("animations", id) is not { } clip) return null;
+        var takes = AnimationClipFiles.TakesNamed(clip.Name);
+        if (takes.Count == 0) return ("clipTypeUnknown", clip.Name);
+
+        var path = GamePaths.Forward(clip.Id);
+        var folder = path[..(path.LastIndexOf('/') + 1)];
+        (string Reason, string Name)? stopped = null;
+        foreach (var (baseName, type, take) in takes)
+        {
+            var missing = Enumerable.Range(0, take)
+                .Select(earlier => AnimationClipFiles.FileName(baseName, type, earlier))
+                .FirstOrDefault(name => names.Find(folder + name, [".ala"], AssetLookup.AsWritten) is null);
+            if (missing is null) return null;
+            stopped ??= ("clipTakeNotReached", missing);
+        }
+
+        return stopped;
+    }
+
+    /// <summary>One model of an object, as the clips that move it are found.</summary>
+    /// <param name="OwnModel">The model, as its tag writes it.</param>
+    /// <param name="ThroughOverride">Whether the clips are another base name's, by the model's override tag.</param>
+    private sealed record ClipPlayer(string Id, string? Type, string OwnModel, bool ThroughOverride);
+
+    /// <summary>
+    ///     The objects that play a clip (#293): through their animation override, or as their own model's.
+    /// </summary>
+    /// <remarks>
+    ///     By the game's rule (<see cref="AnimationClipFiles" />): a model loads the takes named after its
+    ///     own file name in its own folder, or after its override's base name when the object sets one -
+    ///     and then none of its own. A clip is a player's only where the game reaches it: a type of the
+    ///     game's table, in a run of takes from 00 with no gap before it.
+    /// </remarks>
+    private IEnumerable<SymbolRow> PlayersOf(SymbolRow clip, bool throughOverride)
+    {
+        var players = index.Derived(ClipPlayersKey, _ => AllClipPlayers());
+        var path = GamePaths.Forward(clip.Id);
+        var folder = path[..(path.LastIndexOf('/') + 1)];
+        foreach (var (baseName, _, _) in AnimationClipFiles.TakesNamed(clip.Name))
+        {
+            if (!players.TryGetValue(folder + baseName, out var ofBase)) continue;
+            if (!AnimationClipFiles.Loaded(names, folder, baseName).Contains(path, StringComparer.OrdinalIgnoreCase))
+                continue;
+
+            foreach (var player in ofBase.Where(p => p.ThroughOverride == throughOverride))
+            {
+                var row = catalog.FindObject(player.Id, player.Type) ?? Missing(player.Id, null);
+                // An object that borrows the clips says which of its models they move.
+                yield return throughOverride ? row with { Value = player.OwnModel } : row;
+            }
+        }
+    }
+
+    // Each object's models by the folder and base name their clips are opened under, objects in name order.
+    private Dictionary<string, List<ClipPlayer>> AllClipPlayers()
+    {
+        var players = new Dictionary<string, List<ClipPlayer>>(StringComparer.OrdinalIgnoreCase);
+        var resolver = new EffectiveObjectResolver(index, schema, tags);
+        foreach (var row in catalog.Rows(GameObjects).OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            var effective = resolver.Resolve(row.Id, GameTypeNames.GameObjectType);
+            foreach (var (overrideTag, modelTag) in AnimationOverrideTags.Pairs)
+            {
+                var model = effective.ValueOf(modelTag)?.Trim();
+                if (string.IsNullOrEmpty(model)) continue;
+
+                // An override belongs to its own model tag: with no such model it changes nothing.
+                var borrowed = effective.ValueOf(overrideTag)?.Trim();
+                var own = AnimationClipFiles.BaseName(model);
+                var baseName = string.IsNullOrEmpty(borrowed) ? own : AnimationClipFiles.BaseName(borrowed);
+                // An override that names the model's own base borrows nothing: the shipped Rebel_Trooper
+                // writes its own model there, and the clips it plays are still its model's.
+                var through = !baseName.Equals(own, StringComparison.OrdinalIgnoreCase);
+                var key = GamePaths.Forward(AnimationClipFiles.FolderOf(model)) + baseName;
+                if (!players.TryGetValue(key, out var ofBase)) players[key] = ofBase = [];
+                ofBase.Add(new ClipPlayer(row.Id, row.Type, model, through));
+            }
+        }
+
+        return players;
     }
 
     // Objects by id, then type - one id may name objects of several types.

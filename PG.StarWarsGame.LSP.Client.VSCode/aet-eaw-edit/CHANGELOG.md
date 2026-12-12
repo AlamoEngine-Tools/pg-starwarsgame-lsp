@@ -344,6 +344,18 @@
   declares the level it is reported at, and a check reports at another level only where it raises or lowers
   it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
   of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Go to definition on a model reference** - `F12` on the name in a model tag, or on a model item of a
+  tuple such as `Land_Terrain_Model_Mapping`, opens the model in the model preview. It opens the file the
+  game opens for the name, a name written without an extension included, from the project, a dependency or
+  a game folder. A model that exists only in an archive, and one that is not found, open nothing
+  ([#185](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/185))
+- **An animation's usage in the Mod Browser** - an animation lists the objects that play it: those that
+  play it as their own model's clip, and those that borrow it through `Land_Model_Anim_Override_Name` or
+  `Space_Model_Anim_Override_Name`, each with the model of its own that the clip moves. An object is listed
+  only where the game loads the clip for it, so an object with an override is not listed under its own
+  model's clips. An animation opens a preview page with its model and both lists. A clip the game never
+  opens, by a name that holds none of the game's animation types or by a take after a missing one, says so
+  under Problems ([#293](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/293))
 
 ### Fixes
 
@@ -762,6 +774,10 @@
   setting descriptions were missing theirs. A suppression with an unknown rule ID names the two expected
   forms in quotes. A project file with a nested object from a newer version reports it as a sentence with
   its stop ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
+- **A campaign keeps its set when the project folder is opened under another spelling of its path** - the
+  index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
+  another letter case, or after the folder was moved, every campaign of the project had no set in the
+  Mod Browser and in the campaign list until its file was edited
 
 ### Diagnostic IDs
 
