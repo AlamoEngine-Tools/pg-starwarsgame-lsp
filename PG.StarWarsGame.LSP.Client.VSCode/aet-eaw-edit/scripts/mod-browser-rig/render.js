@@ -11,8 +11,10 @@
 // plate's field, opened first, and either takes `"in": "<selector>"` to look only there. A typed search
 // applies once the typing settles, so a wait follows it. A `check` ticks the box whose label starts with the
 // text. `dblclick`, `menu` (a right
-// click) and `hover` find their target the same way; `{"key": "F12", "on": "<text>"}` presses a key
-// on it, and without `on` on the tree's focused row. Writes `out/<scenario>.png`, prints what the page shows - the rail, the breadcrumb, the
+// click) and `hover` find their target the same way; `{"key": "Enter", "on": "<text>"}` presses a key
+// on it, and without `on` on the tree's focused row; `{"command": "definition", "on": "<text>"}` puts
+// the keys on it and sends what the host sends when that command of the editor runs.
+// Writes `out/<scenario>.png`, prints what the page shows - the rail, the breadcrumb, the
 // open page, an open menu and what the page asked the host to do - and lists every request it had
 // no answer for in `out/misses.json`, a requests file for record.js.
 const fs = require("node:fs");
@@ -104,6 +106,13 @@ function pressKey(name, text, scope) {
     el.focus();
     el.dispatchEvent(new KeyboardEvent("keydown", {key: name, bubbles: true, cancelable: true}));
 }
+// A command of the editor reaches the page as the host's message, for the row the keys are on.
+function runCommand(name, text, scope) {
+    const el = text === undefined ? document.querySelector("[role=tree] [tabindex='0']") : find(text, scope);
+    if (!el) return;
+    el.focus();
+    window.postMessage({type: name}, "*");
+}
 // React tracks an input's value itself, so the native setter and an input event are what it hears.
 function type(text, scope) {
     // The field is drawn once the press has been taken in, which is after this script has run.
@@ -186,6 +195,7 @@ for (const step of SCENARIO) {
     const run = step.type !== undefined ? () => type(step.type, step.in)
         : step.check !== undefined ? () => check(step.check, step.in)
         : step.key !== undefined ? () => pressKey(step.key, step.on, step.in)
+        : step.command !== undefined ? () => runCommand(step.command, step.on, step.in)
         : step.dblclick !== undefined ? () => point("dblclick", step.dblclick, step.in)
         : step.menu !== undefined ? () => point("menu", step.menu, step.in)
         : step.hover !== undefined ? () => point("hover", step.hover, step.in)

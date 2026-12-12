@@ -80,7 +80,7 @@ describe("LUA-26", () => {
         ]);
         expect(debuggerOf.configurationSnippets[1].body.program).toContain("StarWarsI.exe");
         expect(localised(debuggerOf.configurationAttributes.attach.properties.port.description)).toBe(
-            "The game's Lua debug UDP port. The game takes the first free port from 1234 upward; defaults to 1234",
+            "The game's Lua debug UDP port. The game takes the first free port from 1234 upward; defaults to 1234.",
         );
     });
 

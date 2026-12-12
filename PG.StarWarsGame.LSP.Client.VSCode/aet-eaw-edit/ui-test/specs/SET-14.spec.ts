@@ -14,10 +14,11 @@ describe("SET-14", () => {
         await serverReady();
     });
 
-    // The manifest has 39 commands: 34 titled 'EaWEdit: ...', and five entries of the Campaign
+    // The manifest has 40 commands: 35 titled 'EaWEdit: ...', and five entries of the Campaign
     // Editor's nodes, which are named for what they do to the node - the two 'Open File' and the
-    // three 'Rename Set' (#181). View Texture is the 33rd (#498), Play Sound the 34th (#499).
-    it("titles the 34 commands 'EaWEdit: ...' and leaves no placeholder", () => {
+    // three 'Rename Set' (#181). View Texture is the 33rd (#498), Play Sound the 34th (#499), Go to
+    // Definition in Mod Browser the 35th.
+    it("titles the 35 commands 'EaWEdit: ...' and leaves no placeholder", () => {
         const manifest = readJson(path.join(client, "package.json"));
         const nls: Record<string, string> = readJson(
             path.join(client, "package.nls.json"),
@@ -29,7 +30,7 @@ describe("SET-14", () => {
         const ofANode = (t: string): boolean =>
             t.startsWith("Open File") || t.startsWith("Rename Set");
         const own = titles.filter((t) => !ofANode(t));
-        expect(own).toHaveLength(34);
+        expect(own).toHaveLength(35);
         expect(own.filter((t) => !t.startsWith("EaWEdit: "))).toEqual([]);
         expect(titles.filter(ofANode).sort()).toEqual([
             "Open File",

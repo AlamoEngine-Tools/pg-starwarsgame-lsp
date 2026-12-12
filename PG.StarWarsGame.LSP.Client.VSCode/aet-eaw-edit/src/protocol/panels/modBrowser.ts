@@ -154,6 +154,14 @@ export interface ModBrowserRefresh {
 }
 
 /**
+ * The editor's Go to Definition command ran on this panel's tab: the entry the keys are on is gone to.
+ * The key is the editor's to bind, so the webview reads none for it.
+ */
+export interface ModBrowserDefinition {
+    type: "definition";
+}
+
+/**
  * How many rows a list opens with and one answer holds, as the setting says (#378): sent before the
  * first outline, and again whenever the setting changes. Null once the setting is emptied.
  */
@@ -210,6 +218,7 @@ export interface ModBrowserLocalisationToWebview {
 export type ModBrowserToWebview =
     | ModBrowserOutline
     | ModBrowserRefresh
+    | ModBrowserDefinition
     | ModBrowserMaxRows
     | ModBrowserGoTo
     | ModBrowserTexture

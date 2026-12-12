@@ -44,6 +44,7 @@ import type {
     SetTileLayoutResult,
 } from "./modBrowser";
 import type {
+    GetAnimationSetsResult,
     GetModelDetailParams,
     GetModelDetailResult,
     GetModelGlbParams,
@@ -228,6 +229,7 @@ interface NamedRequests {
 
     // ── Model preview ────────────────────────────────────────────────────────
     "aet/listModels": Request<NoParams, ListModelsResult>;
+    "aet/getAnimationSets": Request<NoParams, GetAnimationSetsResult>;
     "aet/getPreviewScene": Request<
         GetPreviewSceneParams,
         GetPreviewSceneResult

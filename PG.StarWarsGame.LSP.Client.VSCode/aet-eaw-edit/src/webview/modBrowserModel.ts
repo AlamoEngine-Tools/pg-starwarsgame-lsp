@@ -601,6 +601,8 @@ export function relationIcon(relation: string): IconName {
         case "tags":
             return "tag";
         case "objects":
+        case "playedBy":
+        case "playedThroughOverride":
             return "gameObject";
         case "values":
             return "enumValue";
@@ -702,6 +704,10 @@ export function relationLabel(relation: string): string {
             return l10n.t("Loaded by");
         case "requires":
             return l10n.t("Requires");
+        case "playedBy":
+            return l10n.t("Played by");
+        case "playedThroughOverride":
+            return l10n.t("Played through the override");
         case "tags":
             return l10n.t("Tags");
         case "objects":
@@ -934,7 +940,7 @@ export function actionChoices(
         return [
             [
                 disabled(choice("open", null, "Enter"), none),
-                disabled(choice("definition", null, "F12"), none),
+                disabled(choice("definition", null), none),
             ],
             [choice("copyName", null)],
         ];
@@ -951,11 +957,8 @@ export function actionChoices(
         [
             choice("open", open?.reason, "Enter"),
             definition
-                ? choice("definition", definition.reason, "F12")
-                : disabled(
-                      choice("definition", null, "F12"),
-                      l10n.t("Loading..."),
-                  ),
+                ? choice("definition", definition.reason)
+                : disabled(choice("definition", null), l10n.t("Loading...")),
         ],
         ...(offered.length
             ? [offered.map((a) => choice(a.action, a.reason))]
@@ -1128,6 +1131,10 @@ function relationColumns(
     if (relation === "startingForces") {
         return ["value", "group"];
     }
+    // An object that borrows a clip says which of its models the clip moves (#293).
+    if (relation === "playedThroughOverride") {
+        return ["value"];
+    }
     return relation !== undefined &&
         NAME_LISTS.has(relation) &&
         role !== ROLE_PAGE
@@ -1159,6 +1166,9 @@ export function listColumns(
 export function valueColumnLabel(kind: string, relation?: string): string {
     if (relation === "startingForces") {
         return l10n.t("Count");
+    }
+    if (relation === "playedThroughOverride") {
+        return l10n.t("Model");
     }
     if (relation !== undefined && NAME_LISTS.has(relation)) {
         return l10n.t("Use");
@@ -1387,6 +1397,16 @@ export function problemMessage(entry: {
         case "missingParticleSystem":
             return l10n.t(
                 "No file holds the particle system - {0}",
+                entry.name,
+            );
+        case "clipTypeUnknown":
+            return l10n.t(
+                "The game opens no animation of this name - {0}",
+                entry.name,
+            );
+        case "clipTakeNotReached":
+            return l10n.t(
+                "The game stops at a missing earlier take - {0}",
                 entry.name,
             );
         default:

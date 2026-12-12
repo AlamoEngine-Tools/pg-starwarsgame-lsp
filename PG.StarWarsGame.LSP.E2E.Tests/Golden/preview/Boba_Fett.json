@@ -380,6 +380,16 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": 1,
   "Environment": null,
+  "AnimationSets": {
+    "Current": "EI_BobaFett.alo",
+    "Own": {
+      "Model": "EI_BobaFett.alo",
+      "Clips": 19,
+      "Tag": null
+    },
+    "Override": null,
+    "Chosen": false
+  },
   "TerrainModels": [],
   "Behaviors": [
     "SELECTABLE",

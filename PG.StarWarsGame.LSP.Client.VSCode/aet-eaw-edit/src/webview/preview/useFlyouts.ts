@@ -290,6 +290,82 @@ export function useFlyouts({
         };
     }, [infoCard, placeInfo]);
 
+    // The list of animation sets (#164), beside the pill in the Animations title that opens it. A
+    // pick-one list: a press outside it, Escape and a pick all close it.
+    const [animationSetOpen, setAnimationSetOpen] = useState(false);
+    const animationSetRef = useRef<HTMLDivElement | null>(null);
+    const [animationSetAt, setAnimationSetAt] =
+        useState<AnchorPlacement | null>(null);
+
+    const placeAnimationSet = useCallback(() => {
+        if (!animationSetOpen) {
+            return;
+        }
+
+        const at = placeBesideRow(".anim-set-pill", animationSetRef.current);
+
+        if (at !== null) {
+            setAnimationSetAt(at);
+        }
+    }, [animationSetOpen, placeBesideRow]);
+
+    useLayoutEffect(() => {
+        placeAnimationSet();
+    }, [placeAnimationSet]);
+
+    useEffect(() => {
+        if (!animationSetOpen) {
+            return;
+        }
+
+        const dismiss = (event: Event): void => {
+            const target = event.target as Node | null;
+            const onPill =
+                target instanceof Element &&
+                target.closest(".anim-set-pill") !== null;
+
+            if (
+                !onPill &&
+                animationSetRef.current?.contains(target ?? null) !== true
+            ) {
+                setAnimationSetOpen(false);
+            }
+        };
+
+        const onKey = (event: KeyboardEvent): void => {
+            if (event.key === "Escape") {
+                setAnimationSetOpen(false);
+            }
+        };
+
+        // The list grows when the server's sets arrive, and the pill moves with the dock.
+        const box = animationSetRef.current;
+        const sized =
+            box === null || typeof ResizeObserver === "undefined"
+                ? null
+                : new ResizeObserver(placeAnimationSet);
+        if (box !== null) {
+            sized?.observe(box);
+        }
+
+        document.addEventListener("pointerdown", dismiss);
+        document.addEventListener("keydown", onKey);
+        window.addEventListener("resize", placeAnimationSet);
+        document
+            .querySelector(".dock-content")
+            ?.addEventListener("scroll", placeAnimationSet);
+
+        return () => {
+            sized?.disconnect();
+            document.removeEventListener("pointerdown", dismiss);
+            document.removeEventListener("keydown", onKey);
+            window.removeEventListener("resize", placeAnimationSet);
+            document
+                .querySelector(".dock-content")
+                ?.removeEventListener("scroll", placeAnimationSet);
+        };
+    }, [animationSetOpen, placeAnimationSet]);
+
     return {
         worldOpen,
         setWorldOpen,
@@ -322,5 +398,9 @@ export function useFlyouts({
         hardpointSearchPressed,
         setHardpointSearchPressed,
         worldRef,
+        animationSetOpen,
+        setAnimationSetOpen,
+        animationSetRef,
+        animationSetAt,
     };
 }

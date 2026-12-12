@@ -107,4 +107,33 @@ public sealed class ModelAnimationClipsTest
         Assert.Equal(2, ModelAnimationClips.CountOfType(clips, "EV_AT-AT.alo", "DIE"));
         Assert.Equal(1, ModelAnimationClips.CountOfType(clips, "EV_AT-AT.alo", "DEPLOYED_DIE"));
     }
+
+    // Every model that has clips, each clip once and under the longest model name that starts its own: the
+    // count is the one For gives, so a list of sets and the scene a set opens agree.
+    [Fact]
+    public void Sets_lists_every_model_that_has_clips_with_the_count_For_gives()
+    {
+        var index = Index(["rv_gargantuan.alo", "rv_gargantuan_dc.alo", "ri_pilot.alo"],
+            "data/art/models/rv_gargantuan_idle_00.ala",
+            "data/art/models/rv_gargantuan_move_00.ala",
+            // The same name in a second folder is the same clip.
+            "data/art/models/units/rv_gargantuan_move_00.ala",
+            "data/art/models/rv_gargantuan_dc_die_00.ala",
+            // No model of this name: nothing to list it under.
+            "data/art/models/nobodys_idle_00.ala");
+        var names = new AssetNameTable(index.AssetFiles);
+
+        var sets = ModelAnimationClips.Sets(index, names);
+
+        Assert.Equal([("rv_gargantuan.alo", 2), ("rv_gargantuan_dc.alo", 1)], sets);
+        Assert.All(sets, set => Assert.Equal(ModelAnimationClips.For(index, names, set.Model).Count, set.Clips));
+    }
+
+    [Fact]
+    public void Sets_is_empty_where_no_model_has_a_clip()
+    {
+        var index = Index(["ri_pilot.alo"], "data/art/models/ri_pilot.alo");
+
+        Assert.Empty(ModelAnimationClips.Sets(index, new AssetNameTable(index.AssetFiles)));
+    }
 }

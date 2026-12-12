@@ -61,8 +61,8 @@ public sealed class SymbolPreviews(
     /// <summary>The pages whose entries have a preview.</summary>
     private static readonly HashSet<string> s_assetPages = new(StringComparer.Ordinal)
     {
-        "models", "particleSystems", "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "behaviours",
-        "enums"
+        "models", "particleSystems", "animations", "textures", "audio", "luaScripts", "schemaTypes", "schemaTags",
+        "behaviours", "enums"
     };
 
     private static readonly GetSymbolPreviewResult s_none = new(null, []);
@@ -339,7 +339,8 @@ public sealed class SymbolPreviews(
         return facts;
     }
 
-    // What an asset names that no file holds: a texture, or a particle system a proxy names.
+    // What an asset names that no file holds: a texture, or a particle system a proxy names. And for an
+    // animation, that the game never opens it: its name is one the game builds for no model (#293).
     private PreviewTile AssetProblems(string page, string id)
     {
         IEnumerable<PreviewEntry> Missing(string relation, string reason)
@@ -352,6 +353,8 @@ public sealed class SymbolPreviews(
 
         var found = Missing("textures", "missingTexture").Concat(Missing("particleSystems", "missingParticleSystem"))
             .ToList();
+        if (page == "animations" && relations.NeverOpened(id) is { } never)
+            found.Add(new PreviewEntry(never.Name, null) { Severity = "warning", Reason = never.Reason });
         return Problems(found);
     }
 
@@ -488,13 +491,16 @@ public sealed class SymbolPreviews(
         var rows = relations.Rows(entry.Page, entry.Row.Id, relation) ?? [];
         return (relation, rows
             .Select(r => new PreviewEntry(r.Name,
-                // A tag is said with its type: one tag name is a tag on several.
-                r.Page == "schemaTags"
-                    ? r.Id[..r.Id.IndexOf('/')]
-                    // An asset's type is its extension, which its name already ends with.
-                    : r.Type is { } type && r.Name.EndsWith(type, StringComparison.OrdinalIgnoreCase)
-                        ? null
-                        : r.Type)
+                // An object that borrows a clip is said with the model of its own that the clip moves.
+                relation == "playedThroughOverride"
+                    ? r.Value
+                    // A tag is said with its type: one tag name is a tag on several.
+                    : r.Page == "schemaTags"
+                        ? r.Id[..r.Id.IndexOf('/')]
+                        // An asset's type is its extension, which its name already ends with.
+                        : r.Type is { } type && r.Name.EndsWith(type, StringComparison.OrdinalIgnoreCase)
+                            ? null
+                            : r.Type)
             {
                 Row = r
             })

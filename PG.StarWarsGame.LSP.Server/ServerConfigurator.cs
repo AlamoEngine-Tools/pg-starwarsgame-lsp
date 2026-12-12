@@ -189,6 +189,7 @@ public static class ServerConfigurator
             .WithHandler<GetEncyclopediaEntryHandler>()
             .WithHandler<GetPreviewSceneHandler>()
             .WithHandler<ListModelsHandler>()
+            .WithHandler<GetAnimationSetsHandler>()
             .WithHandler<GetSymbolOutlineHandler>()
             .WithHandler<GetSymbolPageHandler>()
             .WithHandler<GetSymbolNodeHandler>()

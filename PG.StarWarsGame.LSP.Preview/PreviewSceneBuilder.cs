@@ -1,17 +1,11 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
-using PG.StarWarsGame.LSP.Assets.Icons;
-using PG.StarWarsGame.LSP.Assets.Models;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
-using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Xml;
-using PG.StarWarsGame.LSP.Preview.Abilities;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Xml.Validation;
 
@@ -68,15 +62,15 @@ public sealed class PreviewSceneBuilder(
     ///         endpoints from this point on.
     ///     </para>
     /// </remarks>
-    public PreviewScene BuildForModel(string modelReference)
+    public PreviewScene BuildForModel(string modelReference, string? animationSet = null)
     {
-        return _models.BuildForModel(indexService.Current, modelReference);
+        return _models.BuildForModel(indexService.Current, modelReference, animationSet);
     }
 
     /// <summary>A scene for an <c>.ala</c> opened directly: the model it drives, found by its skeleton.</summary>
-    public PreviewScene BuildForAnimation(string animationReference)
+    public PreviewScene BuildForAnimation(string animationReference, string? animationSet = null)
     {
-        return _models.BuildForAnimation(indexService.Current, animationReference);
+        return _models.BuildForAnimation(indexService.Current, animationReference, animationSet);
     }
 
     /// <summary>A scene for a GameObject: its tactical model plus everything its XML mounts on it.</summary>
@@ -90,7 +84,12 @@ public sealed class PreviewSceneBuilder(
     /// <param name="environment">
     ///     The map environment to assemble a land unit for, or null for its default model.
     /// </param>
-    public PreviewScene BuildForObject(string objectId, IIconLookup? icons = null, string? environment = null)
+    /// <param name="animationSet">
+    ///     The model whose clips the scene lists in place of the ones the game plays (#164), or null
+    ///     for the game's choice.
+    /// </param>
+    public PreviewScene BuildForObject(string objectId, IIconLookup? icons = null, string? environment = null,
+        string? animationSet = null)
     {
         var index = indexService.Current;
         var resolver = new EffectiveObjectResolver(index, schema, tagSource);
@@ -138,7 +137,15 @@ public sealed class PreviewSceneBuilder(
         if (_weapons.UnitWeapon(index, effective, hull, problems) is { } unitWeapon)
             weapons.Add(unitWeapon);
 
-        var animationSource = _animations.ResolveAnimationOverride(index, effective, hull, problems);
+        // The override that goes with the model on stage - a mapped model stands in for the land model -
+        // and the set the scene plays: that one, the hull's own, or the one the request names (#164).
+        var onLand = terrain is not null;
+        var declared = _animations.ResolveAnimationOverride(index, effective, hull, problems, onLand);
+        var sets = hull is null
+            ? null
+            : AnimationSectionBuilder.Sets(index, assets.Names, hull,
+                AnimationSectionBuilder.OverrideFor(effective, hull, onLand), animationSet);
+        var animationSource = sets is null ? declared : AnimationSectionBuilder.SourceOf(sets, declared);
 
         // Each mapped model as a switch to it would load it: found or not, with the clips the scene would
         // then offer - the override's, as the hull's are.
@@ -161,7 +168,7 @@ public sealed class PreviewSceneBuilder(
         // The clips are named after the model whose skeleton they were authored against, which
         // is the OVERRIDE when a unit borrows another model's set. A hull that was not found is the
         // finding; its clips are not a second one.
-        var animationModel = animationSource ?? hull ?? string.Empty;
+        var animationModel = sets?.Current ?? animationSource ?? string.Empty;
         var animations = AnimationSectionBuilder.AnimationsFor(index, assets.Names, animationModel);
         if (hull is not null && parts[0].Resolved
                              && AnimationSectionBuilder.UnreadClips(assets, _messages, animationModel, animations) is
@@ -216,7 +223,8 @@ public sealed class PreviewSceneBuilder(
             Behaviors: PreviewTagReader.Behaviors(effective),
             MaxSpeed: effective.FloatOf("Max_Speed"),
             TerrainModels: terrainEntries,
-            Environment: terrain?.Environment);
+            Environment: terrain?.Environment,
+            AnimationSets: sets);
     }
 
     // ── hardpoints ────────────────────────────────────────────────────────────

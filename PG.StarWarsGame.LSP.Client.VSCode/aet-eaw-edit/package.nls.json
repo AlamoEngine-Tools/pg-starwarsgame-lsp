@@ -10,6 +10,7 @@
   "command.lsp.openLocalisationAsText.title": "EaWEdit: Open Localisation File as Text",
   "command.lsp.openLocalisationEditor.title": "EaWEdit: Open Localisation Editor",
   "command.lsp.openModBrowser.title": "EaWEdit: Open Mod Browser",
+  "command.lsp.modBrowserGoToDefinition.title": "EaWEdit: Go to Definition in Mod Browser",
   "command.whatsNew.open.title": "EaWEdit: What's New",
   "command.lsp.openStoryFile.title": "Open File",
   "command.lsp.openStoryFileUnavailable.title": "Open File - no document in the project",

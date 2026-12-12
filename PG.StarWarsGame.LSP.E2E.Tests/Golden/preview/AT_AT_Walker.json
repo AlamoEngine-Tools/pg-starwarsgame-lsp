@@ -383,6 +383,16 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": 0.5,
   "Environment": null,
+  "AnimationSets": {
+    "Current": "EV_AT-AT.ALO",
+    "Own": {
+      "Model": "EV_AT-AT.ALO",
+      "Clips": 30,
+      "Tag": null
+    },
+    "Override": null,
+    "Chosen": false
+  },
   "TerrainModels": [],
   "Behaviors": [
     "SELECTABLE",

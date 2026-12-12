@@ -242,6 +242,10 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
+          "when": "activeWebviewPanelId == aetModBrowser"
+        },
+        {
           "command": "aet-eaw-edit.lsp.openStoryFile",
           "when": "false"
         },
@@ -374,6 +378,13 @@
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
+        "key": "f12",
+        "when": "activeWebviewPanelId == aetModBrowser"
+      }
+    ],
     "commands": [
       {
         "command": "aet-eaw-edit.luaDebug.refreshScripts",
@@ -443,6 +454,10 @@
       {
         "command": "aet-eaw-edit.lsp.openModBrowser",
         "title": "%command.lsp.openModBrowser.title%"
+      },
+      {
+        "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
+        "title": "%command.lsp.modBrowserGoToDefinition.title%"
       },
       {
         "command": "aet-eaw-edit.whatsNew.open",

@@ -672,6 +672,39 @@ export interface ListModelsResult {
     models: PreviewModelEntry[];
 }
 
+/** An animation set (#164): the clips named after one model. */
+export interface PreviewAnimationSet {
+    /** The model the clips are named after, as the object or the request writes it. */
+    model: string;
+    /** How many clips a scene lists under that name. */
+    clips: number;
+    /** The tag that names it, for the set an object's animation override hands it. */
+    tag?: string | null;
+}
+
+/** The animation set a scene plays, beside the two the game would take the clips from (#164). */
+export interface PreviewAnimationSets {
+    /** The model the scene's clips are named after. */
+    current: string;
+    /** The set of the model on stage itself. */
+    own: PreviewAnimationSet;
+    /**
+     * The set the object's animation override names for the model on stage, or absent where it
+     * names none - a bare model has no object to name one.
+     */
+    override?: PreviewAnimationSet | null;
+    /**
+     * True when the request named the set and it is not the one the game plays: the override where
+     * the object names one, else the model's own.
+     */
+    chosen: boolean;
+}
+
+/** Result of `aet/getAnimationSets`: every model that has clips, with their count, in name order. */
+export interface GetAnimationSetsResult {
+    sets: PreviewAnimationSet[];
+}
+
 /** Where a previewed model lives on disk, as far as an external tool is concerned. */
 export interface PreviewSourceFile {
     /** The loose file the name resolved to, or null when it exists only inside a MEG archive. */
@@ -737,6 +770,11 @@ export interface PreviewScene {
      * assembled on the unit's default model.
      */
     environment?: string | null;
+    /**
+     * Which animation set the scene's clips are, and the two the game itself would take them from
+     * (#164). Absent for a scene with no model on stage and for a particle system.
+     */
+    animationSets?: PreviewAnimationSets | null;
     /**
      * What the type's `Stealth_Ability` writes about the look of its cloak, or absent where it has
      * none: `Stealth_Color` and `Stealth_Transition_Time`.
@@ -903,6 +941,11 @@ export interface GetPreviewSceneParams {
      * absent for its default model. Read only with `objectId`.
      */
     environment?: string;
+    /**
+     * The model whose clips the scene lists in place of the ones the game plays (#164) - a name
+     * `aet/getAnimationSets` lists - or absent for the game's own choice.
+     */
+    animationSet?: string;
     /**
      * An `.ala` the user opened. The server finds the model it drives and returns that scene - an
      * animation names no model, so the pairing is recovered from the filename and then verified

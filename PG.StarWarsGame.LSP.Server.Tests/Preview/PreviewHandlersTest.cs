@@ -5,7 +5,6 @@ using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
@@ -13,8 +12,6 @@ using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Assets;
-using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Preview;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Preview;
@@ -198,6 +195,46 @@ public sealed class PreviewHandlersTest
     }
 
     // ── the model list ────────────────────────────────────────────────────────
+
+    // ── the animation sets (#164) ────────────────────────────────────────────
+
+    [Fact]
+    public async Task GetPreviewScene_BuildsTheSceneOnTheAnimationSetAskedFor()
+    {
+        var assets = new StubAssets().With("Data/Art/Models/Ev_stardestroyer.alo", [1, 2, 3]);
+        var handler = new GetPreviewSceneHandler(Builder(assets), assets, TestCatalogues.English,
+            new PrioritisedModels(), new FakeGlobalSuppressionStore());
+
+        var result = await handler.Handle(
+            new GetPreviewSceneParams { ModelReference = "Ev_stardestroyer.alo", AnimationSet = "rv_other.alo" },
+            CancellationToken.None);
+
+        Assert.Equal("rv_other.alo", result.Scene.AnimationSets?.Current);
+        Assert.True(result.Scene.AnimationSets?.Chosen);
+    }
+
+    [Fact]
+    public async Task GetAnimationSets_ListsEveryModelThatHasClips_ByName()
+    {
+        string[] models = ["ri_infantry.alo", "ri_pilot.alo", "ei_trooper.alo"];
+        var index = GameIndex.Empty with
+        {
+            ModelBones = models.ToImmutableDictionary(ModelBoneKey.From, _ => ImmutableArray.Create("Root"),
+                StringComparer.OrdinalIgnoreCase),
+            AssetFiles = MergedAssetFileIndex.Merge(
+            [
+                "data/art/models/ri_infantry_idle_00.ala", "data/art/models/ri_infantry_move_00.ala",
+                "data/art/models/ei_trooper_idle_00.ala"
+            ], [])
+        };
+        var handler = new GetAnimationSetsHandler(new FakeGameIndexService(index), new ListedAssets(index));
+
+        var result = await handler.Handle(new GetAnimationSetsParams(), CancellationToken.None);
+
+        Assert.Equal(
+            [new PreviewAnimationSet("ei_trooper.alo", 1), new PreviewAnimationSet("ri_infantry.alo", 2)],
+            result.Sets);
+    }
 
     private static ListModelsHandler ListModels(params string[] particleSystems)
     {

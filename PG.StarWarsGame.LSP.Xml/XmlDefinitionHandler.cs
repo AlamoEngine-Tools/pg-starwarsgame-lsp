@@ -2,30 +2,41 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Xml.Util;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Xml;
 
 public sealed class XmlDefinitionHandler : DefinitionHandlerBase
 {
+    private readonly IGameAssetResolver _assets;
     private readonly IEaWXmlContext _eaWXmlContext;
     private readonly IFileHelper _fileHelper;
     private readonly IGameIndexService _indexService;
     private readonly ILogger<XmlDefinitionHandler> _logger;
+    private readonly IXmlParseCache _parseCache;
+    private readonly ISchemaProvider _schema;
 
     public XmlDefinitionHandler(IGameIndexService indexService, IFileHelper fileHelper,
-        ILogger<XmlDefinitionHandler> logger, IEaWXmlContext eaWXmlContext)
+        ILogger<XmlDefinitionHandler> logger, IEaWXmlContext eaWXmlContext, IXmlParseCache parseCache,
+        ISchemaProvider schema, IGameAssetResolver assets)
     {
         _indexService = indexService;
         _fileHelper = fileHelper;
         _logger = logger;
         _eaWXmlContext = eaWXmlContext;
+        _parseCache = parseCache;
+        _schema = schema;
+        _assets = assets;
     }
 
     public override Task<LocationOrLocationLinks?> Handle(DefinitionParams request, CancellationToken ct)
@@ -34,6 +45,14 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
         if (!_eaWXmlContext.IsEaWXmlFile(uri))
             return Task.FromResult<LocationOrLocationLinks?>(null);
         var index = _indexService.Current;
+
+        // A model name is no reference of the index: it is read from the value the cursor sits in. One
+        // that opens no file ends here - a definition is found by its line alone, and falling through
+        // would open whichever starts on the line the name is written on.
+        if (_parseCache.GetOrParse(uri) is { } parsed
+            && ModelValue.Of(parsed, parsed.ElementAt(request.Position.Line, request.Position.Character), _schema,
+                index)?.At(request.Position) is { } model)
+            return Task.FromResult(ResolveModelDefinition(model));
 
         if (!index.Documents.TryGetValue(uri, out var docIndex))
             return Task.FromResult<LocationOrLocationLinks?>(null);
@@ -65,15 +84,18 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
         var symbol = OwnerAgnosticReferenceId.TryGetBareName(hit.Value.Id, out var bareName)
             ? index.ResolveOwnerAgnostic(bareName)
             : index.Resolve(hit.Value.Id, hit.Value.TypeName);
-        if (symbol is null || symbol.Origin is not FileOrigin { IsNavigable: true } fo)
+        if (symbol?.Origin is not FileOrigin { IsNavigable: true } fo)
         {
             // Baseline symbols carry a game-relative path (DATA\XML\…) the editor cannot open;
             // resolving to one means there is no workspace definition to navigate to.
-            _logger.LogDebug("Go-to-def: {Id} resolved to non-navigable origin {origin}", hit.Value.Id, symbol?.Origin);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Go-to-def: {Id} resolved to non-navigable origin {Origin}", hit.Value.Id,
+                    symbol?.Origin);
             return Task.FromResult<LocationOrLocationLinks?>(null);
         }
 
-        _logger.LogDebug("Go-to-def: {Id} -> {Uri}:{Line}", hit.Value.Id, fo.Uri, fo.Line);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("Go-to-def: {Id} -> {Uri}:{Line}", hit.Value.Id, fo.Uri, fo.Line);
         return Task.FromResult<LocationOrLocationLinks?>(
             new LocationOrLocationLinks(new LocationOrLocationLink(fo.ToLspLocationLink(hit.Value.Range))));
     }
@@ -92,8 +114,33 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
         if (!valueMap.TryGetValue(valueName, out var origin) || !origin.IsNavigable)
             return null;
 
-        _logger.LogDebug("Go-to-def (enum): {Id} -> {Uri}:{Line}", id, origin.Uri, origin.Line);
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("Go-to-def (enum): {Id} -> {Uri}:{Line}", id, origin.Uri, origin.Line);
         return new LocationOrLocationLinks(new LocationOrLocationLink(origin.ToLspLocationLink(originSelectionRange)));
+    }
+
+    // The file the game opens for a model name, when it is a file on disk: the project's, a dependency's
+    // or a game folder's. An entry of an archive, a name the game only lists and a name that resolves
+    // nowhere have no file to open, and get nothing rather than an error (#185).
+    private LocationOrLocationLinks? ResolveModelDefinition(ModelName model)
+    {
+        if (_assets.LocateModel(model.Name) is not { IsFile: true } found)
+        {
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Go-to-def (model): {Model} has no file to open", model.Name);
+            return null;
+        }
+
+        if (_logger.IsEnabled(LogLevel.Debug))
+            _logger.LogDebug("Go-to-def (model): {Model} -> {Path}", model.Name, found.ResolvedPath);
+        var start = new LspRange(new Position(0, 0), new Position(0, 0));
+        return new LocationOrLocationLinks(new LocationOrLocationLink(new LocationLink
+        {
+            TargetUri = DocumentUri.From(_fileHelper.PathToFileUri(found.ResolvedPath)),
+            TargetRange = start,
+            TargetSelectionRange = start,
+            OriginSelectionRange = model.Range
+        }));
     }
 
     protected override DefinitionRegistrationOptions CreateRegistrationOptions(

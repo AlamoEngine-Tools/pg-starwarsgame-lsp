@@ -15,6 +15,7 @@ import type {
     GetParticleSystemResult,
     GetProjectileResult,
     GetShaderSourceResult,
+    PreviewAnimationSet,
     PreviewScene,
 } from "../modelPreview";
 
@@ -141,6 +142,17 @@ export interface ModelPreviewSetEnvironment {
     environment: string | null;
 }
 
+/** Builds the scene again on another model's animations (#164); null is the set the game plays. */
+export interface ModelPreviewSetAnimationSet {
+    type: "setAnimationSet";
+    animationSet: string | null;
+}
+
+/** Asks for every animation set a scene can be given, for the list beside the Animations title. */
+export interface ModelPreviewRequestAnimationSets {
+    type: "requestAnimationSets";
+}
+
 export type ModelPreviewToHost<Subject = unknown> =
     | ModelPreviewReady
     | ModelPreviewSetViewerSettings
@@ -158,7 +170,9 @@ export type ModelPreviewToHost<Subject = unknown> =
     | ModelPreviewObtainShaders
     | ModelPreviewRevealDefinition
     | ModelPreviewOpenExternal
-    | ModelPreviewSetEnvironment;
+    | ModelPreviewSetEnvironment
+    | ModelPreviewSetAnimationSet
+    | ModelPreviewRequestAnimationSets;
 
 // ── host to webview ─────────────────────────────────────────────────────────
 
@@ -228,6 +242,12 @@ export interface ModelPreviewInspectorClosed {
     type: "inspectorClosed";
 }
 
+/** Every model that has animations, with their count: the answer to `requestAnimationSets`. */
+export interface ModelPreviewAnimationSets {
+    type: "animationSets";
+    sets: PreviewAnimationSet[];
+}
+
 export interface ModelPreviewParticleSystem {
     type: "particleSystem";
     name: string;
@@ -277,6 +297,7 @@ export type ModelPreviewToWebview =
     | ModelPreviewTexture
     | ModelPreviewModelDetail
     | ModelPreviewInspectorClosed
+    | ModelPreviewAnimationSets
     | ModelPreviewParticleSystem
     | ModelPreviewShader
     | ModelPreviewViewerSettings

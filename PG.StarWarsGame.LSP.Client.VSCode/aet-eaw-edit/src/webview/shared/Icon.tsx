@@ -614,6 +614,8 @@ const ICONS = {
     speech: IconMessage,
     enumeration: IconListDetails,
     references: IconLink,
+    // An animation set an object's override hands a model (#164): tied to the object, not picked.
+    animationOverride: IconLink,
     tag: IconTag,
     // The Schema outline's types and behaviours.
     schemaType: IconSchema,

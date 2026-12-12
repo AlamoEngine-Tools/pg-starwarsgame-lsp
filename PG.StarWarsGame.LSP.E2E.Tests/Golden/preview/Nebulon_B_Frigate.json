@@ -597,6 +597,16 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": 2.2,
   "Environment": null,
+  "AnimationSets": {
+    "Current": "RV_NEBULONB.ALO",
+    "Own": {
+      "Model": "RV_NEBULONB.ALO",
+      "Clips": 1,
+      "Tag": null
+    },
+    "Override": null,
+    "Chosen": false
+  },
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_STARSHIP",

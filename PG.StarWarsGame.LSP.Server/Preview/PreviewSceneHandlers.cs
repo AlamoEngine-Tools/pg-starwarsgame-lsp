@@ -9,8 +9,6 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Assets;
-using PG.StarWarsGame.LSP.Server.Icons;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
 
@@ -92,6 +90,20 @@ public sealed class ListModelsHandler(IGameIndexService indexService, IGameAsset
     }
 }
 
+/// <summary>Serves every animation set a scene can be given, for the list a preview picks from (#164).</summary>
+public sealed class GetAnimationSetsHandler(IGameIndexService indexService, IGameAssetResolver assets)
+    : IJsonRpcRequestHandler<GetAnimationSetsParams, GetAnimationSetsResult>
+{
+    public Task<GetAnimationSetsResult> Handle(GetAnimationSetsParams request, CancellationToken cancellationToken)
+    {
+        var sets = ModelAnimationClips.Sets(indexService.Current, assets.Names)
+            .Select(set => new PreviewAnimationSet(set.Model, set.Clips))
+            .ToList();
+
+        return Task.FromResult(new GetAnimationSetsResult(sets));
+    }
+}
+
 /// <summary>Serves the assembled scene description.</summary>
 public sealed class GetPreviewSceneHandler(
     PreviewSceneBuilder builder,
@@ -164,15 +176,18 @@ public sealed class GetPreviewSceneHandler(
             // catalog - opening a bare .alo or an .ala never touches it.
             var catalog = await assets.IconsAsync(cancellationToken);
             return new GetPreviewSceneResult(
-                WithReticleIcons(builder.BuildForObject(request.ObjectId, catalog, request.Environment)));
+                WithReticleIcons(builder.BuildForObject(request.ObjectId, catalog, request.Environment,
+                    request.AnimationSet)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.AnimationReference))
-            return new GetPreviewSceneResult(builder.BuildForAnimation(request.AnimationReference));
+            return new GetPreviewSceneResult(
+                builder.BuildForAnimation(request.AnimationReference, request.AnimationSet));
 
         if (!string.IsNullOrWhiteSpace(request.ModelReference))
             return new GetPreviewSceneResult(
-                builder.BuildForModel(PreviewModelReference.Normalise(request.ModelReference)));
+                builder.BuildForModel(PreviewModelReference.Normalise(request.ModelReference),
+                    request.AnimationSet));
 
         return new GetPreviewSceneResult(PreviewScene.NotFound(
             string.Empty, messages.Format("PreviewHandlers_NoObjectModelAnimationWas"),

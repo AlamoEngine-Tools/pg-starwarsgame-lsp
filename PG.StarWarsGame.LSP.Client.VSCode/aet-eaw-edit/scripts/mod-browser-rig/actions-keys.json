@@ -4,7 +4,7 @@
   {"wait": 300},
   {"hover": "Star_Destroyer", "in": ".data-table"},
   {"wait": 600},
-  {"key": "F12", "on": "Star_Destroyer", "in": ".data-table"},
+  {"command": "definition", "on": "Star_Destroyer", "in": ".data-table"},
   {"wait": 300},
   {"menu": "Star_Destroyer", "in": ".data-table"},
   {"wait": 300},

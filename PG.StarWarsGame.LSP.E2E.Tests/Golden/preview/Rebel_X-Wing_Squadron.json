@@ -323,6 +323,7 @@
   "DamagedSmokeAsset": null,
   "MaxSpeed": null,
   "Environment": null,
+  "AnimationSets": null,
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_SPACE_FIGHTER_SQUADRON"

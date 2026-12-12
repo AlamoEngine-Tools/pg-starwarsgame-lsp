@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<GotoUnits>
+<SpaceUnit Name="Goto_Loose">
+<Space_Model_Name>Xml_goto.alo</Space_Model_Name>
+</SpaceUnit>
+<SpaceUnit Name="Goto_Shipped">
+<Space_Model_Name>RV_XWING.ALO</Space_Model_Name>
+</SpaceUnit>
+<SpaceUnit Name="Goto_Missing">
+<Space_Model_Name>Xml_goto_gone.alo</Space_Model_Name>
+</SpaceUnit>
+<GroundInfantry Name="Goto_Mapped">
+<Land_Model_Name>Xml_goto.alo</Land_Model_Name>
+<Land_Terrain_Model_Mapping>Temperate, Xml_goto.alo</Land_Terrain_Model_Mapping>
+</GroundInfantry>
+</GotoUnits>
