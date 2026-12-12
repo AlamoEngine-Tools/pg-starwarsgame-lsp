@@ -347,6 +347,10 @@
   declares the level it is reported at, and a check reports at another level only where it raises or lowers
   it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
   of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Go to definition on a texture reference** - Go to Definition on the name in a texture tag, or on a texture
+  item of a tuple, opens the file the game opens for the name, when it is a file of the project, a dependency or
+  a game folder. A texture that exists only in an archive, and one that is not found, open nothing
+  ([#420](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/420))
 - **Go to definition on a model reference** - Go to Definition on the name in a model tag, or on a model
   item of a tuple such as `Land_Terrain_Model_Mapping`, opens the model in the model preview. It opens the
   file the game opens for the name, a name written without an extension included, from the project, a
@@ -617,8 +621,8 @@
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
 - **PNG textures, and texture names looked up as the game looks them up** - the game loads a PNG wherever it
   loads a texture and decodes every texture by its content, not its extension. A `.png` reference was a format
-  error, a model's PNG drew untextured and the Mod Browser listed none. A `.png` now resolves in hover, the
-  existence checks, both of the preview's renderers and the Mod Browser, filtered and mipmapped like a TGA, with
+  error, a model's PNG drew untextured and the Mod Browser listed none. A `.png` now resolves in hover, Go to
+  Definition, the existence checks, both of the preview's renderers and the Mod Browser, filtered and mipmapped like a TGA, with
   an information recommending DDS (`Assets22`, `aetswg-004-0022`). A name is looked up as written, then as its
   stem up to the first dot with `.dds` appended, and nothing else: a missing `.dds` is reported missing even
   when a `.tga` of its stem exists, with a hint that the game does not look for it, a two-dot name is cut at
@@ -947,6 +951,8 @@
 - **`aetswg-003-0074` suppressions** - silence nothing; a default name missing from `Damage_Types` reports
   `aetswg-011-0019`, and one missing from `Armor_Types` reports `aetswg-011-0021`
 - **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
+- **A hardpoint reticle replaced by a `.tga`** - is no longer drawn in the preview. The game opens the `.dds` of
+  a reticle's name and nothing else ([#420](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/420))
 - **No bloom without shader sources** - the preview's bloom draws with the values the game's own effect declares,
   so without the .fx sources there is none, and its checkbox is disabled with the reason
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))

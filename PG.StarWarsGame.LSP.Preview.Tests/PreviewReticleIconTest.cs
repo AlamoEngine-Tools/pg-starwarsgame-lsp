@@ -69,7 +69,7 @@ public sealed class PreviewReticleIconTest
         }
     }
 
-    /// <summary>An uncompressed 32-bit BGRA TGA, for the mod-replaced case.</summary>
+    /// <summary>An uncompressed 32-bit BGRA TGA.</summary>
     private static byte[] ReticleTga(int size = 64)
     {
         var bytes = new byte[18 + size * size * 4];
@@ -110,20 +110,42 @@ public sealed class PreviewReticleIconTest
         Assert.Equal([0x89, 0x50, 0x4E, 0x47], png[..4]);
     }
 
-    [Fact]
-    public void TheNameIsWrittenWithoutAnExtension_SoEveryTextureFormatIsTried()
+    // GameConstants names `I_Hard_Point_Reticle_Weapons` with no suffix at all. The game opens a texture
+    // name as written, then its stem as a .dds, and nothing else (#420): a .tga alone is no reticle in the
+    // game, so it is none here.
+    [Theory]
+    [InlineData(".tga")]
+    [InlineData(".png")]
+    public void AReticleTheGameNeverOpens_IsNotDrawn(string extension)
     {
-        // GameConstants names `I_Hard_Point_Reticle_Weapons` with no suffix at all. The shipped
-        // files are .dds; a mod replacing one may well use .tga, exactly as it may for any other
-        // texture the engine loads by bare name.
         var assets = new FakeTextureAssets
         {
-            ["Data/Art/Textures/I_Hard_Point_Reticle_Engines.tga"] = ReticleTga()
+            ["Data/Art/Textures/I_Hard_Point_Reticle_Engines" + extension] = ReticleTga()
         };
 
-        Assert.True(PreviewReticleIcons.Resolve(assets, ["I_Hard_Point_Reticle_Engines"])
-            .ContainsKey("I_Hard_Point_Reticle_Engines"));
+        Assert.Empty(PreviewReticleIcons.Resolve(assets, ["I_Hard_Point_Reticle_Engines"]));
     }
+
+    // The game decodes a texture by its content, whatever its file is called.
+    [Fact]
+    public void AReticle_IsDecodedByItsContent()
+    {
+        var assets = new FakeTextureAssets
+        {
+            ["Data/Art/Textures/I_Hard_Point_Reticle_Engines.dds"] = ReticleTga(),
+            ["Data/Art/Textures/I_Hard_Point_Reticle_Shields.dds"] = s_png
+        };
+
+        var icons = PreviewReticleIcons.Resolve(assets,
+            ["I_Hard_Point_Reticle_Engines", "I_Hard_Point_Reticle_Shields"]);
+
+        Assert.Equal(2, icons.Count);
+        Assert.Equal("data:image/png;base64," + Convert.ToBase64String(s_png),
+            icons["I_Hard_Point_Reticle_Shields"]);
+    }
+
+    // What a PNG file starts with; nothing past it is read.
+    private static readonly byte[] s_png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     [Fact]
     public void AnUnresolvableName_IsLeftOutRatherThanFailingTheScene()

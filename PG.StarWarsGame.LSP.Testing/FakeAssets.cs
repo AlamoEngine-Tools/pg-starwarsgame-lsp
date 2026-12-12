@@ -76,7 +76,17 @@ public sealed class FakeAssets(params string[] resolvable) : IGameAssetResolver
     /// </summary>
     public FakeAssets LocatedAt(string name, string resolvedPath, GameAssetTier tier)
     {
-        var path = "Data/Art/Models/" + name;
+        return PathLocatedAt("Data/Art/Models/" + name, resolvedPath, tier);
+    }
+
+    /// <summary><see cref="LocatedAt" /> for a texture, by its file name.</summary>
+    public FakeAssets TextureLocatedAt(string name, string resolvedPath, GameAssetTier tier)
+    {
+        return PathLocatedAt("Data/Art/Textures/" + name, resolvedPath, tier);
+    }
+
+    private FakeAssets PathLocatedAt(string path, string resolvedPath, GameAssetTier tier)
+    {
         _located[path] = new GameAssetLocation(path, resolvedPath, tier);
         return this;
     }

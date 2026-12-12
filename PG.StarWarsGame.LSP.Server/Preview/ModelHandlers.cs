@@ -220,7 +220,7 @@ public sealed class GetModelTextureHandler(
     ///     particle systems, by the art machine's absolute path, of which the game keeps the file name
     ///     (<see cref="GameTextureName.FileName" />, #292).
     /// </summary>
-    private const string TextureDirectory = "Data/Art/Textures/";
+    private const string TextureDirectory = GameTextureName.Directory;
 
     /// <summary>The format an icon of a mega texture is served in: the resolver reads it as PNG.</summary>
     private const string IconFormat = "png";

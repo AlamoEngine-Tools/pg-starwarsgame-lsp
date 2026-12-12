@@ -30,8 +30,13 @@ public sealed class XmlDefinitionHandlerTest
     //  line 6: <Land_Model_Name>NI_EWOK</Land_Model_Name>
     //  line 7: <Space_Model_Name>EV_SHIPPED.ALO</Space_Model_Name>
     //  line 8: <Max_Speed>1.0</Max_Speed>
-    //  line 9: </Unit>
-    //  line 10: </Units>
+    //  line 9: <Icon_Texture>i_hull.png</Icon_Texture>
+    //  line 10: <Icon_Texture>i_packed.tga</Icon_Texture>
+    //  line 11: <Icon_Texture>i_gone.dds</Icon_Texture>
+    //  line 12: <Icon_Texture>i_two.dots.tga</Icon_Texture>
+    //  line 13: <Weather_Textures>Rain, t_rain.dds</Weather_Textures>
+    //  line 14: </Unit>
+    //  line 15: </Units>
     private const string ModelsXml = """
                                      <Units>
                                      <Unit Name="A">
@@ -42,6 +47,11 @@ public sealed class XmlDefinitionHandlerTest
                                      <Land_Model_Name>NI_EWOK</Land_Model_Name>
                                      <Space_Model_Name>EV_SHIPPED.ALO</Space_Model_Name>
                                      <Max_Speed>1.0</Max_Speed>
+                                     <Icon_Texture>i_hull.png</Icon_Texture>
+                                     <Icon_Texture>i_packed.tga</Icon_Texture>
+                                     <Icon_Texture>i_gone.dds</Icon_Texture>
+                                     <Icon_Texture>i_two.dots.tga</Icon_Texture>
+                                     <Weather_Textures>Rain, t_rain.dds</Weather_Textures>
                                      </Unit>
                                      </Units>
                                      """;
@@ -112,7 +122,12 @@ public sealed class XmlDefinitionHandlerTest
             .LocatedAt("EI_SNOW.ALO", @"C:\game\Data\Art\Models\EI_SNOW.ALO", GameAssetTier.BaseGameLoose)
             .LocatedAt("NI_EWOK.alo", @"C:\mod\Data\Art\Models\NI_EWOK.ALO", GameAssetTier.Workspace)
             .LocatedAt("EV_PACKED.ALO", "data/art/models/ev_packed.alo", GameAssetTier.Archive)
-            .LocatedAt("EV_SHIPPED.ALO", "data/art/models/ev_shipped.alo", GameAssetTier.Shipped);
+            .LocatedAt("EV_SHIPPED.ALO", "data/art/models/ev_shipped.alo", GameAssetTier.Shipped)
+            .TextureLocatedAt("i_hull.png", @"C:\mod\Data\Art\Textures\I_HULL.PNG", GameAssetTier.Workspace)
+            .TextureLocatedAt("i_packed.tga", "data/art/textures/i_packed.tga", GameAssetTier.Archive)
+            .TextureLocatedAt("i_gone.tga", @"C:\mod\Data\Art\Textures\I_GONE.TGA", GameAssetTier.Workspace)
+            .TextureLocatedAt("i_two.dds", @"C:\mod\Data\Art\Textures\I_TWO.DDS", GameAssetTier.Workspace)
+            .TextureLocatedAt("t_rain.dds", @"C:\game\Data\Art\Textures\T_RAIN.DDS", GameAssetTier.BaseGameLoose);
         return new XmlDefinitionHandler(new FakeGameIndexService { Current = index ?? GameIndex.Empty }, fileHelper,
             NullLogger<XmlDefinitionHandler>.Instance, new AllowAllEaWContext(),
             TestParseCache.For(new FakeGameWorkspaceHost(ModelsUri, ModelsXml), fileHelper),
@@ -467,6 +482,48 @@ public sealed class XmlDefinitionHandlerTest
         Assert.Null(result);
     }
 
+    // ── texture references (#420) ────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_CursorOnATextureTag_OpensTheLooseTexture()
+    {
+        var link = await ModelLinkAt(9, "i_hull");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/mod/Data/Art/Textures/I_HULL.PNG", link.TargetUri.ToString(), true);
+        var column = ModelsLines[9].IndexOf("i_hull", StringComparison.Ordinal);
+        Assert.Equal(column, link.OriginSelectionRange?.Start.Character);
+        Assert.Equal(column + "i_hull.png".Length, link.OriginSelectionRange?.End.Character);
+    }
+
+    [Fact]
+    public async Task Handle_CursorOnATextureItemOfATuple_OpensThatTexture()
+    {
+        var link = await ModelLinkAt(13, "t_rain");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/game/Data/Art/Textures/T_RAIN.DDS", link.TargetUri.ToString(), true);
+        Assert.Null(await ModelLinkAt(13, "Rain"));
+    }
+
+    [Fact]
+    public async Task Handle_ATextureNamedWithTwoDots_OpensTheDdsTheGameOpens()
+    {
+        // The name as written, then its stem up to the FIRST dot as a .dds.
+        var link = await ModelLinkAt(12, "i_two");
+
+        Assert.NotNull(link);
+        Assert.Equal("file:///c:/mod/Data/Art/Textures/I_TWO.DDS", link.TargetUri.ToString(), true);
+    }
+
+    [Theory]
+    [InlineData(10, "i_packed")] // an entry of an archive
+    [InlineData(11, "i_gone")] // only a .tga of the name exists, which the game never opens for a .dds
+    public async Task Handle_ATextureWithNoFileTheGameOpens_ReturnsNull(int line, string under)
+    {
+        Assert.Null(await ModelLinkAt(line, under));
+    }
+
     // ── EaW directory gating ─────────────────────────────────────────────────
 
     [Fact]
@@ -500,6 +557,19 @@ file static class DefinitionModelSchema
             [
                 new TupleSlotDefinition { Label = "Terrain", ReferenceKind = ReferenceKind.Enum },
                 new TupleSlotDefinition { Label = "Model", ReferenceKind = ReferenceKind.ModelFile }
+            ]
+        },
+        new()
+        {
+            Tag = "Icon_Texture", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.TextureFile
+        },
+        new()
+        {
+            Tag = "Weather_Textures", ValueType = XmlValueType.TupleList,
+            Slots =
+            [
+                new TupleSlotDefinition { Label = "Weather", ReferenceKind = ReferenceKind.Enum },
+                new TupleSlotDefinition { Label = "Texture", ReferenceKind = ReferenceKind.TextureFile }
             ]
         }
     ];
