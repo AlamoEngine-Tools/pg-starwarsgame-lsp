@@ -553,7 +553,8 @@
   a model opened on its own drew parts the game keeps hidden in its base pose, an X-wing's second engine glow
   among them. With no clip running, the parts on such a bone are now hidden; a running clip, the idle a unit
   stands in included, decides instead. A unit whose idle clip hides nothing now stands in that idle rather
-  than in its base pose
+  than in its base pose. The idle holds back effects as it hides meshes, and a hardpoint's model hides the parts
+  its own file hides
   ([#446](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/446))
 - **A clip played once holds its second-to-last frame** - a clip that does not loop ran to its last frame and
   stopped there, so a part the clip shows or hides on that frame looked different from the game, an X-wing's

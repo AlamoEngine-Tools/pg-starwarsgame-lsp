@@ -852,6 +852,15 @@ export class ModelRows {
         // The bone whose track is this row's animation switch - see `speakingBone`.
         const node = this.speakingBone(target);
         const id = node === undefined ? undefined : alamoNodeName(node);
+        // An effect row not merged with its bone takes the bone it is anchored on, wherever no clip
+        // plays. While one does, that effect's emission follows the clip's track in the particle layer.
+        const standing =
+            node ??
+            (target.particleId === undefined || target.ownerBone === undefined
+                ? undefined
+                : this.context.assembly
+                      .hull()
+                      ?.bonesByIndex.get(target.ownerBone));
 
         if (this.context.animation.active.action !== null) {
             // A clip runs, and it alone decides: a bone it has no track for is visible, whatever
@@ -871,23 +880,23 @@ export class ModelRows {
             // lose to the idle. Yoda's hilt is that: his `attack_00` shows `b_hilt` and his
             // `idle_00` hides it.
             facts.animation = this.context.rules.idle(
-                this.restingVisibilityOf(id),
+                this.restingVisibilityOf(
+                    standing === undefined
+                        ? undefined
+                        : alamoNodeName(standing),
+                ),
             );
         } else {
             // Nothing runs: the model stands in its base pose, where the file's own bone flag decides
             // the parts on that bone. A model file opened on its own always opens here.
-            //
-            // An effect row not merged with its bone takes the bone it is anchored on here. While a
-            // clip runs, that effect's emission follows the clip's track in the particle layer.
-            facts.animation = poseSays(
-                node ??
-                    (target.particleId === undefined ||
-                    target.ownerBone === undefined
-                        ? undefined
-                        : this.context.assembly
-                              .hull()
-                              ?.bonesByIndex.get(target.ownerBone)),
-            );
+            facts.animation = poseSays(standing);
+        }
+
+        // A model a hardpoint attaches is a file of its own that runs no clip here: it stands in its
+        // base pose whatever the hull does, and its own bone flag hides its parts as well.
+        if (facts.animation?.shown !== false) {
+            facts.animation =
+                poseSays(this.attachedBoneOf(target.mesh)) ?? facts.animation;
         }
 
         return facts;
@@ -940,6 +949,34 @@ export class ModelRows {
         this.skinSpeakers.set(target.mesh, node);
 
         return node;
+    }
+
+    /** The bone of its own file a rigid mesh of an attached model rides; undefined for any other mesh. */
+    private attachedBoneOf(
+        mesh: THREE.Mesh | undefined,
+    ): THREE.Object3D | undefined {
+        const part = mesh === undefined ? undefined : this.partOf(mesh);
+
+        if (
+            mesh === undefined ||
+            part?.attached !== true ||
+            this.skinBonesOf(mesh).length > 0
+        ) {
+            return undefined;
+        }
+
+        const own = new Set<THREE.Object3D>(part.bonesByIndex.values());
+        for (
+            let at: THREE.Object3D | null = mesh;
+            at !== null && at !== part.root;
+            at = at.parent
+        ) {
+            if (own.has(at)) {
+                return at;
+            }
+        }
+
+        return undefined;
     }
 
     /** The loaded part whose root is nearest above `node`. */
