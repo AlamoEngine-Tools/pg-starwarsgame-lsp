@@ -809,6 +809,11 @@
 - **Export DAT names the entry it cannot write** - an entry the DAT file cannot hold, one whose key ends in
   a space for example, was left out of the exported file without a message. The export now stops, names
   the entry and writes no file
+- **A faction's AI player and a unit's damage smoke are no errors** - `Basic_AI` reported `BasicEmpire` as an object
+  that does not exist. It carries the notice that checking AI players is not supported yet, as `AI_Player_Control`
+  does. `Damaged_Smoke_Asset_Name` was looked up among the objects and reported for every shipped value; it is
+  checked as the model file it names
+  ([#141](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/141))
 
 ### Diagnostic IDs
 
