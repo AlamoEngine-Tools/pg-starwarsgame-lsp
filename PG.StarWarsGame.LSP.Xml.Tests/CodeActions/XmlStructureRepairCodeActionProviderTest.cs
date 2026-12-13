@@ -96,6 +96,24 @@ public sealed class XmlStructureRepairCodeActionProviderTest
         Assert.Equal(new LspRange(new Position(0, 0), new Position(4, 7)), edit.Range);
     }
 
+    /// <summary>The blank line between the units stays ahead of the end tag written before the second one.</summary>
+    [Fact]
+    public void FixAll_ClosesEachOfTwoNeighbouringUnitsLeftOpen()
+    {
+        const string text =
+            "<?xml version=\"1.0\"?>\r\n<Units>\r\n\r\n\t<Unit Name=\"A\">\r\n\t\t<Scale>8.0</Scale>\r\n\r\n" +
+            "\t<Unit Name=\"B\">\r\n\t\t<Scale>6.0</Scale>\r\n\r\n</Units>\r\n";
+
+        // Anchored on the innermost element left open: the second unit's start tag.
+        var actions = Actions(Build(text), At(DiagnosticIds.XmlEndTagMismatch, 6, 1, 6));
+
+        var all = Assert.Single(actions, a => a.Title.StartsWith("Fix all", StringComparison.Ordinal));
+        Assert.Equal(
+            "<?xml version=\"1.0\"?>\r\n<Units>\r\n\r\n\t<Unit Name=\"A\">\r\n\t\t<Scale>8.0</Scale>\r\n\r\n\t</Unit>\r\n" +
+            "\t<Unit Name=\"B\">\r\n\t\t<Scale>6.0</Scale>\r\n\r\n\t</Unit>\r\n</Units>\r\n",
+            Assert.Single(all.Edit!.Changes![DocumentUri.From(Uri)]).NewText);
+    }
+
     [Fact]
     public void FixAll_LeavesSuppressedCategoriesAlone()
     {

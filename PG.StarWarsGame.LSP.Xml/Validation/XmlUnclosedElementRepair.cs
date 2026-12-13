@@ -33,33 +33,39 @@ internal static class XmlUnclosedElementRepair
         string s, IReadOnlyList<(string Name, int Start)> unclosed, int endTagStart, string eol)
     {
         var edits = new List<XmlTextEdit>();
-        var earliest = 0;
-        // Innermost first: an inner element's end tag must come before its parent's.
+        // Where each element handled so far ends, by the offset of its start tag.
+        var ends = new Dictionary<int, int>();
+        // Innermost first, so an element's search knows where the unclosed ones inside its span end. It
+        // still sees their start tags: the game read a neighbour left open as content, and it is not.
         for (var u = unclosed.Count - 1; u >= 0; u--)
         {
             var (name, start) = unclosed[u];
-            var contentStart = Math.Max(TagEnd(s, start), earliest);
+            var contentStart = TagEnd(s, start);
             // A value makes the element a leaf: it closes right after the value.
             if (ValueEnd(s, contentStart, endTagStart) is { } valueEnd)
             {
                 edits.Add(new XmlTextEdit(valueEnd, 0, "</" + name + ">"));
-                earliest = valueEnd;
+                ends[start] = valueEnd;
                 continue;
             }
 
-            var at = BestPoint(s, name, start, contentStart, endTagStart);
+            // Open at the end of the file, the outermost element is the root. It holds the whole file,
+            // elements of its own name included.
+            var isRoot = u == 0 && endTagStart == s.Length;
+            var at = isRoot ? endTagStart : BestPoint(s, name, start, contentStart, endTagStart, ends);
             edits.Add(EndTagAt(s, name, start, at, eol));
-            earliest = at;
+            ends[start] = at;
         }
 
         return edits;
     }
 
-    private static int BestPoint(string s, string name, int elementStart, int contentStart, int endTagStart)
+    private static int BestPoint(
+        string s, string name, int elementStart, int contentStart, int endTagStart, IReadOnlyDictionary<int, int> ends)
     {
         // Only the content's top-level tags and comments: anything nested is placed by its own
         // parent, and an end tag put inside a child would not close this element at all.
-        var topLevel = TopLevelItems(s, contentStart, endTagStart).ToList();
+        var topLevel = TopLevelItems(s, contentStart, endTagStart, ends).ToList();
 
         // An element does not contain one of its own name (5 of 378,125 elements below the root in
         // vanilla do, all in one file), so the end tag goes no later than the first such sibling.
@@ -143,9 +149,9 @@ internal static class XmlUnclosedElementRepair
         return end;
     }
 
-    // Start tags and comments at depth 0 of [from, to). The game's reader got through this span,
-    // so its tags balance.
-    private static IEnumerable<int> TopLevelItems(string s, int from, int to)
+    // Start tags and comments at depth 0 of [from, to). The game's reader got through this span, so its
+    // tags balance but for the unclosed elements in 'ends', which are skipped to where they end.
+    private static IEnumerable<int> TopLevelItems(string s, int from, int to, IReadOnlyDictionary<int, int> ends)
     {
         var depth = 0;
         for (var i = s.IndexOf('<', from); i >= 0 && i < to; i = s.IndexOf('<', i + 1))
@@ -167,6 +173,12 @@ internal static class XmlUnclosedElementRepair
             }
 
             if (depth == 0) yield return i;
+            if (ends.TryGetValue(i, out var unclosedEnd))
+            {
+                i = unclosedEnd - 1;
+                continue;
+            }
+
             var end = TagEnd(s, i);
             if (end < 2 || s[end - 2] != '/') depth++;
             i = end - 1;

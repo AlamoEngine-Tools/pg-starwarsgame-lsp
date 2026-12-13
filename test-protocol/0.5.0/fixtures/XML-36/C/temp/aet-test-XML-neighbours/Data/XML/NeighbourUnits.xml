@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<Indigenous_Units>
+	<Indigenous_Unit Name="Neighbour_Closed">
+		<Scale_Factor>4.0</Scale_Factor>
+	</Indigenous_Unit>
+
+	<Indigenous_Unit Name="Neighbour_First">
+		<Variant_Of_Existing_Type>Neighbour_Closed</Variant_Of_Existing_Type>
+
+		<!-- Larger -->
+		<Scale_Factor>8.0</Scale_Factor>
+
+	<Indigenous_Unit Name="Neighbour_Second">
+		<Variant_Of_Existing_Type>Neighbour_Closed</Variant_Of_Existing_Type>
+		<Scale_Factor>6.0</Scale_Factor>
+
+</Indigenous_Units>
