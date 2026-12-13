@@ -1,0 +1,10 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 4,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 2, "height": 3, "shown": true },
+    { "id": "requires", "x": 2, "y": 0, "width": 2, "height": 1, "shown": true },
+    { "id": "loadedBy", "x": 2, "y": 1, "width": 2, "height": 2, "shown": true }
+  ]
+}

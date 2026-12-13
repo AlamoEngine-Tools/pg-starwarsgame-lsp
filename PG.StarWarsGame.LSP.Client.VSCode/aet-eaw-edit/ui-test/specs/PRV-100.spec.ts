@@ -10,11 +10,11 @@ const UNIT_PAGE = [
     "Header",
     "Problems",
     "Encyclopedia",
-    "Hardpoints",
-    "Active abilities",
-    "References",
     "Relations",
+    "References",
     "Models",
+    "Active abilities",
+    "Hardpoints",
     "SFX Events",
     "Passive abilities",
 ];
@@ -35,9 +35,9 @@ function addRow(name: string) {
     );
 }
 
-async function tileColumn(name: string): Promise<string> {
+async function tileRow(name: string): Promise<string> {
     return browser.execute(
-        (n) => (document.querySelector(`section.preview section.panel[aria-label="${n}"]`) as HTMLElement | null)?.style.gridColumn ?? "",
+        (n) => (document.querySelector(`section.preview section.panel[aria-label="${n}"]`) as HTMLElement | null)?.style.gridRow ?? "",
         name,
     );
 }
@@ -79,11 +79,11 @@ describe("PRV-100", () => {
             await waitFor(async () => (await addRow("Passive abilities")).isEnabled(), "Add tile kept Passive abilities shown");
             expect(await (await panelButton("Reset to default")).isEnabled()).toBe(true);
 
-            // Moved a cell to the right by its grip, into the cells the hidden tile freed.
-            const grip = await browser.$('button[aria-label="Move - SFX Events"]');
+            // Moved a cell down by its grip, into the cells the hidden tile freed under it.
+            const grip = await browser.$('button[aria-label="Move - Active abilities"]');
             await browser.execute((el) => (el as unknown as HTMLElement).focus(), grip);
-            await browser.keys("ArrowRight");
-            await waitFor(async () => (await tileColumn("SFX Events")) === "3 / span 1", "SFX Events did not move");
+            await browser.keys("ArrowDown");
+            await waitFor(async () => (await tileRow("Active abilities")) === "9 / span 2", "Active abilities did not move");
 
             // Fewer columns: every tile placed again on two.
             await press("Fewer columns");

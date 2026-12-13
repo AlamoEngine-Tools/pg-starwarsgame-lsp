@@ -1,0 +1,12 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 6,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 2, "height": 2, "shown": true },
+    { "id": "model", "x": 2, "y": 0, "width": 4, "height": 1, "shown": true },
+    { "id": "problems", "x": 2, "y": 1, "width": 4, "height": 1, "shown": true },
+    { "id": "playedBy", "x": 0, "y": 2, "width": 3, "height": 4, "shown": true },
+    { "id": "playedThroughOverride", "x": 3, "y": 2, "width": 3, "height": 4, "shown": true }
+  ]
+}

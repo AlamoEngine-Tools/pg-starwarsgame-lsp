@@ -1,0 +1,11 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 6,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 2, "height": 2, "shown": true },
+    { "id": "waveform", "x": 2, "y": 0, "width": 4, "height": 2, "shown": true },
+    { "id": "sound", "x": 0, "y": 2, "width": 3, "height": 2, "shown": true },
+    { "id": "usedBy", "x": 3, "y": 2, "width": 3, "height": 2, "shown": true }
+  ]
+}

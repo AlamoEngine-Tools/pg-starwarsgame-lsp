@@ -304,8 +304,8 @@ public sealed class SymbolPreviewsTest
         return preview.Tiles.Select(t => (t.Id, t.State, t.Reason)).ToList();
     }
 
-    // The generic game object page, on three columns: identity and problems across the top, the
-    // encyclopedia card down the right, references under them and the relations under the card.
+    // The generic game object page, on three columns: the header and the problems, two columns wide,
+    // across the top; under them the encyclopedia card, the relations and the references side by side.
     [Fact]
     public void AGameObjectOfNoPagesKind_GetsTheGenericPage()
     {
@@ -319,8 +319,8 @@ public sealed class SymbolPreviewsTest
         Assert.Equal((3, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
             [
-                ("identity", 0, 0, 1, 2), ("problems", 1, 0, 1, 2), ("encyclopedia", 2, 0, 1, 4),
-                ("entries", 0, 2, 2, 3), ("relations", 2, 4, 1, 2)
+                ("identity", 0, 0, 1, 2), ("problems", 1, 0, 2, 2), ("encyclopedia", 0, 2, 1, 4),
+                ("relations", 1, 2, 1, 4), ("entries", 2, 2, 1, 4)
             ],
             Layout(preview));
         Assert.Equal("referencedBy", preview.Tiles.Single(t => t.Id == "references").Relation);
@@ -337,8 +337,8 @@ public sealed class SymbolPreviewsTest
         Assert.Equal(3, layout.Columns);
         Assert.Equal(
             [
-                ("identity", true), ("problems", true), ("encyclopedia", true), ("references", true),
-                ("relations", true), ("hardpoints", false), ("models", false), ("sfxEvents", false),
+                ("identity", true), ("problems", true), ("encyclopedia", true), ("relations", true),
+                ("references", true), ("hardpoints", false), ("models", false), ("sfxEvents", false),
                 ("activeAbilities", false), ("passiveAbilities", false)
             ],
             layout.Tiles.Select(t => (t.Id, t.Shown)));
@@ -354,14 +354,14 @@ public sealed class SymbolPreviewsTest
         Assert.Equal(
             [
                 ("identity", "content", null), ("problems", "empty", "noProblems"),
-                ("encyclopedia", "content", null), ("references", "empty", "none"), ("relations", "content", null)
+                ("encyclopedia", "content", null), ("relations", "content", null), ("references", "empty", "none")
             ],
             States(previews.Preview(Page, "Star_Destroyer_Mk2")));
         Assert.Equal(
             [
                 ("identity", "content", null), ("problems", "outOfScope", "notInProject"),
-                ("encyclopedia", "empty", "noEncyclopedia"), ("references", "empty", "none"),
-                ("relations", "empty", "notInModFiles")
+                ("encyclopedia", "empty", "noEncyclopedia"), ("relations", "empty", "notInModFiles"),
+                ("references", "empty", "none")
             ],
             States(previews.Preview(Page, "Shipped_Only")));
     }
@@ -403,8 +403,8 @@ public sealed class SymbolPreviewsTest
 
         Assert.Equal(
             [
-                "identity", "problems", "encyclopedia", "hardpoints", "activeAbilities", "references", "relations",
-                "models", "sfxEvents", "passiveAbilities"
+                "identity", "problems", "encyclopedia", "relations", "references", "models", "activeAbilities",
+                "hardpoints", "sfxEvents", "passiveAbilities"
             ],
             preview.Tiles.Select(t => t.Id));
         Assert.Equal(["HP_Nebulon_Laser"], preview.Tiles.Single(t => t.Id == "hardpoints").Entries.Select(e => e.Name));
@@ -535,29 +535,34 @@ public sealed class SymbolPreviewsTest
         Assert.Equal("warning", warning.Entries.Single().Severity);
     }
 
-    // Every other XML type is a page of its own, on three columns: what the entry names in one
-    // relations tile, its references down the right.
+    // Every other XML type is a page of its own, on four columns: its problems three of them wide
+    // beside the header; under them what the entry names in one relations tile and its references,
+    // half the page each.
     [Fact]
-    public void AnotherXmlType_IsAPageOfItsOwn_ItsRelationsUnderItsHeader_ItsReferencesDownTheRight()
+    public void AnotherXmlType_IsAPageOfItsOwn_ItsRelationsAndItsReferencesSideBySide()
     {
         var preview = Previews().Preview("xml:SFXEvent", "Unit_Select_SD");
 
         Assert.Equal("xmlObject", preview.Adapter);
         Assert.Equal("xml:SFXEvent", preview.Page);
+        Assert.Equal((4, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
-            [("identity", 0, 0, 1, 2), ("problems", 1, 0, 1, 2), ("entries", 2, 0, 1, 4), ("relations", 0, 2, 2, 2)],
+            [("identity", 0, 0, 1, 2), ("problems", 1, 0, 3, 2), ("relations", 0, 2, 2, 4), ("entries", 2, 2, 2, 4)],
             Layout(preview));
         Assert.Equal("referencedBy", preview.Tiles.Single(t => t.Kind == "entries").Relation);
         Assert.Equal(["samples"], preview.Tiles.Single(t => t.Kind == "relations").Groups!.Select(g => g.Relation));
     }
 
-    // The tile is the card the action shows; a planet's is not drawn yet (#523).
+    // The tile is the card the action shows; a planet's is not drawn yet (#523). The planet page's
+    // default leaves the tile out for that reason, and Add tile still offers it.
     [Fact]
     public void APlanetsEncyclopedia_IsOutOfScope_ThoughItsTextDefinesABody()
     {
-        var encyclopedia = Previews().Preview(Page, "Coruscant").Tiles.Single(t => t.Kind == "encyclopedia");
+        var previews = Previews();
 
-        Assert.Equal(("outOfScope", "planet"), (encyclopedia.State, encyclopedia.Reason));
+        Assert.DoesNotContain(previews.Preview(Page, "Coruscant").Tiles, t => t.Kind == "encyclopedia");
+        Assert.Equal(("outOfScope", "planet"),
+            previews.Tile(Page, "Coruscant", "encyclopedia") is { } tile ? (tile.State, tile.Reason) : default);
     }
 
     // An entry that is not there has no preview. An animation has one since its users are known (#293).
@@ -574,8 +579,9 @@ public sealed class SymbolPreviewsTest
         Assert.True(SymbolPreviews.HasPreview("xml:SFXEvent"));
     }
 
-    // An animation's usage (#293): the model whose clip it is beside the header, then the objects that
-    // play it as their own model's and the objects that borrow it, side by side.
+    // An animation's usage (#293): the model whose clip it is and its problems, a row each, beside the
+    // header; then the objects that play it as their own model's and the objects that borrow it, side
+    // by side.
     [Fact]
     public void AnAnimation_ShowsItsModel_AndWhoPlaysIt_OwnAndBorrowed()
     {
@@ -585,7 +591,7 @@ public sealed class SymbolPreviewsTest
         Assert.Equal((6, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
             [
-                ("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("entries", 4, 0, 2, 2),
+                ("identity", 0, 0, 2, 2), ("entries", 2, 0, 4, 1), ("problems", 2, 1, 4, 1),
                 ("entries", 0, 2, 3, 4), ("entries", 3, 2, 3, 4)
             ],
             Layout(preview));
@@ -628,7 +634,7 @@ public sealed class SymbolPreviewsTest
         Assert.Equal("texture", preview.Adapter);
         Assert.Equal((6, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
-            [("identity", 0, 0, 3, 2), ("texture", 0, 2, 3, 2), ("entries", 0, 4, 3, 2), ("picture", 3, 0, 3, 6)],
+            [("identity", 0, 0, 3, 2), ("picture", 3, 0, 3, 6), ("texture", 0, 2, 3, 2), ("entries", 0, 4, 3, 2)],
             Layout(preview));
         Assert.Equal(["sd.dds", "sd.dds"],
             preview.Tiles.Where(t => t.Kind is "picture" or "texture").Select(t => t.ObjectId));
@@ -640,18 +646,18 @@ public sealed class SymbolPreviewsTest
 
     private const string Blast = "data/audio/sfx/blast.wav";
 
-    // A sound's waveform runs the page's width under its header; what the decoded file says about itself
-    // and what uses it sit side by side under that. The webview reads both from the file by its path (#499):
-    // the tile holds no control, the sound player plays it.
+    // A sound's waveform runs beside its header, two rows tall as the header's facts need; what the
+    // decoded file says about itself and what uses it sit side by side under them. The webview reads both
+    // from the file by its path (#499): the tile holds no control, the sound player plays it.
     [Fact]
-    public void ASound_ShowsItsWaveformAcrossThePage_ItsFactsAndUsersUnderIt()
+    public void ASound_ShowsItsWaveformBesideItsHeader_ItsFactsAndUsersUnderThem()
     {
         var preview = Previews().Preview("audio", Blast);
 
         Assert.Equal("sound", preview.Adapter);
         Assert.Equal((6, 4), (preview.Columns, preview.Rows));
         Assert.Equal(
-            [("identity", 0, 0, 6, 1), ("waveform", 0, 1, 6, 1), ("sound", 0, 2, 3, 2), ("entries", 3, 2, 3, 2)],
+            [("identity", 0, 0, 2, 2), ("waveform", 2, 0, 4, 2), ("sound", 0, 2, 3, 2), ("entries", 3, 2, 3, 2)],
             Layout(preview));
         Assert.Equal([Blast, Blast],
             preview.Tiles.Where(t => t.Kind is "waveform" or "sound").Select(t => t.ObjectId));
@@ -665,18 +671,19 @@ public sealed class SymbolPreviewsTest
         var preview = Previews().Preview("models", Model);
 
         Assert.Equal("model", preview.Adapter);
-        // Four columns at their least width still fit beside the actions. The lists two to a band, two
-        // rows tall; the tree - the page's main content, and a deep one - two columns by every row.
+        // Four columns at their least width still fit beside the actions. The header three rows tall for
+        // its seven facts, the problems one row under it, the lists two rows tall; the tree - the page's
+        // main content, and a deep one - two columns by every row.
         Assert.Equal((4, 6), (preview.Columns, preview.Rows));
         Assert.Equal(
             [
-                ("identity", 0, 0, 1, 2), ("problems", 1, 0, 1, 2), ("hierarchy", 2, 0, 2, 6),
-                ("entries", 0, 2, 1, 2), ("entries", 1, 2, 1, 2), ("entries", 0, 4, 1, 2), ("entries", 1, 4, 1, 2)
+                ("identity", 0, 0, 1, 3), ("entries", 1, 0, 1, 2), ("hierarchy", 2, 0, 2, 6),
+                ("entries", 1, 2, 1, 2), ("problems", 0, 3, 1, 1), ("entries", 0, 4, 1, 2), ("entries", 1, 4, 1, 2)
             ],
             Layout(preview));
         // The tree is read from the model by name, as the model preview reads it.
         Assert.Equal("ev_stardestroyer.alo", preview.Tiles.Single(t => t.Kind == "hierarchy").ObjectId);
-        Assert.Equal(["textures", "particleSystems", "animations", "usedBy"],
+        Assert.Equal(["textures", "particleSystems", "usedBy", "animations"],
             preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
     }
 
@@ -763,20 +770,21 @@ public sealed class SymbolPreviewsTest
 
         Assert.Equal("particleSystem", preview.Adapter);
         Assert.Equal(
-            [("identity", 0, 0, 2, 2), ("problems", 2, 0, 2, 2), ("entries", 0, 2, 4, 4), ("entries", 4, 0, 2, 6)],
+            [("identity", 0, 0, 2, 2), ("entries", 2, 0, 2, 2), ("entries", 4, 0, 2, 3), ("problems", 0, 2, 4, 1)],
             Layout(preview));
-        Assert.Equal(("empty", "noProblems"), (preview.Tiles[1].State, preview.Tiles[1].Reason));
+        Assert.Equal(("empty", "noProblems"),
+            preview.Tiles.Where(t => t.Kind == "problems").Select(t => (t.State, t.Reason)).SingleOrDefault());
         Assert.Equal(["textures", "usedBy"], preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
     }
 
     [Fact]
-    public void ALuaScript_IsItsHeader_LoadedBy_AndRequires_InOneRow()
+    public void ALuaScript_IsItsHeader_WithRequires_AndLoadedBy_BesideIt()
     {
         var preview = Previews().Preview("luaScripts", Script);
 
         Assert.Equal("luaScript", preview.Adapter);
-        Assert.Equal((6, 2), (preview.Columns, preview.Rows));
-        Assert.Equal([("identity", 0, 0, 2, 2), ("entries", 2, 0, 2, 2), ("entries", 4, 0, 2, 2)], Layout(preview));
-        Assert.Equal(["loadedBy", "requires"], preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
+        Assert.Equal((4, 3), (preview.Columns, preview.Rows));
+        Assert.Equal([("identity", 0, 0, 2, 3), ("entries", 2, 0, 2, 1), ("entries", 2, 1, 2, 2)], Layout(preview));
+        Assert.Equal(["requires", "loadedBy"], preview.Tiles.Where(t => t.Kind == "entries").Select(t => t.Relation));
     }
 }

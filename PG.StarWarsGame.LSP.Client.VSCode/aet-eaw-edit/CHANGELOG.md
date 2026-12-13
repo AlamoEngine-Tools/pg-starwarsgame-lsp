@@ -11,7 +11,10 @@
   entry, and one with nothing to show says why, such as No problems, Not in this project or Not a unit. The
   Relations tile lists everything the entry names, grouped by relation, and a unit's page adds its
   hardpoints, its active and passive abilities, its models and its SFX events. A tab too narrow for the
-  columns stacks the tiles one to a row
+  columns stacks the tiles one to a row. Each page's default layout sizes its tiles to what they hold in
+  the shipped games: Problems takes two thirds of a game object page's width, a long list is four or five
+  rows tall, and a tile of one to three lines takes one or two. The Planet page leaves the Encyclopedia
+  tile out until planet cards are drawn
   ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
 - **Preview pages arranged by hand** - Arrange tiles at the end of the breadcrumb bar turns a preview page
   into its own editor. A tile moves by its grip or the arrow keys, takes a size from its corner or its size
