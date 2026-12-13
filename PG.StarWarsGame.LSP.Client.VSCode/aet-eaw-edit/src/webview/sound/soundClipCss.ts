@@ -23,7 +23,7 @@ export const soundClipCss = `
         scroll-margin-top: 28px;
     }
     .several .sound-clip.selected {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
     }
     .clip-map {
         position: relative;
@@ -48,7 +48,7 @@ export const soundClipCss = `
         cursor: grab;
     }
     .selected .clip-window {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
     }
     .clip-window:active {
         cursor: grabbing;

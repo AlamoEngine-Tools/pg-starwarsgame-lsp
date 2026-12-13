@@ -16,6 +16,7 @@ import * as l10n from "@vscode/l10n";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createGlobalStyle } from "styled-components";
+import { selectedGround } from "../shared/grounds";
 
 import { Icon } from "../shared/Icon";
 import { PortalMenuStyles, useMenuDismiss } from "../shared/PortalMenu";
@@ -29,8 +30,7 @@ const MenuStyles = createGlobalStyle`
        pointer too, where the menu's own highlight would otherwise take it. */
     .path-menu button[aria-checked="true"],
     .path-menu button[aria-checked="true"]:enabled:hover {
-        background: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${selectedGround}
     }
 `;
 

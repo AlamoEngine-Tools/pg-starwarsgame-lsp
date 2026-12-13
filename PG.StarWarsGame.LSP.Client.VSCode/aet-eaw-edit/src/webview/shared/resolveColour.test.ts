@@ -48,9 +48,44 @@ describe("resolveColourWith", () => {
     it("does not confuse a whitespace-only value for a defined one", () => {
         const read = reader({
             "--colour-muted": "   ",
-            "--vscode-descriptionForeground": "#333333",
+            "--vscode-peekViewTitleDescription-foreground": "#333333",
         });
 
         assert.equal(resolveColourWith(read, "--colour-muted"), "#333333");
+    });
+
+    /**
+     * A canvas takes a colour, never a var(): a role whose fallback is another role has to be
+     * followed to that role's own colour, the way the stylesheet resolves it.
+     */
+    it("follows a fallback that is another role to a colour a canvas can paint", () => {
+        assert.equal(
+            resolveColourWith(
+                reader({ "--vscode-list-hoverBackground": "#444444" }),
+                "--colour-selected",
+            ),
+            "#444444",
+        );
+        assert.equal(
+            resolveColourWith(reader({}), "--colour-selected"),
+            "#2a2d2e",
+        );
+    });
+
+    /**
+     * A role that mixes the reading colour into its host colour reads back from the stylesheet as
+     * a color-mix() expression. A canvas gets the mixed colour itself.
+     */
+    it("mixes the reading colour into a role that names a share, as a colour", () => {
+        const read = reader({
+            "--colour-data-yellow": "color-mix(in srgb, #ffffff 10%, #000000)",
+            "--vscode-charts-yellow": "#000000",
+            "--vscode-foreground": "#ffffff",
+        });
+
+        assert.equal(
+            resolveColourWith(read, "--colour-data-yellow"),
+            "rgba(25.5, 25.5, 25.5, 1)",
+        );
     });
 });

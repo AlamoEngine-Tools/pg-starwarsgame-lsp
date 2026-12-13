@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type ClipView, rangePeaks } from "./clipView";
 import { peaks } from "./soundModel";
 import type { SoundReading } from "./soundReading";
+import { useThemeEpoch } from "../shared/themeChange";
 
 export interface SoundCanvasProps {
     /** The reading to draw; undefined while it is read. */
@@ -36,6 +37,8 @@ export function SoundCanvas({
     const canvas = useRef<HTMLCanvasElement>(null);
     const [size, setSize] = useState({ width: 0, height: 0 });
     const seeking = useRef(false);
+    // The canvas keeps the colours it was drawn in, so a theme switch draws it again.
+    const themeEpoch = useThemeEpoch();
 
     useEffect(() => {
         const element = box.current;
@@ -115,7 +118,7 @@ export function SoundCanvas({
                 height,
             );
         }
-    }, [lanes, progress, columns, size.height, scale]);
+    }, [lanes, progress, columns, size.height, scale, themeEpoch]);
 
     const seekTo = (clientX: number) => {
         const rect = box.current?.getBoundingClientRect();

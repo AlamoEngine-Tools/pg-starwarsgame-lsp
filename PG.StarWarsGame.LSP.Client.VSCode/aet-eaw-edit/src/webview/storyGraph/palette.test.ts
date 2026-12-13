@@ -4,8 +4,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { capturedColours, capturedThemes } from "../shared/capturedThemes";
+import {
+    contrastRatio,
+    mixColours,
+    over,
+    parseColour,
+} from "../shared/contrast";
+import { type HostColours, roleColour } from "../shared/rolePairs";
 import { colourTokens } from "../shared/tokens";
 import {
+    BAND_WASH,
     BRANCH_PALETTE,
     branchColours,
     branchToken,
@@ -14,6 +23,7 @@ import {
     LANE_PALETTE,
     laneToken,
     LIFECYCLE_TOKENS,
+    TILE_WASH,
     UNKNOWN_LIFECYCLE_TOKEN,
 } from "./palette";
 
@@ -239,5 +249,55 @@ describe("the story graph palettes", () => {
         for (const token of every) {
             assert.ok(!token.includes("#"), token);
         }
+    });
+});
+
+describe("the washes of a family colour", () => {
+    /**
+     * A band, a strip and a tile are a family colour mixed into the panel, and what is written on
+     * them is the card's own text, the editor's text colour, beside the strong colour a tint
+     * gives its labels (shared/grounds.ts, onTint). How strong the wash may be is therefore a
+     * measurement: at 36% a band's title reached 3.44:1 in Dark 2026 (#488).
+     */
+    it("leave the editor's text colour readable in every theme of the default set", () => {
+        const hues = colourTokens
+            .map((token) => token.name)
+            .filter((name) => name.startsWith("--colour-data-"));
+        const short: string[] = [];
+
+        capturedThemes.forEach((theme, column) => {
+            if (theme.bundledExtra) {
+                return;
+            }
+            const host: HostColours = (hostVariable) =>
+                capturedColours[hostVariable]?.[column] ?? null;
+            const colour = (role: string) =>
+                parseColour(roleColour(role, host) ?? "");
+            const panel = colour("--colour-panel");
+            const text = colour("--colour-editor-ink");
+            assert.ok(panel !== null && text !== null, theme.id);
+
+            for (const [surface, wash] of [
+                ["a band", BAND_WASH],
+                ["a strip or a tile", TILE_WASH],
+            ] as const) {
+                for (const hue of hues) {
+                    const family = colour(hue);
+                    assert.ok(family !== null, hue);
+                    const ground = over(
+                        mixColours(family, panel, wash / 100),
+                        panel,
+                    );
+                    const ratio = contrastRatio(over(text, ground), ground);
+                    if (ratio < 4.5) {
+                        short.push(
+                            `${theme.id}: ${surface} of ${hue} - ${ratio.toFixed(2)}:1`,
+                        );
+                    }
+                }
+            }
+        });
+
+        assert.deepEqual(short, []);
     });
 });

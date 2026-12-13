@@ -363,6 +363,16 @@
   as not the one the game plays; it lasts until the preview is opened again. A unit's override is taken with
   its own model, the land one with the land model and the space one with the space model, as the game does
   ([#164](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/164))
+- **Every panel readable in every default theme** - in each of the ten colour themes of VS Code's default
+  set, the two high-contrast themes included, every text in the extension's panels stands at least 4.5:1
+  against its ground, and every icon and focus mark at least 3:1. Measured in the open panels, 246 places
+  fell short before. The controls on the model preview's stage sit on a solid plate. A selected or hovered
+  row draws everything inside it in a colour that reads on that row, and text that was dimmed by opacity
+  takes a colour of its own. What is switched on carries an edge: the theme's active border in the
+  high-contrast themes, its focus colour in every other theme. The sound player's waveform and the story
+  graph's far view, lanes and flow take the new colours when the theme changes while the panel is open. The
+  nine further themes VS Code bundles are measured as well, and named where their own colours fall short
+  ([#488](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/488))
 
 ### Fixes
 
