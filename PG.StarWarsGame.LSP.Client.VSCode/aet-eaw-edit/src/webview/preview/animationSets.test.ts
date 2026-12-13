@@ -137,8 +137,8 @@ describe("currentSetRows", () => {
     it("says an object that writes no override has none", () => {
         const [override] = currentSetRows(bare, true);
 
-        assert.equal(override.disabledReason, "None written");
-        assert.equal(override.title, "Animation override - None written");
+        assert.equal(override.disabledReason, "None");
+        assert.equal(override.title, "Animation override - None");
     });
 });
 
