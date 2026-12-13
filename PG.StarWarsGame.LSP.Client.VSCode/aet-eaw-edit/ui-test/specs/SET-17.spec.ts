@@ -38,12 +38,14 @@ describe("SET-17", () => {
             expect(await columns()).toEqual(["Key", "ENGLISH"]);
 
             await filterRows("TEXT_UNIT_TIE_FIGHTER");
-            // The project's file is the game's own, so every row is inherited and hidden until the toggle.
+            // The project's file is the game's own, so every row repeats its parent and is hidden: the pill
+            // rests pressed, which is the filter, and letting it go shows them.
             expect(await inherited()).toEqual({
-                title: "Show entries whose value is identical to the layer below this file",
-                checked: false,
+                title: "Hide identical parent translations",
+                checked: true,
             });
             await toggleInherited();
+            expect((await inherited()).checked).toBe(false);
             let shown: string[] = [];
             await browser.waitUntil(async () => (shown = await rowTexts()).length > 0, {
                 timeout: 10_000,

@@ -10,6 +10,7 @@ import { PanelProject } from "./panelProject";
 import { samePath } from "./pathKey";
 import { encyclopediaScreenParams } from "./stores";
 import { GET_ENCYCLOPEDIA_ENTRY } from "./protocol/encyclopedia";
+import { LOC_CATEGORY } from "./protocol/localisation";
 import { MOD_BROWSER_METHODS, SymbolOutline } from "./protocol/modBrowser";
 import type { LocalisationEditorToHost } from "./protocol/panels/localisationEditor";
 import {
@@ -24,6 +25,7 @@ import { StoryGraphPanel } from "./storyGraphPanel";
 import { fetchSound } from "./soundFetch";
 import { fetchTexture } from "./textureFetch";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
+import { logicalFiles } from "./shared/localisationSiblings";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
 /**
@@ -81,6 +83,13 @@ export class ModBrowserPanel extends WebviewPanelHost<
      * host side does is a session, and this panel owns one per page.
      */
     private readonly _localisation = new Map<string, LocalisationSession>();
+
+    /**
+     * The language each localisation page is aimed at, by the page's key (#386); a page aimed at none
+     * shows them all. Kept beside the sessions because a page is aimed again while its session is
+     * still being opened.
+     */
+    private readonly _aim = new Map<string, string | undefined>();
 
     /** The open localisation page that is a credits file's, which the crawl commands apply to. */
     private _creditsPage: string | null = null;
@@ -201,7 +210,14 @@ export class ModBrowserPanel extends WebviewPanelHost<
             await this._openLocalisation(msg);
         }
         if (msg.type === "closeLocalisation" && typeof msg.page === "string") {
+            this._aim.delete(msg.page);
             await this._closeLocalisation(msg.page);
+        }
+        if (msg.type === "focusLocalisation" && typeof msg.page === "string") {
+            const language =
+                typeof msg.language === "string" ? msg.language : undefined;
+            this._aim.set(msg.page, language);
+            this._localisation.get(msg.page)?.focusOn(language);
         }
         if (
             msg.type === LOCALISATION_ENVELOPE &&
@@ -223,6 +239,9 @@ export class ModBrowserPanel extends WebviewPanelHost<
                     projectKey: this.project.key,
                 });
             }
+        }
+        if (msg.type === "runProject" && msg.action === "openTextFile") {
+            await this._openTextFile();
         }
         if (msg.type === "runProject") {
             const command = PROJECT_COMMANDS[msg.action];
@@ -303,6 +322,36 @@ export class ModBrowserPanel extends WebviewPanelHost<
      * they get. Only files the project's server lists as localisation files are opened - the list
      * comes from the webview.
      */
+    /**
+     * Opens the project's text file itself, with every language (#386): the one it has, or the one
+     * picked where a dependency brings another.
+     */
+    private async _openTextFile(): Promise<void> {
+        const listed = await this.project.gateway.requestOr(
+            "aet/getLocalisationProjects",
+            {},
+            { projects: [] },
+        );
+        const files = logicalFiles(listed.projects ?? [], LOC_CATEGORY.text);
+        let file = files.length === 1 ? files[0] : undefined;
+        if (files.length > 1) {
+            const picked = await vscode.window.showQuickPick(
+                files.map((f) => ({
+                    label: f.label,
+                    description: f.projectName,
+                    file: f,
+                })),
+                { placeHolder: vscode.l10n.t("Open a text file") },
+            );
+            file = picked?.file;
+        }
+        if (file === undefined) {
+            return;
+        }
+        const to = localisationTarget(file.filePath);
+        ModBrowserPanel.show(this._extensionUri, this.project, to.outline, to);
+    }
+
     private async _openLocalisation(
         msg: ModBrowserOpenLocalisation,
     ): Promise<void> {
@@ -310,6 +359,10 @@ export class ModBrowserPanel extends WebviewPanelHost<
             return;
         }
         const page = msg.page;
+        this._aim.set(
+            page,
+            typeof msg.language === "string" ? msg.language : undefined,
+        );
         const files = msg.files.filter(
             (file): file is string => typeof file === "string",
         );
@@ -367,7 +420,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 files,
                 typeof msg.label === "string" ? msg.label : first.label,
                 first.category,
-                undefined,
+                this._aim.get(page),
             ),
         );
         if (isCredits(first.category)) {

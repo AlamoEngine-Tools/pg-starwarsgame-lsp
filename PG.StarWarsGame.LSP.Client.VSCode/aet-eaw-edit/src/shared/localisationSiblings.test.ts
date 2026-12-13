@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { LocProjectInfo } from "../protocol";
-import { siblingsOf } from "./localisationSiblings";
+import { logicalFiles, siblingsOf } from "./localisationSiblings";
 
 function file(filePath: string, language?: string): LocProjectInfo {
     return {
@@ -40,5 +40,90 @@ describe("siblingsOf", () => {
 
         assert.deepEqual(siblingsOf(csv, [csv, english, german]), []);
         assert.deepEqual(siblingsOf(english, [csv]), []);
+    });
+});
+
+describe("logicalFiles", () => {
+    function text(
+        filePath: string,
+        language?: string,
+        projectName = "Root",
+        rank = 1,
+    ): LocProjectInfo {
+        return {
+            ...file(filePath, language),
+            category: "text",
+            projectName,
+            rank,
+        };
+    }
+
+    it("lists a set of language files once, named without its language", () => {
+        const files = logicalFiles(
+            [
+                text("/mod/text/MasterTextFile_ENGLISH.dat", "ENGLISH"),
+                text("/mod/text/MasterTextFile_GERMAN.dat", "GERMAN"),
+            ],
+            "text",
+        );
+
+        assert.deepEqual(files, [
+            {
+                label: "mastertextfile.dat",
+                filePath: "/mod/text/MasterTextFile_ENGLISH.dat",
+                projectName: "Root",
+            },
+        ]);
+    });
+
+    it("keeps a file that holds every language as itself", () => {
+        const files = logicalFiles(
+            [text("/mod/text/MasterTextFile.csv")],
+            "text",
+        );
+
+        assert.deepEqual(
+            files.map((f) => f.label),
+            ["MasterTextFile.csv"],
+        );
+    });
+
+    it("lists the project's own file before its dependency's of the same name", () => {
+        const files = logicalFiles(
+            [
+                text(
+                    "/core/text/MasterTextFile_ENGLISH.dat",
+                    "ENGLISH",
+                    "Core",
+                    1,
+                ),
+                text(
+                    "/mod/text/MasterTextFile_ENGLISH.dat",
+                    "ENGLISH",
+                    "Mod",
+                    2,
+                ),
+                text("/mod/text/MasterTextFile_GERMAN.dat", "GERMAN", "Mod", 2),
+            ],
+            "text",
+        );
+
+        assert.deepEqual(
+            files.map((f) => [f.projectName, f.filePath]),
+            [
+                ["Mod", "/mod/text/MasterTextFile_ENGLISH.dat"],
+                ["Core", "/core/text/MasterTextFile_ENGLISH.dat"],
+            ],
+        );
+    });
+
+    it("leaves out the files of the other kind", () => {
+        const credits = file("/mod/text/CreditsText_ENGLISH.dat", "ENGLISH");
+        const master = text("/mod/text/MasterTextFile.csv");
+
+        assert.deepEqual(
+            logicalFiles([credits, master], "text").map((f) => f.label),
+            ["MasterTextFile.csv"],
+        );
     });
 });

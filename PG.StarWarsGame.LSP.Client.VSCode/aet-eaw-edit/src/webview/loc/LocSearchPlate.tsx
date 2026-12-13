@@ -58,9 +58,9 @@ export interface LocSearchPlateProps {
      * worse than none.
      */
     placeholders: Record<FilterMode, string>;
-    /** Whether the editor's own toggles are away from where they rest. */
+    /** Whether the editor's own toggles hold rows back. */
     toggled?: boolean;
-    /** Puts the editor's own toggles back where they rest. The plate clears the rest itself. */
+    /** Lets the editor's own toggles go, so they hold nothing back. The plate clears the rest itself. */
     onResetToggles?: () => void;
     /** The editor's own toggles - the Inherited switch, in translations. */
     children?: ReactNode;

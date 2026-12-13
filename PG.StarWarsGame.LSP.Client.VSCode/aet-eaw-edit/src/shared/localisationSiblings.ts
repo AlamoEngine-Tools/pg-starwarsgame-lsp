@@ -5,7 +5,67 @@
 // harness covers it.
 
 import { pathKey, samePath } from "../pathKey";
-import type { LocProjectInfo } from "../protocol";
+import { LOC_CATEGORY, type LocProjectInfo } from "../protocol";
+
+/** One file as the Localisation outline lists it: a file, or the language siblings of one logical file. */
+export interface LogicalFile {
+    /** What it is listed as: the file's name, a set's without its language. */
+    label: string;
+    /** The file it is opened by: of a set, the first one listed. */
+    filePath: string;
+    projectName: string;
+}
+
+/**
+ * A project's text files, or its credits files, as the Localisation outline lists them (#386): the
+ * language siblings of a text file once, the highest project's first. A credits file is always itself -
+ * two of them have no table in common - and so is a set of one.
+ */
+export function logicalFiles(
+    projects: readonly LocProjectInfo[],
+    category: string,
+): LogicalFile[] {
+    const credits = category === LOC_CATEGORY.credits;
+    const sets = new Map<
+        string,
+        { first: LocProjectInfo; setLabel: string | null; members: number }
+    >();
+    for (const project of projects) {
+        if ((project.category === LOC_CATEGORY.credits) !== credits) {
+            continue;
+        }
+        const name = credits ? null : siblingName(project);
+        const key =
+            name === null
+                ? pathKey(project.filePath)
+                : [
+                      project.rank,
+                      project.projectName,
+                      name.directory,
+                      name.setLabel,
+                  ].join("\n");
+        const known = sets.get(key);
+        if (known) {
+            known.members++;
+        } else {
+            sets.set(key, {
+                first: project,
+                setLabel: name?.setLabel ?? null,
+                members: 1,
+            });
+        }
+    }
+    return [...sets.values()]
+        .sort((a, b) => b.first.rank - a.first.rank)
+        .map((set) => ({
+            label:
+                set.members > 1 && set.setLabel !== null
+                    ? set.setLabel
+                    : set.first.label,
+            filePath: set.first.filePath,
+            projectName: set.first.projectName,
+        }));
+}
 
 /**
  * A file's name with its language taken out of it, split from the folder it sits in.

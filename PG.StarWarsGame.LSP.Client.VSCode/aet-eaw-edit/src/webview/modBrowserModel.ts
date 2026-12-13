@@ -349,6 +349,35 @@ export function isLocalisationList(page: string): boolean {
     return page === TEXT_LIST || page === CREDITS_LIST;
 }
 
+/** Whether a list is the Localisation outline's Text: its files open with every language (#386). */
+export function isTextList(page: string): boolean {
+    return page === TEXT_LIST;
+}
+
+/** The row of a Localisation list that holds the files whose languages are not known, as the server names it. */
+const NO_LANGUAGE = "noLanguage";
+
+/**
+ * The language a text file was opened beneath (#386): the nearest language of the Text list on the way
+ * down to it, which the grid then shows alone. None for a credits file, which is one language as it is,
+ * for the files whose languages are not known, and for an entry no language leads to.
+ */
+export function languageAbove(
+    trail: readonly { kind: string; page: string; row?: { id: string } }[],
+): string | null {
+    for (let at = trail.length - 1; at >= 0; at--) {
+        const node = trail[at];
+        if (node.kind === "entry" && isLocalisationList(node.page)) {
+            return node.page === TEXT_LIST &&
+                node.row !== undefined &&
+                node.row.id !== NO_LANGUAGE
+                ? node.row.id
+                : null;
+        }
+    }
+    return null;
+}
+
 /**
  * A group's picture: a campaign set is the folder the campaign view drew for it, the campaigns of
  * no set a plain one; any other group is a grouping of rows.
