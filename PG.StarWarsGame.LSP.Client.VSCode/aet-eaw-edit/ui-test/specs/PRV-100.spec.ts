@@ -123,7 +123,7 @@ describe("PRV-100", () => {
         await command("aet-eaw-edit.lsp.openStoryGraph", { campaignName: "Full_Story_Campaign_Empire", factionName: "Empire" });
         await inNewestWebview(async () => {
             await waitFor(async () => (await panels()).includes("Battles"), "The story's page did not open");
-            expect(await panels()).toEqual(["Header", "Plot Files", "Battles"]);
+            expect(await panels()).toEqual(["Header", "Battles", "Plot Files"]);
 
             await press("Arrange tiles");
             await (await browser.$("aside.arrange-panel")).waitForExist({ timeout: 30_000 });
@@ -133,7 +133,7 @@ describe("PRV-100", () => {
 
             await (await panelButton("Reset to default")).click();
             await waitFor(
-                async () => JSON.stringify(await panels()) === JSON.stringify(["Header", "Plot Files", "Battles"]),
+                async () => JSON.stringify(await panels()) === JSON.stringify(["Header", "Battles", "Plot Files"]),
                 "Reset did not bring the story's default back",
             );
         });
