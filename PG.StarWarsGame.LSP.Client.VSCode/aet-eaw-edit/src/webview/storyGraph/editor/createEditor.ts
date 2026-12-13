@@ -8,6 +8,7 @@ import { createBranches } from "./branches";
 import { createBuild } from "./build";
 import { StoryEditorBus } from "./bus";
 import { type EditorViews, createCore } from "./core";
+import { installEdgeEditing } from "./edgeEditing";
 import { type EditorHandle, type Session } from "./handle";
 import { graphHandle } from "./handleGraph";
 import { simHandle } from "./handleSim";
@@ -32,6 +33,7 @@ export async function createEditor(
     const lodWindow = createLodWindow(core, branches, nodeOps);
     const build = createBuild(core, branches, nodeOps, model, lodWindow);
     installPipes(core, nodeOps, model, lodWindow);
+    installEdgeEditing(core);
     const wiring = installRewardWiring(core);
     return {
         ...graphHandle(core, branches, nodeOps, model, lodWindow, build),

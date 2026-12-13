@@ -157,7 +157,8 @@ function legs(
     return out;
 }
 
-function distanceToSegment(
+/** How far `q` is from the stretch between `a` and `b`. */
+export function distanceToSegment(
     q: RoutePoint,
     a: RoutePoint,
     b: RoutePoint,

@@ -1,0 +1,370 @@
+{
+ "Corners_Campaign/Empire": [
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Opening",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Finale",
+   "x": 700,
+   "y": 500
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_01",
+   "x": -2300,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_02",
+   "x": -2300,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_03",
+   "x": -2300,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_04",
+   "x": -2300,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_05",
+   "x": -2300,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_06",
+   "x": -2300,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_07",
+   "x": -2300,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_08",
+   "x": -2300,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_09",
+   "x": 3000,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_10",
+   "x": 3000,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_11",
+   "x": 3000,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_12",
+   "x": 3000,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_13",
+   "x": 3000,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_14",
+   "x": 3000,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_15",
+   "x": 3000,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_16",
+   "x": 3000,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_17",
+   "x": -1900,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_18",
+   "x": -1900,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_19",
+   "x": -1900,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_20",
+   "x": -1900,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_21",
+   "x": -1900,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_22",
+   "x": -1900,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_23",
+   "x": -1900,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_24",
+   "x": -1900,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_25",
+   "x": 2600,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_26",
+   "x": 2600,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_27",
+   "x": 2600,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_28",
+   "x": 2600,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_29",
+   "x": 2600,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_30",
+   "x": 2600,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_31",
+   "x": 2600,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_32",
+   "x": 2600,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_33",
+   "x": -1500,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_34",
+   "x": -1500,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_35",
+   "x": -1500,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_36",
+   "x": -1500,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_37",
+   "x": -1500,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_38",
+   "x": -1500,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_39",
+   "x": -1500,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_40",
+   "x": -1500,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_41",
+   "x": 2200,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_42",
+   "x": 2200,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_43",
+   "x": 2200,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_44",
+   "x": 2200,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_45",
+   "x": 2200,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_46",
+   "x": 2200,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_47",
+   "x": 2200,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_48",
+   "x": 2200,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_49",
+   "x": -1100,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_50",
+   "x": -1100,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_51",
+   "x": -1100,
+   "y": -230
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_52",
+   "x": -1100,
+   "y": 90
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_53",
+   "x": -1100,
+   "y": 410
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_54",
+   "x": -1100,
+   "y": 730
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_55",
+   "x": -1100,
+   "y": 1050
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_56",
+   "x": -1100,
+   "y": 1370
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_57",
+   "x": 1800,
+   "y": -870
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_58",
+   "x": 1800,
+   "y": -550
+  },
+  {
+   "file": "Story_Corners.xml",
+   "eventName": "Filler_59",
+   "x": 1800,
+   "y": -230
+  }
+ ]
+}

@@ -63,6 +63,14 @@ import { filterProblems, resolveProblemJump } from "./shared/problemFilter";
 import { GraphFilterPlate } from "./storyGraph/GraphFilterPlate";
 import { branchKey, type BranchKeyEntry } from "./storyGraph/colourKey";
 import { CanvasNote, type CanvasNoteText } from "./storyGraph/CanvasNote";
+import {
+    cornerAdded,
+    cornerMoved,
+    cornerPoint,
+    cornerRemoved,
+    isRemoveKey,
+    keepCorners,
+} from "./storyGraph/editor/edgeEditing";
 import { ColourKeyFlyout } from "./storyGraph/ColourKeyFlyout";
 import {
     StoryEditorBus,
@@ -97,7 +105,6 @@ import {
     routePath,
     routeThrough,
     type RoutePoint,
-    waypointInsertIndex,
 } from "./storyGraph/edgeRoute";
 import { facetList } from "./storyGraph/facets";
 import { PathFilterMenu } from "./storyGraph/PathFilterMenu";
@@ -2435,20 +2442,23 @@ function StoryConnectionView(props: {
                   matrix.inverse(),
               )
             : new DOMPoint(e.clientX, e.clientY);
-        return { x: Math.round(at.x), y: Math.round(at.y) };
+        return cornerPoint(at);
     };
+    // The gestures are the ones an edge on the canvas has; what they do is shared (see edgeEditing).
     const keep = (next: RoutePoint[]): void => {
         connection.waypoints = next;
-        session.keepWaypoints({
-            fromId: connection.source,
-            toId: connection.target,
-            kind: connection.kind,
-            waypoints: next.map((w) => ({ x: w.x, y: w.y })),
-        });
+        keepCorners(
+            session,
+            {
+                fromId: connection.source,
+                toId: connection.target,
+                kind: connection.kind,
+            },
+            next,
+        );
         redraw((n) => n + 1);
     };
-    const remove = (index: number): void =>
-        keep(kept.filter((_, i) => i !== index));
+    const remove = (index: number): void => keep(cornerRemoved(kept, index));
 
     // Sankey-style branch glow: prereq edges feeding a branch carry its hue, so a branch's flow
     // reads as one coloured strand even where it crosses other paths.
@@ -2499,14 +2509,12 @@ function StoryConnectionView(props: {
                         return;
                     }
                     e.stopPropagation();
-                    const at = pointAt(e);
-                    const next = [...kept];
-                    next.splice(
-                        waypointInsertIndex(start, kept, end, merges, at),
-                        0,
-                        at,
+                    keep(
+                        cornerAdded(
+                            { start, end, merges, waypoints: kept },
+                            pointAt(e),
+                        ),
                     );
-                    keep(next);
                 }}
             />
             {merge !== null ? (
@@ -2549,9 +2557,9 @@ function StoryConnectionView(props: {
                         }
                         e.currentTarget.releasePointerCapture(e.pointerId);
                         setDragging(null);
-                        const at = dragging.at;
-                        if (at.x !== kept[i].x || at.y !== kept[i].y) {
-                            keep(kept.map((w2, j) => (j === i ? at : w2)));
+                        const next = cornerMoved(kept, i, dragging.at);
+                        if (next) {
+                            keep(next);
                         }
                     }}
                     onDoubleClick={(e) => {
@@ -2562,10 +2570,7 @@ function StoryConnectionView(props: {
                         remove(i);
                     }}
                     onKeyDown={(e) => {
-                        if (
-                            editing() &&
-                            (e.key === "Delete" || e.key === "Backspace")
-                        ) {
+                        if (editing() && isRemoveKey(e.key)) {
                             e.preventDefault();
                             e.stopPropagation();
                             remove(i);

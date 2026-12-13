@@ -328,12 +328,12 @@
 - **Dots on the card, and square-cornered edges** - a requirement leaves and enters an event at the dots on
   its band. A reward that names an event, a branch, a flag or a plot file, or plays a speech or a movie
   someone waits for, has a dot on its strip, and its edges leave from there; the dot is hollow while nothing
-  is at the other end. Every edge runs square-cornered, at every zoom, with its arrowhead and its kind's
-  colour and dash. Edges of one kind that meet at one event without a junction join at a hollow dot in front
+  is at the other end. Every edge runs square-cornered, at every zoom, with its kind's colour and dash, and
+  from 12% zoom up with its arrowhead. Edges of one kind that meet at one event without a junction join at a hollow dot in front
   of it ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Waypoints on an edge** - in Edit mode a double-click on an edge adds a corner where it was clicked; a
-  corner drags, and a double-click on it or Delete removes it. The corners are saved with the layout, per
-  edge, in `.aetswg/story-layout.json`, and Arrange keeps them
+  corner drags, and a double-click on it or Delete removes it, on a graph of any size and from 12% zoom up.
+  The corners are saved with the layout, per edge, in `.aetswg/story-layout.json`, and Arrange keeps them
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Linking a reward from its dot** - in Edit mode a wire drawn from a reward's dot lights the events and
   battles the reward can reach, by the rules its edges follow, and dims the rest. Let go on one, the reward's

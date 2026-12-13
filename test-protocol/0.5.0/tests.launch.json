@@ -905,6 +905,12 @@
       "aet-eaw-edit.experimental.storySimulator": true
     }
   },
+  "STY-21": {
+    "open": "C:\\temp\\aet-test-STY-corners",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
   "XML-34": {
     "open": "C:\\temp\\aet-test-XML-goto"
   },

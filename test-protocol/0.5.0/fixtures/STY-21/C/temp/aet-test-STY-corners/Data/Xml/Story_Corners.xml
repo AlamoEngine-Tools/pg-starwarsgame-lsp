@@ -1,0 +1,250 @@
+<?xml version="1.0"?>
+<!-- 61 events, one more than the graph mounts whole: its edges are drawn on the canvas. The one
+     requirement runs from Opening to Finale, with nothing near it. -->
+<Story>
+  <Event Name="Opening">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>10</Event_Param1>
+  </Event>
+  <Event Name="Finale">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>20</Event_Param1>
+    <Prereq>Opening</Prereq>
+  </Event>
+  <Event Name="Filler_01">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>31</Event_Param1>
+  </Event>
+  <Event Name="Filler_02">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>32</Event_Param1>
+  </Event>
+  <Event Name="Filler_03">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>33</Event_Param1>
+  </Event>
+  <Event Name="Filler_04">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>34</Event_Param1>
+  </Event>
+  <Event Name="Filler_05">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>35</Event_Param1>
+  </Event>
+  <Event Name="Filler_06">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>36</Event_Param1>
+  </Event>
+  <Event Name="Filler_07">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>37</Event_Param1>
+  </Event>
+  <Event Name="Filler_08">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>38</Event_Param1>
+  </Event>
+  <Event Name="Filler_09">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>39</Event_Param1>
+  </Event>
+  <Event Name="Filler_10">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>40</Event_Param1>
+  </Event>
+  <Event Name="Filler_11">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>41</Event_Param1>
+  </Event>
+  <Event Name="Filler_12">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>42</Event_Param1>
+  </Event>
+  <Event Name="Filler_13">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>43</Event_Param1>
+  </Event>
+  <Event Name="Filler_14">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>44</Event_Param1>
+  </Event>
+  <Event Name="Filler_15">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>45</Event_Param1>
+  </Event>
+  <Event Name="Filler_16">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>46</Event_Param1>
+  </Event>
+  <Event Name="Filler_17">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>47</Event_Param1>
+  </Event>
+  <Event Name="Filler_18">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>48</Event_Param1>
+  </Event>
+  <Event Name="Filler_19">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>49</Event_Param1>
+  </Event>
+  <Event Name="Filler_20">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>50</Event_Param1>
+  </Event>
+  <Event Name="Filler_21">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>51</Event_Param1>
+  </Event>
+  <Event Name="Filler_22">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>52</Event_Param1>
+  </Event>
+  <Event Name="Filler_23">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>53</Event_Param1>
+  </Event>
+  <Event Name="Filler_24">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>54</Event_Param1>
+  </Event>
+  <Event Name="Filler_25">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>55</Event_Param1>
+  </Event>
+  <Event Name="Filler_26">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>56</Event_Param1>
+  </Event>
+  <Event Name="Filler_27">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>57</Event_Param1>
+  </Event>
+  <Event Name="Filler_28">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>58</Event_Param1>
+  </Event>
+  <Event Name="Filler_29">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>59</Event_Param1>
+  </Event>
+  <Event Name="Filler_30">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>60</Event_Param1>
+  </Event>
+  <Event Name="Filler_31">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>61</Event_Param1>
+  </Event>
+  <Event Name="Filler_32">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>62</Event_Param1>
+  </Event>
+  <Event Name="Filler_33">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>63</Event_Param1>
+  </Event>
+  <Event Name="Filler_34">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>64</Event_Param1>
+  </Event>
+  <Event Name="Filler_35">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>65</Event_Param1>
+  </Event>
+  <Event Name="Filler_36">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>66</Event_Param1>
+  </Event>
+  <Event Name="Filler_37">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>67</Event_Param1>
+  </Event>
+  <Event Name="Filler_38">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>68</Event_Param1>
+  </Event>
+  <Event Name="Filler_39">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>69</Event_Param1>
+  </Event>
+  <Event Name="Filler_40">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>70</Event_Param1>
+  </Event>
+  <Event Name="Filler_41">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>71</Event_Param1>
+  </Event>
+  <Event Name="Filler_42">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>72</Event_Param1>
+  </Event>
+  <Event Name="Filler_43">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>73</Event_Param1>
+  </Event>
+  <Event Name="Filler_44">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>74</Event_Param1>
+  </Event>
+  <Event Name="Filler_45">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>75</Event_Param1>
+  </Event>
+  <Event Name="Filler_46">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>76</Event_Param1>
+  </Event>
+  <Event Name="Filler_47">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>77</Event_Param1>
+  </Event>
+  <Event Name="Filler_48">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>78</Event_Param1>
+  </Event>
+  <Event Name="Filler_49">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>79</Event_Param1>
+  </Event>
+  <Event Name="Filler_50">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>80</Event_Param1>
+  </Event>
+  <Event Name="Filler_51">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>81</Event_Param1>
+  </Event>
+  <Event Name="Filler_52">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>82</Event_Param1>
+  </Event>
+  <Event Name="Filler_53">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>83</Event_Param1>
+  </Event>
+  <Event Name="Filler_54">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>84</Event_Param1>
+  </Event>
+  <Event Name="Filler_55">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>85</Event_Param1>
+  </Event>
+  <Event Name="Filler_56">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>86</Event_Param1>
+  </Event>
+  <Event Name="Filler_57">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>87</Event_Param1>
+  </Event>
+  <Event Name="Filler_58">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>88</Event_Param1>
+  </Event>
+  <Event Name="Filler_59">
+    <Event_Type>STORY_ELAPSED</Event_Type>
+    <Event_Param1>89</Event_Param1>
+  </Event>
+</Story>

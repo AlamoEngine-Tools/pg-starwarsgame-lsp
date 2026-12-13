@@ -98,10 +98,14 @@ export interface PlacedNode {
     readonly h: number;
 }
 
+/** How far from a dot's middle a line starts and ends: rete's own offset for a socket. */
+const DOT_RUN = 12;
+
 /**
  * Where an edge leaves its source and meets its target, in graph coordinates, as the mounted node's
  * dots place it: out of the right side and into the left, at an event's band - or, for an edge its
- * reward made, at the reward dot - and at the middle of anything else.
+ * reward made, at the reward dot - and at the middle of anything else. A line stops DOT_RUN short of
+ * the dot's middle, as rete ends a mounted one, so the arrowhead stands in front of the dot.
  */
 export function edgeEnds(
     session: Session,
@@ -118,7 +122,12 @@ export function edgeEnds(
               : source.y + band;
     const y2 =
         target.dto.kind === "Event" ? target.y + band : target.y + target.h / 2;
-    return { x1: source.x + source.w, y1, x2: target.x, y2 };
+    return {
+        x1: source.x + source.w + DOT_RUN,
+        y1,
+        x2: target.x - DOT_RUN,
+        y2,
+    };
 }
 
 // ── Rete setup ───────────────────────────────────────────────────────────────────────────────────
