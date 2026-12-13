@@ -177,6 +177,7 @@ export class StoryGraphSession {
                 await this._sendSchema();
                 await this._sendWorkspaceSettings();
                 await this._sendCanvasView();
+                await this._sendSimulationView(msg.simulation);
                 await this._sendGraph({});
                 break;
             case "setLanePref":
@@ -189,6 +190,9 @@ export class StoryGraphSession {
                 this._owner.project.stores.storyCanvas.save({
                     grid: msg.grid,
                 });
+                break;
+            case "setSimulationView":
+                this._owner.project.stores.simulation.save(msg.view);
                 break;
             case "fetch":
                 await this._sendGraph(msg.filters);
@@ -573,6 +577,15 @@ export class StoryGraphSession {
         this._owner.post({
             type: "canvasView",
             grid: this._owner.project.stores.storyCanvas.read().grid,
+        });
+    }
+
+    /** Pushes how the simulator plays for the person, with the webview's old values taken over. */
+    private async _sendSimulationView(old: unknown): Promise<void> {
+        await this._owner.project.stores.loaded();
+        this._owner.post({
+            type: "simulationView",
+            ...(await this._owner.project.stores.takeSimulation(old)),
         });
     }
 

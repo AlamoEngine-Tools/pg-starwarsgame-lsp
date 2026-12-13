@@ -36,6 +36,7 @@ import { ProblemsPanel } from "../shared/ProblemsPanel";
 import { SearchPlate } from "../shared/SearchPlate";
 import { compileMatcher, type SearchMode } from "../shared/searchPattern";
 import { TransportBar } from "../shared/TransportBar";
+import type { SimLenses, SimPace } from "../../shared/simulationView";
 
 import {
     armingLines,
@@ -46,7 +47,6 @@ import {
     labelFor,
     pickerCandidates,
     retryableBattle,
-    type SimPace,
     SPEED_STOPS,
     speedLabel,
     speedStopOf,
@@ -129,16 +129,6 @@ export function battleStatusLabel(battle: StorySimBattleDto): string {
         default:
             return l10n.t("Not started");
     }
-}
-
-/** The three canvas lenses: each shows one slice of the running story. */
-export interface SimLenses {
-    /** Dim every edge and node the story has not run through. */
-    activeOnly: boolean;
-    /** Take the flow tints off the edges. */
-    hideFlow: boolean;
-    /** Take the script states off the canvas. */
-    hideLua: boolean;
 }
 
 /** The graph the event dialog reads arming lines off. */

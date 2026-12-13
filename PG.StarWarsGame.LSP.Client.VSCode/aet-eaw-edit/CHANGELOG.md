@@ -99,8 +99,9 @@
   than this version of the extension, or of a type it does not know, is not read and not written; a
   `.pgproj` holding one is reported as needing a newer version of the extension, as a newer `.pgproj` is
   ([#504](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/504))
-- **Panel state in versioned files** - each dock's width, the model preview's room and the encyclopedia's
-  screen are kept in `~/.aetswg/settings/user.state.json`, shared by every project and every window.
+- **Panel state in versioned files** - each dock's width, the model preview's room, the encyclopedia's
+  screen and the story simulator's speed, auto-resume and lenses are kept in
+  `~/.aetswg/settings/user.state.json`, shared by every project and every window.
   Where each localisation dialog was placed and the model preview's weapon bench and faction are kept per
   project in `.aetswg/local/view.state.json`, which the generated `.aetswg/.gitignore` keeps out of
   version control. The values an earlier version stored are carried over on the first start; the old

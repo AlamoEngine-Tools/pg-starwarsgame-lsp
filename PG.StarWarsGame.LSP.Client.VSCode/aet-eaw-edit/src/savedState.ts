@@ -36,6 +36,13 @@ import {
     type ProjectSettings,
     projectSettingsFrom,
 } from "./shared/projectSettings";
+import {
+    simulationFromLegacy,
+    simulationFromStored,
+    simulationToStored,
+    type SimulationView,
+    simulationViewFrom,
+} from "./shared/simulationView";
 import { asRecord } from "./shared/storedValue";
 import {
     SETTINGS_VERSION,
@@ -62,6 +69,7 @@ export const UI_PATHS = {
     room: "preview/room",
     encyclopediaScreen: "encyclopedia/screen",
     storyCanvas: "storyGraph/canvas",
+    simulation: "storyGraph/simulation",
 } as const;
 
 /** A dialog's old id, `loc.add-language`, as the UI path it is kept under now. */
@@ -397,8 +405,8 @@ export class ProjectSavedState {
 }
 
 /**
- * What follows the person across every project: each dock's width, the preview's room and the
- * encyclopedia's screen. One for the extension; any project's server reaches the same file, so it
+ * What follows the person across every project: each dock's width, the preview's room, the
+ * encyclopedia's screen, the story graph's grid and how its simulator plays. One for the extension; any project's server reaches the same file, so it
  * is read from whichever project last opened a panel.
  */
 export class UserSavedState {
@@ -407,6 +415,8 @@ export class UserSavedState {
     readonly encyclopediaScreen: MementoSlot<EncyclopediaScreen>;
     /** What the story graph's canvas draws behind its nodes: the dotted grid. Per person, a viewing habit. */
     readonly storyCanvas: MementoSlot<CanvasView>;
+    /** The story simulator's speed, auto-resume and lenses. */
+    readonly simulation: MementoSlot<SimulationView>;
 
     private user: UserStateDto | undefined;
     private gateway: StateGateway | undefined;
@@ -437,6 +447,11 @@ export class UserSavedState {
             read: () => this.readCanvas(),
             save: (value) => this.apply(canvasEntry(canvasViewFrom(value))),
         };
+        this.simulation = {
+            read: () => this.readSimulation(),
+            save: (value) =>
+                this.apply(simulationEntry(simulationViewFrom(value))),
+        };
     }
 
     /**
@@ -460,6 +475,41 @@ export class UserSavedState {
     /** Resolves once every save made so far has been answered. */
     settled(): Promise<void> {
         return this.chain;
+    }
+
+    /**
+     * How the simulator plays, for a story graph that hands over what its webview kept before 0.6.0,
+     * when it kept anything. Those values are carried into the document once; `carried` says the
+     * document holds a view, so the webview can let its own go. With no server to take them they are
+     * what the graph plays by, and stay where they are.
+     */
+    takeSimulation(
+        old: unknown,
+    ): Promise<{ view: SimulationView; carried: boolean }> {
+        const take = async () => {
+            const carried =
+                old !== undefined &&
+                this.user !== undefined &&
+                this.answered &&
+                (entryAt(this.user.simulations, UI_PATHS.simulation) !==
+                    undefined ||
+                    (await this.send(
+                        simulationEntry(simulationFromLegacy(old)),
+                    )));
+            return {
+                view:
+                    carried || old === undefined
+                        ? this.readSimulation()
+                        : simulationFromLegacy(old),
+                carried,
+            };
+        };
+        const taken = this.chain.then(take, take);
+        this.chain = taken.then(
+            () => undefined,
+            () => undefined,
+        );
+        return taken;
     }
 
     private async refresh(gateway: StateGateway): Promise<void> {
@@ -577,6 +627,14 @@ export class UserSavedState {
         );
     }
 
+    private readSimulation(): SimulationView {
+        return simulationFromStored(
+            this.user === undefined
+                ? undefined
+                : entryAt(this.user.simulations, UI_PATHS.simulation),
+        );
+    }
+
     /**
      * Takes a change into what is read at once and sends it on. With no server to send it to, it is
      * kept for the session only, as a memento slot never had to.
@@ -596,6 +654,9 @@ export class UserSavedState {
             canvases: entry.canvas
                 ? put(user.canvases, entry.path, entry.canvas)
                 : user.canvases,
+            simulations: entry.simulation
+                ? put(user.simulations, entry.path, entry.simulation)
+                : user.simulations,
         };
         const gateway = this.gateway;
         if (gateway !== undefined && this.answered) {
@@ -619,6 +680,7 @@ export class UserSavedState {
             rooms: [roomEntry(this.readRoom())].map(asStored("room")),
             screens: [screenEntry(this.readScreen())].map(asStored("screen")),
             canvases: [],
+            simulations: [],
         };
     }
 
@@ -640,6 +702,7 @@ export class UserSavedState {
             room: null,
             screen: null,
             canvas: null,
+            simulation: null,
             ...entry,
         });
         if (answered.ok) {
@@ -690,6 +753,16 @@ function canvasEntry(view: CanvasView): UserEntry {
     return {
         path: UI_PATHS.storyCanvas,
         canvas: typed(DATA_OBJECT_TYPES.canvasView, { grid: view.grid }),
+    };
+}
+
+function simulationEntry(view: SimulationView): UserEntry {
+    return {
+        path: UI_PATHS.simulation,
+        simulation: typed(
+            DATA_OBJECT_TYPES.simulationView,
+            simulationToStored(view),
+        ),
     };
 }
 

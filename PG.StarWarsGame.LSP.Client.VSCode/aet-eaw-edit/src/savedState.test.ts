@@ -12,6 +12,7 @@ import {
     type StateGateway,
     UserSavedState,
 } from "./savedState";
+import type { SimulationView } from "./shared/simulationView";
 import { SETTINGS_VERSION } from "./shared/viewerSettings";
 
 const PROJECT = "d:/mods/a/a.pgproj";
@@ -22,6 +23,23 @@ const DIALOG_IDS = {
     addLanguage: "localisation/dialog/add-language",
     exportDat: "localisation/dialog/export-dat",
 } as const;
+
+/** The simulator as it opens for the first time, as someone left it, and as the webview kept that. */
+const PLAYED_AS_NEW: SimulationView = {
+    pace: { mode: "custom", ticksPerSecond: 1 },
+    autoResume: true,
+    lenses: { activeOnly: true, hideFlow: false, hideLua: false },
+};
+const PLAYED: SimulationView = {
+    pace: { mode: "step", ticksPerSecond: 4 },
+    autoResume: false,
+    lenses: { activeOnly: false, hideFlow: true, hideLua: false },
+};
+const PLAYED_BEFORE = {
+    pace: '{"mode":"step","ticksPerSecond":4}',
+    autoResume: "false",
+    lenses: '{"activeOnly":false,"hideFlow":true,"hideLua":false}',
+};
 
 /** A memento over a plain map. */
 function memento(initial: Record<string, unknown> = {}) {
@@ -50,7 +68,7 @@ function emptyView(): ViewStateDto {
 }
 
 function emptyUser(): UserStateDto {
-    return { docks: [], rooms: [], screens: [], canvases: [] };
+    return { docks: [], rooms: [], screens: [], canvases: [], simulations: [] };
 }
 
 /**
@@ -99,6 +117,11 @@ function server(
                         rooms: put(user.rooms, p.path, p.room),
                         screens: put(user.screens, p.path, p.screen),
                         canvases: put(user.canvases, p.path, p.canvas),
+                        simulations: put(
+                            user.simulations,
+                            p.path,
+                            p.simulation,
+                        ),
                     };
                     return Promise.resolve({ ok: true, value: user });
                 default:
@@ -421,6 +444,7 @@ describe("user saved state", () => {
                     room: null,
                     screen: null,
                     canvas: null,
+                    simulation: null,
                 },
             },
         ]);
@@ -445,6 +469,7 @@ describe("user saved state", () => {
                     room: null,
                     screen: null,
                     canvas: { _type: "aetswg.CanvasView", grid: false },
+                    simulation: null,
                 },
             },
         ]);
@@ -497,6 +522,114 @@ describe("user saved state", () => {
         assert.deepEqual([...global.values.keys()], []);
         assert.equal(state.panelLayout.read()["storyGraph.dock"], 333);
         assert.equal(state.viewerSettings.read().grid, false);
+    });
+
+    it("keeps the simulator's speed, auto-resume and lenses at its UI path", async () => {
+        const srv = server();
+        const state = new UserSavedState(memento().scope);
+        await state.attach(srv.gateway);
+        assert.deepEqual(state.simulation.read(), PLAYED_AS_NEW);
+
+        state.simulation.save(PLAYED);
+        await state.settled();
+
+        assert.deepEqual(srv.sets(), [
+            {
+                method: "aet/setUserEntry",
+                params: {
+                    path: "storyGraph/simulation",
+                    dock: null,
+                    room: null,
+                    screen: null,
+                    canvas: null,
+                    simulation: {
+                        _type: "aetswg.SimulationView",
+                        pace: "step",
+                        ticksPerSecond: 4,
+                        autoResume: false,
+                        activeOnly: false,
+                        hideFlow: true,
+                        hideLua: false,
+                    },
+                },
+            },
+        ]);
+        const again = new UserSavedState(memento().scope);
+        await again.attach(srv.gateway);
+        assert.deepEqual(again.simulation.read(), PLAYED);
+    });
+
+    // The old values sit in the webview, which hands them over with its first message.
+    it("carries the webview's old simulation values over once", async () => {
+        const srv = server();
+        const state = new UserSavedState(memento().scope);
+        void state.attach(srv.gateway);
+
+        assert.deepEqual(await state.takeSimulation(PLAYED_BEFORE), {
+            view: PLAYED,
+            carried: true,
+        });
+        assert.deepEqual(
+            srv.sets().map((c) => c.params.path),
+            ["storyGraph/simulation"],
+        );
+        assert.deepEqual(state.simulation.read(), PLAYED);
+    });
+
+    it("never carries an old simulation value over one the document holds", async () => {
+        const srv = server();
+        const state = new UserSavedState(memento().scope);
+        await state.attach(srv.gateway);
+        state.simulation.save(PLAYED);
+        await state.settled();
+
+        const taken = await state.takeSimulation({
+            pace: '{"mode":"custom","ticksPerSecond":30}',
+            autoResume: null,
+            lenses: null,
+        });
+
+        assert.deepEqual(taken, { view: PLAYED, carried: true });
+        assert.equal(srv.sets().length, 1);
+    });
+
+    it("carries a broken old value over as the default, and the sound ones beside it", async () => {
+        const state = new UserSavedState(memento().scope);
+        await state.attach(server().gateway);
+
+        const taken = await state.takeSimulation({
+            ...PLAYED_BEFORE,
+            pace: "{broken",
+        });
+
+        assert.deepEqual(taken, {
+            view: { ...PLAYED, pace: PLAYED_AS_NEW.pace },
+            carried: true,
+        });
+    });
+
+    it("plays as the old values say and leaves them when no server came", async () => {
+        const state = new UserSavedState(memento().scope);
+        void state.attach(
+            server(emptyView(), emptyUser(), Promise.resolve(false)).gateway,
+        );
+
+        assert.deepEqual(await state.takeSimulation(PLAYED_BEFORE), {
+            view: PLAYED,
+            carried: false,
+        });
+    });
+
+    it("answers what the document holds when there is no old value", async () => {
+        const srv = server();
+        const state = new UserSavedState(memento().scope);
+        await state.attach(srv.gateway);
+
+        assert.deepEqual(await state.takeSimulation(undefined), {
+            view: PLAYED_AS_NEW,
+            carried: false,
+        });
+        assert.deepEqual(srv.sets(), []);
     });
 
     it("keeps a change in memory while no server is there to hold it", () => {

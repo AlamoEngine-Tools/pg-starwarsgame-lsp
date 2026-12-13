@@ -149,20 +149,26 @@ import {
 } from "../protocol";
 import { battleKeyOfNode } from "../storyBattles";
 import {
+    DEFAULT_LENSES,
     DEFAULT_PACE,
+    type SimLenses,
+    type SimPace,
+} from "../shared/simulationView";
+import {
+    readLegacySimulation,
+    retireLegacySimulation,
+} from "./storyGraph/legacySimulation";
+import {
     galacticReturnNode,
     hangingDecision,
     paceIntervalMs,
-    parsePace,
     selectionAnswered,
     shouldResumeAfterAnswer,
-    type SimPace,
 } from "./storyGraph/simModel";
 import {
     type SimActions,
     SimFlyout,
     SimInventory,
-    type SimLenses,
     type SimSelection,
     SimTransport,
     SimViewToggles,
@@ -210,75 +216,6 @@ interface FilterState {
     reachableDirection: PathDirection;
     /** Active_Plot or Suspended_Plot, as the faction manifest registers the thread. */
     plotState: string;
-}
-
-// The pace and the lenses are per-viewer conveniences, so they live in storage rather than in the
-// state document; a missing or broken store falls back to the defaults.
-const SIM_PACE_KEY = "storyGraph.simPace";
-const SIM_LENS_KEY = "storyGraph.simLenses";
-const SIM_AUTO_RESUME_KEY = "storyGraph.simAutoResume";
-// The path taken is what a simulation view is FOR, so the active-path lens is on until the reader
-// takes it off; the flow tints and the script states are on for the same reason.
-const DEFAULT_LENSES: SimLenses = {
-    activeOnly: true,
-    hideFlow: false,
-    hideLua: false,
-};
-
-function readPace(): SimPace {
-    try {
-        return parsePace(localStorage.getItem(SIM_PACE_KEY));
-    } catch {
-        return DEFAULT_PACE;
-    }
-}
-
-function writePace(pace: SimPace): void {
-    try {
-        localStorage.setItem(SIM_PACE_KEY, JSON.stringify(pace));
-    } catch {
-        // Storage is a convenience; nothing to do without it.
-    }
-}
-
-/** On unless the reader turned it off: an answer is usually given to get the story moving. */
-function readAutoResume(): boolean {
-    try {
-        return localStorage.getItem(SIM_AUTO_RESUME_KEY) !== "false";
-    } catch {
-        return true;
-    }
-}
-
-function writeAutoResume(on: boolean): void {
-    try {
-        localStorage.setItem(SIM_AUTO_RESUME_KEY, String(on));
-    } catch {
-        // Same.
-    }
-}
-
-function readLenses(): SimLenses {
-    try {
-        const parsed = JSON.parse(
-            localStorage.getItem(SIM_LENS_KEY) ?? "{}",
-        ) as Partial<SimLenses>;
-        return {
-            activeOnly: parsed.activeOnly !== false,
-            hideFlow: parsed.hideFlow === true,
-            hideLua: parsed.hideLua === true,
-        };
-    } catch {
-        return DEFAULT_LENSES;
-    }
-}
-
-function writeLenses(lenses: SimLenses): void {
-    try {
-        localStorage.setItem(SIM_LENS_KEY, JSON.stringify(lenses));
-    } catch {
-        // Same.
-    }
 }
 
 function prefersReducedMotion(): boolean {
@@ -3976,7 +3913,9 @@ export function StoryGraph(props: {
     // sends the next tick once the previous response has landed (inFlight), and a halt or a
     // decision stops it.
     const playQueueRef = useRef<Promise<void>>(Promise.resolve());
-    const [pace, setPaceState] = useState<SimPace>(() => readPace());
+    // The speed, auto-resume and the lenses are the person's, kept by the host (#505): the defaults
+    // until it answers the first message.
+    const [pace, setPaceState] = useState<SimPace>(DEFAULT_PACE);
     const paceRef = useRef(pace);
     const [playing, setPlaying] = useState(false);
     const playingRef = useRef(false);
@@ -3984,14 +3923,29 @@ export function StoryGraph(props: {
     // reader pressing pause, and whether the state now arriving answers something - what decides
     // if play picks itself up again.
     const pausedForWaitRef = useRef(false);
-    const [autoResume, setAutoResumeState] = useState(readAutoResume);
-    const setAutoResume = useCallback((on: boolean) => {
-        setAutoResumeState(on);
-        writeAutoResume(on);
-    }, []);
+    const [autoResume, setAutoResumeState] = useState(true);
     // Mirror for the state routine, which outlives the render that set it.
     const autoResumeRef = useRef(autoResume);
     autoResumeRef.current = autoResume;
+    const [simLenses, setSimLensesState] = useState<SimLenses>(DEFAULT_LENSES);
+    const simLensesRef = useRef(simLenses);
+    simLensesRef.current = simLenses;
+    // Whether the host has said how the simulator plays. Before that a change is made to the defaults,
+    // and kept it would overwrite what the document holds.
+    const simulationKnownRef = useRef(false);
+    /** Has the host keep the three, as they are now. */
+    const keepSimulation = useCallback(() => {
+        if (simulationKnownRef.current) {
+            post({
+                type: "setSimulationView",
+                view: {
+                    pace: paceRef.current,
+                    autoResume: autoResumeRef.current,
+                    lenses: simLensesRef.current,
+                },
+            });
+        }
+    }, []);
     // What the server last refused, shown beside the chip until the next state arrives.
     const [simNotice, setSimNotice] = useState<string | null>(null);
     // Whether this battle panel already handed the reader back to the galaxy for its outcome.
@@ -4003,7 +3957,12 @@ export function StoryGraph(props: {
     const setPace = useCallback((next: SimPace) => {
         paceRef.current = next;
         setPaceState(next);
-        writePace(next);
+        keepSimulation();
+    }, []);
+    const setAutoResume = useCallback((on: boolean) => {
+        autoResumeRef.current = on;
+        setAutoResumeState(on);
+        keepSimulation();
     }, []);
     const setPlayingBoth = useCallback((next: boolean) => {
         playingRef.current = next;
@@ -4056,15 +4015,11 @@ export function StoryGraph(props: {
     // Mirror for the overlay routine, which decides whether a wait already has its decision open.
     const simSelectionRef = useRef<SimSelection | null>(null);
     simSelectionRef.current = simSelection;
-    const [simLenses, setSimLensesState] = useState<SimLenses>(() =>
-        readLenses(),
-    );
     const setSimLenses = useCallback((next: SimLenses) => {
+        simLensesRef.current = next;
         setSimLensesState(next);
-        writeLenses(next);
+        keepSimulation();
     }, []);
-    const simLensesRef = useRef(simLenses);
-    simLensesRef.current = simLenses;
     // The overview honours the lenses too, so a zoom across the LOD threshold changes nothing.
     useEffect(() => {
         editorRef.current?.setSimLenses(simLenses);
@@ -5028,6 +4983,16 @@ export function StoryGraph(props: {
                 case "canvasView":
                     setShowGrid(msg.grid !== false);
                     break;
+                case "simulationView":
+                    simulationKnownRef.current = true;
+                    paceRef.current = msg.view.pace;
+                    setPaceState(msg.view.pace);
+                    setAutoResumeState(msg.view.autoResume);
+                    setSimLensesState(msg.view.lenses);
+                    if (msg.carried) {
+                        retireLegacySimulation();
+                    }
+                    break;
                 case "availableModes":
                     setAvailableModes({
                         edit: msg.edit === true,
@@ -5080,7 +5045,8 @@ export function StoryGraph(props: {
             }
         };
         const stop = host.listen(onMessage);
-        post({ type: "ready" });
+        const simulation = readLegacySimulation();
+        post({ type: "ready", ...(simulation && { simulation }) });
         return stop;
     }, [applyGraph, applySimOverlay, doSwitchMode, saveEdits]);
 

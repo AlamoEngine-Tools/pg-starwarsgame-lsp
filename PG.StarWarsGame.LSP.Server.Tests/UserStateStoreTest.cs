@@ -129,6 +129,49 @@ public sealed class UserStateStoreTest
             new SetUserEntryParams("x", new DockSize(), null, null, new CanvasView())));
     }
 
+    // How a story is played forward and what its canvas leaves out while it runs: the simulator's speed,
+    // auto-resume and lenses. Per person, as the grid is.
+    [Fact]
+    public async Task SimulationView_IsKeptAtItsPath()
+    {
+        var fs = new MockFileSystem();
+        var view = new SimulationView
+        {
+            Pace = "step", TicksPerSecond = 4, AutoResume = false, ActiveOnly = false, HideFlow = true, HideLua = true
+        };
+        await Set(NewStore(fs),
+            new SetUserEntryParams("storyGraph/simulation", null, null, null, null, view));
+
+        var state = await new GetUserStateHandler(NewStore(fs)).Handle(new GetUserStateParams(),
+            CancellationToken.None);
+
+        var simulation = Assert.Single(state.Simulations);
+        Assert.Equal("storyGraph/simulation", simulation.Path);
+        Assert.Equal(view, simulation.Value);
+        var written = JsonNode.Parse(fs.File.ReadAllText(FilePath))!.AsObject();
+        Assert.Equal("aetswg.SimulationView",
+            (string?)written["simulations"]!["storyGraph/simulation"]!["_type"]);
+    }
+
+    [Fact]
+    public void SimulationView_PlaysAtOneTickPerSecondAndShowsThePathTakenByDefault()
+    {
+        Assert.Equal(
+            new SimulationView
+            {
+                Pace = "custom", TicksPerSecond = 1, AutoResume = true, ActiveOnly = true, HideFlow = false,
+                HideLua = false
+            },
+            new SimulationView());
+    }
+
+    [Fact]
+    public async Task SimulationViewBesideAnotherValue_IsRefused()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => Set(NewStore(new MockFileSystem()),
+            new SetUserEntryParams("x", null, null, null, new CanvasView(), new SimulationView())));
+    }
+
     [Fact]
     public async Task EntryWithNoValue_RemovesWhatIsAtItsPath()
     {

@@ -11,7 +11,7 @@ import {
     StorySimNodeStateDto,
     StorySimStepDto,
 } from "../../../protocol";
-import { type SimLenses } from "../SimDock";
+import { type SimLenses } from "../../../shared/simulationView";
 import { type RewardOptions } from "./rewardWiring";
 import { EditorSession } from "./session";
 

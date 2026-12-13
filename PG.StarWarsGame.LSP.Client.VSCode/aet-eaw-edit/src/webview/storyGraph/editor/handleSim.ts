@@ -19,7 +19,7 @@ import {
     resolvePath,
 } from "../../simPlayback";
 import { LIFECYCLE_TOKENS } from "../palette";
-import { type SimLenses } from "../SimDock";
+import { type SimLenses } from "../../../shared/simulationView";
 import { type Branches } from "./branches";
 import { type EditorCore } from "./core";
 import { canvasDrawsEdges, edgeTracer } from "./edgeTrace";
