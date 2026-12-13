@@ -694,9 +694,9 @@ function DecisionRow(props: {
             </button>
             <IconButton
                 icon="check"
-                title={quick?.title ?? l10n.t("No one-press answer")}
+                title={quick?.title ?? l10n.t("Open the row to answer")}
                 disabled={quick === null}
-                disabledReason={l10n.t("No one-press answer - open the row")}
+                disabledReason={l10n.t("Open the row to answer")}
                 onClick={() => quick?.run()}
             />
         </div>
@@ -1071,7 +1071,7 @@ function AnswerDialog(
                     />
                     {!item.battleKey && item.suggested ? (
                         <Button
-                            title={l10n.t("The change the event names")}
+                            title={l10n.t("Suggested change")}
                             onClick={() =>
                                 answer(() => actions.world(item.suggested!))
                             }

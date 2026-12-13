@@ -42,7 +42,7 @@ describe("SearchPlate", () => {
         assert.match(named, /title="Clear the search"/);
         assert.match(
             filterButton(plate({ resetLabel: "Clear the search" })),
-            /title="Clear the search - nothing is set"/,
+            /title="Clear the search - not set"/,
         );
     });
 

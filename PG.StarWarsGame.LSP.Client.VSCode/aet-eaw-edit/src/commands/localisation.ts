@@ -260,9 +260,7 @@ export function register(
                         ],
                         {
                             title: vscode.l10n.t("Convert Localisation File"),
-                            placeHolder: vscode.l10n.t(
-                                "Write it in which format?",
-                            ),
+                            placeHolder: vscode.l10n.t("Target format"),
                         },
                     );
                     if (!picked) {

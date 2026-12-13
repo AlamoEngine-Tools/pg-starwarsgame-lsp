@@ -255,7 +255,7 @@ export function HardpointsSection({
                                                 title={l10n.t("Move turret")}
                                                 disabled={!card.sweepable}
                                                 disabledReason={l10n.t(
-                                                    "No traverse declared",
+                                                    "No traverse",
                                                 )}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
@@ -315,9 +315,7 @@ export function HardpointsSection({
                                         card.tooltipKey !== null && (
                                             <span
                                                 className="detail card-type"
-                                                title={l10n.t(
-                                                    "This key resolves to no text",
-                                                )}
+                                                title={l10n.t("No text")}
                                             >
                                                 {card.tooltipKey}
                                             </span>

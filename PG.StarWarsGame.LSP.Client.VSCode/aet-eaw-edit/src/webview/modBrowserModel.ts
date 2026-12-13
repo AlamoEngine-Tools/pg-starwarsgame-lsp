@@ -335,7 +335,7 @@ export function campaignSetMenu(
                 setAt !== null
                     ? undefined
                     : named
-                      ? l10n.t("No member in this project")
+                      ? l10n.t("No campaign in this project")
                       : l10n.t("No Campaign_Set"),
         },
     };
@@ -832,11 +832,9 @@ export function rowInertReason(row: SymbolRow): string | undefined {
         return undefined;
     }
     if (row.origin === "missing") {
-        return l10n.t("Nothing defines this name");
+        return l10n.t("Not found");
     }
-    return row.packed
-        ? l10n.t("Packed - no file to open")
-        : l10n.t("Not an entry of its own");
+    return row.packed ? l10n.t("Packed - no file to open") : l10n.t("No entry");
 }
 
 /** The origins the search and a column filter offer: every layer, the root project first, then the game. */
@@ -947,7 +945,7 @@ export function actionChoices(
         reason,
     });
     if (!canOpen) {
-        const none = l10n.t("Not an entry of its own");
+        const none = l10n.t("No entry");
         return [
             [
                 disabled(choice("open", null, "Enter"), none),
@@ -1411,12 +1409,9 @@ export function problemMessage(entry: {
 }): string {
     switch (entry.reason) {
         case "missingTexture":
-            return l10n.t("No file holds the texture - {0}", entry.name);
+            return l10n.t("Texture not found - {0}", entry.name);
         case "missingParticleSystem":
-            return l10n.t(
-                "No file holds the particle system - {0}",
-                entry.name,
-            );
+            return l10n.t("Particle system not found - {0}", entry.name);
         case "clipTypeUnknown":
             return l10n.t(
                 "The game opens no animation of this name - {0}",
@@ -1659,9 +1654,9 @@ export function actionReasonLabel(reason: string): string {
         case "schema":
             return l10n.t("Defined by the schema");
         case "noModel":
-            return l10n.t("Names no model");
+            return l10n.t("No model");
         case "unpaired":
-            return l10n.t("No model by its name");
+            return l10n.t("No matching model");
         case "noEncyclopedia":
             return l10n.t("No encyclopedia text");
         case "planet":

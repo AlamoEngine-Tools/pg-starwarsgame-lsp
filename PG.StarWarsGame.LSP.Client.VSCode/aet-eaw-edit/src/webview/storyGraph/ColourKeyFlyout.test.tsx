@@ -128,6 +128,6 @@ describe("ColourKeyFlyout", () => {
         );
 
         assert.match(html, />Branches</);
-        assert.match(html, /No event in this view names a branch/);
+        assert.match(html, /No branches/);
     });
 });

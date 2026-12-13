@@ -560,7 +560,7 @@ function App(): React.JSX.Element {
                         disabledReason={
                             failed
                                 ? (reading.reason ?? "")
-                                : l10n.t("Nothing to report about this sound")
+                                : l10n.t("No problems")
                         }
                         onClick={() => undefined}
                     />

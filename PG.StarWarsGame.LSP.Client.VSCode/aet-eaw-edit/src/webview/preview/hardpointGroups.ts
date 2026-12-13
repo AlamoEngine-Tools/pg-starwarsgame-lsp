@@ -83,7 +83,7 @@ export function groupHardpoints(
  */
 export function typeLabel(type: string | null | undefined): string {
     if (type === null || type === undefined || type.trim() === "") {
-        return l10n.t("No type declared");
+        return l10n.t("No type");
     }
 
     const words = type

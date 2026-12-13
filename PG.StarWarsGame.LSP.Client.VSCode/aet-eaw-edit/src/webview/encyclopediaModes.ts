@@ -31,9 +31,7 @@ export function factionModes(
                 id: "0",
                 label: l10n.t("None"),
                 disabled: true,
-                disabledReason: l10n.t(
-                    "This card declares no faction frame, so there is none to draw.",
-                ),
+                disabledReason: l10n.t("No faction frame"),
             },
         ];
     }
@@ -46,10 +44,7 @@ export function factionModes(
         title: `${frame.slotName ?? l10n.t("Slot {0}", frame.slot)} - ${frame.textureName}`,
         disabled: lone,
         disabledReason: lone
-            ? l10n.t(
-                  "Only one faction frame is declared ({0}), so there is nothing to switch to.",
-                  frame.textureName,
-              )
+            ? l10n.t("Only one faction frame - {0}", frame.textureName)
             : undefined,
     }));
 }

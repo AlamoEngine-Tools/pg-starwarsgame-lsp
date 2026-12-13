@@ -789,7 +789,7 @@ public sealed class PreviewHandlersTest
         var result = await handler.Handle(new GetSoundParams { Path = path }, CancellationToken.None);
 
         Assert.Null(result.Transfer);
-        Assert.Equal("Sound 'data/audio/sfx/blast.wav' resolved but could not be read.", result.Error);
+        Assert.Equal("Sound 'data/audio/sfx/blast.wav' could not be read.", result.Error);
     }
 
     // ── an icon the mega texture packs (#498) ─────────────────────────────────

@@ -143,7 +143,7 @@ describe("AnimationsSection, the animation set (#164)", () => {
         assert.doesNotMatch(html, /class="pill-flag declared"/);
     });
 
-    it("says no animation is named after the set when it has none", () => {
+    it("names the model of a set with no animations", () => {
         const html = section(
             { ...pilot, current: "RI_PILOT.ALO", chosen: true },
             [],
@@ -151,7 +151,7 @@ describe("AnimationsSection, the animation set (#164)", () => {
 
         assert.match(
             html,
-            /<div class="field-note">No animations named after RI_PILOT<\/div>/,
+            /<div class="field-note">No animations found for the model RI_PILOT<\/div>/,
         );
         // Still there to pick another from.
         assert.match(html, /anim-set-pill/);

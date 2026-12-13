@@ -82,7 +82,7 @@ public enum DiagnosticGroup
     /// </remarks>
     Syntax = 12,
 
-    /// <summary>Suppression comments that name nothing valid or cover nothing</summary>
+    /// <summary>Invalid and unused suppression comments</summary>
     /// <remarks>
     ///     The suppression mechanism reporting on itself: directives that name nothing, name
     ///     something unparseable, or cover nothing.

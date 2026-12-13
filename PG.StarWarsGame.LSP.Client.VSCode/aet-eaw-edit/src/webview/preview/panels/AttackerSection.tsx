@@ -92,7 +92,7 @@ export function AttackerSection({
                             damageType: e.target.value,
                         }))
                     }
-                    title={l10n.t("Which damage type the shot does")}
+                    title={l10n.t("Damage type of the shot")}
                 >
                     {/* The reader's own value first when the tree does not
                                             declare it - a preset saved against another mod must not

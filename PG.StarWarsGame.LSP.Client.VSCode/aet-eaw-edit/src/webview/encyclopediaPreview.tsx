@@ -386,9 +386,7 @@ function App(): React.JSX.Element {
                         count={notices.length}
                         expanded={noticesOpen}
                         disabled={notices.length === 0}
-                        disabledReason={l10n.t(
-                            "Nothing to report about this card",
-                        )}
+                        disabledReason={l10n.t("No problems")}
                         title={l10n.t(
                             "{0} {1} about this card. Press to {2} them.",
                             notices.length,
@@ -491,7 +489,7 @@ function App(): React.JSX.Element {
                                     entry.shipNames.names.length === 0 && (
                                         <div className="dock-hint">
                                             {l10n.t(
-                                                "This object is wired up for individual names, but none could be read. See the notes for why.",
+                                                "No individual names could be read. See the notes.",
                                             )}
                                         </div>
                                     )}

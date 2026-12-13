@@ -395,7 +395,7 @@ function App(): React.JSX.Element {
                         disabledReason={
                             failed
                                 ? (shown.reading.reason ?? "")
-                                : l10n.t("Nothing to report about this texture")
+                                : l10n.t("No problems")
                         }
                         onClick={() => undefined}
                     />

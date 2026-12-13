@@ -74,7 +74,7 @@ export function AnimationsSection({
                     {sets === null
                         ? l10n.t("No animations")
                         : l10n.t(
-                              "No animations named after {0}",
+                              "No animations found for the model {0}",
                               setName(sets.current),
                           )}
                 </div>

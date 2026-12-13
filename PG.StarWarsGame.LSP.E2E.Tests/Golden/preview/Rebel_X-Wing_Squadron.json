@@ -180,7 +180,7 @@
         "Number": 6
       },
       "Severity": "error",
-      "Message": "'Rebel_X-Wing_Squadron' declares no tactical model, so there is nothing to draw.",
+      "Message": "'Rebel_X-Wing_Squadron' has no tactical model.",
       "HardpointId": null
     }
   ],

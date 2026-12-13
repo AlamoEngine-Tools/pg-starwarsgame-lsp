@@ -139,7 +139,7 @@ describe("PillSelect", () => {
         assert.match(html, /class="pill-select"/);
         assert.match(
             html,
-            /pill-clear" title="Clear the LOD - nothing is set"[^>]*disabled=""/,
+            /pill-clear" title="Clear the LOD - not set"[^>]*disabled=""/,
         );
     });
 

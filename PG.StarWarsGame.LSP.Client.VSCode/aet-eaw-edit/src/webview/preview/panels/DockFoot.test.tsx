@@ -55,7 +55,7 @@ describe("DockFoot", () => {
         assert.equal(buttons.length, 3);
         for (const button of buttons) {
             assert.match(button, /disabled=""/);
-            assert.match(button, /title="No skeleton loaded"/);
+            assert.match(button, /title="No skeleton"/);
         }
     });
 

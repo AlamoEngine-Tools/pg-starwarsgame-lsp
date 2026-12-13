@@ -1409,7 +1409,7 @@ function ModelPreview(): React.JSX.Element {
                       title: l10n.t("Repair all hardpoints"),
                       slot: "end-2",
                       disabled: combat.destroyed.size === 0,
-                      disabledReason: l10n.t("Nothing is destroyed"),
+                      disabledReason: l10n.t("No hardpoints destroyed"),
                       onPress: () => combat.destroyAll(false),
                   },
               ] satisfies DialAction[])
@@ -1467,9 +1467,7 @@ function ModelPreview(): React.JSX.Element {
                         count={notices.length}
                         expanded={problemsOpen}
                         disabled={notices.length === 0}
-                        disabledReason={l10n.t(
-                            "Nothing to report about this model",
-                        )}
+                        disabledReason={l10n.t("No problems")}
                         title={problemsTitle}
                         onClick={() => setProblemsOpen((open) => !open)}
                     />

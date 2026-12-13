@@ -343,7 +343,7 @@
     <value>'{0}' is defined in the base game or an archive - there is no workspace file to open.</value>
   </data>
   <data name="DefinitionLocator_DoesNotResolveAnyKnown" xml:space="preserve">
-    <value>'{0}' does not resolve to any known definition.</value>
+    <value>No definition found for '{0}'.</value>
   </data>
   <data name="DefinitionLocator_NothingResolve" xml:space="preserve">
     <value>Nothing to resolve.</value>
@@ -391,7 +391,7 @@
     <value>Duplicated singleton tags and misplaced or repeated elements</value>
   </data>
   <data name="DiagnosticGroupDescription_Suppression" xml:space="preserve">
-    <value>Suppression comments that name nothing valid or cover nothing</value>
+    <value>Invalid and unused suppression comments</value>
   </data>
   <data name="DiagnosticGroupDescription_Symbols" xml:space="preserve">
     <value>Unnamed objects, names defined more than once, and names whose CRC-32 collides</value>
@@ -520,7 +520,7 @@
     <value>'{0}' belongs to {1}, which is read-only. Copy the file into the project to override it, then edit the copy.</value>
   </data>
   <data name="EditBatch_UnknownEditor" xml:space="preserve">
-    <value>No editor '{0}' writes through this server.</value>
+    <value>Unknown editor '{0}'.</value>
   </data>
   <data name="EffectiveObject_AddedByVariant" xml:space="preserve">
     <value>added by variant</value>
@@ -901,7 +901,7 @@
     <value>Cannot convert: '{0}' does not exist.</value>
   </data>
   <data name="LocConvert_CannotConvertHoldsNoTranslations" xml:space="preserve">
-    <value>Cannot convert: '{0}' holds no translations.</value>
+    <value>Cannot convert: '{0}' has no translations.</value>
   </data>
   <data name="LocConvert_CannotConvertNotLocalisationFormat" xml:space="preserve">
     <value>Cannot convert '{0}': {1} is not a localisation format this understands.</value>
@@ -1183,7 +1183,7 @@
     <value>The game exited with code {0} before the debugger could attach.</value>
   </data>
   <data name="LuaDebugAdapter_LaunchConfigurationNamesNoGame" xml:space="preserve">
-    <value>The launch configuration names no game executable ('program').</value>
+    <value>The launch configuration has no game executable ('program').</value>
   </data>
   <data name="LuaDebugAdapter_NoFrameLevel" xml:space="preserve">
     <value>No frame with level {0}.</value>
@@ -1751,13 +1751,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>The samples of the game's SFX event '{0}' are not known: The baseline holds the game's names only.</value>
   </data>
   <data name="PreviewHandlers_SoundResolvedButCouldNot" xml:space="preserve">
-    <value>Sound '{0}' resolved but could not be read.</value>
+    <value>Sound '{0}' could not be read.</value>
   </data>
   <data name="PreviewHandlers_SoundWasNotFound" xml:space="preserve">
     <value>Sound '{0}' was not found. {1}</value>
   </data>
   <data name="PreviewHandlers_TextureResolvedButCouldNot" xml:space="preserve">
-    <value>Texture '{0}' resolved but could not be read.</value>
+    <value>Texture '{0}' could not be read.</value>
   </data>
   <data name="PreviewHandlers_TextureWasNotFound" xml:space="preserve">
     <value>Texture '{0}' was not found. {1}</value>
@@ -1793,7 +1793,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Death clone '{0}' is not defined in this project.</value>
   </data>
   <data name="PreviewScene_DeclaresNoTacticalModelSo" xml:space="preserve">
-    <value>'{0}' declares no tactical model, so there is nothing to draw.</value>
+    <value>'{0}' has no tactical model.</value>
   </data>
   <data name="PreviewScene_HardpointAttachesModelWhichWas" xml:space="preserve">
     <value>Hardpoint '{0}' attaches model '{1}', which was not found.</value>
@@ -2744,7 +2744,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value> See '{0}'.</value>
   </data>
   <data name="Suppressions_DeadEntries" xml:space="preserve">
-    <value>suppressions.json holds entries that suppress nothing - {0}.</value>
+    <value>suppressions.json has entries without effect - {0}.</value>
   </data>
   <data name="Suppressions_DeadEntry" xml:space="preserve">
     <value>'{0}' ({1})</value>
@@ -3146,19 +3146,19 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>End tag &lt;/{0}&gt; does not match &lt;{1}&gt;: Empire at War reads the file with a message, and Forces of Corruption drops the whole file.</value>
   </data>
   <data name="Suppression_NoRules" xml:space="preserve">
-    <value>Suppression directive names no rule and suppresses nothing.</value>
+    <value>The suppression has no rule and no effect.</value>
   </data>
   <data name="Suppression_UnknownRule" xml:space="preserve">
     <value>'{0}' is no rule id and suppresses nothing: Expected 'aetswg-&lt;group&gt;-&lt;number&gt;' or 'aetswg-&lt;group&gt;-*'.</value>
   </data>
   <data name="Suppression_NoSuchRule" xml:space="preserve">
-    <value>'{0}' names no rule and suppresses nothing.</value>
+    <value>Unknown rule '{0}'. The suppression has no effect.</value>
   </data>
   <data name="Suppression_NoSuchGroup" xml:space="preserve">
-    <value>'{0}' names no group and suppresses nothing.</value>
+    <value>Unknown group '{0}'. The suppression has no effect.</value>
   </data>
   <data name="Suppression_RetiredRule" xml:space="preserve">
-    <value>'{0}' names a retired rule and suppresses nothing.</value>
+    <value>Rule '{0}' is retired. The suppression has no effect.</value>
   </data>
   <data name="XmlStructure_NeverClosedEaw" xml:space="preserve">
     <value>&lt;{0}&gt; is never closed: Empire at War reads &lt;/{1}&gt; in its place with a message, and Forces of Corruption drops the whole file.</value>

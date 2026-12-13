@@ -135,7 +135,7 @@ export function AbilityCommandBar({
                         <div
                             className="stage-chrome status-bars"
                             role="group"
-                            aria-label={l10n.t("What the unit has left")}
+                            aria-label={l10n.t("Unit status")}
                         >
                             {poolRows(
                                 scene?.defence,

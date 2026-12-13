@@ -1602,7 +1602,7 @@ function App(): React.JSX.Element {
                                     disabled={k.disabled}
                                     title={
                                         k.disabled
-                                            ? l10n.t("None in the loaded rows")
+                                            ? l10n.t("None loaded")
                                             : undefined
                                     }
                                     onClick={() =>
@@ -1631,7 +1631,7 @@ function App(): React.JSX.Element {
                     active: applied.factions.length > 0,
                     reason:
                         choices.length === 0
-                            ? l10n.t("No affiliation in the loaded rows")
+                            ? l10n.t("No affiliations loaded")
                             : undefined,
                     content: (
                         <span className="tag-row">
@@ -1646,7 +1646,7 @@ function App(): React.JSX.Element {
                                     disabled={f.disabled}
                                     title={
                                         f.disabled
-                                            ? l10n.t("None in the loaded rows")
+                                            ? l10n.t("None loaded")
                                             : undefined
                                     }
                                     onClick={() =>
@@ -3173,7 +3173,7 @@ function ListSearch({
                             value: k.kind,
                             label: k.label,
                             disabledReason: k.disabled
-                                ? l10n.t("None in this list")
+                                ? l10n.t("None")
                                 : undefined,
                         }))}
                         disabled={noKinds}
@@ -3210,7 +3210,7 @@ function ListSearch({
                                 value: f.faction,
                                 label: f.label,
                                 disabledReason: f.disabled
-                                    ? l10n.t("None in this list")
+                                    ? l10n.t("None")
                                     : undefined,
                             }),
                         )}
@@ -3220,7 +3220,7 @@ function ListSearch({
                                 ? l10n.t(
                                       "Only a game object has an affiliation",
                                   )
-                                : l10n.t("No affiliation in this list")
+                                : l10n.t("No affiliations")
                         }
                         clearLabel={l10n.t(
                             "Clear the filter - {0}",

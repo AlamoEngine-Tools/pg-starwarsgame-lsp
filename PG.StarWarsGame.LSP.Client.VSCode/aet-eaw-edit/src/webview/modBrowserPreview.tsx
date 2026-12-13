@@ -987,11 +987,7 @@ function EntryList({
                         type="button"
                         className="entry-row"
                         disabled={!e.row?.page}
-                        title={
-                            e.row?.page
-                                ? undefined
-                                : l10n.t("Nothing defines this name")
-                        }
+                        title={e.row?.page ? undefined : l10n.t("Not found")}
                         onClick={() => e.row && onOpen(e.row)}
                     >
                         <span className="entry-name">{e.name}</span>

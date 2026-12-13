@@ -86,9 +86,7 @@ export function AbilitiesFlyout({
                                     disabled={
                                         abilityFacts(ability).length === 0
                                     }
-                                    disabledReason={l10n.t(
-                                        "This ability declares nothing else",
-                                    )}
+                                    disabledReason={l10n.t("No details")}
                                     onClick={() =>
                                         setInfoAbility((open) =>
                                             open === ability.type

@@ -31,7 +31,7 @@ const pill = (props: {
                 {
                     value: "Planet",
                     label: "Planet (0)",
-                    disabledReason: "None in this list",
+                    disabledReason: "None",
                 },
             ]}
             title="Behaves like - All kinds"
@@ -81,7 +81,7 @@ describe("PillMultiSelect", () => {
         );
         assert.match(
             html,
-            /<label class="check-field" title="None in this list"><input type="checkbox" disabled="" value="Planet"\/><span>Planet \(0\)/,
+            /<label class="check-field" title="None"><input type="checkbox" disabled="" value="Planet"\/><span>Planet \(0\)/,
         );
     });
 
@@ -127,7 +127,7 @@ describe("PillMultiSelect", () => {
     it("keeps the clear button while nothing is picked, disabled with the reason", () => {
         assert.match(
             pill({}),
-            /pill-clear" title="Clear the filter - Behaves like - nothing is set"[^>]*disabled=""/,
+            /pill-clear" title="Clear the filter - Behaves like - not set"[^>]*disabled=""/,
         );
         assert.match(
             pill({

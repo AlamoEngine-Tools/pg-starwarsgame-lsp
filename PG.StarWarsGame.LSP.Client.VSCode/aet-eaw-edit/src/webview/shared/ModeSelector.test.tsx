@@ -150,7 +150,7 @@ describe("ModeSelector", () => {
                 label="Skeleton"
                 value="off"
                 disabled
-                disabledReason="No skeleton loaded"
+                disabledReason="No skeleton"
                 options={[
                     { id: "off", label: "Off", title: "No skeleton" },
                     { id: "always", label: "Always" },
@@ -163,7 +163,7 @@ describe("ModeSelector", () => {
         assert.equal(buttons.length, 2);
         for (const button of buttons) {
             assert.match(button, /disabled=""/);
-            assert.match(button, /title="No skeleton loaded"/);
+            assert.match(button, /title="No skeleton"/);
         }
         assert.match(html, /role="radiogroup"[^>]*aria-disabled="true"/);
     });

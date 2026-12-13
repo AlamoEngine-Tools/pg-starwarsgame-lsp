@@ -107,7 +107,7 @@ describe("STY-05", () => {
             { label: "Ungrouped", holds: "1 campaign" },
         ]);
         expect(await menuOf("Rename_Set")).toEqual([
-            { label: "Rename set...", disabled: true, side: "No member in this project" },
+            { label: "Rename set...", disabled: true, side: "No campaign in this project" },
         ]);
     });
 

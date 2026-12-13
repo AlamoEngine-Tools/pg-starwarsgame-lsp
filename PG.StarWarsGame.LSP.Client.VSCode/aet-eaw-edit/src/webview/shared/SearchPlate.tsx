@@ -364,7 +364,7 @@ export function SearchPlate({
                     disabledReason={
                         resetLabel === undefined
                             ? l10n.t("Clear all filters - no filters are set")
-                            : l10n.t("{0} - nothing is set", resetLabel)
+                            : l10n.t("{0} - not set", resetLabel)
                     }
                     onClick={onReset}
                 />

@@ -195,7 +195,7 @@ export function weaponTitle(row: WeaponRow): string {
 
     return row.arcs.length > 0
         ? l10n.t("Draw this weapon's cone")
-        : l10n.t("This weapon declares no range, so there is no cone to draw");
+        : l10n.t("No range");
 }
 
 /** Same, for the fire-bone buttons: a bone off the hardpoint's model is not in the hull's tree. */

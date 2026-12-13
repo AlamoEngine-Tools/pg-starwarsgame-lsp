@@ -43,9 +43,7 @@ const TABLES: readonly { id: GeometryTable; label: string; title: string }[] = [
     {
         id: "boneMapping",
         label: l10n.t("Bone mapping"),
-        title: l10n.t(
-            "Which model bone each local bone slot of this sub-mesh resolves to",
-        ),
+        title: l10n.t("Model bone of each local bone slot"),
     },
 ];
 

@@ -416,9 +416,7 @@ function parameterSection(extras: MaterialExtras): InspectorSection {
         rows,
         note:
             rows.length === 0
-                ? l10n.t(
-                      "This sub-mesh binds no parameters, so its shader draws with whatever its own header declares.",
-                  )
+                ? l10n.t("No parameters. The shader uses its own defaults.")
                 : undefined,
     };
 }

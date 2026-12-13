@@ -68,10 +68,7 @@ describe("encyclopediaIconTitle: the stale case", () => {
 describe("encyclopediaIconTitle: no icon", () => {
     for (const absent of [null, undefined]) {
         it(`reports plainly when the icon is ${absent}`, () => {
-            assert.equal(
-                encyclopediaIconTitle(absent),
-                "No icon resolved for this object",
-            );
+            assert.equal(encyclopediaIconTitle(absent), "No icon");
         });
     }
 });

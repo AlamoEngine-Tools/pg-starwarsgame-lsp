@@ -407,13 +407,13 @@ describe("rowInertReason", () => {
     it("says why any other row does nothing", () => {
         assert.equal(
             rowInertReason({ ...row, origin: "missing" }),
-            "Nothing defines this name",
+            "Not found",
         );
         assert.equal(
             rowInertReason({ ...row, origin: "game", packed: true }),
             "Packed - no file to open",
         );
-        assert.equal(rowInertReason(row), "Not an entry of its own");
+        assert.equal(rowInertReason(row), "No entry");
     });
 });
 
@@ -633,8 +633,8 @@ describe("actionChoices", () => {
     it("offers only copying the name of a row that is no entry of its own", () => {
         assert.deepEqual(summary(actionChoices(false, undefined)), [
             [
-                ["open", "Open", "Not an entry of its own"],
-                ["definition", "Go to definition", "Not an entry of its own"],
+                ["open", "Open", "No entry"],
+                ["definition", "Go to definition", "No entry"],
             ],
             [["copyName", "Copy name", null]],
         ]);
@@ -729,7 +729,7 @@ describe("campaignSetMenu (#386)", () => {
     it("stays, disabled with the reason, where there is nothing to rename", () => {
         const foreign = campaignSetMenu([{ setAt: null }, {}], true);
         assert.equal(foreign.choice.disabled, true);
-        assert.equal(foreign.choice.reason, "No member in this project");
+        assert.equal(foreign.choice.reason, "No campaign in this project");
 
         const loose = campaignSetMenu([{ setAt: at }], false);
         assert.equal(loose.choice.disabled, true);
@@ -928,14 +928,14 @@ describe("problemMessage", () => {
                 name: "sd_missing.dds",
                 reason: "missingTexture",
             }),
-            "No file holds the texture - sd_missing.dds",
+            "Texture not found - sd_missing.dds",
         );
         assert.equal(
             problemMessage({
                 name: "p_missing.alo",
                 reason: "missingParticleSystem",
             }),
-            "No file holds the particle system - p_missing.alo",
+            "Particle system not found - p_missing.alo",
         );
     });
 

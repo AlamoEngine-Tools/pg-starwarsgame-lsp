@@ -629,9 +629,7 @@ export function poolRows(
                                 ? ""
                                 : ` - ${defence.shieldArmorType}`,
                         )
-                      : l10n.t(
-                            "not in play - this object declares Shield_Points but not SHIELDED",
-                        ),
+                      : l10n.t("not in play - Shield_Points without SHIELDED"),
             title: l10n.t("Shield_Points, defended by Shield_Armor_Type"),
             // Empty for either reason: a shield the object never raises protects nothing, and one
             // whose generators are gone has stopped protecting. The bar says what is between a

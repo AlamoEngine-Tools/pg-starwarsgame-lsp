@@ -44,7 +44,7 @@ export function PillClear({
             disabledReason={
                 pillDisabledReason ??
                 restingReason ??
-                l10n.t("{0} - nothing is set", label)
+                l10n.t("{0} - not set", label)
             }
             onClick={(event) => {
                 // The button is disabled by what it does, so the focus goes to the pill's list.

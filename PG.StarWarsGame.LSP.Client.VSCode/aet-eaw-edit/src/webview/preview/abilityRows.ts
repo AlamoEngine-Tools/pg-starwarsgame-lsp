@@ -284,10 +284,7 @@ export function abilityRows(
             drivesSomething,
             title: drivesSomething
                 ? l10n.t("Show what {0} drives on this model", ability.type)
-                : l10n.t(
-                      "{0} drives nothing on this model - it is an order, not an effect",
-                      ability.type,
-                  ),
+                : l10n.t("{0} - no effect on this model", ability.type),
         };
     });
 }
@@ -321,7 +318,7 @@ function detailOf(
     }
 
     // Said on the row because the ability declares nothing else: `TIE_Phantom`'s STEALTH is a type
-    // and an icon, so without this the row read "no effects, bones or clips declared" beside a key
+    // and an icon, so without this the row read "no effects, bones or clips" beside a key
     // that cloaks the ship.
     if (revealsStealth(ability.type)) {
         parts.push(l10n.t("hides the base mesh, shows the stealth mesh"));
@@ -357,7 +354,7 @@ function detailOf(
     }
 
     return parts.length === 0
-        ? l10n.t("no effects, bones or clips declared")
+        ? l10n.t("no effects, bones or clips")
         : parts.join(" - ");
 }
 
@@ -388,10 +385,7 @@ function num(value: number): string {
  */
 export function gotoDefinitionTitle(row: AbilityRow): string {
     return row.definition === null
-        ? l10n.t(
-              "{0} names no ability block, so there is nothing to open",
-              row.type,
-          )
+        ? l10n.t("{0} - no ability block", row.type)
         : l10n.t("Open where {0} is defined", row.definition);
 }
 
@@ -404,7 +398,7 @@ export function gotoDefinitionTitle(row: AbilityRow): string {
  * what does the game say it does, and what will pressing it show me.
  *
  * A key that drives nothing is DISABLED and gets a fourth line saying why: {@link AbilityRow.title}
- * carries "drives nothing on this model - it is an order, not an effect". A dead control that
+ * carries "no effect on this model". A dead control that
  * cannot explain itself is worse than no control. A key that does drive something needs no such
  * line: its detail already says what, and pressing it shows you.
  */

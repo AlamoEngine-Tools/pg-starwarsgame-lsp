@@ -19,7 +19,7 @@ export function encyclopediaIconTitle(
     icon: EncyclopediaIcon | null | undefined,
 ): string {
     if (!icon) {
-        return l10n.t("No icon resolved for this object");
+        return l10n.t("No icon");
     }
     if (icon.isMegaTextureStale) {
         return l10n.t(

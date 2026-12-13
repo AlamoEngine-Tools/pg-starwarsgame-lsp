@@ -101,13 +101,10 @@ describe("DataTable", () => {
 
     it("greys an inert row and says why on it, rather than leaving it out", () => {
         const html = table({
-            inert: (r) => (r.defined ? undefined : "Nothing defines this name"),
+            inert: (r) => (r.defined ? undefined : "Not found"),
         });
 
-        assert.match(
-            html,
-            /class="inert"[^>]*title="Nothing defines this name"/,
-        );
+        assert.match(html, /class="inert"[^>]*title="Not found"/);
         assert.equal(html.match(/<tr data-row-index/g)?.length, 3);
     });
 

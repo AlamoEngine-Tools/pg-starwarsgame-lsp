@@ -300,7 +300,7 @@ describe("abilityRows", () => {
         const rows = abilityRows([ability({ type: "SPREAD_OUT" })], new Map());
 
         assert.equal(rows[0].drivesSomething, false);
-        assert.match(rows[0].title, /nothing on this model/i);
+        assert.match(rows[0].title, /no effect on this model/);
     });
 
     it("gives the blast a switch where its block says how long it charges", () => {
@@ -505,7 +505,7 @@ describe("gotoDefinitionTitle", () => {
         const [row] = abilityRows([ability({ type: "SPREAD_OUT" })], new Map());
 
         assert.match(gotoDefinitionTitle(row), /SPREAD_OUT/);
-        assert.match(gotoDefinitionTitle(row), /nothing to open/i);
+        assert.match(gotoDefinitionTitle(row), /no ability block/);
     });
 });
 
@@ -548,7 +548,7 @@ describe("abilityBarTitle", () => {
     it("says an order drives nothing, since its key is disabled and must explain itself", () => {
         const [row] = abilityRows([ability({ type: "SPREAD_OUT" })], new Map());
 
-        assert.match(abilityBarTitle(row), /nothing on this model/i);
+        assert.match(abilityBarTitle(row), /no effect on this model/);
     });
 });
 

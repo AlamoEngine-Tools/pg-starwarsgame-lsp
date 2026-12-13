@@ -119,13 +119,13 @@ describe("SeverityTag", () => {
                 count={0}
                 title="Read the problems"
                 disabled
-                disabledReason="Nothing to report about this card"
+                disabledReason="No problems"
                 onClick={() => undefined}
             />,
         );
 
         assert.match(html, /disabled/);
-        assert.match(html, /title="Nothing to report about this card"/);
+        assert.match(html, /title="No problems"/);
     });
 
     it("reports whether the panel it opens is open, where a panel tracks that", () => {

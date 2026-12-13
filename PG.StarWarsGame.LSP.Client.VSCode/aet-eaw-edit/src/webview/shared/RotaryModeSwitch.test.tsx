@@ -85,13 +85,13 @@ describe("RotaryModeSwitch", () => {
             {
                 ...reset,
                 disabled: true,
-                disabledReason: "Nothing is destroyed",
+                disabledReason: "No hardpoints destroyed",
             },
         ]);
 
         assert.match(
             html,
-            /class="rotary-action at-start" title="Nothing is destroyed" aria-label="Nothing is destroyed" disabled=""/,
+            /class="rotary-action at-start" title="No hardpoints destroyed" aria-label="No hardpoints destroyed" disabled=""/,
         );
     });
 });
