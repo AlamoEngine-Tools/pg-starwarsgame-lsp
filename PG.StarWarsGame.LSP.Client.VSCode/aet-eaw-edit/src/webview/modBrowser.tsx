@@ -74,7 +74,6 @@ import {
     groupColumnLabel,
     groupIcon,
     groupSummary,
-    isLocalisationList,
     isGenericRelation,
     isReference,
     keptOnRefresh,
@@ -82,6 +81,7 @@ import {
     factionChoices,
     listColumns,
     listKind,
+    LANGUAGE_FILES,
     listedInPlace,
     loadedKindCounts,
     loadedFactionCounts,
@@ -119,7 +119,6 @@ import {
     sameId,
     SearchFilter,
     storyEntryIcon,
-    targetList,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
@@ -179,6 +178,8 @@ import { soundCanvasCss } from "./sound/soundCanvasCss";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
+    ModBrowserEntryTarget,
+    ModBrowserPath,
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
 
@@ -1181,14 +1182,42 @@ function App(): React.JSX.Element {
             goToRow(node.row);
             return;
         }
-        if ((await fetchNode(node))?.open?.reason) {
+        const opened = await fetchNode(node);
+        if (opened?.open?.reason) {
             select(node);
+            return;
+        }
+        if (opened?.opens) {
+            const held = await heldBy(node, opened, opened.opens.id);
+            if (held) {
+                expand(node, true);
+                await openEntry(held);
+            }
             return;
         }
         expand(node, true);
         setCurrent(node);
         setTabs((known) => openPreview(known, tabKey(node), node));
-        void fetchPreview(node);
+        // A localisation file's tab is the grid, which reads the file itself.
+        if (!opened?.grid) {
+            void fetchPreview(node);
+        }
+    };
+
+    /** An entry one of a node's relations holds, by its id: the file a language opens as. */
+    const heldBy = async (
+        node: EntryNode,
+        opened: GetSymbolNodeResult,
+        id: string,
+    ): Promise<EntryNode | undefined> => {
+        for (const relation of opened.relations.filter(listedInPlace)) {
+            const list = relationOf(node, relation);
+            const row = await rowOf(list, id);
+            if (row) {
+                return entryOf(list, row);
+            }
+        }
+        return undefined;
     };
 
     /** The entry's preview, asked for once per entry, and again when the index has changed (`again`). */
@@ -1312,15 +1341,38 @@ function App(): React.JSX.Element {
     };
 
     /**
+     * The way down to an entry of no list of its own - a localisation file - from where the server lists
+     * it; undefined for one the project does not have.
+     */
+    const pathTo = async (
+        target: ModBrowserEntryTarget,
+    ): Promise<ModBrowserPath | undefined> => {
+        const found = await request(GET_SYMBOL_NODE, target.entry);
+        const under = found?.listedUnder;
+        if (!found?.entry || !under) {
+            return undefined;
+        }
+        return {
+            outline: target.outline,
+            list: under.page,
+            steps: [
+                { id: under.id },
+                { relation: LANGUAGE_FILES, id: found.entry.id },
+            ],
+        };
+    };
+
+    /**
      * Goes to an entry a command named (#386): its list, then each row down to it, unfolded in the
      * rail, the last one opened. A step that finds nothing leaves the browser on what was found.
      */
     const goTo = async (
-        to: ModBrowserTarget,
+        target: ModBrowserTarget,
         pages: readonly SymbolPageSummary[],
     ): Promise<void> => {
-        const top = targetList(pages, to.list);
-        if (top === undefined) {
+        const to = "entry" in target ? await pathTo(target) : target;
+        const top = pages.find((p) => p.page === to?.list);
+        if (to === undefined || top === undefined) {
             return;
         }
         let list: ListNode = {
@@ -1657,7 +1709,9 @@ function App(): React.JSX.Element {
         }
         for (const entry of opened) {
             void fetchNode(entry, true);
-            void fetchPreview(entry, true);
+            if (!nodes[entry.key]?.grid) {
+                void fetchPreview(entry, true);
+            }
         }
         // Only a change of the index asks again: the rows are read as they are at that moment.
     }, [refreshed]);
@@ -1994,10 +2048,8 @@ function App(): React.JSX.Element {
     const newTiles = activeTab
         ? newTilesNotice(previews[tabKey(activeTab)]?.newTiles ?? [])
         : null;
-    // A localisation file's own list is shown as the grid (#384): the table of its keys is the
-    // grid's, with their texts.
-    const localisation =
-        !activeTab && isLocalisationList(list.page, list.parent?.relation);
+    // A localisation file's page is the grid (#384, #386).
+    const grid = activeTab ? nodes[activeTab.key]?.grid : undefined;
     const selectedRow =
         current?.kind === "entry" && current.key.startsWith(`${list.key}\n`)
             ? current.row.id
@@ -2022,10 +2074,7 @@ function App(): React.JSX.Element {
             return;
         }
         const key = at.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
-        const row =
-            activeTab || localisation
-                ? undefined
-                : rows.find((r) => r.id === key);
+        const row = activeTab ? undefined : rows.find((r) => r.id === key);
         if (row && rowInertReason(row) === undefined) {
             void act("definition", entryOf(list, row));
         }
@@ -2108,9 +2157,7 @@ function App(): React.JSX.Element {
                                 )}
                             </span>
                         ))}
-                        {/* How much of a list is loaded. Not for a localisation file's list: its page
-                        is the grid, which counts its own rows on the line under its table. */}
-                        {!activeTab && !localisation && (
+                        {!activeTab && (
                             <span className="end">
                                 {l10n.t(
                                     "{0} of {1}",
@@ -2119,7 +2166,8 @@ function App(): React.JSX.Element {
                                 )}
                             </span>
                         )}
-                        {activeTab && (
+                        {/* The grid is no page of tiles: its tools are its own. */}
+                        {activeTab && !grid && (
                             <span className="end crumb-tools">
                                 {/* The tiles the page gained since its layout was saved: reported, never placed (#347). */}
                                 {newTiles !== null && (
@@ -2152,7 +2200,15 @@ function App(): React.JSX.Element {
                             </span>
                         )}
                     </header>
-                    {activeTab ? (
+                    {grid ? (
+                        <div className="loc-page">
+                            <LocalisationPage
+                                page={grid.page}
+                                files={grid.files}
+                                label={grid.label}
+                            />
+                        </div>
+                    ) : activeTab ? (
                         <TabContent
                             node={activeTab}
                             preview={previews[tabKey(activeTab)]}
@@ -2193,18 +2249,6 @@ function App(): React.JSX.Element {
                                     : undefined
                             }
                         />
-                    ) : localisation ? (
-                        <div className="loc-page">
-                            <LocalisationPage
-                                page={list.page}
-                                files={
-                                    summary.pages.find(
-                                        (p) => p.page === list.page,
-                                    )?.files ?? []
-                                }
-                                label={list.label}
-                            />
-                        </div>
                     ) : (
                         <ListPage
                             label={list.label}

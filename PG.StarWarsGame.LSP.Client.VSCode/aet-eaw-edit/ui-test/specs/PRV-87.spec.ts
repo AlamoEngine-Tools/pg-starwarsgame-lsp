@@ -1,5 +1,5 @@
-// PRV-87: the Localisation and Story outlines (#384, #497) - a localisation file's list opens as the grid,
-// and the Story outline is the Campaign list by campaign set, in the shape the Campaign Editor view had: a set
+// PRV-87: the Localisation and Story outlines (#386, #497) - Text and Credits list their languages, each with
+// its files, a language of one file opens that file as the grid, and the Story outline is the Campaign list by campaign set, in the shape the Campaign Editor view had: a set
 // says what it holds, a campaign under it is named by the faction it is played as and lists its stories in its
 // own place, each as its faction with who plays it, and a story lists its plot files, battles and script in its.
 // On top of that shape: a campaign's map with its planets, a plot file's events with what each waits for and
@@ -77,13 +77,27 @@ describe("PRV-87", () => {
         await serverReady();
     });
 
-    it("opens a localisation file's list as the grid", async () => {
+    it("lists the texts' and the credits' languages, and opens a language's file as the grid", async () => {
         await openOutline("Localisation");
         await inNewestWebview(async () => {
-            await railClick(await topList(/^mastertextfile_english\.dat$/i));
+            await topList(/^Text$/);
+            expect((await rail()).filter((n) => n.depth === 0).map((n) => n.label)).toEqual(["Text", "Credits"]);
+            await railClick("Text");
+            await tableReady();
+            // A row a language, once, with its files; no row per key.
+            expect(await columns()).toEqual(["Name", "Files", "Origin"]);
+            const english = (await rows()).filter((r) => r.cells[0] === "ENGLISH");
+            expect(english).toHaveLength(1);
+            expect(english[0].cells[1]).toMatch(/^mastertextfile_english\.dat$/i);
+
+            // The file stands beneath its language. The language has no other, so it opens that file.
+            await railExpand("ENGLISH", 1);
+            expect((await holds("ENGLISH", 1)).map((l) => l.toLowerCase())).toEqual(["mastertextfile_english.dat"]);
+            await railDoubleClick("ENGLISH", 1);
 
             // The grid, inside the browser's own tab: a key column and the file's one language.
             expect(await gridColumns()).toEqual(["Key", "ENGLISH"]);
+            expect((await tabs()).find((t) => t.on)?.name.toLowerCase()).toBe("mastertextfile_english.dat");
             // The grid is the page's one table: the browser's own table of rows is not drawn beside it.
             expect(
                 await browser.execute(() =>
@@ -295,6 +309,8 @@ describe("PRV-87", () => {
         await pickQuickItem(file!.label);
         await inNewestWebview(async () => {
             expect(await gridColumns()).toEqual(["Key", "ENGLISH"]);
+            // It stands beneath its language, unfolded and selected.
+            expect((await rail()).find((n) => n.selected)).toMatchObject({ depth: 2 });
         });
         expect((await tabLabels()).filter((t) => t.startsWith("Loc: "))).toEqual([]);
 

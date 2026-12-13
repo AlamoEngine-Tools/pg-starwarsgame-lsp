@@ -1,7 +1,7 @@
 // The localisation and credits grids, as the SET and PRJ tests read them. All but the two openers run inside
 // the grid's webview. The grid is the shared table (#384), inside the grid's frame.
 import { browser } from "@wdio/globals";
-import { openOutline, rail, railClick } from "./modBrowser.js";
+import { openOutline, rail, railExpand } from "./modBrowser.js";
 import { inNewestWebview } from "./storyGraph.js";
 
 /** The grid's table. */
@@ -14,19 +14,75 @@ export const GRID_ROWS = `${GRID} tbody tr[data-row-key]`;
 export const GRID_SCROLL = ".grid-frame .data-table-scroll";
 
 /**
- * Opens a localisation file's grid where the grid is shown (#384): as the page of the file's list in the
- * Mod Browser's Localisation outline. The file is named as the outline lists it - a set of language files
- * by the set's name - and the project only where the window runs several.
+ * Opens a localisation file's grid the way a reader does (#386): the Localisation outline's Text or Credits,
+ * the first language that holds the file, then the file. The file is named as the outline lists it - a set
+ * of language files by the set's name. `project` is the window's project, where it runs several; `layer`
+ * the one whose file it is, where a dependency's carries the same name.
  */
-export async function openTextPage(file: string, project?: string): Promise<void> {
+export async function openTextPage(file: string, project?: string, layer?: string): Promise<void> {
     await openOutline("Localisation", project);
     await inNewestWebview(async () => {
-        await browser.waitUntil(
-            async () => (await rail()).some((n) => n.depth === 0 && n.label.toLowerCase() === file.toLowerCase()),
-            { timeout: 120_000, timeoutMsg: `The Localisation outline lists no '${file}'` },
-        );
-        await railClick(file);
+        for (const list of ["Text", "Credits"]) {
+            await browser.waitUntil(async () => (await rail()).some((n) => n.depth === 0 && n.label === list), {
+                timeout: 120_000,
+                timeoutMsg: `The Localisation outline has no list '${list}'`,
+            });
+            if ((await rail()).find((n) => n.depth === 0 && n.label === list)?.inert) {
+                continue;
+            }
+            await railExpand(list, 0);
+            for (const language of await languagesOf(list)) {
+                await railExpand(language, 1);
+                if (await openFileRow(file, layer)) {
+                    return;
+                }
+                // Folded again, so the next language's files are the only ones unfolded.
+                await railFold(language);
+            }
+            await railFold(list);
+        }
+        throw new Error(`The Localisation outline lists no '${file}'${layer ? ` of ${layer}` : ""}`);
     });
+}
+
+/** The languages a list of the Localisation outline holds, as its rail lists them. */
+async function languagesOf(list: string): Promise<string[]> {
+    const nodes = await rail();
+    const at = nodes.findIndex((n) => n.depth === 0 && n.label === list);
+    const end = nodes.findIndex((n, i) => i > at && n.depth === 0);
+    return nodes.slice(at + 1, end < 0 ? undefined : end).filter((n) => n.depth === 1).map((n) => n.label);
+}
+
+async function railFold(label: string): Promise<void> {
+    await browser.execute((name: string) => {
+        const row = Array.from(document.querySelectorAll('nav.rail [role="treeitem"][aria-expanded="true"]')).find(
+            (n) => (n.querySelector(".label")?.textContent ?? "").trim() === name,
+        );
+        (row?.querySelector(".twisty") as HTMLElement | null)?.click();
+    }, label);
+    await browser.pause(200);
+}
+
+/** Opens the unfolded file row of a name, and of a layer where one is given; false where there is none. */
+async function openFileRow(file: string, layer?: string): Promise<boolean> {
+    const index = await browser.execute(
+        (name: string, of: string | null) => {
+            const row = Array.from(document.querySelectorAll('nav.rail [role="treeitem"]')).find(
+                (n) =>
+                    n.querySelectorAll(".guide").length === 2 &&
+                    (n.querySelector(".label")?.textContent ?? "").trim().toLowerCase() === name.toLowerCase() &&
+                    (of === null || (n.querySelector(".aside")?.textContent ?? "").trim() === of),
+            );
+            return row?.getAttribute("data-index") ?? null;
+        },
+        file,
+        layer ?? null,
+    );
+    if (index === null) {
+        return false;
+    }
+    await (await browser.$(`nav.rail [data-index="${index}"]`)).doubleClick();
+    return true;
 }
 
 /**

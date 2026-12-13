@@ -14,7 +14,6 @@ import type {
     SymbolLayer,
     SymbolLocation,
     SymbolOutline,
-    SymbolPageSummary,
     SymbolRow,
     SymbolStep,
     PreviewTile,
@@ -26,8 +25,12 @@ import type { SearchMode } from "./shared/searchPattern";
 const XML_PREFIX = "xml:";
 /** A Scripts outline list: the scripts in one folder under Data/Scripts. */
 const SCRIPTS_PREFIX = "scripts:";
-/** A Localisation outline list (#384): one localisation file, by its path. */
-const LOCALISATION_PREFIX = "loc:";
+/** The two lists of the Localisation outline (#386): the languages of the texts, and of the credits. */
+const TEXT_LIST = "loc:text";
+const CREDITS_LIST = "loc:credits";
+/** The page a localisation file is an entry of, and the relation of a language that holds its files. */
+const LOCALISATION_FILES = "loc:files";
+export const LANGUAGE_FILES = "files";
 /** The page a story and its battles are entries of (#497): one campaign's, by its name. */
 const STORY_PREFIX = "story:";
 /** The list of campaigns, and a faction's page of its campaigns: lists of campaign rows. */
@@ -61,24 +64,6 @@ const ROUTE_LIST = "xml:TradeRoute";
 const STORY_LIST = "stories";
 const EVENT_LIST = "events";
 
-/** A path's last part, whichever separator it is written with. */
-function fileName(path: string): string {
-    return path.slice(
-        Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
-    );
-}
-
-/**
- * Whether a list is a localisation file's own - the list whose page is the grid (#384). A relation
- * of one of its keys is a list like any other.
- */
-export function isLocalisationList(
-    page: string,
-    relation: string | undefined,
-): boolean {
-    return relation === undefined && page.startsWith(LOCALISATION_PREFIX);
-}
-
 /**
  * Whether a picked outline opens afresh. The one already shown keeps the browser as it was left:
  * its lists, tabs and searches.
@@ -88,33 +73,6 @@ export function opensOutline(
     picked: SymbolOutline,
 ): boolean {
     return picked !== shown;
-}
-
-/** A path as one key, however its separators and its case are written. */
-function pathKey(path: string): string {
-    return path.replace(/\\/g, "/").toLowerCase();
-}
-
-/**
- * The list of an outline a target names (#386): by its page, or as the page read from the file it
- * names - a language of a set of language files is the set's page.
- */
-export function targetList(
-    pages: readonly SymbolPageSummary[],
-    list: string,
-): SymbolPageSummary | undefined {
-    const file = pathKey(list);
-    return (
-        pages.find((p) => p.page === list) ??
-        pages.find((p) =>
-            (p.files?.length
-                ? p.files
-                : p.page.startsWith(LOCALISATION_PREFIX)
-                  ? [p.page.slice(LOCALISATION_PREFIX.length)]
-                  : []
-            ).some((f) => pathKey(f) === file),
-        )
-    );
 }
 
 /** Whether two row ids are one: the server looks a row up by its id in any case. */
@@ -506,15 +464,16 @@ export function pageLabel(page: string): string {
             return l10n.t("Values");
         case CAMPAIGN_MAP:
             return l10n.t("Campaign Map");
+        case TEXT_LIST:
+            return l10n.t("Text");
+        case CREDITS_LIST:
+            return l10n.t("Credits");
         default:
             if (page.startsWith(XML_PREFIX)) {
                 return page.slice(XML_PREFIX.length);
             }
             if (page.startsWith(SCRIPTS_PREFIX)) {
                 return page.slice(SCRIPTS_PREFIX.length);
-            }
-            if (page.startsWith(LOCALISATION_PREFIX)) {
-                return fileName(page.slice(LOCALISATION_PREFIX.length));
             }
             if (page.startsWith(STORY_PREFIX)) {
                 return page.slice(STORY_PREFIX.length);
@@ -554,12 +513,13 @@ export function pageIcon(page: string): IconName {
             return "campaign";
         case "xml:Faction":
             return "flag";
+        case TEXT_LIST:
+        case CREDITS_LIST:
+        case LOCALISATION_FILES:
+            return "localisation";
         default:
             if (page.startsWith(SCRIPTS_PREFIX)) {
                 return "script";
-            }
-            if (page.startsWith(LOCALISATION_PREFIX)) {
-                return "localisation";
             }
             if (page.startsWith(STORY_PREFIX)) {
                 return "campaign";
@@ -630,6 +590,8 @@ export function relationIcon(relation: string): IconName {
             return "aiTrigger";
         case "raisedBy":
             return "script";
+        case LANGUAGE_FILES:
+            return "localisation";
         default:
             return EVENT_LISTS.has(relation) ? "trigger" : "tag";
     }
@@ -750,6 +712,8 @@ export function relationLabel(relation: string): string {
             return l10n.t("Raised by");
         case "listenedBy":
             return l10n.t("Listened for by");
+        case LANGUAGE_FILES:
+            return l10n.t("Files");
         default:
             return relation;
     }
@@ -1086,16 +1050,13 @@ export function columnTable(kind: string): string {
 
 /**
  * A kind's columns, in their own order. Most say what an entry is and behaves like. An enum's values
- * list the name XML writes and what the engine uses; a localisation file's keys how far each is
- * translated; a campaign the faction it is played as and its set; a route its two ends; a story who
- * plays its faction, a battle its place in its story and a plot file whether its manifest runs it.
+ * list the name XML writes and what the engine uses; a language the files it is in, and such a file its
+ * languages; a campaign the faction it is played as and its set; a route its two ends; a story who plays
+ * its faction, a battle its place in its story and a plot file whether its manifest runs it.
  * An event lists what it listens for and what it does; a story's names are names alone. A game
  * object adds the factions it is affiliated with (#286).
  */
 function kindColumns(kind: string): string[] {
-    if (kind.startsWith(LOCALISATION_PREFIX)) {
-        return ["name", "value", "origin"];
-    }
     switch (kind) {
         case "xml:GameObjectType":
             return ["name", "type", "kinds", "factions", "origin"];
@@ -1105,6 +1066,9 @@ function kindColumns(kind: string): string[] {
         case STORY_LIST:
         case "battles":
         case PLOT_FILES:
+        case TEXT_LIST:
+        case CREDITS_LIST:
+        case LOCALISATION_FILES:
             return ["name", "value", "origin"];
         case EVENT_LIST:
             return ["name", "type", "value", "origin"];
@@ -1159,9 +1123,9 @@ export function listColumns(
 
 /**
  * What a list's value column holds: what its relation says of a row where it says something - a
- * unit's count, an event's use of a flag - and what the kind's rows say otherwise: a key's coverage,
- * a campaign's faction, a route's ends, a story's role, a battle's order, a plot file's state, an
- * event's reward; a value elsewhere.
+ * unit's count, an event's use of a flag - and what the kind's rows say otherwise: a language's files, a
+ * localisation file's languages, a campaign's faction, a route's ends, a story's role, a battle's order, a
+ * plot file's state, an event's reward; a value elsewhere.
  */
 export function valueColumnLabel(kind: string, relation?: string): string {
     if (relation === "startingForces") {
@@ -1173,10 +1137,12 @@ export function valueColumnLabel(kind: string, relation?: string): string {
     if (relation !== undefined && NAME_LISTS.has(relation)) {
         return l10n.t("Use");
     }
-    if (kind.startsWith(LOCALISATION_PREFIX)) {
-        return l10n.t("Coverage");
-    }
     switch (kind) {
+        case TEXT_LIST:
+        case CREDITS_LIST:
+            return l10n.t("Files");
+        case LOCALISATION_FILES:
+            return l10n.t("Languages");
         case STORY_LIST:
             return l10n.t("Role");
         case CAMPAIGN_LIST:
@@ -1282,7 +1248,8 @@ export function roleIcon(
  * An entry's name in the rail, and what stands beside it. A campaign listed under its set is one
  * side of that set's campaign: it is named by the faction it is played as, its own name beside it. A
  * story beneath its campaign is named by its faction, with who plays it beside it. A plot file its
- * manifest holds suspended says so beside its name; a running one is the usual case.
+ * manifest holds suspended says so beside its name; a running one is the usual case. A localisation file
+ * is named with its project, since a mod's file and its dependency's share a name.
  */
 export function railEntryName(
     row: {
@@ -1291,11 +1258,15 @@ export function railEntryName(
         value?: string | null;
         group?: string | null;
         listedAs?: string | null;
+        originName?: string | null;
     },
     /** The relation the entry is a row of; none for a row of an outline's list. */
     relation?: string,
 ): { label: string; aside?: string } {
     const label = row.listedAs ?? row.name;
+    if (relation === LANGUAGE_FILES) {
+        return row.originName ? { label, aside: row.originName } : { label };
+    }
     if (relation === "factions") {
         const role = roleLabel(row.value ?? "");
         return role ? { label, aside: role } : { label };
@@ -1636,6 +1607,8 @@ export function actionReasonLabel(reason: string): string {
             return l10n.t("Samples not in the baseline");
         case "noPreview":
             return l10n.t("No preview for this type");
+        case "severalFiles":
+            return l10n.t("In several files - pick one");
         default:
             return reason;
     }

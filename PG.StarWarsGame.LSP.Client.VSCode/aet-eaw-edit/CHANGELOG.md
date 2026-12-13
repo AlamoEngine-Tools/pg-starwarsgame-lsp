@@ -189,12 +189,15 @@
   with its tick first, so `^t12 ` asks for that tick
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
 - **Localisation and Story in the Mod Browser** - the Mod Browser view lists two more outlines. Localisation
-  has a list for each localisation file, and the language files of one set are one list. Its page is the
-  translation grid or the credits editor, in the browser's own tab: edits are staged and saved there, and
-  leaving the page with staged changes offers to save them. While the page is a credits file's, the editor
-  title bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
+  has two lists, Text and Credits, each with a row per language and the files that hold it. A language
+  unfolds to its files, the project's own before those of its dependencies, each with its project beside it;
+  the language files of one set are one file. A file opens as the translation grid or the credits editor, in
+  the browser's own tab, and a language with one file opens that file. Edits are staged and saved there, and
+  leaving the file with staged changes offers to save them. While a credits file is open, the editor title
+  bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
   ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),
-  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384),
+  [#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **A campaign's story, map and events in the Mod Browser** - the Campaign list of Game Data is grouped by
   campaign set, in the shape of the Campaign Editor view: a set says how many factions or campaigns it holds,
   and a campaign under it is named by the faction it is played as. A campaign lists its stories directly
@@ -221,9 +224,9 @@
   has the action Open story graph, which opens the story graph on that story or battle
   ([#385](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/385))
 - **Localisation files and stories open in the Mod Browser** - Open Localisation Editor, the Localisation
-  Editor view's files and the Open choice after a conversion or a new language file open the file's page of
-  the Localisation outline in the project's Mod Browser; a language file of a set opens the set's page, with
-  every language. Open Story Graph and the Campaign Editor view's factions and battles open the story's or the
+  Editor view's files and the Open choice after a conversion or a new language file open the file beneath its
+  language in the project's Mod Browser; a language file of a set opens the whole set, with every language.
+  Open Story Graph and the Campaign Editor view's factions and battles open the story's or the
   battle's page beneath its campaign, whose action opens the graph. The localisation editor's own tab is gone,
   and the credits preview commands are offered on the Mod Browser alone
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))

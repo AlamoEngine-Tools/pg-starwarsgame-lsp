@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Localisation.Rows;
@@ -10,96 +11,203 @@ using PG.StarWarsGame.LSP.Localisation.Rows;
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
 /// <summary>
-///     The Localisation outline (#383): a page per localisation file of the project, an entry per
-///     key with how many of the page's languages hold a text for it.
+///     The Localisation outline (#383, #386): the project's texts and its credits, each a list of the
+///     languages its files hold.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         A projection of what the localisation services already answer: the files are the
-///         registry's, the rows the row reader's, as the grid reads them - the file as it is on disk,
-///         credits files included, which the translation index leaves out. Nothing is indexed for it.
-///         Only a file the registry names is ever read: a page key comes from the client.
+///         registry's, the languages inside one the row reader's. Nothing is indexed for it. Only a file
+///         the registry names is ever read or answered for: an id comes from the client.
+///     </para>
+///     <para>
+///         A language is listed once, whatever number of files holds it, and holds those files beneath
+///         it, the highest project's first. A file opens as the grid (#384). The keys in a file are the
+///         grid's to show and are no entries.
 ///     </para>
 ///     <para>
 ///         A format that holds one language per file spreads one logical file over several, named
-///         <c>&lt;file&gt;_&lt;LANGUAGE&gt;</c>. Such language siblings are ONE page (#384), as the
-///         grid opens them as one table with a column per language: the page is named for the file
-///         without its language, lists every key of its files in the order the merged table has, and
-///         counts coverage across the set's languages. A file with no sibling is its own page.
+///         <c>&lt;file&gt;_&lt;LANGUAGE&gt;</c>. Such language siblings are ONE file here, named without
+///         the language, as the grid opens them as one table with a column per language: each of their
+///         languages holds that one file. A file with no sibling is itself.
 ///     </para>
 /// </remarks>
 public sealed class LocalisationOutlineSource(
     ILocalisationProjectRegistry registry,
     ILocalisationRowReader reader,
     IFileHelper fileHelper,
+    IMessageCatalog messages,
     ILogger<LocalisationOutlineSource> logger)
     : ISymbolOutlineSource
 {
-    /// <summary>What a localisation page's key starts with; the path of the file or of the set follows.</summary>
-    public const string PagePrefix = "loc:";
+    /// <summary>The languages of the project's texts.</summary>
+    public const string TextList = "loc:text";
+
+    /// <summary>The languages of the project's credits.</summary>
+    public const string CreditsList = "loc:credits";
+
+    /// <summary>The page every file is an entry of, by its path; no list of the outline.</summary>
+    public const string FileEntries = "loc:files";
+
+    /// <summary>The relation of a language that holds its files.</summary>
+    public const string FilesRelation = "files";
+
+    /// <summary>What a grid's key starts with; the path of the file or of the set follows.</summary>
+    private const string GridPrefix = "loc:";
+
+    /// <summary>The id of the row that holds the files whose languages are not known.</summary>
+    private const string NoLanguage = "noLanguage";
 
     private static readonly string[] s_outlines = [SymbolOutlines.Localisation];
 
-    // A page's entries, kept while its files and their registry entries stay as they were when they
-    // were read. An outline, a page and an entry are asked for one after the other and each needs
-    // the rows; a master text file runs to thousands of them.
-    private readonly ConcurrentDictionary<string, Listing> _listings = new(StringComparer.OrdinalIgnoreCase);
+    // The languages inside a file, kept while the file stays as it was when it was read. An outline, a
+    // list and an entry are asked for one after the other and each needs them; a master text file runs
+    // to thousands of rows.
+    private readonly ConcurrentDictionary<string, Read> _read = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<string> Outlines => s_outlines;
 
-    public IReadOnlyList<DossierPage> DossierPages => [];
+    public IReadOnlyList<DossierPage> DossierPages => field ??=
+        [new LanguageFiles(this, TextList), new LanguageFiles(this, CreditsList)];
 
     public IReadOnlyList<SymbolPageSummary> Pages(string outline)
     {
-        if (outline != SymbolOutlines.Localisation) return [];
-
-        var sets = Sets();
-        foreach (var page in _listings.Keys)
-            if (!sets.Any(s => string.Equals(s.Page, page, StringComparison.OrdinalIgnoreCase)))
-                _listings.TryRemove(page, out _);
-        return
-        [
-            .. sets.Select(s => new SymbolPageSummary(s.Page, Entries(s).Rows.Count)
-                { Files = [.. s.Members.Select(m => m.FilePath)] })
-        ];
+        return outline == SymbolOutlines.Localisation
+            ?
+            [
+                new SymbolPageSummary(TextList, Languages(TextList).Count),
+                new SymbolPageSummary(CreditsList, Languages(CreditsList).Count)
+            ]
+            : [];
     }
 
     public bool Owns(string page)
     {
-        return page.StartsWith(PagePrefix, StringComparison.Ordinal);
+        return page is TextList or CreditsList or FileEntries;
     }
 
-    // A key is of no kind a page is about, and stands for nothing else.
+    // A language is of the kind its list is; a file is of none a page sits beneath.
     public IReadOnlyList<DossierBinding> Binds(string page, string id)
     {
-        return [];
+        return Language(page, id) is { } language ? [new DossierBinding(page, language.Id)] : [];
     }
 
     public GetSymbolPageResult Page(GetSymbolPageParams request)
     {
-        // A key has no relations, so a relation of one lists nothing.
-        if (request.Parent is not null || Set(request.Page) is not { } set)
-            return new GetSymbolPageResult([], 0);
-        return SymbolPageFilter.Apply(Entries(set).Rows, request, []);
+        // What a language holds is a page of its dossier, and a file has no relations.
+        return request.Parent is null
+            ? SymbolPageFilter.Apply([.. Languages(request.Page).Select(l => Row(request.Page, l))], request, [])
+            : new GetSymbolPageResult([], 0);
     }
 
     public GetSymbolNodeResult Node(string page, string id)
     {
-        if (Set(page) is not { } set) return new GetSymbolNodeResult(null, []);
+        if (page == FileEntries) return FileNode(id);
+        if (Language(page, id) is not { } language) return new GetSymbolNodeResult(null, []);
 
-        var listing = Entries(set);
-        var entry = listing.Rows.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
-        if (entry is null) return new GetSymbolNodeResult(null, []);
-
-        // A key has no preview of its own: its page is the file's, where the grid shows it.
-        return new GetSymbolNodeResult(entry, [])
-            { File = listing.FileOf[entry.Id], Open = new SymbolAction("open", "noPreview") };
+        // One file opens in the language's place. With several there is no one grid to open: the
+        // reader picks the file beneath the language.
+        return new GetSymbolNodeResult(Row(page, language), [])
+        {
+            Open = new SymbolAction("open", language.Files.Count == 1 ? null : "severalFiles"),
+            Opens = language.Files.Count == 1 ? new SymbolStep(FileEntries, language.Files[0].Path) : null
+        };
     }
 
-    // The registry's files as pages, in registry order: language siblings gathered into the set
-    // they are, by the rule the navigator groups them with - same layer, same category, same
-    // folder, same name once the language is taken out of it. A set of one is that file.
-    private List<FileSet> Sets()
+    // A file by its own path, or by the path of any file of its set.
+    private GetSymbolNodeResult FileNode(string id)
+    {
+        var wanted = fileHelper.NormalizeUri(id);
+        foreach (var file in Files())
+        {
+            var asked = file.Members.FirstOrDefault(m => Same(m.FilePath));
+            if (asked is null && !Same(file.Path)) continue;
+
+            var list = file.Category == LocCategory.Credits ? CreditsList : TextList;
+            var languages = Languages(list).Where(l => l.Files.Any(f => f.Path == file.Path)).ToList();
+            var under = languages.FirstOrDefault(l => asked?.Language is { } own && SameLanguage(l.Id, own)) ??
+                        languages[0];
+            return new GetSymbolNodeResult(Row(file), [])
+            {
+                File = (asked ?? file.Members[0]).FilePath,
+                Grid = new SymbolGrid(GridPrefix + file.Path, [.. file.Members.Select(m => m.FilePath)], file.Name),
+                ListedUnder = new SymbolStep(list, under.Id)
+            };
+        }
+
+        return new GetSymbolNodeResult(null, []);
+
+        bool Same(string path)
+        {
+            return string.Equals(fileHelper.NormalizeUri(path), wanted, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static bool SameLanguage(string one, string other)
+    {
+        return string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // A list's languages by name, each with its files; last the files whose languages are not known.
+    private List<LanguageEntry> Languages(string list)
+    {
+        if (list is not (TextList or CreditsList)) return [];
+
+        var files = Files().Where(f => f.Category == LocCategory.Credits == (list == CreditsList))
+            .OrderByDescending(f => f.Members[0].Rank)
+            .Select(f => (File: f, Languages: LanguagesOf(f))).ToList();
+        var known = files.SelectMany(f => f.Languages).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(l => l.ToUpperInvariant()).Order(StringComparer.Ordinal)
+            .Select(l => new LanguageEntry(l, l,
+                [.. files.Where(f => f.Languages.Contains(l, StringComparer.OrdinalIgnoreCase)).Select(f => f.File)]));
+        var unknown = files.Where(f => f.Languages.Count == 0).Select(f => f.File).ToList();
+        return
+        [
+            .. known,
+            .. unknown.Count == 0
+                ? Array.Empty<LanguageEntry>()
+                : [new LanguageEntry(NoLanguage, messages.Format("ModBrowser_NoLanguage"), unknown)]
+        ];
+    }
+
+    private LanguageEntry? Language(string list, string id)
+    {
+        return Languages(list).FirstOrDefault(l => SameLanguage(l.Id, id));
+    }
+
+    // A language's row names the files that hold it: of a set the one in this language, a name that two
+    // projects share once.
+    private static SymbolRow Row(string list, LanguageEntry language)
+    {
+        var first = language.Files[0].Members[0];
+        return new SymbolRow(language.Id, language.Name, null, [], Origin(first), first.ProjectName, [], list)
+        {
+            Value = string.Join(", ", language.Files
+                .Select(f => f.Members.FirstOrDefault(m => m.Language is { } own && SameLanguage(own, language.Id)) ??
+                             f.Members[0])
+                .Select(m => m.Label).Distinct(StringComparer.OrdinalIgnoreCase))
+        };
+    }
+
+    private SymbolRow Row(LocFile file)
+    {
+        var first = file.Members[0];
+        return new SymbolRow(file.Path, file.Name, null, [], Origin(first), first.ProjectName, [], FileEntries)
+        {
+            Value = string.Join(", ", LanguagesOf(file).Select(l => l.ToUpperInvariant())),
+            Detail = file.Path
+        };
+    }
+
+    private static string Origin(LocProjectInfo file)
+    {
+        return "layer:" + file.Rank;
+    }
+
+    // The registry's files in registry order: language siblings gathered into the one file they are, by
+    // the rule the grid merges them by - same layer, same category, same folder, same name once the
+    // language is taken out of it. A set of one is that file.
+    private List<LocFile> Files()
     {
         var groups = new List<(string Label, char Separator, string Directory, List<LocProjectInfo> Members)>();
         var byName = new Dictionary<(int, string, string, string, string), int>();
@@ -127,18 +235,19 @@ public sealed class LocalisationOutlineSource(
         return
         [
             .. groups.Select(g => g.Members.Count == 1
-                ? new FileSet(PagePrefix + g.Members[0].FilePath, g.Members)
+                ? new LocFile(g.Members[0].FilePath, g.Members[0].Label, g.Members)
                 // By language: the order the grid gives the set's columns.
-                : new FileSet(PagePrefix + g.Directory + g.Separator + g.Label,
+                : new LocFile(g.Directory + g.Separator + g.Label, g.Label,
                     [.. g.Members.OrderBy(m => m.Language, StringComparer.OrdinalIgnoreCase)]))
         ];
     }
 
     // A file's name with its language taken out of it, and the folder it sits in; null for a file
-    // that names no language, which holds every language itself and has no siblings.
+    // that names no language, which holds every language itself and has no siblings - and for a credits
+    // file, whose rows go by their place: two of them have no table in common to be opened as.
     private static (string Directory, char Separator, string Label)? SiblingName(LocProjectInfo project)
     {
-        if (string.IsNullOrEmpty(project.Language)) return null;
+        if (string.IsNullOrEmpty(project.Language) || project.Category == LocCategory.Credits) return null;
 
         var path = project.FilePath;
         var at = Math.Max(path.LastIndexOf('/'), path.LastIndexOf('\\'));
@@ -152,97 +261,66 @@ public sealed class LocalisationOutlineSource(
             (stem + extension).ToLowerInvariant());
     }
 
-    // The set a page key names; null for a key that names anything the registry does not.
-    private FileSet? Set(string page)
+    // The languages a file holds, in its own order: what its members' names say, or what is inside one
+    // that names none. None where that cannot be told.
+    private IReadOnlyList<string> LanguagesOf(LocFile file)
     {
-        if (!Owns(page)) return null;
-
-        var wanted = fileHelper.NormalizeUri(page[PagePrefix.Length..]);
-        return Sets().FirstOrDefault(s => string.Equals(fileHelper.NormalizeUri(s.Page[PagePrefix.Length..]), wanted,
-            StringComparison.OrdinalIgnoreCase));
+        return file.Members[0].Language is null
+            ? Inside(file.Members[0].FilePath)
+            : [.. file.Members.Select(m => m.Language!)];
     }
 
-    private Listing Entries(FileSet set)
+    private IReadOnlyList<string> Inside(string path)
     {
-        var files = fileHelper.FileSystem;
-        var stamps = set.Members.Select(member =>
-        {
-            var info = files.FileInfo.New(member.FilePath);
-            return info.Exists
-                ? new Stamp(member, info.LastWriteTimeUtc, info.Length)
-                : new Stamp(member, null, 0);
-        }).ToList();
+        var info = fileHelper.FileSystem.FileInfo.New(path);
+        DateTime? written = info.Exists ? info.LastWriteTimeUtc : null;
+        var length = info.Exists ? info.Length : 0;
+        if (_read.TryGetValue(path, out var kept) && kept.Written == written && kept.Length == length)
+            return kept.Languages;
 
-        if (_listings.TryGetValue(set.Page, out var kept) && kept.Stamps.SequenceEqual(stamps)) return kept;
-
-        var listing = Read(set, stamps);
-        _listings[set.Page] = listing;
-        return listing;
-    }
-
-    // One entry per key, in first-seen order over the set's files - the order the grid's merged
-    // table has. A blank spacer row has no key and is no entry; a key repeated - by a credits file
-    // row after row, or across files - is one entry, and the first text a language has for it counts.
-    private Listing Read(FileSet set, IReadOnlyList<Stamp> stamps)
-    {
-        var languages = new List<string>();
-        var texts = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-        var fileOf = new Dictionary<string, string>(StringComparer.Ordinal);
-        var order = new List<string>();
-        foreach (var (member, written, _) in stamps)
-        {
-            // A file that is gone lists nothing; the grid says so when the page is opened.
-            if (written is null) continue;
-
-            LocDocument document;
+        IReadOnlyList<string> languages = [];
+        // A file that is gone has none; the grid says so when the file is opened.
+        if (written is not null)
             try
             {
-                document = reader.ReadFile(member.FilePath);
+                languages = reader.ReadFile(path).Languages;
             }
             catch (Exception ex)
             {
-                // The page stays, without this file's keys: the grid says why it cannot be read.
-                logger.LogWarning(ex, "Mod Browser: localisation file '{Path}' could not be read", member.FilePath);
-                continue;
+                // The file stays listed: the grid says why it cannot be read.
+                logger.LogWarning(ex, "Mod Browser: localisation file '{Path}' could not be read", path);
             }
 
-            foreach (var language in document.Languages)
-                if (!languages.Contains(language, StringComparer.OrdinalIgnoreCase))
-                    languages.Add(language);
-            foreach (var row in document.Rows)
-            {
-                if (row.Key.Length == 0) continue;
-
-                if (!texts.TryGetValue(row.Key, out var known))
-                {
-                    texts[row.Key] = known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    fileOf[row.Key] = member.FilePath;
-                    order.Add(row.Key);
-                }
-
-                foreach (var value in row.Values) known.TryAdd(value.Language, value.Value);
-            }
-        }
-
-        var origin = "layer:" + set.Members[0].Rank;
-        var originName = set.Members[0].ProjectName;
-        var rows = order.Select(key => new SymbolRow(key, key, null, [], origin, originName, [], set.Page)
-        {
-            Value = languages.Count(l => !string.IsNullOrWhiteSpace(texts[key].GetValueOrDefault(l)))
-                    + "/" + languages.Count
-        }).ToList();
-
-        return new Listing(stamps, rows, fileOf);
+        _read[path] = new Read(written, length, languages);
+        return languages;
     }
 
-    /// <summary>A page's files: one file, or the language siblings of one logical file.</summary>
-    private sealed record FileSet(string Page, IReadOnlyList<LocProjectInfo> Members);
+    /// <summary>One file as the grid opens it: a file, or the language siblings of one logical file.</summary>
+    /// <param name="Path">What it is looked up by: the file's path, or the set's without its language.</param>
+    /// <param name="Name">What it is listed as.</param>
+    /// <param name="Members">The files it is, by language.</param>
+    private sealed record LocFile(string Path, string Name, IReadOnlyList<LocProjectInfo> Members)
+    {
+        public string Category => Members[0].Category;
+    }
 
-    /// <summary>A file as it was when it was read; no write time for one that was not there.</summary>
-    private sealed record Stamp(LocProjectInfo Project, DateTime? Written, long Length);
+    /// <summary>A language of a list with the files that hold it, the highest project's first.</summary>
+    private sealed record LanguageEntry(string Id, string Name, IReadOnlyList<LocFile> Files);
 
-    private sealed record Listing(
-        IReadOnlyList<Stamp> Stamps,
-        IReadOnlyList<SymbolRow> Rows,
-        IReadOnlyDictionary<string, string> FileOf);
+    /// <summary>What a file held when it was read; no write time for one that was not there.</summary>
+    private sealed record Read(DateTime? Written, long Length, IReadOnlyList<string> Languages);
+
+    /// <summary>A language's files, listed in its place.</summary>
+    private sealed class LanguageFiles(LocalisationOutlineSource on, string list) : DossierPage
+    {
+        public override string Kind => list;
+        public override string Key => FilesRelation;
+        public override string Lists => FileEntries;
+        public override bool IsInline => true;
+
+        public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
+        {
+            return [.. on.Language(list, bound[list])?.Files.Select(on.Row) ?? []];
+        }
+    }
 }

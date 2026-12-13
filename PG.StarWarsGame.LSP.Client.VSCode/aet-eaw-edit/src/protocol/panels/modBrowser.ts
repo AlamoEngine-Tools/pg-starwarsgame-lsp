@@ -4,7 +4,7 @@
 // The Mod Browser's messages (#208): ModBrowserPanel and modBrowser.tsx. Its lists, pages and previews
 // come through the shared request relay (common.ts) on MOD_BROWSER_METHODS; these are the rest.
 
-import type { SymbolOutline } from "../modBrowser";
+import type { SymbolOutline, SymbolStep } from "../modBrowser";
 import type {
     LocalisationEditorToHost,
     LocalisationEditorToWebview,
@@ -93,12 +93,24 @@ export interface ModBrowserStoryTarget {
 }
 
 /**
- * An entry the browser is opened at (#386): a list of an outline, then the row and the relation down
- * to it, each step a row of the list the step before names.
+ * An entry the browser is opened at (#386): by the way down to it, or by itself, for an entry whose
+ * place only the server knows.
  */
-export interface ModBrowserTarget {
+export type ModBrowserTarget = ModBrowserPath | ModBrowserEntryTarget;
+
+/** An entry of no list of its own - a localisation file - which is found where the server lists it. */
+export interface ModBrowserEntryTarget {
     outline: SymbolOutline;
-    /** The outline's list: its page, or a file the page is read from. */
+    entry: SymbolStep;
+}
+
+/**
+ * A list of an outline, then the row and the relation down to an entry, each step a row of the list the
+ * step before names.
+ */
+export interface ModBrowserPath {
+    outline: SymbolOutline;
+    /** The outline's list, by its page. */
     list: string;
     /** The rows down to the entry: the first a row of the list, each next one of a relation of the one before. */
     steps: ModBrowserTargetStep[];

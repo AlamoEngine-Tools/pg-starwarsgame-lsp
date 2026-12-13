@@ -24,7 +24,6 @@ import {
     groupRows,
     groupSummary,
     inPlaceFirst,
-    isLocalisationList,
     keptOnRefresh,
     kindChoices,
     listColumns,
@@ -71,7 +70,6 @@ import {
     rowValueLabel,
     sameId,
     storyEntryIcon,
-    targetList,
     newTilesNotice,
     pageDefinitionLabel,
     stackOrder,
@@ -937,42 +935,6 @@ describe("fileSize", () => {
 // Picking the outline already shown reset the browser and asked for nothing, so it stayed on
 // "Loading..." for good.
 describe("opensOutline", () => {
-    it("is the list a target names, or the page of the files a target names one of", () => {
-        const pages = [
-            { page: "xml:Campaign", count: 3 },
-            {
-                page: "loc:D:/mod/Data/Text/MasterTextFile.properties",
-                count: 2,
-                files: [
-                    "D:/mod/Data/Text/MasterTextFile_ENGLISH.properties",
-                    "D:/mod/Data/Text/MasterTextFile_GERMAN.properties",
-                ],
-            },
-            {
-                page: "loc:D:/mod/Data/Text/Credits.csv",
-                count: 1,
-                files: ["D:/mod/Data/Text/Credits.csv"],
-            },
-        ];
-        assert.equal(targetList(pages, "xml:Campaign")?.page, "xml:Campaign");
-        // A file is found however its path is written: a language of a set lands on the set.
-        assert.equal(
-            targetList(
-                pages,
-                "d:\\MOD\\Data\\Text\\MasterTextFile_GERMAN.properties",
-            )?.page,
-            "loc:D:/mod/Data/Text/MasterTextFile.properties",
-        );
-        assert.equal(
-            targetList(pages, "D:\\mod\\Data\\Text\\Credits.csv")?.page,
-            "loc:D:/mod/Data/Text/Credits.csv",
-        );
-        assert.equal(
-            targetList(pages, "D:/mod/Data/Text/Other.csv"),
-            undefined,
-        );
-    });
-
     it("finds a target's row by its id in any case, as the server looks it up", () => {
         assert.equal(
             sameId("Sandbox_Rebel/Rebel", "SANDBOX_REBEL/rebel"),
@@ -1168,17 +1130,6 @@ describe("loading a list again as far as it was loaded", () => {
  * file's path, a campaign's name - so the words are read off the key.
  */
 describe("the Localisation and Story outlines", () => {
-    it("names a localisation list by its file, whichever way its path is written", () => {
-        assert.equal(
-            pageLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
-            "MasterTextFile.csv",
-        );
-        assert.equal(
-            pageLabel("loc:D:\\mod\\Data\\Text\\MasterTextFile_ENGLISH.dat"),
-            "MasterTextFile_ENGLISH.dat",
-        );
-    });
-
     it("names a story list by its campaign", () => {
         assert.equal(
             pageLabel("story:Full_Story_Campaign_Underworld"),
@@ -1186,44 +1137,52 @@ describe("the Localisation and Story outlines", () => {
         );
     });
 
-    it("pictures their lists and entries as texts and as a campaign", () => {
-        assert.equal(
-            pageIcon("loc:D:/mod/Data/Text/Credits.csv"),
-            "localisation",
-        );
+    it("pictures a story's lists and entries as a campaign", () => {
         assert.equal(pageIcon("story:Galactic_Conquest"), "campaign");
     });
 
-    // A key behaves like nothing and is of no type: what its row says is how far it is translated.
-    it("gives a localisation list its coverage and no type or behaviour", () => {
-        assert.deepEqual(
-            listColumns("loc:D:/mod/Data/Text/MasterTextFile.csv", undefined),
-            ["name", "value", "origin"],
-        );
-        assert.equal(
-            valueColumnLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
-            "Coverage",
-        );
+    it("calls the two localisation lists what they hold (#386)", () => {
+        assert.equal(pageLabel("loc:text"), "Text");
+        assert.equal(pageLabel("loc:credits"), "Credits");
+        for (const page of ["loc:text", "loc:credits", "loc:files"]) {
+            assert.equal(pageIcon(page), "localisation");
+        }
         assert.equal(valueColumnLabel("enums"), "Value");
     });
 
-    // The grid is the page of a localisation file's own list, and of no other list.
-    it("gives a localisation file's own list the grid for its page", () => {
-        assert.equal(
-            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", undefined),
-            true,
+    it("lists a language with its files, and a file with its languages", () => {
+        for (const page of ["loc:text", "loc:credits"]) {
+            assert.deepEqual(listColumns(page, undefined), [
+                "name",
+                "value",
+                "origin",
+            ]);
+            assert.equal(valueColumnLabel(page), "Files");
+        }
+        assert.deepEqual(listColumns("loc:files", "files", "page"), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel("loc:files", "files"), "Languages");
+        assert.equal(relationLabel("files"), "Files");
+        assert.equal(relationIcon("files"), "localisation");
+    });
+
+    it("names the project beside a file: two projects' files share a name", () => {
+        assert.deepEqual(
+            railEntryName(
+                { name: "MasterTextFile.csv", originName: "Core" },
+                "files",
+            ),
+            { label: "MasterTextFile.csv", aside: "Core" },
         );
+    });
+
+    it("says why a language that several files hold does not open", () => {
         assert.equal(
-            isLocalisationList("xml:GameObjectType", undefined),
-            false,
-        );
-        assert.equal(
-            isLocalisationList("story:Galactic_Conquest", undefined),
-            false,
-        );
-        assert.equal(
-            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", "values"),
-            false,
+            actionReasonLabel("severalFiles"),
+            "In several files - pick one",
         );
     });
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -60,6 +61,7 @@ public sealed class ModBrowserHandlersTest
         return new ModBrowserOutlines([
             new IndexOutlineSource(index, schema, new NoTags(), new FakeAssets(), files, [], []),
             new LocalisationOutlineSource(new LocalisationProjectRegistry(), new NoRows(), files,
+                ResxMessageCatalog.Server("en"),
                 NullLogger<LocalisationOutlineSource>.Instance),
             new StoryOutlineSource(new StoryBattleFixture.ModelService(), index, schema, new ListedAssets(index))
         ], DossierFilter.None);

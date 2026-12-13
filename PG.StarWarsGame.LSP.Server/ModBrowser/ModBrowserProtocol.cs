@@ -16,7 +16,7 @@ public static class SymbolOutlines
     public const string Scripts = "scripts";
     public const string Schema = "schema";
 
-    /// <summary>The localisation files, each a page of its keys (#383).</summary>
+    /// <summary>The localisation texts and the credits, each a list of their languages (#386).</summary>
     public const string Localisation = "localisation";
 
     /// <summary>The campaigns, each a page of its factions (#383).</summary>
@@ -41,15 +41,7 @@ public sealed record GetSymbolOutlineResult(IReadOnlyList<SymbolPageSummary> Pag
 
 /// <param name="Page">The page's key: <c>xml:&lt;type&gt;</c>, <c>models</c>, <c>enums</c> and the rest.</param>
 /// <param name="Count">How many entries the page lists.</param>
-public sealed record SymbolPageSummary(string Page, int Count)
-{
-    /// <summary>
-    ///     The files a page is read from, for a page that is files (#384): a localisation file, or
-    ///     the language siblings a single-language format spreads one file over, in the order their
-    ///     languages take as columns. Null for every other page.
-    /// </summary>
-    public IReadOnlyList<string>? Files { get; init; }
-}
+public sealed record SymbolPageSummary(string Page, int Count);
 
 [PublicAPI]
 public sealed record SymbolLayer(int Rank, string Name);
@@ -139,7 +131,8 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
 
     /// <summary>
     ///     Opening the entry into its preview: no reason where its type has a preview, <c>noPreview</c>
-    ///     where its preview would be its header alone.
+    ///     where its preview would be its header alone, <c>severalFiles</c> for a language that several
+    ///     files hold.
     /// </summary>
     public SymbolAction Open { get; init; } = new("open", null);
 
@@ -151,7 +144,28 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
     ///     Null for every entry that is not a story.
     /// </summary>
     public SymbolStoryTarget? Story { get; init; }
+
+    /// <summary>The localisation file the entry opens as the grid (#386); null for every other entry.</summary>
+    public SymbolGrid? Grid { get; init; }
+
+    /// <summary>
+    ///     The entry that opens in this one's place (#386): a language's only file. It is one of the
+    ///     entries the language holds. Null for an entry that opens itself, or not at all.
+    /// </summary>
+    public SymbolStep? Opens { get; init; }
+
+    /// <summary>
+    ///     Where an entry of no list of its own is found (#386): a localisation file's language, the first
+    ///     of several. Null for an entry a list holds.
+    /// </summary>
+    public SymbolStep? ListedUnder { get; init; }
 }
+
+/// <summary>A localisation file as the grid opens it: the file, or its language siblings as one table.</summary>
+/// <param name="Page">The grid's key, one per file.</param>
+/// <param name="Files">The files, in the order their languages take as columns.</param>
+/// <param name="Label">What the file is called.</param>
+public sealed record SymbolGrid(string Page, IReadOnlyList<string> Files, string Label);
 
 /// <summary>A story, as <c>aet/getStoryGraph</c> is asked for it.</summary>
 /// <param name="Campaign">The campaign.</param>

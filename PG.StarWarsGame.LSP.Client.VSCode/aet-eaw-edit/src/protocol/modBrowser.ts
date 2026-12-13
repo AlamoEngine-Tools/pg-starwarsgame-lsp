@@ -130,6 +130,21 @@ export interface GetSymbolNodeResult {
     file?: string | null;
     /** The story the entry opens as its page (#385): a campaign faction's, or one battle of it. */
     story?: SymbolStoryTarget | null;
+    /** The localisation file the entry opens as the grid (#386); none for every other entry. */
+    grid?: SymbolGrid | null;
+    /** The entry that opens in this one's place (#386): a language's only file, one of those it holds. */
+    opens?: SymbolStep | null;
+    /** Where an entry of no list of its own is found (#386): a localisation file's language. */
+    listedUnder?: SymbolStep | null;
+}
+
+/** A localisation file as the grid opens it: the file, or its language siblings as one table. */
+export interface SymbolGrid {
+    /** The grid's key, one per file. */
+    page: string;
+    /** The files, in the order their languages take as columns. */
+    files: string[];
+    label: string;
 }
 
 /** A story, as `aet/getStoryGraph` is asked for it. */
@@ -308,12 +323,6 @@ export interface GetSymbolOutlineParams {
 export interface SymbolPageSummary {
     page: string;
     count: number;
-    /**
-     * The files a page is read from, for a page that is files: a localisation file, or the language
-     * siblings a single-language format spreads one file over, in the order their languages take
-     * as columns. Absent for every other page.
-     */
-    files?: string[] | null;
 }
 
 /** A layer of the project; an origin `layer:N` names one by rank. */
