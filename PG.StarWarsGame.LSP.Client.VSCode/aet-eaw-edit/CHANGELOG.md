@@ -337,8 +337,8 @@
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Linking a reward from its dot** - in Edit mode a wire drawn from a reward's dot lights the events and
   battles the reward can reach, by the rules its edges follow, and dims the rest. Let go on one, the reward's
-  parameter names it; on one that cannot take it, nothing changes and the status line says why. Let go on
-  empty canvas, a list opens there with a filter: New - an event that reads the reward's flag, an untyped
+  parameter names it; on one that cannot take it, nothing changes and a note on the canvas's lower edge says
+  why, until the next action. Let go on empty canvas, a list opens there with a filter: New - an event that reads the reward's flag, an untyped
   event named in the parameter, a battle through the tactical link form - and Existing, with the targets out
   of reach counted on one row with their reasons. A reward's edge is not pulled off on the canvas: it changes
   through the reward's parameter ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))

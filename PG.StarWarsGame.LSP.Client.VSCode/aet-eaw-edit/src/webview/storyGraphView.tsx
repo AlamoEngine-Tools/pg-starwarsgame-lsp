@@ -62,6 +62,7 @@ import {
 import { filterProblems, resolveProblemJump } from "./shared/problemFilter";
 import { GraphFilterPlate } from "./storyGraph/GraphFilterPlate";
 import { branchKey, type BranchKeyEntry } from "./storyGraph/colourKey";
+import { CanvasNote, type CanvasNoteText } from "./storyGraph/CanvasNote";
 import { ColourKeyFlyout } from "./storyGraph/ColourKeyFlyout";
 import {
     StoryEditorBus,
@@ -3746,6 +3747,25 @@ const Shell = styled.div`
         pointer-events: auto;
     }
 
+    /* The note stands above the foot's plates, whatever height they take, and centred on the canvas. */
+    .canvas-foot > .canvas-note {
+        position: absolute;
+        bottom: calc(100% + var(--space-8));
+        left: 50%;
+        transform: translateX(-50%);
+        box-sizing: border-box;
+        max-width: 100%;
+        margin: 0;
+        padding: var(--space-4) var(--space-12);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--colour-ink);
+        background: var(--colour-panel);
+        border: var(--space-1) solid var(--colour-line-strong);
+        border-radius: var(--radius-6);
+    }
+
     .canvas-foot > .key-corner {
         position: static;
         flex-shrink: 0;
@@ -3931,6 +3951,11 @@ export function StoryGraph(props: {
     // True while a full rebuild's auto-arrange is in flight, so the canvas stays covered instead
     // of flashing the pre-layout node stack (every node starts at the same spot) before it settles.
     const [layouting, setLayouting] = useState(false);
+    // Why the last gesture changed nothing. Not the status: that covers the graph, and a refused
+    // gesture leaves the graph as it is.
+    const [note, setNote] = useState<CanvasNoteText | null>(null);
+    const sayNote = useCallback((text: string) => setNote({ text }), []);
+    const clearNote = useCallback(() => setNote(null), []);
     const [createRequest, setCreateRequest] = useState<CreateRequest | null>(
         null,
     );
@@ -4185,7 +4210,7 @@ export function StoryGraph(props: {
             }
             const thread = handle.nearestEventThread(position, threads);
             if (!thread) {
-                setStatus(
+                sayNote(
                     l10n.t(
                         "This campaign has no thread file to add events to - create a thread first.",
                     ),
@@ -4196,7 +4221,7 @@ export function StoryGraph(props: {
             // lands in a file this workspace cannot write. Say so here rather than at Save.
             const owner = session.threadReadOnlyOwner(thread);
             if (owner) {
-                setStatus(
+                sayNote(
                     l10n.t(
                         "{0}. Drop the event beside this project's own events.",
                         readOnlyMessage(owner),
@@ -4215,7 +4240,7 @@ export function StoryGraph(props: {
                 eventType: eventType || null,
             });
         },
-        [threads],
+        [sayNote, threads],
     );
 
     const closeRewardDrop = useCallback(() => setRewardDrop(null), []);
@@ -5085,7 +5110,7 @@ export function StoryGraph(props: {
                 setSimSelection({ kind: "battle", key: battleKey });
             }
         },
-        status: setStatus,
+        status: sayNote,
         pendingChanged: () => {
             setPendingCount(session.pendingCommands.length);
             setValidated(false); // the staged set changed → the last validation is stale
@@ -5465,6 +5490,12 @@ export function StoryGraph(props: {
                         a corner plate like the preview's stage controls. After the status cover, so
                         both can still be used while a layout runs. */}
                             <div className="canvas-foot">
+                                {note ? (
+                                    <CanvasNote
+                                        note={note}
+                                        onDone={clearNote}
+                                    />
+                                ) : null}
                                 <GraphFilterPlate
                                     filters={filters}
                                     draft={nameDraft}

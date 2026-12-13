@@ -35,7 +35,7 @@ export interface StoryEditorHandlers {
     graphDesynced(): void;
     /** A node was picked on the canvas while simulating. */
     simNodePicked(nodeId: string): void;
-    /** A line for the page's status slot. */
+    /** Why a gesture changed nothing, for the note on the canvas. */
     status(message: string): void;
     /** The set of staged commands changed. */
     pendingChanged(): void;

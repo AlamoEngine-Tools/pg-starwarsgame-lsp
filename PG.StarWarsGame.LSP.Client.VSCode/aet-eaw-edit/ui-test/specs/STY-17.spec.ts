@@ -1,8 +1,9 @@
 // STY-17: wiring from a reward dot (#223). In Edit mode a wire drawn from a reward's dot lights the
 // events the reward can reach and dims the rest; let go on one, the reward's parameter names it and the
-// edge appears; let go on one that cannot take it, nothing changes and the status line says why. Let go
-// on empty canvas, a list opens: New, Existing with a filter, and one disabled row counting the targets
-// out of reach. A reward edge is not pulled off on the canvas. Before, a wire from the dot wrote nothing.
+// edge appears; let go on one that cannot take it, nothing changes and a note on the canvas's lower edge
+// says why, until the next action. Let go on empty canvas, a list opens: New, Existing with a filter, and
+// one disabled row counting the targets out of reach. A reward edge is not pulled off on the canvas.
+// Before, a wire from the dot wrote nothing, and a refusal covered the whole graph.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import {
@@ -124,8 +125,12 @@ async function wire(from: Point, to: Point): Promise<void> {
 const listShown = (): Promise<boolean> =>
     browser.execute(() => document.querySelector('[data-testid="reward-drop-list"]') !== null);
 
-const status = (): Promise<string> =>
-    browser.execute(() => document.querySelector("p.status")?.textContent ?? "");
+/** The note on the canvas's lower edge, and whether a cover hides the graph. Run inside the panel. */
+const note = (): Promise<{ text: string; covered: boolean }> =>
+    browser.execute(() => ({
+        text: document.querySelector('[data-testid="canvas-note"]')?.textContent ?? "",
+        covered: document.querySelector("p.status") !== null,
+    }));
 
 async function setter(): Promise<{ band: Point; reward: Point | null; in: Point | null }> {
     const found = await card("Setter");
@@ -194,8 +199,13 @@ describe("STY-17", () => {
             const before = await flagEdges();
             await wire((await setter()).reward!, (await card("Plain"))!.band);
             await browser.pause(800);
-            expect(await status()).toBe("Not linked to Plain: Reads no flag");
+            // The graph stays in sight: the reason once covered all of it until the next change.
+            expect(await note()).toEqual({ text: "Not linked to Plain: Reads no flag", covered: false });
             expect(await flagEdges()).toBe(before);
+            // The next action takes the note away.
+            await browser.keys("Escape");
+            await browser.pause(200);
+            expect((await note()).text).toBe("");
         });
     });
 
@@ -273,7 +283,10 @@ describe("STY-17", () => {
             const before = await flagEdges();
             await wire((await card("Linked"))!.in!, await blank());
             await browser.pause(800);
-            expect(await status()).toBe("A reward edge changes through the reward's parameter");
+            expect(await note()).toEqual({
+                text: "A reward edge changes through the reward's parameter",
+                covered: false,
+            });
             expect(await flagEdges()).toBe(before);
             // And starts no wire of the reward at the edge's other end: nothing is lit, no list opens.
             expect((await lit()).wiring).toBe(false);
