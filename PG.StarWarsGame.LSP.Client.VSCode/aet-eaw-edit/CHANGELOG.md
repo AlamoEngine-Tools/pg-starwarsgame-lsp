@@ -257,7 +257,8 @@
   and Search in in the translation and credits grids, for example the mod's own origin without the game.
   Every list, graph or file without a pick of its own starts at the pin, in this session and the next; a pin
   of a value the view does not have, such as another story's branch, is left out there and kept for the
-  views that have it. A list without a game object is not narrowed by a pinned Behaves like. The pill carries
+  views that have it. A list without a game object is not narrowed by a pinned Behaves like, and no pin narrows
+  a list beneath an entry, which shows all the entry holds. The pill carries
   a pin mark, its clear button goes back to the pin and the plate's reset does too. Unpin clears it. The pins
   are kept in `.aetswg/settings/view.state.json`, a project by its name
   ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))

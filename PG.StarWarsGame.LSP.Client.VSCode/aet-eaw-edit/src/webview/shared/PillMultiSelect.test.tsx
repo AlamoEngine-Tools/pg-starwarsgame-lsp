@@ -14,6 +14,7 @@ const pill = (props: {
     open?: boolean;
     disabledReason?: string;
     pinned?: string[] | null;
+    pinReason?: string;
 }): string => {
     const enablement: Enablement =
         props.disabledReason === undefined
@@ -42,6 +43,7 @@ const pill = (props: {
                     ? undefined
                     : {
                           values: props.pinned,
+                          disabledReason: props.pinReason,
                           name: "Behaves like",
                           onPin: () => undefined,
                           onUnpin: () => undefined,
@@ -142,6 +144,20 @@ describe("PillMultiSelect", () => {
             /<button[^>]*class="pill-pin-row"[^>]*>.*?<\/button>/.exec(
                 html,
             )?.[0] ?? "";
+
+        it("keeps the pin row, disabled with the reason, where a pin would not apply", () => {
+            const html = pill({
+                values: ["Hero"],
+                open: true,
+                pinned: null,
+                pinReason: "Pins apply to the lists at the top",
+            });
+
+            assert.match(
+                html,
+                /<button[^>]*class="pill-pin-row"[^>]*disabled=""[^>]*title="Pins apply to the lists at the top"/,
+            );
+        });
 
         it("has no pin row on a pill that keeps no pin", () => {
             assert.doesNotMatch(

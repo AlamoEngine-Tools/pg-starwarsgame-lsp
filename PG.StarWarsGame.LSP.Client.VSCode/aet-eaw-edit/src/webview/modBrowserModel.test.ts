@@ -52,6 +52,7 @@ import {
     originsOfPin,
     pinnedOrigins,
     restingFilter,
+    restsAt,
     samePick,
     pathAbove,
     pinnedLevels,
@@ -2103,6 +2104,10 @@ describe("the Origin pill's pin (#381)", () => {
 
     it("is the search a list rests at: nothing narrowed but the pinned origins", () => {
         assert.deepEqual(restingFilter(null), NO_FILTER);
+        // Beneath an entry every row is listed, whatever is pinned: the count beside it is of them all.
+        const pinned = restingFilter(["layer:2"], ["Hero"], ["Rebel"]);
+        assert.deepEqual(restsAt(pinned, false), pinned);
+        assert.deepEqual(restsAt(pinned, true), NO_FILTER);
         assert.deepEqual(restingFilter(["layer:2"]), {
             ...NO_FILTER,
             origins: ["layer:2"],

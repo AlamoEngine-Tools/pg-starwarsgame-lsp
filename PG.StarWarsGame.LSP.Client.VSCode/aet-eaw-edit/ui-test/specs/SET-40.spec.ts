@@ -5,8 +5,19 @@
 import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { command, notification, pickQuickItem, quickPick, serverReady, tabLabels } from "../protocol.js";
-import { openOutline, rail, railClick, railExpand, railMenu, railMenuPick } from "./modBrowser.js";
-import { inNewestWebview } from "./storyGraph.js";
+import {
+    openOutline,
+    pickInPill,
+    pillValue,
+    pressPinRow,
+    rail,
+    railClick,
+    railExpand,
+    railMenu,
+    railMenuPick,
+    tableReady,
+} from "./modBrowser.js";
+import { closeAll, inNewestWebview } from "./storyGraph.js";
 
 const text = "C:\\temp\\aet-test-SET-actions\\Mod\\Data\\Text\\";
 const SET = "mastertextfile.properties";
@@ -34,6 +45,26 @@ describe("SET-40", () => {
     it("lists the project's file before its dependency's beneath the language they share", async () => {
         await inNewestWebview(async () => {
             expect((await rail()).filter((n) => n.depth === 2).map((n) => n.label)).toEqual([SET, CORE]);
+        });
+    });
+
+    // #381: a pin narrows the lists at the top. Beneath an entry it left rows out that its count still held.
+    it("lists every file beneath a language, whatever Origin is pinned", async () => {
+        await inNewestWebview(async () => {
+            await pickInPill("Origin", ["Actions Mod"]);
+            await pressPinRow("Origin");
+            expect(await pillValue("Origin")).toBe("Actions Mod");
+        });
+        await closeAll();
+        await openOutline("Localisation");
+        await inNewestWebview(async () => {
+            await tableReady();
+            expect(await pillValue("Origin")).toBe("Actions Mod");
+            await railExpand("ENGLISH", 1);
+            await browser.pause(1000);
+            expect((await rail()).filter((n) => n.depth === 2).map((n) => n.label)).toEqual([SET, CORE]);
+            await pressPinRow("Origin");
+            expect(await pillValue("Origin")).toBe("All origins");
         });
     });
 

@@ -36,6 +36,9 @@ export interface PillPin {
     /** What the pill is called, for the clear button's words. */
     name: string;
 
+    /** Why no pick can be pinned here; a pin may be kept all the same, and is not shown. */
+    disabledReason?: string;
+
     /** Pins the pick, replacing a pin there was. */
     onPin: () => void;
 
@@ -231,11 +234,15 @@ export function PillMultiSelect({
                             type="button"
                             className="pill-pin-row"
                             aria-pressed={atPin}
-                            disabled={values.length === 0}
-                            title={
+                            disabled={
+                                pin.disabledReason !== undefined ||
                                 values.length === 0
+                            }
+                            title={
+                                pin.disabledReason ??
+                                (values.length === 0
                                     ? l10n.t("Nothing picked")
-                                    : undefined
+                                    : undefined)
                             }
                             onClick={atPin ? pin.onUnpin : pin.onPin}
                         >

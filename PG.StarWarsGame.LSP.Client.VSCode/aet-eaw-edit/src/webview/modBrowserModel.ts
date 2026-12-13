@@ -1802,6 +1802,14 @@ export function restingFilter(
 }
 
 /**
+ * The search a list rests at: the pinned one for a list at the top, none beneath an entry. A pin says what
+ * to look through; what an entry holds is the entry's, and the count beside it is of every row.
+ */
+export function restsAt(pinned: SearchFilter, beneath: boolean): SearchFilter {
+    return beneath ? NO_FILTER : pinned;
+}
+
+/**
  * Whether a search is away from the one its list rests at - what the plate's reset acts on. The mode
  * is no part of it: it narrows nothing without a pattern.
  */

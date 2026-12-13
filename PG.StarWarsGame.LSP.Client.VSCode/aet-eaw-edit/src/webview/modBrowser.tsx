@@ -99,6 +99,7 @@ import {
     originsOfPin,
     pinnedOrigins,
     restingFilter,
+    restsAt,
     opensOutline,
     originChoices,
     originLabel,
@@ -885,7 +886,12 @@ function App(): React.JSX.Element {
     /** The pinned origins, as the pill's values; null while nothing is pinned. */
     const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
     /** The search a list without one of its own is at, and the plate's reset goes back to. */
-    const resting = restingFilter(originsPinned, kindsPin, factionsPin);
+    const restingOf = (node: ListNode | null): Filter =>
+        restsAt(
+            restingFilter(originsPinned, kindsPin, factionsPin),
+            node?.parent !== undefined,
+        );
+    const resting = restingOf(list);
     const filter = (list && filters[list.key]) ?? resting;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -1127,7 +1133,7 @@ function App(): React.JSX.Element {
             GET_SYMBOL_PAGE,
             pageRequest(
                 node,
-                filters[node.key] ?? resting,
+                filters[node.key] ?? restingOf(node),
                 sorts[node.key],
                 limit.current,
             ),
@@ -1345,7 +1351,7 @@ function App(): React.JSX.Element {
             }
         } else if (
             row !== undefined &&
-            filterActive(filters[node.key] ?? resting)
+            filterActive(filters[node.key] ?? restingOf(node))
         ) {
             // Found among all the rows: a search left on the list, or the pin, would list others.
             setFilters((known) => ({ ...known, [node.key]: NO_FILTER }));
@@ -2441,10 +2447,19 @@ function App(): React.JSX.Element {
                                     pattern={drafts[list.key] ?? filter.query}
                                     search={filter}
                                     resting={resting}
-                                    pinned={originsPinned}
-                                    kindsPinned={kindsPin}
+                                    pinReason={
+                                        list.parent
+                                            ? l10n.t(
+                                                  "Pins apply to the lists at the top",
+                                              )
+                                            : undefined
+                                    }
+                                    pinned={list.parent ? null : originsPinned}
+                                    kindsPinned={list.parent ? null : kindsPin}
                                     kinds={kinds}
-                                    factionsPinned={factionsPin}
+                                    factionsPinned={
+                                        list.parent ? null : factionsPin
+                                    }
                                     factions={factions}
                                     layers={layers}
                                     onPattern={typePattern}
@@ -3030,6 +3045,7 @@ function ListSearch({
     pattern,
     search,
     resting,
+    pinReason,
     pinned,
     kindsPinned,
     kinds,
@@ -3053,6 +3069,8 @@ function ListSearch({
     search: SearchFilter;
     /** The search the list rests at: nothing, or the pinned origins and kinds (#381). */
     resting: SearchFilter;
+    /** Why nothing is pinned on this list: it is beneath an entry. */
+    pinReason?: string;
     /** The pinned origins; null while nothing is pinned. */
     pinned: string[] | null;
     /** The pinned kinds; null while nothing is pinned. */
@@ -3159,6 +3177,7 @@ function ListSearch({
                         pin={{
                             values: kindsPinned,
                             name: l10n.t("Behaves like"),
+                            disabledReason: pinReason,
                             onPin: onPinKinds,
                             onUnpin: onUnpinKinds,
                         }}
@@ -3200,6 +3219,7 @@ function ListSearch({
                         pin={{
                             values: factionsPinned,
                             name: l10n.t("Affiliation"),
+                            disabledReason: pinReason,
                             onPin: onPinFactions,
                             onUnpin: onUnpinFactions,
                         }}
@@ -3228,6 +3248,7 @@ function ListSearch({
                         pin={{
                             values: pinned,
                             name: l10n.t("Origin"),
+                            disabledReason: pinReason,
                             onPin,
                             onUnpin,
                         }}
