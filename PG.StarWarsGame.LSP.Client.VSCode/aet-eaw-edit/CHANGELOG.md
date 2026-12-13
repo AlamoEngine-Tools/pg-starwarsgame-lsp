@@ -363,8 +363,13 @@
   `aetswg-1.0.0` ([#463](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/463))
 - **A default level for every diagnostic rule, and a description for every group** - each diagnostic ID
   declares the level it is reported at, and a check reports at another level only where it raises or lowers
-  it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
+  it on purpose. Every level reported stays as it was. A finding of the Lua analyzer is reported at the level
+  its ID declares, whatever the analyzer says. Each of the 16 groups carries a one-line description
   of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **The diagnostic rules as a list** - the server executable run with `--list-rules` writes every rule as JSON
+  to standard output and exits: its ID, its name, a short and a full description, its default level, whether
+  it is retired, and the ID, name and description of its group
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Go to definition on a texture reference** - Go to Definition on the name in a texture tag, or on a texture
   item of a tuple, opens the file the game opens for the name, when it is a file of the project, a dependency or
   a game folder. A texture that exists only in an archive, and one that is not found, open nothing

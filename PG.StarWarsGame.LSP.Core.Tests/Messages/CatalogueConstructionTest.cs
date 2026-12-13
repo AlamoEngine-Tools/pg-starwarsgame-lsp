@@ -12,11 +12,12 @@ namespace PG.StarWarsGame.LSP.Core.Tests.Messages;
 ///     not control and cannot be given another catalogue by a test. This finds both.
 /// </summary>
 /// <remarks>
-///     Three sites may construct a catalogue, each being a process root rather than a consumer:
+///     Four sites may construct a catalogue, each being a process root rather than a consumer:
 ///     <c>ConfiguredMessageCatalog</c>, the language server's catalogue over its configuration;
 ///     <c>LuaDebugAdapter</c>, which runs as its own process and takes its locale from the debug
-///     client's <c>initialize</c>; and <c>ICatalogueTextError.English</c>, the English of an
-///     exception's own message, which goes to the log and not to a reader.
+///     client's <c>initialize</c>; <c>Program</c>, whose <c>--list-rules</c> writes the rule texts in
+///     the English their doc comments are in and exits; and <c>ICatalogueTextError.English</c>, the
+///     English of an exception's own message, which goes to the log and not to a reader.
 /// </remarks>
 public sealed partial class CatalogueConstructionTest
 {
@@ -25,7 +26,8 @@ public sealed partial class CatalogueConstructionTest
         Path.Combine("PG.StarWarsGame.LSP.Core", "Messages", "ResxMessageCatalog.cs"),
         Path.Combine("PG.StarWarsGame.LSP.Core", "Messages", "ConfiguredMessageCatalog.cs"),
         Path.Combine("PG.StarWarsGame.LSP.Core", "Messages", "ICatalogueTextError.cs"),
-        Path.Combine("PG.StarWarsGame.LSP.Lua.Debug", "Dap", "LuaDebugAdapter.cs")
+        Path.Combine("PG.StarWarsGame.LSP.Lua.Debug", "Dap", "LuaDebugAdapter.cs"),
+        Path.Combine("PG.StarWarsGame.LSP.Server", "Program.cs")
     ];
 
     [GeneratedRegex(@"ResxMessageCatalog\.Server\(")]
