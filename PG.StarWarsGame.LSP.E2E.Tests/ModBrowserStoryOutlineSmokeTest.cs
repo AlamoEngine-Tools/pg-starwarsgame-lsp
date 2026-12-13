@@ -121,13 +121,13 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         Assert.Equal(
             [new SymbolAction("definition", null), new SymbolAction(StoryOutlineSource.GraphAction, null)],
             story.Actions);
-        // Opened, it is a preview page as every entry's is: who it is, its plot files and its battles.
+        // Opened, it is a preview page as every entry's is: who it is, its battles and its plot files.
         var page = await fixture.Client.SendRequest(new GetSymbolPreviewParams(StoryPage, Story), cts.Token);
         Assert.Equal("story", page.Adapter);
         Assert.Equal(
-            [null, StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation],
+            [null, StoryOutlineSource.BattlesRelation, StoryOutlineSource.PlotFilesPage],
             page.Tiles.Select(t => t.Relation));
-        Assert.True(page.Tiles[2].Count > 0);
+        Assert.True(page.Tiles[1].Count > 0);
         Assert.Equal(
         [
             StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation, StoryOutlineSource.ScriptReference

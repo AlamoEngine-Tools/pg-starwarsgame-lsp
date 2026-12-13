@@ -748,7 +748,7 @@ function PicturePanel({
 }): React.JSX.Element {
     const reading = useTextureReading(name, load);
     return (
-        <Panel title={l10n.t("Picture")} flush style={place}>
+        <Panel title={tileLabel("picture")} flush style={place}>
             <TextureCanvas reading={reading} />
         </Panel>
     );
@@ -767,7 +767,7 @@ function TextureFactsPanel({
     const reading = useTextureReading(name, load);
     const facts = reading?.facts ?? null;
     return (
-        <Panel title={l10n.t("Texture")} style={place}>
+        <Panel title={tileLabel("texture")} style={place}>
             {reading === undefined ? null : facts === null ? (
                 <p className="empty">{l10n.t("Not readable")}</p>
             ) : (
@@ -821,7 +821,7 @@ function WaveformPanel({
 }): React.JSX.Element {
     const reading = useSoundReading(path, load);
     return (
-        <Panel title={l10n.t("Waveform")} flush style={place}>
+        <Panel title={tileLabel("waveform")} flush style={place}>
             <SoundCanvas reading={reading} />
         </Panel>
     );
@@ -840,7 +840,7 @@ function SoundFactsPanel({
     const reading = useSoundReading(path, load);
     const facts = reading?.facts ?? null;
     return (
-        <Panel title={l10n.t("Sound")} style={place}>
+        <Panel title={tileLabel("sound")} style={place}>
             {reading === undefined ? null : facts === null ? (
                 <p className="empty">{l10n.t("Not readable")}</p>
             ) : (
@@ -907,7 +907,7 @@ function ModelTreePanel({
 
     return (
         <Panel
-            title={l10n.t("Model tree")}
+            title={tileLabel("hierarchy")}
             count={
                 answer?.detail
                     ? answer.detail.bones.length.toLocaleString()

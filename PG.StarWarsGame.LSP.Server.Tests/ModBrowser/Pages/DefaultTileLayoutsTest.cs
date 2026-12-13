@@ -22,7 +22,7 @@ public sealed class DefaultTileLayoutsTest
     private static readonly string[] s_documents =
     [
         "gameObject", "planet", "upgrade", "team", "unit", "xmlType", "models", "particleSystems", "animations",
-        "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "enums", "behaviours"
+        "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "enums", "behaviours", "story", "battle"
     ];
 
     private static readonly MigrationInventory s_inventory = new(

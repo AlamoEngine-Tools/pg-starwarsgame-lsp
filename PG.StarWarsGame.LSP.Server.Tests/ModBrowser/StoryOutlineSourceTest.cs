@@ -6,6 +6,8 @@ using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
+using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
+using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Server.Tests.Story;
 using PG.StarWarsGame.LSP.Story.Discovery;
 using PG.StarWarsGame.LSP.Story.Model;
@@ -517,18 +519,44 @@ public sealed class StoryOutlineSourceTest
         Assert.Equal("story", page?.Adapter);
         Assert.Equal(
         [
-            ("identity", null), ("entries", StoryOutlineSource.PlotFilesPage),
-            ("entries", StoryOutlineSource.BattlesRelation)
+            ("identity", null), ("entries", StoryOutlineSource.BattlesRelation),
+            ("entries", StoryOutlineSource.PlotFilesPage)
         ], page!.Tiles.Select(t => (t.Kind, t.Relation)));
         Assert.Equal(("GC/Empire", new SymbolLocation(EmpireManifest, 0)),
             (page.Tiles[0].Entry?.Id, page.Tiles[0].Location));
-        Assert.Equal((2, 2), (page.Tiles[2].Count, page.Tiles[2].Entries.Count));
+        Assert.Equal((2, 2), (page.Tiles[1].Count, page.Tiles[1].Entries.Count));
         Assert.Equal([("identity", null), ("entries", StoryOutlineSource.PlotFilesPage)],
             battlePage!.Tiles.Select(t => (t.Kind, t.Relation)));
         // Every tile has its own cells on the page's grid.
         Assert.All(page.Tiles, t => Assert.True(t is { Width: > 0, Height: > 0 } && t.X + t.Width <= page.Columns));
         // An entry of the index is previewed by the index's own adapters, not here.
         Assert.Null(outlines.Preview(CampaignList, "GC"));
+    }
+
+    /// <summary>
+    ///     A story's and a battle's page are page definitions like every other (#347): each has a layout a
+    ///     person can change, and is drawn by the one saved for it.
+    /// </summary>
+    [Fact]
+    public void AStorysPage_IsDrawnByItsLayout()
+    {
+        var (outlines, _) = Build();
+        var saved = new TileLayout
+            { Columns = 2, Tiles = [new LayoutTile { Id = "battles", X = 1, Width = 1, Height = 3 }] };
+
+        var page = outlines.Preview(StoryPage, "GC/Empire")!;
+        var own = outlines.Preview(StoryPage, "GC/Empire", id => id == "story" ? saved : null)!;
+        var battle = outlines.Preview(StoryPage, "GC/Empire/" + StoryBattleFixture.M2Key,
+            id => id == "story" ? saved : null)!;
+
+        Assert.Equal(("story", false), (page.Page, page.Saved));
+        Assert.Equal(["identity", "battles", "plotFiles"], page.Layout!.Tiles.Select(t => t.Id));
+        Assert.Equal(("story", true, 2), (own.Page, own.Saved, own.Columns));
+        Assert.Equal(("battles", 1, 0), (own.Tiles.Single().Id, own.Tiles.Single().X, own.Tiles.Single().Y));
+        Assert.Equal(["identity", "plotFiles"], own.NewTiles);
+        // A battle's page is its own.
+        Assert.Equal(("battle", false), (battle.Page, battle.Saved));
+        Assert.All(["story", "battle"], id => Assert.NotNull(PreviewPages.ById(id)));
     }
 
     /// <summary>

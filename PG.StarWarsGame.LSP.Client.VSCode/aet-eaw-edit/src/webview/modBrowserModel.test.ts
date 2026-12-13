@@ -822,6 +822,12 @@ describe("tileLabel", () => {
         assert.equal(tileLabel("hardpoints"), "Hardpoints");
         assert.equal(tileLabel("activeAbilities"), "Active abilities");
         assert.equal(tileLabel("passiveAbilities"), "Passive abilities");
+        // What the webview draws from a file itself.
+        assert.equal(tileLabel("hierarchy"), "Model tree");
+        assert.equal(tileLabel("picture"), "Picture");
+        assert.equal(tileLabel("texture"), "Texture");
+        assert.equal(tileLabel("waveform"), "Waveform");
+        assert.equal(tileLabel("sound"), "Sound");
     });
 
     it("names a tile this build no longer knows by its id", () => {
@@ -838,6 +844,11 @@ describe("tileReasonLabel", () => {
             "Planet cards are not supported yet",
         );
         assert.equal(tileReasonLabel("notAUnit"), "Not a unit");
+        assert.equal(tileReasonLabel("notForAPlanet"), "Not for a planet");
+        assert.equal(
+            tileReasonLabel("notForAPlanetOrUpgrade"),
+            "Not for a planet or an upgrade",
+        );
         assert.equal(tileReasonLabel("noEncyclopedia"), "No encyclopedia text");
         assert.equal(
             tileReasonLabel("notInModFiles"),
@@ -894,6 +905,9 @@ describe("pageDefinitionLabel", () => {
         assert.equal(pageDefinitionLabel("planet"), "Planet page");
         assert.equal(pageDefinitionLabel("xml:SFXEvent"), "SFXEvent page");
         assert.equal(pageDefinitionLabel("models"), "Model page");
+        assert.equal(pageDefinitionLabel("animations"), "Animation page");
+        assert.equal(pageDefinitionLabel("story"), "Story page");
+        assert.equal(pageDefinitionLabel("battle"), "Battle page");
     });
 });
 

@@ -1,0 +1,9 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 3,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 3, "height": 2, "shown": true },
+    { "id": "plotFiles", "x": 0, "y": 2, "width": 3, "height": 4, "shown": true }
+  ]
+}

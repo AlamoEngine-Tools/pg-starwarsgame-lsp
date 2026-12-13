@@ -16,7 +16,7 @@ public sealed class PreviewPagesTest
     private static readonly string[] s_pages =
     [
         "gameObject", "planet", "upgrade", "team", "unit", "xml:SFXEvent", "models", "particleSystems", "animations",
-        "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "enums", "behaviours"
+        "textures", "audio", "luaScripts", "schemaTypes", "schemaTags", "enums", "behaviours", "story", "battle"
     ];
 
     // The tiles a page's default shows, as (id, x, y, width, height), in the order the page holds them.

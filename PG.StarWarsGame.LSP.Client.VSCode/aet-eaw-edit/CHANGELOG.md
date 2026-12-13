@@ -22,7 +22,9 @@
   column count runs from 1 to 12, and lowering it places every tile again in reading order. The layout is
   kept per page, for every entry of the page in every project, in `~/.aetswg/settings/user.state.json`, and
   Reset to default deletes it. A tile a release adds is reported in the header and marked New in Add tile,
-  never placed. A tile a release removes keeps its cells until it is removed from the layout
+  never placed. A tile a release removes keeps its cells until it is removed from the layout. Every page has
+  a layout, a story's and a battle's included, and a tile that does not apply says so: SFX Events on a
+  planet, Active abilities on a planet or an upgrade, Hardpoints on an object without any that is not a unit
   ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
 - **A camera preset updated to the current view** - each camera preset row in the model preview carries an
   Update button that takes the camera's current position and angle into the preset, where it had to be

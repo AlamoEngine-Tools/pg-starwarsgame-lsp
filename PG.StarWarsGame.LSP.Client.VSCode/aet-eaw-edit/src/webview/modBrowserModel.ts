@@ -1505,6 +1505,16 @@ export function tileLabel(id: string): string {
             return l10n.t("Passive abilities");
         case "documentation":
             return l10n.t("Documentation");
+        case "hierarchy":
+            return l10n.t("Model tree");
+        case "picture":
+            return l10n.t("Picture");
+        case "texture":
+            return l10n.t("Texture");
+        case "waveform":
+            return l10n.t("Waveform");
+        case "sound":
+            return l10n.t("Sound");
         default: {
             const relation = relationLabel(id);
             return relation === id ? id : relation;
@@ -1523,6 +1533,10 @@ export function tileReasonLabel(reason: string | null | undefined): string {
             return l10n.t("Planet cards are not supported yet");
         case "notAUnit":
             return l10n.t("Not a unit");
+        case "notForAPlanet":
+            return l10n.t("Not for a planet");
+        case "notForAPlanetOrUpgrade":
+            return l10n.t("Not for a planet or an upgrade");
         case "noEncyclopedia":
             return l10n.t("No encyclopedia text");
         case "notInModFiles":
@@ -1567,6 +1581,12 @@ export function pageDefinitionLabel(page: string): string {
             return l10n.t("Model page");
         case "particleSystems":
             return l10n.t("Particle system page");
+        case "animations":
+            return l10n.t("Animation page");
+        case "story":
+            return l10n.t("Story page");
+        case "battle":
+            return l10n.t("Battle page");
         case "textures":
             return l10n.t("Texture page");
         case "audio":
