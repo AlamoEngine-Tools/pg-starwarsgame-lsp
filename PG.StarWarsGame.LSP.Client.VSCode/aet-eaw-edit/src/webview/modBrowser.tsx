@@ -1749,6 +1749,12 @@ function App(): React.JSX.Element {
         // "Loading..." after any change of the index - opening a file is one.
         const opened = tabs.previews.map((tab) => tab.item);
         shown.push(...opened.map((entry) => entry.key));
+        // The entry whose context menu is open keeps its actions the same way: an action that writes a
+        // file changes the index, and the next menu used to lose its items under the pointer.
+        if (menu) {
+            shown.push(menu.node.key);
+            void fetchNode(menu.node, true);
+        }
         setLoaded((known) => keptOnRefresh(known, shown));
         setNodes((known) => keptOnRefresh(known, shown));
         setPreviews((known) => keptOnRefresh(known, opened.map(tabKey)));

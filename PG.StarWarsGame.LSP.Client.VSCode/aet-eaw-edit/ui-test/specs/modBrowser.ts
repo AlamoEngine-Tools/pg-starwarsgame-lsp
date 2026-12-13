@@ -597,6 +597,11 @@ export async function railMenu(label: string, depth?: number): Promise<MenuItem[
     return menuOf(railNode(label, depth));
 }
 
+/** Opens a rail node's context menu and leaves it open. */
+export async function railMenuOpen(label: string, depth?: number): Promise<void> {
+    await menuOf(railNode(label, depth), false);
+}
+
 /** Picks an item of a rail node's context menu. */
 export async function railMenuPick(label: string, item: string, depth?: number): Promise<void> {
     await menuOf(railNode(label, depth), false);

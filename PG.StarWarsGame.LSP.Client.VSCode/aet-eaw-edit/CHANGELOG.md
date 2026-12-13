@@ -402,6 +402,9 @@
 
 ### Fixes
 
+- **An open context menu keeps its items in the Mod Browser** - a change of the index while the menu was
+  open, such as the one Export to DAT causes, took the entry's own actions out of it and left Open and Copy
+  name ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **The key for going to a definition in the Mod Browser can be changed** - the Mod Browser read `F12` for
   itself, whatever the editor's keys were set to, and Keyboard Shortcuts did not list it. Going to the
   definition of the row the keys are on is the command `EaWEdit: Go to Definition in Mod Browser`, with

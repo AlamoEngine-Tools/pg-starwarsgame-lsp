@@ -14,6 +14,7 @@ import {
     railClick,
     railExpand,
     railMenu,
+    railMenuOpen,
     railMenuPick,
     tableReady,
 } from "./modBrowser.js";
@@ -80,6 +81,33 @@ describe("SET-40", () => {
             ]);
             expect(await labels(CORE)).toEqual(["Open", "Open as text", "Copy name"]);
         });
+    });
+
+    // Export to DAT writes into the project, so the index changes: a menu opened next lost the file's actions.
+    it("keeps the actions of an open menu while the index changes", async () => {
+        const english = text + "MasterTextFile_ENGLISH.properties";
+        const original = fs.readFileSync(english, "utf8");
+        const shown = (): Promise<string[]> =>
+            browser.execute(() =>
+                Array.from(document.querySelectorAll('[role="menuitem"]')).map((m) => (m.firstChild?.textContent ?? "").trim()),
+            );
+        try {
+            await inNewestWebview(async () => {
+                await railMenuOpen(SET, 2);
+                const before = await shown();
+                expect(before).toContain("Export to DAT");
+                fs.writeFileSync(english, original + "TEXT_SET40_ADDED=Added\n");
+                // Watched over the seconds a change takes to reach the browser, not read once.
+                for (let i = 0; i < 20; i++) {
+                    await browser.pause(500);
+                    expect(await shown()).toEqual(before);
+                }
+                await browser.keys("Escape");
+            });
+        } finally {
+            fs.writeFileSync(english, original);
+            await browser.pause(3_000);
+        }
     });
 
     it("opens, exports and converts the file in the language it stands under", async () => {
