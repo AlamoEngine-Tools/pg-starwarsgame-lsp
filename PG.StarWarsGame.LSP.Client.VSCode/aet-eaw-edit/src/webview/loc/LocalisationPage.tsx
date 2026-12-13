@@ -7,7 +7,7 @@
 // the browser around it share one webview without hearing each other.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { LOC_CATEGORY } from "../../protocol";
 import type {
@@ -33,15 +33,23 @@ export function LocalisationPage({
     page,
     files,
     label,
+    language,
 }: {
     /** The page's key, which names it to the host. */
     page: string;
     /** The page's files, in the order their languages take as columns. */
     files: readonly string[];
     label: string;
+    /** The language to show alone: the one the file was opened beneath. None shows them all. */
+    language: string | null;
 }): React.JSX.Element {
     const [opened, setOpened] = useState<Opened | null>(null);
     const channel = useMemo(() => pageChannel(transport, page), [page]);
+    // The language is no reason to open the page again: a change of it re-aims the grid that is
+    // open, which keeps what is staged in it. So the opening reads it from here.
+    const wanted = useRef(language);
+    wanted.current = language;
+    const aimed = useRef(language);
 
     useHostMessages<ModBrowserToWebview>((message) => {
         if (message.type === "localisationOpened" && message.page === page) {
@@ -58,15 +66,23 @@ export function LocalisationPage({
     const fileKey = files.join("\n");
     useEffect(() => {
         setOpened(null);
+        aimed.current = wanted.current;
         post({
             type: "openLocalisation",
             page,
             files: fileKey === "" ? [] : fileKey.split("\n"),
             label,
+            language: wanted.current,
         });
         // Leaving the page is closing its editor: the host offers to save what is still staged.
         return () => post({ type: "closeLocalisation", page });
     }, [page, fileKey, label]);
+    useEffect(() => {
+        if (aimed.current !== language) {
+            aimed.current = language;
+            post({ type: "focusLocalisation", page, language });
+        }
+    }, [page, language]);
 
     if (opened === null || opened.page !== page) {
         return <div className="empty">{l10n.t("Loading...")}</div>;

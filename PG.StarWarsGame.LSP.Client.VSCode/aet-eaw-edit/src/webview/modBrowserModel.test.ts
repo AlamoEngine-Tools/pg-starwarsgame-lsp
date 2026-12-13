@@ -27,6 +27,7 @@ import {
     inPlaceFirst,
     keptOnRefresh,
     kindChoices,
+    languageAbove,
     listColumns,
     listKind,
     listedInPlace,
@@ -2153,5 +2154,58 @@ describe("the Origin pill's pin (#381)", () => {
         assert.ok(!awayFromRest(rest, rest));
         assert.ok(awayFromRest({ ...rest, factions: [] }, rest));
         assert.ok(awayFromRest({ ...rest, factions: ["Rebel"] }, rest));
+    });
+});
+
+describe("languageAbove", () => {
+    const list = (page: string) => ({ kind: "list", page });
+    const entry = (page: string, id: string) => ({
+        kind: "entry",
+        page,
+        row: { id },
+    });
+
+    it("names the language a text file was opened beneath", () => {
+        assert.equal(
+            languageAbove([
+                list("loc:text"),
+                entry("loc:text", "ENGLISH"),
+                list("loc:files"),
+            ]),
+            "ENGLISH",
+        );
+    });
+
+    it("names none beneath the row of the files whose languages are not known", () => {
+        assert.equal(
+            languageAbove([
+                list("loc:text"),
+                entry("loc:text", "noLanguage"),
+                list("loc:files"),
+            ]),
+            null,
+        );
+    });
+
+    it("names none for a credits file, which is one language as it is", () => {
+        assert.equal(
+            languageAbove([
+                list("loc:credits"),
+                entry("loc:credits", "ENGLISH"),
+                list("loc:files"),
+            ]),
+            null,
+        );
+    });
+
+    it("names none where no language leads to the entry", () => {
+        assert.equal(languageAbove([]), null);
+        assert.equal(
+            languageAbove([
+                list("xml:Campaign"),
+                entry("xml:Campaign", "Galactic"),
+            ]),
+            null,
+        );
     });
 });

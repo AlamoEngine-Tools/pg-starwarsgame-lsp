@@ -547,19 +547,21 @@ export function TranslationEditor(): React.JSX.Element {
             error={rowFilter.error}
             placeholders={PLACEHOLDERS}
             keyScopeLabel={l10n.t("Key only")}
-            toggled={showInherited}
-            onResetToggles={() => setShowInherited(false)}
+            toggled={!showInherited && inherited.size > 0}
+            onResetToggles={() => setShowInherited(true)}
         >
-            {/* A quick filter, beside the magnifier. Off is where it rests - the entries that only
-                repeat the layer below are hidden - so switching it on counts as a filter, and the
-                reset switches it off again. The count is how many it would bring back. */}
+            {/* A quick filter, beside the magnifier. Pressed is where it rests: the entries that only
+                repeat their parent are hidden, which is the filter, so the reset lets it go and shows
+                them. The count is how many it hides. With none to hide it has nothing to do. */}
             <IconButton
-                icon="layerBelow"
-                className={showInherited ? "active" : undefined}
-                pressed={showInherited}
-                title={l10n.t(
-                    "Show entries whose value is identical to the layer below this file",
-                )}
+                icon="layerAbove"
+                className={
+                    !showInherited && inherited.size > 0 ? "active" : undefined
+                }
+                pressed={!showInherited && inherited.size > 0}
+                disabled={inherited.size === 0}
+                disabledReason={l10n.t("No identical parent translations")}
+                title={l10n.t("Hide identical parent translations")}
                 badge={
                     inherited.size > 0 ? (
                         <span className="search-plate-count">

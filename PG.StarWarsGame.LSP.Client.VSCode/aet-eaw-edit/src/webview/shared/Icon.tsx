@@ -505,8 +505,9 @@ const ICONS = {
     // Which column a search reads its pattern in. The three ways of reading the pattern are not
     // icons: the search plate writes them out as the characters they mean.
     searchScope: IconColumns,
-    // Entries that only repeat the layer below this file - the localisation search's quick filter.
-    layerBelow: IconStackBack,
+    // Entries that only repeat their parent, the layer above this file - the localisation search's
+    // quick filter.
+    layerAbove: IconStackBack,
     // Which layer an entry comes from - the Mod Browser's search and its column filter.
     origin: IconStackFront,
     // The factions a game object is affiliated with - the Mod Browser's search (#286). A

@@ -1,7 +1,7 @@
 // The localisation and credits grids, as the SET and PRJ tests read them. All but the two openers run inside
 // the grid's webview. The grid is the shared table (#384), inside the grid's frame.
 import { browser } from "@wdio/globals";
-import { openOutline, rail, railExpand } from "./modBrowser.js";
+import { openOutline, rail, railClick, railExpand } from "./modBrowser.js";
 import { inShownWebview } from "./storyGraph.js";
 
 /** The grid's table. */
@@ -23,7 +23,7 @@ export async function openTextPage(file: string, project?: string, layer?: strin
     await openOutline("Localisation", project);
     // A panel already open comes forward a moment after the click.
     await browser.pause(1000);
-    await inShownWebview(async () => {
+    const text = await inShownWebview(async () => {
         for (const list of ["Text", "Credits"]) {
             await browser.waitUntil(async () => (await rail()).some((n) => n.depth === 0 && n.label === list), {
                 timeout: 120_000,
@@ -32,11 +32,20 @@ export async function openTextPage(file: string, project?: string, layer?: strin
             if ((await rail()).find((n) => n.depth === 0 && n.label === list)?.inert) {
                 continue;
             }
+            // The other list folded, so a row found is one of this list's: a text file and a credits
+            // file open in different ways.
+            await railFold(list === "Text" ? "Credits" : "Text");
             await railExpand(list, 0);
             for (const language of await languagesOf(list)) {
                 await railExpand(language, 1);
-                if (await openFileRow(file, layer)) {
-                    return;
+                const row = await fileRow(file, layer);
+                if (row !== null && list === "Credits") {
+                    await (await browser.$(`nav.rail [data-index="${row}"]`)).doubleClick();
+                    return false;
+                }
+                if (row !== null) {
+                    // A text file opens with every language from its list, not beneath one of them.
+                    return true;
                 }
                 // Folded again, so the next language's files are the only ones unfolded.
                 await railFold(language);
@@ -45,6 +54,9 @@ export async function openTextPage(file: string, project?: string, layer?: strin
         }
         throw new Error(`The Localisation outline lists no '${file}'${layer ? ` of ${layer}` : ""}`);
     });
+    if (text) {
+        await openTextFile(file, project, layer);
+    }
 }
 
 /** The languages a list of the Localisation outline holds, as its rail lists them. */
@@ -65,9 +77,9 @@ async function railFold(label: string): Promise<void> {
     await browser.pause(200);
 }
 
-/** Opens the unfolded file row of a name, and of a layer where one is given; false where there is none. */
-async function openFileRow(file: string, layer?: string): Promise<boolean> {
-    const index = await browser.execute(
+/** The unfolded file row of a name, and of a layer where one is given, by its index; null where there is none. */
+async function fileRow(file: string, layer?: string): Promise<string | null> {
+    return browser.execute(
         (name: string, of: string | null) => {
             const row = Array.from(document.querySelectorAll('nav.rail [role="treeitem"]')).find(
                 (n) =>
@@ -80,11 +92,75 @@ async function openFileRow(file: string, layer?: string): Promise<boolean> {
         file,
         layer ?? null,
     );
-    if (index === null) {
-        return false;
+}
+
+/**
+ * Opens a text file beneath one of its languages (#386), as a reader after that language does: the grid
+ * then shows that language alone. `shown` is for a browser that already has the outline in front: it is
+ * not asked for again, which would leave the page that is open.
+ */
+export async function openTextPageUnder(language: string, file: string, project?: string, shown = false): Promise<void> {
+    if (!shown) {
+        await openOutline("Localisation", project);
+        await browser.pause(1000);
     }
-    await (await browser.$(`nav.rail [data-index="${index}"]`)).doubleClick();
-    return true;
+    await inShownWebview(async () => {
+        await browser.waitUntil(async () => (await rail()).some((n) => n.depth === 0 && n.label === "Text"), {
+            timeout: 120_000,
+            timeoutMsg: "The Localisation outline has no list 'Text'",
+        });
+        await railExpand("Text", 0);
+        // Folded first, so the language's files are the only ones unfolded.
+        for (const other of await languagesOf("Text")) {
+            await railFold(other);
+        }
+        await railExpand(language, 1);
+        const row = await fileRow(file);
+        if (row === null) {
+            throw new Error(`'${language}' holds no '${file}'`);
+        }
+        await (await browser.$(`nav.rail [data-index="${row}"]`)).doubleClick();
+    });
+}
+
+/**
+ * Opens a text file itself, with every language (#386): the Text list's own Open file. Where the project
+ * holds several text files the window asks which; `file` names it as the outline lists it, `layer` the
+ * project whose file it is.
+ */
+export async function openTextFile(file: string, project?: string, layer?: string): Promise<void> {
+    await openOutline("Localisation", project);
+    await browser.pause(1000);
+    await inShownWebview(async () => {
+        await browser.waitUntil(async () => (await rail()).some((n) => n.depth === 0 && n.label === "Text"), {
+            timeout: 120_000,
+            timeoutMsg: "The Localisation outline has no list 'Text'",
+        });
+        await railClick("Text", 0);
+        const open = await browser.$('.crumb-tools button[title^="Open file"]');
+        await open.waitForExist({ timeout: 30_000, timeoutMsg: "The Text list offers no Open file" });
+        await browser.execute((el: HTMLElement) => el.click(), open as unknown as HTMLElement);
+    });
+    // Several text files: the window asks which, outside the panel.
+    const asked = await (await browser.$(".quick-input-widget .monaco-list-row"))
+        .waitForDisplayed({ timeout: 4_000 })
+        .then(
+            () => true,
+            () => false,
+        );
+    if (!asked) {
+        return;
+    }
+    for (const row of await browser.$$(".quick-input-widget .monaco-list-row")) {
+        const label = (await (await row.$(".label-name")).getText()).trim();
+        const of = await row.$(".label-description");
+        const description = (await of.isExisting()) ? (await of.getText()).trim() : "";
+        if (label.toLowerCase() === file.toLowerCase() && (layer === undefined || description === layer)) {
+            await row.click();
+            return;
+        }
+    }
+    throw new Error(`The window offers no text file '${file}'${layer ? ` of ${layer}` : ""}`);
 }
 
 /** The grid's column headers - a sortable text grid's and an ordered credits grid's alike. */

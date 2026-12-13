@@ -46,7 +46,8 @@ export interface ModBrowserRunFile {
 /** One of the Localisation lists' own actions (#386): about the project, and no entry of it. */
 export interface ModBrowserRunProject {
     type: "runProject";
-    action: "newLocalisationProject" | "setLocalisationFormat";
+    /** `openTextFile` opens the project's text file itself, with every language. */
+    action: "newLocalisationProject" | "setLocalisationFormat" | "openTextFile";
 }
 
 /** Renames a campaign set (#386), asked at where one campaign of the project writes it. */
@@ -87,6 +88,18 @@ export interface ModBrowserOpenLocalisation {
     files: string[];
     /** What the page is called, for the messages about its files. */
     label: string;
+    /** The language to show alone: the one the file was opened beneath. None shows them all. */
+    language?: string | null;
+}
+
+/**
+ * An open localisation page is aimed at one language, or back at all of them: the grid stays as it
+ * is, with what is staged in it, and shows other columns.
+ */
+export interface ModBrowserFocusLocalisation {
+    type: "focusLocalisation";
+    page: string;
+    language: string | null;
 }
 
 /** A localisation page was left: what is still staged against it is offered for saving. */
@@ -155,6 +168,7 @@ export type ModBrowserToHost =
     | ModBrowserRequestTexture
     | ModBrowserRequestSound
     | ModBrowserOpenLocalisation
+    | ModBrowserFocusLocalisation
     | ModBrowserCloseLocalisation
     | ModBrowserLocalisationToHost;
 

@@ -181,8 +181,8 @@
   from the same plate, on the grid's lower right corner, and the dock keeps no search. The field holds
   the three ways of reading a pattern; which column the pattern is read in is a pill on the line above
   it, and a regular expression that does not compile says why on that line. The translation editor's
-  Inherited switch is a quick filter beside the magnifier, with the count of entries it would bring
-  back. The filter icon resets the pattern, the column and the switch together
+  quick filter beside the magnifier, Hide identical parent translations, rests pressed and carries the
+  count of entries it hides. The filter icon clears the pattern, the column and that filter together
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
 - **The story graph's event filter on the canvas** - the event filter is the same plate, on the
   canvas's lower right corner beside the colour key, and the dock's foot keeps no filter. The event
@@ -203,7 +203,10 @@
   has two lists, Text and Credits, each with a row per language and the files that hold it. A language
   unfolds to its files, the project's own before those of its dependencies, each with its project beside it;
   the language files of one set are one file. A file opens as the translation grid or the credits editor, in
-  the browser's own tab, and a language with one file opens that file. Edits are staged and saved there, and
+  the browser's own tab, and a language with one file opens that file. A text file opened beneath a language
+  shows that language's column alone, and the same file picked beneath another language shows that one in
+  the grid that is open. Open file on the Text list opens the file itself, with every language. Edits are
+  staged and saved there, and
   leaving the file with staged changes offers to save them. While a credits file is open, the editor title
   bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
   ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),

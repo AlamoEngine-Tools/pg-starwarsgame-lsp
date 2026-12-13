@@ -83,7 +83,9 @@ import {
     listColumns,
     listKind,
     isLocalisationList,
+    isTextList,
     LANGUAGE_FILES,
+    languageAbove,
     listedInPlace,
     loadedKindCounts,
     loadedFactionCounts,
@@ -648,6 +650,10 @@ function App(): React.JSX.Element {
     /** The list the table's tab shows. */
     const [tableList, setTableList] = useState<ListNode | null>(null);
     const [tabs, setTabs] = useState<Tabs<EntryNode>>(NO_TABS);
+    /** The language each open grid shows alone (#386): the one its file was opened beneath, or none. */
+    const [gridLanguage, setGridLanguage] = useState<
+        Record<string, string | null>
+    >({});
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     /**
      * Every list's loaded rows, the table's among them. The rail draws a list's children from here,
@@ -1183,6 +1189,17 @@ function App(): React.JSX.Element {
             showList(node);
             expand(node, true);
         } else {
+            // The file of the grid that is open, picked beneath another of its languages: the grid is
+            // re-aimed where it stands, with what is staged in it, instead of being left (#386).
+            const open = tabs.previews.find((t) => t.key === tabs.active)?.item;
+            if (
+                open !== undefined &&
+                tabKey(open) === tabKey(node) &&
+                nodes[open.key]?.grid
+            ) {
+                void openEntry(node);
+                return;
+            }
             // An entry is selected in the list it is a row of: selecting it again after one of its
             // own relations brings that list back, the entry's row selected.
             const home = node.trail[node.trail.length - 1];
@@ -1213,7 +1230,7 @@ function App(): React.JSX.Element {
      * Opens an entry in the foreground, in its own tab or the one unpinned preview tab. An entry
      * whose type has no preview is only selected: a tab with its header alone would show nothing.
      */
-    const openEntry = async (node: EntryNode): Promise<void> => {
+    const openEntry = async (node: EntryNode, whole = false): Promise<void> => {
         if (!node.row.page) {
             goToRow(node.row);
             return;
@@ -1235,7 +1252,14 @@ function App(): React.JSX.Element {
         setCurrent(node);
         setTabs((known) => openPreview(known, tabKey(node), node));
         // A localisation file's tab is the grid, which reads the file itself.
-        if (!opened?.grid) {
+        if (opened?.grid) {
+            // Beneath a language the grid shows that language alone; opened as the file itself, all.
+            const language = whole ? null : languageAbove(node.trail);
+            setGridLanguage((known) => ({
+                ...known,
+                [tabKey(node)]: language,
+            }));
+        } else {
             void fetchPreview(node);
         }
     };
@@ -1441,7 +1465,8 @@ function App(): React.JSX.Element {
             }
             entry = entryOf(list, row);
             if (at === to.steps.length - 1) {
-                await openEntry(entry);
+                // A file a command named is opened as itself, not as one of its languages.
+                await openEntry(entry, "entry" in target);
                 return;
             }
         }
@@ -2225,6 +2250,29 @@ function App(): React.JSX.Element {
                                 {isLocalisationList(list.page) && (
                                     <>
                                         <IconButton
+                                            icon="open"
+                                            title={l10n.t("Open file")}
+                                            disabled={
+                                                !isTextList(list.page) ||
+                                                total === 0
+                                            }
+                                            disabledReason={
+                                                isTextList(list.page)
+                                                    ? l10n.t(
+                                                          "No text file in this project",
+                                                      )
+                                                    : l10n.t(
+                                                          "A credits file opens beneath its language",
+                                                      )
+                                            }
+                                            onClick={() =>
+                                                post({
+                                                    type: "runProject",
+                                                    action: "openTextFile",
+                                                })
+                                            }
+                                        />
+                                        <IconButton
                                             icon="add"
                                             title={l10n.t(
                                                 "New localisation project",
@@ -2292,6 +2340,12 @@ function App(): React.JSX.Element {
                                 page={grid.page}
                                 files={grid.files}
                                 label={grid.label}
+                                language={
+                                    activeTab
+                                        ? (gridLanguage[tabKey(activeTab)] ??
+                                          null)
+                                        : null
+                                }
                             />
                         </div>
                     ) : activeTab ? (

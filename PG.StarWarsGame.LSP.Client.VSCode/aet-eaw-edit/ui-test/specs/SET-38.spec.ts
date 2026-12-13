@@ -13,7 +13,7 @@ import { openTextPage, rowTexts } from "./locGrid.js";
 const PLATE = ".grid-column .search-plate";
 const FIELD = `${PLATE} .search-plate-field`;
 const OPEN = "Search the entries";
-const INHERITED = "Show entries whose value is identical to the layer below this file";
+const INHERITED = "Hide identical parent translations";
 const NOTHING_SET = "Clear all filters - no filters are set";
 const WILDCARD = "Wildcard: * matches any text, ? matches one character";
 const REGEX = "Regular expression (case-insensitive)";
@@ -148,9 +148,11 @@ describe("SET-38", () => {
             const closed = await plate();
             expect(closed).not.toBeNull();
             expect(closed?.field).toBe(false);
-            expect(closed?.icons).toEqual([OPEN, INHERITED, NOTHING_SET]);
-            expect(closed?.inherited).toBe(false);
-            expect(closed?.reset.live).toBe(false);
+            // The project's file is the game's own, so every row repeats its parent: the pill rests
+            // pressed, hiding them, and that is a filter the reset can clear.
+            expect(closed?.icons).toEqual([OPEN, INHERITED, "Clear all filters"]);
+            expect(closed?.inherited).toBe(true);
+            expect(closed?.reset.live).toBe(true);
             // On the corner, clear of the grid's scroll bars.
             expect(closed?.fromRight).toBeGreaterThanOrEqual(0);
             expect(closed?.fromRight).toBeLessThan(40);
@@ -184,9 +186,9 @@ describe("SET-38", () => {
 
     it("narrows by pattern, mode and scope, and puts all of them back from the reset", async () => {
         await inNewestWebview(async () => {
-            // The project's file is the game's own, so every row is inherited and hidden until the toggle.
+            // Every row repeats its parent and is hidden until the pill is let go.
             await pressIcon(INHERITED);
-            expect((await plate())?.inherited).toBe(true);
+            expect((await plate())?.inherited).toBe(false);
 
             await type("TEXT_UNIT_TIE_*");
             // Plain text: no key has an asterisk in it.
