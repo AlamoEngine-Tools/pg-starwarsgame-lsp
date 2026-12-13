@@ -7,6 +7,7 @@ game file is part of a fixture.
     python make_textures.py dds <path> [size]
     python make_textures.py ddsmips <path> [size]
     python make_textures.py broken <path>
+    python make_textures.py cut <path>
     python make_textures.py megatexture <textures folder>
     python make_textures.py rename <model> OLD=NEW [OLD=NEW ...]
 
@@ -14,9 +15,10 @@ A bare path writes the TGA PRV-56 (#418) filters and mipmaps. The TGA is uncompr
 (image type 2, descriptor 8: eight alpha bits, rows bottom-up), pixels BGRA. The PNG is 8-bit RGBA (colour
 type 6), one filter-0 scanline after another, deflated. The DDS is uncompressed 32-bit A8R8G8B8 with no mip
 chain. Each format draws its own colours, so a screenshot tells them apart. `broken` writes a DDS cut off
-inside its header, which no decoder reads - for PRV-93 (#498). `ddsmips` writes the same DDS format with
-its whole mip chain down to 1x1, every level one solid colour of MIP_COLOURS, so a pixel says which level
-is drawn - for PRV-93's texture viewer (#498).
+inside its header, which no decoder reads - for PRV-93 (#498). `cut` writes a 64x64 DXT5 DDS of seven mips
+whose header is whole and whose texels end early: no decoder reads it, and its header still says what it is.
+`ddsmips` writes the same DDS format as `dds` with its whole mip chain down to 1x1, every level one solid
+colour of MIP_COLOURS, so a pixel says which level is drawn - for PRV-93's texture viewer (#498).
 
 `megatexture` writes a project's own command bar mega texture into a textures folder: Mt_commandbar.tga, a
 64x64 atlas in the game's layout (32-bit BGRA, image type 2, descriptor 0, rows bottom-up), transparent but
@@ -146,6 +148,17 @@ def broken():
     return b"DDS " + struct.pack("<II", 124, 0x1007) + b"\0" * 12
 
 
+def cut():
+    """A whole header of a 64x64 DXT5 DDS with its mip chain, and 100 bytes of the 5488 its texels take."""
+    # DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_MIPMAPCOUNT | DDSD_LINEARSIZE
+    flags = 0x1 | 0x2 | 0x4 | 0x1000 | 0x20000 | 0x80000
+    # DDPF_FOURCC
+    pixel_format = struct.pack("<II4sIIIII", 32, 0x4, b"DXT5", 0, 0, 0, 0, 0)
+    # DDSCAPS_TEXTURE | DDSCAPS_COMPLEX | DDSCAPS_MIPMAP
+    return (b"DDS " + struct.pack("<IIIIIII", 124, flags, 64, 64, 4096, 0, 7) + b"\0" * 44 + pixel_format
+            + struct.pack("<IIIII", 0x1000 | 0x8 | 0x400000, 0, 0, 0, 0) + b"\0" * 100)
+
+
 MEGA_SIZE = 64
 ICON_NAME = "I_BUTTON_PRV94_WING.TGA"
 ICON_AREA = (16, 8, 32, 32)
@@ -176,6 +189,9 @@ if __name__ == "__main__":
     elif args and args[0] == "broken":
         write(args[1], broken())
         print(f"wrote {args[1]} (a DDS cut off in its header)")
+    elif args and args[0] == "cut":
+        write(args[1], cut())
+        print(f"wrote {args[1]} (a DXT5 DDS cut off in its texels)")
     elif args and args[0] == "megatexture":
         megatexture(args[1])
         print(f"wrote Mt_commandbar.tga and .mtd in {args[1]} ({ICON_NAME} only in the mega texture)")

@@ -266,7 +266,8 @@
   down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives
   what the decoded file says: its dimensions, its format with a DDS file's compression, its mip levels and
   whether it has an alpha channel. A DDS, TGA or PNG file opens, loose or packed in the game's archives, and
-  one that no decoder reads says why in the picture's place. A unit's button the command bar's mega texture
+  one that no decoder reads says why in the picture's place and keeps the size and the format its header gives.
+  A unit's button the command bar's mega texture
   packs, such as `i_button_a_wing.tga`, has no file of its own and opens as the icon the mega texture holds,
   with Reveal in File Explorer disabled as packed in the mega texture; a project that ships its own mega
   texture lists its own buttons, and not the game's it replaces

@@ -201,10 +201,14 @@ const Shell = styled.div`
         border-radius: var(--radius-3);
         cursor: pointer;
     }
-    .mip-row:hover {
+    .mip-row:hover:not(:disabled) {
         ${hoverGround}
     }
-    .mip-row[aria-pressed="true"] {
+    .mip-row:disabled {
+        cursor: default;
+        color: var(--colour-faint);
+    }
+    .mip-row[aria-pressed="true"]:not(:disabled) {
         ${selectedGround}
         outline: var(--space-1) solid var(--colour-focus);
     }
@@ -507,6 +511,13 @@ function App(): React.JSX.Element {
                                         <button
                                             type="button"
                                             className="mip-row"
+                                            disabled={failed}
+                                            title={
+                                                failed
+                                                    ? (shown.reading.reason ??
+                                                      undefined)
+                                                    : undefined
+                                            }
                                             aria-pressed={
                                                 l.level === level?.level
                                             }

@@ -754,7 +754,7 @@ function PicturePanel({
     );
 }
 
-/** What the decoded file says about itself: its dimensions, format, mip levels and alpha channel. */
+/** What the file says about itself, its header alone where no decoder reads it: its dimensions, format, mip levels and alpha channel. */
 function TextureFactsPanel({
     name,
     place,
@@ -781,7 +781,13 @@ function TextureFactsPanel({
                     <dt>{l10n.t("Mip levels")}</dt>
                     <dd className="number">{facts.mips.toLocaleString()}</dd>
                     <dt>{l10n.t("Alpha channel")}</dt>
-                    <dd>{facts.alpha ? l10n.t("Yes") : l10n.t("No")}</dd>
+                    <dd>
+                        {facts.alpha === null
+                            ? l10n.t("Unknown")
+                            : facts.alpha
+                              ? l10n.t("Yes")
+                              : l10n.t("No")}
+                    </dd>
                 </dl>
             )}
         </Panel>

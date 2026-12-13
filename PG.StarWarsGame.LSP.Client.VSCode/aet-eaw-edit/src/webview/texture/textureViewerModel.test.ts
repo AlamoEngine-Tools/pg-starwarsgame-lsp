@@ -139,6 +139,10 @@ describe("readouts", () => {
             factsLine({ ...facts, mips: 1, alpha: false, format: "TGA" }),
             "64 x 32 - TGA - 1 mip - No alpha channel",
         );
+        assert.equal(
+            factsLine({ ...facts, alpha: null, format: "DDS - DX10" }),
+            "64 x 32 - DDS - DX10 - 7 mips",
+        );
     });
 
     it("says a texel's place, colour and alpha in hex", () => {

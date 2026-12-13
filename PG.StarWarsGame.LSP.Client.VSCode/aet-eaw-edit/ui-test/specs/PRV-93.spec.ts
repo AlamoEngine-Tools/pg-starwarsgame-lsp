@@ -1,6 +1,7 @@
 // PRV-93: a texture opens as its picture (#498). A DDS, a TGA and a PNG, each generated at its own size, open into a
 // page whose Picture tile draws the texture and whose Texture tile reads its dimensions from the decoded file; a file
-// no decoder reads opens with the reason in the picture's place. A texture's first action, on its page and in its
+// no decoder reads opens with the reason in the picture's place, and with the size and the format its header gives
+// when the header is whole. A texture's first action, on its page and in its
 // context menu, opens the texture viewer, which draws the mip level picked in its dock and hides the channels
 // switched off - read back as the colour of the pixel in the stage's middle - and which takes the next texture
 // View Texture names, from its first level, with the channels kept.
@@ -269,6 +270,33 @@ describe("PRV-93", () => {
             const shown = await picture();
             expect(shown.state).toBe("failed");
             expect(shown.reason).not.toBe("");
+        });
+    });
+
+    it("gives the size and the format of a texture cut off after its header", async () => {
+        await openOutline("Assets");
+        await inNewestWebview(async () => {
+            await tableReady();
+            await openTextures();
+            await search("Prv93_Cut");
+            await openRow("Prv93_Cut.dds");
+            await browser.waitUntil(
+                async () => (await panels()).includes("Picture"),
+                {
+                    timeout: 60_000,
+                    timeoutMsg: "The cut-off texture opened no Picture tile",
+                },
+            );
+            expect(await picture()).toEqual({
+                state: "failed",
+                reason: "Damaged or unsupported DDS file",
+            });
+            expect(await textureFacts()).toEqual({
+                Dimensions: "64 x 64",
+                Format: "DDS - DXT5",
+                "Mip levels": "7",
+                "Alpha channel": "Yes",
+            });
         });
     });
 
