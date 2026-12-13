@@ -108,7 +108,8 @@ public sealed class XmlSmokeTest : IClassFixture<LspServerFixture>
         var uri = DocumentUri.FromFileSystemPath(filePath);
         var lines = await File.ReadAllLinesAsync(filePath, TestContext.Current.CancellationToken);
 
-        var diagnosticsReceived = WaitForDiagnosticsAsync(uri, TimeSpan.FromSeconds(10));
+        // The first diagnostics wait for the startup scan, which takes over ten seconds on a busy machine.
+        var diagnosticsReceived = WaitForDiagnosticsAsync(uri, TimeSpan.FromSeconds(30));
 
         _fixture.Client.DidOpenTextDocument(new DidOpenTextDocumentParams
         {
