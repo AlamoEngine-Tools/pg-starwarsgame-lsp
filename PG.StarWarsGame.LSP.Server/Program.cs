@@ -7,10 +7,19 @@ using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Server;
 using PG.StarWarsGame.LSP.Core.Configuration;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Lua.Debug.Dap;
 using PG.StarWarsGame.LSP.Server;
 using PG.StarWarsGame.LSP.Server.Startup;
 using Serilog;
+
+// The rule catalogue for the documentation site: standard output holds the JSON and nothing else.
+if (args.Contains(RuleCatalogue.Argument))
+{
+    using var output = Console.OpenStandardOutput();
+    RuleCatalogue.Write(output, ResxMessageCatalog.Server("en"));
+    return;
+}
 
 // The home directory is written as ~ in what goes to the error stream: the client shows these lines
 // in the project's output channel, and the log folder is a path under the home directory.

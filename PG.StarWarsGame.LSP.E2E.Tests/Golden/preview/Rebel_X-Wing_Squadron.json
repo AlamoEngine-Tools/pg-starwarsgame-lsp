@@ -180,7 +180,7 @@
         "Number": 6
       },
       "Severity": "error",
-      "Message": "'Rebel_X-Wing_Squadron' declares no tactical model, so there is nothing to draw.",
+      "Message": "'Rebel_X-Wing_Squadron' has no tactical model.",
       "HardpointId": null
     }
   ],
@@ -324,6 +324,16 @@
   "MaxSpeed": null,
   "Environment": null,
   "AnimationSets": null,
+  "ClipSwitches": {
+    "AttackIsOverlay": false,
+    "ToMoveSeconds": 0.5,
+    "ToMoveCrouchedSeconds": 0.5,
+    "ToIdleSeconds": 0.5,
+    "ToIdleCrouchedSeconds": 0.5,
+    "TurnSeconds": 0,
+    "FlinchSeconds": 0.25,
+    "CinematicSeconds": 0
+  },
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_SPACE_FIGHTER_SQUADRON"
@@ -361,7 +371,8 @@
       ],
       "Name": "Lock S-Foils",
       "Description": "Locks S-Foils together to provide increased speed.  While S-Foils are locked, this unit will have reduced firepower.",
-      "IconDataUri": "data:image/png;base64,<sha256=D1A4384F146288FF312608300B712F46ECF4607EEA9ADDAF52F8319D32CBD20F;bytes=1382>"
+      "IconDataUri": "data:image/png;base64,<sha256=D1A4384F146288FF312608300B712F46ECF4607EEA9ADDAF52F8319D32CBD20F;bytes=1382>",
+      "ChargeUpSeconds": null
     }
   ],
   "DeathClones": [],

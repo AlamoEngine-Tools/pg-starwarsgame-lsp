@@ -22,7 +22,9 @@
   column count runs from 1 to 12, and lowering it places every tile again in reading order. The layout is
   kept per page, for every entry of the page in every project, in `~/.aetswg/settings/user.state.json`, and
   Reset to default deletes it. A tile a release adds is reported in the header and marked New in Add tile,
-  never placed. A tile a release removes keeps its cells until it is removed from the layout
+  never placed. A tile a release removes keeps its cells until it is removed from the layout. Every page has
+  a layout, a story's and a battle's included, and a tile that does not apply says so: SFX Events on a
+  planet, Active abilities on a planet or an upgrade, Hardpoints on an object without any that is not a unit
   ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
 - **A camera preset updated to the current view** - each camera preset row in the model preview carries an
   Update button that takes the camera's current position and angle into the preset, where it had to be
@@ -97,8 +99,9 @@
   than this version of the extension, or of a type it does not know, is not read and not written; a
   `.pgproj` holding one is reported as needing a newer version of the extension, as a newer `.pgproj` is
   ([#504](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/504))
-- **Panel state in versioned files** - each dock's width, the model preview's room and the encyclopedia's
-  screen are kept in `~/.aetswg/settings/user.state.json`, shared by every project and every window.
+- **Panel state in versioned files** - each dock's width, the model preview's room, the encyclopedia's
+  screen and the story simulator's speed, auto-resume and lenses are kept in
+  `~/.aetswg/settings/user.state.json`, shared by every project and every window.
   Where each localisation dialog was placed and the model preview's weapon bench and faction are kept per
   project in `.aetswg/local/view.state.json`, which the generated `.aetswg/.gitignore` keeps out of
   version control. The values an earlier version stored are carried over on the first start; the old
@@ -112,11 +115,19 @@
   open of a campaign and on Arrange; a stored arrangement stays as it is until Arrange. A pair is left as
   the story's flow puts it when the story leads from the later battle back to the earlier one
   ([#180](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/180))
-- **Rename Set in the Campaign Editor** - the context menu of a `Campaign_Set` node renames the set: the
-  new name is written to every member the project owns, each file changed in that one value and saved as
-  a refactoring is, and one undo in any of the files takes the rename back in all of them. The entry is
-  disabled, with the reason, on the node of the campaigns that declare no set and on a set no member of
-  the project belongs to ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181))
+- **Rename set in the campaign list** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list
+  renames the set: every campaign of the project that names it is rewritten in its `Campaign_Set` value and in
+  nothing else, and one undo takes it back in all of them. A dependency's campaign keeps the name it writes.
+  The entry is disabled, with the reason, for a set with no campaign of the project and for the campaigns of no
+  set
+  ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),
+  [#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **A localisation file's actions in the Mod Browser** - the context menu of a localisation file opens it as
+  text, exports it to DAT and converts it to another format, and the Text and Credits lists carry New
+  localisation project and Set localisation project format. A dependency's file offers its text alone, a
+  compiled DAT its conversion. Open Localisation File as Text and Export Localisation to DAT ask for the file
+  when they are run from the command palette, where they said that none was selected
+  ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **A page toolbar above the editor and its dock** - the story graph, the localisation and credits editors,
   the model preview and the encyclopedia preview carry one bar across the top of the page. Save is its first
   control on the left and the validation tag its last on the right, on every page that has them. The
@@ -189,12 +200,15 @@
   with its tick first, so `^t12 ` asks for that tick
   ([#222](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/222))
 - **Localisation and Story in the Mod Browser** - the Mod Browser view lists two more outlines. Localisation
-  has a list for each localisation file, and the language files of one set are one list. Its page is the
-  translation grid or the credits editor, in the browser's own tab: edits are staged and saved there, and
-  leaving the page with staged changes offers to save them. While the page is a credits file's, the editor
-  title bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
+  has two lists, Text and Credits, each with a row per language and the files that hold it. A language
+  unfolds to its files, the project's own before those of its dependencies, each with its project beside it;
+  the language files of one set are one file. A file opens as the translation grid or the credits editor, in
+  the browser's own tab, and a language with one file opens that file. Edits are staged and saved there, and
+  leaving the file with staged changes offers to save them. While a credits file is open, the editor title
+  bar carries the credits preview and the full-screen crawl. Story opens the Campaign list of Game Data
   ([#383](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/383),
-  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384))
+  [#384](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/384),
+  [#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **A campaign's story, map and events in the Mod Browser** - the Campaign list of Game Data is grouped by
   campaign set, in the shape of the Campaign Editor view: a set says how many factions or campaigns it holds,
   and a campaign under it is named by the faction it is played as. A campaign lists its stories directly
@@ -220,12 +234,13 @@
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page
   has the action Open story graph, which opens the story graph on that story or battle
   ([#385](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/385))
-- **Localisation files and stories open in the Mod Browser** - Open Localisation Editor, the Localisation
-  Editor view's files and the Open choice after a conversion or a new language file open the file's page of
-  the Localisation outline in the project's Mod Browser; a language file of a set opens the set's page, with
-  every language. Open Story Graph and the Campaign Editor view's factions and battles open the story's or the
-  battle's page beneath its campaign, whose action opens the graph. The localisation editor's own tab is gone,
-  and the credits preview commands are offered on the Mod Browser alone
+- **The Mod Browser is the one way in** - breaking: the Localisation Editor and Campaign Editor views are gone
+  from the side bar, with their refresh buttons, since the Mod Browser lists and does what they did. A view
+  that was moved to another place in the window goes with them. Open Localisation Editor opens the picked
+  file beneath its language in the project's Mod Browser; a language file of a set opens the whole set, with
+  every language. Open Story Graph opens the story's or the battle's page beneath its campaign, whose action
+  opens the graph. The localisation editor's own tab is gone, and the credits preview commands are offered on
+  the Mod Browser alone
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **One search for every list, and column filters on the table alone** - a Mod Browser list is searched with
   the search plate of the translation grid and the story graph, on the table's lower right corner, in place of
@@ -243,7 +258,8 @@
   and Search in in the translation and credits grids, for example the mod's own origin without the game.
   Every list, graph or file without a pick of its own starts at the pin, in this session and the next; a pin
   of a value the view does not have, such as another story's branch, is left out there and kept for the
-  views that have it. A list without a game object is not narrowed by a pinned Behaves like. The pill carries
+  views that have it. A list without a game object is not narrowed by a pinned Behaves like, and no pin narrows
+  a list beneath an entry, which shows all the entry holds. The pill carries
   a pin mark, its clear button goes back to the pin and the plate's reset does too. Unpin clears it. The pins
   are kept in `.aetswg/settings/view.state.json`, a project by its name
   ([#381](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/381))
@@ -251,7 +267,8 @@
   down the right, fitted, over a checkered ground where it is transparent. Beside it, the Texture tile gives
   what the decoded file says: its dimensions, its format with a DDS file's compression, its mip levels and
   whether it has an alpha channel. A DDS, TGA or PNG file opens, loose or packed in the game's archives, and
-  one that no decoder reads says why in the picture's place. A unit's button the command bar's mega texture
+  one that no decoder reads says why in the picture's place and keeps the size and the format its header gives.
+  A unit's button the command bar's mega texture
   packs, such as `i_button_a_wing.tga`, has no file of its own and opens as the icon the mega texture holds,
   with Reveal in File Explorer disabled as packed in the mega texture; a project that ships its own mega
   texture lists its own buttons, and not the game's it replaces
@@ -276,7 +293,8 @@
   it. An SFX event's lists are read with its `Use_Preset`
   applied as the game applies it, and its Event card plays it as the game picks: one pre sample, one sample and
   one post sample in turn, drawn at random each play or, with `Play_Sequentially`, in order. For a localized
-  event the text its `Text_ID` entry names stands under each sample's clip. The sound stops when the player
+  event the text its `Text_ID` entry names stands under each sample's clip, labelled as the event's text: the
+  game shows no subtitle for it. The sound stops when the player
   shows another subject or its tab closes. The game's own SFX events do not play: the baseline holds their names
   only. Show Effective Object shows an SFX event with its preset applied, and a code lens on an event that
   copies a preset opens it
@@ -311,17 +329,17 @@
 - **Dots on the card, and square-cornered edges** - a requirement leaves and enters an event at the dots on
   its band. A reward that names an event, a branch, a flag or a plot file, or plays a speech or a movie
   someone waits for, has a dot on its strip, and its edges leave from there; the dot is hollow while nothing
-  is at the other end. Every edge runs square-cornered, at every zoom, with its arrowhead and its kind's
-  colour and dash. Edges of one kind that meet at one event without a junction join at a hollow dot in front
+  is at the other end. Every edge runs square-cornered, at every zoom, with its kind's colour and dash, and
+  from 12% zoom up with its arrowhead. Edges of one kind that meet at one event without a junction join at a hollow dot in front
   of it ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Waypoints on an edge** - in Edit mode a double-click on an edge adds a corner where it was clicked; a
-  corner drags, and a double-click on it or Delete removes it. The corners are saved with the layout, per
-  edge, in `.aetswg/story-layout.json`, and Arrange keeps them
+  corner drags, and a double-click on it or Delete removes it, on a graph of any size and from 12% zoom up.
+  The corners are saved with the layout, per edge, in `.aetswg/story-layout.json`, and Arrange keeps them
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
 - **Linking a reward from its dot** - in Edit mode a wire drawn from a reward's dot lights the events and
   battles the reward can reach, by the rules its edges follow, and dims the rest. Let go on one, the reward's
-  parameter names it; on one that cannot take it, nothing changes and the status line says why. Let go on
-  empty canvas, a list opens there with a filter: New - an event that reads the reward's flag, an untyped
+  parameter names it; on one that cannot take it, nothing changes and a note on the canvas's lower edge says
+  why, until the next action. Let go on empty canvas, a list opens there with a filter: New - an event that reads the reward's flag, an untyped
   event named in the parameter, a battle through the tactical link form - and Existing, with the targets out
   of reach counted on one row with their reasons. A reward's edge is not pulled off on the canvas: it changes
   through the reward's parameter ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
@@ -345,16 +363,27 @@
   `aetswg-1.0.0` ([#463](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/463))
 - **A default level for every diagnostic rule, and a description for every group** - each diagnostic ID
   declares the level it is reported at, and a check reports at another level only where it raises or lowers
-  it on purpose. Every level reported stays as it was. Each of the 16 groups carries a one-line description
+  it on purpose. Every level reported stays as it was. A finding of the Lua analyzer is reported at the level
+  its ID declares, whatever the analyzer says. Each of the 16 groups carries a one-line description
   of what it covers ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **The diagnostic rules as a list** - the server executable run with `--list-rules` writes every rule as JSON
+  to standard output and exits: its ID, its name, a short and a full description, its default level, whether
+  it is retired, and the ID, name and description of its group
+  ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **Go to definition on a texture reference** - Go to Definition on the name in a texture tag, or on a texture
+  item of a tuple, opens the file the game opens for the name, when it is a file of the project, a dependency or
+  a game folder. A texture that exists only in an archive, and one that is not found, open nothing
+  ([#420](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/420))
 - **Go to definition on a model reference** - Go to Definition on the name in a model tag, or on a model
   item of a tuple such as `Land_Terrain_Model_Mapping`, opens the model in the model preview. It opens the
   file the game opens for the name, a name written without an extension included, from the project, a
   dependency or a game folder. A model that exists only in an archive, and one that is not found, open nothing
   ([#185](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/185))
 - **An animation's usage in the Mod Browser** - an animation lists the objects that play it: those that
-  play it as their own model's clip, and those that borrow it through `Land_Model_Anim_Override_Name` or
-  `Space_Model_Anim_Override_Name`, each with the model of its own that the clip moves. An object is listed
+  play it as the clip of a model they name in any model tag, a planet's galactic model and a hardpoint's
+  attached one included, and those that borrow it through `Land_Model_Anim_Override_Name` or
+  `Space_Model_Anim_Override_Name`, each with the models of its own that the clip moves, those of
+  `Land_Terrain_Model_Mapping` included. An object is listed
   only where the game loads the clip for it, so an object with an override is not listed under its own
   model's clips. An animation opens a preview page with its model and both lists. A clip the game never
   opens, by a name that holds none of the game's animation types or by a take after a missing one, says so
@@ -379,6 +408,9 @@
 
 ### Fixes
 
+- **An open context menu keeps its items in the Mod Browser** - a change of the index while the menu was
+  open, such as the one Export to DAT causes, took the entry's own actions out of it and left Open and Copy
+  name ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **The key for going to a definition in the Mod Browser can be changed** - the Mod Browser read `F12` for
   itself, whatever the editor's keys were set to, and Keyboard Shortcuts did not list it. Going to the
   definition of the row the keys are on is the command `EaWEdit: Go to Definition in Mod Browser`, with
@@ -422,9 +454,9 @@
   ([#458](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/458))
 - **Projects follow the workspace's folder order** - a workspace whose first folder holds the others listed
   every project in path order inside that folder, so the main project could land between two of its mods. A
-  project now counts under the deepest folder that holds it, and the Mod Browser, the Localisation Editor, the
-  Campaign Editor and the order the servers start in follow the window's folder order. Within one folder a
-  project comes before the projects in its subfolders
+  project now counts under the deepest folder that holds it, and the Mod Browser and the order the servers
+  start in follow the window's folder order. Within one folder a project comes before the projects in its
+  subfolders
   ([#486](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/486))
 - **A 32-bit DDS without an alpha channel loads** - a DDS whose fourth byte is padding, as two of FoC's
   shipped screens are, did not load in the model preview. It loads there and in the Mod Browser, every texel
@@ -435,8 +467,8 @@
   asset - the XML checks, hover, completion, the previews, the encyclopedia and the Mod Browser - answers by
   one set of rules ([#498](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/498))
 - **A new search keeps the rows a list has loaded** - a changed pattern, pill or sort, and a refresh, loaded a
-  Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as were
-  loaded are loaded again ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))
+  Mod Browser list back to the setting's rows and dropped those Load more had added. As many rows as the list
+  has had loaded are loaded again, once a search that held fewer is cleared too ([#379](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/379))
 - **A menu's highlight fills the menu** - the highlight of an item in the Mod Browser's context menu was as
   wide as the item's text, and the story graph's path menu left a margin beside it. A row is highlighted from
   edge to edge ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
@@ -547,7 +579,8 @@
   a model opened on its own drew parts the game keeps hidden in its base pose, an X-wing's second engine glow
   among them. With no clip running, the parts on such a bone are now hidden; a running clip, the idle a unit
   stands in included, decides instead. A unit whose idle clip hides nothing now stands in that idle rather
-  than in its base pose
+  than in its base pose. The idle holds back effects as it hides meshes, and a hardpoint's model hides the parts
+  its own file hides
   ([#446](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/446))
 - **A clip played once holds its second-to-last frame** - a clip that does not loop ran to its last frame and
   stopped there, so a part the clip shows or hides on that frame looked different from the game, an X-wing's
@@ -555,6 +588,21 @@
   its scrubber and its "Last frame" button now do the same, death clones included. A looping clip still wraps
   at its last frame
   ([#447](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/447))
+- **An attack plays over the running clip, and clips blend** - a unit whose type sets
+  `Attack_Animation_Is_Overlay`, such as the AT-ST, dropped its idle or walk for the attack. Pressing an attack
+  while another clip runs now plays it over that clip as the game does: at three times its speed, on the bones
+  it takes over, and gone once it is done. With no clip running it plays by itself. Switching clips in a unit
+  preview blends from one to the next over the time the game takes, from `MoveBlendTime`, `IdleWalkBlendTime`
+  and the other blend times, and a part is shown while either clip shows it. A model opened as a file switches
+  at once
+  ([#445](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/445),
+  [#447](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/447))
+- **The blast ability shows its build-up and its charged weapon** - the Peacebringer's blast was a switch that
+  did nothing, and the model's `buildup` and `charged` parts stayed hidden for good. Switched on, the ability
+  now shows the `buildup` parts for the `Charge_Up_Seconds` of its `Blast_Ability`, then the `charged` ones in
+  their place. The game hides them with the last shot of the unit's special weapons; the previewed unit fires
+  nothing, so they stay until the ability is switched off
+  ([#443](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/443))
 - **A death clone stays for its persistence** - a death clone disappeared the moment its clip ended. It now
   holds its last frame for `Death_Persistence_Duration`, then goes with its `Death_Explosions_End`, or fades
   over `Death_Fade_Time` (0.25 seconds when unset) when it names none. A type that never sets the persistence
@@ -608,14 +656,15 @@
   uncompressed DDS keeping the levels it ships. In Game rendering the heat haze bends by the strength the
   heat effect in the shader folder declares, the sun's highlight is twice its specular times its intensity,
   the fill lights hand the shaders no light values of their own, the sun direction no longer changes with
-  the model's distance from the origin, bloom blurs in the game's four passes, and the screen resolution the
+  the model's distance from the origin, bloom blurs in the game's four passes and takes its cutoff, strength and
+  size from the bloom effect in the shader folder, and the screen resolution the
   shaders read is the drawing buffer's with its half-texel terms. The shadow colour is disabled with its
   reason while a cloak, a clip or the detail level switches the shadow mesh off
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
 - **PNG textures, and texture names looked up as the game looks them up** - the game loads a PNG wherever it
   loads a texture and decodes every texture by its content, not its extension. A `.png` reference was a format
-  error, a model's PNG drew untextured and the Mod Browser listed none. A `.png` now resolves in hover, the
-  existence checks, both of the preview's renderers and the Mod Browser, filtered and mipmapped like a TGA, with
+  error, a model's PNG drew untextured and the Mod Browser listed none. A `.png` now resolves in hover, Go to
+  Definition, the existence checks, both of the preview's renderers and the Mod Browser, filtered and mipmapped like a TGA, with
   an information recommending DDS (`Assets22`, `aetswg-004-0022`). A name is looked up as written, then as its
   stem up to the first dot with `.dds` appended, and nothing else: a missing `.dds` is reported missing even
   when a `.tga` of its stem exists, with a hint that the game does not look for it, a two-dot name is cut at
@@ -738,7 +787,8 @@
   changed on disk. The project's models are converted in the background once its first index is complete,
   shown as a notification that can be cancelled; a subject opened meanwhile goes to the front of the
   queue, and a model, a clip or a `.meg` archive written to disk is converted again. A subject no longer
-  shown releases its textures, and a particle system saved under several names is prepared once.
+  shown releases its textures, and a particle system saved under several names is prepared once, its materials
+  included.
   `EaWEdit: Clear Preview Cache` empties the folder
   ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
 - **A unit or model opens at its highest detail level** - a unit whose parts arrive one by one opened at
@@ -795,9 +845,20 @@
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **A full stop after every sentence of a message** - a diagnostic, a notification, and an error message end
   with a full stop, a one-sentence message included. 105 server messages, 21 client messages, and 8 debugger
-  setting descriptions were missing theirs. A suppression with an unknown rule ID names the two expected
-  forms in quotes. A project file with a nested object from a newer version reports it as a sentence with
-  its stop ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
+  setting descriptions were missing theirs, and so were the reasons under an input box, the debugger's refusal
+  of a mod path with a space and of a break, and the preview's note on a missing shadow mesh. The story
+  graph's note on a drop beside a referenced project's events had two stops in a row. A suppression with an
+  unknown rule ID names the two expected forms in quotes. A project file with a nested object from a newer
+  version reports it as a sentence with its stop
+  ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
+- **Every sentence is one text in the catalogue** - some texts were put together from English pieces, so a
+  translation would have reached only part of them: the notice after a change of the localisation project
+  format, a refused save, the older project format prompt, the counts under the localisation grids, the model
+  preview's levels, weapon and hardpoint facts, damage log and lens chips, the simulator's status, and the
+  story graph's parameter tooltips. Three server messages, the Lua usage count, and a state's detail in the
+  completion list were the same. The format picker's descriptions were read before the translations loaded and
+  stayed English
+  ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
 - **A campaign keeps its set when the project folder is opened under another spelling of its path** - the
   index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
   another letter case, or after the folder was moved, every campaign of the project had no set in the
@@ -808,6 +869,11 @@
 - **Export DAT names the entry it cannot write** - an entry the DAT file cannot hold, one whose key ends in
   a space for example, was left out of the exported file without a message. The export now stops, names
   the entry and writes no file
+- **A faction's AI player and a unit's damage smoke are no errors** - `Basic_AI` reported `BasicEmpire` as an object
+  that does not exist. It carries the notice that checking AI players is not supported yet, as `AI_Player_Control`
+  does. `Damaged_Smoke_Asset_Name` was looked up among the objects and reported for every shipped value; it is
+  checked as the model file it names
+  ([#141](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/141))
 
 ### Diagnostic IDs
 
@@ -939,6 +1005,11 @@
 - **`aetswg-003-0074` suppressions** - silence nothing; a default name missing from `Damage_Types` reports
   `aetswg-011-0019`, and one missing from `Armor_Types` reports `aetswg-011-0021`
 - **`aetswg-001-0029` suppressions** - silence nothing; story dialog arguments report under the IDs above
+- **A hardpoint reticle replaced by a `.tga`** - is no longer drawn in the preview. The game opens the `.dds` of
+  a reticle's name and nothing else ([#420](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/420))
+- **No bloom without shader sources** - the preview's bloom draws with the values the game's own effect declares,
+  so without the .fx sources there is none, and its checkbox is disabled with the reason
+  ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
 
 ## 0.5.2
 

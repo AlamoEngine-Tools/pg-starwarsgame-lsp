@@ -103,8 +103,8 @@ describe("factionTree", () => {
 
 describe("battleLabelOf", () => {
     /**
-     * The stub on the galactic graph carries the reference as the XML wrote it, the navigator
-     * carries the server's label; a panel opened from either must get the same title.
+     * The stub on the galactic graph carries the reference as the XML wrote it, the Mod
+     * Browser the server's label; a panel opened from either must get the same title.
      */
     it("is the file name without directory or extension, keeping the casing", () => {
         assert.equal(

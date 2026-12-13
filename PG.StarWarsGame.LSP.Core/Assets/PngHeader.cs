@@ -10,7 +10,7 @@ namespace PG.StarWarsGame.LSP.Core.Assets;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The counterpart to <see cref="PngWriter" />, and deliberately just as small: IHDR is
+///         The counterpart to <c>PngWriter</c>, and deliberately just as small: IHDR is
 ///         required by the spec to be the FIRST chunk, so width and height sit at fixed offsets 16
 ///         and 20 and no decoding, inflating or chunk walking is needed to reach them. That makes
 ///         this valid for any conforming PNG, not only the ones this project writes - which matters,

@@ -36,6 +36,7 @@ import { ProblemsPanel } from "../shared/ProblemsPanel";
 import { SearchPlate } from "../shared/SearchPlate";
 import { compileMatcher, type SearchMode } from "../shared/searchPattern";
 import { TransportBar } from "../shared/TransportBar";
+import type { SimLenses, SimPace } from "../../shared/simulationView";
 
 import {
     armingLines,
@@ -46,7 +47,6 @@ import {
     labelFor,
     pickerCandidates,
     retryableBattle,
-    type SimPace,
     SPEED_STOPS,
     speedLabel,
     speedStopOf,
@@ -131,16 +131,6 @@ export function battleStatusLabel(battle: StorySimBattleDto): string {
     }
 }
 
-/** The three canvas lenses: each shows one slice of the running story. */
-export interface SimLenses {
-    /** Dim every edge and node the story has not run through. */
-    activeOnly: boolean;
-    /** Take the flow tints off the edges. */
-    hideFlow: boolean;
-    /** Take the script states off the canvas. */
-    hideLua: boolean;
-}
-
 /** The graph the event dialog reads arming lines off. */
 export interface SimGraph {
     nodes: readonly StoryGraphNodeDto[];
@@ -155,10 +145,10 @@ const DECISION_ICON: Record<DecisionKind, IconName> = {
 };
 
 const DECISION_TITLE: Record<DecisionKind, string> = {
-    world: "World",
-    tactical: "Battles",
-    lua: "Scripts",
-    assume: "Assumptions",
+    world: l10n.t("World"),
+    tactical: l10n.t("Battles"),
+    lua: l10n.t("Scripts"),
+    assume: l10n.t("Assumptions"),
 };
 
 function shortId(nodeId: string): string {
@@ -219,12 +209,12 @@ export function SimStatus(props: {
             };
         }
         if (state.outcome) {
-            const text = state.outcome === "won" ? "Won" : "Lost";
+            const won = state.outcome === "won";
             return {
                 kind: "resolved " + state.outcome,
                 glyph: <Icon name="tactical" size={14} />,
-                text,
-                title: l10n.t("Battle {0}", state.outcome),
+                text: won ? l10n.t("Won") : l10n.t("Lost"),
+                title: won ? l10n.t("Battle won") : l10n.t("Battle lost"),
             };
         }
         if (retry && props.onRetry) {
@@ -256,11 +246,10 @@ export function SimStatus(props: {
                 kind: "owed",
                 glyph: <Icon name="decision" size={14} />,
                 text: l10n.t("Waiting for input"),
-                title: l10n.t(
-                    "Waiting for input - {0} decision{1}",
-                    owed,
-                    owed === 1 ? "" : "s",
-                ),
+                title:
+                    owed === 1
+                        ? l10n.t("Waiting for input - 1 decision")
+                        : l10n.t("Waiting for input - {0} decisions", owed),
                 onClick: () =>
                     props.onSelect({ kind: "decision", nodeId: first.nodeId }),
             };
@@ -496,7 +485,11 @@ export function SimInventory(props: {
 
             <DockSection
                 title={l10n.t("World")}
-                count={`${state.world.planets.length} planets`}
+                count={
+                    state.world.planets.length === 1
+                        ? l10n.t("1 planet")
+                        : l10n.t("{0} planets", state.world.planets.length)
+                }
                 id="sim-world"
                 collapsed={folded.has("sim-world")}
                 onToggle={toggle}
@@ -704,9 +697,9 @@ function DecisionRow(props: {
             </button>
             <IconButton
                 icon="check"
-                title={quick?.title ?? l10n.t("No one-press answer")}
+                title={quick?.title ?? l10n.t("Open the row to answer")}
                 disabled={quick === null}
-                disabledReason={l10n.t("No one-press answer - open the row")}
+                disabledReason={l10n.t("Open the row to answer")}
                 onClick={() => quick?.run()}
             />
         </div>
@@ -1081,7 +1074,7 @@ function AnswerDialog(
                     />
                     {!item.battleKey && item.suggested ? (
                         <Button
-                            title={l10n.t("The change the event names")}
+                            title={l10n.t("Suggested change")}
                             onClick={() =>
                                 answer(() => actions.world(item.suggested!))
                             }
@@ -1989,10 +1982,11 @@ export function TracePanel(props: {
             className="sim-trace"
             memoKey="storyGraph.simLog"
             defaultHeight={160}
-            title={l10n.t(
-                "Trace ({0})",
-                query ? `${shown.length} of ${rows.length}` : rows.length,
-            )}
+            title={
+                query
+                    ? l10n.t("Trace ({0} of {1})", shown.length, rows.length)
+                    : l10n.t("Trace ({0})", rows.length)
+            }
             onClose={props.onClose}
             actions={
                 <IconButton

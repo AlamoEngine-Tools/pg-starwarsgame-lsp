@@ -3,6 +3,9 @@
 
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
+using PG.StarWarsGame.LSP.Server.Persistence;
+using PG.StarWarsGame.LSP.Server.Story;
 using PG.StarWarsGame.LSP.Story.Discovery;
 using PG.StarWarsGame.LSP.Story.Graph;
 using PG.StarWarsGame.LSP.Core.Assets;
@@ -93,7 +96,15 @@ public sealed partial class StoryOutlineSource(
 
     public SymbolRow Describe(SymbolRow row)
     {
-        return row with { Value = Chain(row.Id)?.PlayerFaction ?? row.Value };
+        var current = index.Current;
+        var definition = current.ResolveOfType(row.Id, CampaignKind)?.Origin as FileOrigin;
+        return row with
+        {
+            Value = Chain(row.Id)?.PlayerFaction ?? row.Value,
+            SetAt = CampaignSets.WrittenAt(current, definition, row.Group) is { } written
+                ? new SymbolSpot(definition!.Uri, written.TagLine, written.TagColumn)
+                : null
+        };
     }
 
     /// <summary>
@@ -206,7 +217,7 @@ public sealed partial class StoryOutlineSource(
     ///     its plot files, and for a story its battles in play order. Nothing for what a story
     ///     holds besides: a plot file, an event and a name only select.
     /// </summary>
-    public GetSymbolPreviewResult? Preview(string page, string id)
+    public GetSymbolPreviewResult? Preview(string page, string id, Func<string, TileLayout?> saved)
     {
         var story = Story(page, id);
         if (story is null && Battle(page, id) is null) return null;
@@ -217,27 +228,28 @@ public sealed partial class StoryOutlineSource(
         // Asked as at the root of its own dossier: the entry is all its path holds.
         var bound = Binds(page, id).ToDictionary(b => b.Kind, b => b.Id, StringComparer.OrdinalIgnoreCase);
         var kind = story is null ? BattleKind : StoryKind;
-        List<PreviewTile> tiles =
-        [
-            new("identity", 0, 0, 3, 2) { Entry = entry, Location = node.Location },
-            Listed(new PlotFiles(this, kind), bound, 0, 2, 3, 4)
-        ];
-        if (story is not null) tiles.Add(Listed(new StoryBattles(this), bound, 3, 0, 3, 6));
-        return new GetSymbolPreviewResult("story", tiles) { Columns = story is null ? 3 : 6, Rows = 6 };
+        var definition = story is null ? PreviewPages.Battle : PreviewPages.Story;
+        return TileLayouts.Compose(definition, saved(definition.Id), tile => tile switch
+        {
+            PlotFilesPage => Listed(new PlotFiles(this, kind), bound),
+            BattlesRelation => Listed(new StoryBattles(this), bound),
+            _ => new PreviewTile(PreviewTiles.Identity, 0, 0, 0, 0) { Entry = entry, Location = node.Location }
+        });
     }
 
-    // One page of a dossier as a tile: its rows as lines, each opening the entry it is.
-    private static PreviewTile Listed(DossierPage listed, IReadOnlyDictionary<string, string> bound, int x, int y,
-        int width, int height)
+    // One page of a dossier as a tile, unplaced: its rows as lines, each opening the entry it is.
+    private static PreviewTile Listed(DossierPage listed, IReadOnlyDictionary<string, string> bound)
     {
         var rows = listed.Rows(bound);
-        return new PreviewTile("entries", x, y, width, height)
+        return new PreviewTile("entries", 0, 0, 0, 0)
         {
             Relation = listed.Key,
             Count = rows.Count,
             // The row carries what its list says of it - a plot file's state, a battle's place -
             // as a key; the line names the entry and opens it.
-            Entries = [.. rows.Select(row => new PreviewEntry(row.Name, null) { Row = row })]
+            Entries = [.. rows.Select(row => new PreviewEntry(row.Name, null) { Row = row })],
+            State = rows.Count == 0 ? PreviewTileStates.Empty : PreviewTileStates.Content,
+            Reason = rows.Count == 0 ? "none" : null
         };
     }
 
@@ -316,7 +328,7 @@ public sealed partial class StoryOutlineSource(
         return models.GetChainResult().Campaigns.FirstOrDefault(c => Same(c.Name, campaign));
     }
 
-    // A faction's role in a campaign, as the campaign navigator reads it: the player's faction -
+    // A faction's role in a campaign: the player's faction -
     // with the AI type its player keeps, when it has one - else a human's or an AI's by its
     // control pair; nothing where the campaign says nothing about the faction. A control type of
     // Human is no AI, and every other type is one.

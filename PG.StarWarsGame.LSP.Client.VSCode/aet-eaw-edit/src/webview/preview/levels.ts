@@ -9,6 +9,8 @@
 // effect runs at every LOD, whatever `_LOD` tag its proxy carries (#450); the damage level switches
 // both.
 
+import * as l10n from "@vscode/l10n";
+
 import { isVisibleAtLevel, type MaterialExtras } from "./materials";
 
 /** The level tags something carries, with null meaning untagged. */
@@ -243,7 +245,7 @@ export function levelLabel(
             return `${level} (${band})`;
         }
 
-        return level === 0 ? "0 (undamaged)" : String(level);
+        return level === 0 ? l10n.t("{0} (undamaged)", level) : String(level);
     }
 
     const cost = detail.cost ?? null;
@@ -252,18 +254,24 @@ export function levelLabel(
         // locales VS Code ships group thousands with a non-breaking space.
         const count = (value: number): string => value.toLocaleString("en-US");
 
-        return (
-            `${level} (${count(cost.meshes)} mesh${cost.meshes === 1 ? "" : "es"}, ` +
-            `${count(cost.triangles)} tri${cost.triangles === 1 ? "" : "s"})`
-        );
+        const meshes =
+            cost.meshes === 1
+                ? l10n.t("1 mesh")
+                : l10n.t("{0} meshes", count(cost.meshes));
+        const triangles =
+            cost.triangles === 1
+                ? l10n.t("1 tri")
+                : l10n.t("{0} tris", count(cost.triangles));
+
+        return `${level} (${meshes}, ${triangles})`;
     }
 
     if (level === 0) {
-        return "0 (distant)";
+        return l10n.t("{0} (distant)", level);
     }
 
     return level === levels[levels.length - 1]
-        ? `${level} (close-up)`
+        ? l10n.t("{0} (close-up)", level)
         : String(level);
 }
 

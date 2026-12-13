@@ -71,7 +71,7 @@ public sealed class IndexOutlineSourceTest
         Assert.True(source.Owns(Units));
         Assert.True(source.Owns("luaScripts"));
         Assert.True(source.Owns("xml:Faction"));
-        Assert.False(source.Owns("loc:/mod/text/MasterTextFile.csv"));
+        Assert.False(source.Owns("loc:text"));
         Assert.False(source.Owns("noSuchPage"));
     }
 

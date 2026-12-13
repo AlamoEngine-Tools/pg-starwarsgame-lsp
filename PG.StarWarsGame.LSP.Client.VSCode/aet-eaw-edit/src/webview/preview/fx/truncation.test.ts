@@ -22,7 +22,7 @@ uniform vec4 m_eyePos;
 uniform vec3 Colorization;
 uniform sampler2D BaseSampler;
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec4 Pos;
     vec2 Tex0;
@@ -182,7 +182,7 @@ void main()
         const fixed = fixVectorTruncation(`${SOURCE}
 void main()
 {
-    VS_OUTPUT Out;
+    ExampleOut Out;
     Out.Tex0 = m_eyePos;
 }
 `);
@@ -197,13 +197,13 @@ const MATRIX_SOURCE = `
 uniform mat4 m_world;
 uniform mat3 m_worldRot;
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec4 Pos;
     vec3 Normal;
 };
 
-VS_OUTPUT In;
+ExampleOut In;
 `;
 
 const matrixScope = collectGlobals(MATRIX_SOURCE);
@@ -235,7 +235,7 @@ describe("inferType, with matrices", () => {
         const fixed = fixVectorTruncation(
             MATRIX_SOURCE +
                 `
-vec4 ps_main(VS_OUTPUT In)
+vec4 ps_main(ExampleOut In)
 {
     vec3 world_pos = (m_world * In.Pos);
     return vec4(world_pos, 1.0);
@@ -257,20 +257,20 @@ describe("fixVectorTruncation, on struct-typed locals", () => {
     const OUTPUT_SOURCE = `
 uniform vec4 UVOffset;
 
-struct VS_INPUT
+struct ExampleIn
 {
     vec2 Tex;
 };
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec2 Tex0;
     vec4 Diff;
 };
 
-VS_OUTPUT vs_main(VS_INPUT In)
+ExampleOut vs_main(ExampleIn In)
 {
-    VS_OUTPUT Out;
+    ExampleOut Out;
     Out.Tex0 = In.Tex + UVOffset;
     return Out;
 }
@@ -288,7 +288,7 @@ describe("fixVectorTruncation, with the unit`s own helpers", () => {
     // first argument - true for the componentwise intrinsics - made this a vec3 and hung a `.x` on
     // a scalar.
     const HELPER_SOURCE = `
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec4 Pos;
     float Fog;
@@ -299,9 +299,9 @@ float Compute_Fog(vec3 world_pos)
     return world_pos.z;
 }
 
-VS_OUTPUT vs_main()
+ExampleOut vs_main()
 {
-    VS_OUTPUT Out;
+    ExampleOut Out;
     Out.Fog = Compute_Fog(Out.Pos.xyz);
     return Out;
 }
@@ -336,7 +336,7 @@ describe("fixVectorTruncation, at a call site", () => {
 uniform vec4 m_eyePosObj;
 uniform vec4 m_light0ObjVector;
 
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec4 Pos;
     vec3 Half;
@@ -347,9 +347,9 @@ vec3 Compute_Half(vec3 in_pos, vec3 in_eye, vec3 in_light, mat3 in_to_tangent)
     return normalize(in_eye - in_pos) + in_light;
 }
 
-VS_OUTPUT vs_main()
+ExampleOut vs_main()
 {
-    VS_OUTPUT Out;
+    ExampleOut Out;
     mat3 to_tangent;
     Out.Half = Compute_Half(Out.Pos, m_eyePosObj, m_light0ObjVector, to_tangent);
     return Out;
@@ -468,13 +468,13 @@ describe("fixVectorTruncation, on the skinning shaders", () => {
 uniform vec4 m_light0Vector;
 uniform mat4x3 m_skinMatrixArray[26];
 
-struct VS_INPUT
+struct ExampleIn
 {
     vec4 Pos;
     vec4 Normal;
 };
 
-void vs_main(VS_INPUT In)
+void vs_main(ExampleIn In)
 {
     int index = In.Normal.w;
     mat3 skin_rotation;
@@ -537,7 +537,7 @@ uniform vec3 Diffuse;
 void vs_main()
 {
     vec3 diff_light;
-    vec4 Diff = vec4(Diffuse * diff_light /*+ Emissive*/, 1);
+    vec4 Diff = vec4(Diffuse * diff_light /*and more*/, 1);
 }
 `);
 
@@ -551,12 +551,12 @@ void vs_main()
         const fixed = fixVectorTruncation(`
 uniform mat4 m_world;
 
-struct VS_INPUT
+struct ExampleIn
 {
     vec3 position;
 };
 
-void vs_main(VS_INPUT In)
+void vs_main(ExampleIn In)
 {
     vec3 worldVertPos = (m_world * In.position).xyz;
 }
@@ -574,14 +574,14 @@ void vs_main(VS_INPUT In)
         // `float3 diffColor = 0;` and `Out.Diff = 0;` - HLSL splats the scalar, GLSL ES has no
         // such conversion. Both the terrain effects and the Dev ones write it.
         const fixed = fixVectorTruncation(`
-struct VS_OUTPUT
+struct ExampleOut
 {
     vec4 Diff;
 };
 
 void vs_main()
 {
-    VS_OUTPUT Out;
+    ExampleOut Out;
     vec3 diffColor = 0;
     Out.Diff = 0;
 }

@@ -60,6 +60,11 @@ public sealed record PreviewAbilityModifier(string Stat, float Factor);
 ///     beside it. The atlas slot is 26x26 - draw it near native size rather than blown up, which is
 ///     how the game itself shows it.
 /// </param>
+/// <param name="ChargeUpSeconds">
+///     How long the blast ability builds up before its weapon is charged: the <c>Charge_Up_Seconds</c>
+///     of the type's <c>Blast_Ability</c> block. Null for every other ability, and for a type with no
+///     such block.
+/// </param>
 [PublicAPI]
 public sealed record PreviewAbility(
     string Type,
@@ -74,7 +79,8 @@ public sealed record PreviewAbility(
     IReadOnlyList<PreviewAbilityModifier> Modifiers,
     string? Name = null,
     string? Description = null,
-    string? IconDataUri = null);
+    string? IconDataUri = null,
+    float? ChargeUpSeconds = null);
 
 /// <summary>A faction's colours, for the colourisation controls.</summary>
 /// <param name="Color">Team tint, applied to <c>Colorization</c> and <c>FC_</c>-prefixed meshes.</param>

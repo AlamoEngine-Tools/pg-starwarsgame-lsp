@@ -22,10 +22,13 @@ import type {
 import { handoffFile, launchDetached } from "./externalTool";
 import { transferPayload } from "./previewTransfer";
 import { fetchTexture } from "./textureFetch";
+import { clipsToLoad } from "./previewClips";
 import { revealDefinition } from "./revealDefinition";
 import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
 import { panelKey, PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 /** What the preview is showing, and therefore what to ask the server for. */
 export type PreviewSubject =
@@ -123,6 +126,8 @@ export class ModelPreviewPanel extends WebviewPanelHost<
      * to look at is a question asked of this look at the subject, not a fact about it.
      */
     private animationSet: string | null = null;
+    /** Whether the reader picked a set at all: the game's own one picked back is no name above. */
+    private animationSetPicked = false;
 
     private constructor(
         // Kept, not just passed up: opening the inspector tab needs it again later.
@@ -390,6 +395,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             case "setAnimationSet":
                 // As a refresh too: the camera and the reader's state stay, the clips change.
                 this.animationSet = message.animationSet;
+                this.animationSetPicked = true;
                 await this.sendScene(true);
                 return;
 
@@ -442,8 +448,10 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         const comma = dataUrl.indexOf(",");
 
         if (!dataUrl.startsWith("data:image/png;base64,") || comma < 0) {
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t("The preview produced no image to save."),
+            void notifyError(
+                sentence(
+                    vscode.l10n.t("The preview produced no image to save."),
+                ),
             );
             return;
         }
@@ -464,11 +472,14 @@ export class ModelPreviewPanel extends WebviewPanelHost<
 
         // Said out loud, and with a way to act on it: a file written somewhere the reader chose but
         // cannot see is a file they will look for in the wrong place.
-        const open = "Open";
-        const chosen = await vscode.window.showInformationMessage(
-            vscode.l10n.t(
-                "Saved {0}.",
-                target.path.split("/").pop() ?? vscode.l10n.t("the capture"),
+        const open = vscode.l10n.t("Open");
+        const chosen = await notifyInfo(
+            sentence(
+                vscode.l10n.t(
+                    "Saved {0}.",
+                    target.path.split("/").pop() ??
+                        vscode.l10n.t("the capture"),
+                ),
             ),
             open,
         );
@@ -514,10 +525,12 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             // given. Kept quiet on a refresh: the model on screen is still the last good one, and a
             // failed background re-read is not worth a modal over the top of it.
             if (!refresh) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        "EaWEdit: Could not build the preview scene. {0}",
-                        result.message,
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            "EaWEdit: Could not build the preview scene. {0}",
+                            result.message,
+                        ),
                     ),
                 );
             }
@@ -564,29 +577,21 @@ export class ModelPreviewPanel extends WebviewPanelHost<
     private async sendGlb(message: ModelPreviewRequestGlb): Promise<void> {
         const modelReference = message.modelReference;
 
-        // A PASSIVE subject names its own clips on the request: a death clone and a piece of
-        // wreckage are their own models, and the scene's list describes the one that was opened.
-        // Sending the subject's list for them worked only by the accident that a clone's model is
-        // conventionally the hull's name plus a suffix, so its clip matched the hull's stem.
-        // EMPTY means "nothing of its own", not "bake nothing". `??` only falls back on null, so
-        // an empty list from an older server - or from a clone whose clips could not be enumerated -
-        // asked for a GLB with no animation at all, and a death clone with no clip plays no death.
-        // Before this field existed the scene's list was sent for everything and happened to carry
-        // the clone's clip, so narrowing it without this guard was strictly worse.
-        const own =
-            Array.isArray(message.animations) && message.animations.length > 0
-                ? message.animations
-                : null;
-
         const result = await this.project.gateway.request("aet/getModelGlb", {
             modelReference,
-            // An animation subject asks for its own clip. Anything else asks for every clip the
-            // scene found for it - the picker needs them all, and the opening rules already say
-            // none of them plays until the reader chooses one.
-            animations:
-                this.subject.kind === "animation"
-                    ? [this.subject.animationReference]
-                    : (own ?? this.sceneAnimations),
+            animations: [
+                ...clipsToLoad({
+                    own: Array.isArray(message.animations)
+                        ? message.animations
+                        : undefined,
+                    opened:
+                        this.subject.kind === "animation"
+                            ? this.subject.animationReference
+                            : null,
+                    setPicked: this.animationSetPicked,
+                    scene: this.sceneAnimations,
+                }),
+            ],
             // The version the webview holds: for the same one the server offers no bytes.
             have: message.have,
         });
@@ -717,10 +722,12 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             ?.trim();
 
         if (executable === undefined || executable === "") {
-            const choice = await vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                    "EaWEdit: No path is configured for {0}.",
-                    tool.label,
+            const choice = await notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: No path is configured for {0}.",
+                        tool.label,
+                    ),
                 ),
                 vscode.l10n.t("Open settings"),
             );
@@ -741,8 +748,13 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             this.sceneSourceFile,
         );
         if (file === null) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t("EaWEdit: No file to open in {0}.", tool.label),
+            void notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: No file to open in {0}.",
+                        tool.label,
+                    ),
+                ),
             );
             return;
         }
@@ -752,11 +764,13 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         } catch (error) {
             const reason =
                 error instanceof Error ? error.message : String(error);
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: Could not start {0} - {1}",
-                    tool.label,
-                    reason,
+            void notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: Could not start {0} - {1}",
+                        tool.label,
+                        reason,
+                    ),
                 ),
             );
         }

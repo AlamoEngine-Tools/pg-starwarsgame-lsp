@@ -73,9 +73,7 @@ export function currentSetRows(
     const ownName = setName(sets.own.model);
     const overrideLabel = l10n.t("Animation override");
     const ownLabel = l10n.t("Animations");
-    const missing = hasObject
-        ? l10n.t("None written")
-        : l10n.t("No object on stage");
+    const missing = hasObject ? l10n.t("None") : l10n.t("No object on stage");
 
     const override: AnimationSetRow =
         declared === null

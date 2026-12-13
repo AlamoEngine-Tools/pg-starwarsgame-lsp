@@ -15,6 +15,11 @@ import type {
     StoryParamSchemaDto,
     StorySimStateDto,
 } from "../story";
+import type {
+    LegacySimulation,
+    SimulationView,
+} from "../../shared/simulationView";
+import { type MessageText } from "../../shared/messageText";
 
 /** The editor's modes, as the rotary switch offers them. */
 export type StoryEditorMode = "view" | "edit" | "simulate";
@@ -27,9 +32,19 @@ export type StoryCommandPayload = Record<string, unknown>;
 
 // ── webview -> host ─────────────────────────────────────────────────────────
 
-/** The bundle is listening; the panel sends the modes, the schema, the settings and the graph. */
+/**
+ * The bundle is listening; the panel sends the modes, the schema, the settings and the graph.
+ * `simulation` is what the webview kept of the simulator before 0.6.0, while it still holds any.
+ */
 export interface StoryGraphReady {
     type: "ready";
+    simulation?: LegacySimulation;
+}
+
+/** The simulator's speed, auto-resume and lenses, kept as the person's preference. */
+export interface StoryGraphSetSimulationView {
+    type: "setSimulationView";
+    view: SimulationView;
 }
 
 /** The swimlane toggles, kept as the workspace's preference. */
@@ -62,7 +77,7 @@ export interface StoryGraphOpenXml {
 export interface StoryGraphCommand {
     type: "command";
     payload: StoryCommandPayload;
-    confirm?: string;
+    confirm?: MessageText;
 }
 
 /** The node positions to store, and the edges whose corners changed. */
@@ -101,7 +116,7 @@ export interface StoryGraphPendingSync {
 export interface StoryGraphConfirmStage {
     type: "confirmStage";
     payload: StoryCommandPayload;
-    confirm: string;
+    confirm: MessageText;
 }
 
 /** Leaving Edit with staged changes: the host asks, and answers with `dirtyExitChoice`. */
@@ -148,6 +163,7 @@ export type StoryGraphToHost =
     | StoryGraphReady
     | StoryGraphSetLanePref
     | StoryGraphSetCanvasView
+    | StoryGraphSetSimulationView
     | StoryGraphFetch
     | StoryGraphOpenXml
     | StoryGraphCommand
@@ -264,6 +280,13 @@ export interface StoryGraphCanvasView {
     grid: boolean;
 }
 
+/** How the simulator plays for the person. `carried` lets the webview drop what it kept itself. */
+export interface StoryGraphSimulationView {
+    type: "simulationView";
+    view: SimulationView;
+    carried: boolean;
+}
+
 /** Which experimental modes the settings allow. */
 export interface StoryGraphAvailableModes {
     type: "availableModes";
@@ -300,7 +323,7 @@ export interface StoryGraphDirtyExitChoice {
 /** Why the graph could not be loaded, shown where it would have been. */
 export interface StoryGraphError {
     type: "error";
-    message: string;
+    message: MessageText;
 }
 
 export type StoryGraphToWebview =
@@ -315,6 +338,7 @@ export type StoryGraphToWebview =
     | StoryGraphInvalidate
     | StoryGraphWorkspaceSettings
     | StoryGraphCanvasView
+    | StoryGraphSimulationView
     | StoryGraphAvailableModes
     | StoryGraphTypeNames
     | StoryGraphConfirmStageResult

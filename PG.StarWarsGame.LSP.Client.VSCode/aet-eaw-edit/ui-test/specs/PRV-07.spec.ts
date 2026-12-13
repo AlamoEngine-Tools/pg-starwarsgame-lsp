@@ -67,7 +67,7 @@ describe("PRV-07", () => {
             const quiet = await notes();
             expect(quiet.rows).not.toContain(NO_SOURCES);
             if (quiet.disabled) {
-                expect(quiet.title).toBe("Nothing to report about this model");
+                expect(quiet.title).toBe("No problems");
             }
 
             await pick("Game");

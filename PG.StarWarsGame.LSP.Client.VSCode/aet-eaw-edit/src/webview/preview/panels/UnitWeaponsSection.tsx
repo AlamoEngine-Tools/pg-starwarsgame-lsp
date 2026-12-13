@@ -92,9 +92,7 @@ export function UnitWeaponsSection({
                                             (s) => s.id === row.id,
                                         )
                                     }
-                                    disabledReason={l10n.t(
-                                        "No traverse declared",
-                                    )}
+                                    disabledReason={l10n.t("No traverse")}
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         combat.setSweeping((current) =>

@@ -50,7 +50,7 @@ describe("LUA-27", () => {
 
     it("refuses a mod path with a space", async () => {
         expect((await refusal("Aet space")).join("\n")).toContain(
-            "The mod path 'C:\\My Mods\\X' contains a space; the game's command line cannot carry a path with one",
+            "The mod path 'C:\\My Mods\\X' contains a space; the game's command line cannot carry a path with one.",
         );
     });
 

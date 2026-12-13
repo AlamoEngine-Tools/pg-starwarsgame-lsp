@@ -215,16 +215,6 @@
     "views": {
       "aet-eaw-edit": [
         {
-          "id": "aet-eaw-edit.lsp.localisationNavigator",
-          "name": "%view.lsp.localisationNavigator.name%",
-          "icon": "resources/icons/language-solid-full.svg"
-        },
-        {
-          "id": "aet-eaw-edit.lsp.storyNavigator",
-          "name": "%view.lsp.storyNavigator.name%",
-          "icon": "resources/icons/book-journal-whills-solid-full.svg"
-        },
-        {
           "id": "aet-eaw-edit.lsp.modBrowser",
           "name": "%view.lsp.modBrowser.name%",
           "icon": "$(list-tree)"
@@ -244,26 +234,6 @@
         {
           "command": "aet-eaw-edit.lsp.modBrowserGoToDefinition",
           "when": "activeWebviewPanelId == aetModBrowser"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryFile",
-          "when": "false"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryFileUnavailable",
-          "when": "false"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSet",
-          "when": "false"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSetNoMember",
-          "when": "false"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSetUngrouped",
-          "when": "false"
         }
       ],
       "editor/title": [
@@ -283,26 +253,6 @@
           "command": "aet-eaw-edit.luaDebug.refreshScripts",
           "when": "view == aet-eaw-edit.luaDebug.scripts",
           "group": "navigation"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.refreshStoryNavigator",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator",
-          "group": "navigation"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.newLocalisationProject",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator",
-          "group": "navigation"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.setLocalisationProjectFormat",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator",
-          "group": "navigation"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.refreshLocalisationNavigator",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator",
-          "group": "navigation"
         }
       ],
       "view/item/context": [
@@ -320,61 +270,6 @@
           "command": "aet-eaw-edit.luaDebug.breakThread",
           "when": "view == aet-eaw-edit.luaDebug.scripts && viewItem == aetLuaThread",
           "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryGraph",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem == aetStoryFaction",
-          "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryGraph",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem == aetStoryBattle",
-          "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryFile",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem =~ /^aetStory(Campaign|File)$/",
-          "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openStoryFileUnavailable",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem =~ /^aetStory(CampaignNoFile|FileMissing)$/",
-          "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSet",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem == aetCampaignSet",
-          "group": "1_modification"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSetNoMember",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem == aetCampaignSetReadOnly",
-          "group": "1_modification"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.renameCampaignSetUngrouped",
-          "when": "view == aet-eaw-edit.lsp.storyNavigator && viewItem == aetCampaignSetUngrouped",
-          "group": "1_modification"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openLocalisationEditor",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator && viewItem =~ /^aetLocFile/",
-          "group": "inline"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.openLocalisationAsText",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator && viewItem =~ /^aetLocFile/",
-          "group": "aetLoc@1"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.exportLocalisationToDat",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator && viewItem =~ /^aetLocFile/",
-          "group": "aetLoc@2"
-        },
-        {
-          "command": "aet-eaw-edit.lsp.convertLocalisationFormat",
-          "when": "view == aet-eaw-edit.lsp.localisationNavigator && viewItem =~ /^aetLocFile/",
-          "group": "aetLoc@3"
         }
       ]
     },
@@ -469,44 +364,9 @@
         "icon": "$(type-hierarchy)"
       },
       {
-        "command": "aet-eaw-edit.lsp.openStoryFile",
-        "title": "%command.lsp.openStoryFile.title%",
-        "icon": "$(go-to-file)"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.openStoryFileUnavailable",
-        "title": "%command.lsp.openStoryFileUnavailable.title%",
-        "icon": "$(go-to-file)",
-        "enablement": "false"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.renameCampaignSet",
-        "title": "%command.lsp.renameCampaignSet.title%"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.renameCampaignSetNoMember",
-        "title": "%command.lsp.renameCampaignSetNoMember.title%",
-        "enablement": "false"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.renameCampaignSetUngrouped",
-        "title": "%command.lsp.renameCampaignSetUngrouped.title%",
-        "enablement": "false"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.refreshStoryNavigator",
-        "title": "%command.lsp.refreshStoryNavigator.title%",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "aet-eaw-edit.lsp.openLocalisationEditor",
         "title": "%command.lsp.openLocalisationEditor.title%",
         "icon": "$(table)"
-      },
-      {
-        "command": "aet-eaw-edit.lsp.refreshLocalisationNavigator",
-        "title": "%command.lsp.refreshLocalisationNavigator.title%",
-        "icon": "$(refresh)"
       },
       {
         "command": "aet-eaw-edit.lsp.newLocalisationProject",

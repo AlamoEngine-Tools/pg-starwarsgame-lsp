@@ -26,19 +26,12 @@ public sealed class HardpointBoneNotOnModelHandler : XmlDiagnosticsHandler<Hardp
             ? ctx.Messages.Format("HardpointBoneNotOnModel_OwnModel", fact.ModelName)
             : ctx.Messages.Format("HardpointBoneNotOnModel_OwnerModel", fact.ModelName, fact.OwnerId);
 
-        // Collision_Mesh is valid on either model, so the check has already looked at both by the
-        // time it reports. Naming only one of them reads as though the other were still worth
-        // opening, which is the first thing the author would go and do.
-        var also = fact.AttachedModelName is null
-            ? string.Empty
-            : ctx.Messages.Format("HardpointBoneNotOnModel_NorOnAttached", fact.AttachedModelName);
-
         if (!string.Equals(fact.TagName, CollisionMeshTag, StringComparison.OrdinalIgnoreCase))
             return
             [
                 new XmlDiagnosticResult(
                     ctx.Messages.Format("HardpointBoneNotOnModel_NamesBoneWhichDoesNot", fact.TagName, fact.BoneName,
-                        owner, also))
+                        owner))
             ];
 
         // Collision_Mesh says what the mismatch COSTS, because the obvious reading - nothing can hit
@@ -51,8 +44,14 @@ public sealed class HardpointBoneNotOnModelHandler : XmlDiagnosticsHandler<Hardp
         // (Get_Name, vtable slot 0x18) - a name on no model never comes back.
         //
         // "Does not exist" is kept on purpose: the hardpoint E2E smoke test keys on it.
-        var message = ctx.Messages.Format("HardpointBoneNotOnModel_NamesWhichDoesNotExist", fact.TagName, fact.BoneName,
-            owner, also);
+        //
+        // Collision_Mesh is valid on either model, so the check has already looked at both by the
+        // time it reports. Naming only one of them reads as though the other were still worth
+        // opening, which is the first thing the author would go and do.
+        var message = fact.AttachedModelName is null
+            ? ctx.Messages.Format("HardpointBoneNotOnModel_NamesWhichDoesNotExist", fact.TagName, fact.BoneName, owner)
+            : ctx.Messages.Format("HardpointBoneNotOnModel_NamesWhichDoesNotExistOnEither", fact.TagName,
+                fact.BoneName, owner, fact.AttachedModelName);
 
         return
         [

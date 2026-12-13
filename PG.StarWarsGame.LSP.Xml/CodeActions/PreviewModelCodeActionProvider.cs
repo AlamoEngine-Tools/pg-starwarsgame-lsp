@@ -56,7 +56,8 @@ internal sealed class PreviewModelCodeActionProvider : IXmlCursorCodeActionProvi
 
         // The element that ENCLOSES the cursor line, not the one that starts on it: a multi-line
         // value puts most of its items on lines where no element starts.
-        var value = ModelValue.Of(parsed, XmlUtility.FindEnclosingElement(parsed.Html, position.Line), _schema,
+        var value = AssetValue.Of(ReferenceKind.ModelFile, parsed,
+            XmlUtility.FindEnclosingElement(parsed.Html, position.Line), _schema,
             _indexService.Current);
         if (value is null)
             return [];

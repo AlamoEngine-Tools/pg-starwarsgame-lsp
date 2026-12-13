@@ -67,6 +67,7 @@ public sealed class SymbolPreviewsTest
     private static readonly Dictionary<string, XmlTagDefinition> s_tags = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Space_Model_Name"] = Tag("Space_Model_Name", ReferenceKind.ModelFile),
+        ["Land_Model_Name"] = Tag("Land_Model_Name", ReferenceKind.ModelFile),
         ["Samples"] = Tag("Samples", ReferenceKind.AudioFile),
         ["Max_Speed"] = Tag("Max_Speed", ReferenceKind.None),
         ["HardPoints"] = Tag("HardPoints", ReferenceKind.XmlObject) with { ReferenceTypeName = "HardPoint" },
@@ -133,6 +134,7 @@ public sealed class SymbolPreviewsTest
             [
                 ("HardPoints", "HP_Nebulon_Laser"), ("Unit_Abilities_Data", Buttons), ("Abilities", Abilities)
             ],
+            ["Cinematic_Nebulon"] = [("HardPoints", "HP_Nebulon_Laser")],
             ["Rebel_X_Wing_Squadron"] = [("Squadron_Units", "X_Wing, X_Wing")]
         };
 
@@ -216,6 +218,8 @@ public sealed class SymbolPreviewsTest
         GameSymbol[] fleet =
         [
             Behaving("Nebulon_B", "DUMMY_STARSHIP"),
+            // A ship of a cut scene: no kind of unit, and it has hardpoints like one.
+            Behaving("Cinematic_Nebulon", "PROP"),
             Behaving("Rebel_X_Wing_Squadron", "DUMMY_SPACE_FIGHTER_SQUADRON",
                 lists: new() { ["Squadron_Units"] = ["X_Wing"] }),
             // A fighter behaves like no unit kind: a squadron listing it is what makes it a unit.
@@ -417,6 +421,35 @@ public sealed class SymbolPreviewsTest
         var hardpoints = Previews().Tile(Page, "Star_Destroyer", "hardpoints")!;
 
         Assert.Equal(("outOfScope", "notAUnit"), (hardpoints.State, hardpoints.Reason));
+    }
+
+    // Measured on the 3,345 game objects FoC ships: no planet names an SFX event, and no planet and no
+    // upgrade has an active ability. A model and a passive ability occur on every kind of page, so those two
+    // tiles apply to every game object.
+    [Theory]
+    [InlineData("Coruscant", "sfxEvents", "outOfScope", "notForAPlanet")]
+    [InlineData("Coruscant", "activeAbilities", "outOfScope", "notForAPlanetOrUpgrade")]
+    [InlineData("Shield_Upgrade", "activeAbilities", "outOfScope", "notForAPlanetOrUpgrade")]
+    [InlineData("Shield_Upgrade", "sfxEvents", "empty", "none")]
+    [InlineData("Coruscant", "passiveAbilities", "empty", "none")]
+    [InlineData("Coruscant", "models", "empty", "none")]
+    public void AnEmptyDedicatedTile_SaysWhetherItAppliesToTheEntry(string id, string tile, string state,
+        string reason)
+    {
+        var filled = Previews().Tile(Page, id, tile)!;
+
+        Assert.Equal((state, reason), (filled.State, filled.Reason));
+    }
+
+    // 42 of FoC's game objects are no kind of unit and have hardpoints: a condition says why a tile is empty
+    // and never empties one.
+    [Fact]
+    public void ADedicatedTileWithContent_ShowsIt_WhateverTheEntryIs()
+    {
+        var hardpoints = Previews().Tile(Page, "Cinematic_Nebulon", "hardpoints")!;
+
+        Assert.Equal("content", hardpoints.State);
+        Assert.Equal(["HP_Nebulon_Laser"], hardpoints.Entries.Select(e => e.Name));
     }
 
     // The active abilities are the unit's buttons, each with the ability it activates; the passive ones

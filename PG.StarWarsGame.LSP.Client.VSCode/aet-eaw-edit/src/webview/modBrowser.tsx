@@ -63,6 +63,7 @@ import {
     actionChoices,
     actionItems,
     arrangeGroups,
+    campaignSetMenu,
     branchesOf,
     ColumnFilters,
     columnFiltersActive,
@@ -74,7 +75,6 @@ import {
     groupColumnLabel,
     groupIcon,
     groupSummary,
-    isLocalisationList,
     isGenericRelation,
     isReference,
     keptOnRefresh,
@@ -82,6 +82,8 @@ import {
     factionChoices,
     listColumns,
     listKind,
+    isLocalisationList,
+    LANGUAGE_FILES,
     listedInPlace,
     loadedKindCounts,
     loadedFactionCounts,
@@ -97,6 +99,7 @@ import {
     originsOfPin,
     pinnedOrigins,
     restingFilter,
+    restsAt,
     opensOutline,
     originChoices,
     originLabel,
@@ -119,7 +122,6 @@ import {
     sameId,
     SearchFilter,
     storyEntryIcon,
-    targetList,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
@@ -171,7 +173,13 @@ import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import {
+    hostAnswer,
+    poster,
+    transport,
+    useHostMessages,
+    vscodeApi,
+} from "./shared/vscodeApi";
 import { readTexture, type TextureReading } from "./texture/textureReading";
 import { readSound, type SoundReading } from "./sound/soundReading";
 import { textureCanvasCss } from "./texture/textureCanvasCss";
@@ -179,9 +187,11 @@ import { soundCanvasCss } from "./sound/soundCanvasCss";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
+    ModBrowserEntryTarget,
+    ModBrowserPath,
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
-
+import { pathKey } from "../pathKey";
 const post = poster<ModBrowserToHost>();
 initPanelLayout(vscodeApi);
 
@@ -223,25 +233,18 @@ function loadTexture(name: string): Promise<TextureReading> {
     }
 
     const request = ++textureRequests;
-    const reading = new Promise<TextureReading>((resolve) => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (msg.type !== "texture" || msg.request !== request) {
-                return;
-            }
-            stop();
-            resolve(
-                msg.data
-                    ? readTexture(msg.data)
-                    : {
-                          texture: null,
-                          facts: null,
-                          reason: msg.error ?? l10n.t("No file found"),
-                      },
-            );
-        });
-        post({ type: "requestTexture", name, request });
-    });
+    const reading = hostAnswer<ModBrowserToWebview, TextureReading>((msg) =>
+        msg.type !== "texture" || msg.request !== request
+            ? undefined
+            : msg.data
+              ? readTexture(msg.data)
+              : {
+                    texture: null,
+                    facts: null,
+                    reason: msg.error ?? l10n.t("No file found"),
+                },
+    );
+    post({ type: "requestTexture", name, request });
 
     textureReadings.set(key, reading);
     while (textureReadings.size > TEXTURE_READINGS_KEPT) {
@@ -259,32 +262,25 @@ let soundRequests = 0;
  * both. The newest few are kept, as textures' are.
  */
 function loadSound(path: string): Promise<SoundReading> {
-    const key = path.toLowerCase();
+    const key = pathKey(path);
     const held = soundReadings.get(key);
     if (held !== undefined) {
         return held;
     }
 
     const request = ++soundRequests;
-    const reading = new Promise<SoundReading>((resolve) => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (msg.type !== "sound" || msg.request !== request) {
-                return;
-            }
-            stop();
-            if (msg.data) {
-                void readSound(msg.data).then(resolve);
-            } else {
-                resolve({
+    const reading = hostAnswer<ModBrowserToWebview, SoundReading>((msg) =>
+        msg.type !== "sound" || msg.request !== request
+            ? undefined
+            : msg.data
+              ? readSound(msg.data)
+              : {
                     audio: null,
                     facts: null,
                     reason: msg.error ?? l10n.t("No file found"),
-                });
-            }
-        });
-        post({ type: "requestSound", path, request });
-    });
+                },
+    );
+    post({ type: "requestSound", path, request });
 
     soundReadings.set(key, reading);
     while (soundReadings.size > SOUND_READINGS_KEPT) {
@@ -343,6 +339,8 @@ interface GroupNode {
     summary?: string;
     /** What the group hints at: why the campaigns of no set are listed together. */
     title?: string;
+    /** Whether the group is a named one; false for the rows of no group. */
+    named: boolean;
     /** The group's picture: a campaign set is a folder, any other a grouping of rows. */
     icon: IconName;
     list: ListNode;
@@ -594,6 +592,20 @@ function tabKey(node: EntryNode): string {
     return `${node.page}\n${node.row.id}`;
 }
 
+/** An open context menu of a campaign set (#386). */
+interface SetMenu {
+    x: number;
+    y: number;
+    node: GroupNode;
+}
+
+/** An entry's actions that are run on its file rather than on its name: a localisation file's (#386). */
+const FILE_ACTIONS: ReadonlySet<string> = new Set([
+    "openAsText",
+    "exportDat",
+    "convertFormat",
+]);
+
 /** An open context menu: where, and on which entry. */
 interface Menu {
     x: number;
@@ -682,6 +694,11 @@ function App(): React.JSX.Element {
     /** It as a request's limit, which a list loaded whole goes without. */
     const limit = useRef<number>(undefined);
     limit.current = maxRows ?? undefined;
+    /**
+     * The most rows each list has had loaded, by its key: a search that holds fewer takes rows away, and
+     * once it is cleared they are loaded again (#379).
+     */
+    const mostRows = useRef(new Map<string, number>());
     /** Set by a changed setting: the next load starts over at the new number instead of keeping the rows (#379). */
     const startOver = useRef(false);
     /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
@@ -691,6 +708,8 @@ function App(): React.JSX.Element {
     const [refreshed, setRefreshed] = useState(0);
     const [menu, setMenu] = useState<Menu | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
+    const [setMenuAt, setSetMenuAt] = useState<SetMenu | null>(null);
+    const closeSetMenu = useCallback(() => setSetMenuAt(null), []);
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
@@ -711,54 +730,53 @@ function App(): React.JSX.Element {
         (width) => writePanelSize(RAIL_WIDTH_KEY, width),
     );
 
-    useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (
-                msg.type === "outline" &&
-                msg.outline &&
-                opensOutline(shownOutline.current, msg.outline)
-            ) {
-                shownOutline.current = msg.outline;
-                setOutline(msg.outline);
-                setCurrent(null);
-                setTableList(null);
-                setTabs(NO_TABS);
-                setExpanded(new Set());
-                setLoaded({});
-                setNodes({});
-                setPreviews({});
-                setFilters({});
-                setColumnFilters({});
-                setSorts({});
-                setDrafts({});
-                typing.current.forEach((timer) => window.clearTimeout(timer));
-                typing.current.clear();
-            }
-            // The index changed: what was loaded may be stale, so it is asked again.
-            if (msg.type === "refresh") {
-                textureReadings.clear();
-                soundReadings.clear();
+    useHostMessages<ModBrowserToWebview>((msg) => {
+        if (
+            msg.type === "outline" &&
+            msg.outline &&
+            opensOutline(shownOutline.current, msg.outline)
+        ) {
+            shownOutline.current = msg.outline;
+            setOutline(msg.outline);
+            setCurrent(null);
+            setTableList(null);
+            setTabs(NO_TABS);
+            setExpanded(new Set());
+            setLoaded({});
+            setNodes({});
+            setPreviews({});
+            setFilters({});
+            setColumnFilters({});
+            setSorts({});
+            setDrafts({});
+            typing.current.forEach((timer) => window.clearTimeout(timer));
+            typing.current.clear();
+            mostRows.current.clear();
+        }
+        // The index changed: what was loaded may be stale, so it is asked again.
+        if (msg.type === "refresh") {
+            textureReadings.clear();
+            soundReadings.clear();
+            setRefreshed((n) => n + 1);
+        }
+        // The setting changed: what was loaded is asked for again by its new number. The first
+        // one comes before the outline, with nothing loaded.
+        if (msg.type === "maxRows") {
+            setMaxRows(msg.maxRows);
+            if (shownOutline.current !== null) {
+                startOver.current = true;
                 setRefreshed((n) => n + 1);
             }
-            // The setting changed: what was loaded is asked for again by its new number. The first
-            // one comes before the outline, with nothing loaded.
-            if (msg.type === "maxRows") {
-                setMaxRows(msg.maxRows);
-                if (shownOutline.current !== null) {
-                    startOver.current = true;
-                    setRefreshed((n) => n + 1);
-                }
-            }
-            if (msg.type === "goTo" && msg.target) {
-                setTarget(msg.target);
-            }
-            if (msg.type === "definition") {
-                definitionAtKeys.current();
-            }
-        });
+        }
+        if (msg.type === "goTo" && msg.target) {
+            setTarget(msg.target);
+        }
+        if (msg.type === "definition") {
+            definitionAtKeys.current();
+        }
+    });
+    useEffect(() => {
         post({ type: "ready" });
-        return stop;
     }, []);
 
     const tops = useMemo<ListNode[]>(
@@ -864,7 +882,12 @@ function App(): React.JSX.Element {
     /** The pinned origins, as the pill's values; null while nothing is pinned. */
     const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
     /** The search a list without one of its own is at, and the plate's reset goes back to. */
-    const resting = restingFilter(originsPinned, kindsPin, factionsPin);
+    const restingOf = (node: ListNode | null): Filter =>
+        restsAt(
+            restingFilter(originsPinned, kindsPin, factionsPin),
+            node?.parent !== undefined,
+        );
+    const resting = restingOf(list);
     const filter = (list && filters[list.key]) ?? resting;
     const sort = list ? sorts[list.key] : undefined;
     const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
@@ -902,6 +925,13 @@ function App(): React.JSX.Element {
                 }
                 const rows = result?.rows ?? [];
                 const total = result?.total ?? 0;
+                mostRows.current.set(
+                    node.key,
+                    Math.max(
+                        mostRows.current.get(node.key) ?? 0,
+                        from + rows.length,
+                    ),
+                );
                 setLoaded((known) => ({
                     ...known,
                     [node.key]: {
@@ -928,12 +958,13 @@ function App(): React.JSX.Element {
 
     useEffect(() => {
         if (list !== null) {
-            // As many rows as were loaded come back, those Load more added included, unless the
+            // As many rows as the list ever had come back, those Load more added included, unless the
             // setting changed (#379).
-            const keep = startOver.current
-                ? 0
-                : (loaded[list.key]?.rows.length ?? 0);
-            startOver.current = false;
+            if (startOver.current) {
+                mostRows.current.clear();
+                startOver.current = false;
+            }
+            const keep = mostRows.current.get(list.key) ?? 0;
             void load(list, filter, sort, 0, keep);
         }
         // The list is followed by its key: a new object for the same list must not reload it.
@@ -1012,8 +1043,14 @@ function App(): React.JSX.Element {
             key,
             label,
             count: members.length,
-            summary: groupSummary(node.page, node.parent?.relation, members),
+            summary: groupSummary(
+                node.page,
+                node.parent?.relation,
+                members,
+                named,
+            ),
             title: named ? undefined : l10n.t("No Campaign_Set"),
+            named,
             icon: groupIcon(node.page, node.parent?.relation, named),
             list: node,
             rows: members,
@@ -1100,7 +1137,7 @@ function App(): React.JSX.Element {
             GET_SYMBOL_PAGE,
             pageRequest(
                 node,
-                filters[node.key] ?? resting,
+                filters[node.key] ?? restingOf(node),
                 sorts[node.key],
                 limit.current,
             ),
@@ -1181,14 +1218,42 @@ function App(): React.JSX.Element {
             goToRow(node.row);
             return;
         }
-        if ((await fetchNode(node))?.open?.reason) {
+        const opened = await fetchNode(node);
+        if (opened?.open?.reason) {
             select(node);
+            return;
+        }
+        if (opened?.opens) {
+            const held = await heldBy(node, opened, opened.opens.id);
+            if (held) {
+                expand(node, true);
+                await openEntry(held);
+            }
             return;
         }
         expand(node, true);
         setCurrent(node);
         setTabs((known) => openPreview(known, tabKey(node), node));
-        void fetchPreview(node);
+        // A localisation file's tab is the grid, which reads the file itself.
+        if (!opened?.grid) {
+            void fetchPreview(node);
+        }
+    };
+
+    /** An entry one of a node's relations holds, by its id: the file a language opens as. */
+    const heldBy = async (
+        node: EntryNode,
+        opened: GetSymbolNodeResult,
+        id: string,
+    ): Promise<EntryNode | undefined> => {
+        for (const relation of opened.relations.filter(listedInPlace)) {
+            const list = relationOf(node, relation);
+            const row = await rowOf(list, id);
+            if (row) {
+                return entryOf(list, row);
+            }
+        }
+        return undefined;
     };
 
     /** The entry's preview, asked for once per entry, and again when the index has changed (`again`). */
@@ -1290,7 +1355,7 @@ function App(): React.JSX.Element {
             }
         } else if (
             row !== undefined &&
-            filterActive(filters[node.key] ?? resting)
+            filterActive(filters[node.key] ?? restingOf(node))
         ) {
             // Found among all the rows: a search left on the list, or the pin, would list others.
             setFilters((known) => ({ ...known, [node.key]: NO_FILTER }));
@@ -1312,15 +1377,38 @@ function App(): React.JSX.Element {
     };
 
     /**
+     * The way down to an entry of no list of its own - a localisation file - from where the server lists
+     * it; undefined for one the project does not have.
+     */
+    const pathTo = async (
+        target: ModBrowserEntryTarget,
+    ): Promise<ModBrowserPath | undefined> => {
+        const found = await request(GET_SYMBOL_NODE, target.entry);
+        const under = found?.listedUnder;
+        if (!found?.entry || !under) {
+            return undefined;
+        }
+        return {
+            outline: target.outline,
+            list: under.page,
+            steps: [
+                { id: under.id },
+                { relation: LANGUAGE_FILES, id: found.entry.id },
+            ],
+        };
+    };
+
+    /**
      * Goes to an entry a command named (#386): its list, then each row down to it, unfolded in the
      * rail, the last one opened. A step that finds nothing leaves the browser on what was found.
      */
     const goTo = async (
-        to: ModBrowserTarget,
+        target: ModBrowserTarget,
         pages: readonly SymbolPageSummary[],
     ): Promise<void> => {
-        const top = targetList(pages, to.list);
-        if (top === undefined) {
+        const to = "entry" in target ? await pathTo(target) : target;
+        const top = pages.find((p) => p.page === to?.list);
+        if (to === undefined || top === undefined) {
             return;
         }
         let list: ListNode = {
@@ -1438,6 +1526,12 @@ function App(): React.JSX.Element {
                     line: location.line,
                 });
             }
+        } else if (FILE_ACTIONS.has(action)) {
+            // Of a set of language files, the one in the language the entry is listed under.
+            const path = node.row.file ?? (await fetchNode(node))?.file;
+            if (path) {
+                post({ type: "runFile", action, path });
+            }
         } else {
             post({
                 type: "run",
@@ -1508,7 +1602,7 @@ function App(): React.JSX.Element {
                                     disabled={k.disabled}
                                     title={
                                         k.disabled
-                                            ? l10n.t("None in the loaded rows")
+                                            ? l10n.t("None loaded")
                                             : undefined
                                     }
                                     onClick={() =>
@@ -1537,7 +1631,7 @@ function App(): React.JSX.Element {
                     active: applied.factions.length > 0,
                     reason:
                         choices.length === 0
-                            ? l10n.t("No affiliation in the loaded rows")
+                            ? l10n.t("No affiliations loaded")
                             : undefined,
                     content: (
                         <span className="tag-row">
@@ -1552,7 +1646,7 @@ function App(): React.JSX.Element {
                                     disabled={f.disabled}
                                     title={
                                         f.disabled
-                                            ? l10n.t("None in the loaded rows")
+                                            ? l10n.t("None loaded")
                                             : undefined
                                     }
                                     onClick={() =>
@@ -1645,6 +1739,12 @@ function App(): React.JSX.Element {
         // "Loading..." after any change of the index - opening a file is one.
         const opened = tabs.previews.map((tab) => tab.item);
         shown.push(...opened.map((entry) => entry.key));
+        // The entry whose context menu is open keeps its actions the same way: an action that writes a
+        // file changes the index, and the next menu used to lose its items under the pointer.
+        if (menu) {
+            shown.push(menu.node.key);
+            void fetchNode(menu.node, true);
+        }
         setLoaded((known) => keptOnRefresh(known, shown));
         setNodes((known) => keptOnRefresh(known, shown));
         setPreviews((known) => keptOnRefresh(known, opened.map(tabKey)));
@@ -1657,7 +1757,9 @@ function App(): React.JSX.Element {
         }
         for (const entry of opened) {
             void fetchNode(entry, true);
-            void fetchPreview(entry, true);
+            if (!nodes[entry.key]?.grid) {
+                void fetchPreview(entry, true);
+            }
         }
         // Only a change of the index asks again: the rows are read as they are at that moment.
     }, [refreshed]);
@@ -1893,6 +1995,15 @@ function App(): React.JSX.Element {
                     if (node.kind === "entry" && row.more === undefined) {
                         e.preventDefault();
                         openMenu(e.clientX, e.clientY, node, -1);
+                    } else if (
+                        node.kind === "group" &&
+                        ungroupedLabel(
+                            node.list.page,
+                            node.list.parent?.relation,
+                        ) !== undefined
+                    ) {
+                        e.preventDefault();
+                        setSetMenuAt({ x: e.clientX, y: e.clientY, node });
                     }
                 }}
             >
@@ -1994,10 +2105,8 @@ function App(): React.JSX.Element {
     const newTiles = activeTab
         ? newTilesNotice(previews[tabKey(activeTab)]?.newTiles ?? [])
         : null;
-    // A localisation file's own list is shown as the grid (#384): the table of its keys is the
-    // grid's, with their texts.
-    const localisation =
-        !activeTab && isLocalisationList(list.page, list.parent?.relation);
+    // A localisation file's page is the grid (#384, #386).
+    const grid = activeTab ? nodes[activeTab.key]?.grid : undefined;
     const selectedRow =
         current?.kind === "entry" && current.key.startsWith(`${list.key}\n`)
             ? current.row.id
@@ -2022,10 +2131,7 @@ function App(): React.JSX.Element {
             return;
         }
         const key = at.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
-        const row =
-            activeTab || localisation
-                ? undefined
-                : rows.find((r) => r.id === key);
+        const row = activeTab ? undefined : rows.find((r) => r.id === key);
         if (row && rowInertReason(row) === undefined) {
             void act("definition", entryOf(list, row));
         }
@@ -2108,18 +2214,46 @@ function App(): React.JSX.Element {
                                 )}
                             </span>
                         ))}
-                        {/* How much of a list is loaded. Not for a localisation file's list: its page
-                        is the grid, which counts its own rows on the line under its table. */}
-                        {!activeTab && !localisation && (
-                            <span className="end">
+                        {!activeTab && (
+                            <span className="end crumb-tools">
                                 {l10n.t(
                                     "{0} of {1}",
                                     rows.length.toLocaleString(),
                                     total.toLocaleString(),
                                 )}
+                                {/* The project's localisation itself, which no entry stands for (#386). */}
+                                {isLocalisationList(list.page) && (
+                                    <>
+                                        <IconButton
+                                            icon="add"
+                                            title={l10n.t(
+                                                "New localisation project",
+                                            )}
+                                            onClick={() =>
+                                                post({
+                                                    type: "runProject",
+                                                    action: "newLocalisationProject",
+                                                })
+                                            }
+                                        />
+                                        <IconButton
+                                            icon="convertFormat"
+                                            title={l10n.t(
+                                                "Set localisation project format",
+                                            )}
+                                            onClick={() =>
+                                                post({
+                                                    type: "runProject",
+                                                    action: "setLocalisationFormat",
+                                                })
+                                            }
+                                        />
+                                    </>
+                                )}
                             </span>
                         )}
-                        {activeTab && (
+                        {/* The grid is no page of tiles: its tools are its own. */}
+                        {activeTab && !grid && (
                             <span className="end crumb-tools">
                                 {/* The tiles the page gained since its layout was saved: reported, never placed (#347). */}
                                 {newTiles !== null && (
@@ -2152,7 +2286,15 @@ function App(): React.JSX.Element {
                             </span>
                         )}
                     </header>
-                    {activeTab ? (
+                    {grid ? (
+                        <div className="loc-page">
+                            <LocalisationPage
+                                page={grid.page}
+                                files={grid.files}
+                                label={grid.label}
+                            />
+                        </div>
+                    ) : activeTab ? (
                         <TabContent
                             node={activeTab}
                             preview={previews[tabKey(activeTab)]}
@@ -2193,18 +2335,6 @@ function App(): React.JSX.Element {
                                     : undefined
                             }
                         />
-                    ) : localisation ? (
-                        <div className="loc-page">
-                            <LocalisationPage
-                                page={list.page}
-                                files={
-                                    summary.pages.find(
-                                        (p) => p.page === list.page,
-                                    )?.files ?? []
-                                }
-                                label={list.label}
-                            />
-                        </div>
                     ) : (
                         <ListPage
                             label={list.label}
@@ -2327,10 +2457,19 @@ function App(): React.JSX.Element {
                                     pattern={drafts[list.key] ?? filter.query}
                                     search={filter}
                                     resting={resting}
-                                    pinned={originsPinned}
-                                    kindsPinned={kindsPin}
+                                    pinReason={
+                                        list.parent
+                                            ? l10n.t(
+                                                  "Pins apply to the lists at the top",
+                                              )
+                                            : undefined
+                                    }
+                                    pinned={list.parent ? null : originsPinned}
+                                    kindsPinned={list.parent ? null : kindsPin}
                                     kinds={kinds}
-                                    factionsPinned={factionsPin}
+                                    factionsPinned={
+                                        list.parent ? null : factionsPin
+                                    }
                                     factions={factions}
                                     layers={layers}
                                     onPattern={typePattern}
@@ -2351,9 +2490,41 @@ function App(): React.JSX.Element {
                         />
                     )}
                 </main>
+                {setMenuAt && (
+                    <EntryMenu
+                        x={setMenuAt.x}
+                        y={setMenuAt.y}
+                        choices={[
+                            [
+                                campaignSetMenu(
+                                    setMenuAt.node.rows,
+                                    setMenuAt.node.named,
+                                ).choice,
+                            ],
+                        ]}
+                        onAct={() => {
+                            const { label, rows, named } = setMenuAt.node;
+                            const { setAt } = campaignSetMenu(rows, named);
+                            if (setAt) {
+                                post({
+                                    type: "renameSet",
+                                    set: label,
+                                    at: setAt,
+                                });
+                            }
+                        }}
+                        onClose={closeSetMenu}
+                    />
+                )}
                 {menu && (
                     <EntryMenu
-                        menu={menu}
+                        x={menu.x}
+                        y={menu.y}
+                        // The table names its rows by their id; a menu opened in the rail has no row
+                        // to follow.
+                        anchorKey={
+                            menu.anchor === -1 ? undefined : menu.node.row.id
+                        }
                         choices={menuChoices(
                             actionChoices(
                                 !!menu.node.row.page,
@@ -2370,24 +2541,28 @@ function App(): React.JSX.Element {
     );
 }
 
-/** An entry's context menu: each item with the key that does the same, a disabled one with why. */
+/** The context menu of an entry or of a campaign set: each item with the key that does the same, a disabled one with why. */
 function EntryMenu({
-    menu,
+    x,
+    y,
+    anchorKey = "",
     choices,
     onAct,
     onClose,
 }: {
-    menu: Menu;
+    x: number;
+    y: number;
+    /** The table row the menu follows; none for one opened in the rail. */
+    anchorKey?: string;
     choices: ActionChoice[][];
     onAct: (action: string) => void;
     onClose: () => void;
 }): React.JSX.Element {
     return (
         <RowMenuFrame
-            x={menu.x}
-            y={menu.y}
-            // The table names its rows by their id; a menu opened in the rail has no row to follow.
-            anchorKey={menu.anchor === -1 ? "" : menu.node.row.id}
+            x={x}
+            y={y}
+            anchorKey={anchorKey}
             onClose={onClose}
             focusFirst
         >
@@ -2880,6 +3055,7 @@ function ListSearch({
     pattern,
     search,
     resting,
+    pinReason,
     pinned,
     kindsPinned,
     kinds,
@@ -2903,6 +3079,8 @@ function ListSearch({
     search: SearchFilter;
     /** The search the list rests at: nothing, or the pinned origins and kinds (#381). */
     resting: SearchFilter;
+    /** Why nothing is pinned on this list: it is beneath an entry. */
+    pinReason?: string;
     /** The pinned origins; null while nothing is pinned. */
     pinned: string[] | null;
     /** The pinned kinds; null while nothing is pinned. */
@@ -2995,7 +3173,7 @@ function ListSearch({
                             value: k.kind,
                             label: k.label,
                             disabledReason: k.disabled
-                                ? l10n.t("None in this list")
+                                ? l10n.t("None")
                                 : undefined,
                         }))}
                         disabled={noKinds}
@@ -3009,6 +3187,7 @@ function ListSearch({
                         pin={{
                             values: kindsPinned,
                             name: l10n.t("Behaves like"),
+                            disabledReason: pinReason,
                             onPin: onPinKinds,
                             onUnpin: onUnpinKinds,
                         }}
@@ -3031,7 +3210,7 @@ function ListSearch({
                                 value: f.faction,
                                 label: f.label,
                                 disabledReason: f.disabled
-                                    ? l10n.t("None in this list")
+                                    ? l10n.t("None")
                                     : undefined,
                             }),
                         )}
@@ -3041,7 +3220,7 @@ function ListSearch({
                                 ? l10n.t(
                                       "Only a game object has an affiliation",
                                   )
-                                : l10n.t("No affiliation in this list")
+                                : l10n.t("No affiliations")
                         }
                         clearLabel={l10n.t(
                             "Clear the filter - {0}",
@@ -3050,6 +3229,7 @@ function ListSearch({
                         pin={{
                             values: factionsPinned,
                             name: l10n.t("Affiliation"),
+                            disabledReason: pinReason,
                             onPin: onPinFactions,
                             onUnpin: onUnpinFactions,
                         }}
@@ -3078,6 +3258,7 @@ function ListSearch({
                         pin={{
                             values: pinned,
                             name: l10n.t("Origin"),
+                            disabledReason: pinReason,
                             onPin,
                             onUnpin,
                         }}

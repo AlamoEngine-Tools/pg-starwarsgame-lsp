@@ -54,7 +54,7 @@ describe("PRV-21", () => {
             const tags = await kindTags();
             expect(tags.every((t) => /\(\d+\)$/.test(t.label))).toBe(true);
             for (const t of tags.filter((t) => t.label.endsWith("(0)"))) {
-                expect(t).toMatchObject({ disabled: true, title: "None in this list" });
+                expect(t).toMatchObject({ disabled: true, title: "None" });
             }
 
             await search("", ["Planet"]);
@@ -108,7 +108,7 @@ describe("PRV-21", () => {
 
             await clearPill("Behaves like");
             expect(await pillClear("Behaves like")).toMatchObject({
-                title: "Clear the filter - Behaves like - nothing is set",
+                title: "Clear the filter - Behaves like - not set",
                 live: false,
             });
             expect((await kindTags()).some((t) => t.pressed)).toBe(false);
@@ -197,7 +197,7 @@ describe("PRV-21", () => {
             const reset = await browser.$(`${PLATE} .search-plate-reset`);
             expect(await reset.getAttribute("title")).toBe("Clear the search - (");
             await resetSearch();
-            expect(await reset.getAttribute("title")).toBe("Clear the search - nothing is set");
+            expect(await reset.getAttribute("title")).toBe("Clear the search - not set");
             expect((await names()).length).toBe(200);
             await mode("Plain text search");
         });

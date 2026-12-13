@@ -148,7 +148,13 @@ export function factsLine(facts: TextureFacts): string {
         l10n.t("{0} x {1}", facts.width, facts.height),
         facts.format,
         facts.mips === 1 ? l10n.t("1 mip") : l10n.t("{0} mips", facts.mips),
-        facts.alpha ? l10n.t("Alpha channel") : l10n.t("No alpha channel"),
+        ...(facts.alpha === null
+            ? []
+            : [
+                  facts.alpha
+                      ? l10n.t("Alpha channel")
+                      : l10n.t("No alpha channel"),
+              ]),
     ].join(" - ");
 }
 

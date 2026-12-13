@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Preview;
 
@@ -39,6 +40,16 @@ public static class PreviewTagReader
                 .Select(token => token.ToUpperInvariant())
                 .Distinct(StringComparer.Ordinal)
         ];
+    }
+
+    /// <summary>A number <c>GameConstants</c> writes, or null where it is not written as one.</summary>
+    public static float? GameConstant(GameIndex index, IVariantTagSource tagSource, string tag)
+    {
+        foreach (var value in RepeatedTagReader.Values(index, tagSource, EncyclopediaTags.GameConstantsId, tag))
+            if (EngineNumber.ReadFloat(value) is { } parsed)
+                return parsed;
+
+        return null;
     }
 
     /// <summary>The first entry of a comma-separated list, or null when there is none.</summary>

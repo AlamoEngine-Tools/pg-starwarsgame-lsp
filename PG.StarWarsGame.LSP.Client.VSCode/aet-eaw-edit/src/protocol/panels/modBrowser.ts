@@ -4,7 +4,7 @@
 // The Mod Browser's messages (#208): ModBrowserPanel and modBrowser.tsx. Its lists, pages and previews
 // come through the shared request relay (common.ts) on MOD_BROWSER_METHODS; these are the rest.
 
-import type { SymbolOutline } from "../modBrowser";
+import type { SymbolOutline, SymbolSpot, SymbolStep } from "../modBrowser";
 import type {
     LocalisationEditorToHost,
     LocalisationEditorToWebview,
@@ -34,6 +34,26 @@ export interface ModBrowserRun {
      * story, or one battle of it. Absent for every entry that is no story.
      */
     story?: ModBrowserStoryTarget | null;
+}
+
+/** One of a localisation file's actions (#386), run on that file. */
+export interface ModBrowserRunFile {
+    type: "runFile";
+    action: string;
+    path: string;
+}
+
+/** One of the Localisation lists' own actions (#386): about the project, and no entry of it. */
+export interface ModBrowserRunProject {
+    type: "runProject";
+    action: "newLocalisationProject" | "setLocalisationFormat";
+}
+
+/** Renames a campaign set (#386), asked at where one campaign of the project writes it. */
+export interface ModBrowserRenameSet {
+    type: "renameSet";
+    set: string;
+    at: SymbolSpot;
 }
 
 /** Opens a file at a line: a row's definition, or a place a preview names. */
@@ -93,12 +113,24 @@ export interface ModBrowserStoryTarget {
 }
 
 /**
- * An entry the browser is opened at (#386): a list of an outline, then the row and the relation down
- * to it, each step a row of the list the step before names.
+ * An entry the browser is opened at (#386): by the way down to it, or by itself, for an entry whose
+ * place only the server knows.
  */
-export interface ModBrowserTarget {
+export type ModBrowserTarget = ModBrowserPath | ModBrowserEntryTarget;
+
+/** An entry of no list of its own - a localisation file - which is found where the server lists it. */
+export interface ModBrowserEntryTarget {
     outline: SymbolOutline;
-    /** The outline's list: its page, or a file the page is read from. */
+    entry: SymbolStep;
+}
+
+/**
+ * A list of an outline, then the row and the relation down to an entry, each step a row of the list the
+ * step before names.
+ */
+export interface ModBrowserPath {
+    outline: SymbolOutline;
+    /** The outline's list, by its page. */
     list: string;
     /** The rows down to the entry: the first a row of the list, each next one of a relation of the one before. */
     steps: ModBrowserTargetStep[];
@@ -114,6 +146,9 @@ export interface ModBrowserTargetStep {
 export type ModBrowserToHost =
     | ModBrowserReady
     | ModBrowserRun
+    | ModBrowserRunFile
+    | ModBrowserRunProject
+    | ModBrowserRenameSet
     | ModBrowserOpenLocation
     | ModBrowserCopy
     | ModBrowserReveal

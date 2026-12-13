@@ -26,11 +26,21 @@ import { systemEffectNames, systemTextureNames } from "./effectNeeds";
 import { parseFxManifest, selectTechnique } from "./fx/fxParser";
 import { type FxMaterialState, materialStateFrom } from "./fx/renderState";
 import { collectUniformDefaults } from "./fx/semantics";
+import {
+    BLOOM_EFFECT,
+    type BloomParameters,
+    bloomParametersFrom,
+} from "./bloomPass";
 import { HEAT_COMPOSITE_EFFECT, HEAT_STRENGTH_PARAMETER } from "./heatPass";
 import { AssetLedger } from "./loadProgress";
 import { bufferOf } from "./payloadBytes";
 import { decodePng, type TextureContent, textureContentOf } from "./pngDecode";
 import { addressingFor } from "./textures";
+import {
+    type MessageText,
+    sentence,
+    writtenElsewhere,
+} from "../../shared/messageText";
 
 /**
  * A texture as the host delivers it: the file's bytes and the format found, the word that the copy
@@ -45,7 +55,7 @@ export type TexturePayload = Pick<
 export interface AssetViewport {
     applyTranslatedEffect(shaderName: string, effect: TranslatedEffect): void;
     translatedCoverage(): { translated: number; total: number };
-    shaderTextureProblems(): string[];
+    shaderTextureProblems(): MessageText[];
     applyShaderState(shaderName: string, state: FxMaterialState): void;
     setTexture(name: string, texture: THREE.Texture): void;
     setParticleTexture(name: string, texture: THREE.Texture): void;
@@ -58,6 +68,8 @@ export interface AssetViewport {
     forgetTranslatedEffects(): void;
     /** How far heat bends the frame, as the heat effect declares it; null while none is in hand. */
     setHeatStrength(strength: number | null): void;
+    /** What the bloom draws with, as the bloom effect declares it; null while none is in hand. */
+    setBloomParameters(parameters: BloomParameters | null): void;
 }
 
 /** What the loader tells the panel. */
@@ -78,9 +90,11 @@ export interface AssetLoaderEvents {
     shaderSourceFound(): void;
     /** Every source fetched was forgotten, for a refetch: none is reachable until one comes back. */
     shaderSourcesForgotten(): void;
+    /** Whether the bloom has the values it draws with. */
+    bloomReady(ready: boolean): void;
     /** An effect was translated; how many sub-meshes now draw with their own shaders. */
     translated(coverage: { translated: number; total: number }): void;
-    problem(severity: "warning" | "info", message: string): void;
+    problem(severity: "warning" | "info", message: MessageText): void;
 }
 
 export interface AssetLoaderOptions {
@@ -115,6 +129,9 @@ export class PreviewAssetLoader {
      * explosion nothing has set off yet - is not in the scene graph.
      */
     private readonly systemEffects = new Set<string>();
+
+    /** Whether the bloom's effect has been asked for. See `requestBloom`. */
+    private bloomAsked = false;
 
     /**
      * Every `.fx` and `.fxh` fetched, by lower-cased file name. Null means "asked for, not there".
@@ -212,6 +229,22 @@ export class PreviewAssetLoader {
     }
 
     /**
+     * Asks for the bloom's effect, once for the panel's life: its values are the same whatever the
+     * subject.
+     *
+     * Outside the ledger the loading cover counts and the note on missing sources reads. No subject
+     * names this effect, so a model must not wait on it or be told it asked for one.
+     */
+    requestBloom(): void {
+        if (this.bloomAsked) {
+            return;
+        }
+
+        this.bloomAsked = true;
+        this.events.post({ type: "requestShader", name: BLOOM_EFFECT });
+    }
+
+    /**
      * Asks for one particle system by name, once.
      *
      * Every hardpoint of a capital ship names the one explosion, and the host answers every request
@@ -297,8 +330,15 @@ export class PreviewAssetLoader {
         const viewport = this.viewport();
         if (viewport !== null) {
             viewport.setHeatStrength(null);
+            viewport.setBloomParameters(null);
             viewport.forgetTranslatedEffects();
             this.events.translated(viewport.translatedCoverage());
+        }
+
+        if (this.bloomAsked) {
+            this.bloomAsked = false;
+            this.events.bloomReady(false);
+            this.requestBloom();
         }
 
         for (const name of names) {
@@ -330,6 +370,18 @@ export class PreviewAssetLoader {
                           HEAT_STRENGTH_PARAMETER,
                       )?.[0] ?? null),
             );
+            if (source !== null) {
+                this.events.shaderSourceFound();
+            }
+            return;
+        }
+
+        // The bloom is the preview's own pass too: what it reads of the effect is its three values.
+        if (name.toLowerCase() === BLOOM_EFFECT.toLowerCase()) {
+            const parameters =
+                source === null ? null : bloomParametersFrom(source);
+            this.viewport()?.setBloomParameters(parameters);
+            this.events.bloomReady(parameters !== null);
             if (source !== null) {
                 this.events.shaderSourceFound();
             }
@@ -438,11 +490,14 @@ export class PreviewAssetLoader {
         // and the client could not decode.
         this.events.problem(
             "warning",
-            result.error ??
-                l10n.t(
-                    "Texture '{0}' was not found. Anything that draws with it shows the AET logo instead.",
-                    name,
-                ),
+            result.error !== null && result.error !== undefined
+                ? writtenElsewhere(result.error)
+                : sentence(
+                      l10n.t(
+                          "Texture '{0}' was not found. Anything that draws with it shows the AET logo instead.",
+                          name,
+                      ),
+                  ),
         );
     }
 
@@ -464,9 +519,11 @@ export class PreviewAssetLoader {
         if (content === "png") {
             this.events.problem(
                 "info",
-                l10n.t(
-                    "Texture '{0}' is a PNG file. The game loads it; DDS is recommended.",
-                    name,
+                sentence(
+                    l10n.t(
+                        "Texture '{0}' is a PNG file. The game loads it; DDS is recommended.",
+                        name,
+                    ),
                 ),
             );
         }
@@ -478,11 +535,13 @@ export class PreviewAssetLoader {
         ) {
             this.events.problem(
                 "info",
-                l10n.t(
-                    "Texture '{0}' is a {1} file under a .{2} name. The game decodes it by its content.",
-                    name,
-                    content.toUpperCase(),
-                    format.toLowerCase(),
+                sentence(
+                    l10n.t(
+                        "Texture '{0}' is a {1} file under a .{2} name. The game decodes it by its content.",
+                        name,
+                        content.toUpperCase(),
+                        format.toLowerCase(),
+                    ),
                 ),
             );
         }

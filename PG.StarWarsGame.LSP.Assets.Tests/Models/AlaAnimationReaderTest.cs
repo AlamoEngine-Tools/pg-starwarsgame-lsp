@@ -172,12 +172,30 @@ public sealed class AlaAnimationReaderTest
     }
 
     [Fact]
-    public void Read_ToleratesADescriptorWithoutTheIgnoredMiniChunk()
+    public void Read_ADescriptorWithoutFlags_MovesItsBone()
     {
         // 1806 of the shipped descriptors omit mini-chunk 10.
-        var ala = AnimationV1(1, 30f, BoneV1("ROOT", 0, includeIgnoredMini10: false));
+        var ala = AnimationV1(1, 30f, BoneV1("ROOT", 0, flags: null));
 
-        Assert.Single(AlaAnimationReader.Read(ala).Bones);
+        Assert.False(Assert.Single(AlaAnimationReader.Read(ala).Bones).LeavesPose);
+    }
+
+    /// <summary>
+    ///     Bit 0 of a bone's flags: an overlay clip leaves that bone with the clip under it. Measured over
+    ///     the shipped files, 16,440 of the 16,440 version 2 bones that set it carry no samples.
+    /// </summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public void Read_SaysWhichBonesAnOverlayLeavesAlone(int flags, bool leaves)
+    {
+        Assert.Equal(leaves,
+            AlaAnimationReader.Read(AnimationV1(1, 30f, BoneV1("ROOT", 0, flags: flags))).Bones[0].LeavesPose);
+        Assert.Equal(leaves,
+            AlaAnimationReader.Read(AnimationV2(1, 30f, 0, 0, 0, [BoneV2("ROOT", 0, flags: flags)]))
+                .Bones[0].LeavesPose);
     }
 
     // ── visibility ────────────────────────────────────────────────────────────

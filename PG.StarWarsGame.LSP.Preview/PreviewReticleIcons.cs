@@ -28,18 +28,8 @@ namespace PG.StarWarsGame.LSP.Preview;
 /// </remarks>
 public static class PreviewReticleIcons
 {
-    /// <summary>Where the engine keeps textures a name refers to without any path.</summary>
-    private const string TextureDirectory = "Data/Art/Textures/";
-
-    /// <summary>
-    ///     The extensions tried, in order.
-    /// </summary>
-    /// <remarks>
-    ///     <c>GameConstants</c> writes the name with no suffix at all. Every shipped reticle is a
-    ///     <c>.dds</c>, so that is first; a mod is free to replace one with a <c>.tga</c> the same way
-    ///     it may for any other texture the engine loads by bare name.
-    /// </remarks>
-    private static readonly string[] Extensions = [".dds", ".tga", ".png"];
+    // What a PNG file starts with.
+    private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
     ///     Resolves each distinct name to a <c>data:image/png;base64,...</c> URI.
@@ -75,32 +65,29 @@ public static class PreviewReticleIcons
 
     private static byte[]? Decode(IGameAssetResolver assets, string name)
     {
-        foreach (var extension in Extensions)
+        // The game's texture lookup (#420): GameConstants writes the name with no suffix, so it is the
+        // name's .dds that is opened, and a .tga or .png alone is not found.
+        if (assets.LocateTexture(GameTextureName.Directory + name) is not { } found
+            || assets.Read(found.RequestedPath) is not { } bytes)
+            return null;
+
+        // Decoded by content, as the game does. A PNG is already what the client wants; anything else
+        // goes through the surface reader that the loose icon sources use, and the same writer.
+        if (bytes.AsSpan().StartsWith(PngSignature))
+            return bytes;
+
+        try
         {
-            var bytes = assets.Read(TextureDirectory + name + extension);
-            if (bytes is null)
-                continue;
+            using var stream = new MemoryStream(bytes);
+            var surface = ImageSurface.Load(stream);
 
-            // A PNG is already what the client wants; anything else goes through the surface reader
-            // that the loose icon sources use, which is the same Pfim/TGA path and the same writer.
-            try
-            {
-                if (extension == ".png")
-                    return bytes;
-
-                using var stream = new MemoryStream(bytes);
-                var surface = ImageSurface.Load(stream);
-
-                return PngWriter.Write(surface.Width, surface.Height,
-                    surface.Crop(0, 0, surface.Width, surface.Height));
-            }
-            catch
-            {
-                // A file that will not decode is the same to the reader as one that is not there:
-                // no reticle. Trying the next extension costs nothing and may find a good one.
-            }
+            return PngWriter.Write(surface.Width, surface.Height,
+                surface.Crop(0, 0, surface.Width, surface.Height));
         }
-
-        return null;
+        catch
+        {
+            // A file that will not decode is the same to the reader as one that is not there: no reticle.
+            return null;
+        }
     }
 }

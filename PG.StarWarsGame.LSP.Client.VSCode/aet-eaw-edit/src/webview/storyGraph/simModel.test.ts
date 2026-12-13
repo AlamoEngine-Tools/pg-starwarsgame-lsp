@@ -4,14 +4,12 @@
 import assert from "node:assert/strict";
 import {
     armingLines,
-    DEFAULT_PACE,
     filterTrace,
     galacticReturnNode,
     groupDecisions,
     hangingDecision,
     labelFor,
     paceIntervalMs,
-    parsePace,
     pickerCandidates,
     portalPickAction,
     retryableBattle,
@@ -480,43 +478,10 @@ describe("pickerCandidates", () => {
 });
 
 describe("pace", () => {
-    it("parses a stored pace and falls back on garbage", () => {
-        assert.deepEqual(parsePace('{"mode":"custom","ticksPerSecond":8}'), {
-            mode: "custom",
-            ticksPerSecond: 8,
-        });
-        assert.deepEqual(parsePace('{"mode":"step","ticksPerSecond":4}'), {
-            mode: "step",
-            ticksPerSecond: 4,
-        });
-        assert.deepEqual(parsePace('{"mode":"fast"}'), DEFAULT_PACE);
-        assert.deepEqual(parsePace("nonsense"), DEFAULT_PACE);
+    it("ticks at its rate", () => {
         assert.equal(
             paceIntervalMs({ mode: "custom", ticksPerSecond: 4 }),
             250,
-        );
-    });
-
-    /** Pulse and custom at 1/s ran the same 1000 ms interval: one stop, not two controls. */
-    it("folds a stored pulse into 1 tick per second", () => {
-        assert.deepEqual(parsePace('{"mode":"pulse","ticksPerSecond":4}'), {
-            mode: "custom",
-            ticksPerSecond: 1,
-        });
-    });
-
-    it("moves a stored rate between stops to the nearest stop", () => {
-        assert.equal(
-            parsePace('{"mode":"custom","ticksPerSecond":5}').ticksPerSecond,
-            4,
-        );
-        assert.equal(
-            parsePace('{"mode":"custom","ticksPerSecond":20}').ticksPerSecond,
-            15,
-        );
-        assert.equal(
-            parsePace('{"mode":"custom","ticksPerSecond":29}').ticksPerSecond,
-            30,
         );
     });
 });

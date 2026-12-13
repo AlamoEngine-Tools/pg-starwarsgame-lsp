@@ -157,6 +157,41 @@ public sealed class PreviewSceneBuilderTest
         Assert.Null(bare.TransitionSeconds);
     }
 
+    /// <summary>
+    ///     How long the blast ability builds up before its weapon is charged: the <c>Charge_Up_Seconds</c> of
+    ///     the type's <c>Blast_Ability</c> block. Measured in the game, a time not above 0 counts as 1.
+    /// </summary>
+    [Theory]
+    [InlineData("<Charge_Up_Seconds>5</Charge_Up_Seconds>", 5f)]
+    [InlineData("<Charge_Up_Seconds>0</Charge_Up_Seconds>", 1f)]
+    [InlineData("<Charge_Up_Seconds>-2</Charge_Up_Seconds>", 1f)]
+    [InlineData("<Damage_Multiplier>5</Damage_Multiplier>", 1f)]
+    public void BuildForObject_CarriesHowLongItsBlastBuildsUp(string written, float seconds)
+    {
+        var index = Index([Sym("Krayt", "GameObjectType")]);
+        var tags = new FakeVariantTagSource().With("Krayt",
+            Tag("Space_Model_Name", "hull.alo"),
+            Tag("Unit_Abilities_Data",
+                "<Unit_Ability><Type>BLAST</Type></Unit_Ability><Unit_Ability><Type>STEALTH</Type></Unit_Ability>"),
+            Tag("Abilities", $"<Blast_Ability Name=\"B\">{written}</Blast_Ability>"));
+
+        var abilities = Builder(index, tags, "hull.alo").BuildForObject("Krayt").Abilities;
+
+        Assert.Equal(seconds, abilities.Single(a => a.Type == "BLAST").ChargeUpSeconds);
+        Assert.Null(abilities.Single(a => a.Type == "STEALTH").ChargeUpSeconds);
+    }
+
+    [Fact]
+    public void BuildForObject_SaysNothingOfABlastTheTypeDoesNotDescribe()
+    {
+        var index = Index([Sym("Krayt", "GameObjectType")]);
+        var tags = new FakeVariantTagSource().With("Krayt",
+            Tag("Space_Model_Name", "hull.alo"),
+            Tag("Unit_Abilities_Data", "<Unit_Ability><Type>BLAST</Type></Unit_Ability>"));
+
+        Assert.Null(Assert.Single(Builder(index, tags, "hull.alo").BuildForObject("Krayt").Abilities).ChargeUpSeconds);
+    }
+
     [Fact]
     public void BuildForObject_TakesTheFirstOfSeveralAffiliations()
     {

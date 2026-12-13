@@ -75,7 +75,7 @@ export function DockHeader({
                     </div>
                     {stats === null ? (
                         <div className="dock-hint">
-                            {l10n.t("Nothing loaded yet.")}
+                            {l10n.t("Nothing loaded")}
                         </div>
                     ) : (
                         <>

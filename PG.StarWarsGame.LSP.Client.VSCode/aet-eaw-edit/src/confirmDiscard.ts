@@ -8,6 +8,8 @@
 // Again" turns the setting off, and the setting turns the question back on.
 
 import * as vscode from "vscode";
+import { notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 /** The setting that keeps the question; on unless the reader turned it off. */
 export const CONFIRM_DISCARD_SETTING = "aet-eaw-edit.editors.confirmDiscard";
@@ -29,13 +31,15 @@ export async function confirmDiscard(count: number): Promise<boolean> {
     const never = vscode.l10n.t("Discard & Don't Ask Again");
     let choice: string | undefined;
     try {
-        choice = await vscode.window.showWarningMessage(
-            vscode.l10n.t("Discard all staged changes?"),
+        choice = await notifyWarning(
+            sentence(vscode.l10n.t("Discard all staged changes?")),
             {
                 modal: true,
-                detail: vscode.l10n.t(
-                    "Staged changes: {0}. Nothing of them was written; the files keep what was last saved.",
-                    count,
+                detail: sentence(
+                    vscode.l10n.t(
+                        "Staged changes: {0}. Nothing of them was written; the files keep what was last saved.",
+                        count,
+                    ),
                 ),
             },
             discard,

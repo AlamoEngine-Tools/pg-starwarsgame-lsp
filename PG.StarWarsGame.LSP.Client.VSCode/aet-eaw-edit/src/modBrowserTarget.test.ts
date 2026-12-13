@@ -7,13 +7,15 @@ import { describe, it } from "node:test";
 import { localisationTarget, storyTarget } from "./modBrowserTarget";
 
 describe("where an open command lands in the Mod Browser (#386)", () => {
-    it("lands on a localisation file's page of the Localisation outline", () => {
+    it("lands on a localisation file, wherever the server lists it", () => {
         assert.deepEqual(
             localisationTarget("D:/mod/Data/Text/MasterTextFile.csv"),
             {
                 outline: "localisation",
-                list: "D:/mod/Data/Text/MasterTextFile.csv",
-                steps: [],
+                entry: {
+                    page: "loc:files",
+                    id: "D:/mod/Data/Text/MasterTextFile.csv",
+                },
             },
         );
     });

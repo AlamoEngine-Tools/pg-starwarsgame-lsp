@@ -149,6 +149,9 @@ public static class AnimationOverrideTags
     /// <summary>The tag of the land model, which a model of a map environment stands in for.</summary>
     public const string LandModel = "Land_Model_Name";
 
+    /// <summary>The tag of the models a map environment puts in the land model's place.</summary>
+    public const string EnvironmentModels = "Land_Terrain_Model_Mapping";
+
     /// <summary>Each override tag and the model tag it belongs to.</summary>
     public static IReadOnlyList<(string Override, string Model)> Pairs { get; } =
     [
@@ -160,6 +163,16 @@ public static class AnimationOverrideTags
     public static bool IsOverride(string tag)
     {
         return Pairs.Any(p => p.Override.Equals(tag, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    ///     The override tag that goes with a model tag, or null for a model no override reaches. A model of a
+    ///     map environment stands in for the land model and takes the land override.
+    /// </summary>
+    public static string? OverrideOf(string modelTag)
+    {
+        var tag = modelTag.Equals(EnvironmentModels, StringComparison.OrdinalIgnoreCase) ? LandModel : modelTag;
+        return Pairs.FirstOrDefault(p => p.Model.Equals(tag, StringComparison.OrdinalIgnoreCase)).Override;
     }
 
     /// <summary>The model tag an override tag belongs to, or null for any other tag.</summary>

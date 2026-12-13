@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import type * as THREE from "three";
 
+import type { BloomParameters } from "./bloomPass";
 import type { TranslatedEffect, TranslationResult } from "./fx/effect";
 import { emitter, properties, testSystem } from "./particleFixture";
 import {
@@ -41,6 +42,10 @@ interface Recorded {
     coverage: { translated: number; total: number }[];
     /** Every heat strength handed to the viewport, null for "none declared". */
     heat: (number | null)[];
+    /** Every set of bloom values handed to the viewport, null for "none in hand". */
+    bloom: (BloomParameters | null)[];
+    /** Whether the bloom can be drawn, as the panel was told each time. */
+    bloomReady: boolean[];
     /** How many textures were copied to the graphics card on arrival. */
     uploads: number;
     /** Asked for and not yet answered, as the panel would read it at each change. */
@@ -64,6 +69,8 @@ function harness(options?: {
         sourcesForgotten: 0,
         coverage: [],
         heat: [],
+        bloom: [],
+        bloomReady: [],
         uploads: 0,
         outstanding: [],
     };
@@ -81,6 +88,7 @@ function harness(options?: {
         releaseTexturesExcept: () => seen.calls.push("release"),
         forgetTranslatedEffects: () => seen.calls.push("forget effects"),
         setHeatStrength: (strength) => seen.heat.push(strength),
+        setBloomParameters: (parameters) => seen.bloom.push(parameters),
         uploadTexture: () => seen.uploads++,
     };
 
@@ -93,6 +101,7 @@ function harness(options?: {
         shaderRequested: () => seen.shaderRequested++,
         shaderSourceFound: () => seen.sourceFound++,
         shaderSourcesForgotten: () => seen.sourcesForgotten++,
+        bloomReady: (ready) => seen.bloomReady.push(ready),
         translated: (coverage) => seen.coverage.push(coverage),
         problem: (severity, message) =>
             seen.problems.push({ severity, message }),
@@ -480,6 +489,66 @@ describe("PreviewAssetLoader", () => {
             loader.refetchShaders(["SceneHeat.fx"]);
 
             assert.deepEqual(seen.heat, [0.7, null]);
+        });
+    });
+
+    // #418: the bloom's values are the effect's own, read from the reader's copy. The source here is a
+    // dummy, not the shipped effect.
+    describe("the bloom's effect", () => {
+        const DUMMY =
+            "float BloomCutoff = 0.6f;\nfloat BloomStrength = 0.3f;\nfloat BloomSize = 2.0f;\n";
+
+        it("is asked for once, outside the count the loading cover waits on", () => {
+            const { loader, seen } = harness();
+
+            loader.requestBloom();
+            loader.requestBloom();
+
+            assert.deepEqual(seen.posted, [
+                { type: "requestShader", name: "SceneBloom.fx" },
+            ]);
+            assert.equal(loader.requested, 0);
+            assert.equal(seen.shaderRequested, 0);
+        });
+
+        it("hands the viewport the values it declares, and translates nothing", () => {
+            const { loader, seen } = harness();
+            loader.requestBloom();
+
+            loader.receiveShader("SceneBloom.fx", DUMMY);
+
+            assert.deepEqual(seen.bloom, [
+                { cutoff: 0.6, strength: 0.3, size: 2 },
+            ]);
+            assert.deepEqual(seen.bloomReady, [true]);
+            assert.equal(seen.sourceFound, 1);
+            assert.deepEqual(seen.calls, []);
+        });
+
+        it("hands the viewport none when the effect is not there", () => {
+            const { loader, seen } = harness();
+            loader.requestBloom();
+
+            loader.receiveShader("SceneBloom.fx", null);
+
+            assert.deepEqual(seen.bloom, [null]);
+            assert.deepEqual(seen.bloomReady, [false]);
+            assert.equal(seen.sourceFound, 0);
+        });
+
+        it("drops the values and asks again when the effects are fetched again", () => {
+            const { loader, seen } = harness();
+            loader.requestBloom();
+            loader.receiveShader("SceneBloom.fx", DUMMY);
+
+            loader.refetchShaders([]);
+
+            assert.deepEqual(seen.bloom.at(-1), null);
+            assert.deepEqual(seen.bloomReady, [true, false]);
+            assert.equal(
+                seen.posted.filter((p) => p.name === "SceneBloom.fx").length,
+                2,
+            );
         });
     });
 

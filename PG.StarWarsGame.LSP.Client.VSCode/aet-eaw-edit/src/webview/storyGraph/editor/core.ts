@@ -21,6 +21,7 @@ import {
     StorySimBattleDto,
     StorySimNodeStateDto,
 } from "../../../protocol";
+import { type RoutePoint } from "../edgeRoute";
 import { StoryEditorBus } from "./bus";
 import { type Session } from "./handle";
 import {
@@ -45,6 +46,12 @@ export interface ModelNode {
     w: number;
     h: number;
     colorToken: string;
+}
+
+/** One corner of one edge: the edge's `edgeKey`, and which of its corners. */
+export interface CornerRef {
+    key: string;
+    index: number;
 }
 
 /** The views rete mounts for a node, a connection and a socket. */
@@ -196,7 +203,26 @@ export function createCore(
         simRunning: false,
 
         lensActiveOnly: false,
+
+        // The corner being dragged on a canvas-drawn edge, and the one last pressed (see edgeEditing).
+        cornerDrag: null as (CornerRef & { at: RoutePoint }) | null,
+
+        cornerPicked: null as CornerRef | null,
     };
 }
 
 export type EditorCore = ReturnType<typeof createCore>;
+
+/** A client point in the graph's own coordinates. */
+export function toGraph(
+    core: EditorCore,
+    clientX: number,
+    clientY: number,
+): RoutePoint {
+    const { k, x, y } = core.area.area.transform;
+    const rect = core.container.getBoundingClientRect();
+    return {
+        x: (clientX - rect.left - x) / k,
+        y: (clientY - rect.top - y) / k,
+    };
+}

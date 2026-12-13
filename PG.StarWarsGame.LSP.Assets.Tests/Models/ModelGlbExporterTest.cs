@@ -751,6 +751,32 @@ public sealed class ModelGlbExporterTest
     }
 
     /// <summary>
+    ///     The bones an overlay clip leaves with the clip under it (#445), under the model's names. The
+    ///     motion is written all the same: played by itself, the clip drives every bone.
+    /// </summary>
+    [Fact]
+    public void Export_RecordsTheBonesAnOverlayLeavesAlone()
+    {
+        var alo = Concat(
+            Skeleton(
+                Bone("ROOT", -1, true, Translation(0, 0, 0)),
+                Bone("LEG", 0, true, Translation(0, 0, 0)),
+                Bone("GUN", 0, true, Translation(0, 0, 0))),
+            Mesh("HULL", [TriangleSubMesh()]),
+            Connections([Connection(0, 1)]));
+
+        var ala = AlaChunkFixture.AnimationV1(2, 30f,
+            AlaChunkFixture.BoneV1("OTHER", 1, flags: 1),
+            AlaChunkFixture.BoneV1("GUN", 2));
+
+        var clip = Assert.Single(Roundtrip(alo, ("attack", ala)).LogicalAnimations);
+
+        Assert.Equal(["LEG#1"],
+            (clip.Extras as JsonObject)!["alamoLeavesPose"]!.AsArray().Select(node => (string)node!));
+        Assert.Null(Visibility(clip));
+    }
+
+    /// <summary>
     ///     A visibility track binds by position too, and is filed under the MODEL's name for that bone.
     /// </summary>
     /// <remarks>

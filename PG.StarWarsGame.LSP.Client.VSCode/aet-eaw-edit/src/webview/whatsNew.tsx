@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client";
 import styled from "styled-components";
 
 import { tokensCss } from "./shared/tokens";
-import { poster, transport } from "./shared/vscodeApi";
+import { poster, useHostMessages } from "./shared/vscodeApi";
 import { DISCUSSIONS_URL, ISSUES_URL, releaseUrl } from "./whatsNewLinks";
 import type {
     WhatsNewPayload,
@@ -284,15 +284,13 @@ function Notes({
 function App(): React.JSX.Element {
     const [payload, setPayload] = useState<WhatsNewPayload | null>(null);
 
+    useHostMessages<WhatsNewToWebview>((msg) => {
+        if (msg.type === "notes") {
+            setPayload(msg);
+        }
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as WhatsNewToWebview;
-            if (msg.type === "notes") {
-                setPayload(msg);
-            }
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     if (payload === null) {

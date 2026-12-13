@@ -19,7 +19,7 @@ import type {
     CreditsPreviewToHost,
     CreditsPreviewToWebview,
 } from "../protocol/panels/creditsPreview";
-import { poster, transport } from "./shared/vscodeApi";
+import { poster, useHostMessages } from "./shared/vscodeApi";
 
 const post = poster<CreditsPreviewToHost>();
 
@@ -32,20 +32,18 @@ interface CrawlPayload {
 function App(): React.JSX.Element {
     const [payload, setPayload] = useState<CrawlPayload | null>(null);
 
-    useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as CreditsPreviewToWebview;
-            if (msg.type !== "crawl") {
-                return;
-            }
-            setPayload({
-                rows: msg.rows,
-                languages: msg.languages,
-                language: msg.language,
-            });
+    useHostMessages<CreditsPreviewToWebview>((msg) => {
+        if (msg.type !== "crawl") {
+            return;
+        }
+        setPayload({
+            rows: msg.rows,
+            languages: msg.languages,
+            language: msg.language,
         });
+    });
+    useEffect(() => {
         post({ type: "ready" });
-        return stop;
     }, []);
 
     if (payload === null) {

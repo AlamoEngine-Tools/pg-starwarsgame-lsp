@@ -3,6 +3,9 @@
 // re-synced the subject while the clip ran, and the turret layer then took the turned bone as the pose the model
 // authored: the turn doubled, and after the clip the turret rested a whole turn off where the model puts it,
 // until the preview was closed.
+// In every lens, the Model, Gameplay and Animation ones, pointing at a turret draws its handles and leaving it
+// takes them away (#437), and Reset all turrets returns every turned turret, says how many there are, and is
+// disabled with the reason while none is (#438).
 import { browser, expect } from "@wdio/globals";
 import { command, serverReady } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
@@ -94,6 +97,62 @@ async function press(selector: string): Promise<void> {
     await browser.pause(1_000);
 }
 
+/** Whether the turret's handles are drawn. Run inside the preview. */
+async function handlesDrawn(): Promise<boolean> {
+    return browser.execute((id: string) => {
+        const v = (
+            window as unknown as {
+                aetDebugViewport: {
+                    turret: {
+                        turretHandleNodes: Map<string, { yaw: { anchor: { visible: boolean } } }>;
+                    };
+                };
+            }
+        ).aetDebugViewport;
+        return v.turret.turretHandleNodes.get(id)!.yaw.anchor.visible;
+    }, turret);
+}
+
+/** The Reset all turrets button: its tooltip, the count on it, and whether it can be pressed. Run inside the preview. */
+async function resetAll(): Promise<{ title: string; count: string; disabled: boolean }> {
+    return browser.execute(() => {
+        const button = document.querySelector<HTMLButtonElement>(".subject-state .turrets button")!;
+        return {
+            title: button.title,
+            count: (button.textContent ?? "").trim(),
+            disabled: button.disabled,
+        };
+    });
+}
+
+/** Puts the pointer on the stage at an offset from its middle. Run inside the preview. */
+async function pointAt(at: { x: number; y: number }): Promise<void> {
+    await browser
+        .action("pointer")
+        .move({ origin: await browser.$("canvas"), x: at.x, y: at.y })
+        .pause(300)
+        .perform();
+    await browser.pause(300);
+}
+
+/** Points at the turret and drags its yaw knob. Run inside the preview. */
+async function turnTurret(): Promise<void> {
+    await pointAt(await spot("bone"));
+    const canvas = await browser.$("canvas");
+    const knob = await spot("knob");
+    await browser
+        .action("pointer")
+        .move({ origin: canvas, x: knob.x, y: knob.y })
+        .pause(200)
+        .down()
+        .pause(150)
+        .move({ origin: canvas, x: knob.x + 30, y: knob.y + 10 })
+        .pause(150)
+        .up()
+        .perform();
+    await browser.pause(500);
+}
+
 describe("PRV-44", () => {
     before(async () => {
         await serverReady();
@@ -133,27 +192,7 @@ describe("PRV-44", () => {
             );
             await browser.pause(6_000);
 
-            // Point at the turret so its handles draw, then drag its yaw knob.
-            const canvas = await browser.$("canvas");
-            const bone = await spot("bone");
-            await browser
-                .action("pointer")
-                .move({ origin: canvas, x: bone.x, y: bone.y })
-                .pause(300)
-                .perform();
-            await browser.pause(300);
-            const knob = await spot("knob");
-            await browser
-                .action("pointer")
-                .move({ origin: canvas, x: knob.x, y: knob.y })
-                .pause(200)
-                .down()
-                .pause(150)
-                .move({ origin: canvas, x: knob.x + 30, y: knob.y + 10 })
-                .pause(150)
-                .up()
-                .perform();
-            await browser.pause(500);
+            await turnTurret();
             const turned = await turn();
 
             await press('button.rotary-pos[title^="Animation"]');
@@ -184,6 +223,46 @@ describe("PRV-44", () => {
         expect(seen.reset.aim).toBeNull();
         expect(seen.reset.offFile).toBeLessThan(0.5);
     });
+
+    for (const lens of ["Model", "Gameplay", "Animation"]) {
+        it(`draws a pointed-at turret's handles and returns every turret in the ${lens} lens`, async () => {
+            await inNewestWebview(async () => {
+                await press(`button.rotary-pos[title^="${lens}"]`);
+
+                // Off the model, at the stage's corner, no handle is drawn; on the turret it is; off it, gone.
+                const size = await browser.execute(() => {
+                    const r = document.querySelector("canvas")!.getBoundingClientRect();
+                    return { w: r.width, h: r.height };
+                });
+                const away = { x: Math.round(-size.w / 2 + 12), y: Math.round(-size.h / 4) };
+                await pointAt(away);
+                expect(await handlesDrawn()).toBe(false);
+                await pointAt(await spot("bone"));
+                expect(await handlesDrawn()).toBe(true);
+                await pointAt(away);
+                expect(await handlesDrawn()).toBe(false);
+
+                expect(await resetAll()).toEqual({
+                    title: "No turret is turned",
+                    count: "",
+                    disabled: true,
+                });
+
+                await turnTurret();
+                expect(Math.abs((await turn()).aim ?? 0)).toBeGreaterThan(5);
+                expect(await resetAll()).toEqual({
+                    title: "Return every turret to the pose the model authored",
+                    count: "1",
+                    disabled: false,
+                });
+
+                await press(".subject-state .turrets button");
+                expect((await turn()).aim).toBeNull();
+                expect((await turn()).offFile).toBeLessThan(0.5);
+                expect((await resetAll()).disabled).toBe(true);
+            });
+        });
+    }
 
     after(async () => {
         await closeAll();

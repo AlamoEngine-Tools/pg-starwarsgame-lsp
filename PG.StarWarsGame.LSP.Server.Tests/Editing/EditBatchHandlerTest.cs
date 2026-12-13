@@ -72,7 +72,7 @@ public sealed class EditBatchHandlerTest
             .Handle(new ValidateEditBatchParams("models", AnySubject, []), CancellationToken.None);
 
         Assert.Empty(result.Problems);
-        Assert.Equal("No editor 'models' writes through this server.", result.Error);
+        Assert.Equal("Unknown editor 'models'.", result.Error);
         Assert.Empty(story.Validated);
     }
 
@@ -86,7 +86,7 @@ public sealed class EditBatchHandlerTest
 
         Assert.False(result.Success);
         Assert.Null(result.Edit);
-        Assert.Equal("No editor 'models' writes through this server.", result.Error);
+        Assert.Equal("Unknown editor 'models'.", result.Error);
         Assert.Empty(story.Composed);
     }
 

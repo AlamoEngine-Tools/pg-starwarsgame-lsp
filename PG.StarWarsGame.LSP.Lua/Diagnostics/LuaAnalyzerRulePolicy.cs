@@ -52,11 +52,15 @@ public static partial class LuaAnalyzerRulePolicy
             ["undefined-field"] = DiagnosticIds.LuaAnalyzerUndefinedField
         };
 
-    /// <summary>The finding under this server's id, or null when its rule is dropped.</summary>
+    /// <summary>
+    ///     The finding under this server's id and at the level that id declares, or null when its rule is
+    ///     dropped. The analyzer's own severity does not decide: the catalogue names the level, and a
+    ///     later analyzer would move it without a word.
+    /// </summary>
     public static Diagnostic? Map(Diagnostic finding)
     {
         if (finding.Code?.String is not { } rule || !MappedRules.TryGetValue(rule, out var id)) return null;
-        return finding with { Code = id.ToString(), Source = null };
+        return finding with { Code = id.ToString(), Source = null, Severity = id.DeclaredLevel.ToLsp() };
     }
 
     /// <summary>

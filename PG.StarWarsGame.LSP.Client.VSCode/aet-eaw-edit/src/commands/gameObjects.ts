@@ -15,6 +15,7 @@ import { GET_ENCYCLOPEDIA_ENTRY } from "../protocol";
 import { encyclopediaScreenParams } from "../stores";
 
 import type { HostDeps } from "./host";
+import { sentence } from "../shared/messageText";
 
 export function register(
     context: vscode.ExtensionContext,
@@ -56,7 +57,9 @@ export function register(
                         validateInput: (v) =>
                             v?.trim()
                                 ? null
-                                : vscode.l10n.t("Object name is required"),
+                                : sentence(
+                                      vscode.l10n.t("Object name is required."),
+                                  ),
                     });
                 }
                 if (!objectId?.trim()) {
@@ -139,7 +142,9 @@ export function register(
                         validateInput: (v) =>
                             v?.trim()
                                 ? null
-                                : vscode.l10n.t("Object name is required"),
+                                : sentence(
+                                      vscode.l10n.t("Object name is required."),
+                                  ),
                     });
                 }
                 if (!objectId?.trim()) {

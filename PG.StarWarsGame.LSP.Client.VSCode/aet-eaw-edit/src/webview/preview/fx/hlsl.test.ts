@@ -121,11 +121,9 @@ describe("translateHlslBody", () => {
 float4 example_ps_main(VS_OUTPUT In): COLOR
 {
     float4 baseTexel = tex2D(BaseSampler, In.Tex0);
-    float3 mixed = lerp(baseTexel.rgb, Colorization * baseTexel.rgb, baseTexel.a);
-    float3 normal = 2.0f * (baseTexel.rgb - 0.5f);
-    float ndotl = saturate(dot(normal, In.LightVector));
-    float3 spec = Specular * pow(ndotl, 16);
-    return float4(mixed + spec, In.Diff.a);
+    float3 mixed = lerp(Colorization, baseTexel.rgb, 0.25f);
+    float facing = saturate(dot(In.LightVector, mixed));
+    return float4(pow(facing, 3) * mixed, baseTexel.a);
 }
 `);
 
@@ -133,14 +131,16 @@ float4 example_ps_main(VS_OUTPUT In): COLOR
             glsl,
             /vec4 baseTexel = texture\(BaseSampler, In\.Tex0\);/,
         );
-        assert.match(glsl, /mix\(baseTexel\.rgb/);
-        assert.match(glsl, /2\.0 \* \(baseTexel\.rgb - 0\.5\)/);
+        assert.match(glsl, /mix\(Colorization, baseTexel\.rgb, 0\.25\)/);
         assert.match(
             glsl,
-            /clamp\(dot\(normal, In\.LightVector\), 0\.0, 1\.0\)/,
+            /clamp\(dot\(In\.LightVector, mixed\), 0\.0, 1\.0\)/,
         );
-        assert.match(glsl, /pow\(ndotl, 16\.0\)/);
-        assert.match(glsl, /return vec4\(mixed \+ spec, In\.Diff\.a\);/);
+        assert.match(glsl, /pow\(facing, 3\.0\)/);
+        assert.match(
+            glsl,
+            /return vec4\(pow\(facing, 3\.0\) \* mixed, baseTexel\.a\);/,
+        );
         assert.doesNotMatch(glsl, /\bfloat[234]\b/);
     });
 
@@ -152,48 +152,46 @@ float4 example_ps_main(VS_OUTPUT In): COLOR
 
 describe("brace initialisers", () => {
     // HLSL initialises an aggregate with a brace list; GLSL ES has no such syntax and takes a
-    // constructor. Every terrain effect opens with a row of `float4 TexU = { 0.01, 0.0, 0.0, 0.0 };`
-    // and SceneBloom with `float BloomIteration = 0;`, an int literal GLSL will not widen.
+    // constructor. Every terrain effect opens with a row of them, and others initialise a float with
+    // an int literal, which GLSL will not widen.
     it("turns a vector's brace list into a constructor, with float literals", () => {
-        const out = translateHlslBody("float4 TexU = { 0.01, 0.0,  0, 1 };\n");
+        const out = translateHlslBody("float4 Row = { 0.25, 0.5,  0, 1 };\n");
 
-        assert.match(out, /vec4 TexU = vec4\(0\.01, 0\.0, 0\.0, 1\.0\);/);
+        assert.match(out, /vec4 Row = vec4\(0\.25, 0\.5, 0\.0, 1\.0\);/);
     });
 
     it("widens an integer literal initialising a float", () => {
-        const out = translateHlslBody(
-            "float BloomIteration = 0;\nint Count = 0;\n",
-        );
+        const out = translateHlslBody("float Step = 0;\nint Count = 0;\n");
 
-        assert.match(out, /float BloomIteration = 0\.0;/);
+        assert.match(out, /float Step = 0\.0;/);
         // Not an int: array indices and loop counters stay integers.
         assert.match(out, /int Count = 0;/);
     });
 
     it("builds a matrix from its brace list of rows, which GLSL reads as columns", () => {
-        // `float4x4 m_texOffset = { float4(0.5, 0, 0, 0), ... };` - HLSL lists ROWS. The shaders
+        // `float4x4 M = { float4(1, 2, 3, 4), ... };` - HLSL lists ROWS. The shaders
         // multiply row vectors (`mul(v, M)`), which the translator writes as `M * v` over the
         // transposed matrix - so HLSL's rows are exactly GLSL's columns, and the constructor
         // takes the list as it stands.
         const out = translateHlslBody(
-            "float4x4 m_texOffset =\n{\n    float4(0.5, 0, 0, 0),\n    float4(0, -0.5, 0, 0),\n    float4(0, 0, 1, 0),\n    float4(0.5, 0.5, 0, 1)\n};\n",
+            "float4x4 M =\n{\n    float4(1, 2, 3, 4),\n    float4(5, -6, 7, 8),\n    float4(9, 1, 2, 3),\n    float4(0.25, 4, 5, 6)\n};\n",
         );
 
         assert.match(
             out,
-            /mat4 m_texOffset = mat4\(vec4\(0\.5, 0, 0, 0\), vec4\(0, -0\.5, 0, 0\), vec4\(0, 0, 1, 0\), vec4\(0\.5, 0\.5, 0, 1\)\);/,
+            /mat4 M = mat4\(vec4\(1, 2, 3, 4\), vec4\(5, -6, 7, 8\), vec4\(9, 1, 2, 3\), vec4\(0\.25, 4, 5, 6\)\);/,
         );
     });
 
     it("chunks a flat brace list into an array constructor", () => {
-        // The fog-of-war filter kernel: eight numbers for four float2 taps.
+        // Six numbers for three float2 elements.
         const out = translateHlslBody(
-            "const float2 FilterSamples4[4] =\n{\n   -1,  0,\n    1,  0,\n    0, -1,\n    0,  1\n};\n",
+            "const float2 Offsets[3] =\n{\n   -2,  3,\n    4,  0,\n    5, -6\n};\n",
         );
 
         assert.match(
             out,
-            /const vec2 FilterSamples4\[4\] = vec2\[4\]\(vec2\(-1\.0, 0\.0\), vec2\(1\.0, 0\.0\), vec2\(0\.0, -1\.0\), vec2\(0\.0, 1\.0\)\);/,
+            /const vec2 Offsets\[3\] = vec2\[3\]\(vec2\(-2\.0, 3\.0\), vec2\(4\.0, 0\.0\), vec2\(5\.0, -6\.0\)\);/,
         );
     });
 });
@@ -247,7 +245,7 @@ describe("swizzled literals", () => {
     it("turns a swizzle on a number into a constructor", () => {
         // `0.5.xx` is HLSL for a float2 of halves; GLSL reads it as a malformed number.
         const out = translateHlslBody(
-            "Out.Tex0 = float2(0.5, -0.5) * In.Pos.xy + 0.5.xx;\nfloat3 one = 1.xxx;\n",
+            "float2 half_way = In.Pos.xy + 0.5.xx;\nfloat3 one = 1.xxx;\n",
         );
 
         assert.match(out, /In\.Pos\.xy \+ vec2\(0\.5\);/);

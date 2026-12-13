@@ -18,6 +18,7 @@ import type {
     PreviewParticle,
 } from "../../protocol/modelPreview";
 import { groupsSwitchedBy, inGroup } from "./effectGroups";
+import { blastTouches, isBlast } from "./blastStages";
 import { isCloak } from "./cloakWrites";
 
 /** One row in the Gameplay dock's Abilities section. */
@@ -137,6 +138,14 @@ export function revealsStealth(abilityType: string): boolean {
     return isCloak(abilityType);
 }
 
+/**
+ * How long this ability's blast builds up, or null for any other ability and for one whose type has no
+ * block that says: the game has nothing to apply then.
+ */
+export function blastCharge(ability: PreviewAbility): number | null {
+    return isBlast(ability.type) ? (ability.chargeUpSeconds ?? null) : null;
+}
+
 /** Whether any active ability is currently holding the shield mesh visible. */
 export function shieldRevealed(active: ReadonlySet<string>): boolean {
     for (const type of active) {
@@ -172,6 +181,8 @@ export interface AbilityOwnership {
      * parts and the attached models, see `cloakWrites.ts`.
      */
     cloak: string | null;
+    /** Whether it is the blast, which speaks for its `buildup` and `charged` parts. */
+    blast: boolean;
 }
 
 /** What switching one ability takes back from the reader. */
@@ -180,15 +191,21 @@ export function abilityOwnership(
     particles: readonly PreviewParticle[],
 ): AbilityOwnership {
     const groups = groupsSwitchedBy(type);
+    const blast = isBlast(type);
 
     return {
         systemIds: particles
-            .filter((particle) =>
-                groups.some((group) => inGroup(particle.systemRef, group)),
+            .filter(
+                (particle) =>
+                    groups.some((group) =>
+                        inGroup(particle.systemRef, group),
+                    ) ||
+                    (blast && blastTouches(particle.systemRef)),
             )
             .map((particle) => particle.id),
         shieldMesh: revealsShield(type),
         cloak: revealsStealth(type) ? type : null,
+        blast,
     };
 }
 
@@ -227,6 +244,7 @@ export function abilityRows(
             deployClip !== null ||
             revealsShield(ability.type) ||
             revealsStealth(ability.type) ||
+            blastCharge(ability) !== null ||
             (ability.ownerAttachmentBone ?? "") !== "" ||
             (ability.particleEffect ?? "") !== "";
 
@@ -266,10 +284,7 @@ export function abilityRows(
             drivesSomething,
             title: drivesSomething
                 ? l10n.t("Show what {0} drives on this model", ability.type)
-                : l10n.t(
-                      "{0} drives nothing on this model - it is an order, not an effect",
-                      ability.type,
-                  ),
+                : l10n.t("{0} - no effect on this model", ability.type),
         };
     });
 }
@@ -303,7 +318,7 @@ function detailOf(
     }
 
     // Said on the row because the ability declares nothing else: `TIE_Phantom`'s STEALTH is a type
-    // and an icon, so without this the row read "no effects, bones or clips declared" beside a key
+    // and an icon, so without this the row read "no effects, bones or clips" beside a key
     // that cloaks the ship.
     if (revealsStealth(ability.type)) {
         parts.push(l10n.t("hides the base mesh, shows the stealth mesh"));
@@ -339,7 +354,7 @@ function detailOf(
     }
 
     return parts.length === 0
-        ? l10n.t("no effects, bones or clips declared")
+        ? l10n.t("no effects, bones or clips")
         : parts.join(" - ");
 }
 
@@ -370,10 +385,7 @@ function num(value: number): string {
  */
 export function gotoDefinitionTitle(row: AbilityRow): string {
     return row.definition === null
-        ? l10n.t(
-              "{0} names no ability block, so there is nothing to open",
-              row.type,
-          )
+        ? l10n.t("{0} - no ability block", row.type)
         : l10n.t("Open where {0} is defined", row.definition);
 }
 
@@ -386,7 +398,7 @@ export function gotoDefinitionTitle(row: AbilityRow): string {
  * what does the game say it does, and what will pressing it show me.
  *
  * A key that drives nothing is DISABLED and gets a fourth line saying why: {@link AbilityRow.title}
- * carries "drives nothing on this model - it is an order, not an effect". A dead control that
+ * carries "no effect on this model". A dead control that
  * cannot explain itself is worse than no control. A key that does drive something needs no such
  * line: its detail already says what, and pressing it shows you.
  */

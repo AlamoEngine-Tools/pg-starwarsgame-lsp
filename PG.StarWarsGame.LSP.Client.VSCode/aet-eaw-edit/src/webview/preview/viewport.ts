@@ -50,6 +50,7 @@ import {
 
 export { ACTIVE_SUBJECT, BREAKOFF_ATTACHMENT };
 import { VIEWPORT_BACKGROUND } from "./backdrop";
+import { type BloomParameters } from "./bloomPass";
 export { VIEWPORT_BACKGROUND };
 import { TurretRig } from "./turretRig";
 import { ParticleRig } from "./particleRig";
@@ -85,6 +86,7 @@ export type {
     PresetView,
     ViewportStats,
 } from "./viewportTypes";
+import { type MessageText } from "../../shared/messageText";
 
 export class PreviewViewport {
     /** Raised when a targeting mark is clicked, so the dock can follow the viewport. */
@@ -101,6 +103,8 @@ export class PreviewViewport {
      * in, and the control has to admit that as soon as the camera moves.
      */
     onCameraMoved: (() => void) | null = null;
+    /** Parts came on or went off by themselves, with nothing pressed: the dock's rows follow. */
+    onRowsSwitched: (() => void) | null = null;
     /**
      * Told when a piece of wreckage reaches the end of its declared lifetime.
      *
@@ -417,7 +421,7 @@ export class PreviewViewport {
      * Every named attachment that still does not resolve, in words. See
      * `PartAssembly.unresolvedAttachments`.
      */
-    unresolvedAttachments(): string[] {
+    unresolvedAttachments(): MessageText[] {
         return this.assembly.unresolvedAttachments();
     }
 
@@ -479,7 +483,7 @@ export class PreviewViewport {
      * Samplers on translated materials that are reading nothing, in words. See
      * `MaterialBinder.shaderTextureProblems`.
      */
-    shaderTextureProblems(): string[] {
+    shaderTextureProblems(): MessageText[] {
         return this.materials.shaderTextureProblems();
     }
 
@@ -605,6 +609,16 @@ export class PreviewViewport {
     ): void {
         this.animation.cloak.setHasCloak(hasCloak);
         this.animation.cloak.set(cloak?.look ?? null, cloak?.kind);
+    }
+
+    /** The unit's special weapons, by hardpoint id. See `UnitRules.setSpecialWeapons`. */
+    setSpecialWeapons(hardpoints: readonly string[]): void {
+        this.rules.setSpecialWeapons(hardpoints);
+    }
+
+    /** Applies the blast ability, or ends it. See `UnitRules.setBlast`. */
+    setBlast(chargeSeconds: number | null): void {
+        this.rules.setBlast(chargeSeconds);
     }
 
     /** The abilities switched on. See `UnitRules.setActiveAbilities`. */
@@ -982,8 +996,18 @@ export class PreviewViewport {
     }
 
     /** Starts a clip by name, answering whether one actually started. See `AnimationRig.play`. */
-    play(name: string | null): boolean {
-        return this.animation.play(name);
+    play(name: string | null, blend = 0): boolean {
+        return this.animation.play(name, blend);
+    }
+
+    /** Plays a clip once over the one that runs. See `AnimationRig.playOver`. */
+    playOver(name: string): boolean {
+        return this.animation.playOver(name);
+    }
+
+    /** The clip playing over the one that runs, or null. See `AnimationRig.overlayClip`. */
+    overlayClip(): string | null {
+        return this.animation.overlayClip();
     }
 
     /** The clip the arriving model could not play, once. See `AnimationRig.takeRefusedClip`. */
@@ -1209,6 +1233,11 @@ export class PreviewViewport {
         this.environment.setBloom(on);
     }
 
+    /** What the bloom draws with, as its effect declares it. See `EnvironmentRig.setBloomParameters`. */
+    setBloomParameters(parameters: BloomParameters | null): void {
+        this.environment.setBloomParameters(parameters);
+    }
+
     /** The reader's draw-distance multiplier. See `CameraRig.setDrawDistance`. */
     setDrawDistance(multiplier: number): void {
         this.cameraRig.setDrawDistance(multiplier);
@@ -1282,6 +1311,9 @@ export class PreviewViewport {
         // `cloakFade.ts`. The shadow map is not the cloak's.
         this.animation.cloak.step(dt);
         this.rules.setCloakShadowsOff(this.animation.cloak.volumesOff());
+        if (this.rules.stepBlast(dt)) {
+            this.onRowsSwitched?.();
+        }
 
         this.controls.update();
 

@@ -6,6 +6,7 @@
 import { STAGED_KINDS } from "../../staging";
 import { readOnlyMessage } from "../dependencyEdit";
 import { type Session } from "./handle";
+import { type MessageText } from "../../../shared/messageText";
 
 /**
  * Routes a mutation. In Edit mode a staged kind is applied optimistically to the local graph and
@@ -16,7 +17,7 @@ import { type Session } from "./handle";
 export function sendCommand(
     session: Session,
     payload: Record<string, unknown>,
-    confirm?: string,
+    confirm?: MessageText,
 ): void {
     // A thread that comes in through a referenced project is read-only here. The controls for one
     // are disabled, so this only catches the gestures that have no control to disable - a wire

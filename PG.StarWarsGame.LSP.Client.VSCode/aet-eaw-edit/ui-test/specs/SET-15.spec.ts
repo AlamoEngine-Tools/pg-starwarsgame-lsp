@@ -26,14 +26,6 @@ describe("SET-15", () => {
         expect((await notifications()).filter((n) => n.type === "error")).toEqual([]);
     });
 
-    it("refreshes the story and localisation views silently", async () => {
-        await browser.executeWorkbench(async (vscode) => {
-            await vscode.commands.executeCommand("aet-eaw-edit.lsp.refreshStoryNavigator");
-            await vscode.commands.executeCommand("aet-eaw-edit.lsp.refreshLocalisationNavigator");
-        });
-        expect((await notifications()).filter((n) => n.type === "error")).toEqual([]);
-    });
-
     it("opens the effective object as a read-only document", async () => {
         const corvettes = path.join(eaw, "Data", "XML", "Spaceunitscorvettes.xml");
         // The command takes the object as its argument, as the editor's context menu gives it.

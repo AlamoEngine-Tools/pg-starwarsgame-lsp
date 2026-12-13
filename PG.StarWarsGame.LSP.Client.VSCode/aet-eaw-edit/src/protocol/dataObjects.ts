@@ -23,6 +23,7 @@ export const DATA_OBJECT_TYPES = {
     encyclopediaScreen: "aetswg.EncyclopediaScreen",
     tileLayout: "aetswg.TileLayout",
     canvasView: "aetswg.CanvasView",
+    simulationView: "aetswg.SimulationView",
 } as const;
 
 /** Where a dialog was last placed: its corner as a share of the room around it, and its size. */
@@ -47,6 +48,21 @@ export interface EncyclopediaScreenDo extends DoEntity {
 /** What a graph canvas draws behind its nodes that is the reader's choice: the dotted grid. */
 export interface CanvasViewDo extends DoEntity {
     grid: boolean;
+}
+
+/** How the story simulator plays a story forward, and what its canvas leaves out while it runs. */
+export interface SimulationViewDo extends DoEntity {
+    /** One tick per press, or `ticksPerSecond`. */
+    pace: "step" | "custom";
+    ticksPerSecond: number;
+    /** Whether an answer sets the story going again. */
+    autoResume: boolean;
+    /** The path taken stands out, and the rest recedes. */
+    activeOnly: boolean;
+    /** The flow tints are off the edges. */
+    hideFlow: boolean;
+    /** The script states are off the canvas. */
+    hideLua: boolean;
 }
 
 /** The faction a preview tints with, by name, or a colour chosen by hand as `#rrggbb`. */

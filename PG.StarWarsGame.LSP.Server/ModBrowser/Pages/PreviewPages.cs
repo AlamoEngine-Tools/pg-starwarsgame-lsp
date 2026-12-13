@@ -57,13 +57,25 @@ public static class PreviewPages
 
     /// <summary>
     ///     The game object tiles that apply only under a condition, with the reason they are out of
-    ///     scope where it does not hold. Every other tile applies to every game object.
+    ///     scope where it does not hold. It is read for a tile that is empty, and never empties one: what
+    ///     an entry has is shown, whatever the entry is. Every other tile applies to every game object.
     /// </summary>
+    /// <remarks>
+    ///     Measured on the 3,345 game objects FoC ships. None of its 64 planets names an SFX event, and none
+    ///     of them and none of its 195 upgrades has an active ability. Models and passive abilities occur
+    ///     on planets, upgrades, teams, units and the rest alike, so those tiles have no condition. 42
+    ///     objects that are no kind of unit have hardpoints.
+    /// </remarks>
     public static readonly IReadOnlyDictionary<string, (ICondition Condition, string Reason)> TileConditions =
         new Dictionary<string, (ICondition, string)>(StringComparer.Ordinal)
         {
-            [PreviewTiles.Hardpoints] = (Unit, "notAUnit")
+            [PreviewTiles.Hardpoints] = (Unit, "notAUnit"),
+            [PreviewTiles.SfxEvents] = (Is.Not(Is.Kind(ObjectKindNames.Planet)), "notForAPlanet"),
+            [PreviewTiles.ActiveAbilities] =
+                (Is.Not(Is.Or(Is.Kind(ObjectKindNames.Planet), Is.Kind(UpgradeKind))), "notForAPlanetOrUpgrade")
         };
+
+    private const string UpgradeKind = "UpgradeObject";
 
     /// <summary>The generic game object page: every game object no other page's condition holds for.</summary>
     public static readonly PreviewPage GenericGameObject = Page("gameObject", GameObjectAdapter);
@@ -82,10 +94,30 @@ public static class PreviewPages
     /// <summary>The game object pages, first match wins.</summary>
     public static readonly CaseWhen<PreviewPage> GameObjects = CaseWhen<PreviewPage>
         .When(Is.Kind(ObjectKindNames.Planet), s_planet)
-        .When(Is.Kind("UpgradeObject"), s_upgrade)
+        .When(Is.Kind(UpgradeKind), s_upgrade)
         .When(Team, s_team)
         .When(Unit, s_unit)
         .Else(GenericGameObject);
+
+    /// <summary>A story's page (#385): who it is, its battles in play order, and its plot files.</summary>
+    public static readonly PreviewPage Story = Page("story", "story");
+
+    /// <summary>A battle's page: who it is and its plot files.</summary>
+    public static readonly PreviewPage Battle = Page("battle", "story");
+
+    // The pages whose entries are an asset, a script or a schema element.
+    private static readonly string[] s_fixedPages =
+    [
+        "models", "particleSystems", "animations", "textures", "audio", "luaScripts", "schemaTypes", "schemaTags",
+        "enums", "behaviours"
+    ];
+
+    /// <summary>
+    ///     Every page definition but those of the other XML types, which are one per type on one shared
+    ///     default - see <see cref="XmlType" />.
+    /// </summary>
+    public static IReadOnlyList<PreviewPage> All =>
+        [.. GameObjects.Values, .. s_fixedPages.Select(page => Of(page)!), Story, Battle];
 
     /// <summary>
     ///     The page of an object of another XML type, by its page: one definition per type, all on the
@@ -128,7 +160,7 @@ public static class PreviewPages
     /// </summary>
     public static PreviewPage? ById(string id)
     {
-        if (GameObjects.Values.FirstOrDefault(p => p.Id == id) is { } gameObjectPage) return gameObjectPage;
+        if (GameObjects.Values.Append(Story).Append(Battle).FirstOrDefault(p => p.Id == id) is { } page) return page;
         return id.StartsWith("xml:", StringComparison.Ordinal) && id.Length > "xml:".Length ? XmlType(id) : Of(id);
     }
 

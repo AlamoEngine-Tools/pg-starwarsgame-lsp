@@ -11,6 +11,7 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.ModBrowser.Pages;
+using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Xml;
 
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -68,9 +69,12 @@ public sealed class GetSymbolPreviewHandler(
 {
     public Task<GetSymbolPreviewResult> Handle(GetSymbolPreviewParams request, CancellationToken cancellationToken)
     {
+        // The person's layouts, read once for this preview: another project's server may have saved one since.
+        var layouts = userState.Get().Layouts;
+
         // A source with a page of its own for the entry answers; every other entry is the index's,
         // previewed by the adapter of its type.
-        if (outlines.Preview(request.Page, request.Id) is { } own) return Task.FromResult(own);
+        if (outlines.Preview(request.Page, request.Id, Saved) is { } own) return Task.FromResult(own);
 
         var current = index.Current;
         var catalog = SymbolCatalog.For(current, assets.Names, schema);
@@ -78,12 +82,15 @@ public sealed class GetSymbolPreviewHandler(
             ModelProxies.For(current, assets),
             EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
             EntryFiles.InMegaTexture(assets));
-        // The person's layouts, read once for this preview: another project's server may have saved one since.
-        var layouts = userState.Get().Layouts;
         return Task.FromResult(new SymbolPreviews(current, relations, tags, texts, diagnostics, fileHelper.FileSystem,
                 ModelProxies.BonesFor(current, assets), schema,
-                page => layouts.GetValueOrDefault(TileLayoutKeys.Of(page)), config.Current.Locale)
+                Saved, config.Current.Locale)
             .Preview(request.Page, request.Id));
+
+        TileLayout? Saved(string page)
+        {
+            return layouts.GetValueOrDefault(TileLayoutKeys.Of(page));
+        }
     }
 }
 

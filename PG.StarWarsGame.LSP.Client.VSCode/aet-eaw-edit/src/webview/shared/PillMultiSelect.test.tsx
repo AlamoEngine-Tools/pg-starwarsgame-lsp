@@ -14,6 +14,7 @@ const pill = (props: {
     open?: boolean;
     disabledReason?: string;
     pinned?: string[] | null;
+    pinReason?: string;
 }): string => {
     const enablement: Enablement =
         props.disabledReason === undefined
@@ -30,7 +31,7 @@ const pill = (props: {
                 {
                     value: "Planet",
                     label: "Planet (0)",
-                    disabledReason: "None in this list",
+                    disabledReason: "None",
                 },
             ]}
             title="Behaves like - All kinds"
@@ -42,6 +43,7 @@ const pill = (props: {
                     ? undefined
                     : {
                           values: props.pinned,
+                          disabledReason: props.pinReason,
                           name: "Behaves like",
                           onPin: () => undefined,
                           onUnpin: () => undefined,
@@ -79,7 +81,7 @@ describe("PillMultiSelect", () => {
         );
         assert.match(
             html,
-            /<label class="check-field" title="None in this list"><input type="checkbox" disabled="" value="Planet"\/><span>Planet \(0\)/,
+            /<label class="check-field" title="None"><input type="checkbox" disabled="" value="Planet"\/><span>Planet \(0\)/,
         );
     });
 
@@ -125,7 +127,7 @@ describe("PillMultiSelect", () => {
     it("keeps the clear button while nothing is picked, disabled with the reason", () => {
         assert.match(
             pill({}),
-            /pill-clear" title="Clear the filter - Behaves like - nothing is set"[^>]*disabled=""/,
+            /pill-clear" title="Clear the filter - Behaves like - not set"[^>]*disabled=""/,
         );
         assert.match(
             pill({
@@ -142,6 +144,20 @@ describe("PillMultiSelect", () => {
             /<button[^>]*class="pill-pin-row"[^>]*>.*?<\/button>/.exec(
                 html,
             )?.[0] ?? "";
+
+        it("keeps the pin row, disabled with the reason, where a pin would not apply", () => {
+            const html = pill({
+                values: ["Hero"],
+                open: true,
+                pinned: null,
+                pinReason: "Pins apply to the lists at the top",
+            });
+
+            assert.match(
+                html,
+                /<button[^>]*class="pill-pin-row"[^>]*disabled=""[^>]*title="Pins apply to the lists at the top"/,
+            );
+        });
 
         it("has no pin row on a pill that keeps no pin", () => {
             assert.doesNotMatch(

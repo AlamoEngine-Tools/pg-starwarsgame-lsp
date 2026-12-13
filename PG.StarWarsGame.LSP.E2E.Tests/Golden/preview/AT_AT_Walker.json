@@ -393,6 +393,16 @@
     "Override": null,
     "Chosen": false
   },
+  "ClipSwitches": {
+    "AttackIsOverlay": true,
+    "ToMoveSeconds": 0,
+    "ToMoveCrouchedSeconds": 0,
+    "ToIdleSeconds": 0.5,
+    "ToIdleCrouchedSeconds": 0.5,
+    "TurnSeconds": 0,
+    "FlinchSeconds": 0.25,
+    "CinematicSeconds": 0
+  },
   "TerrainModels": [],
   "Behaviors": [
     "SELECTABLE",
@@ -445,7 +455,8 @@
       "Modifiers": [],
       "Name": "Deploy Stormtroopers",
       "Description": "Deploy a company of stormtroopers from the transport.",
-      "IconDataUri": "data:image/png;base64,<sha256=D85B2BA916D8EC71CC2562720869814705F4BE4A09AF26469E199F7441EB8091;bytes=1447>"
+      "IconDataUri": "data:image/png;base64,<sha256=D85B2BA916D8EC71CC2562720869814705F4BE4A09AF26469E199F7441EB8091;bytes=1447>",
+      "ChargeUpSeconds": null
     }
   ],
   "DeathClones": [

@@ -51,6 +51,32 @@ public sealed record PreviewRgba(int R, int G, int B, int A);
 public sealed record PreviewCloak(PreviewRgba? Color, float? TransitionSeconds);
 
 /// <summary>
+///     How the game goes from one of a unit's clips to the next. Measured in the game: the clip left runs
+///     on while the next one fades in, linearly, over the time of the switch; a time of 0 is a cut.
+/// </summary>
+/// <param name="AttackIsOverlay">
+///     The type's <c>Attack_Animation_Is_Overlay</c>: an attack clip plays over the clip that runs, at
+///     three times its speed, and is dropped once it is done.
+/// </param>
+/// <param name="ToMoveSeconds">Standing to moving.</param>
+/// <param name="ToMoveCrouchedSeconds">Standing to moving, spread out.</param>
+/// <param name="ToIdleSeconds">Moving to standing.</param>
+/// <param name="ToIdleCrouchedSeconds">Moving to standing, spread out.</param>
+/// <param name="TurnSeconds">Into a turn on the spot: the most the game takes, or 0 for a unit that cuts.</param>
+/// <param name="FlinchSeconds">Into and out of a flinch.</param>
+/// <param name="CinematicSeconds">Into a cinematic clip.</param>
+[PublicAPI]
+public sealed record PreviewClipSwitches(
+    bool AttackIsOverlay,
+    float ToMoveSeconds,
+    float ToMoveCrouchedSeconds,
+    float ToIdleSeconds,
+    float ToIdleCrouchedSeconds,
+    float TurnSeconds,
+    float FlinchSeconds,
+    float CinematicSeconds);
+
+/// <summary>
 ///     One model instance in the scene.
 /// </summary>
 /// <param name="ModelRef">
@@ -361,7 +387,10 @@ public sealed record PreviewScene(
     string? Environment = null,
     // Which animation set the scene's clips are, and the two the game itself would take them from
     // (#164). Null for a scene with no model on stage and for a particle system.
-    PreviewAnimationSets? AnimationSets = null)
+    PreviewAnimationSets? AnimationSets = null,
+    // How the game goes from one of the unit's clips to the next (#445), or null for a bare model,
+    // which no unit plays.
+    PreviewClipSwitches? ClipSwitches = null)
 {
     /// <summary>Never null, so the client has one shape to walk.</summary>
     public IReadOnlyList<PreviewTerrainModel> TerrainModels { get; init; } = TerrainModels ?? [];

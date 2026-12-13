@@ -762,6 +762,16 @@
     "Override": null,
     "Chosen": false
   },
+  "ClipSwitches": {
+    "AttackIsOverlay": false,
+    "ToMoveSeconds": 0.5,
+    "ToMoveCrouchedSeconds": 0.5,
+    "ToIdleSeconds": 0.5,
+    "ToIdleCrouchedSeconds": 0.5,
+    "TurnSeconds": 0,
+    "FlinchSeconds": 0.25,
+    "CinematicSeconds": 0
+  },
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_STAR_BASE",

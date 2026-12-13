@@ -71,7 +71,7 @@ import { useNotices } from "./preview/useNotices";
 import { useOverlayPills } from "./preview/useOverlayPills";
 import { useCameraBindings } from "./preview/useCameraBindings";
 import { useFlyouts } from "./preview/useFlyouts";
-import { useHostMessages } from "./preview/useHostMessages";
+import { usePreviewMessages } from "./preview/usePreviewMessages";
 import { useParticleEffects } from "./preview/useParticleEffects";
 import { useModelTree } from "./preview/useModelTree";
 import { useAbilities } from "./preview/useAbilities";
@@ -95,7 +95,7 @@ import { parseHex } from "./preview/colour";
 import { reviewFactionColour } from "./preview/colourUsability";
 import { PreviewAssetLoader } from "./preview/previewAssetLoader";
 import { useRoomSettings } from "./preview/useRoomSettings";
-import { useViewportSync } from "./preview/useViewportSync";
+import { useSelectionSync, useViewportSync } from "./preview/useViewportSync";
 import {
     type DefinedLevels,
     type LevelCost,
@@ -122,6 +122,8 @@ import { type DialAction } from "./shared/RotaryModeSwitch";
 import { resetScene } from "./preview/sceneReset";
 import { PageToolbar } from "./shared/PageToolbar";
 import { SeverityTag } from "./shared/SeverityTag";
+import { type MessageText } from "../shared/messageText";
+import { useClipPlayback } from "./preview/useClipPlayback";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
 // every drag back to it. Must run before anything measures itself.
@@ -273,6 +275,7 @@ function ModelPreview(): React.JSX.Element {
      * update would not be visible to the closure that is already running.
      */
     const refreshingRef = useRef(false);
+    /** The clip last handed to the viewport, for how long the switch to the next one takes. */
 
     const player = useAnimationTransport({
         scene,
@@ -288,6 +291,7 @@ function ModelPreview(): React.JSX.Element {
         animationLoop,
         playhead,
         setPlayhead,
+        setOverlay,
         scrubbingRef,
     } = player;
 
@@ -320,7 +324,7 @@ function ModelPreview(): React.JSX.Element {
      * Its own slot rather than a push into `problems`, because it is a SNAPSHOT of the scene as it
      * stands - every entry has to be able to go away again when the part it names turns up.
      */
-    const [attachmentIssues, setAttachmentIssues] = useState<string[]>([]);
+    const [attachmentIssues, setAttachmentIssues] = useState<MessageText[]>([]);
 
     /**
      * The tree row whose details are open, if any.
@@ -364,6 +368,8 @@ function ModelPreview(): React.JSX.Element {
      * back null and the count is 0 for a reason the reader can actually act on.
      */
     const [anyShaderSource, setAnyShaderSource] = useState(false);
+    /** Whether the bloom has the values it draws with, read from the game's own effect. */
+    const [bloomReady, setBloomReady] = useState(false);
     /** Whether this scene asked for any effect at all; a particle system asks for none. */
     const [shaderRequested, setShaderRequested] = useState(false);
 
@@ -392,6 +398,7 @@ function ModelPreview(): React.JSX.Element {
                 shaderRequested: () => setShaderRequested(true),
                 shaderSourceFound: () => setAnyShaderSource(true),
                 shaderSourcesForgotten: () => setAnyShaderSource(false),
+                bloomReady: (ready) => setBloomReady(ready),
                 translated: (coverage) => setTranslatedCount(coverage),
                 problem: (severity, message) =>
                     setProblems((current) =>
@@ -732,6 +739,7 @@ function ModelPreview(): React.JSX.Element {
 
         // Orbiting leaves the preset behind, so the preset stops claiming to be where you are.
         viewport.onCameraMoved = () => setCameraView(null);
+        viewport.onRowsSwitched = () => setTreeItems(viewport.treeItems());
         viewport.onReticleClicked = (id) => selectHardpoint(id);
 
         const observer = new ResizeObserver(() => viewport.resize());
@@ -1054,51 +1062,19 @@ function ModelPreview(): React.JSX.Element {
         [],
     );
 
-    /**
-     * Starting a clip puts the MODEL back first.
-     *
-     * A full reset, not just the row overrides the viewport already clears: the damage state and the
-     * detail level go back to what the model opens at, and whatever the reader picks afterwards
-     * layers on top of a known state. Watching an animation is asking whether the animation works,
-     * and that question cannot be answered against a model carrying twenty minutes of half-forgotten
-     * ticks, a damage level and a detail level.
-     *
-     * Deliberately only when a clip STARTS. Stopping one leaves the model where the reader left it,
-     * because putting it back at that point would undo work they did while watching.
-     */
-    useEffect(() => {
-        if (animation !== null) {
-            setAlt(0);
-            setLod((current) =>
-                levels.lod.length > 0
-                    ? levels.lod[levels.lod.length - 1]
-                    : current,
-            );
-            setDestroyed(new Set());
-        }
-
-        // A clip the loaded model does not carry must not go on being shown as the one playing.
-        // The transport, the playhead and the readout all key off this one string, so a name the
-        // mixer refused made the panel report an animation that was never running - which is what
-        // an ability's deploy did on every model until `clipFor` stopped handing over a file name.
-        // Rare now, and worth keeping: a mod can name a clip its model does not ship.
-        //
-        // Only once the subject HAS clips, which is the whole guard. A refresh restores the clip
-        // that was playing at scene time, before any geometry has arrived - so an unguarded clear
-        // would throw away the restored name every time, on the strength of a mixer that had
-        // nothing loaded to refuse it with.
-        const loaded = viewportRef.current?.animationNames ?? [];
-        const started = viewportRef.current?.play(animation) ?? false;
-
-        if (animation !== null && !started && loaded.length > 0) {
-            setAnimation(null);
-        }
-
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
-        // `levels` is read but deliberately NOT a dependency: this fires when the CLIP changes, or is
-        // started again by hand (`clipStart`), and adding it would reset the model every time the
-        // defined levels were recomputed - which happens on every load and every level change.
-    }, [animation, clipStart]);
+    useClipPlayback({
+        animation,
+        clipStart,
+        blendBetween: player.blendBetween,
+        lods: levels.lod,
+        setAlt,
+        setAnimation,
+        // Declared further down, with the rest of the combat lens.
+        setDestroyed: (next) => setDestroyed(next),
+        setLod,
+        setTreeItems,
+        viewportRef,
+    });
 
     const combat = useCombatLens({
         abilityProxyIds,
@@ -1149,7 +1125,7 @@ function ModelPreview(): React.JSX.Element {
         looseWeapons,
     } = combat;
 
-    useHostMessages({
+    usePreviewMessages({
         applyBoundCamera,
         applyRoom,
         assets,
@@ -1245,6 +1221,7 @@ function ModelPreview(): React.JSX.Element {
         scene,
         scrubbingRef,
         setPlayhead,
+        setOverlay,
         stats,
         sweepable,
         sweeping,
@@ -1330,31 +1307,12 @@ function ModelPreview(): React.JSX.Element {
         },
     );
 
-    // Depends on `treeItems` as well as on the selection, because the rows a box spans are only
-    // known once the tree has been built - a selection restored before the model arrives would
-    // otherwise box nothing and look broken.
-    useEffect(() => {
-        viewportRef.current?.setSelectedRows([...selected]);
-
-        // A selected HARDPOINT outlines its own model rather than its attach bone's subtree. The
-        // viewport decides whether it can - the part may not have arrived yet - see `boxTargetFor`.
-        const aimed = sceneRef.current?.hardpoints.find(
-            (h) => h.id === fireTarget,
-        );
-        const aimedBone = aimed?.attachBone ?? null;
-
-        viewportRef.current?.setSelectedHardpoint(
-            aimed?.partId ?? null,
-            aimedBone === null
-                ? null
-                : (boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
-                      aimedBone.toLowerCase(),
-                  ) ?? null),
-        );
-        // fireTarget is in the list because the effect READS it. Left out, the effect closed over
-        // whichever hardpoint was aimed at last render - so picking one drew the box for the previous
-        // one, or for none at all on the first pick.
-    }, [selected, treeItems, fireTarget]);
+    useSelectionSync(viewportRef, {
+        selected,
+        treeItems,
+        fireTarget,
+        hardpoints: () => sceneRef.current?.hardpoints ?? [],
+    });
 
     /**
      * The skeleton control's three positions, over the two switches underneath.
@@ -1451,7 +1409,7 @@ function ModelPreview(): React.JSX.Element {
                       title: l10n.t("Repair all hardpoints"),
                       slot: "end-2",
                       disabled: combat.destroyed.size === 0,
-                      disabledReason: l10n.t("Nothing is destroyed"),
+                      disabledReason: l10n.t("No hardpoints destroyed"),
                       onPress: () => combat.destroyAll(false),
                   },
               ] satisfies DialAction[])
@@ -1509,9 +1467,7 @@ function ModelPreview(): React.JSX.Element {
                         count={notices.length}
                         expanded={problemsOpen}
                         disabled={notices.length === 0}
-                        disabledReason={l10n.t(
-                            "Nothing to report about this model",
-                        )}
+                        disabledReason={l10n.t("No problems")}
                         title={problemsTitle}
                         onClick={() => setProblemsOpen((open) => !open)}
                     />
@@ -1568,6 +1524,7 @@ function ModelPreview(): React.JSX.Element {
                         {worldOpen && (
                             <SceneFlyout
                                 anyShaderSource={anyShaderSource}
+                                bloomReady={bloomReady}
                                 cameraState={cameraState}
                                 editing={editing}
                                 flyouts={flyouts}

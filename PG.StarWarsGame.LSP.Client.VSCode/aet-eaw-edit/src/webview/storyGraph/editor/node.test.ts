@@ -160,9 +160,9 @@ describe("edgeEnds", () => {
             reader,
         );
         assert.deepEqual(ends, {
-            x1: 280,
+            x1: 280 + 12,
             y1: 100 + EVENT_BORDER + EVENT_BAND_H / 2,
-            x2: 500,
+            x2: 500 - 12,
             y2: 40 + EVENT_BORDER + EVENT_BAND_H / 2,
         });
     });

@@ -259,7 +259,7 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     footnote={
                         props.addLanguageCreatesFile
                             ? l10n.t(
-                                  "A new file is written beside this one, carrying every key from it, ready to translate.",
+                                  "Creates a file beside this one with all its keys.",
                               )
                             : l10n.t(
                                   "The column is added to every row, and nothing reaches the file until it is saved.",
@@ -484,22 +484,19 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     <p className="modal-note">
                         {fromFile
                             ? l10n.t(
-                                  "{0} line(s) would be copied in, in that file's order, as {1} - ready to translate over.",
+                                  "Adds {0} line(s) as {1}, in that file's order.",
                                   copyCount,
                                   copyTo,
                               )
                             : copyCount === 0
-                              ? l10n.t(
-                                    "There is nothing left to fill in for {0}.",
-                                    copyTo,
-                                )
+                              ? l10n.t("{0} has no empty cells.", copyTo)
                               : props.fillsByAdding && fromGame
                                 ? l10n.t(
                                       "{0} line(s) would be added, in the order the game plays them. Unwanted lines can be edited or deleted afterwards.",
                                       copyCount,
                                   )
                                 : l10n.t(
-                                      "{0} empty cell(s) would be filled. Anything {1} already says is left alone.",
+                                      "Fills {0} empty cell(s). Existing {1} text is kept.",
                                       copyCount,
                                       copyTo,
                                   )}
@@ -518,7 +515,7 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                 <Modal
                     dialogId={DIALOG_IDS.convertFormat}
                     footnote={l10n.t(
-                        "The new file is written beside this one and the original is kept.",
+                        "Creates a file beside this one. The original is kept.",
                     )}
                     title={l10n.t("Convert to another format")}
                     confirmLabel={l10n.t("Convert")}
@@ -568,7 +565,7 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     </p>
                     <p className="modal-note">
                         {l10n.t(
-                            "This exports what is saved on disk, not what is staged - pending edits are included once saved.",
+                            "Exports the saved files. Staged changes are not included.",
                         )}
                     </p>
                 </Modal>

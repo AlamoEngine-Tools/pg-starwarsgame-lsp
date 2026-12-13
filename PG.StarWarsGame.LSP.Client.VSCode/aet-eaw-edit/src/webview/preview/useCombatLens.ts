@@ -45,7 +45,8 @@ import {
     poolsFor,
     resolveHitWithWorkings,
 } from "./attacker";
-import { shieldRevealed } from "./abilityRows";
+import { blastCharge, shieldRevealed } from "./abilityRows";
+import { SPECIAL_WEAPON } from "./blastStages";
 import { cloakLookFor } from "./cloakFade";
 import { effectState } from "./visibility";
 import {
@@ -384,7 +385,11 @@ export function useCombatLens({
                                         pool: "hull",
                                         destroyed: false,
                                         workings: [
-                                            `Health ${before} -> ${full ?? 0}`,
+                                            l10n.t(
+                                                "Health {0} -> {1}",
+                                                before,
+                                                full ?? 0,
+                                            ),
                                         ],
                                     },
                                 ]),
@@ -555,6 +560,21 @@ export function useCombatLens({
             viewport.setBehaviors(scene.behaviors ?? []);
             viewport.setMaxSpeed(scene.maxSpeed ?? null);
             viewport.setActiveAbilities(activeAbilities);
+            viewport.setSpecialWeapons(
+                scene.hardpoints
+                    .filter(
+                        (hardpoint) =>
+                            hardpoint.type?.trim().toUpperCase() ===
+                            SPECIAL_WEAPON,
+                    )
+                    .map((hardpoint) => hardpoint.id),
+            );
+            viewport.setBlast(
+                (scene.abilities ?? [])
+                    .filter((ability) => activeAbilities.has(ability.type))
+                    .map(blastCharge)
+                    .find((seconds) => seconds !== null) ?? null,
+            );
 
             // Each effect's own flag, which the unit's rules above write over. Through the same call as
             // every other effect deliberately: a held proxy then rides the emission gate, so its burst
@@ -1086,7 +1106,7 @@ export function useCombatLens({
                         .map((hit) => ({
                             source,
                             amount: hit.took,
-                            target: scene?.subject ?? "the unit",
+                            target: scene?.subject ?? l10n.t("the unit"),
                             armor:
                                 hit.pool === "shield"
                                     ? (defence.shieldArmorType ?? null)
@@ -1154,7 +1174,7 @@ export function useCombatLens({
                           {
                               source,
                               amount: current.shield - result.pools.shield,
-                              target: scene?.subject ?? "the unit",
+                              target: scene?.subject ?? l10n.t("the unit"),
                               armor: defence.shieldArmorType ?? null,
                               pool: "shield" as const,
                               destroyed: false,
@@ -1241,7 +1261,8 @@ export function useCombatLens({
                                       kind: "repair",
                                       source: BY_HAND,
                                       amount: Math.max(full.hull - before, 0),
-                                      target: scene?.subject ?? "the unit",
+                                      target:
+                                          scene?.subject ?? l10n.t("the unit"),
                                       armor: null,
                                       pool: "hull",
                                       destroyed: false,

@@ -61,7 +61,7 @@ describe("PRV-52", () => {
                 })),
             );
             expect(skeleton).toHaveLength(3);
-            expect(skeleton.every((b) => b.disabled && b.title === "No skeleton loaded")).toBe(true);
+            expect(skeleton.every((b) => b.disabled && b.title === "No skeleton")).toBe(true);
         });
     });
 

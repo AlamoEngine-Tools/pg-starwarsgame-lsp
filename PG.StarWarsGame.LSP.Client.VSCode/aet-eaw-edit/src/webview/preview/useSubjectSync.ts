@@ -36,6 +36,7 @@ export interface SubjectSyncInputs {
     reticlesOn: boolean;
     scene: PreviewScene | null;
     scrubbingRef: RefObject<boolean>;
+    setOverlay: (clip: string | null) => void;
     setPlayhead: Dispatch<
         SetStateAction<{ time: number; duration: number; running: boolean }>
     >;
@@ -62,6 +63,7 @@ export function useSubjectSync({
     scene,
     scrubbingRef,
     setPlayhead,
+    setOverlay,
     stats,
     sweepable,
     sweeping,
@@ -237,10 +239,12 @@ export function useSubjectSync({
      */
     useEffect(() => {
         if (mode !== "animation" || animation === null) {
+            setOverlay(null);
             return;
         }
 
         const tick = setInterval(() => {
+            setOverlay(viewportRef.current?.overlayClip() ?? null);
             if (!scrubbingRef.current) {
                 setPlayhead(
                     viewportRef.current?.animationProgress() ?? {

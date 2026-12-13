@@ -117,7 +117,7 @@ describe("ParticlePlaybackSection", () => {
 
         const disabled = [...html.matchAll(/<button[^>]*disabled/g)];
         assert.equal(disabled.length, 3, html);
-        assert.match(html, /title="No particle system loaded"/);
+        assert.match(html, /title="No particle system"/);
         assert.match(html, /<input[^>]*type="range"[^>]*disabled/);
     });
 

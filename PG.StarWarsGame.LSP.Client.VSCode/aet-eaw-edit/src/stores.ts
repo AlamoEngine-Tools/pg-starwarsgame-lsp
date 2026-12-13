@@ -10,7 +10,7 @@
 //
 // Three values stay in the mementos: they are read before any project exists - while a window
 // chooses its project, in a folder with no project file, and on activation - so no project's
-// document can hold them. The other five live in the server's versioned documents (#505); see
+// document can hold them. The others live in the server's versioned documents (#505); see
 // `savedState.ts`.
 //
 // Free of `vscode`, so it runs under the node test harness.
@@ -34,6 +34,7 @@ import {
     type ProjectSettings,
     projectSettingsFrom,
 } from "./shared/projectSettings";
+import type { SimulationView } from "./shared/simulationView";
 import { names } from "./shared/storedValue";
 import type { ViewerSettings } from "./shared/viewerSettings";
 
@@ -54,6 +55,12 @@ export interface Stores {
     readonly encyclopediaScreen: MementoSlot<EncyclopediaScreen>;
     /** Whether the story graph's canvas shows its dotted grid. Per person: a viewing habit. In the user state. */
     readonly storyCanvas: MementoSlot<CanvasView>;
+    /** How the story simulator plays: its speed, auto-resume and lenses. Per person, as the grid. In the user state. */
+    readonly simulation: MementoSlot<SimulationView>;
+    /** The same for a story graph that just opened, with what its webview kept before 0.6.0 carried over once. */
+    takeSimulation(
+        old: unknown,
+    ): Promise<{ view: SimulationView; carried: boolean }>;
     /** The key of the project last picked for this window, when one was. */
     readonly chosenProject: MementoSlot<string | undefined>;
     /** The folders whose project file offer was declined for good. */
@@ -101,6 +108,8 @@ export function createStores(
         viewerSettings: user.viewerSettings,
         encyclopediaScreen: user.encyclopediaScreen,
         storyCanvas: user.storyCanvas,
+        simulation: user.simulation,
+        takeSimulation: (old) => user.takeSimulation(old),
         chosenProject: mementoSlot(
             "aet-eaw-edit.chosenProject",
             optionalString,

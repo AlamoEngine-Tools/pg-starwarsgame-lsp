@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import type { PreviewAnimationSet } from "../../protocol/modelPreview";
 import type { ModelPreviewToWebview } from "../../protocol/panels/modelPreview";
-import { transport } from "../shared/vscodeApi";
+import { useHostMessages } from "../shared/vscodeApi";
 import { post } from "./previewPost";
 
 /**
@@ -19,21 +19,15 @@ export function useAnimationSetList(
 ): readonly PreviewAnimationSet[] | null {
     const [sets, setSets] = useState<PreviewAnimationSet[] | null>(null);
 
-    useEffect(() => {
-        if (!open) {
-            return;
+    useHostMessages<ModelPreviewToWebview>((message) => {
+        if (message.type === "animationSets") {
+            setSets(message.sets);
         }
-
-        const stop = transport.listen((data) => {
-            const message = data as ModelPreviewToWebview;
-
-            if (message.type === "animationSets") {
-                setSets(message.sets);
-            }
-        });
-        post({ type: "requestAnimationSets" });
-
-        return stop;
+    });
+    useEffect(() => {
+        if (open) {
+            post({ type: "requestAnimationSets" });
+        }
     }, [open]);
 
     return sets;

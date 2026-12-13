@@ -607,6 +607,16 @@
     "Override": null,
     "Chosen": false
   },
+  "ClipSwitches": {
+    "AttackIsOverlay": false,
+    "ToMoveSeconds": 0.5,
+    "ToMoveCrouchedSeconds": 0.5,
+    "ToIdleSeconds": 0.5,
+    "ToIdleCrouchedSeconds": 0.5,
+    "TurnSeconds": 0,
+    "FlinchSeconds": 0.25,
+    "CinematicSeconds": 0
+  },
   "TerrainModels": [],
   "Behaviors": [
     "DUMMY_STARSHIP",
@@ -665,7 +675,8 @@
       ],
       "Name": "Boost Shield Power",
       "Description": "Boost shield regeneration for a short duration.  While shields are boosted, ships move and fire at a slower rate.",
-      "IconDataUri": "data:image/png;base64,<sha256=945F7FE7721198B1AD2499258C87FD688B9A2F5889F3934C881B182FA9CB47D8;bytes=1930>"
+      "IconDataUri": "data:image/png;base64,<sha256=945F7FE7721198B1AD2499258C87FD688B9A2F5889F3934C881B182FA9CB47D8;bytes=1930>",
+      "ChargeUpSeconds": null
     }
   ],
   "DeathClones": [

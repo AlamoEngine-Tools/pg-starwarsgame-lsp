@@ -30,7 +30,7 @@ public static class StoryEditingFeature
     }
 }
 
-// ── aet/getStoryPlots - campaign navigator feed ──────────────────────────────
+// ── aet/getStoryPlots - the campaigns' stories ──────────────────────────────
 
 [Method("aet/getStoryPlots", Direction.ClientToServer)]
 public sealed record GetStoryPlotsParams : IRequest<GetStoryPlotsResult>;
@@ -38,8 +38,7 @@ public sealed record GetStoryPlotsParams : IRequest<GetStoryPlotsResult>;
 public sealed record GetStoryPlotsResult(IReadOnlyList<StoryCampaignDto> Campaigns, string? Error = null);
 
 // Set is the Campaign_Set grouping value (a referenceGroup key) this campaign belongs to, sourced
-// from the workspace group index; null when the campaign declares no Campaign_Set. The navigator
-// groups campaigns by it (set-less campaigns fall under an "Ungrouped" node).
+// from the workspace group index; null when the campaign declares no Campaign_Set.
 /// <param name="PlayerFaction">
 ///     <c>Starting_Active_Player</c> - the faction the human plays, and what a <c>Campaign_Set</c>
 ///     picks its member by. Null when the campaign names none.

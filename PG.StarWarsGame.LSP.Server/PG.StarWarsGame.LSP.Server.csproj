@@ -4,6 +4,8 @@
         <OutputType>Exe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
         <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+        <!-- Core's documentation file is embedded (below), so it is not shipped beside the server. -->
+        <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     </PropertyGroup>
 
     <ItemGroup>
@@ -46,5 +48,16 @@
         <PackageReference Include="Serilog.Sinks.File"/>
         <PackageReference Include="System.IO.Hashing"/>
     </ItemGroup>
+
+    <!-- The texts of the rule catalogue (RuleCatalogue): the doc comments of DiagnosticIds, as Core's
+         build wrote them. Taken once Core is built, so a comment changed there is in the next build. -->
+    <Target Name="EmbedRuleTexts" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+        <ItemGroup>
+            <_CoreAssembly Include="@(_ResolvedProjectReferencePaths)"
+                           Condition="'%(Filename)' == 'PG.StarWarsGame.LSP.Core'"/>
+            <EmbeddedResource Include="@(_CoreAssembly->'%(RootDir)%(Directory)%(Filename).xml')"
+                              LogicalName="PG.StarWarsGame.LSP.Core.xml" WithCulture="false"/>
+        </ItemGroup>
+    </Target>
 
 </Project>

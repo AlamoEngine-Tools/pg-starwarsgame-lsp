@@ -606,7 +606,7 @@ describe("the tooltips on a weapon row", () => {
     });
 
     it("explains a tick that would do nothing rather than just greying it out", () => {
-        assert.match(weaponTitle(row({})), /no range/);
+        assert.match(weaponTitle(row({})), /No range/);
     });
 
     it("says the hardpoint is gone before it says anything about cones", () => {

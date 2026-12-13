@@ -27,9 +27,7 @@ export interface ProblemFilterControl {
 
 function filterTitle(filter: ProblemFilterControl): string {
     if (!filter.filterable) {
-        return l10n.t(
-            "Every problem is in view, so there is nothing to filter.",
-        );
+        return l10n.t("All problems in view");
     }
 
     return filter.showingAll

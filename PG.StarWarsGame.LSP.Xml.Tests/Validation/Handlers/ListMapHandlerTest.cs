@@ -109,7 +109,7 @@ public sealed class ListMapHandlerTest
         Assert.Equal(DiagnosticIds.ListMapFirstItemNotAKey, d.Id);
         Assert.Equal((3, 10), (d.OverrideLine, d.OverrideColumn));
         Assert.Equal(
-            "<Tactical_Buildable_Objects_Multiplayer> has to start with a Faction: 'Empyre' is none. The engine drops the whole value.",
+            "<Tactical_Buildable_Objects_Multiplayer> starts with 'Empyre', which is no Faction. The engine drops the whole value.",
             d.Message);
     }
 
@@ -118,7 +118,7 @@ public sealed class ListMapHandlerTest
     {
         var d = Assert.Single(Run(Presence, false, Occ(3, "Atention", "A")));
 
-        Assert.Contains("an Animation (AnimationType)", d.Message);
+        Assert.Contains("which is no Animation (AnimationType)", d.Message);
     }
 
     [Fact]
@@ -141,8 +141,9 @@ public sealed class ListMapHandlerTest
 
         Assert.Equal(DiagnosticIds.ListMapItemNamesAKey, d.Id);
         Assert.Equal((3, 30), (d.OverrideLine, d.OverrideColumn));
-        Assert.Contains("'Idle'", d.Message);
-        Assert.Contains("'Attention'", d.Message);
+        Assert.Equal(
+            "'Idle' is both an object and a key. The engine starts a new group with it instead of adding it to 'Attention'.",
+            d.Message);
     }
 
     [Fact]
@@ -222,6 +223,9 @@ public sealed class ListMapHandlerTest
         Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.ListMapValueKind, d.Id);
         Assert.Equal(30, d.OverrideColumn);
+        Assert.Equal(
+            "'A' is no Planet. The engine accepts any object in <Tactical_Buildable_Objects_Multiplayer>, and loads it all the same.",
+            d.Message);
     }
 
     [Fact]

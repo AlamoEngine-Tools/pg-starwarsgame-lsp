@@ -46,13 +46,19 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
             return Task.FromResult<LocationOrLocationLinks?>(null);
         var index = _indexService.Current;
 
-        // A model name is no reference of the index: it is read from the value the cursor sits in. One
-        // that opens no file ends here - a definition is found by its line alone, and falling through
-        // would open whichever starts on the line the name is written on.
-        if (_parseCache.GetOrParse(uri) is { } parsed
-            && ModelValue.Of(parsed, parsed.ElementAt(request.Position.Line, request.Position.Character), _schema,
-                index)?.At(request.Position) is { } model)
-            return Task.FromResult(ResolveModelDefinition(model));
+        // The name of a model or a texture is no reference of the index: it is read from the value the
+        // cursor sits in. One that opens no file ends here - a definition is found by its line alone, and
+        // falling through would open whichever starts on the line the name is written on.
+        if (_parseCache.GetOrParse(uri) is { } parsed)
+        {
+            var node = parsed.ElementAt(request.Position.Line, request.Position.Character);
+            if (AssetValue.Of(ReferenceKind.ModelFile, parsed, node, _schema, index)?.At(request.Position) is { } model)
+                return Task.FromResult(ResolveAssetDefinition(model, _assets.LocateModel(model.Name)));
+            if (AssetValue.Of(ReferenceKind.TextureFile, parsed, node, _schema, index)?.At(request.Position) is
+                { } texture)
+                return Task.FromResult(ResolveAssetDefinition(texture,
+                    _assets.LocateTexture(GameTextureName.Directory + texture.Name)));
+        }
 
         if (!index.Documents.TryGetValue(uri, out var docIndex))
             return Task.FromResult<LocationOrLocationLinks?>(null);
@@ -119,27 +125,27 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
         return new LocationOrLocationLinks(new LocationOrLocationLink(origin.ToLspLocationLink(originSelectionRange)));
     }
 
-    // The file the game opens for a model name, when it is a file on disk: the project's, a dependency's
-    // or a game folder's. An entry of an archive, a name the game only lists and a name that resolves
-    // nowhere have no file to open, and get nothing rather than an error (#185).
-    private LocationOrLocationLinks? ResolveModelDefinition(ModelName model)
+    // The file the game opens for a model or texture name, when it is a file on disk: the project's, a
+    // dependency's or a game folder's. An entry of an archive, a name the game only lists and a name that
+    // resolves nowhere have no file to open, and get nothing rather than an error (#185, #420).
+    private LocationOrLocationLinks? ResolveAssetDefinition(AssetName asset, GameAssetLocation? location)
     {
-        if (_assets.LocateModel(model.Name) is not { IsFile: true } found)
+        if (location is not { IsFile: true } found)
         {
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("Go-to-def (model): {Model} has no file to open", model.Name);
+                _logger.LogDebug("Go-to-def (asset): {Asset} has no file to open", asset.Name);
             return null;
         }
 
         if (_logger.IsEnabled(LogLevel.Debug))
-            _logger.LogDebug("Go-to-def (model): {Model} -> {Path}", model.Name, found.ResolvedPath);
+            _logger.LogDebug("Go-to-def (asset): {Asset} -> {Path}", asset.Name, found.ResolvedPath);
         var start = new LspRange(new Position(0, 0), new Position(0, 0));
         return new LocationOrLocationLinks(new LocationOrLocationLink(new LocationLink
         {
             TargetUri = DocumentUri.From(_fileHelper.PathToFileUri(found.ResolvedPath)),
             TargetRange = start,
             TargetSelectionRange = start,
-            OriginSelectionRange = model.Range
+            OriginSelectionRange = asset.Range
         }));
     }
 

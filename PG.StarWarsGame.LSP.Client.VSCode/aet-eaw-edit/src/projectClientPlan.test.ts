@@ -668,8 +668,8 @@ describe("statusText", () => {
         );
     });
 
-    // The bar showed its check mark the moment the index gate opened, while the campaign
-    // navigator, the localisation views and the Mod Browser were still loading their feeds -
+    // The bar showed its check mark the moment the index gate opened, while the campaigns,
+    // the translations and the Mod Browser's lists were still being built -
     // two minutes apart on a large mod. A project is ready when those feeds have answered, and
     // until then the bar says which one it is waiting for.
     it("names the feed it is loading after the index, and is ready only after the last", () => {

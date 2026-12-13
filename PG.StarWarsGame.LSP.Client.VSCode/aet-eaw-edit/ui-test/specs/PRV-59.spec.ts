@@ -28,6 +28,7 @@ import {
     previewNotesWhen,
     textureSampling,
 } from "./preview.js";
+import { definition } from "./luaEditor.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 import { diagnosticsWhen } from "./xmlEditor.js";
 
@@ -162,6 +163,18 @@ describe("PRV-59", () => {
         expect(hover.toLowerCase()).toContain(
             "data/art/textures/prv59_icon.png",
         );
+    });
+
+    it("opens the texture file the game opens on Go to Definition", async () => {
+        const textures = `${ROOT}\\Data\\Art\\Textures\\`.toLowerCase();
+        const at = async (text: string): Promise<string[]> =>
+            (await definition(UNITS, { line: where(text).line, text })).map((t) => t.toLowerCase());
+
+        expect(await at("Prv59_Icon.png")).toEqual([`${textures}prv59_icon.png:1`]);
+        // Cut at the first dot.
+        expect(await at("Prv59_Two.dots.tga")).toEqual([`${textures}prv59_two.dds:1`]);
+        // Missing for the game: only the .tga of the name is there.
+        expect(await at("Prv59_DdsOnly.dds")).toEqual([]);
     });
 
     it("draws a PNG texture filtered and mipmapped like a TGA in both renderers, and a .dds backed only by a .tga as missing", async () => {

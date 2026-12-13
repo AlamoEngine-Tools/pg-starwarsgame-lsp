@@ -1,6 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Server.Persistence;
+
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
 /// <summary>
@@ -109,8 +111,11 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
     ///     One entry's preview page, from the source that owns its page; null where that source has
     ///     none of its own for the entry.
     /// </summary>
-    public GetSymbolPreviewResult? Preview(string page, string id)
+    /// <param name="page">The page the entry is listed on.</param>
+    /// <param name="id">The entry's id.</param>
+    /// <param name="saved">The layout the person saved for a page definition, by its id; none without it.</param>
+    public GetSymbolPreviewResult? Preview(string page, string id, Func<string, TileLayout?>? saved = null)
     {
-        return Owner(page)?.Preview(page, id);
+        return Owner(page)?.Preview(page, id, saved ?? (_ => null));
     }
 }

@@ -7,6 +7,7 @@
 import type * as THREE from "three";
 
 import { type VisibilityTrack } from "./boneVisibility";
+import { type FadingClip, type LayeredClip } from "./clipLayers";
 import { type DeathState } from "./deathEnding";
 
 /**
@@ -34,6 +35,8 @@ export interface SubjectAnimation {
      * this every effect on a model fires from frame zero of every clip.
      */
     visibility: Map<string, VisibilityTrack>;
+    /** The bones each of this subject's clips leaves alone when it plays over another. */
+    leavesPose: Map<string, ReadonlySet<string>>;
     /**
      * This subject's nodes by their glTF name, which is how a visibility track addresses a bone.
      *
@@ -59,6 +62,10 @@ export interface SubjectAnimation {
     >;
     /** The clip running on this subject right now. */
     action: THREE.AnimationAction | null;
+    /** The clip that one took over from, while it fades out - see `clipLayers.ts`. */
+    fading: FadingClip | null;
+    /** The clip playing over them, until it is done. */
+    overlay: LayeredClip | null;
     /** How far this subject has got towards its end, once it has started dying; null until then. */
     death: DeathState | null;
 }

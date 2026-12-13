@@ -390,6 +390,16 @@
     "Override": null,
     "Chosen": false
   },
+  "ClipSwitches": {
+    "AttackIsOverlay": false,
+    "ToMoveSeconds": 0.5,
+    "ToMoveCrouchedSeconds": 0.5,
+    "ToIdleSeconds": 0.5,
+    "ToIdleCrouchedSeconds": 0.5,
+    "TurnSeconds": 0,
+    "FlinchSeconds": 0.25,
+    "CinematicSeconds": 0
+  },
   "TerrainModels": [],
   "Behaviors": [
     "SELECTABLE",
@@ -422,7 +432,8 @@
       "Modifiers": [],
       "Name": "Flame Thrower",
       "Description": "Use Boba Fett's flame thrower to burn the targeted enemy unit.",
-      "IconDataUri": "data:image/png;base64,<sha256=15F284003522D1E09C70150063838F9F3B112272A2ACCF6C9C4F40CA9356B27C;bytes=1393>"
+      "IconDataUri": "data:image/png;base64,<sha256=15F284003522D1E09C70150063838F9F3B112272A2ACCF6C9C4F40CA9356B27C;bytes=1393>",
+      "ChargeUpSeconds": null
     },
     {
       "Type": "JET_PACK",
@@ -437,7 +448,8 @@
       "Modifiers": [],
       "Name": "Jetpack",
       "Description": "Use Boba Fett's jetpack to fly to a destination on the map.",
-      "IconDataUri": "data:image/png;base64,<sha256=EC3D7A10D8DA5BB565F981D981A383ECB939CB87D627B157D0E71C45649AB01C;bytes=1428>"
+      "IconDataUri": "data:image/png;base64,<sha256=EC3D7A10D8DA5BB565F981D981A383ECB939CB87D627B157D0E71C45649AB01C;bytes=1428>",
+      "ChargeUpSeconds": null
     }
   ],
   "DeathClones": [],

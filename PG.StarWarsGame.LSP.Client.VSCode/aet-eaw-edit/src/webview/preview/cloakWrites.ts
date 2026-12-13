@@ -25,11 +25,8 @@ export function isCloak(abilityType: string): boolean {
  * Whether loading the unit's type hides a part of this name - measured: every part whose name
  * contains STEALTH, `buildup` or `charged`, case ignored. A cloak shows the STEALTH parts again.
  *
- * The other two are the BLAST ability's, and a KNOWN GAP: the game shows `buildup` when the blast is
- * applied, then in its service hides `buildup` and `charged`, then hides `buildup` and shows
- * `charged`. That order is measured and its timing is not, so the preview has no writer for it and
- * those parts stay hidden in a unit preview - four in the shipped data, all on the FoC Krayt
- * destroyer's model.
+ * The other two are the blast ability's, which shows them in turn - see `blastStages.ts`. Four parts in
+ * the shipped data, all on the Peacebringer's model.
  */
 export function hiddenOnTypeLoad(name: string): boolean {
     const lower = name.toLowerCase();

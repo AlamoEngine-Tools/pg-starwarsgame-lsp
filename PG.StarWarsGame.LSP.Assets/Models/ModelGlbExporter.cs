@@ -80,7 +80,7 @@ public static class ModelGlbExporter
         var gltf = scene.ToGltf2();
         RestoreDroppedFaces(gltf, faces);
         AddBoneExtras(gltf, model);
-        AddVisibilityExtras(gltf, model, animations ?? []);
+        AddClipExtras(gltf, model, animations ?? []);
 
         using var buffer = new MemoryStream();
         gltf.WriteGLB(buffer);
@@ -185,7 +185,8 @@ public static class ModelGlbExporter
     }
 
     /// <summary>
-    ///     Records, per clip, which bones the animation hides and on which frames.
+    ///     Records, per clip, what glTF has no place for: which bones the animation hides and on which
+    ///     frames, and which bones it leaves alone when it plays over another clip.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -210,8 +211,12 @@ public static class ModelGlbExporter
     ///         Only bones that actually hide are written, and a clip with none gets no extras at
     ///         all - 701 of the shipped clips are in that position.
     ///     </para>
+    ///     <para>
+    ///         The bones an overlay leaves alone are named the same way, in <c>alamoLeavesPose</c>. Their
+    ///         motion is written like every other bone's, since the clip played by itself drives them.
+    ///     </para>
     /// </remarks>
-    private static void AddVisibilityExtras(
+    private static void AddClipExtras(
         ModelRoot gltf,
         AlamoModelContent model,
         IReadOnlyList<(string Name, AlamoAnimationContent Animation)> animations)
@@ -227,6 +232,7 @@ public static class ModelGlbExporter
                 continue;
 
             var bones = new JsonObject();
+            var leaves = new JsonArray();
 
             for (var track = 0; track < animation.Bones.Count; track++)
             {
@@ -236,6 +242,9 @@ public static class ModelGlbExporter
                     continue;
 
                 var bone = animation.Bones[track];
+                if (bone.LeavesPose)
+                    leaves.Add((JsonNode)$"{model.Bones[target].Name}#{target}");
+
                 if (bone.Frames.All(frame => frame.Visible))
                     continue;
 
@@ -247,15 +256,18 @@ public static class ModelGlbExporter
                     string.Concat(bone.Frames.Select(frame => frame.Visible ? '1' : '0'));
             }
 
-            if (bones.Count == 0)
+            if (bones.Count == 0 && leaves.Count == 0)
                 continue;
 
             var extras = clip.Extras as JsonObject ?? [];
-            extras["alamoVisibility"] = new JsonObject
-            {
-                ["fps"] = animation.Fps,
-                ["bones"] = bones
-            };
+            if (bones.Count > 0)
+                extras["alamoVisibility"] = new JsonObject
+                {
+                    ["fps"] = animation.Fps,
+                    ["bones"] = bones
+                };
+            if (leaves.Count > 0)
+                extras["alamoLeavesPose"] = leaves;
             clip.Extras = extras;
         }
     }

@@ -63,6 +63,26 @@ function dot(
 }
 
 /**
+ * An arrowhead's length on the canvas: a mounted edge's at its size in the graph, and never under
+ * 5 pixels, where it would read as the end of the line.
+ */
+export const arrowheadSize = (k: number): number => Math.max(12 * k, 5);
+
+/** Adds an arrowhead pointing right into an input at `x`, `y`, in the mounted marker's proportions. */
+export function traceArrowhead(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    size: number,
+): void {
+    const tip = x + size * 0.1;
+    ctx.moveTo(tip, y);
+    ctx.lineTo(tip - size, y - size / 2);
+    ctx.lineTo(tip - size, y + size / 2);
+    ctx.closePath();
+}
+
+/**
  * The plate: the card's outline in its lifecycle colour, the band in the trigger's colour with the
  * event name, the reward strip and the dots. `stripY` is the strip's top in the card's content box;
  * `writeName` draws the name into the band's box, sized by the caller for the whole frame.

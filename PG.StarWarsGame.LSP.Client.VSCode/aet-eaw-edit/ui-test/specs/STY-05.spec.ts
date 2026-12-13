@@ -1,63 +1,31 @@
-// STY-05: a Campaign_Set is renamed from its node in the Campaign Editor - every member in the project
-// rewritten in the set's value and in nothing else, written to disk, and one undo takes it back in all of
-// them. The bucket of campaigns with no set shows the entry disabled, with the reason (#181). One member
+// STY-05: a Campaign_Set is renamed from its node in the Mod Browser's campaign list - every member in the
+// project rewritten in the set's value and in nothing else, written to disk, and one undo takes it back in all
+// of them. A dependency's member is not the project's to write and stays in the set it names; a set of such
+// members alone, and the campaigns of no set, show the entry disabled with the reason (#181, #386). One member
 // is written by hand: a comment and a tag no schema knows both name the set, and both must stay.
 import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
+import { type MenuItem, openOutline, rail, railClick, railMenu, railMenuPick } from "./modBrowser.js";
+import { inNewestWebview } from "./storyGraph.js";
 
 const empire = "C:\\temp\\aet-test-STY-rename\\Data\\Xml\\Campaigns_Rename_Empire.xml";
 const rebel = "C:\\temp\\aet-test-STY-rename\\Data\\Xml\\Campaigns_Rename_Rebel.xml";
 // The set's value in its tag, padded or not: the hand-written member pads it as the shipped files do.
 const setTag = /(<Campaign_Set>\s*)Rename_Set(\s*<\/Campaign_Set>)/;
 
-/** The Campaign Editor's top-level rows as drawn: label and description. */
-async function sets(): Promise<{ label: string; description: string }[]> {
-    return browser.execute(() => {
-        const section = Array.from(document.querySelectorAll(".pane")).find((p) =>
-            /Campaign Editor/i.test(p.querySelector(".pane-header")?.textContent ?? ""),
-        );
-        return Array.from(section?.querySelectorAll('.monaco-list-row[aria-level="1"]') ?? []).map((r) => ({
-            label: (r.querySelector(".label-name")?.textContent ?? "").trim(),
-            description: (r.querySelector(".label-description")?.textContent ?? "").trim(),
-        }));
-    });
+const core = "C:\\temp\\aet-test-STY-rename-core\\Data\\Xml\\Campaigns_Rename_Core.xml";
+
+/** The Campaign list's sets as the rail draws them: name and what each holds. */
+async function sets(): Promise<{ label: string; holds: string }[]> {
+    return inNewestWebview(async () =>
+        (await rail()).filter((n) => n.depth === 1).map((n) => ({ label: n.label, holds: n.count })),
+    );
 }
 
-/** Opens the context menu of a Campaign Editor row and returns the Rename Set entry it shows. */
-async function renameEntryOf(label: string): Promise<{ label: string; disabled: boolean }> {
-    await browser.execute((text: string) => {
-        const section = Array.from(document.querySelectorAll(".pane")).find((p) =>
-            /Campaign Editor/i.test(p.querySelector(".pane-header")?.textContent ?? ""),
-        );
-        document.querySelectorAll("[data-aet-row]").forEach((r) => r.removeAttribute("data-aet-row"));
-        Array.from(section?.querySelectorAll(".monaco-list-row") ?? [])
-            .find((r) => (r.querySelector(".label-name")?.textContent ?? "").trim() === text)
-            ?.setAttribute("data-aet-row", "");
-    }, label);
-    await (await browser.$("[data-aet-row]")).click({ button: "right" });
-    let entry: { label: string; disabled: boolean } | null = null;
-    await browser.waitUntil(
-        async () => {
-            entry = await browser.execute(() => {
-                document.querySelectorAll("[data-aet-menu]").forEach((e) => e.removeAttribute("data-aet-menu"));
-                const item = Array.from(document.querySelectorAll(".context-view .action-item")).find((i) =>
-                    (i.querySelector(".action-label")?.textContent ?? "").trim().startsWith("Rename Set"),
-                );
-                if (!item) return null;
-                item.querySelector(".action-menu-item")?.setAttribute("data-aet-menu", "");
-                return {
-                    label: (item.querySelector(".action-label")?.textContent ?? "").trim(),
-                    disabled: item.classList.contains("disabled"),
-                };
-            });
-            return entry !== null;
-        },
-        { timeout: 15_000, timeoutMsg: `The menu of '${label}' shows no Rename Set entry` },
-    );
-    // A menu takes no click in the moment it opens, so that the click that opened it picks nothing.
-    await browser.pause(800);
-    return entry!;
+/** A set's context menu. */
+async function menuOf(set: string): Promise<MenuItem[]> {
+    return inNewestWebview(() => railMenu(set, 1));
 }
 
 /** What the window holds for each member's file while it has it loaded. */
@@ -83,31 +51,28 @@ describe("STY-05", () => {
         expected = originals.map((text) => text.replace(setTag, "$1Renamed_Set$2"));
         expect(expected[1]).toContain("<Campaign_Set> Renamed_Set </Campaign_Set>");
         await serverReady();
-        const workbench = await browser.getWorkbench();
-        const container = await workbench.getActivityBar().getViewControl("Empire at War Edit");
-        const view = await container!.openView();
-        await (await view.getContent().getSection("Campaign Editor")).expand();
+        await openOutline("Story");
+        await inNewestWebview(() => railClick("Campaign"));
         await browser.waitUntil(async () => (await sets()).length > 0, {
             timeout: 120_000,
-            timeoutMsg: "The Campaign Editor lists nothing",
+            timeoutMsg: "The Campaign list holds no set",
         });
     });
 
-    it("shows Rename Set disabled, with the reason, where there is no set to rename", async () => {
+    it("shows the rename disabled, with the reason, where there is no set to rename", async () => {
         expect(await sets()).toEqual([
-            { label: "Rename_Set", description: "2 factions" },
-            { label: "Ungrouped", description: "1 campaign" },
+            { label: "Rename_Set", holds: "3 factions" },
+            { label: "Ungrouped", holds: "1 campaign" },
         ]);
-        expect(await renameEntryOf("Ungrouped")).toEqual({
-            label: "Rename Set - no Campaign_Set to rename",
-            disabled: true,
-        });
-        await browser.keys("Escape");
+        expect(await menuOf("Ungrouped")).toEqual([
+            { label: "Rename set...", disabled: true, side: "No Campaign_Set" },
+        ]);
     });
 
-    it("renames the set in every member, each changed in the one value, and writes them", async () => {
-        expect(await renameEntryOf("Rename_Set")).toEqual({ label: "Rename Set...", disabled: false });
-        await (await browser.$("[data-aet-menu]")).click();
+    it("renames the set in every member of the project, each changed in the one value, and writes them", async () => {
+        const foreign = fs.readFileSync(core, "utf8");
+        expect(await menuOf("Rename_Set")).toEqual([{ label: "Rename set...", disabled: false, side: "" }]);
+        await inNewestWebview(() => railMenuPick("Rename_Set", "Rename set...", 1));
 
         const input = await browser.$(".quick-input-widget .quick-input-box input");
         await input.waitForDisplayed({ timeout: 15_000 });
@@ -130,10 +95,20 @@ describe("STY-05", () => {
             timeout: 15_000,
             timeoutMsg: "A member stayed unsaved after the rename",
         });
-        await browser.waitUntil(async () => (await sets())[0]?.label === "Renamed_Set", {
+        await browser.waitUntil(async () => (await sets()).some((s) => s.label === "Renamed_Set"), {
             timeout: 30_000,
-            timeoutMsg: "The Campaign Editor still lists the old name",
+            timeoutMsg: "The Campaign list still has the old name alone",
         });
+        // The dependency's member names the old set still, which now holds nothing of the project's.
+        expect(fs.readFileSync(core, "utf8")).toBe(foreign);
+        expect(await sets()).toEqual([
+            { label: "Rename_Set", holds: "1 faction" },
+            { label: "Renamed_Set", holds: "2 factions" },
+            { label: "Ungrouped", holds: "1 campaign" },
+        ]);
+        expect(await menuOf("Rename_Set")).toEqual([
+            { label: "Rename set...", disabled: true, side: "No campaign in this project" },
+        ]);
     });
 
     it("takes the rename back in every member with one undo, which leaves them unsaved", async () => {

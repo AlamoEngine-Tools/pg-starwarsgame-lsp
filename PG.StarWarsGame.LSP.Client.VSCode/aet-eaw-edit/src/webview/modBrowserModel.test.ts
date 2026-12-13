@@ -9,6 +9,7 @@ import {
     actionItems,
     actionReasonLabel,
     arrangeGroups,
+    campaignSetMenu,
     branchesOf,
     columnTable,
     columnFiltersActive,
@@ -24,7 +25,6 @@ import {
     groupRows,
     groupSummary,
     inPlaceFirst,
-    isLocalisationList,
     keptOnRefresh,
     kindChoices,
     listColumns,
@@ -52,6 +52,7 @@ import {
     originsOfPin,
     pinnedOrigins,
     restingFilter,
+    restsAt,
     samePick,
     pathAbove,
     pinnedLevels,
@@ -71,7 +72,6 @@ import {
     rowValueLabel,
     sameId,
     storyEntryIcon,
-    targetList,
     newTilesNotice,
     pageDefinitionLabel,
     stackOrder,
@@ -407,13 +407,13 @@ describe("rowInertReason", () => {
     it("says why any other row does nothing", () => {
         assert.equal(
             rowInertReason({ ...row, origin: "missing" }),
-            "Nothing defines this name",
+            "Not found",
         );
         assert.equal(
             rowInertReason({ ...row, origin: "game", packed: true }),
             "Packed - no file to open",
         );
-        assert.equal(rowInertReason(row), "Not an entry of its own");
+        assert.equal(rowInertReason(row), "No entry");
     });
 });
 
@@ -633,8 +633,8 @@ describe("actionChoices", () => {
     it("offers only copying the name of a row that is no entry of its own", () => {
         assert.deepEqual(summary(actionChoices(false, undefined)), [
             [
-                ["open", "Open", "Not an entry of its own"],
-                ["definition", "Go to definition", "Not an entry of its own"],
+                ["open", "Open", "No entry"],
+                ["definition", "Go to definition", "No entry"],
             ],
             [["copyName", "Copy name", null]],
         ]);
@@ -688,6 +688,52 @@ describe("actionItems", () => {
             ]).map((c) => c.action),
             ["definition", "previewUnit", "copyName"],
         );
+    });
+});
+
+describe("a localisation file's actions (#386)", () => {
+    it("are called what they do, and say why one cannot be done", () => {
+        const choices = actionChoices(true, [
+            { action: "openAsText", reason: "binary" },
+            { action: "exportDat", reason: "alreadyDat" },
+            { action: "convertFormat", reason: "dependency" },
+        ]).flat();
+        const of = (action: string) => {
+            const { label, reason } = choices.find((c) => c.action === action)!;
+            return [label, reason];
+        };
+
+        assert.deepEqual(of("openAsText"), ["Open as text", "Not a text file"]);
+        assert.deepEqual(of("exportDat"), [
+            "Export to DAT",
+            "Already a compiled DAT",
+        ]);
+        assert.deepEqual(of("convertFormat"), [
+            "Convert to another format...",
+            "Read-only - a dependency's file",
+        ]);
+    });
+});
+
+describe("campaignSetMenu (#386)", () => {
+    const at = { uri: "file:///mod/campaigns.xml", line: 6, column: 18 };
+
+    it("renames at the first member the project may rewrite, a dependency's passed over", () => {
+        const menu = campaignSetMenu([{ setAt: null }, { setAt: at }], true);
+
+        assert.deepEqual(menu.setAt, at);
+        assert.equal(menu.choice.label, "Rename set...");
+        assert.equal(menu.choice.disabled, false);
+    });
+
+    it("stays, disabled with the reason, where there is nothing to rename", () => {
+        const foreign = campaignSetMenu([{ setAt: null }, {}], true);
+        assert.equal(foreign.choice.disabled, true);
+        assert.equal(foreign.choice.reason, "No campaign in this project");
+
+        const loose = campaignSetMenu([{ setAt: at }], false);
+        assert.equal(loose.choice.disabled, true);
+        assert.equal(loose.choice.reason, "No Campaign_Set");
     });
 });
 
@@ -777,6 +823,12 @@ describe("tileLabel", () => {
         assert.equal(tileLabel("hardpoints"), "Hardpoints");
         assert.equal(tileLabel("activeAbilities"), "Active abilities");
         assert.equal(tileLabel("passiveAbilities"), "Passive abilities");
+        // What the webview draws from a file itself.
+        assert.equal(tileLabel("hierarchy"), "Model tree");
+        assert.equal(tileLabel("picture"), "Picture");
+        assert.equal(tileLabel("texture"), "Texture");
+        assert.equal(tileLabel("waveform"), "Waveform");
+        assert.equal(tileLabel("sound"), "Sound");
     });
 
     it("names a tile this build no longer knows by its id", () => {
@@ -793,6 +845,11 @@ describe("tileReasonLabel", () => {
             "Planet cards are not supported yet",
         );
         assert.equal(tileReasonLabel("notAUnit"), "Not a unit");
+        assert.equal(tileReasonLabel("notForAPlanet"), "Not for a planet");
+        assert.equal(
+            tileReasonLabel("notForAPlanetOrUpgrade"),
+            "Not for a planet or an upgrade",
+        );
         assert.equal(tileReasonLabel("noEncyclopedia"), "No encyclopedia text");
         assert.equal(
             tileReasonLabel("notInModFiles"),
@@ -849,6 +906,9 @@ describe("pageDefinitionLabel", () => {
         assert.equal(pageDefinitionLabel("planet"), "Planet page");
         assert.equal(pageDefinitionLabel("xml:SFXEvent"), "SFXEvent page");
         assert.equal(pageDefinitionLabel("models"), "Model page");
+        assert.equal(pageDefinitionLabel("animations"), "Animation page");
+        assert.equal(pageDefinitionLabel("story"), "Story page");
+        assert.equal(pageDefinitionLabel("battle"), "Battle page");
     });
 });
 
@@ -868,14 +928,14 @@ describe("problemMessage", () => {
                 name: "sd_missing.dds",
                 reason: "missingTexture",
             }),
-            "No file holds the texture - sd_missing.dds",
+            "Texture not found - sd_missing.dds",
         );
         assert.equal(
             problemMessage({
                 name: "p_missing.alo",
                 reason: "missingParticleSystem",
             }),
-            "No file holds the particle system - p_missing.alo",
+            "Particle system not found - p_missing.alo",
         );
     });
 
@@ -937,42 +997,6 @@ describe("fileSize", () => {
 // Picking the outline already shown reset the browser and asked for nothing, so it stayed on
 // "Loading..." for good.
 describe("opensOutline", () => {
-    it("is the list a target names, or the page of the files a target names one of", () => {
-        const pages = [
-            { page: "xml:Campaign", count: 3 },
-            {
-                page: "loc:D:/mod/Data/Text/MasterTextFile.properties",
-                count: 2,
-                files: [
-                    "D:/mod/Data/Text/MasterTextFile_ENGLISH.properties",
-                    "D:/mod/Data/Text/MasterTextFile_GERMAN.properties",
-                ],
-            },
-            {
-                page: "loc:D:/mod/Data/Text/Credits.csv",
-                count: 1,
-                files: ["D:/mod/Data/Text/Credits.csv"],
-            },
-        ];
-        assert.equal(targetList(pages, "xml:Campaign")?.page, "xml:Campaign");
-        // A file is found however its path is written: a language of a set lands on the set.
-        assert.equal(
-            targetList(
-                pages,
-                "d:\\MOD\\Data\\Text\\MasterTextFile_GERMAN.properties",
-            )?.page,
-            "loc:D:/mod/Data/Text/MasterTextFile.properties",
-        );
-        assert.equal(
-            targetList(pages, "D:\\mod\\Data\\Text\\Credits.csv")?.page,
-            "loc:D:/mod/Data/Text/Credits.csv",
-        );
-        assert.equal(
-            targetList(pages, "D:/mod/Data/Text/Other.csv"),
-            undefined,
-        );
-    });
-
     it("finds a target's row by its id in any case, as the server looks it up", () => {
         assert.equal(
             sameId("Sandbox_Rebel/Rebel", "SANDBOX_REBEL/rebel"),
@@ -1168,17 +1192,6 @@ describe("loading a list again as far as it was loaded", () => {
  * file's path, a campaign's name - so the words are read off the key.
  */
 describe("the Localisation and Story outlines", () => {
-    it("names a localisation list by its file, whichever way its path is written", () => {
-        assert.equal(
-            pageLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
-            "MasterTextFile.csv",
-        );
-        assert.equal(
-            pageLabel("loc:D:\\mod\\Data\\Text\\MasterTextFile_ENGLISH.dat"),
-            "MasterTextFile_ENGLISH.dat",
-        );
-    });
-
     it("names a story list by its campaign", () => {
         assert.equal(
             pageLabel("story:Full_Story_Campaign_Underworld"),
@@ -1186,44 +1199,52 @@ describe("the Localisation and Story outlines", () => {
         );
     });
 
-    it("pictures their lists and entries as texts and as a campaign", () => {
-        assert.equal(
-            pageIcon("loc:D:/mod/Data/Text/Credits.csv"),
-            "localisation",
-        );
+    it("pictures a story's lists and entries as a campaign", () => {
         assert.equal(pageIcon("story:Galactic_Conquest"), "campaign");
     });
 
-    // A key behaves like nothing and is of no type: what its row says is how far it is translated.
-    it("gives a localisation list its coverage and no type or behaviour", () => {
-        assert.deepEqual(
-            listColumns("loc:D:/mod/Data/Text/MasterTextFile.csv", undefined),
-            ["name", "value", "origin"],
-        );
-        assert.equal(
-            valueColumnLabel("loc:D:/mod/Data/Text/MasterTextFile.csv"),
-            "Coverage",
-        );
+    it("calls the two localisation lists what they hold (#386)", () => {
+        assert.equal(pageLabel("loc:text"), "Text");
+        assert.equal(pageLabel("loc:credits"), "Credits");
+        for (const page of ["loc:text", "loc:credits", "loc:files"]) {
+            assert.equal(pageIcon(page), "localisation");
+        }
         assert.equal(valueColumnLabel("enums"), "Value");
     });
 
-    // The grid is the page of a localisation file's own list, and of no other list.
-    it("gives a localisation file's own list the grid for its page", () => {
-        assert.equal(
-            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", undefined),
-            true,
+    it("lists a language with its files, and a file with its languages", () => {
+        for (const page of ["loc:text", "loc:credits"]) {
+            assert.deepEqual(listColumns(page, undefined), [
+                "name",
+                "value",
+                "origin",
+            ]);
+            assert.equal(valueColumnLabel(page), "Files");
+        }
+        assert.deepEqual(listColumns("loc:files", "files", "page"), [
+            "name",
+            "value",
+            "origin",
+        ]);
+        assert.equal(valueColumnLabel("loc:files", "files"), "Languages");
+        assert.equal(relationLabel("files"), "Files");
+        assert.equal(relationIcon("files"), "localisation");
+    });
+
+    it("names the project beside a file: two projects' files share a name", () => {
+        assert.deepEqual(
+            railEntryName(
+                { name: "MasterTextFile.csv", originName: "Core" },
+                "files",
+            ),
+            { label: "MasterTextFile.csv", aside: "Core" },
         );
+    });
+
+    it("says why a language that several files hold does not open", () => {
         assert.equal(
-            isLocalisationList("xml:GameObjectType", undefined),
-            false,
-        );
-        assert.equal(
-            isLocalisationList("story:Galactic_Conquest", undefined),
-            false,
-        );
-        assert.equal(
-            isLocalisationList("loc:D:/mod/Data/Text/Credits.csv", "values"),
-            false,
+            actionReasonLabel("severalFiles"),
+            "In several files - pick one",
         );
     });
 
@@ -1712,25 +1733,40 @@ describe("the campaign view's shape", () => {
         const played = (...factions: (string | null)[]) =>
             factions.map((value) => ({ value }));
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire", "Rebel")),
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", "Rebel"),
+                true,
+            ),
             "2 factions",
         );
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire")),
+            groupSummary("xml:Campaign", undefined, played("Empire"), true),
             "1 faction",
         );
         // A set whose members do not each name who plays them groups campaigns, not sides of one.
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire", null)),
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", null),
+                true,
+            ),
             "2 campaigns",
         );
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played(null)),
+            groupSummary("xml:Campaign", undefined, played(null), true),
             "1 campaign",
         );
         // A faction's campaigns are grouped by set too.
         assert.equal(
-            groupSummary("xml:Faction", "campaigns", played("Empire", "Rebel")),
+            groupSummary(
+                "xml:Faction",
+                "campaigns",
+                played("Empire", "Rebel"),
+                true,
+            ),
             "2 factions",
         );
         // Any other group is counted, as every list is.
@@ -1739,8 +1775,19 @@ describe("the campaign view's shape", () => {
                 "xml:GameObjectType",
                 "startingForces",
                 played("2", "1"),
+                true,
             ),
             undefined,
+        );
+        // The campaigns of no set are unrelated, whoever plays them: they are no sides of one campaign.
+        assert.equal(
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", "Rebel"),
+                false,
+            ),
+            "2 campaigns",
         );
     });
 
@@ -2057,6 +2104,10 @@ describe("the Origin pill's pin (#381)", () => {
 
     it("is the search a list rests at: nothing narrowed but the pinned origins", () => {
         assert.deepEqual(restingFilter(null), NO_FILTER);
+        // Beneath an entry every row is listed, whatever is pinned: the count beside it is of them all.
+        const pinned = restingFilter(["layer:2"], ["Hero"], ["Rebel"]);
+        assert.deepEqual(restsAt(pinned, false), pinned);
+        assert.deepEqual(restsAt(pinned, true), NO_FILTER);
         assert.deepEqual(restingFilter(["layer:2"]), {
             ...NO_FILTER,
             origins: ["layer:2"],

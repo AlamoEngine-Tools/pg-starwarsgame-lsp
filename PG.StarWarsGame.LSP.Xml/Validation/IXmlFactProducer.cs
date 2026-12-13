@@ -19,8 +19,7 @@ public interface IXmlFactProducer
 
     /// <summary>
     ///     Whether the producer has anything to say about this document at all, decided from its
-    ///     canonical URI before the parse is looked at: the story producer reads story files only,
-    ///     the hardcoded-set producer skips a file whose types carry no such tag.
+    ///     canonical URI before the parse is looked at. The story producer reads story files only.
     /// </summary>
     bool AppliesTo(string documentUri);
 

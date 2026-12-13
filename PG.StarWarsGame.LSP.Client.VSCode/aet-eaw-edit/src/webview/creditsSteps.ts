@@ -37,8 +37,8 @@ export interface CreditsStep {
  * calling the same thing by different names.
  */
 const DIRECTIVE_LABELS: Record<string, string> = {
-    HEADER: "Label",
-    CENTER: "Name",
+    HEADER: l10n.t("Label"),
+    CENTER: l10n.t("Name"),
 };
 
 /** The plain-language name for a directive, or null if it is not one the engine defines. */

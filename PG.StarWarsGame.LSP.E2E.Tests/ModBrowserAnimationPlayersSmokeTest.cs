@@ -11,10 +11,10 @@ namespace PG.StarWarsGame.LSP.E2E.Tests;
 ///     listing holds.
 /// </summary>
 /// <remarks>
-///     Measured over both corpora when the relation was built, every clip asked for its players. foc: 2,408
-///     clips, 1,862 played by an object, 257 of them also through an override; 995 objects play their own
-///     model's clips and 132 borrow; 182 clips carry a name the game never builds. eaw: 1,363 clips, 1,126
-///     played, 190 also through an override; 517 objects with their own, 94 borrowing; 71 never built.
+///     Measured over both corpora, every clip asked for its players. foc: 2,408 clips, 1,901 played by an
+///     object, 257 of them also through an override; 1,083 objects play the clips of a model they name and
+///     162 borrow; 182 clips carry a name the game never builds. eaw: 1,363 clips, 1,164 played, 190 also
+///     through an override; 581 objects with their own, 119 borrowing; 71 never built.
 /// </remarks>
 [Trait("Category", "E2E")]
 public sealed class ModBrowserAnimationPlayersSmokeTest(LspServerFixture fixture) : IClassFixture<LspServerFixture>
@@ -44,7 +44,7 @@ public sealed class ModBrowserAnimationPlayersSmokeTest(LspServerFixture fixture
     /// <summary>
     ///     The Rebel trooper plays the infantry clips as its own model's - it writes that model as its
     ///     override too - and its variant inherits that. The pilot and the pirate have models of their own
-    ///     and borrow the clips.
+    ///     and borrow the clips, and so does the trooper for the models it wears on other maps.
     /// </summary>
     [Fact]
     public async Task AnInfantryClip_IsTheTroopersOwn_AndBorrowedByThePilotAsync()
@@ -61,6 +61,24 @@ public sealed class ModBrowserAnimationPlayersSmokeTest(LspServerFixture fixture
         var pilot = Assert.Single(borrowed.Rows, r => r.Id == "Rebel_Pilot");
         Assert.Equal("RI_PILOT.ALO", pilot.Value);
         Assert.Contains(borrowed.Rows, r => r.Id == "Pirate_Soldier");
-        Assert.DoesNotContain(borrowed.Rows, r => r.Id == "Rebel_Trooper");
+        var trooper = Assert.Single(borrowed.Rows, r => r.Id == "Rebel_Trooper");
+        Assert.Contains("RI_INFANTRY_Snow.ALO", trooper.Value);
+        Assert.DoesNotContain("RI_INFANTRY.ALO", trooper.Value);
+    }
+
+    /// <summary>A planet names its model as its galactic one, and no unit's model tag holds it.</summary>
+    [Fact]
+    public async Task APlanetsClip_IsPlayedByThePlanetsThatNameItsModelAsync()
+    {
+        await ReadyAsync();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+
+        var own = await fixture.Client.SendRequest(new GetSymbolPageParams("animations")
+        {
+            Parent = new SymbolParent("animations", "W_planet_temperate01_idle_00.ala", "playedBy"), Limit = 1000
+        }, cts.Token);
+
+        Assert.NotEmpty(own.Rows);
+        Assert.Equal(own.Rows.Count, own.Rows.Select(r => r.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 }

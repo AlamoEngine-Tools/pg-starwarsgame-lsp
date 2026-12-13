@@ -25,7 +25,7 @@ export function ParticlePlaybackSection({
     speed,
     setSpeed,
 }: ParticlePlaybackSectionProps): React.JSX.Element {
-    const notReady = l10n.t("No particle system loaded");
+    const notReady = l10n.t("No particle system");
     const { run } = transport;
 
     return (

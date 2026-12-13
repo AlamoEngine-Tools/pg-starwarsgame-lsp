@@ -379,16 +379,6 @@ export function panelKey(filePath: string): string {
 }
 
 /**
- * Identifies a panel that stands for a set of files.
- *
- * Sorted, so opening the same files in a different order reveals the tab that is already open
- * rather than a second one staging edits against the same files.
- */
-export function panelSetKey(filePaths: string[]): string {
-    return filePaths.map(panelKey).sort().join("|");
-}
-
-/**
  * Escapes a value for a double-quoted HTML attribute.
  *
  * The stored layout is carried in the markup rather than an inline script, so it has to be safe as

@@ -31,6 +31,31 @@ function panelClasses() {
         });
 }
 
+// The Mod Browser is the one way in to a project (#386). Localisation files and campaigns had a view of
+// their own beside it, which listed what it lists and offered actions it did not.
+describe("the side bar's views", () => {
+    const { contributes } = JSON.parse(fs.readFileSync(path.join(src, "..", "package.json"), "utf8"));
+
+    it("are the Mod Browser alone", () => {
+        assert.deepEqual(
+            contributes.views["aet-eaw-edit"].map((view) => view.id),
+            ["aet-eaw-edit.lsp.modBrowser"],
+        );
+    });
+
+    it("leave no menu behind on a view that is gone", () => {
+        const views = Object.values(contributes.views).flatMap((group) => group.map((view) => view.id));
+        const named = Object.values(contributes.menus)
+            .flat()
+            .flatMap((item) => [...(item.when ?? "").matchAll(/view == ([\w.-]+)/g)].map((m) => m[1]));
+
+        assert.deepEqual(
+            named.filter((view) => !views.includes(view)),
+            [],
+        );
+    });
+});
+
 describe("panel projects", () => {
     it("finds the panels", () => {
         assert.ok(panelClasses().length >= 6);

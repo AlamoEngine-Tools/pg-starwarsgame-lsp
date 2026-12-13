@@ -119,9 +119,7 @@ export function ColourKeyFlyout({
                     )}
                 </p>
                 {branches.length === 0 ? (
-                    <p className="field-note">
-                        {l10n.t("No event in this view names a branch")}
-                    </p>
+                    <p className="field-note">{l10n.t("No branches")}</p>
                 ) : (
                     <ul className="key-list">
                         {branches.map((entry) => (

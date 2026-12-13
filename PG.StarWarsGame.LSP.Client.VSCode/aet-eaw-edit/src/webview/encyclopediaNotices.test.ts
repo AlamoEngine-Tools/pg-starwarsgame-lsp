@@ -9,7 +9,7 @@ import {
     GetEncyclopediaEntryResult,
 } from "../protocol/encyclopedia";
 import { encyclopediaNotices, noticeSeverity } from "./encyclopediaNotices";
-
+import { writtenElsewhere } from "../shared/messageText";
 function style(fontName: string): EncyclopediaTextStyle {
     return {
         component: "encyclopedia_text",
@@ -130,7 +130,10 @@ describe("encyclopediaNotices", () => {
                 notices[0].message.match(/EmpireAtWar-Bold/g)?.length,
                 1,
             );
-            assert.match(notices[0].message, /EmpireAtWar-Medium/);
+            assert.match(
+                notices[0].message,
+                /^Substituted fonts: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
+            );
         });
 
         it("says nothing when a mod re-fonts those rows to something we can draw", () => {
@@ -533,7 +536,9 @@ describe("noticeSeverity", () => {
 
     it("is info when only notes were raised", () => {
         assert.equal(
-            noticeSeverity([{ severity: "info", message: "x" }]),
+            noticeSeverity([
+                { severity: "info", message: writtenElsewhere("x") },
+            ]),
             "info",
         );
     });
@@ -541,8 +546,8 @@ describe("noticeSeverity", () => {
     it("takes the worst of a mixed list", () => {
         assert.equal(
             noticeSeverity([
-                { severity: "info", message: "x" },
-                { severity: "warning", message: "y" },
+                { severity: "info", message: writtenElsewhere("x") },
+                { severity: "warning", message: writtenElsewhere("y") },
             ]),
             "warning",
         );

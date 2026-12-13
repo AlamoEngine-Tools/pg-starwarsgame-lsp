@@ -35,7 +35,8 @@ public static class ViewDataObjects
         new("aetswg.PreviewFaction", V1, typeof(PreviewFaction)),
         new("aetswg.EncyclopediaScreen", V1, typeof(EncyclopediaScreen)),
         new("aetswg.TileLayout", V1, typeof(TileLayout)),
-        new("aetswg.CanvasView", V1, typeof(CanvasView))
+        new("aetswg.CanvasView", V1, typeof(CanvasView)),
+        new("aetswg.SimulationView", V1, typeof(SimulationView))
     ];
 
     /// <summary>Each object's shape at its version. See <see cref="DocumentSignature" />.</summary>
@@ -48,7 +49,8 @@ public static class ViewDataObjects
         new("aetswg.PreviewFaction", V1, "8fbbf9aec914bc46a5d2dc4aebf2aabe39530a6510a4a84d6b358b5e6ad70752"),
         new("aetswg.EncyclopediaScreen", V1, "fac40621fa189945e641df7265f1e62cda122c542cfd53cc3565ee6ecc4f1dec"),
         new("aetswg.TileLayout", V1, "e7724c6fb019292e09546575ded20edf0ea1c6ad6711d5c7658d787e1e170c42"),
-        new("aetswg.CanvasView", V1, "73f04c5eb612333f0db7f26f585e32ffa29eb6728f84f9e96c2bc7b394bf57cd")
+        new("aetswg.CanvasView", V1, "73f04c5eb612333f0db7f26f585e32ffa29eb6728f84f9e96c2bc7b394bf57cd"),
+        new("aetswg.SimulationView", V1, "6f85e14cff5a21645fd05fbcc318ddac3668e954cf5003ab8834a3dec2ce0eee")
     ];
 }
 
@@ -58,6 +60,28 @@ public sealed record CanvasView
 {
     /// <summary>The dotted grid, shown unless turned off.</summary>
     public bool Grid { get; init; } = true;
+}
+
+/// <summary>How the story simulator plays a story forward, and what its canvas leaves out while it runs.</summary>
+[PublicAPI]
+public sealed record SimulationView
+{
+    /// <summary><c>step</c>, one tick per press, or <c>custom</c>, at <see cref="TicksPerSecond" />.</summary>
+    public string Pace { get; init; } = "custom";
+
+    public double TicksPerSecond { get; init; } = 1;
+
+    /// <summary>Whether an answer sets the story going again.</summary>
+    public bool AutoResume { get; init; } = true;
+
+    /// <summary>The path taken stands out, and the rest recedes.</summary>
+    public bool ActiveOnly { get; init; } = true;
+
+    /// <summary>The flow tints are off the edges.</summary>
+    public bool HideFlow { get; init; }
+
+    /// <summary>The script states are off the canvas.</summary>
+    public bool HideLua { get; init; }
 }
 
 /// <summary>Where a dialog was last placed: its corner as a share of the room around it, and its size.</summary>

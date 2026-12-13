@@ -71,8 +71,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 {
                     if (currentKey is not null && NamesAnObject(item.Text, keySlot, keyType, ctx.Index))
                         results.Add(At(item,
-                            ctx.Messages.Format("ListMap_IsAsWellAsAn", item.Text, Article(keySlot.Label),
-                                Describe(keySlot), currentKey),
+                            ctx.Messages.Format("ListMap_IsAsWellAsAn", item.Text, currentKey),
                             DiagnosticIds.ListMapItemNamesAKey));
 
                     if (keysSeen.TryGetValue(item.Text, out var firstLine))
@@ -90,8 +89,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 {
                     // The engine stops reading the value here and keeps nothing of it.
                     results.Add(At(item,
-                        ctx.Messages.Format("ListMap_HasToStartWithIs", tag.Tag, Article(keySlot.Label),
-                            Describe(keySlot), item.Text),
+                        ctx.Messages.Format("ListMap_HasToStartWithIs", tag.Tag, item.Text, Describe(keySlot)),
                         DiagnosticIds.ListMapFirstItemNotAKey));
                     break;
                 }
@@ -142,7 +140,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
 
         if (slot.Kind is { } kind)
             return ObjectKinds.Match(index, resolved, kind) == KindMatch.No
-                ? messages.Format("ListMap_IsNotTheEngineAccepts", value, Article(kind.Kind), kind.Kind, tag.Tag)
+                ? messages.Format("ListMap_IsNotTheEngineAccepts", value, kind.Kind, tag.Tag)
                 : null;
 
         var type = slot.ObjectType?.TypeName ?? slot.ReferenceTypeName;
@@ -151,7 +149,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
             return null;
 
         return
-            messages.Format("ListMap_IsANotTheEngine", value, resolved.TypeName, Article(type), type, tag.Tag);
+            messages.Format("ListMap_IsANotTheEngine", value, resolved.TypeName, type, tag.Tag);
     }
 
     private static string Describe(TupleSlotDefinition slot)
@@ -160,11 +158,6 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
         return type is null || type.Equals(slot.Label, StringComparison.OrdinalIgnoreCase)
             ? slot.Label
             : $"{slot.Label} ({type})";
-    }
-
-    private static string Article(string word)
-    {
-        return word.Length > 0 && "AEIOUaeiou".Contains(word[0]) ? "an" : "a";
     }
 
     private static XmlDiagnosticResult At(ListMapItem item, string message, DiagnosticId id)

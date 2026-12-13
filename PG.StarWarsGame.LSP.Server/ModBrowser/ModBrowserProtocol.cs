@@ -16,7 +16,7 @@ public static class SymbolOutlines
     public const string Scripts = "scripts";
     public const string Schema = "schema";
 
-    /// <summary>The localisation files, each a page of its keys (#383).</summary>
+    /// <summary>The localisation texts and the credits, each a list of their languages (#386).</summary>
     public const string Localisation = "localisation";
 
     /// <summary>The campaigns, each a page of its factions (#383).</summary>
@@ -41,15 +41,7 @@ public sealed record GetSymbolOutlineResult(IReadOnlyList<SymbolPageSummary> Pag
 
 /// <param name="Page">The page's key: <c>xml:&lt;type&gt;</c>, <c>models</c>, <c>enums</c> and the rest.</param>
 /// <param name="Count">How many entries the page lists.</param>
-public sealed record SymbolPageSummary(string Page, int Count)
-{
-    /// <summary>
-    ///     The files a page is read from, for a page that is files (#384): a localisation file, or
-    ///     the language siblings a single-language format spreads one file over, in the order their
-    ///     languages take as columns. Null for every other page.
-    /// </summary>
-    public IReadOnlyList<string>? Files { get; init; }
-}
+public sealed record SymbolPageSummary(string Page, int Count);
 
 [PublicAPI]
 public sealed record SymbolLayer(int Rank, string Name);
@@ -139,7 +131,8 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
 
     /// <summary>
     ///     Opening the entry into its preview: no reason where its type has a preview, <c>noPreview</c>
-    ///     where its preview would be its header alone.
+    ///     where its preview would be its header alone, <c>severalFiles</c> for a language that several
+    ///     files hold.
     /// </summary>
     public SymbolAction Open { get; init; } = new("open", null);
 
@@ -151,7 +144,28 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
     ///     Null for every entry that is not a story.
     /// </summary>
     public SymbolStoryTarget? Story { get; init; }
+
+    /// <summary>The localisation file the entry opens as the grid (#386); null for every other entry.</summary>
+    public SymbolGrid? Grid { get; init; }
+
+    /// <summary>
+    ///     The entry that opens in this one's place (#386): a language's only file. It is one of the
+    ///     entries the language holds. Null for an entry that opens itself, or not at all.
+    /// </summary>
+    public SymbolStep? Opens { get; init; }
+
+    /// <summary>
+    ///     Where an entry of no list of its own is found (#386): a localisation file's language, the first
+    ///     of several. Null for an entry a list holds.
+    /// </summary>
+    public SymbolStep? ListedUnder { get; init; }
 }
+
+/// <summary>A localisation file as the grid opens it: the file, or its language siblings as one table.</summary>
+/// <param name="Page">The grid's key, one per file.</param>
+/// <param name="Files">The files, in the order their languages take as columns.</param>
+/// <param name="Label">What the file is called.</param>
+public sealed record SymbolGrid(string Page, IReadOnlyList<string> Files, string Label);
 
 /// <summary>A story, as <c>aet/getStoryGraph</c> is asked for it.</summary>
 /// <param name="Campaign">The campaign.</param>
@@ -169,9 +183,13 @@ public sealed record SymbolStoryTarget(string Campaign, string Faction)
 /// <param name="Line">The zero-based line the definition starts on.</param>
 public sealed record SymbolLocation(string Uri, int Line);
 
+/// <summary>A value in a document, zero-based: where a rename of it is asked.</summary>
+public sealed record SymbolSpot(string Uri, int Line, int Column);
+
 /// <param name="Action">
-///     <c>definition</c>, <c>previewUnit</c>, <c>encyclopedia</c>, <c>effectiveObject</c> or
-///     <c>previewModel</c>, <c>previewClip</c>, <c>viewTexture</c> or <c>reveal</c>.
+///     <c>definition</c>, <c>previewUnit</c>, <c>encyclopedia</c>, <c>effectiveObject</c>,
+///     <c>previewModel</c>, <c>previewClip</c>, <c>viewTexture</c> or <c>reveal</c>, and for a
+///     localisation file <c>openAsText</c>, <c>exportDat</c> and <c>convertFormat</c>.
 /// </param>
 /// <param name="Reason">Why it is unavailable; null when it is available.</param>
 public sealed record SymbolAction(string Action, string? Reason)
@@ -491,6 +509,19 @@ public sealed record SymbolRow(
     ///     <c>Campaign_Set</c>. Null for a row listed outside every group.
     /// </summary>
     public string? Group { get; init; }
+
+    /// <summary>
+    ///     Where a campaign writes its <see cref="Group" />, the place a rename of the set is asked at
+    ///     (#386). Null for a campaign in no set, and for one the project may not rewrite: the game's, or a
+    ///     dependency's.
+    /// </summary>
+    public SymbolSpot? SetAt { get; init; }
+
+    /// <summary>
+    ///     The file on disk a localisation file's row is for (#386): of a set of language files the one in
+    ///     the language it is listed under. Null for every other row.
+    /// </summary>
+    public string? File { get; init; }
 
     /// <summary>
     ///     What a list names the row by, where that is not the entry's own name (#497): a campaign's

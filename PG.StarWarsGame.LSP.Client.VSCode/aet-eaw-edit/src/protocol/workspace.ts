@@ -12,6 +12,7 @@ import type {
     EncyclopediaScreenDo,
     PreviewFactionDo,
     PreviewRoomDo,
+    SimulationViewDo,
     WeaponBenchDo,
 } from "./dataObjects";
 
@@ -104,6 +105,7 @@ export interface UserStateDto {
     rooms: ViewEntryDto<PreviewRoomDo>[];
     screens: ViewEntryDto<EncyclopediaScreenDo>[];
     canvases: ViewEntryDto<CanvasViewDo>[];
+    simulations: ViewEntryDto<SimulationViewDo>[];
 }
 
 /** Keeps one element's state at its UI path; no value removes it. At most one value. */
@@ -113,6 +115,7 @@ export interface SetUserEntryParams {
     room: PreviewRoomDo | null;
     screen: EncyclopediaScreenDo | null;
     canvas: CanvasViewDo | null;
+    simulation: SimulationViewDo | null;
 }
 
 // ── aet/getEffectiveObject - variant inheritance preview ─────────────────────

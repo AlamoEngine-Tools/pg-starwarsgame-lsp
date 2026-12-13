@@ -7,13 +7,16 @@
 // connection is mounted, and both have to land on the route a mounted connection takes: out of the
 // source's dot, through the corners an author set, through the merge point where the edge joins
 // others of its kind (see edgeRoute). That is assembled here once, so the two cannot drift apart -
-// the flow lines run on top of the edges and show every difference.
+// the flow lines run on top of the edges and show every difference. What lies under the pointer is
+// read off the same runs, so an edge is hit where it is drawn.
 
 import {
     type StoryGraphEdgeDto,
     type StoryGraphNodeDto,
 } from "../../../protocol";
 import {
+    BACK_DROP,
+    distanceToSegment,
     edgeKey,
     edgeMerges,
     mergingTargets,
@@ -49,27 +52,33 @@ export interface CanvasView {
     h: number;
 }
 
-/** What was traced for an edge, in graph coordinates, for whoever marks points on it. */
-export interface TracedEdge {
+/** One edge of the graph as it runs: its two dots and its corners, in graph coordinates. */
+export interface EdgeRun {
+    edge: StoryGraphEdgeDto;
+    /** Where the edge leaves its source. */
+    start: RoutePoint;
     /** Where the edge enters its target. */
     end: RoutePoint;
     merges: boolean;
+    /** Its corners, the one being dragged where it is now. */
     waypoints: readonly RoutePoint[];
 }
 
-/**
- * For one frame: adds an edge's route to the canvas's current path, under the view's pan and zoom.
- * Answers with what it traced, or null where nothing was added - an end the model does not hold, or
- * both ends off one side of the view.
- */
-export function edgeTracer(
+/** Whether a canvas draws the graph's edges: rete mounts none on a windowed graph, nor zoomed out. */
+export const canvasDrawsEdges = (core: EditorCore): boolean =>
+    core.windowed || core.lodActive;
+
+/** The edge's name, as the corners are kept under. */
+export const keyOf = (edge: StoryGraphEdgeDto): string =>
+    edgeKey(edge.fromId, edge.toId, edge.kind);
+
+/** The run of any edge of the graph, or null for one with an end the model does not hold. */
+export function edgeRuns(
     core: EditorCore,
-    ctx: CanvasRenderingContext2D,
-    view: CanvasView,
-): (edge: StoryGraphEdgeDto) => TracedEdge | null {
+): (edge: StoryGraphEdgeDto) => EdgeRun | null {
     const { graphModel, session } = core;
-    const { k, x, y, w, h } = view;
     const merging = mergingOf(core);
+    const drag = core.cornerDrag;
     return (edge) => {
         const a = graphModel.get(edge.fromId);
         const b = graphModel.get(edge.toId);
@@ -78,33 +87,150 @@ export function edgeTracer(
         }
         // At the dots the mounted node draws: an event's band, or its reward dot.
         const ends = edgeEnds(session, edge, a, b);
-        const x1 = ends.x1 * k + x;
-        const y1 = ends.y1 * k + y;
-        const x2 = ends.x2 * k + x;
-        const y2 = ends.y2 * k + y;
+        // Most graphs hold no corner, and this runs for every edge of every frame.
+        const key = session.waypoints.size > 0 ? keyOf(edge) : "";
+        const kept = session.waypoints.get(key) ?? [];
+        return {
+            edge,
+            start: { x: ends.x1, y: ends.y1 },
+            end: { x: ends.x2, y: ends.y2 },
+            merges: edgeMerges(edge, merging),
+            waypoints:
+                drag?.key === key
+                    ? kept.map((w, i) => (i === drag.index ? drag.at : w))
+                    : kept,
+        };
+    };
+}
+
+/** The corners an edge is drawn through, both ends included. */
+const routeOf = (run: EdgeRun): RoutePoint[] =>
+    routeThrough(run.start, run.waypoints, run.end, run.merges);
+
+interface Box {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+}
+
+/**
+ * The box a run stays in, without building its route. The route leaves the box of its ends and
+ * corners by its stubs, its merge run and a back edge's drop; the drop is the widest of them.
+ */
+function boxOf(run: EdgeRun): Box {
+    const box = {
+        x1: Math.min(run.start.x, run.end.x),
+        y1: Math.min(run.start.y, run.end.y),
+        x2: Math.max(run.start.x, run.end.x),
+        y2: Math.max(run.start.y, run.end.y),
+    };
+    for (const w of run.waypoints) {
+        box.x1 = Math.min(box.x1, w.x);
+        box.y1 = Math.min(box.y1, w.y);
+        box.x2 = Math.max(box.x2, w.x);
+        box.y2 = Math.max(box.y2, w.y);
+    }
+    return {
+        x1: box.x1 - BACK_DROP,
+        y1: box.y1 - BACK_DROP,
+        x2: box.x2 + BACK_DROP,
+        y2: box.y2 + BACK_DROP,
+    };
+}
+
+/** Whether a run can show in the view. Its corners count: they bring in an edge whose ends are outside. */
+export function crossesView(run: EdgeRun, view: CanvasView): boolean {
+    const { k, x, y, w, h } = view;
+    const box = boxOf(run);
+    return (
+        box.x2 * k + x >= 0 &&
+        box.x1 * k + x <= w &&
+        box.y2 * k + y >= 0 &&
+        box.y1 * k + y <= h
+    );
+}
+
+/** The run nearest to a point of the graph, within `reach`; the one drawn later where two are as near. */
+export function edgeAt(
+    runs: Iterable<EdgeRun>,
+    at: RoutePoint,
+    reach: number,
+): EdgeRun | null {
+    let found: EdgeRun | null = null;
+    let nearest = reach;
+    for (const run of runs) {
+        const box = boxOf(run);
         if (
-            (x1 < 0 && x2 < 0) ||
-            (x1 > w && x2 > w) ||
-            (y1 < 0 && y2 < 0) ||
-            (y1 > h && y2 > h)
+            at.x < box.x1 - reach ||
+            at.x > box.x2 + reach ||
+            at.y < box.y1 - reach ||
+            at.y > box.y2 + reach
         ) {
-            return null; // fully off one side
+            continue;
         }
-        const end = { x: ends.x2, y: ends.y2 };
-        const merges = edgeMerges(edge, merging);
-        const waypoints =
-            session.waypoints.get(edgeKey(edge.fromId, edge.toId, edge.kind)) ??
-            [];
-        const route = routeThrough(
-            { x: ends.x1, y: ends.y1 },
-            waypoints,
-            end,
-            merges,
-        );
-        ctx.moveTo(x1, y1);
+        const route = routeOf(run);
         for (let i = 1; i < route.length; i++) {
-            ctx.lineTo(route[i].x * k + x, route[i].y * k + y);
+            const distance = distanceToSegment(at, route[i - 1], route[i]);
+            if (distance <= nearest) {
+                nearest = distance;
+                found = run;
+            }
         }
-        return { end, merges, waypoints };
+    }
+    return found;
+}
+
+/** One corner of a run. */
+export interface RunCorner {
+    run: EdgeRun;
+    index: number;
+}
+
+/** The corner nearest to a point of the graph, within `reach`. */
+export function waypointAt(
+    runs: Iterable<EdgeRun>,
+    at: RoutePoint,
+    reach: number,
+): RunCorner | null {
+    let found: RunCorner | null = null;
+    let nearest = reach;
+    for (const run of runs) {
+        for (const [index, w] of run.waypoints.entries()) {
+            const distance = Math.hypot(at.x - w.x, at.y - w.y);
+            if (distance <= nearest) {
+                nearest = distance;
+                found = { run, index };
+            }
+        }
+    }
+    return found;
+}
+
+/**
+ * For one frame: adds an edge's route to the canvas's current path, under the view's pan and zoom.
+ * Answers with the run it traced, or null where nothing was added - an end the model does not hold,
+ * or an edge off one side of the view.
+ */
+export function edgeTracer(
+    core: EditorCore,
+    ctx: CanvasRenderingContext2D,
+    view: CanvasView,
+): (edge: StoryGraphEdgeDto) => EdgeRun | null {
+    const { k, x, y } = view;
+    const runOf = edgeRuns(core);
+    return (edge) => {
+        const run = runOf(edge);
+        if (!run || !crossesView(run, view)) {
+            return null;
+        }
+        routeOf(run).forEach((q, i) => {
+            if (i === 0) {
+                ctx.moveTo(q.x * k + x, q.y * k + y);
+            } else {
+                ctx.lineTo(q.x * k + x, q.y * k + y);
+            }
+        });
+        return run;
     };
 }

@@ -457,30 +457,36 @@ public sealed partial class SymbolRelations(
             if (!AnimationClipFiles.Loaded(names, folder, baseName).Contains(path, StringComparer.OrdinalIgnoreCase))
                 continue;
 
-            foreach (var player in ofBase.Where(p => p.ThroughOverride == throughOverride))
+            foreach (var player in ofBase.Where(p => p.ThroughOverride == throughOverride)
+                         .GroupBy(p => (p.Id, p.Type)))
             {
-                var row = catalog.FindObject(player.Id, player.Type) ?? Missing(player.Id, null);
-                // An object that borrows the clips says which of its models they move.
-                yield return throughOverride ? row with { Value = player.OwnModel } : row;
+                var row = catalog.FindObject(player.Key.Id, player.Key.Type) ?? Missing(player.Key.Id, null);
+                // An object that borrows the clips says which of its models they move: more than one where
+                // a map environment puts another in the land model's place.
+                yield return throughOverride
+                    ? row with { Value = string.Join(", ", player.Select(p => p.OwnModel)) }
+                    : row;
             }
         }
     }
 
     // Each object's models by the folder and base name their clips are opened under, objects in name order.
+    // Every tag the schema types as a model counts, on every type: a planet's galactic model plays its
+    // clips as a unit's land model does.
     private Dictionary<string, List<ClipPlayer>> AllClipPlayers()
     {
         var players = new Dictionary<string, List<ClipPlayer>>(StringComparer.OrdinalIgnoreCase);
         var resolver = new EffectiveObjectResolver(index, schema, tags);
-        foreach (var row in catalog.Rows(GameObjects).OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase))
+        foreach (var row in catalog.Objects.OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
+                     .ThenBy(r => r.Type, StringComparer.OrdinalIgnoreCase))
         {
-            var effective = resolver.Resolve(row.Id, GameTypeNames.GameObjectType);
-            foreach (var (overrideTag, modelTag) in AnimationOverrideTags.Pairs)
+            var effective = row.Type is { } type ? resolver.Resolve(row.Id, type) : resolver.Resolve(row.Id);
+            foreach (var (modelTag, model) in ModelsOf(effective))
             {
-                var model = effective.ValueOf(modelTag)?.Trim();
-                if (string.IsNullOrEmpty(model)) continue;
-
                 // An override belongs to its own model tag: with no such model it changes nothing.
-                var borrowed = effective.ValueOf(overrideTag)?.Trim();
+                var borrowed = AnimationOverrideTags.OverrideOf(modelTag) is { } overrideTag
+                    ? effective.ValueOf(overrideTag)?.Trim()
+                    : null;
                 var own = AnimationClipFiles.BaseName(model);
                 var baseName = string.IsNullOrEmpty(borrowed) ? own : AnimationClipFiles.BaseName(borrowed);
                 // An override that names the model's own base borrows nothing: the shipped Rebel_Trooper
@@ -488,11 +494,41 @@ public sealed partial class SymbolRelations(
                 var through = !baseName.Equals(own, StringComparison.OrdinalIgnoreCase);
                 var key = GamePaths.Forward(AnimationClipFiles.FolderOf(model)) + baseName;
                 if (!players.TryGetValue(key, out var ofBase)) players[key] = ofBase = [];
-                ofBase.Add(new ClipPlayer(row.Id, row.Type, model, through));
+                // Two tags may name one model, as a planet's galactic and interface ones do.
+                if (!ofBase.Any(p => p.Id == row.Id && p.Type == row.Type && p.ThroughOverride == through
+                                     && p.OwnModel.Equals(model, StringComparison.OrdinalIgnoreCase)))
+                    ofBase.Add(new ClipPlayer(row.Id, row.Type, model, through));
             }
         }
 
         return players;
+    }
+
+    // The models an object's tags name, each with its tag. Not an animation override's: the game reads
+    // that one's base name and never loads the model.
+    private IEnumerable<(string Tag, string Model)> ModelsOf(EffectiveObject effective)
+    {
+        foreach (var tag in effective.Tags)
+        {
+            if (AnimationOverrideTags.IsOverride(tag.TagName)
+                || schema.GetTag(tag.TagName) is not { } definition) continue;
+            foreach (var (token, kind, _) in NamesIn(definition, tag.Value))
+                if (kind == ReferenceKind.ModelFile)
+                    yield return (tag.TagName, token);
+        }
+    }
+
+    // The names a tag's value holds, each with what it names: by the tuple slot it stands in where the tag
+    // has slots, by the tag itself otherwise.
+    private static IEnumerable<(string Name, ReferenceKind Kind, string? Type)> NamesIn(XmlTagDefinition definition,
+        string value)
+    {
+        var tokens = value.Split(s_separators, StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < tokens.Length; i++)
+            yield return definition.Slots.Count > 0
+                ? (tokens[i], definition.Slots[i % definition.Slots.Count].ReferenceKind,
+                    definition.Slots[i % definition.Slots.Count].ReferenceTypeName)
+                : (tokens[i], definition.ReferenceKind, definition.ReferenceTypeName);
     }
 
     // Objects by id, then type - one id may name objects of several types.
@@ -531,17 +567,12 @@ public sealed partial class SymbolRelations(
             // A grouping key - a campaign's Campaign_Set - is a value every member writes, and names
             // no object.
             if (definition.SemanticType == TagSemanticType.ReferenceGroup) continue;
-            var tokens = tag.Value.Split(s_separators, StringSplitOptions.RemoveEmptyEntries);
-            for (var i = 0; i < tokens.Length; i++)
+            foreach (var (name, kind, type) in NamesIn(definition, tag.Value))
             {
-                var (kind, type) = definition.Slots.Count > 0
-                    ? (definition.Slots[i % definition.Slots.Count].ReferenceKind,
-                        definition.Slots[i % definition.Slots.Count].ReferenceTypeName)
-                    : (definition.ReferenceKind, definition.ReferenceTypeName);
-                if (RelationOf(kind, type, tokens[i]) is not { } relation) continue;
+                if (RelationOf(kind, type, name) is not { } relation) continue;
                 if (!named.TryGetValue(relation, out var list)) named[relation] = list = [];
-                if (!list.Any(n => n.Name.Equals(tokens[i], StringComparison.OrdinalIgnoreCase)))
-                    list.Add((tokens[i], type));
+                if (!list.Any(n => n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                    list.Add((name, type));
             }
         }
 

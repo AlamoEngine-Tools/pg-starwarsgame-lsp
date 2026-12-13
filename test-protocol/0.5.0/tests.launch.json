@@ -905,13 +905,40 @@
       "aet-eaw-edit.experimental.storySimulator": true
     }
   },
+  "STY-21": {
+    "open": "C:\\temp\\aet-test-STY-corners",
+    "settings": {
+      "aet-eaw-edit.experimental.storyEditing": true
+    }
+  },
+  "STY-22": {
+    "open": "C:\\temp\\aet-test-STY-simview",
+    "settings": {
+      "aet-eaw-edit.experimental.storySimulator": true
+    }
+  },
   "XML-34": {
     "open": "C:\\temp\\aet-test-XML-goto"
+  },
+  "XML-35": {
+    "open": "{repo}\\eaw"
   },
   "PRV-101": {
     "open": "{repo}\\eaw"
   },
   "PRV-102": {
     "open": "{repo}\\eaw"
+  },
+  "PRV-103": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-104": {
+    "open": "{repo}\\eaw"
+  },
+  "PRV-105": {
+    "open": "{repo}\\foc"
+  },
+  "SET-40": {
+    "open": "C:\\temp\\aet-test-SET-actions\\Mod"
   }
 }

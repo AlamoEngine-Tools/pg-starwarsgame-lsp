@@ -93,8 +93,8 @@ public sealed class ReferenceResolutionEvaluatorTest
 
         Assert.NotNull(result);
         Assert.Equal(DiagnosticLevel.Error, result.Value.Id.DeclaredLevel);
-        Assert.Contains("Expected a Planet", result.Value.Message);
-        Assert.Contains("PLANET behaviour", result.Value.Message);
+        Assert.Equal("Type mismatch for 'X_Wing': Expected a Planet, but it has no PLANET behaviour.",
+            result.Value.Message);
     }
 
     // The predicate cannot be judged without the index, and guessing would put an error on correct

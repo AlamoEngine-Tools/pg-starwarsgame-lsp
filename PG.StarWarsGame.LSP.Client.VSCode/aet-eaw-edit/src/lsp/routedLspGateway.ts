@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The gateway the panels and navigators hold, over one server per project (#229).
+// The gateway the panels and the Mod Browser's view hold, over one server per project (#229).
 //
 // They are handed one gateway at construction and keep it for the session, while servers now start
 // and stop per project. This is that one object: each call goes to whichever project's server the

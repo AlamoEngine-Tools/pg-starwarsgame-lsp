@@ -21,12 +21,12 @@ import {
     volume,
 } from "./particleFixture";
 import {
-    blendingFor,
     HEAT_LAYER,
     particleColour,
     ParticleSystemInstance,
     tailGeometry,
 } from "./particleRenderer";
+import { blendingFor } from "./particleShaders";
 
 /**
  * An attribute's values item by item, flat, whatever buffer holds them: an emitter keeps all of
@@ -945,13 +945,13 @@ describe("freezing", () => {
                 noDepthTest: true,
             }),
         });
-        const material = instance.emitterMesh(0)!.material as THREE.Material;
+        const worn = () => instance.emitterMesh(0)!.material as THREE.Material;
         instance.update(0.1);
-        assert.equal(material.depthTest, false);
+        assert.equal(worn().depthTest, false);
         for (let i = 0; i < 4; i++) {
             instance.update(0.1);
         }
-        assert.equal(material.depthTest, true);
+        assert.equal(worn().depthTest, true);
     });
 });
 
@@ -1616,13 +1616,13 @@ describe("engine effects", () => {
                 testSystem([still({ freezeTime: 0.3, noDepthTest: true })]),
             ),
         );
-        const material = instance.emitterMesh(0)!.material as THREE.Material;
+        const worn = () => instance.emitterMesh(0)!.material as THREE.Material;
         instance.update(0.1, viewFrom(100));
-        assert.equal(material.depthTest, false);
+        assert.equal(worn().depthTest, false);
         for (let i = 0; i < 4; i++) {
             instance.update(0.1, viewFrom(100));
         }
-        assert.equal(material.depthTest, true);
+        assert.equal(worn().depthTest, true);
     });
 
     for (const [why, over, effectName] of [
@@ -1835,8 +1835,7 @@ describe("engine effects", () => {
                     testSystem([still({ initialDelay: 1 })]),
                 ),
             );
-            const drawn = (): boolean =>
-                (instance.emitterMesh(0)!.material as THREE.Material).visible;
+            const drawn = (): boolean => instance.emitterMesh(0)!.visible;
 
             instance.update(0.5, viewFrom(100));
             assert.equal(drawn(), false, "drawn before a particle was born");
@@ -2790,13 +2789,12 @@ describe("the room an emitter's buffers have", () => {
         it("is not drawn while it holds no particle, and is the moment it holds one", () => {
             const instance = running({ initialDelay: 1 });
             const mesh = instance.emitterMesh(0)!;
-            const drawn = (): boolean =>
-                (mesh.material as THREE.Material).visible;
+            const drawn = (): boolean => mesh.visible;
 
             instance.update(0.5);
             assert.equal(drawn(), false, "drawn before a particle was born");
             // Shown all the same: that is the switch the reader and the rules hold.
-            assert.equal(mesh.visible, true);
+            assert.equal(instance.emitterVisible(0), true);
 
             // A step is a tenth of a second at most: past the delay in twelve of them.
             for (let i = 0; i < 12; i++) {
@@ -2814,17 +2812,16 @@ describe("the room an emitter's buffers have", () => {
                 burstDelay: 0,
                 lifetime: 0.2,
             });
-            const material = instance.emitterMesh(0)!
-                .material as THREE.Material;
+            const mesh = instance.emitterMesh(0)!;
 
             instance.update(0.1);
-            assert.equal(material.visible, true);
+            assert.equal(mesh.visible, true);
 
             for (let i = 0; i < 5; i++) {
                 instance.update(0.1);
             }
             assert.equal(instance.emitterParticles(0).length, 0);
-            assert.equal(material.visible, false);
+            assert.equal(mesh.visible, false);
         });
     });
 });

@@ -154,10 +154,7 @@ export function CreditsCrawl(props: {
 
                 {blocks.length === 0 ? (
                     <p className="empty">
-                        {l10n.t(
-                            "Nothing to show - this file has no text in {0}.",
-                            language,
-                        )}
+                        {l10n.t("No text in {0}", language)}
                     </p>
                 ) : (
                     <div

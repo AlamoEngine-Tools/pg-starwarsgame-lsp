@@ -102,17 +102,6 @@ export interface EncyclopediaRgba {
 }
 
 /**
- * Horizontal alignment. Mirrors the C# `EncyclopediaTextAlignment` constant class - strings, not
- * an enum ordinal.
- */
-export const ENCYCLOPEDIA_TEXT_ALIGNMENT = {
-    /** Neither justify tag set, which is how `encyclopedia_center_text` is encoded. */
-    center: "center",
-    left: "left",
-    right: "right",
-} as const;
-
-/**
  * Header positions from `GameConstants`, card-relative and in card units.
  *
  * Data rather than constants: a mod that moves the blip or the portrait by editing GameConstants
@@ -140,7 +129,10 @@ export interface EncyclopediaTextStyle {
     fontPointSize: number;
     scale: number;
     textColor: EncyclopediaRgba;
-    /** See {@link ENCYCLOPEDIA_TEXT_ALIGNMENT}. */
+    /**
+     * `left`, `right` or `center`, as the C# `EncyclopediaTextAlignment` names them. `center` is neither
+     * justify tag set, which is how `encyclopedia_center_text` is encoded.
+     */
     alignment: string;
     /**
      * How many CHARACTERS fit on one line, from this component's own `Size` X.

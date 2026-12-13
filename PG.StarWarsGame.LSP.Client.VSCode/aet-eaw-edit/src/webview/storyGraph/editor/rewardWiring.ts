@@ -3,7 +3,7 @@
 
 // A wire drawn from a reward's dot. While it runs, the events and battles the reward can reach are
 // lit and the rest is dimmed; released on one of them, the reward's parameter names it. Released on
-// a target that cannot take it, nothing changes and the status line says why. Released on empty
+// a target that cannot take it, nothing changes and the canvas's note says why. Released on empty
 // canvas, the page opens the list of what the reward can reach or create.
 //
 // The wire itself never becomes a connection: the edge comes with the graph the server builds from
@@ -26,15 +26,16 @@ import { sendCommand } from "./commands";
 import { type EditorCore } from "./core";
 import { type EditorHandle } from "./handle";
 import { eventLabels } from "./labels";
+import { type MessageText, sentence } from "../../../shared/messageText";
 
 /** The output a reward's edges leave from. */
 export const REWARD_OUTPUT = "reward";
 
-/** What the status line says when a reward's edge is pulled at on the canvas. */
-export const rewardEdgeFixedText = (): string =>
-    l10n.t("A reward edge changes through the reward's parameter");
+/** What the note says when a reward's edge is pulled at on the canvas. */
+export const rewardEdgeFixedText = (): MessageText =>
+    sentence(l10n.t("A reward edge changes through the reward's parameter."));
 
-/** Why a target cannot take a reward, as the status line and the list say it. */
+/** Why a target cannot take a reward, as the note and the list say it. */
 export function refusalText(refusal: ReachRefusal): string {
     switch (refusal) {
         case "otherPlotFile":
@@ -162,10 +163,12 @@ export function installRewardWiring(
         } else {
             bus.emit(
                 "status",
-                l10n.t(
-                    "Not linked to {0}: {1}",
-                    target.label,
-                    refusalText(reach.refusal),
+                sentence(
+                    l10n.t(
+                        "Not linked to {0}: {1}",
+                        target.label,
+                        refusalText(reach.refusal),
+                    ),
                 ),
             );
         }

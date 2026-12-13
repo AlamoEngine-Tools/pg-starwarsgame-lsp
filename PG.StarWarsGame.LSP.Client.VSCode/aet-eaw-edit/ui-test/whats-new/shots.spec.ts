@@ -100,17 +100,6 @@ async function command(id: string, ...args: unknown[]): Promise<void> {
     );
 }
 
-/** Folds the named sections of the Empire at War Edit container, so the one left open takes the side bar. */
-async function collapseSections(...names: string[]): Promise<void> {
-    const workbench = await browser.getWorkbench();
-    const container = await workbench.getActivityBar().getViewControl("Empire at War Edit");
-    const view = await container!.openView();
-    for (const name of names) {
-        const pane = await view.getContent().getSection(name);
-        await pane.collapse();
-    }
-}
-
 describe("What's New frames", () => {
     before(async () => {
         console.log("waiting for both projects");
@@ -169,8 +158,6 @@ describe("What's New frames", () => {
     if (shot === "all" || shot === "browser") {
         it("frames the Mod Browser in the two-project workspace", async () => {
             await openOutline("Game Data", EAW);
-            // The browser is the frame's subject: the other sections fold to their headers.
-            await collapseSections("Localisation Editor", "Campaign Editor");
             await inNewestWebview(async () => {
                 await tableReady();
                 await railClick("Game Objects");

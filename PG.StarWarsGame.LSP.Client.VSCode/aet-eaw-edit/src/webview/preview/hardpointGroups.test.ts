@@ -113,7 +113,7 @@ describe("typeLabel", () => {
     });
 
     it("says so plainly when a hardpoint declares no type", () => {
-        assert.equal(typeLabel(null), "No type declared");
+        assert.equal(typeLabel(null), "No type");
     });
 
     it("leaves a type it does not recognise alone rather than mangling it", () => {

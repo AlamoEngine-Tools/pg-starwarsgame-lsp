@@ -21,6 +21,9 @@ import {
 } from "../../shared/viewerSettings";
 import type { LabelMode } from "./skeleton";
 import type { PreviewViewport } from "./viewport";
+import { type TreeItem } from "./previewTree";
+import { boneRowIndex } from "./weaponRows";
+import { type PreviewHardpoint } from "../../protocol/modelPreview";
 
 /** What the viewport is told, by the value the dock holds for it. */
 export interface ViewportSettings {
@@ -188,4 +191,46 @@ export function useViewportSync(
     useEffect(() => {
         viewport()?.setPaused(settings.animationPaused);
     }, [settings.animationPaused, settings.animation]);
+}
+
+/** The selection as the viewport marks it: the boxes round the picked rows and the aimed hardpoint. */
+export function useSelectionSync(
+    viewportRef: RefObject<PreviewViewport | null>,
+    {
+        selected,
+        treeItems,
+        fireTarget,
+        hardpoints,
+    }: {
+        selected: ReadonlySet<string>;
+        treeItems: TreeItem[];
+        /** The id of the hardpoint picked to be fired at, or empty. */
+        fireTarget: string;
+        /** The scene's hardpoints as they are when the selection moves. */
+        hardpoints: () => readonly PreviewHardpoint[];
+    },
+): void {
+    // Depends on `treeItems` as well as on the selection, because the rows a box spans are only
+    // known once the tree has been built - a selection restored before the model arrives would
+    // otherwise box nothing and look broken.
+    useEffect(() => {
+        viewportRef.current?.setSelectedRows([...selected]);
+
+        // A selected HARDPOINT outlines its own model rather than its attach bone's subtree. The
+        // viewport decides whether it can - the part may not have arrived yet - see `boxTargetFor`.
+        const aimed = hardpoints().find((h) => h.id === fireTarget);
+        const aimedBone = aimed?.attachBone ?? null;
+
+        viewportRef.current?.setSelectedHardpoint(
+            aimed?.partId ?? null,
+            aimedBone === null
+                ? null
+                : (boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
+                      aimedBone.toLowerCase(),
+                  ) ?? null),
+        );
+        // fireTarget is in the list because the effect READS it. Left out, the effect closed over
+        // whichever hardpoint was aimed at last render - so picking one drew the box for the previous
+        // one, or for none at all on the first pick.
+    }, [selected, treeItems, fireTarget]);
 }

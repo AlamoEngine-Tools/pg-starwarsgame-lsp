@@ -13,6 +13,7 @@ import {
     type GetParticleSystemResult,
     type PreviewProblem,
 } from "../../protocol/modelPreview";
+import { writtenElsewhere } from "../../shared/messageText";
 
 /** The problems for `result`, named after the file the server read - or, failing that, `name`. */
 export function particleNotices(
@@ -22,7 +23,7 @@ export function particleNotices(
     const file = result.file ?? name;
     return (result.problems ?? []).map((problem) => ({
         ...problem,
-        message: `${file}: ${problem.message}`,
+        message: writtenElsewhere(`${file}: ${problem.message}`),
         hardpointId: null,
     }));
 }

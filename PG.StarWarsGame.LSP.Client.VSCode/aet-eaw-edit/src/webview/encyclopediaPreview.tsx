@@ -29,7 +29,12 @@ import type {
     EncyclopediaToWebview,
 } from "../protocol/panels/encyclopedia";
 import { EncyclopediaCard } from "./encyclopediaCard";
-import { encyclopediaNotices, noticeSeverity } from "./encyclopediaNotices";
+import {
+    encyclopediaNotices,
+    noticeSeverity,
+    notesTitle,
+} from "./encyclopediaNotices";
+import { notesTooltip } from "./shared/notesTooltip";
 import {
     DEFAULT_ENCYCLOPEDIA_SCREEN,
     ENCYCLOPEDIA_SCREENS,
@@ -55,7 +60,7 @@ import { RightDock } from "./shared/RightDock";
 import { SelectField } from "./shared/SelectField";
 
 import { initPanelLayout } from "./shared/panelLayoutBridge";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { SeverityTag } from "./shared/SeverityTag";
 import { PageToolbar } from "./shared/PageToolbar";
 import { ModeSelector } from "./shared/ModeSelector";
@@ -309,23 +314,21 @@ function App(): React.JSX.Element {
         return () => stage.removeEventListener("wheel", onWheel);
     }, []);
 
+    useHostMessages<EncyclopediaToWebview>((msg) => {
+        if (msg.type !== "entry" || msg.entry === undefined) {
+            return;
+        }
+        setEntry(msg.entry);
+        setShipName(msg.shipName ?? null);
+        // The mode the host actually requested. Note this is not `usedMultiplayerBody` - it is
+        // what was asked for, which is what the toggle represents.
+        if (typeof msg.multiplayer === "boolean") {
+            setMultiplayer(msg.multiplayer);
+        }
+        setScreen(encyclopediaScreenFrom(msg.screen));
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as EncyclopediaToWebview;
-            if (msg.type !== "entry" || msg.entry === undefined) {
-                return;
-            }
-            setEntry(msg.entry);
-            setShipName(msg.shipName ?? null);
-            // The mode the host actually requested. Note this is not `usedMultiplayerBody` - it is
-            // what was asked for, which is what the toggle represents.
-            if (typeof msg.multiplayer === "boolean") {
-                setMultiplayer(msg.multiplayer);
-            }
-            setScreen(encyclopediaScreenFrom(msg.screen));
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     const onToggleMultiplayer = (next: boolean): void => {
@@ -365,18 +368,13 @@ function App(): React.JSX.Element {
     // Everything the preview has to report about this card, in one place - see encyclopediaNotices.
     const notices = encyclopediaNotices(entry, { multiplayer, factionSlot });
     const severity = noticeSeverity(notices);
-    const noticeWord = notices.length === 1 ? "note" : "notes";
-    // Counted heading, the shape the other two editors' bars use. The warning count is only worth
-    // showing when it is not simply the total - "2 notes, 2 warnings" says the same thing twice.
-    const warnings = notices.filter((n) => n.severity === "warning").length;
-    const noticeTitle = `Notes (${notices.length}${
-        warnings > 0 && warnings < notices.length
-            ? `, ${warnings} warning${warnings === 1 ? "" : "s"}`
-            : ""
-    })`;
+    const noticeTitle = notesTitle(
+        notices.length,
+        notices.filter((n) => n.severity === "warning").length,
+    );
     const title =
         entry === null
-            ? "Encyclopedia"
+            ? l10n.t("Encyclopedia")
             : entry.displayName?.trim() || entry.objectId;
 
     return (
@@ -388,15 +386,8 @@ function App(): React.JSX.Element {
                         count={notices.length}
                         expanded={noticesOpen}
                         disabled={notices.length === 0}
-                        disabledReason={l10n.t(
-                            "Nothing to report about this card",
-                        )}
-                        title={l10n.t(
-                            "{0} {1} about this card. Press to {2} them.",
-                            notices.length,
-                            noticeWord,
-                            noticesOpen ? "hide" : "read",
-                        )}
+                        disabledReason={l10n.t("No problems")}
+                        title={notesTooltip(notices.length, noticesOpen)}
                         onClick={() => setNoticesOpen((open) => !open)}
                     />
                 }
@@ -493,7 +484,7 @@ function App(): React.JSX.Element {
                                     entry.shipNames.names.length === 0 && (
                                         <div className="dock-hint">
                                             {l10n.t(
-                                                "This object is wired up for individual names, but none could be read. See the notes for why.",
+                                                "No individual names could be read. See the notes.",
                                             )}
                                         </div>
                                     )}

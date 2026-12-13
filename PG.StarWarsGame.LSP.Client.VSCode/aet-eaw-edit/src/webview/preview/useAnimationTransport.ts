@@ -20,6 +20,7 @@ import {
     clipNamingModel,
     groupAnimations,
 } from "./animationNames";
+import { blendSeconds, goesOver } from "./clipBlend";
 import { pickTake } from "./takeRoulette";
 
 /** What useAnimationTransport reads from the rest of the preview. */
@@ -91,6 +92,9 @@ export function useAnimationTransport({
         duration: 0,
         running: false,
     });
+
+    /** The clip playing over the current one, polled like the playhead - see `goesOver`. */
+    const [overlay, setOverlay] = useState<string | null>(null);
 
     /**
      * True while the scrubber is held.
@@ -206,6 +210,28 @@ export function useAnimationTransport({
         }
     }, [playhead.time, animationLoop, roulette]);
 
+    /** How long the switch from one clip to another takes on this subject - see `clipBlend.ts`. */
+    const blendBetween = (from: string | null, to: string | null): number =>
+        from === null || to === null
+            ? 0
+            : blendSeconds(animationModel, from, to, scene?.clipSwitches);
+
+    /** Whether pressing a clip plays it over the current one rather than in its place. */
+    const playsOver = (clip: string): boolean =>
+        goesOver(animationModel, animation, clip, scene?.clipSwitches);
+
+    /**
+     * Plays an attack over the current clip, which runs on - also where it was paused: an overlay over
+     * a clip that stands still would stand still itself.
+     */
+    const playOver = (clip: string): void => {
+        if (viewportRef.current?.playOver(clip) === true) {
+            setOverlay(clip);
+            viewportRef.current.setPaused(false);
+            setAnimationPaused(false);
+        }
+    };
+
     /** Families the reader has folded away, by family id. */
     const [foldedFamilies, setFoldedFamilies] = useState<ReadonlySet<string>>(
         new Set(),
@@ -272,14 +298,19 @@ export function useAnimationTransport({
         }
     };
 
-    const pressAction = (action: AnimationAction): void =>
+    const pressAction = (action: AnimationAction): void => {
+        if (playsOver(action.takes[0].name)) {
+            playOver(pickTake(action.takes, Math.random()).name);
+            return;
+        }
         press(
             action.takes.map((take) => take.name),
             () => playAction(action),
         );
+    };
 
     const pressTake = (clip: string): void =>
-        press([clip], () => pickClip(clip));
+        playsOver(clip) ? playOver(clip) : press([clip], () => pickClip(clip));
 
     const step = (by: number): void => {
         if (orderedClips.length === 0) {
@@ -312,6 +343,10 @@ export function useAnimationTransport({
         setAnimationLoop,
         playhead,
         setPlayhead,
+        overlay,
+        setOverlay,
+        playsOver,
+        blendBetween,
         scrubbingRef,
         animations,
         animationGroups,

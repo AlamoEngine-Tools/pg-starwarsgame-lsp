@@ -1,7 +1,7 @@
 // PRV-100: arranging a preview page (#347) - the Unit page's tiles hidden, moved, put on fewer columns and given a
-// spacer, kept for every entry of the page, and reset to the default.
+// spacer, kept for every entry of the page, and reset to the default. A story's page is arranged the same way.
 import { browser, expect } from "@wdio/globals";
-import { serverReady } from "../protocol.js";
+import { command, serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import { entryHead, openOutline, openRow, panels, railClick, search, selectRow, tableReady } from "./modBrowser.js";
 
@@ -116,6 +116,26 @@ describe("PRV-100", () => {
                 "Reset did not bring the default back",
             );
             await waitFor(async () => !(await (await panelButton("Reset to default")).isEnabled()), "Reset stayed enabled");
+        });
+    });
+
+    it("arranges a story's page like any other", async () => {
+        await command("aet-eaw-edit.lsp.openStoryGraph", { campaignName: "Full_Story_Campaign_Empire", factionName: "Empire" });
+        await inNewestWebview(async () => {
+            await waitFor(async () => (await panels()).includes("Battles"), "The story's page did not open");
+            expect(await panels()).toEqual(["Header", "Battles", "Plot Files"]);
+
+            await press("Arrange tiles");
+            await (await browser.$("aside.arrange-panel")).waitForExist({ timeout: 30_000 });
+            expect(await (await browser.$(".crumbs .arranging-note")).getText()).toBe("Arranging - Story page");
+            await press("Hide tile - Plot Files");
+            await waitFor(async () => !(await panels()).includes("Plot Files"), "Plot Files stayed");
+
+            await (await panelButton("Reset to default")).click();
+            await waitFor(
+                async () => JSON.stringify(await panels()) === JSON.stringify(["Header", "Battles", "Plot Files"]),
+                "Reset did not bring the story's default back",
+            );
         });
     });
 });

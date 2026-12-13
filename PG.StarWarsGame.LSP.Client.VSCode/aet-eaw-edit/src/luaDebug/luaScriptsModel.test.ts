@@ -142,11 +142,11 @@ describe("breakAvailability", () => {
     it("refuses with the engine rule while a break is armed or a script is stopped", () => {
         assert.deepEqual(breakAvailability("breakArmed"), {
             allowed: false,
-            reason: "A break is already armed and waiting for the next Lua line",
+            reason: "A break is already armed and waiting for the next Lua line.",
         });
         assert.deepEqual(breakAvailability("suspended"), {
             allowed: false,
-            reason: "A script is stopped; continue or step first",
+            reason: "A script is stopped; continue or step first.",
         });
     });
 });

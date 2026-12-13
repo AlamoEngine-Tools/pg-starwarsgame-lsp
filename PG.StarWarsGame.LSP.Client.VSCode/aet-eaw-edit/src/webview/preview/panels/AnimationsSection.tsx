@@ -74,7 +74,7 @@ export function AnimationsSection({
                     {sets === null
                         ? l10n.t("No animations")
                         : l10n.t(
-                              "No animations named after {0}",
+                              "No animations found for the model {0}",
                               setName(sets.current),
                           )}
                 </div>
@@ -123,13 +123,10 @@ export function AnimationsSection({
                                     aria-expanded={!folded}
                                     title={
                                         folded
-                                            ? l10n.t(
-                                                  "Open {0}",
-                                                  group.label.toLowerCase(),
-                                              )
+                                            ? l10n.t("Open {0}", group.label)
                                             : l10n.t(
                                                   "Fold {0} away",
-                                                  group.label.toLowerCase(),
+                                                  group.label,
                                               )
                                     }
                                     onClick={() =>
@@ -165,6 +162,10 @@ export function AnimationsSection({
                                                 action={action}
                                                 playing={player.animation}
                                                 running={player.playing}
+                                                overlay={player.overlay}
+                                                goesOver={player.playsOver(
+                                                    action.takes[0].name,
+                                                )}
                                                 onPress={player.pressAction}
                                                 onPressTake={player.pressTake}
                                             />

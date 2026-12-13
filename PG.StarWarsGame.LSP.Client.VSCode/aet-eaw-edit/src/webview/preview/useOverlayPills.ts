@@ -184,7 +184,7 @@ export function useOverlayPills({
             title: anyReticle
                 ? l10n.t("Show targeting marks")
                 : targetable === 0
-                  ? l10n.t("Nothing here can be targeted")
+                  ? l10n.t("No targetable hardpoints")
                   : l10n.t("Reticle art unreadable - game directory not set"),
         });
     }

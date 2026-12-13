@@ -18,6 +18,7 @@ import {
     type StoryParamOptionDto,
 } from "../../../protocol";
 import { type PathDirection } from "../pathDirection";
+import { type MessageText } from "../../../shared/messageText";
 
 /** One handler per request the editor makes of its page. All of them are required. */
 export interface StoryEditorHandlers {
@@ -35,18 +36,21 @@ export interface StoryEditorHandlers {
     graphDesynced(): void;
     /** A node was picked on the canvas while simulating. */
     simNodePicked(nodeId: string): void;
-    /** A line for the page's status slot. */
-    status(message: string): void;
+    /** Why a gesture changed nothing, for the note on the canvas. */
+    status(message: MessageText): void;
     /** The set of staged commands changed. */
     pendingChanged(): void;
     /** A staged structural command needs a preview graph from the server. */
     previewRequested(): void;
     /** A command for the server that is not staged; `confirm` has the host ask first. */
-    commandRequested(payload: Record<string, unknown>, confirm?: string): void;
+    commandRequested(
+        payload: Record<string, unknown>,
+        confirm?: MessageText,
+    ): void;
     /** A destructive staged gesture: the host asks, and answers whether it is staged. */
     stageConfirmRequested(
         payload: Record<string, unknown>,
-        confirm: string,
+        confirm: MessageText,
     ): void;
     /** Nodes were moved: the host keeps where they are. */
     layoutChanged(entries: StoryLayoutEntryDto[]): void;

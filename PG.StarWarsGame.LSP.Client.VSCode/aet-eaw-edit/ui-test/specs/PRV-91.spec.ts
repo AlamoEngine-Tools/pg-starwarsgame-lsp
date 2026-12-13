@@ -1,9 +1,10 @@
 // PRV-91: a changed search, sort or pill keeps the rows a list has loaded. Load more took the list to 400 rows; the
-// next search asked for 200 again and the rows loaded by hand were gone (#379).
+// next search asked for 200 again and the rows loaded by hand were gone (#379). So they are once a search that held
+// fewer is cleared: a list remembers the most rows it had.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { foot, openOutline, pickInPill, railClick, rows, setMaxRows, tableReady, typePattern } from "./modBrowser.js";
+import { foot, openOutline, pickInPill, railClick, resetSearch, rows, setMaxRows, tableReady, typePattern } from "./modBrowser.js";
 
 const STEP = 200;
 
@@ -61,6 +62,16 @@ describe("PRV-91", () => {
             await typePattern("_");
             expect((await counted()).total).toBeGreaterThan(loaded);
             await keeps(loaded, "pattern");
+
+            // A pattern few names hold, then none: the rows it left out are loaded again.
+            await typePattern("Nebulon");
+            await browser.waitUntil(async () => (await counted()).total < STEP, { timeout: 30_000 });
+            await resetSearch();
+            await browser.waitUntil(async () => (await counted()).total > loaded, {
+                timeout: 30_000,
+                timeoutMsg: "The search was not cleared",
+            });
+            await keeps(loaded, "pattern cleared");
 
             // An origin, the one of the first row.
             const origin = (await rows())[0].byColumn.Origin;

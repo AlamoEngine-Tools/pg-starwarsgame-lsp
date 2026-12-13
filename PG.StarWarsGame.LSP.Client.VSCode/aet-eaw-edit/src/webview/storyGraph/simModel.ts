@@ -7,6 +7,11 @@
  * the wire types; the components in SimDock.tsx render them and storyGraph.tsx owns the state.
  */
 
+import {
+    nearestRate,
+    PACE_RATES,
+    type SimPace,
+} from "../../shared/simulationView";
 import * as l10n from "@vscode/l10n";
 import { compileMatcher, type SearchMode } from "../shared/searchPattern";
 
@@ -507,28 +512,14 @@ export function retryableBattle(state: StorySimStateDto): string | null {
     return state.battles?.find((b) => b.status === "lost")?.key ?? null;
 }
 
-/**
- * How fast play runs: `step` sends one tick per press and runs no timer; `custom` ticks at
- * `ticksPerSecond`. A stop on {@link SPEED_STOPS}, one ordered axis on one slider.
- */
-export interface SimPace {
-    mode: "step" | "custom";
-    ticksPerSecond: number;
-}
-
-/** Rates a slider can land on: step, then doubling up to the engine's own 30 Hz. */
-const RATES = [1, 2, 4, 8, 15, 30] as const;
-
 /** The speed slider's stops, slowest first; step is the stop below every rate. */
 export const SPEED_STOPS: readonly SimPace[] = [
     { mode: "step", ticksPerSecond: 1 },
-    ...RATES.map((ticksPerSecond) => ({
+    ...PACE_RATES.map((ticksPerSecond) => ({
         mode: "custom" as const,
         ticksPerSecond,
     })),
 ];
-
-export const DEFAULT_PACE: SimPace = { mode: "custom", ticksPerSecond: 1 };
 
 /** A stop's readout: `Step`, or ticks per second. */
 export function speedLabel(pace: SimPace): string {
@@ -540,48 +531,10 @@ export function speedStopOf(pace: SimPace): number {
     if (pace.mode === "step") {
         return 0;
     }
-    return 1 + RATES.indexOf(nearestRate(pace.ticksPerSecond));
-}
-
-function nearestRate(tps: number): (typeof RATES)[number] {
-    return RATES.reduce(
-        (best, rate) =>
-            Math.abs(rate - tps) < Math.abs(best - tps) ? rate : best,
-        RATES[0],
-    );
+    return 1 + PACE_RATES.indexOf(nearestRate(pace.ticksPerSecond));
 }
 
 /** Milliseconds between tick requests for a pace; step mode never runs a timer. */
 export function paceIntervalMs(pace: SimPace): number {
     return 1000 / Math.max(0.25, Math.min(30, pace.ticksPerSecond));
-}
-
-/**
- * A stored pace, or the default when the stored shape is not one. The old three-mode pace
- * migrates: pulse ran the 1000 ms interval, so it is 1/s; a rate between stops takes the nearest.
- */
-export function parsePace(raw: string | null): SimPace {
-    if (!raw) {
-        return DEFAULT_PACE;
-    }
-    try {
-        const parsed = JSON.parse(raw) as {
-            mode?: string;
-            ticksPerSecond?: unknown;
-        };
-        const tps = Number(parsed.ticksPerSecond);
-        if (parsed.mode === "pulse") {
-            return { mode: "custom", ticksPerSecond: 1 };
-        }
-        if (parsed.mode === "step" || parsed.mode === "custom") {
-            return {
-                mode: parsed.mode,
-                ticksPerSecond:
-                    tps > 0 ? nearestRate(tps) : DEFAULT_PACE.ticksPerSecond,
-            };
-        }
-    } catch {
-        // Not JSON: the default is fine.
-    }
-    return DEFAULT_PACE;
 }

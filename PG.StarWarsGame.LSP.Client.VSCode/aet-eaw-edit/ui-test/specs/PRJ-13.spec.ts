@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { notification, pickQuickItem, projectsReady, tabLabels } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
-import { columns, confirmDialog, openTextFile, pressAction } from "./locGrid.js";
+import { columns, confirmDialog, openTextPage, pressAction } from "./locGrid.js";
 
 const root = "C:\\temp\\aet-test-PRJ-multi";
 const dats = (project: string): string[] =>
@@ -18,17 +18,17 @@ describe("PRJ-13", () => {
     });
 
     it("opens the shared file in each project's own Mod Browser", async () => {
-        await openTextFile("Alpha", "Text files", "Shared", "MasterTextFile.csv");
+        await openTextPage("MasterTextFile.csv", "Alpha", "Shared");
         await browser.waitUntil(async () => (await browserTabs()).length === 1, { timeout: 60_000 });
         expect((await browserTabs())[0]).toMatch(/ - Alpha$/);
-        await openTextFile("Beta", "Text files", "Shared", "MasterTextFile.csv");
+        await openTextPage("MasterTextFile.csv", "Beta", "Shared");
         await browser.waitUntil(async () => (await browserTabs()).length === 2, {
             timeout: 60_000,
             timeoutMsg: "Beta's shared file revealed Alpha's browser instead of opening its own",
         });
         expect((await browserTabs())[1]).toMatch(/ - Beta$/);
         // Alpha's own file turns Alpha's browser to its page: no tab of its own.
-        await openTextFile("Alpha", "Text files", "Alpha", "MasterTextFile.csv");
+        await openTextPage("MasterTextFile.csv", "Alpha", "Alpha");
         await browser.pause(3_000);
         expect(await browserTabs()).toHaveLength(2);
         expect((await tabLabels()).filter((t) => t.startsWith("Loc: "))).toEqual([]);

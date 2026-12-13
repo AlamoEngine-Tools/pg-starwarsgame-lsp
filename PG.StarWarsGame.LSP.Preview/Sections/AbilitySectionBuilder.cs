@@ -22,6 +22,8 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 /// </summary>
 public sealed class AbilitySectionBuilder(IMessageCatalog messages)
 {
+    private const string BlastType = "BLAST";
+
     /// <summary>
     ///     The abilities the subject declares, with whatever each one drives on the model.
     /// </summary>
@@ -73,7 +75,10 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
                 bound.For(ability.Type),
                 animations.FirstOrDefault(IsDeploy),
                 animations.FirstOrDefault(IsUndeploy),
-                Modifiers(ability));
+                Modifiers(ability),
+                ChargeUpSeconds: ability.Type.Equals(BlastType, StringComparison.OrdinalIgnoreCase)
+                    ? BlastCharge(effective)
+                    : null);
 
             // The Alternate_* trio is read here and not carried on the DTO: they are localisation
             // KEYS and an icon NAME, none of which the client can do anything with. What it wants is
@@ -116,6 +121,24 @@ public sealed class AbilitySectionBuilder(IMessageCatalog messages)
         }
 
         return modifiers;
+    }
+
+    /// <summary>
+    ///     How long the type's blast builds up, off the first <c>Blast_Ability</c> block of its
+    ///     <c>Abilities</c> list, or null where the list has none.
+    /// </summary>
+    /// <remarks>
+    ///     Measured in the game: a time not above 0 is taken as 1. That an unwritten one is 0, and so 1
+    ///     as well, is inferred.
+    /// </remarks>
+    private static float? BlastCharge(EffectiveObject effective)
+    {
+        var fragment = effective.FragmentOf("Abilities");
+        if (string.IsNullOrWhiteSpace(fragment)
+            || UnitAbilityReader.ReadBlocks(fragment, "Blast_Ability").FirstOrDefault() is not { } block)
+            return null;
+
+        return EngineNumber.ReadFloat(block.Tag("Charge_Up_Seconds")) is > 0 and var seconds ? seconds : 1f;
     }
 
     /// <summary>

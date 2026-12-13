@@ -214,18 +214,18 @@ describe("uniformSourceFor", () => {
 describe("collectUniformDefaults", () => {
     it("reads a default initialiser, dropping the HLSL float suffix", () => {
         const defaults = collectUniformDefaults(
-            "float4 m_lightAmbient : GLOBAL_AMBIENT = {0.2f, 0.2f, 0.2f, 1.0f};",
+            "float4 m_lightAmbient : GLOBAL_AMBIENT = {0.1f, 0.3f, 0.5f, 0.7f};",
         );
 
-        assert.deepEqual(defaults.get("m_lightAmbient"), [0.2, 0.2, 0.2, 1.0]);
+        assert.deepEqual(defaults.get("m_lightAmbient"), [0.1, 0.3, 0.5, 0.7]);
     });
 
     it("handles a negative and a bare integer", () => {
         const defaults = collectUniformDefaults(
-            "float2 m_distanceFadeVals : DISTANCE_FADE_VALS = { -0.0001,1000.0f };",
+            "float2 m_distanceFadeVals : DISTANCE_FADE_VALS = { -0.25,40 };",
         );
 
-        assert.deepEqual(defaults.get("m_distanceFadeVals"), [-0.0001, 1000.0]);
+        assert.deepEqual(defaults.get("m_distanceFadeVals"), [-0.25, 40]);
     });
 
     it("flattens an array of matrices spread over many lines", () => {
@@ -304,17 +304,17 @@ sampler BaseSampler = sampler_state
 
     it("reads several, which every bump shader declares", () => {
         const links = collectSamplerTextures(`
-sampler BaseSampler = sampler_state { Texture = (BaseTexture); };
-sampler NormalSampler = sampler_state { Texture = (NormalTexture); };
-sampler GlossSampler = sampler_state { Texture = (GlossTexture); };
+sampler HullSampler = sampler_state { Texture = (HullPicture); };
+sampler DentSampler = sampler_state { Texture = (DentPicture); };
+sampler ShineSampler = sampler_state { Texture = (ShinePicture); };
 `);
 
         assert.deepEqual(
             [...links],
             [
-                ["BaseSampler", "BaseTexture"],
-                ["NormalSampler", "NormalTexture"],
-                ["GlossSampler", "GlossTexture"],
+                ["HullSampler", "HullPicture"],
+                ["DentSampler", "DentPicture"],
+                ["ShineSampler", "ShinePicture"],
             ],
         );
     });
@@ -451,11 +451,11 @@ describe("collectUniformDefaults, on annotated material parameters", () => {
     // whole diffuse term, so every translated model rendered BLACK.
     it("reads a default that sits behind an annotation block", () => {
         const defaults = collectUniformDefaults(
-            'float3 Diffuse < string UIName="Diffuse"; string UIType = "ColorSwatch"; > ' +
-                "= {1.0f, 1.0f, 1.0f };\n",
+            'float3 Diffuse < string UIName="Example"; int UIOrder = 4; > ' +
+                "= {0.5f, 0.25f, 1 };\n",
         );
 
-        assert.deepEqual(defaults.get("Diffuse"), [1, 1, 1]);
+        assert.deepEqual(defaults.get("Diffuse"), [0.5, 0.25, 1]);
     });
 
     it("does not mistake numbers inside the annotation for the value", () => {
@@ -469,9 +469,9 @@ describe("collectUniformDefaults, on annotated material parameters", () => {
     it("still reads one behind a semantic", () => {
         assert.deepEqual(
             collectUniformDefaults(
-                "float4 m_lightScale : LIGHT_SCALE = { 1.0f, 1.0f, 1.0f, 1.0f };",
+                "float4 m_lightScale : LIGHT_SCALE = { 2, 3.0f, 4, 5.0f };",
             ).get("m_lightScale"),
-            [1, 1, 1, 1],
+            [2, 3, 4, 5],
         );
     });
 

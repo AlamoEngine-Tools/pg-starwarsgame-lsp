@@ -44,7 +44,7 @@ import { RightDock } from "./shared/RightDock";
 import { SeverityTag } from "./shared/SeverityTag";
 import { TransportBar } from "./shared/TransportBar";
 import { useFlyoutBesideDock } from "./shared/useFlyoutBesideDock";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { alignedViews, type ClipView } from "./sound/clipView";
 import { soundCanvasCss } from "./sound/soundCanvasCss";
 import { SoundClip } from "./sound/SoundClip";
@@ -324,17 +324,15 @@ function App(): React.JSX.Element {
         detailsBox,
     );
 
+    useHostMessages<SoundPlayerToWebview>((msg) => {
+        if (msg.type === "subject") {
+            setSubject(msg);
+            setIndex(0);
+            setViews([]);
+        }
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as SoundPlayerToWebview;
-            if (msg.type === "subject") {
-                setSubject(msg);
-                setIndex(0);
-                setViews([]);
-            }
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     const readings = useReadings(subject);
@@ -562,7 +560,7 @@ function App(): React.JSX.Element {
                         disabledReason={
                             failed
                                 ? (reading.reason ?? "")
-                                : l10n.t("Nothing to report about this sound")
+                                : l10n.t("No problems")
                         }
                         onClick={() => undefined}
                     />
@@ -824,9 +822,8 @@ function App(): React.JSX.Element {
                                     </>
                                 }
                                 clock={l10n.t(
-                                    "{0}{1}{2}s",
+                                    "{0} / {1}s",
                                     playback.position.toFixed(2),
-                                    " / ",
                                     playback.duration.toFixed(2),
                                 )}
                                 middle={

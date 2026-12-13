@@ -13,7 +13,7 @@ import {
     canvasEdgeStyle,
 } from "../canvasEdgeStyle";
 import { zoomAboutCentre } from "../canvasZoom";
-import { mergePoint } from "../edgeRoute";
+import { mergePoint, type RoutePoint } from "../edgeRoute";
 import { LINE_RATIO, createLabelSizer, wrapLabel } from "../lodLabel";
 import { lodShape } from "../lodShape";
 import { blockLook, overviewLevel } from "../overviewLook";
@@ -27,15 +27,25 @@ import {
     LABEL_PAD,
     LABEL_SAMPLE,
 } from "./constants";
-import { type EditorCore } from "./core";
-import { edgeTracer, rewardLinkedOf } from "./edgeTrace";
+import { type EditorCore, toGraph } from "./core";
+import {
+    canvasDrawsEdges,
+    edgeTracer,
+    keyOf,
+    rewardLinkedOf,
+} from "./edgeTrace";
 import { type EditorHandle } from "./handle";
 import { drawGround } from "./groundDraw";
 import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
 import { EVENT_BORDER, rewardStripTop } from "./node";
 import { type NodeOps } from "./nodeOps";
-import { drawBlock, drawPlate } from "./overviewDraw";
+import {
+    arrowheadSize,
+    drawBlock,
+    drawPlate,
+    traceArrowhead,
+} from "./overviewDraw";
 
 export function viewHandle(
     core: EditorCore,
@@ -82,12 +92,7 @@ export function viewHandle(
             clientX: number,
             clientY: number,
         ): { x: number; y: number } {
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            return {
-                x: (clientX - rect.left - x) / k,
-                y: (clientY - rect.top - y) / k,
-            };
+            return toGraph(core, clientX, clientY);
         },
         centerNode(nodeId: string): void {
             // Flash the node so it's findable in a large graph. Toggle a class on the node's DOM
@@ -232,7 +237,7 @@ export function viewHandle(
             // showing the overview instead of real nodes. This used to test `windowed` alone, on
             // the assumption that a small graph is always fully mounted - no longer true now that
             // zooming out unmounts one, which left a blank canvas rather than an overview.
-            if (!core.windowed && !core.lodActive) {
+            if (!canvasDrawsEdges(core)) {
                 return;
             }
             const { k, x, y } = area.area.transform;
@@ -240,11 +245,16 @@ export function viewHandle(
             // every zoom - straight lines across a large campaign zoomed out were a tangle (the
             // maintainer, 2026-12-08). Output (right) → input (left) to match the left-to-right
             // layout. Drawn for ALL edges (windowed mode mounts no rete connections), so connections
-            // are consistent regardless of what's on screen. The merge and waypoint dots only from
-            // K_LABEL up: below it they are smaller than a pixel.
+            // are consistent regardless of what's on screen. The arrowheads and the merge and
+            // waypoint dots only from K_LABEL up: below it the dots are smaller than a pixel, and a
+            // campaign's arrowheads run into each other.
             const trace = edgeTracer(core, ctx, { k, x, y, w, h });
-            const showDots = k >= K_LABEL;
+            const showMarks = k >= K_LABEL;
+            const headSize = arrowheadSize(k);
+            // The sizes a mounted edge draws them in.
             const mergeRadius = 4 * k;
+            const cornerRadius = 5 * k;
+            const picked = session.mode === "edit" ? core.cornerPicked : null;
             // Coloured as a mounted connection is - Requires in its branch's colour, other kinds in
             // theirs (see canvasEdgeStyle) - and bucketed by style, so a frame is one stroke per
             // distinct style rather than one per edge. No glow: that is what was too slow.
@@ -278,33 +288,65 @@ export function viewHandle(
                 ctx.lineWidth = plain ? 1 : 1.5;
                 ctx.setLineDash(style.dash as number[]);
                 ctx.beginPath();
-                // The hollow dots on the lines: merge points and waypoints, each drawn once.
-                const dots = new Map<string, { x: number; y: number }>();
-                const dot = (at: { x: number; y: number }): void => {
-                    dots.set(`${at.x},${at.y}`, {
-                        x: at.x * k + x,
-                        y: at.y * k + y,
-                    });
-                };
+                // The marks on the lines, each drawn once: the arrowheads, and over them the hollow
+                // dots of merge points and waypoints.
+                const heads = new Map<string, RoutePoint>();
+                const dots = new Map<string, RoutePoint & { r: number }>();
+                let pickedAt: RoutePoint | null = null;
+                const onScreen = (at: RoutePoint): RoutePoint => ({
+                    x: at.x * k + x,
+                    y: at.y * k + y,
+                });
                 for (const e of bucketEdges) {
-                    const traced = trace(e);
-                    if (traced && showDots) {
-                        if (traced.merges) {
-                            dot(mergePoint(traced.end));
-                        }
-                        traced.waypoints.forEach(dot);
+                    const run = trace(e);
+                    if (!run || !showMarks) {
+                        continue;
+                    }
+                    const { end } = run;
+                    heads.set(`${end.x},${end.y}`, onScreen(end));
+                    if (run.merges) {
+                        const at = mergePoint(end);
+                        dots.set(`${at.x},${at.y}`, {
+                            ...onScreen(at),
+                            r: mergeRadius,
+                        });
+                    }
+                    for (const at of run.waypoints) {
+                        dots.set(`${at.x},${at.y}`, {
+                            ...onScreen(at),
+                            r: cornerRadius,
+                        });
+                    }
+                    if (picked?.key === keyOf(e)) {
+                        pickedAt = run.waypoints[picked.index] ?? null;
                     }
                 }
                 ctx.stroke();
+                ctx.setLineDash([]);
+                if (heads.size > 0) {
+                    ctx.fillStyle = colour("--colour-data-neutral");
+                    ctx.beginPath();
+                    for (const at of heads.values()) {
+                        traceArrowhead(ctx, at.x, at.y, headSize);
+                    }
+                    ctx.fill();
+                }
                 if (dots.size > 0) {
-                    ctx.setLineDash([]);
                     ctx.fillStyle = colour("--colour-panel");
                     ctx.beginPath();
                     for (const at of dots.values()) {
-                        ctx.moveTo(at.x + mergeRadius, at.y);
-                        ctx.arc(at.x, at.y, mergeRadius, 0, 2 * Math.PI);
+                        ctx.moveTo(at.x + at.r, at.y);
+                        ctx.arc(at.x, at.y, at.r, 0, 2 * Math.PI);
                     }
                     ctx.fill();
+                    ctx.stroke();
+                }
+                // The corner Delete removes, heavier, as the focused one is on a mounted edge.
+                if (pickedAt !== null) {
+                    const at = onScreen(pickedAt);
+                    ctx.lineWidth *= 2;
+                    ctx.beginPath();
+                    ctx.arc(at.x, at.y, cornerRadius, 0, 2 * Math.PI);
                     ctx.stroke();
                 }
             }

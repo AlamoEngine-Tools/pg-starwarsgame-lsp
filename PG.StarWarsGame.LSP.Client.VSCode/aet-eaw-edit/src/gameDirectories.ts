@@ -5,6 +5,7 @@
 // check is unit-tested.
 
 import * as l10n from "@vscode/l10n";
+import { type MessageText, sentence } from "./shared/messageText";
 
 /**
  * Why a game directory setting names no game, or undefined when it does or is not set (#393).
@@ -17,7 +18,7 @@ export function gameDirectoryProblem(
     setting: string,
     directory: string,
     isDirectory: (folder: string) => boolean,
-): string | undefined {
+): MessageText | undefined {
     const trimmed = directory.replace(/[\\/]+$/, "");
     if (!trimmed) {
         return undefined;
@@ -30,16 +31,20 @@ export function gameDirectoryProblem(
     const cut = Math.max(trimmed.lastIndexOf("\\"), trimmed.lastIndexOf("/"));
     const name = trimmed.slice(cut + 1);
     if (cut > 0 && name.toLowerCase() === "data") {
-        return l10n.t(
-            'EaWEdit: "{0}" points at the Data folder itself - {1}. Set it to the folder above - {2}',
-            setting,
-            directory,
-            trimmed.slice(0, cut),
+        return sentence(
+            l10n.t(
+                'EaWEdit: "{0}" points at the Data folder itself - {1}. Set it to the folder above - {2}',
+                setting,
+                directory,
+                trimmed.slice(0, cut),
+            ),
         );
     }
-    return l10n.t(
-        'EaWEdit: "{0}" holds no Data folder - {1}. Fix it, or clear it to find the game by itself.',
-        setting,
-        directory,
+    return sentence(
+        l10n.t(
+            'EaWEdit: "{0}" holds no Data folder - {1}. Fix it, or clear it to find the game by itself.',
+            setting,
+            directory,
+        ),
     );
 }

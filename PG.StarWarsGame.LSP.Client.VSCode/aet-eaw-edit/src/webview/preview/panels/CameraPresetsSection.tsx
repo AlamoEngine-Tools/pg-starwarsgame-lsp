@@ -254,7 +254,7 @@ export function CameraPresetsSection({
                 }
                 value={
                     boundRule === null
-                        ? l10n.t("Nothing")
+                        ? l10n.t("None")
                         : (cameraPresets.find(
                               (p) => p.id === boundRule.presetId,
                           )?.name ?? l10n.t("Deleted preset"))
@@ -274,7 +274,7 @@ export function CameraPresetsSection({
                         cameraPresets.length === 0
                             ? l10n.t("No camera preset to bind")
                             : bindTargets.length === 0
-                              ? l10n.t("Nothing to bind a camera preset to")
+                              ? l10n.t("No object to bind to")
                               : l10n.t("Camera preset to bind")
                     }
                     disabled={

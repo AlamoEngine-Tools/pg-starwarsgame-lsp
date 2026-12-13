@@ -55,7 +55,7 @@ describe("catalogue texts", () => {
         assert.equal(kind("Suppression_NoRules"), "sentence");
     });
 
-    it("takes a bundle text shown as a notification for a sentence", () => {
+    it("takes a bundle text marked as a message for a sentence", () => {
         const bundle = {"Save failed": "Save failed", "Not now": "Not now", Shown: "Shown"};
         const calls = [
             {text: "Save failed", label: false, message: true},

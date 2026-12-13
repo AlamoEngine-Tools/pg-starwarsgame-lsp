@@ -40,7 +40,7 @@ import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { RightDock } from "./shared/RightDock";
 import { SeverityTag } from "./shared/SeverityTag";
 import { StageSlots } from "./shared/Stage";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { ZoomSlider } from "./shared/ZoomSlider";
 import {
     DEFAULT_TEXTURE_VIEW,
@@ -201,10 +201,14 @@ const Shell = styled.div`
         border-radius: var(--radius-3);
         cursor: pointer;
     }
-    .mip-row:hover {
+    .mip-row:hover:not(:disabled) {
         ${hoverGround}
     }
-    .mip-row[aria-pressed="true"] {
+    .mip-row:disabled {
+        cursor: default;
+        color: var(--colour-faint);
+    }
+    .mip-row[aria-pressed="true"]:not(:disabled) {
         ${selectedGround}
         outline: var(--space-1) solid var(--colour-focus);
     }
@@ -269,23 +273,21 @@ function App(): React.JSX.Element {
     const drag = useRef<{ x: number; y: number; pan: Point } | null>(null);
     const box = useBox(stageRef);
 
+    useHostMessages<TextureViewerToWebview>((msg) => {
+        if (msg.type === "subject") {
+            setShown({ subject: msg, reading: readingOf(msg) });
+            // The level, zoom and pan are the texture's; the rest is how the reader looks.
+            setView((v) => ({
+                ...v,
+                mip: 0,
+                zoom: null,
+                pan: { x: 0, y: 0 },
+            }));
+            setReadout(null);
+        }
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as TextureViewerToWebview;
-            if (msg.type === "subject") {
-                setShown({ subject: msg, reading: readingOf(msg) });
-                // The level, zoom and pan are the texture's; the rest is how the reader looks.
-                setView((v) => ({
-                    ...v,
-                    mip: 0,
-                    zoom: null,
-                    pan: { x: 0, y: 0 },
-                }));
-                setReadout(null);
-            }
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     // A texture shown no more is let go of on the GPU.
@@ -393,7 +395,7 @@ function App(): React.JSX.Element {
                         disabledReason={
                             failed
                                 ? (shown.reading.reason ?? "")
-                                : l10n.t("Nothing to report about this texture")
+                                : l10n.t("No problems")
                         }
                         onClick={() => undefined}
                     />
@@ -507,6 +509,13 @@ function App(): React.JSX.Element {
                                         <button
                                             type="button"
                                             className="mip-row"
+                                            disabled={failed}
+                                            title={
+                                                failed
+                                                    ? (shown.reading.reason ??
+                                                      undefined)
+                                                    : undefined
+                                            }
                                             aria-pressed={
                                                 l.level === level?.level
                                             }

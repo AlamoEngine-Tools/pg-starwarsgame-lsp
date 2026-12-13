@@ -476,7 +476,8 @@ describe("PRV-95", () => {
                 { name: "prv95_blast", kind: "SFX event - 3 sounds" },
                 "The player does not open the event",
             );
-            // Each sample's line: its Text_ID key, as the fixture's project holds no text for it.
+            // Each sample's line, labelled as the event's text: its Text_ID key, as the fixture's project holds no
+            // text for it.
             let lines: string[] = [];
             await browser
                 .waitUntil(
@@ -496,8 +497,8 @@ describe("PRV-95", () => {
                     );
                 });
             expect(lines).toEqual([
-                "TEXT_SFX_PRV95_TONE - no text",
-                "TEXT_SFX_PRV95_SILENCE - no text",
+                "Event text (no subtitle): TEXT_SFX_PRV95_TONE - no text",
+                "Event text (no subtitle): TEXT_SFX_PRV95_SILENCE - no text",
             ]);
 
             /** The sample that is selected, and whether the event's card reads as playing. */

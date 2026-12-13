@@ -156,13 +156,82 @@ describe("readTexture", () => {
             facts: null,
             reason: "Damaged or unsupported DDS file",
         });
-        assert.equal(
-            readTexture(TWO_BY_TWO_PNG.slice(0, 40)).reason,
-            "Damaged or unsupported PNG file",
-        );
+        assert.deepEqual(readTexture(TWO_BY_TWO_PNG.slice(0, 20)), {
+            texture: null,
+            facts: null,
+            reason: "Damaged or unsupported PNG file",
+        });
         assert.equal(
             readTexture(new Uint8Array([1, 2, 3])).reason,
             "Not a DDS, PNG or TGA file",
         );
+    });
+
+    it("keeps what the header says of a DDS no decoder reads (#498)", () => {
+        // Cut off in its texels: the header is whole.
+        const cut = file(ddsHeader(64, 7, 0x4, "DXT5", 0), 100);
+        assert.deepEqual(readTexture(cut), {
+            texture: null,
+            facts: {
+                width: 64,
+                height: 64,
+                format: "DDS - DXT5",
+                mips: 7,
+                alpha: true,
+            },
+            reason: "Damaged or unsupported DDS file",
+        });
+
+        // A compression the decoder does not take: the header names it, and says nothing of alpha.
+        assert.deepEqual(
+            readTexture(file(ddsHeader(64, 1, 0x4, "DX10", 0), 4096)).facts,
+            {
+                width: 64,
+                height: 64,
+                format: "DDS - DX10",
+                mips: 1,
+                alpha: null,
+            },
+        );
+
+        // A mip count no chain of the size has is the whole chain at most.
+        assert.equal(
+            readTexture(file(ddsHeader(64, 1 << 30, 0x4, "DXT5", 0), 0)).facts
+                ?.mips,
+            7,
+        );
+        assert.equal(
+            readTexture(file(ddsHeader(0, 1, 0x4, "DX10", 0), 0)).facts,
+            null,
+        );
+    });
+
+    it("keeps what the header says of a PNG and a TGA no decoder reads (#498)", () => {
+        assert.deepEqual(readTexture(TWO_BY_TWO_PNG.slice(0, 40)), {
+            texture: null,
+            facts: {
+                width: 2,
+                height: 2,
+                format: "PNG",
+                mips: 1,
+                alpha: true,
+            },
+            reason: "Damaged or unsupported PNG file",
+        });
+
+        // Indexed, with the 32-bit palette the decoder does not take.
+        const indexed = new Uint8Array(18 + 4 + 4);
+        indexed.set([0, 1, 1, 0, 0, 1, 0, 32, 0, 0, 0, 0, 2, 0, 2, 0, 8, 0]);
+        assert.deepEqual(readTexture(indexed), {
+            texture: null,
+            facts: {
+                width: 2,
+                height: 2,
+                format: "TGA",
+                mips: 1,
+                alpha: true,
+            },
+            reason: "Damaged or unsupported TGA file",
+        });
     });
 });

@@ -51,7 +51,7 @@ public abstract class ListMapSmokeTestBase<TFixture>(TFixture fixture) : IClassF
 
         var dropped = Assert.Single(presence);
         Assert.Equal(DiagnosticSeverity.Error, dropped.Severity);
-        Assert.Contains("'Atention' is none", dropped.Message.Text());
+        Assert.Contains("starts with 'Atention', which is no ", dropped.Message.Text());
         var lines = text.Split('\n');
         Assert.Contains("Atention", lines[dropped.Range.Start.Line]);
     }

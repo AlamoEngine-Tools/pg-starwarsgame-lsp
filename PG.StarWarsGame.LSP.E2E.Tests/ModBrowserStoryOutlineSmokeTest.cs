@@ -94,6 +94,50 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
     }
 
     /// <summary>
+    ///     Who plays a campaign's factions, for every campaign of the workspace against the plots feed, which
+    ///     the Mod Browser's rows do not read: the player's faction, a human's, or an AI's with its type, and
+    ///     the player's first. The roles are worked out here from the feed's two facts, the faction played and
+    ///     each faction's control type.
+    /// </summary>
+    [Fact]
+    public async Task EveryCampaign_ListsItsStoriesWithTheRolesThePlotsFeedGivesAsync()
+    {
+        await ReadyAsync();
+        using var cts = Timeout();
+        var plots = await fixture.Client.SendRequest(new GetStoryPlotsParams(), cts.Token);
+        Assert.NotEmpty(plots.Campaigns);
+
+        var roles = new List<string?>();
+        foreach (var campaign in plots.Campaigns)
+        {
+            var stories = await RowsAsync(new SymbolStep(CampaignList, campaign.Name),
+                StoryOutlineSource.FactionsPage, cts.Token);
+
+            var expected = campaign.Factions
+                .Select(f => (f.Faction, Role: RoleOf(f, campaign.PlayerFaction)))
+                .ToList();
+            Assert.Equal(
+                expected.Select(e => $"{campaign.Name}: {e.Faction} {e.Role}").Order(StringComparer.Ordinal),
+                stories.Rows.Select(r => $"{campaign.Name}: {r.ListedAs} {r.Value}").Order(StringComparer.Ordinal));
+            if (expected.Any(e => e.Role?.StartsWith("player", StringComparison.Ordinal) == true))
+                Assert.StartsWith("player", stories.Rows[0].Value, StringComparison.Ordinal);
+            roles.AddRange(expected.Select(e => e.Role));
+        }
+
+        Assert.Contains(roles, r => r is not null);
+        return;
+
+        static string? RoleOf(StoryFactionDto faction, string? played)
+        {
+            var type = string.IsNullOrWhiteSpace(faction.Control) ? null : faction.Control.Trim();
+            var human = string.Equals(type, "Human", StringComparison.OrdinalIgnoreCase);
+            if (string.Equals(faction.Faction, played, StringComparison.OrdinalIgnoreCase))
+                return type is null || human ? "player" : "player:" + type;
+            return type is null ? null : human ? "human" : "ai:" + type;
+        }
+    }
+
+    /// <summary>
     ///     UC-1 in the campaign view's shape: a campaign lists its stories in its own place, each as
     ///     its faction with who plays it, and a story lists its plot files, battles and script in its.
     /// </summary>
@@ -121,13 +165,13 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         Assert.Equal(
             [new SymbolAction("definition", null), new SymbolAction(StoryOutlineSource.GraphAction, null)],
             story.Actions);
-        // Opened, it is a preview page as every entry's is: who it is, its plot files and its battles.
+        // Opened, it is a preview page as every entry's is: who it is, its battles and its plot files.
         var page = await fixture.Client.SendRequest(new GetSymbolPreviewParams(StoryPage, Story), cts.Token);
         Assert.Equal("story", page.Adapter);
         Assert.Equal(
-            [null, StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation],
+            [null, StoryOutlineSource.BattlesRelation, StoryOutlineSource.PlotFilesPage],
             page.Tiles.Select(t => t.Relation));
-        Assert.True(page.Tiles[2].Count > 0);
+        Assert.True(page.Tiles[1].Count > 0);
         Assert.Equal(
         [
             StoryOutlineSource.PlotFilesPage, StoryOutlineSource.BattlesRelation, StoryOutlineSource.ScriptReference

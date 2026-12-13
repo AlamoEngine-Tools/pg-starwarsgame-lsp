@@ -20,7 +20,10 @@ public sealed class AnimationPlayersTest
     private const string PlayedThroughOverride = "playedThroughOverride";
 
     private static readonly string[] s_objects =
-        ["Rebel_Trooper", "Rebel_Veteran", "Sand_Person", "Sand_Chief", "Space_Thing", "Statue"];
+    [
+        "Rebel_Trooper", "Rebel_Veteran", "Sand_Person", "Sand_Chief", "Space_Thing", "Statue", "Planet_One",
+        "Walker", "Walker_Borrowing"
+    ];
 
     private static XmlTagDefinition Model(string name)
     {
@@ -37,6 +40,17 @@ public sealed class AnimationPlayersTest
                      "Space_Model_Anim_Override_Name"
                  })
             builder.WithTag(Model(tag));
+        foreach (var tag in new[] { "Galactic_Model_Name", "GUI_Model_Name", "Model_To_Attach" })
+            builder.WithTag(Model(tag));
+        builder.WithTag(new XmlTagDefinition
+        {
+            Tag = "Land_Terrain_Model_Mapping", ValueType = XmlValueType.TupleList, MultipleAllowed = true,
+            Slots =
+            [
+                new TupleSlotDefinition { Label = "Environment", ReferenceKind = ReferenceKind.Enum },
+                new TupleSlotDefinition { Label = "Model", ReferenceKind = ReferenceKind.ModelFile }
+            ]
+        });
         return builder.Build();
     }
 
@@ -74,6 +88,26 @@ public sealed class AnimationPlayersTest
                 ],
                 // A model nothing animates.
                 "Statue" => [new VariantTag("Land_Model_Name", "W_STATUE.ALO", "", 0)],
+                // Two tags for one model, as the shipped planets have: one object, listed once.
+                "Planet_One" =>
+                [
+                    new VariantTag("Galactic_Model_Name", "W_PLANET.ALO", "", 0),
+                    new VariantTag("GUI_Model_Name", "w_planet.alo", "", 1)
+                ],
+                // Another model on each map environment, which stands in for the land model.
+                "Walker" =>
+                [
+                    new VariantTag("Land_Model_Name", "W_WALKER.ALO", "", 0),
+                    new VariantTag("Land_Terrain_Model_Mapping", "Desert, W_WALKER_D.ALO, Arctic, W_WALKER_A.ALO", "",
+                        1)
+                ],
+                "Walker_Borrowing" =>
+                [
+                    new VariantTag("Land_Terrain_Model_Mapping", "Desert, W_WALKER_D.ALO, Arctic, W_WALKER_A.ALO", "",
+                        0),
+                    new VariantTag("Land_Model_Anim_Override_Name", "W_PLANET.ALO", "", 1)
+                ],
+                "HP_Gun" => [new VariantTag("Model_To_Attach", "W_GUN.ALO", "", 0)],
                 _ => null
             };
         }
@@ -84,6 +118,8 @@ public sealed class AnimationPlayersTest
         var symbols = s_objects
             .Select((id, i) => new GameSymbol(id, GameSymbolKind.XmlObject, "GameObjectType",
                 new FileOrigin(Units, 2 + 10 * i, 4), null))
+            .Append(new GameSymbol("HP_Gun", GameSymbolKind.XmlObject, "HardPoint", new FileOrigin(Units, 900, 4),
+                null))
             .ToList();
         return GameIndex.Empty with
         {
@@ -98,7 +134,11 @@ public sealed class AnimationPlayersTest
                 // A type the game's table does not hold, and a take after a gap: neither is ever loaded.
                 "data/art/models/ri_infantry_transition_00.ala", "data/art/models/ri_infantry_move_01.ala",
                 // The clips of a model whose only object borrows another's.
-                "data/art/models/ni_sand_idle_00.ala"
+                "data/art/models/ni_sand_idle_00.ala",
+                "data/art/models/w_planet.alo", "data/art/models/w_planet_idle_00.ala",
+                "data/art/models/w_walker.alo", "data/art/models/w_walker_d.alo", "data/art/models/w_walker_a.alo",
+                "data/art/models/w_walker_d_idle_00.ala",
+                "data/art/models/w_gun.alo", "data/art/models/w_gun_attack_00.ala"
             ], [])
         };
     }
@@ -148,6 +188,33 @@ public sealed class AnimationPlayersTest
 
         Assert.Empty(Players(relations, "ni_sand_idle_00.ala", PlayedBy));
         Assert.Empty(Players(relations, "ni_sand_idle_00.ala", PlayedThroughOverride));
+    }
+
+    /// <summary>
+    ///     Every tag that names a model names one that plays its clips: a planet's galactic and interface
+    ///     models, the models a map environment puts in the land model's place, a hardpoint's own.
+    /// </summary>
+    [Fact]
+    public void AClip_IsPlayedByTheObjectsThatNameItsModel_ThroughAnyModelTag()
+    {
+        var relations = Relations();
+
+        Assert.Equal(["Planet_One"], Players(relations, "w_planet_idle_00.ala", PlayedBy));
+        Assert.Equal(["Walker"], Players(relations, "w_walker_d_idle_00.ala", PlayedBy));
+        Assert.Equal(["HP_Gun"], Players(relations, "w_gun_attack_00.ala", PlayedBy));
+    }
+
+    /// <summary>
+    ///     A map environment's model stands in for the land model, and takes the land override with it. The
+    ///     object is listed once, with every model of its own the clip moves.
+    /// </summary>
+    [Fact]
+    public void AMapEnvironmentsModel_TakesTheLandOverride()
+    {
+        var rows = Relations().Rows("animations", "w_planet_idle_00.ala", PlayedThroughOverride);
+
+        Assert.NotNull(rows);
+        Assert.Equal([("Walker_Borrowing", "W_WALKER_D.ALO, W_WALKER_A.ALO")], rows.Select(r => (r.Id, r.Value)));
     }
 
     [Theory]

@@ -15,7 +15,7 @@ import {
 } from "./loadedPart";
 import { alamoBoneName, alamoNodeName } from "./skeleton";
 import { type MaterialExtras, resolveMaterial } from "./materials";
-import { clipsSay, poseSays } from "./boneVisibility";
+import { clipsSay, poseSays, shownByFile } from "./boneVisibility";
 import { runningClips } from "./clipEnd";
 import { skinVisibilityBone } from "./skinBone";
 import {
@@ -35,6 +35,7 @@ import { setMeshDrawn } from "./meshVisibility";
 import { type AddPartOptions } from "./viewportTypes";
 import { type ViewportContext } from "./viewportContext";
 import { type ParsedModel, partOf } from "./parsedModel";
+import { type MessageText } from "../../shared/messageText";
 
 /**
  * The bone whose track speaks for a mesh: for a skinned mesh the bone of `skinVisibilityBone`, else
@@ -359,8 +360,8 @@ export class PartAssembly {
      * carrying it has landed. A request that resolves later simply stops being reported, so this
      * can be read at any time without a stale backlog.
      */
-    unresolvedAttachments(): string[] {
-        const problems: string[] = [];
+    unresolvedAttachments(): MessageText[] {
+        const problems: MessageText[] = [];
 
         for (const request of this.attachRequests.values()) {
             const parent = this.context.parts.get(request.partId);
@@ -757,7 +758,7 @@ export class PartAssembly {
             const said =
                 bone === undefined
                     ? undefined
-                    : clipsSay(running, alamoNodeName(bone));
+                    : clipsSay(running, alamoNodeName(bone), shownByFile(bone));
             const facts: RowFacts = {
                 ...meshSwitches(
                     extras,

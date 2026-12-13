@@ -36,6 +36,9 @@ public static class GameTextureName
     /// <summary>The extension the game falls back to when the name as written does not exist.</summary>
     public const string FallbackExtension = ".dds";
 
+    /// <summary>Where the game keeps the textures a name without a path means.</summary>
+    public const string Directory = "Data/Art/Textures/";
+
     private const string PngExtension = ".png";
     private const string TgaExtension = ".tga";
 

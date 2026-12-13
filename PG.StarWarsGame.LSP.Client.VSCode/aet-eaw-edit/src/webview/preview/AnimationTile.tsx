@@ -24,6 +24,8 @@ export function AnimationTile({
     action,
     playing,
     running,
+    overlay = null,
+    goesOver = false,
     onPress,
     onPressTake,
 }: {
@@ -35,12 +37,17 @@ export function AnimationTile({
      * but the card no longer reads as playing.
      */
     running: boolean;
+    /** The clip playing over that one, so its card reads as active too. */
+    overlay?: string | null;
+    /** Whether pressing the card plays its clip over the current one, as the unit does in the game. */
+    goesOver?: boolean;
     /** This card pressed - the caller plays, pauses, resumes or replays, and draws the take. */
     onPress: (action: AnimationAction) => void;
     /** One named take pressed, chosen by hand. */
     onPressTake: (clip: string) => void;
 }): React.JSX.Element {
     const mine = action.takes.some((take) => take.name === playing);
+    const over = action.takes.some((take) => take.name === overlay);
     const advancing = mine && running;
     const several = action.takes.length > 1;
 
@@ -48,16 +55,21 @@ export function AnimationTile({
         <PlayCard
             name={action.label}
             title={
-                several
+                goesOver
                     ? l10n.t(
-                          "Play {0} - a take at random each time round, as the game does",
+                          "Play {0} over the current clip, as the game does",
                           action.label,
                       )
-                    : l10n.t("Play {0}", action.label)
+                    : several
+                      ? l10n.t(
+                            "Play {0} - a take at random each time round, as the game does",
+                            action.label,
+                        )
+                      : l10n.t("Play {0}", action.label)
             }
             icon={advancing ? "pause" : "play"}
-            active={mine}
-            pressed={advancing}
+            active={mine || over}
+            pressed={advancing || over}
             onPress={() => onPress(action)}
         >
             {/* The takes, only where there is a choice. 385 of the 1718 shipped model+action
@@ -71,7 +83,9 @@ export function AnimationTile({
                             type="button"
                             className={
                                 "anim-take" +
-                                (playing === take.name ? " active" : "")
+                                (playing === take.name || overlay === take.name
+                                    ? " active"
+                                    : "")
                             }
                             title={take.name}
                             onClick={() => onPressTake(take.name)}

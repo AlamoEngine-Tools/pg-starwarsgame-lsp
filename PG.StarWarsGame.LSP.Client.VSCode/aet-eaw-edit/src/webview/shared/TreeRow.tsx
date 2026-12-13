@@ -6,6 +6,7 @@
 // controls the owner puts at its end (the preview's eye and details button). Its look is .tree-row
 // in dockChromeCss; what a row is, and what clicking it does, is the owner's.
 
+import * as l10n from "@vscode/l10n";
 import { ReactNode } from "react";
 
 import type { TreeKind } from "../preview/previewTree";
@@ -20,9 +21,9 @@ export const TREE_KIND_ICONS: Record<TreeKind, IconName> = {
 
 /** What a kind is called - the row's tooltip and the filter chips. */
 export const TREE_KIND_LABELS: Record<TreeKind, string> = {
-    bone: "Bones",
-    mesh: "Meshes",
-    particle: "Effects",
+    bone: l10n.t("Bones"),
+    mesh: l10n.t("Meshes"),
+    particle: l10n.t("Effects"),
 };
 
 /** How far one level of the tree indents its rows, and the indent of the top level. */

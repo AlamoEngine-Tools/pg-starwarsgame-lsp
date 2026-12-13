@@ -41,6 +41,8 @@ interface RowsOptions {
     hiddenParts?: string[];
     /** Whether the hull is a model a hardpoint attaches, rather than the subject's own root. */
     attached?: boolean;
+    /** A model a hardpoint attaches on the gun bone, its one bone marked invisible by its file or not. */
+    hardpointBoneHidden?: boolean;
     /** The clips the model ships, by name, whether or not they carry a visibility track. */
     clips?: string[];
 }
@@ -55,6 +57,7 @@ function rowsWith(options: RowsOptions = {}): {
     mesh: THREE.Mesh;
     extra: THREE.Mesh;
     gun: THREE.Mesh;
+    muzzle: THREE.Mesh;
     turretBone: THREE.Bone;
     unit: UnitRules;
     counting: Map<THREE.Mesh, boolean>;
@@ -120,6 +123,36 @@ function rowsWith(options: RowsOptions = {}): {
     gun.userData.aetTreeKey = "gun";
     gun.userData.alamo = { alamoMesh: "Gun", alamoShader: "MeshGloss.fx" };
     gunBone.add(gun);
+
+    // A model a hardpoint attaches on the gun's bone: a root, and one bone carrying one mesh.
+    const muzzle = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.MeshStandardMaterial(),
+    );
+    muzzle.name = "Muzzle";
+    muzzle.userData.aetTreeKey = "muzzle";
+    muzzle.userData.alamo = {
+        alamoMesh: "Muzzle",
+        alamoShader: "MeshGloss.fx",
+    };
+    const parts = new Map<string, LoadedPart>();
+    if (options.hardpointBoneHidden !== undefined) {
+        const hardpointRoot = new THREE.Group();
+        const hardpointBone = new THREE.Bone();
+        hardpointBone.name = "Muzzle#1";
+        hardpointBone.userData.alamoBoneHidden = options.hardpointBoneHidden;
+        hardpointBone.add(muzzle);
+        hardpointRoot.add(hardpointBone);
+        gunBone.add(hardpointRoot);
+        parts.set("hp", {
+            id: "hp",
+            root: hardpointRoot,
+            bones: new Map([["muzzle", hardpointBone]]),
+            bonesByIndex: new Map([[1, hardpointBone]]),
+            subjectId: ACTIVE_SUBJECT,
+            attached: true,
+        });
+    }
 
     const hull: LoadedPart = {
         id: "hull",
@@ -191,7 +224,7 @@ function rowsWith(options: RowsOptions = {}): {
             lod: 0,
         },
         rules: unit,
-        parts: new Map([["hull", hull]]),
+        parts: new Map([["hull", hull], ...parts]),
         environment: {
             shadowVolumes: {
                 setCounting: (source: THREE.Mesh, on: boolean) =>
@@ -210,6 +243,9 @@ function rowsWith(options: RowsOptions = {}): {
                 visit(mesh);
                 visit(extra);
                 visit(gun);
+                if (options.hardpointBoneHidden !== undefined) {
+                    visit(muzzle);
+                }
             },
             hull: () => hull,
             hiddenParts: new Set(options.hiddenParts ?? []),
@@ -227,6 +263,7 @@ function rowsWith(options: RowsOptions = {}): {
         mesh,
         extra,
         gun,
+        muzzle,
         turretBone,
         unit,
         counting,
@@ -349,6 +386,7 @@ describe("ModelRows", () => {
         rows.releaseAbilityRows({
             systemIds: [],
             shieldMesh: false,
+            blast: false,
             cloak: "STEALTH",
         });
 
@@ -364,6 +402,7 @@ describe("ModelRows", () => {
         rows.releaseAbilityRows({
             systemIds: [],
             shieldMesh: false,
+            blast: false,
             cloak: "STEALTH",
         });
 
@@ -710,6 +749,58 @@ describe("ModelRows", () => {
         const shown = rowsWith({ rules: "file", effectOn: 2 });
         shown.rows.treeItems();
         assert.equal(shown.effectDrawn(), true);
+    });
+
+    // The unit stands in its idle, so the idle decides the effect as it decides the meshes. Nothing
+    // plays, so the particle layer has no clip to read the bone's track from.
+    it("holds back an effect on a bone the idle a unit stands in hides", () => {
+        const standing = (bones: VisibilityTrack["bones"]) =>
+            rowsWith({
+                rules: "game",
+                effectOn: 2,
+                visibility: new Map<string, VisibilityTrack>([
+                    ["Model_IDLE_00", { fps: 15, bones }],
+                ]),
+                clips: ["Model_IDLE_00"],
+            });
+
+        const hidden = standing(new Map([["Gun#2", "0"]]));
+        hidden.rows.treeItems();
+        assert.equal(hidden.effectDrawn(), false, "the effect runs");
+
+        const shown = standing(new Map());
+        shown.rows.treeItems();
+        assert.equal(shown.effectDrawn(), true);
+    });
+
+    // A hardpoint's model is a model file of its own, and its bones carry flags of their own.
+    it("hides the parts an attached model's own file hides, whatever the hull plays", () => {
+        const hidden = rowsWith({ hardpointBoneHidden: true });
+        hidden.rows.treeItems();
+        assert.equal(meshDrawn(hidden.muzzle), false, "the part is drawn");
+        assert.equal(
+            meshDrawn(hidden.gun),
+            true,
+            "the hull's part on the bone it hangs on is hidden",
+        );
+
+        const playing = rowsWith({
+            hardpointBoneHidden: true,
+            visibility: new Map<string, VisibilityTrack>([
+                ["Model_ATTACK_00", { fps: 15, bones: new Map() }],
+            ]),
+            playing: { clip: "Model_ATTACK_00", time: 0 },
+        });
+        playing.rows.treeItems();
+        assert.equal(
+            meshDrawn(playing.muzzle),
+            false,
+            "the hull's clip showed a part of another file",
+        );
+
+        const shown = rowsWith({ hardpointBoneHidden: false });
+        shown.rows.treeItems();
+        assert.equal(meshDrawn(shown.muzzle), true);
     });
 
     /**

@@ -23,6 +23,7 @@ import { type ShadowTintReach } from "../shadowVolumePass";
 
 export interface SceneFlyoutProps {
     anyShaderSource: boolean;
+    bloomReady: boolean;
     cameraState: CameraBindings;
     editing: DirectionalName;
     flyouts: Flyouts;
@@ -44,6 +45,7 @@ export interface SceneFlyoutProps {
 
 export function SceneFlyout({
     anyShaderSource,
+    bloomReady,
     cameraState,
     editing,
     flyouts,
@@ -113,6 +115,7 @@ export function SceneFlyout({
             <EffectsSection
                 anyShaderSource={anyShaderSource}
                 bloom={room.bloom}
+                bloomReady={bloomReady}
                 folded={room.folded}
                 heatDebug={room.heatDebug}
                 heatOn={room.heatOn}

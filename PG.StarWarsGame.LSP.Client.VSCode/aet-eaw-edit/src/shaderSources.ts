@@ -20,6 +20,8 @@ import * as yauzl from "yauzl";
 
 import { checkArchive, entryVerdict, extractionVerdict } from "./shaderArchive";
 import { hasShaderSources, shaderFolderKind } from "./shaderLayout";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { type MessageText, sentence } from "./shared/messageText";
 
 export { hasShaderSources };
 
@@ -72,10 +74,12 @@ const CHOOSE_FOLDER = (): string => vscode.l10n.t("Choose folder");
  * base sources. A project's own shaders are read from there without the setting, so the setting is
  * never the answer for them.
  */
-function installedShadersNote(directory: string): string {
-    return vscode.l10n.t(
-        "EaWEdit: \"{0}\" holds a mod's or the game's shaders, not the base shader sources. A project's own shaders need no setting.",
-        directory,
+function installedShadersNote(directory: string): MessageText {
+    return sentence(
+        vscode.l10n.t(
+            "EaWEdit: \"{0}\" holds a mod's or the game's shaders, not the base shader sources. A project's own shaders need no setting.",
+            directory,
+        ),
     );
 }
 
@@ -105,10 +109,12 @@ export async function offerShaderSources(
     const kind = shaderFolderKind(configured);
 
     if (kind === "base") {
-        void vscode.window.showInformationMessage(
-            vscode.l10n.t(
-                'EaWEdit: Base shader sources found in "{0}".',
-                configured!,
+        void notifyInfo(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Base shader sources found in "{0}".',
+                    configured!,
+                ),
             ),
         );
         return;
@@ -117,9 +123,7 @@ export async function offerShaderSources(
     // Said beside the offer rather than instead of it: the folder set is the wrong one, and the
     // download is still the way to the right one.
     if (kind === "installed") {
-        void vscode.window.showWarningMessage(
-            installedShadersNote(configured!),
-        );
+        void notifyWarning(installedShadersNote(configured!));
     }
 
     // Download first when it is available: it is the answer most people want, and the manual route
@@ -129,10 +133,12 @@ export async function offerShaderSources(
             ? [OPEN_DOWNLOAD_PAGE(), CHOOSE_FOLDER()]
             : [DOWNLOAD_NOW(), OPEN_DOWNLOAD_PAGE(), CHOOSE_FOLDER()];
 
-    const choice = await vscode.window.showInformationMessage(
-        vscode.l10n.t(
-            "EaWEdit: The preview can use the base game's shader sources for a closer match. {0} They are fetched from Petroglyph's own published download and checked against a pinned SHA-256.",
-            shaderLicenceNote(),
+    const choice = await notifyInfo(
+        sentence(
+            vscode.l10n.t(
+                "EaWEdit: The preview can use the base game's shader sources for a closer match. {0} They are fetched from Petroglyph's own published download and checked against a pinned SHA-256.",
+                shaderLicenceNote(),
+            ),
         ),
         ...choices,
     );
@@ -166,15 +172,17 @@ export async function offerShaderSources(
     const pickedKind = shaderFolderKind(directory);
 
     if (pickedKind === "installed") {
-        void vscode.window.showWarningMessage(installedShadersNote(directory));
+        void notifyWarning(installedShadersNote(directory));
         return;
     }
 
     if (pickedKind !== "base") {
-        void vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                'EaWEdit: No .fx files found in "{0}". Pick the folder the archive extracted to.',
-                directory,
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: No .fx files found in "{0}". Pick the folder the archive extracted to.',
+                    directory,
+                ),
             ),
         );
         return;
@@ -190,8 +198,8 @@ export async function offerShaderSources(
             vscode.ConfigurationTarget.Global,
         );
 
-    void vscode.window.showInformationMessage(
-        vscode.l10n.t("EaWEdit: Base shader sources set."),
+    void notifyInfo(
+        sentence(vscode.l10n.t("EaWEdit: Base shader sources set.")),
     );
 }
 
@@ -234,11 +242,15 @@ export async function downloadShaderSources(
 
                 // Offline, a proxy that needs configuring, DNS, TLS - all land here, and the message is
                 // the only thing the reader has to go on.
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        'EaWEdit: Could not download the shader sources from {0}. {1} A proxy is set in VS Code\'s proxy settings; the archive can also be downloaded by hand and picked with "Choose folder".',
-                        url,
-                        error instanceof Error ? error.message : String(error),
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            'EaWEdit: Could not download the shader sources from {0}. {1} A proxy is set in VS Code\'s proxy settings; the archive can also be downloaded by hand and picked with "Choose folder".',
+                            url,
+                            error instanceof Error
+                                ? error.message
+                                : String(error),
+                        ),
                     ),
                 );
                 return false;
@@ -252,10 +264,12 @@ export async function downloadShaderSources(
                 SHADER_ARCHIVE_BYTES,
             );
             if (!checked.ok) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        "EaWEdit: The shader archive was not what was expected - {0}. Nothing has been written.",
-                        checked.problem,
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            "EaWEdit: The shader archive was not what was expected - {0}. Nothing has been written.",
+                            checked.problem,
+                        ),
                     ),
                 );
                 return false;
@@ -268,10 +282,14 @@ export async function downloadShaderSources(
             try {
                 written = await extractShaders(bytes, directory);
             } catch (error) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        "EaWEdit: Could not unpack the shader archive. {0}",
-                        error instanceof Error ? error.message : String(error),
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            "EaWEdit: Could not unpack the shader archive. {0}",
+                            error instanceof Error
+                                ? error.message
+                                : String(error),
+                        ),
                     ),
                 );
                 return false;
@@ -279,10 +297,12 @@ export async function downloadShaderSources(
 
             const extracted = extractionVerdict(written);
             if (!extracted.ok) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        "EaWEdit: {0}, so nothing was configured.",
-                        extracted.problem,
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            "EaWEdit: {0}, so nothing was configured.",
+                            extracted.problem,
+                        ),
                     ),
                 );
                 return false;
@@ -298,11 +318,13 @@ export async function downloadShaderSources(
                     vscode.ConfigurationTarget.Global,
                 );
 
-            void vscode.window.showInformationMessage(
-                vscode.l10n.t(
-                    "EaWEdit: {0} shader sources ready. {1}",
-                    written,
-                    shaderLicenceNote(),
+            void notifyInfo(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: {0} shader sources ready. {1}",
+                        written,
+                        shaderLicenceNote(),
+                    ),
                 ),
             );
 

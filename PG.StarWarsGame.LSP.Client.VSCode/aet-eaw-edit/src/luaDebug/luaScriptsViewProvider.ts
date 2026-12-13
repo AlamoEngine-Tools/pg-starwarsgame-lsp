@@ -18,6 +18,8 @@ import {
     type ThreadNode,
     threadRows,
 } from "./luaScriptsModel";
+import { notifyError, notifyWarning } from "../notify";
+import { sentence, writtenElsewhere } from "../shared/messageText";
 
 /** Context keys the manifest's enablement clauses read, so a refused action is greyed out, not hidden. */
 export const LUA_SESSION_ACTIVE_KEY = "aet-eaw-edit.luaDebug.sessionActive";
@@ -248,7 +250,7 @@ export class LuaScriptsViewProvider
         item.id = `thread:${row.scriptId}:${row.threadIndex}`;
         item.description = row.description;
         item.tooltip = this._withBreakRule(
-            `${row.label} of script ${row.scriptId}`,
+            vscode.l10n.t("{0} of script {1}", row.label, row.scriptId),
         );
         item.iconPath = new vscode.ThemeIcon(row.icon);
         item.contextValue = row.contextValue;
@@ -273,7 +275,7 @@ export class LuaScriptsViewProvider
         const availability = breakAvailability(this._result.runState);
         return availability.allowed
             ? tooltip
-            : `${tooltip}\nBreak unavailable - ${availability.reason}`;
+            : `${tooltip}\n${vscode.l10n.t("Break unavailable - {0}", availability.reason)}`;
     }
 
     // -- session plumbing -------------------------------------------------------------------
@@ -316,7 +318,7 @@ export class LuaScriptsViewProvider
         }
         const availability = breakAvailability(this._result.runState);
         if (!availability.allowed) {
-            void vscode.window.showWarningMessage(availability.reason);
+            void notifyWarning(availability.reason);
         }
         return availability.allowed;
     }
@@ -335,16 +337,18 @@ export class LuaScriptsViewProvider
     ): Promise<T | undefined> {
         const session = this._session;
         if (session === undefined) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t("No Lua debug session is active."),
+            void notifyWarning(
+                sentence(vscode.l10n.t("No Lua debug session is active.")),
             );
             return undefined;
         }
         try {
             return (await session.customRequest(request, args)) as T;
         } catch (error) {
-            void vscode.window.showErrorMessage(
-                error instanceof Error ? error.message : String(error),
+            void notifyError(
+                writtenElsewhere(
+                    error instanceof Error ? error.message : String(error),
+                ),
             );
             return undefined;
         }

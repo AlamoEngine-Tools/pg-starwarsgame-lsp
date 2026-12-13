@@ -96,8 +96,8 @@ export function DockSection({
                     aria-expanded={!folded}
                     title={
                         folded
-                            ? l10n.t("Open {0}", title.toLowerCase())
-                            : l10n.t("Fold {0} away", title.toLowerCase())
+                            ? l10n.t("Open {0}", title)
+                            : l10n.t("Fold {0} away", title)
                     }
                     onClick={() => onToggle(id)}
                 >

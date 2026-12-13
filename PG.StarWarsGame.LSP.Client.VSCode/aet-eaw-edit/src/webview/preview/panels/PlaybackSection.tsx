@@ -134,9 +134,8 @@ export function PlaybackSection({
                     </>
                 }
                 clock={l10n.t(
-                    "{0}{1}{2}s",
+                    "{0} / {1}s",
                     player.playhead.time.toFixed(2),
-                    " / ",
                     player.playhead.duration.toFixed(2),
                 )}
                 middle={

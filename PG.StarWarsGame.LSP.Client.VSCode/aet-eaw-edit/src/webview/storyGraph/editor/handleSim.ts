@@ -19,10 +19,10 @@ import {
     resolvePath,
 } from "../../simPlayback";
 import { LIFECYCLE_TOKENS } from "../palette";
-import { type SimLenses } from "../SimDock";
+import { type SimLenses } from "../../../shared/simulationView";
 import { type Branches } from "./branches";
 import { type EditorCore } from "./core";
-import { edgeTracer } from "./edgeTrace";
+import { canvasDrawsEdges, edgeTracer } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
 import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
@@ -371,7 +371,7 @@ export function simHandle(
             ctx.clearRect(0, 0, w, h);
             // Rete's own connections carry the flow while they are the ones drawing the edges; the
             // canvas takes over exactly when the LOD overview does (same rule as drawLodTo).
-            if (flowByEdge.size === 0 || (!core.windowed && !core.lodActive)) {
+            if (flowByEdge.size === 0 || !canvasDrawsEdges(core)) {
                 return flowByEdge.size > 0;
             }
             const { k, x, y } = area.area.transform;

@@ -108,6 +108,13 @@ export interface SymbolRelation {
     inline?: boolean;
 }
 
+/** A value in a document, zero-based: where a rename of it is asked. */
+export interface SymbolSpot {
+    uri: string;
+    line: number;
+    column: number;
+}
+
 /** Where a definition starts. */
 export interface SymbolLocation {
     uri: string;
@@ -130,6 +137,21 @@ export interface GetSymbolNodeResult {
     file?: string | null;
     /** The story the entry opens as its page (#385): a campaign faction's, or one battle of it. */
     story?: SymbolStoryTarget | null;
+    /** The localisation file the entry opens as the grid (#386); none for every other entry. */
+    grid?: SymbolGrid | null;
+    /** The entry that opens in this one's place (#386): a language's only file, one of those it holds. */
+    opens?: SymbolStep | null;
+    /** Where an entry of no list of its own is found (#386): a localisation file's language. */
+    listedUnder?: SymbolStep | null;
+}
+
+/** A localisation file as the grid opens it: the file, or its language siblings as one table. */
+export interface SymbolGrid {
+    /** The grid's key, one per file. */
+    page: string;
+    /** The files, in the order their languages take as columns. */
+    files: string[];
+    label: string;
 }
 
 /** A story, as `aet/getStoryGraph` is asked for it. */
@@ -146,7 +168,8 @@ export interface SymbolStoryTarget {
 export interface SymbolAction {
     /**
      * `definition`, `previewUnit`, `encyclopedia`, `effectiveObject`, `previewModel`, `previewClip`
-     * (an animation, on its model), `viewTexture` or `reveal`.
+     * (an animation, on its model), `viewTexture` or `reveal`, and for a localisation file
+     * `openAsText`, `exportDat` and `convertFormat`.
      */
     action: string;
     /** Why it is unavailable; null when it is available. */
@@ -308,12 +331,6 @@ export interface GetSymbolOutlineParams {
 export interface SymbolPageSummary {
     page: string;
     count: number;
-    /**
-     * The files a page is read from, for a page that is files: a localisation file, or the language
-     * siblings a single-language format spreads one file over, in the order their languages take
-     * as columns. Absent for every other page.
-     */
-    files?: string[] | null;
 }
 
 /** A layer of the project; an origin `layer:N` names one by rank. */
@@ -387,6 +404,16 @@ export interface SymbolRow {
      * `Campaign_Set`. Absent for a row listed outside every group.
      */
     group?: string | null;
+    /**
+     * Where a campaign writes its set, the place a rename of it is asked at (#386). Absent for a campaign
+     * in no set, and for one the project may not rewrite.
+     */
+    setAt?: SymbolSpot | null;
+    /**
+     * The file on disk a localisation file's row is for (#386): of a set of language files the one in the
+     * language it is listed under.
+     */
+    file?: string | null;
     /**
      * What a list names the row by, where that is not the entry's own name (#497): a campaign's
      * story by the faction it is the story of.

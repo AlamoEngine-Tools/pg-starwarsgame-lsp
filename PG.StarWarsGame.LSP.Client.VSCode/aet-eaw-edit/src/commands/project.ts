@@ -11,6 +11,8 @@ import { resolveServerCommand } from "../serverCommand";
 import { serverProblem } from "../serverLaunch";
 
 import type { HostDeps } from "./host";
+import { notifyError, notifyInfo } from "../notify";
+import { sentence } from "../shared/messageText";
 
 export function register(
     context: vscode.ExtensionContext,
@@ -35,8 +37,8 @@ export function register(
             "aet-eaw-edit.lsp.selectProject",
             async () => {
                 if (clients.size <= 1) {
-                    void vscode.window.showInformationMessage(
-                        vscode.l10n.t("EaWEdit: One project open."),
+                    void notifyInfo(
+                        sentence(vscode.l10n.t("EaWEdit: One project open.")),
                     );
                     return;
                 }
@@ -55,7 +57,7 @@ export function register(
                     fs.existsSync,
                 );
                 if (serverMissing) {
-                    void vscode.window.showErrorMessage(serverMissing);
+                    void notifyError(serverMissing);
                 } else {
                     await reconcileClients(context);
                 }
@@ -99,7 +101,9 @@ export function register(
                     prompt: vscode.l10n.t("Mod name"),
                     placeHolder: vscode.l10n.t("My Awesome Mod"),
                     validateInput: (v) =>
-                        v?.trim() ? null : vscode.l10n.t("Name is required"),
+                        v?.trim()
+                            ? null
+                            : sentence(vscode.l10n.t("Name is required.")),
                 });
                 if (!name) {
                     return;

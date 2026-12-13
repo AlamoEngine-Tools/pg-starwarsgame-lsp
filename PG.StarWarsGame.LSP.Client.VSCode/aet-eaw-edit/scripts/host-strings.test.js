@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
 const path = require("node:path");
 
-const {rawStrings, catalogueCalls, hostFiles, webviewFiles} = require("./host-strings");
+const {rawStrings, catalogueCalls, unmarkedMessages, hostFiles, webviewFiles} = require("./host-strings");
 
 const texts = (source) => rawStrings("fixture.ts", source).map((s) => s.text);
 const jsx = (source) => rawStrings("fixture.tsx", source).map((s) => s.text);
@@ -14,7 +14,7 @@ describe("host strings", () => {
     it("finds a notification written in place, and its buttons", () => {
         assert.deepEqual(
             texts(
-                `vscode.window.showWarningMessage("No project found", "Open folder");`,
+                `notifyWarning("No project found", "Open folder");`,
             ),
             ['"No project found"', '"Open folder"'],
         );
@@ -23,8 +23,8 @@ describe("host strings", () => {
     it("finds a template and a concatenation", () => {
         assert.deepEqual(
             texts(
-                "vscode.window.showErrorMessage(`Could not read ${name}`);\n" +
-                'vscode.window.showErrorMessage("Could not read " + name);',
+                "notifyError(sentence(`Could not read ${name}`));\n" +
+                'notifyError(writtenElsewhere("Could not read " + name));',
             ),
             ["`Could not read ${name}`", '"Could not read " + name'],
         );
@@ -48,7 +48,7 @@ describe("host strings", () => {
     it("accepts a wrapped text and leaves ids and values alone", () => {
         assert.deepEqual(
             texts(
-                'vscode.window.showWarningMessage(vscode.l10n.t("No project found"));\n' +
+                'notifyWarning(sentence(vscode.l10n.t("No project found")));\n' +
                 'l10n.t("Could not read {0}", name);\n' +
                 'vscode.commands.executeCommand("aet-eaw-edit.refresh");\n' +
                 'item.tooltip = "";\n' +
@@ -114,6 +114,16 @@ describe("host strings", () => {
                     'function h(o) { return o ? "LSP server is not running." : `${o} names no ability block`; }',
             ),
             ['"Not started"', "`Running - t${s}`", '"Won"', '"Lost"', '"LSP server is not running."', "`${o} names no ability block`"],
+        );
+    });
+
+    // A word the server sends, under a property a text usually goes by: translated, it matches nothing.
+    it("passes a property marked as no text, and only that one", () => {
+        assert.deepEqual(
+            texts(
+                'const KIND = {\n    // l10n-exempt: the word the server sends\n    text: "text",\n    label: "Text",\n};',
+            ),
+            ['"Text"'],
         );
     });
 
@@ -188,7 +198,7 @@ describe("host strings", () => {
             catalogueCalls("fixture.tsx", source).map((c) => `${c.text}|${c.label}`);
         assert.deepEqual(
             calls(
-                'vscode.window.showWarningMessage(vscode.l10n.t("No project."), vscode.l10n.t("Open folder"));\n' +
+                'notifyWarning(sentence(vscode.l10n.t("No project.")), vscode.l10n.t("Open folder"));\n' +
                 'const item = { label: l10n.t("Rebuild"), detail: l10n.t("Rebuilds it") };\n' +
                 'const b = <button title={l10n.t("Clear all filters")}>{l10n.t("Clear")}</button>;\n' +
                 'const m = l10n.t("Saved to {0}.", path);',
@@ -205,18 +215,51 @@ describe("host strings", () => {
         );
     });
 
-    // #530: a notification's own text is a message and owes a full stop; its buttons are labels.
-    it("marks the text of a notification as a message", () => {
+    // #530: a text marked as a message owes a full stop, wherever it goes from there; a button is a label.
+    it("takes a marked text for a message, each branch of a choice", () => {
         const calls = (source) =>
             catalogueCalls("fixture.ts", source).map((c) => `${c.text}|${c.message}`);
         assert.deepEqual(
             calls(
-                'vscode.window.showWarningMessage(vscode.l10n.t("No project."), vscode.l10n.t("Open folder"));\n' +
-                'void window.showErrorMessage(broken ? l10n.t("Save failed") : l10n.t("Not saved"));\n' +
+                'notifyWarning(sentence(vscode.l10n.t("No project.")), vscode.l10n.t("Open folder"));\n' +
+                'const reason = sentence(broken ? l10n.t("Save failed") : l10n.t("Not saved"));\n' +
                 'const m = l10n.t("Saved to {0}.", path);',
             ),
             ["No project.|true", "Open folder|false", "Save failed|true", "Not saved|true", "Saved to {0}.|false"],
         );
+    });
+
+    // The type check keeps an unmarked text out of a notification; these are the ways round the mark.
+    it("finds a message that escapes its mark", () => {
+        const whys = (source, file = "fixture.ts") => unmarkedMessages(file, source).map((m) => m.why.split(":")[0]);
+        assert.deepEqual(whys('vscode.window.showErrorMessage(text);'), [
+            "a notification that does not go through notify.ts",
+        ]);
+        assert.deepEqual(whys('vscode.window.showErrorMessage(text);', "notify.ts"), []);
+        assert.deepEqual(whys('const a = sentence(text);\nconst b = sentence(ok ? l10n.t("A.") : text);'), [
+            "sentence() takes the catalogue text itself",
+            "sentence() takes the catalogue text itself",
+        ]);
+        assert.deepEqual(whys('const a = writtenElsewhere(error ?? l10n.t("Failed"));'), [
+            "writtenElsewhere() is not for a catalogue text",
+        ]);
+        assert.deepEqual(whys('const a = l10n.t("Failed") as MessageText;'), ["a cast to MessageText"]);
+        assert.deepEqual(
+            whys(
+                'showInputBox({ validateInput: (v) => (v ? null : l10n.t("Name is required")) });\n' +
+                'showInputBox({ validateInput: (v) => (v ? null : sentence(l10n.t("Name is required."))) });',
+            ),
+            ["an input box's reason is a message"],
+        );
+        assert.deepEqual(whys('const a = sentence(ok ? l10n.t("A.") : l10n.t("B."));'), []);
+    });
+
+    it("finds no message that escapes its mark in the client", () => {
+        const src = path.join(__dirname, "..", "src");
+        const found = [...hostFiles(src), ...webviewFiles(path.join(src, "webview"))].flatMap((file) =>
+            unmarkedMessages(file).map((m) => `${path.basename(file)}:${m.line} ${m.why}`),
+        );
+        assert.deepEqual(found, []);
     });
 
     /** Every text the webviews show a reader comes from the same bundle. */

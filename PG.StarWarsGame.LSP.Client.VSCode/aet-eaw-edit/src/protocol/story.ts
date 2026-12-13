@@ -6,7 +6,7 @@
 
 import type { EditBatchProblemDto } from "./editBatch";
 
-// ── aet/getStoryPlots - campaign navigator feed ──────────────────────────────
+// ── aet/getStoryPlots - the campaigns' stories ──────────────────────────────
 
 /**
  * @param uri Resolved canonical document URI, or null when the chain is broken. Manifest entries

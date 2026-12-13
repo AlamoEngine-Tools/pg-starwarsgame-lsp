@@ -22,6 +22,8 @@ function rigWith(
     room: {
         centre?: { x: number; y: number; z: number };
         drawingBuffer?: { width: number; height: number };
+        /** Told each frame drawn and each copy of the canvas taken. */
+        draws?: string[];
     } = {},
 ): {
     environment: EnvironmentRig;
@@ -38,6 +40,9 @@ function rigWith(
         renderer: {
             getDrawingBufferSize: (target: THREE.Vector2) =>
                 target.set(buffer.width, buffer.height),
+            setRenderTarget: () => undefined,
+            render: () => room.draws?.push("draw"),
+            copyFramebufferToTexture: () => room.draws?.push("copy"),
         },
         scene,
         particles: {
@@ -81,6 +86,30 @@ describe("EnvironmentRig", () => {
         mesh.userData.alamo = { alamoShader: "MeshShadowVolume.fx" };
         return mesh;
     };
+
+    // #418: what the bloom draws with is declared by the reader's copy of the game's effect.
+    it("draws no bloom until the effect's own values are in hand", () => {
+        const draws: string[] = [];
+        const { environment } = rigWith([], { draws });
+        environment.setBloom(true);
+
+        environment.renderFrame();
+        assert.deepEqual(draws, ["draw"]);
+
+        environment.setBloomParameters({
+            cutoff: 0.8,
+            strength: 0.4,
+            size: 2,
+        });
+        draws.length = 0;
+        environment.renderFrame();
+        assert.deepEqual(draws.slice(0, 2), ["draw", "copy"]);
+
+        environment.setBloomParameters(null);
+        draws.length = 0;
+        environment.renderFrame();
+        assert.deepEqual(draws, ["draw"]);
+    });
 
     it("casts no shadow-map shadow from render geometry in the Game renderer", () => {
         // #412: a model without a shadow mesh cast the Default renderer's shadow under Game, which

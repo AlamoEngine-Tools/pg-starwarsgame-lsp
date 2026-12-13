@@ -14,11 +14,9 @@ describe("SET-14", () => {
         await serverReady();
     });
 
-    // The manifest has 40 commands: 35 titled 'EaWEdit: ...', and five entries of the Campaign
-    // Editor's nodes, which are named for what they do to the node - the two 'Open File' and the
-    // three 'Rename Set' (#181). View Texture is the 33rd (#498), Play Sound the 34th (#499), Go to
-    // Definition in Mod Browser the 35th.
-    it("titles the 35 commands 'EaWEdit: ...' and leaves no placeholder", () => {
+    // The 33 left once the Localisation Editor and Campaign Editor views took their refreshes and their
+    // nodes' own entries with them (#386).
+    it("titles the 33 commands 'EaWEdit: ...' and leaves no placeholder", () => {
         const manifest = readJson(path.join(client, "package.json"));
         const nls: Record<string, string> = readJson(
             path.join(client, "package.nls.json"),
@@ -27,18 +25,8 @@ describe("SET-14", () => {
             (c: any) => nls[c.title.slice(1, -1)] ?? c.title,
         );
         expect(titles.filter((t) => t.includes("%"))).toEqual([]);
-        const ofANode = (t: string): boolean =>
-            t.startsWith("Open File") || t.startsWith("Rename Set");
-        const own = titles.filter((t) => !ofANode(t));
-        expect(own).toHaveLength(35);
-        expect(own.filter((t) => !t.startsWith("EaWEdit: "))).toEqual([]);
-        expect(titles.filter(ofANode).sort()).toEqual([
-            "Open File",
-            "Open File - no document in the project",
-            "Rename Set - no Campaign_Set to rename",
-            "Rename Set - no member in the project",
-            "Rename Set...",
-        ]);
+        expect(titles).toHaveLength(33);
+        expect(titles.filter((t) => !t.startsWith("EaWEdit: "))).toEqual([]);
         expect(
             fs.readFileSync(path.join(client, "package.json"), "utf8"),
         ).not.toMatch(/"%[^"%]*[^%"]"/);

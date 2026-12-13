@@ -10,7 +10,7 @@ import { serverReady } from "../protocol.js";
 import { model, openInPreview, openSceneSettings, press } from "./preview.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 
-const NO_SHADOW_MESH = "No shadow mesh: The game draws no shadow for this model";
+const NO_SHADOW_MESH = "No shadow mesh: The game draws no shadow for this model.";
 const NOTHING_CASTS = "Nothing casts a shadow: The game draws none without a shadow mesh";
 const STAND_IN =
     "//*[contains(@class,'field')][.//text()[normalize-space()='Stand-in shadow']]//button[not(contains(@class,'info-badge'))]";

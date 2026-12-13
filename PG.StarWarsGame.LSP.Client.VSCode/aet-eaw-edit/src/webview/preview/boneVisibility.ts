@@ -76,6 +76,29 @@ export function visibilityTracks(json: unknown): Map<string, VisibilityTrack> {
     return tracks;
 }
 
+/**
+ * The bones each clip leaves to the clip under it when it plays over one, by clip name, off the same
+ * glTF JSON. A clip that takes over every bone has no entry. Nothing here throws either.
+ */
+export function posesLeftAlone(json: unknown): Map<string, Set<string>> {
+    const left = new Map<string, Set<string>>();
+    const animations = record(json).animations;
+
+    for (const animation of Array.isArray(animations) ? animations : []) {
+        const entry = record(animation);
+        const bones = record(entry.extras).alamoLeavesPose;
+
+        if (typeof entry.name === "string" && Array.isArray(bones)) {
+            left.set(
+                entry.name,
+                new Set(bones.filter((bone) => typeof bone === "string")),
+            );
+        }
+    }
+
+    return left;
+}
+
 /** How far short of a frame a playhead may be and still count as on it, in frames. */
 const FRAME_SLACK = 1e-3;
 
@@ -144,17 +167,25 @@ export interface RunningClip {
 /**
  * What every clip running on a model says about one bone together.
  *
- * Measured in the game: two blended clips show a part if either shows it, and an overlay clip
- * overrides the clips under it wherever it has a track, until it is done - then it is dropped and
- * the clips under it decide again. Undefined when no running clip speaks for the bone. The preview
- * runs one clip at a time today, so the list has one entry.
+ * Measured in the game: two blended clips show a part if either shows it, a clip with no track for the
+ * bone included. An overlay is held against the MODEL's own flag for the bone, not against the clip under
+ * it: where the two differ the overlay decides, and where they agree the clips under it do. Once it is
+ * done it is dropped and they decide everything again. Undefined when no running clip speaks for the bone.
+ *
+ * @param shownAtRest Whether the model file shows the bone. A bone it says nothing about is shown.
  */
 export function clipsSay(
     running: readonly RunningClip[],
     id: BoneId | undefined,
+    shownAtRest = true,
 ): boolean | undefined {
+    if (id === undefined) {
+        return undefined;
+    }
+
     let under: boolean | undefined;
-    let over: boolean | undefined;
+    let over = shownAtRest;
+    let silent = false;
 
     for (const clip of running) {
         if (clip.overlay === true && clip.done === true) {
@@ -163,18 +194,25 @@ export function clipsSay(
 
         const said = trackSays(clip.track, id, clip.seconds);
 
-        if (said === undefined) {
-            continue;
-        }
-
         if (clip.overlay === true) {
-            over = said;
+            over = said ?? true;
+        } else if (said === undefined) {
+            silent = true;
         } else {
             under = (under ?? false) || said;
         }
     }
 
-    return over ?? under;
+    if (over !== shownAtRest) {
+        return over;
+    }
+
+    return silent && under !== undefined ? true : under;
+}
+
+/** Whether the model file shows a bone. One it says nothing about is shown. */
+export function shownByFile(bone: THREE.Object3D | undefined): boolean {
+    return bone?.userData.alamoBoneHidden !== true;
 }
 
 /**
@@ -187,9 +225,7 @@ export function clipsSay(
 export function poseSays(
     bone: THREE.Object3D | undefined,
 ): AnimationSwitch | undefined {
-    return bone?.userData.alamoBoneHidden === true
-        ? { shown: false, source: "pose" }
-        : undefined;
+    return shownByFile(bone) ? undefined : { shown: false, source: "pose" };
 }
 
 function record(value: unknown): Record<string, unknown> {

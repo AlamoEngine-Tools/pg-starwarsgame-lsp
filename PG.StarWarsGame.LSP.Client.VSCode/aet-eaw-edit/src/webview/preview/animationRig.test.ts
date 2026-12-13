@@ -110,6 +110,65 @@ function near(
     );
 }
 
+/**
+ * A rig with two bones, `Leg` and `Gun`, and clips of `frames` frames at one a second that hold each
+ * bone at the place along X the clip gives it. `Attack` leaves the leg to the clip under it.
+ */
+function layeredRig(): {
+    animation: AnimationRig;
+    at: () => { leg: number; gun: number };
+} {
+    const { animation } = rigWith();
+    const root = new THREE.Group();
+    const subject = animation.active;
+    const bones = ["Leg", "Gun"].map((name) => {
+        const bone = new THREE.Object3D();
+        bone.name = name;
+        root.add(bone);
+        subject.restPose.set(bone, {
+            position: bone.position.clone(),
+            quaternion: bone.quaternion.clone(),
+            scale: bone.scale.clone(),
+        });
+        return bone;
+    });
+    const hold = (
+        name: string,
+        frames: number,
+        leg: number,
+        gun: number,
+    ): THREE.AnimationClip => {
+        const times = Array.from({ length: frames }, (_, i) => i);
+        return new THREE.AnimationClip(
+            name,
+            -1,
+            [
+                ["Leg", leg],
+                ["Gun", gun],
+            ].map(
+                ([bone, x]) =>
+                    new THREE.VectorKeyframeTrack(
+                        `${bone}.position`,
+                        times,
+                        times.flatMap(() => [x as number, 0, 0]),
+                    ),
+            ),
+        );
+    };
+    subject.mixer = new THREE.AnimationMixer(root);
+    subject.clips = [
+        hold("Idle", 11, 1, 1),
+        hold("Walk", 11, 5, 1),
+        hold("Attack", 8, 0, 9),
+    ];
+    subject.leavesPose.set("Attack", new Set(["Leg"]));
+
+    return {
+        animation,
+        at: () => ({ leg: bones[0].position.x, gun: bones[1].position.x }),
+    };
+}
+
 /** A part of the subject's model, loaded again: a root with the one bone, carrying one clip by `name`. */
 function partWith(
     name: string,
@@ -372,6 +431,117 @@ describe("AnimationRig", () => {
      * Measured in the game: a clip that does not loop advances to frame count - 2, is then done, and
      * holds that frame. The last frame is the loop's copy of the first and is never shown at rest.
      */
+    it("fades the clip it leaves out under the next one, linearly", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.advance(1);
+
+        animation.play("Walk", 2);
+        animation.advance(0.5);
+        near(at().leg, 2, "a quarter in, leg");
+        animation.advance(1);
+        near(at().leg, 4, "three quarters in, leg");
+        animation.advance(0.6);
+        near(at().leg, 5, "over, leg");
+        assert.equal(animation.active.fading, null);
+        // The bones the mixer has no reason to write again still hold the clip's pose.
+        animation.advance(0.1);
+        near(at().leg, 5, "after, leg");
+    });
+
+    it("cuts with no time to blend, and from the rest pose", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle", 2);
+        assert.equal(animation.active.fading, null);
+        animation.advance(0.1);
+
+        animation.play("Walk");
+        animation.advance(0.1);
+
+        near(at().leg, 5, "leg");
+    });
+
+    it("goes on fading the first clip out when the second is left within a quarter of the blend", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.advance(0.1);
+        animation.play("Walk", 2);
+        animation.advance(0.5);
+
+        animation.play("Attack", 8);
+        animation.advance(0.5);
+
+        near(at().gun, 5, "half in from the idle, gun");
+    });
+
+    it("fades the second clip out when it is left further into the blend", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.advance(0.1);
+        animation.play("Walk", 2);
+        animation.advance(1.5);
+
+        animation.play("Idle", 2);
+        animation.advance(1);
+
+        near(at().leg, 3, "half in from the walk, leg");
+    });
+
+    it("holds a blend while the clip is paused, and ends it on a seek", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.advance(0.1);
+        animation.play("Walk", 2);
+        animation.advance(1);
+        animation.setPaused(true);
+        animation.advance(5);
+        near(at().leg, 3, "paused, leg");
+
+        animation.seekAnimation(4);
+
+        near(at().leg, 5, "on the frame asked for, leg");
+    });
+
+    it("plays an overlay on the bones it takes, at three times its speed, then drops it", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.advance(0.1);
+
+        assert.equal(animation.playOver("Attack"), true);
+        assert.equal(animation.overlayClip(), "Attack");
+        animation.advance(1);
+        assert.deepEqual(at(), { leg: 1, gun: 9 });
+        // Eight frames at one a second end on the seventh, at six: two seconds at three times the speed.
+        animation.advance(1);
+
+        assert.equal(animation.overlayClip(), null);
+        assert.deepEqual(at(), { leg: 1, gun: 1 });
+        assert.equal(animation.active.action?.getClip().name, "Idle");
+    });
+
+    it("keeps an overlay when the clip under it changes, and drops it with the rest pose", () => {
+        const { animation, at } = layeredRig();
+        animation.play("Idle");
+        animation.playOver("Attack");
+        animation.advance(0.5);
+
+        animation.play("Walk");
+        animation.advance(0.5);
+        assert.deepEqual(at(), { leg: 5, gun: 9 });
+
+        animation.play(null);
+        assert.equal(animation.overlayClip(), null);
+        assert.deepEqual(at(), { leg: 0, gun: 0 });
+    });
+
+    it("plays nothing over the rest pose, nor a clip the model does not have", () => {
+        const { animation } = layeredRig();
+
+        assert.equal(animation.playOver("Attack"), false);
+        animation.play("Idle");
+        assert.equal(animation.playOver("Missing"), false);
+    });
+
     it("holds a finished non-looping clip on its second-to-last frame", () => {
         const { animation, bone } = walkingRig();
         animation.setAnimationLoop(false);

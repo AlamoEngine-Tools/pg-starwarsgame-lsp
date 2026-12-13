@@ -748,13 +748,13 @@ function PicturePanel({
 }): React.JSX.Element {
     const reading = useTextureReading(name, load);
     return (
-        <Panel title={l10n.t("Picture")} flush style={place}>
+        <Panel title={tileLabel("picture")} flush style={place}>
             <TextureCanvas reading={reading} />
         </Panel>
     );
 }
 
-/** What the decoded file says about itself: its dimensions, format, mip levels and alpha channel. */
+/** What the file says about itself, its header alone where no decoder reads it: its dimensions, format, mip levels and alpha channel. */
 function TextureFactsPanel({
     name,
     place,
@@ -767,7 +767,7 @@ function TextureFactsPanel({
     const reading = useTextureReading(name, load);
     const facts = reading?.facts ?? null;
     return (
-        <Panel title={l10n.t("Texture")} style={place}>
+        <Panel title={tileLabel("texture")} style={place}>
             {reading === undefined ? null : facts === null ? (
                 <p className="empty">{l10n.t("Not readable")}</p>
             ) : (
@@ -781,7 +781,13 @@ function TextureFactsPanel({
                     <dt>{l10n.t("Mip levels")}</dt>
                     <dd className="number">{facts.mips.toLocaleString()}</dd>
                     <dt>{l10n.t("Alpha channel")}</dt>
-                    <dd>{facts.alpha ? l10n.t("Yes") : l10n.t("No")}</dd>
+                    <dd>
+                        {facts.alpha === null
+                            ? l10n.t("Unknown")
+                            : facts.alpha
+                              ? l10n.t("Yes")
+                              : l10n.t("No")}
+                    </dd>
                 </dl>
             )}
         </Panel>
@@ -821,7 +827,7 @@ function WaveformPanel({
 }): React.JSX.Element {
     const reading = useSoundReading(path, load);
     return (
-        <Panel title={l10n.t("Waveform")} flush style={place}>
+        <Panel title={tileLabel("waveform")} flush style={place}>
             <SoundCanvas reading={reading} />
         </Panel>
     );
@@ -840,7 +846,7 @@ function SoundFactsPanel({
     const reading = useSoundReading(path, load);
     const facts = reading?.facts ?? null;
     return (
-        <Panel title={l10n.t("Sound")} style={place}>
+        <Panel title={tileLabel("sound")} style={place}>
             {reading === undefined ? null : facts === null ? (
                 <p className="empty">{l10n.t("Not readable")}</p>
             ) : (
@@ -907,7 +913,7 @@ function ModelTreePanel({
 
     return (
         <Panel
-            title={l10n.t("Model tree")}
+            title={tileLabel("hierarchy")}
             count={
                 answer?.detail
                     ? answer.detail.bones.length.toLocaleString()
@@ -981,11 +987,7 @@ function EntryList({
                         type="button"
                         className="entry-row"
                         disabled={!e.row?.page}
-                        title={
-                            e.row?.page
-                                ? undefined
-                                : l10n.t("Nothing defines this name")
-                        }
+                        title={e.row?.page ? undefined : l10n.t("Not found")}
                         onClick={() => e.row && onOpen(e.row)}
                     >
                         <span className="entry-name">{e.name}</span>

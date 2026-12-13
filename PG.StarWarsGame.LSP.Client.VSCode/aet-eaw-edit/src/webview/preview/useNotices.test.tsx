@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PreviewProblem } from "../../protocol/modelPreview";
 import { type Notices, type NoticesInputs, useNotices } from "./useNotices";
-
+import { writtenElsewhere } from "../../shared/messageText";
 function inputs(overrides: Partial<NoticesInputs>): NoticesInputs {
     return {
         anyShaderSource: false,
@@ -55,7 +55,7 @@ describe("useNotices", () => {
         const notices = firstRender(
             inputs({
                 problems: [problem("error", "From the scene")],
-                attachmentIssues: ["Nowhere to hang"],
+                attachmentIssues: [writtenElsewhere("Nowhere to hang")],
             }),
         );
 
@@ -65,6 +65,19 @@ describe("useNotices", () => {
         );
         assert.equal(notices.severity, "error");
         assert.equal(notices.problemsTitle, "Read 2 notes");
+    });
+
+    it("names every shield mesh without a shield shader", () => {
+        const notices = firstRender(
+            inputs({ shieldOffShader: ["Shield_A", "Shield_B"] }),
+        );
+
+        assert.deepEqual(
+            notices.notices.map((n) => n.message),
+            [
+                "Shield mesh without a shield shader: Shield_A, Shield_B. Drawn as solid geometry.",
+            ],
+        );
     });
 
     it("says one note in the singular, and offers to hide the notes while they are open", () => {
@@ -87,7 +100,7 @@ describe("useNotices", () => {
             [
                 [
                     "info",
-                    "No shadow mesh: The game draws no shadow for this model",
+                    "No shadow mesh: The game draws no shadow for this model.",
                 ],
             ],
         );

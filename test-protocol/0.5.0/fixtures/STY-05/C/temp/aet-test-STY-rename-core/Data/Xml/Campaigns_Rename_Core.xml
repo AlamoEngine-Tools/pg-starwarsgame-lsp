@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- A member of Rename_Set the mod inherits: not the mod's to rename. -->
+<Campaigns>
+    <Campaign Name="Rename_Underworld">
+        <Starting_Active_Player>Underworld</Starting_Active_Player>
+        <Campaign_Set>Rename_Set</Campaign_Set>
+        <Is_Story_Campaign>true</Is_Story_Campaign>
+        <Underworld_Story_Name>Story_Plots_Rename.xml</Underworld_Story_Name>
+    </Campaign>
+</Campaigns>

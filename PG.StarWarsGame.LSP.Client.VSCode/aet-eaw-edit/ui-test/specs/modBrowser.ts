@@ -109,6 +109,8 @@ export async function foot(): Promise<{
 
 export interface RailNode {
     label: string;
+    /** What stands beside the name: a file's project, who plays a faction. */
+    aside: string;
     count: string;
     depth: number;
     title: string;
@@ -121,6 +123,7 @@ export async function rail(): Promise<RailNode[]> {
     return browser.execute(() =>
         Array.from(document.querySelectorAll('nav.rail [role="treeitem"]')).map((n) => ({
             label: (n.querySelector(".label")?.textContent ?? "").trim(),
+            aside: (n.querySelector(".aside")?.textContent ?? "").trim(),
             count: (n.querySelector(".count")?.textContent ?? "").trim(),
             depth: n.querySelectorAll(".guide").length,
             title: n.getAttribute("title") ?? "",
@@ -592,6 +595,11 @@ export async function contextMenu(name: string): Promise<MenuItem[]> {
 /** The context menu of a rail node. */
 export async function railMenu(label: string, depth?: number): Promise<MenuItem[]> {
     return menuOf(railNode(label, depth));
+}
+
+/** Opens a rail node's context menu and leaves it open. */
+export async function railMenuOpen(label: string, depth?: number): Promise<void> {
+    await menuOf(railNode(label, depth), false);
 }
 
 /** Picks an item of a rail node's context menu. */

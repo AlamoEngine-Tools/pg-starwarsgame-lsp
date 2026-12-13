@@ -8,6 +8,7 @@ import {
     type VisibilityTrack,
     clipsSay,
     hiddenAt,
+    posesLeftAlone,
     trackSays,
     visibilityTracks,
 } from "./boneVisibility";
@@ -196,6 +197,26 @@ describe("the node names a track is keyed by", () => {
     });
 });
 
+describe("posesLeftAlone", () => {
+    it("reads the bones each clip leaves to the clip under it, by clip name", () => {
+        const left = posesLeftAlone({
+            animations: [
+                { name: "attack", extras: { alamoLeavesPose: ["Leg#1", 7] } },
+                { name: "idle" },
+            ],
+        });
+
+        assert.deepEqual([...left.keys()], ["attack"]);
+        assert.deepEqual([...(left.get("attack") ?? [])], ["Leg#1"]);
+    });
+
+    it("finds none in anything malformed", () => {
+        for (const bad of [null, {}, { animations: 3 }, { animations: [1] }]) {
+            assert.equal(posesLeftAlone(bad).size, 0);
+        }
+    });
+});
+
 describe("trackSays", () => {
     const track: VisibilityTrack = {
         fps: 10,
@@ -274,6 +295,50 @@ describe("clipsSay", () => {
                 "A#1",
             ),
             false,
+        );
+    });
+
+    it("leaves a bone an overlay shows as the model does to the clip under it", () => {
+        // The overlay is held against the model file's own flag, not against the clip below: shown
+        // where the file shows is no difference, so it never brings back what the clip below hides.
+        assert.equal(
+            clipsSay(
+                [
+                    { track: hides, seconds: 0 },
+                    { track: shows, seconds: 0, overlay: true },
+                ],
+                "A#1",
+            ),
+            false,
+        );
+    });
+
+    it("lets an overlay show a bone the model file hides, with a track for it or without", () => {
+        for (const track of [shows, silent, undefined]) {
+            assert.equal(
+                clipsSay(
+                    [
+                        { track: hides, seconds: 0 },
+                        { track, seconds: 0, overlay: true },
+                    ],
+                    "A#1",
+                    false,
+                ),
+                true,
+            );
+        }
+    });
+
+    it("shows a bone one of two blended clips has no track for", () => {
+        assert.equal(
+            clipsSay(
+                [
+                    { track: hides, seconds: 0 },
+                    { track: undefined, seconds: 0 },
+                ],
+                "A#1",
+            ),
+            true,
         );
     });
 

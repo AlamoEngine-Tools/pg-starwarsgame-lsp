@@ -17,7 +17,16 @@ import {
 } from "./deathEnding";
 import * as THREE from "three";
 import { type ParsedModel } from "./parsedModel";
-import { clipDone, playedLooping, playedOnce } from "./clipEnd";
+import { clipDone, playedLooping, playedOnce, runningClips } from "./clipEnd";
+import {
+    LayeredClip,
+    type NodePose,
+    OVERLAY_SPEED,
+    fadeOf,
+    mixFrom,
+    poseOf,
+    putAt,
+} from "./clipLayers";
 import { CloakFade, type Look, PLAIN_LOOK } from "./cloakFade";
 import { alamoNodeName } from "./skeleton";
 import { type ViewportContext } from "./viewportContext";
@@ -46,6 +55,11 @@ export class AnimationRig {
     private animationSpeed = 1;
     private animationLoop = true;
     private animationPaused = false;
+    /**
+     * What the mixer left on every node a layer stands on, so it can be put back before the mixer's
+     * next step: the mixer does not write a value again that has not changed since its last one.
+     */
+    private readonly beneath = new Map<THREE.Object3D, NodePose>();
     /** Whether a clip is currently driving bone visibility, so the release happens exactly once. */
     private overridingVisibility = false;
     /** What to do when each dying subject is destroyed, by subject id - see {@link startDeathClip}. */
@@ -77,7 +91,8 @@ export class AnimationRig {
     registerPart(
         subjectId: string,
         root: THREE.Object3D,
-        model: Pick<ParsedModel, "clips" | "visibility">,
+        model: Pick<ParsedModel, "clips" | "visibility"> &
+            Partial<Pick<ParsedModel, "leavesPose">>,
     ): void {
         const subject = this.subjectAnimation(subjectId);
 
@@ -110,6 +125,9 @@ export class AnimationRig {
 
             for (const [name, track] of model.visibility) {
                 subject.visibility.set(name, track);
+            }
+            for (const [name, bones] of model.leavesPose ?? []) {
+                subject.leavesPose.set(name, bones);
             }
 
             if (subjectId === ACTIVE_SUBJECT) {
@@ -162,7 +180,62 @@ export class AnimationRig {
             return;
         }
 
-        this.context.turret.composeOnClip(() => mixer.update(dt));
+        this.context.turret.composeOnClip(() => {
+            this.takeLayersOff();
+            mixer.update(dt);
+            // A paused clip holds everything around it, the blend and the overlay included.
+            this.layOn(this.animationPaused ? 0 : dt * this.animationSpeed);
+        });
+    }
+
+    /** Puts every node a layer stood on back where the mixer left it. */
+    private takeLayersOff(): void {
+        for (const [node, pose] of this.beneath) {
+            putAt(node, pose);
+        }
+        this.beneath.clear();
+    }
+
+    /** Steps the fading clip and the overlay on, and lays them over the pose the mixer just wrote. */
+    private layOn(dt: number): void {
+        const active = this.active;
+
+        if (active.fading !== null) {
+            active.fading.elapsed += dt;
+            active.fading.from.advance(dt);
+            if (active.fading.elapsed >= active.fading.seconds) {
+                active.fading = null;
+            }
+        }
+        if (active.overlay !== null) {
+            active.overlay.advance(dt);
+            // Dropped in the same step: the frame it ends on is never drawn.
+            if (active.overlay.done) {
+                active.overlay = null;
+            }
+        }
+
+        const { fading, overlay } = active;
+        if (fading !== null) {
+            fading.from.sample();
+            for (const node of fading.nodes) {
+                const from =
+                    fading.from.poses.get(node) ?? active.restPose.get(node);
+                if (from !== undefined) {
+                    this.beneath.set(node, poseOf(node));
+                    mixFrom(node, from, fading.elapsed / fading.seconds);
+                }
+            }
+        }
+        if (overlay !== null) {
+            overlay.sample();
+            for (const [node, pose] of overlay.poses) {
+                if (!this.beneath.has(node)) {
+                    this.beneath.set(node, poseOf(node));
+                }
+                putAt(node, pose);
+            }
+        }
     }
 
     /**
@@ -184,6 +257,7 @@ export class AnimationRig {
         this.activeClip = null;
         this.subjects.clear();
         this.deathEnds.clear();
+        this.beneath.clear();
         this.cloak.reset();
         this.overridingVisibility = false;
     }
@@ -286,7 +360,11 @@ export class AnimationRig {
      * 15 fps clip plays at 15 frames a second. There is no rate for the panel to impose.
      *
      * The rest pose is restored before anything starts, so a clip never plays on top of the pose
-     * another one left behind.
+     * another one left behind. With `blend` seconds the clip left goes on running under the new one
+     * and fades out over them, as a unit's does in the game - see `clipBlend.ts` for how long.
+     *
+     * An overlay goes on over the new clip: in the game it runs on its own, whatever the clips under it
+     * do. It ends with the rest pose.
      *
      * Answers whether a clip actually started.
      *
@@ -296,7 +374,10 @@ export class AnimationRig {
      * held under their stems. Silence is right for the viewport, which cannot know whether a miss is
      * a fault; reporting it lets the caller stop claiming otherwise.
      */
-    play(name: string | null): boolean {
+    play(name: string | null, blend = 0): boolean {
+        const left = this.leftRunning();
+        const fading = this.active.fading;
+        this.active.fading = null;
         this.active.action?.stop();
         this.active.action = null;
         this.activeClip = null;
@@ -311,6 +392,7 @@ export class AnimationRig {
         this.context.rows.clearRowOverrides();
 
         if (name === null) {
+            this.active.overlay = null;
             return false;
         }
 
@@ -333,7 +415,61 @@ export class AnimationRig {
         );
         this.activeClip = name;
 
+        if (left !== null) {
+            this.active.fading = fadeOf(
+                this.mixerRoot(this.active.mixer),
+                left,
+                fading,
+                clip,
+                blend,
+            );
+        }
+
         return true;
+    }
+
+    /** The active subject's clip as it runs now, to fade out under the next; null with none running. */
+    private leftRunning(): LayeredClip | null {
+        const { action, mixer } = this.active;
+
+        return action === null || mixer === null
+            ? null
+            : new LayeredClip(this.mixerRoot(mixer), action.getClip(), {
+                  time: action.time,
+                  loops: action.loop === THREE.LoopRepeat,
+              });
+    }
+
+    private mixerRoot(mixer: THREE.AnimationMixer): THREE.Object3D {
+        return mixer.getRoot() as THREE.Object3D;
+    }
+
+    /**
+     * Plays a clip once over the one that runs, from its start, as a unit whose attack is an overlay
+     * does on every shot - see `clipLayers.ts`. Asked for again, it starts again.
+     *
+     * Answers whether it started: not with no clip running, nor for a clip the model does not carry.
+     */
+    playOver(name: string): boolean {
+        const { mixer, action, clips, leavesPose } = this.active;
+        const clip = clips.find((c) => c.name === name);
+
+        if (mixer === null || action === null || clip === undefined) {
+            return false;
+        }
+
+        this.active.overlay = new LayeredClip(
+            this.mixerRoot(mixer),
+            playedOnce(clip),
+            { speed: OVERLAY_SPEED, leaves: leavesPose.get(name) },
+        );
+
+        return true;
+    }
+
+    /** The clip playing over the active subject's, or null once it is done. */
+    overlayClip(): string | null {
+        return this.active.overlay?.clip.name ?? null;
     }
 
     /**
@@ -429,6 +565,8 @@ export class AnimationRig {
      * the file's pose, by definition, and it cannot drift.
      */
     resetPose(): void {
+        this.beneath.clear();
+
         for (const [node, rest] of this.active.restPose) {
             node.position.copy(rest.position);
             node.quaternion.copy(rest.quaternion);
@@ -485,6 +623,7 @@ export class AnimationRig {
         // was paused by the mixer, and stays held until it is played on.
         const time = old.time;
         const paused = old.paused;
+        this.takeLayersOff();
         old.stop();
         this.active.action = this.startAction(mixer, clip, time, paused);
         // The stop put the bones back where their bindings began; this puts them at the playhead.
@@ -496,6 +635,8 @@ export class AnimationRig {
      *
      * `paused` is left alone: scrubbing a running clip should keep it running from where you
      * dropped it, and scrubbing a held one should leave it held on the frame you chose.
+     *
+     * A blend ends with it: the frame asked for is this clip's, not a mix of it with the one before.
      */
     seekAnimation(seconds: number): void {
         if (this.active.action === null) {
@@ -506,6 +647,7 @@ export class AnimationRig {
             0,
             Math.min(seconds, this.active.action.getClip().duration),
         );
+        this.active.fading = null;
         // One update with no time step, so the pose on screen matches the playhead immediately
         // rather than at the next frame - which is what makes a scrubber feel attached to the model.
         this.stepMixer(0);
@@ -586,8 +728,6 @@ export class AnimationRig {
             if (action !== null && subject.mixer !== null) {
                 subject.mixer.update(dt);
 
-                const track = subject.visibility.get(action.getClip().name);
-
                 // Emission is what the clip decides for a proxy (`applyEmitterGating`, below); what
                 // is already in the air keeps drawing, exactly as it does in the engine.
                 for (const part of this.context.assembly.partsOf(subjectId)) {
@@ -599,8 +739,7 @@ export class AnimationRig {
                 // burning, and is spent long before the frame that was meant to set it off.
                 this.context.particles.applyEmitterGating(
                     subjectId,
-                    track,
-                    action,
+                    runningClips(subject),
                 );
             }
 
@@ -639,12 +778,14 @@ export class AnimationRig {
         // Looked up ONCE: this runs on every frame of a playing clip, and so does the emitter
         // gating below, which asks per particle system.
         const active = this.active;
-        const track =
-            active.action === null
-                ? undefined
-                : active.visibility.get(active.action.getClip().name);
+        const running = runningClips(active);
 
-        if (track !== undefined && active.action !== null) {
+        // An overlay speaks for every bone, track or none: it shows what the model file hides.
+        if (
+            running.some(
+                (clip) => clip.track !== undefined || clip.overlay === true,
+            )
+        ) {
             // Through the ROW CHAIN, which is the only thing that writes visibility - the clip is
             // one of a part's four switches there (`animation`). This used to write
             // `node.visible` here instead, straight past the chain, and the two disagreed about how
@@ -661,11 +802,7 @@ export class AnimationRig {
             this.context.levels.applyLevels();
         }
 
-        this.context.particles.applyEmitterGating(
-            ACTIVE_SUBJECT,
-            track,
-            active.action,
-        );
+        this.context.particles.applyEmitterGating(ACTIVE_SUBJECT, running);
     }
 
     /** One subject's animation state, created the first time it is asked for. */
@@ -681,8 +818,11 @@ export class AnimationRig {
             clips: [],
             visibility: new Map(),
             nodeByName: new Map(),
+            leavesPose: new Map(),
             restPose: new Map(),
             action: null,
+            fading: null,
+            overlay: null,
             death: null,
         };
 

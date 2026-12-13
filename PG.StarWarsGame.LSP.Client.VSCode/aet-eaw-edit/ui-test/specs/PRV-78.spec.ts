@@ -9,7 +9,7 @@ import { press } from "./preview.js";
 const RESET = "Reset the scene - put the subject back as it loaded";
 const DESTROY = "Destroy all hardpoints";
 const REPAIR = "Repair all hardpoints";
-const NOTHING_DESTROYED = "Nothing is destroyed";
+const NOTHING_DESTROYED = "No hardpoints destroyed";
 
 interface Action {
     slot: string;
@@ -60,7 +60,7 @@ describe("PRV-78", () => {
             expect(await actions()).toEqual([
                 { slot: "at-start", title: RESET, disabled: false },
                 { slot: "at-end", title: DESTROY, disabled: false },
-                // Nothing is destroyed yet, so there is nothing to repair, and it says so.
+                // No hardpoints destroyed yet, so there is nothing to repair, and it says so.
                 { slot: "at-end-2", title: NOTHING_DESTROYED, disabled: true },
             ]);
             const inTitle: number = await browser.execute(

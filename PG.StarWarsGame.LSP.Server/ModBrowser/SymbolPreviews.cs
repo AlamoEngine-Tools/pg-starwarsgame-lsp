@@ -77,26 +77,8 @@ public sealed class SymbolPreviews(
     {
         if (Open(page, id) is not ({ } definition, { } entry)) return s_none;
 
-        var saved = savedLayouts?.Invoke(definition.Id);
-        var merged = TileLayouts.Merge(definition, saved);
-        var layout = merged.Layout;
-        List<PreviewTile> tiles =
-        [
-            .. layout.Tiles.Where(t => t.Shown && !t.IsSpacer())
-                .Select(t => merged.RemovedTiles.Contains(t.Id, StringComparer.Ordinal)
-                    // A tile whose kind went keeps its cells, as a placeholder naming it.
-                    ? new PreviewTile(PreviewTileStates.Removed, t.X, t.Y, t.Width, t.Height)
-                        { Id = t.Id, State = PreviewTileStates.Removed }
-                    : Fill(definition, entry, t.Id) with
-                    {
-                        Id = t.Id, X = t.X, Y = t.Y, Width = t.Width, Height = t.Height
-                    })
-        ];
-        return new GetSymbolPreviewResult(definition.Adapter, tiles)
-        {
-            Columns = layout.Columns, Rows = layout.RowsTaken(), Page = definition.Id, Layout = layout,
-            NewTiles = merged.NewTiles, Saved = saved is not null, DefaultLayout = definition.DefaultLayout
-        };
+        return TileLayouts.Compose(definition, savedLayouts?.Invoke(definition.Id),
+            tileId => Fill(definition, entry, tileId));
     }
 
     /// <summary>One tile of an entry's page, filled and unplaced, whether its layout shows it or not.</summary>
@@ -129,7 +111,8 @@ public sealed class SymbolPreviews(
             new Entry(page, row, node, subject));
     }
 
-    // A tile by its id; a dedicated tile whose condition does not hold for the entry is out of scope.
+    // A tile by its id; an empty dedicated tile whose condition does not hold for the entry is out of
+    // scope.
     private PreviewTile Fill(PreviewPage definition, Entry entry, string tileId)
     {
         var tile = definition.Adapter switch
@@ -141,13 +124,10 @@ public sealed class SymbolPreviews(
             _ => null
         } ?? CommonTile(entry, tileId);
 
-        return entry.Subject is { } subject &&
+        return tile.State == PreviewTileStates.Empty && entry.Subject is { } subject &&
                PreviewPages.TileConditions.TryGetValue(tileId, out var scope) &&
                !scope.Condition.Evaluate(subject)
-            ? tile with
-            {
-                State = PreviewTileStates.OutOfScope, Reason = scope.Reason, Count = null, Entries = [], Groups = null
-            }
+            ? tile with { State = PreviewTileStates.OutOfScope, Reason = scope.Reason, Count = null }
             : tile;
     }
 

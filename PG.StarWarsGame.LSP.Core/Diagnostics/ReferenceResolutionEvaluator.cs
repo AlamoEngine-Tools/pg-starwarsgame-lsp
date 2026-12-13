@@ -129,12 +129,12 @@ public static class ReferenceResolutionEvaluator
         if (index is null || ObjectKinds.Match(index, resolved, expectedKind) != KindMatch.No)
             return null;
 
-        var because = expectedKind.Behaviors.Count > 0
-            ? messages.Format("ReferenceResolution_NoBehaviour",
+        var id = StripOwnerPrefix(targetId);
+        var message = expectedKind.Behaviors.Count > 0
+            ? messages.Format("ReferenceResolution_KindWithoutBehaviour", id, expectedKind.Kind,
                 string.Join(messages.Format("ReferenceResolution_BehaviourSeparator"), expectedKind.Behaviors))
-            : string.Empty;
-        return (messages.Format("ReferenceResolution_KindMismatch", StripOwnerPrefix(targetId), expectedKind.Kind,
-            because), DiagnosticIds.TypeMismatch);
+            : messages.Format("ReferenceResolution_KindMismatch", id, expectedKind.Kind);
+        return (message, DiagnosticIds.TypeMismatch);
     }
 
     /// <summary>

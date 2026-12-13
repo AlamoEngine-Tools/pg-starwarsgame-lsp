@@ -97,7 +97,7 @@ export function DockFoot({
                         // kind: a particle file has none (measured - no particle .alo in eaw or foc
                         // carries a skeleton), and a model without any gets the same answer.
                         disabled={boneCount === 0}
-                        disabledReason={l10n.t("No skeleton loaded")}
+                        disabledReason={l10n.t("No skeleton")}
                         options={[
                             {
                                 id: "off",

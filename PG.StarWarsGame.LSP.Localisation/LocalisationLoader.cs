@@ -174,7 +174,7 @@ public sealed class LocalisationLoader : ILocalisationLoader
     ///     The language a file's name declares, for the formats that declare one there.
     ///     <para>
     ///         Null for the multi-language formats, and also null when a single-language file does not
-    ///         name a language: reporting the assumed fallback would let the navigator show a language
+    ///         name a language: reporting the assumed fallback would let the Mod Browser show a language
     ///         the file never claimed, which is the invisible-language problem in a new place.
     ///     </para>
     /// </summary>

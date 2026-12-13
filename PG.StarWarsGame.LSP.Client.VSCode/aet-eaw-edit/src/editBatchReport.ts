@@ -11,6 +11,9 @@ import * as vscode from "vscode";
 
 import type { EditBatchSave } from "./lsp/editBatchClient";
 import type { LspFailure } from "./lsp/lspGateway";
+import { notifyError, notifyWarning } from "./notify";
+import { type MessageText, sentence } from "./shared/messageText";
+import { serverNotRunning } from "./lsp/lspGateway";
 
 /**
  * Says why a request got no answer, as the gateway's own helpers word it.
@@ -22,10 +25,12 @@ export function reportUnreached(
     context: string,
 ): void {
     if (outcome.reason === "offline") {
-        void vscode.window.showWarningMessage(outcome.message);
+        void notifyWarning(serverNotRunning());
     } else {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t("EaWEdit: {0}: {1}", context, outcome.message),
+        void notifyError(
+            sentence(
+                vscode.l10n.t("EaWEdit: {0}: {1}", context, outcome.message),
+            ),
         );
     }
 }
@@ -39,10 +44,14 @@ export function reportUnreached(
 export function reportSave(saved: EditBatchSave, context: string): void {
     if (saved.saved) {
         if (saved.unsaved.length > 0) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                    "EaWEdit: Not written to disk - {0}",
-                    saved.unsaved.map((file) => path.basename(file)).join(", "),
+            void notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: Not written to disk - {0}",
+                        saved.unsaved
+                            .map((file) => path.basename(file))
+                            .join(", "),
+                    ),
                 ),
             );
         }
@@ -56,16 +65,18 @@ export function reportSave(saved: EditBatchSave, context: string): void {
             context,
         );
     } else if (saved.reason === "notApplied") {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                "EaWEdit: {0}: {1}",
-                context,
-                vscode.l10n.t("The changes could not be applied."),
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: {0}: {1}",
+                    context,
+                    vscode.l10n.t("The changes could not be applied."),
+                ),
             ),
         );
     } else if (held !== undefined) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t("EaWEdit: {0}: {1}", context, held),
+        void notifyError(
+            sentence(vscode.l10n.t("EaWEdit: {0}: {1}", context, held)),
         );
     }
 }
@@ -77,7 +88,7 @@ export function reportSave(saved: EditBatchSave, context: string): void {
  * document that changed while it was composed, nor - when it was composed from the saved file -
  * over a document with unsaved changes: either would silently undo what the window holds.
  */
-export function heldBack(saved: EditBatchSave): string | undefined {
+export function heldBack(saved: EditBatchSave): MessageText | undefined {
     if (saved.saved) {
         return undefined;
     }
@@ -86,15 +97,19 @@ export function heldBack(saved: EditBatchSave): string | undefined {
         .map((file) => path.basename(file))
         .join(", ");
     if (saved.reason === "changedSince") {
-        return vscode.l10n.t(
-            "A change to {0} arrived while the save was composed. Save again.",
-            names,
+        return sentence(
+            vscode.l10n.t(
+                "A change to {0} arrived while the save was composed. Save again.",
+                names,
+            ),
         );
     }
     if (saved.reason === "unsavedChanges") {
-        return vscode.l10n.t(
-            "Unsaved changes in {0} would be overwritten. Save or revert them, then save again.",
-            names,
+        return sentence(
+            vscode.l10n.t(
+                "Unsaved changes in {0} would be overwritten. Save or revert them, then save again.",
+                names,
+            ),
         );
     }
     return undefined;

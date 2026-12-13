@@ -4,11 +4,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import type * as THREE from "three";
+
 import { emitter, properties, testSystem } from "./particleFixture";
 import {
     ParticlePreparations,
     prepareParticleSystem,
 } from "./particlePreparation";
+import { ParticleSystemInstance } from "./particleRenderer";
 
 describe("ParticlePreparations", () => {
     it("prepares two systems that differ only in the stored system name once", () => {
@@ -23,6 +26,68 @@ describe("ParticlePreparations", () => {
 
         assert.equal(second, first);
         assert.equal(preparations.prepared, 1);
+    });
+
+    // #436 FR-10: the materials are prepared once too, whatever the system is called and however often
+    // it is placed. A capital ship holds thousands of emitters and a handful of distinct ones.
+    it("gives every placement of a system the same material for an emitter", () => {
+        const preparations = new ParticlePreparations();
+        const place = (name: string) => {
+            const system = testSystem(
+                [emitter({ name: "Spark" }), emitter({ name: "Smoke" })],
+                name,
+            );
+            return new ParticleSystemInstance(
+                name,
+                system,
+                new Map(),
+                1,
+                null,
+                null,
+                1,
+                preparations.of(system),
+            );
+        };
+        const placed = [
+            place("P_engine_a"),
+            place("P_engine_a"),
+            place("P_engine_b"),
+        ];
+        const worn = (index: number) =>
+            new Set(placed.map((p) => p.emitterMesh(index)!.material));
+
+        assert.equal(worn(0).size, 1);
+        assert.equal(worn(1).size, 1);
+        assert.notDeepEqual(worn(0), worn(1));
+    });
+
+    it("keeps the materials when a placement goes, and disposes them once when cleared", () => {
+        const preparations = new ParticlePreparations();
+        const system = testSystem([emitter()]);
+        const place = () =>
+            new ParticleSystemInstance(
+                "P",
+                system,
+                new Map(),
+                1,
+                null,
+                null,
+                1,
+                preparations.of(system),
+            );
+        const first = place();
+        const second = place();
+        let disposed = 0;
+        (first.emitterMesh(0)!.material as THREE.Material).addEventListener(
+            "dispose",
+            () => disposed++,
+        );
+
+        first.dispose();
+        assert.equal(disposed, 0, "the second placement still wears it");
+        second.dispose();
+        preparations.clear();
+        assert.equal(disposed, 1);
     });
 
     it("answers for a system it has seen without preparing it again", () => {

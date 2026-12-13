@@ -17,6 +17,7 @@
 
 import { PREVIEW_SCENE_KIND } from "../../protocol/modelPreview";
 import { type HardpointDeath, type HardpointWrites } from "./damage";
+import { BlastStages, type BlastStage, blastWrite } from "./blastStages";
 import { cloakWrite, hiddenOnTypeLoad } from "./cloakWrites";
 import {
     createdWrite,
@@ -65,7 +66,8 @@ const NO_NAMES: ReadonlySet<string> = new Set();
 /** One thing that happened to the unit after it was created, in the order it happened. */
 type UnitEvent =
     | { kind: "death"; death: HardpointDeath }
-    | { kind: "ability"; type: string; on: boolean };
+    | { kind: "ability"; type: string; on: boolean }
+    | { kind: "blast"; stage: BlastStage };
 
 export class UnitRules {
     /** Null until the first scene says which preview this is; then fixed. */
@@ -119,6 +121,11 @@ export class UnitRules {
     private enginesDisabled = false;
     /** Whether the unit is ion stunned - in the game by a projectile, here by the reader. */
     private ionStunned = false;
+
+    /** Where the blast ability is, and when it got there - see `blastStages.ts`. */
+    private readonly blast = { stages: new BlastStages(), at: 0 };
+    /** The unit's special weapons, whose shots a charged blast waits for, by hardpoint id. */
+    private specialWeapons: readonly string[] = [];
 
     /**
      * When each death and each ability switch happened, on one clock, so the effect writes replay in
@@ -174,6 +181,9 @@ export class UnitRules {
         this.clock = 0;
         this.deathAt.clear();
         this.abilityAt.clear();
+        this.blast.stages.set(null);
+        this.blast.at = 0;
+        this.specialWeapons = [];
     }
 
     /**
@@ -298,6 +308,34 @@ export class UnitRules {
         this.context.levels.applyLevels();
     }
 
+    /** The unit's special weapons, by hardpoint id. See {@link stepBlast}. */
+    setSpecialWeapons(hardpoints: readonly string[]): void {
+        this.specialWeapons = hardpoints;
+    }
+
+    /** Applies the blast with this charge time, or - with null - ends it. See `blastStages.ts`. */
+    setBlast(chargeSeconds: number | null): void {
+        this.blastChanged(this.blast.stages.set(chargeSeconds));
+    }
+
+    /** Steps the blast on, answering whether it went to another stage. */
+    stepBlast(dt: number): boolean {
+        const live = this.specialWeapons.filter(
+            (id) => !this.deathAt.has(id),
+        ).length;
+
+        return this.blastChanged(this.blast.stages.step(dt, live));
+    }
+
+    private blastChanged(changed: boolean): boolean {
+        if (changed) {
+            this.blast.at = ++this.clock;
+            this.context.levels.applyLevels();
+        }
+
+        return changed;
+    }
+
     /** Whether the unit's type is a missile-shield object. See {@link missileShieldObject}. */
     setMissileShieldObject(on: boolean): void {
         this.missileShieldObject = on;
@@ -400,6 +438,11 @@ export class UnitRules {
                         name,
                     );
                 }
+            } else if (event.kind === "blast") {
+                const blasted = blastWrite(event.stage, meshName, undefined);
+                if (blasted !== undefined) {
+                    written = ruleState(blasted);
+                }
             } else {
                 // By its name, the part itself; as an attached model, the model.
                 const cloaked = cloakWrite(
@@ -475,6 +518,11 @@ export class UnitRules {
         for (const event of this.timeline()) {
             if (event.kind === "death") {
                 written = this.deathWrite(written, event.death, above, null);
+            } else if (event.kind === "blast") {
+                const blasted = blastWrite(event.stage, name ?? "", undefined);
+                if (blasted !== undefined) {
+                    written = ruleState(blasted);
+                }
             } else {
                 const switched = cloakWrite(
                     event.type,
@@ -551,6 +599,13 @@ export class UnitRules {
             }
 
             placed.push({ at, event: { kind: "ability", type, on } });
+        }
+
+        if (this.blast.at > 0) {
+            placed.push({
+                at: this.blast.at,
+                event: { kind: "blast", stage: this.blast.stages.stage },
+            });
         }
 
         return placed.sort((a, b) => a.at - b.at).map((entry) => entry.event);

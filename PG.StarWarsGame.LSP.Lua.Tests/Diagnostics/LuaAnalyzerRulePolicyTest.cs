@@ -30,10 +30,24 @@ public sealed class LuaAnalyzerRulePolicyTest
 
         Assert.NotNull(mapped);
         Assert.Equal(DiagnosticIds.LuaAnalyzerUnused.ToString(), mapped.Code!.Value.String);
-        Assert.Equal(DiagnosticSeverity.Hint, mapped.Severity);
         Assert.Equal("message of unused", mapped.Message);
         Assert.Equal(new Range(1, 2, 1, 5), mapped.Range);
         Assert.Contains(DiagnosticTag.Unnecessary, mapped.Tags!.ToList());
+    }
+
+    // The catalogue says which level a rule is reported at, so the analyzer's own choice does not
+    // decide it: a later analyzer version would move a rule without a word.
+    [Fact]
+    public void AMappedRule_IsReportedAtTheLevelItDeclares()
+    {
+        Assert.All(LuaAnalyzerRulePolicy.MappedRules, rule =>
+        {
+            var said = rule.Value.DeclaredLevel == DiagnosticLevel.Warning
+                ? DiagnosticSeverity.Error
+                : DiagnosticSeverity.Warning;
+            Assert.Equal(rule.Value.DeclaredLevel.ToLsp(),
+                LuaAnalyzerRulePolicy.Map(Finding(rule.Key, said))!.Severity);
+        });
     }
 
     [Fact]

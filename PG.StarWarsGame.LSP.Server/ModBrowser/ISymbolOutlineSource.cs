@@ -1,6 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Server.Persistence;
+
 namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 
 /// <summary>
@@ -43,7 +45,10 @@ public interface ISymbolOutlineSource
     ///     entry the source has no page of its own for - the index's entries, which the index's
     ///     adapters preview, and every entry that only selects.
     /// </summary>
-    GetSymbolPreviewResult? Preview(string page, string id)
+    /// <param name="page">The page the entry is listed on.</param>
+    /// <param name="id">The entry's id.</param>
+    /// <param name="saved">The layout the person saved for a page definition, by its id; null for none.</param>
+    GetSymbolPreviewResult? Preview(string page, string id, Func<string, TileLayout?> saved)
     {
         return null;
     }

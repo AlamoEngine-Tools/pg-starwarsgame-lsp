@@ -50,7 +50,7 @@ export function DeathCloneSection({
                         type={
                             scene.spinAway.explosion ??
                             scene.deathExplosions ??
-                            l10n.t("no explosion named")
+                            l10n.t("no explosion")
                         }
                         lead={
                             <>
@@ -111,7 +111,7 @@ export function DeathCloneSection({
                                                 no tactical model. */}
                         {!row.resolved && (
                             <span className="detail wraps card-unresolved">
-                                {l10n.t("Not defined, or declares no model")}
+                                {l10n.t("Not defined, or no model")}
                             </span>
                         )}
                     </PartCard>

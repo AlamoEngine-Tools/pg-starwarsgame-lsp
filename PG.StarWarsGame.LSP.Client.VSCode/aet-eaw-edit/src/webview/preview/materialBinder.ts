@@ -32,6 +32,7 @@ import { type Look, PLAIN_LOOK } from "./cloakFade";
 import { HEAT_COMPOSITE_EFFECT } from "./heatPass";
 import { PARTICLE_EFFECT_BY_MODE } from "../../shared/baseShaders";
 import { type ViewportContext } from "./viewportContext";
+import { type MessageText, sentence } from "../../shared/messageText";
 
 /** The flat grey an untinted mesh draws in, until the real shaders land. */
 const UNTINTED = 0xb8b8b8;
@@ -265,8 +266,8 @@ export class MaterialBinder {
      * A sampler with no texture reads black, and the shader then draws something plausible and
      * wrong - the sort of thing that looks like a translation bug and is actually a missing file.
      */
-    shaderTextureProblems(): string[] {
-        const problems = new Set<string>();
+    shaderTextureProblems(): MessageText[] {
+        const problems = new Set<MessageText>();
 
         this.context.assembly.forEachPartMesh((mesh) => {
             if (!(mesh.material instanceof AlamoMaterial)) {
@@ -279,30 +280,38 @@ export class MaterialBinder {
             for (const { sampler, file } of mesh.material.unboundSamplers()) {
                 problems.add(
                     shader === undefined
-                        ? l10n.t(
-                              "A shader: Sampler '{0}' is still waiting for '{1}'.",
-                              sampler,
-                              file,
+                        ? sentence(
+                              l10n.t(
+                                  "A shader: Sampler '{0}' is still waiting for '{1}'.",
+                                  sampler,
+                                  file,
+                              ),
                           )
-                        : l10n.t(
-                              "{0}: Sampler '{1}' is still waiting for '{2}'.",
-                              shader,
-                              sampler,
-                              file,
+                        : sentence(
+                              l10n.t(
+                                  "{0}: Sampler '{1}' is still waiting for '{2}'.",
+                                  shader,
+                                  sampler,
+                                  file,
+                              ),
                           ),
                 );
             }
             for (const sampler of mesh.material.unnamedSamplers) {
                 problems.add(
                     shader === undefined
-                        ? l10n.t(
-                              "A shader: Sampler '{0}' has no texture on this sub-mesh.",
-                              sampler,
+                        ? sentence(
+                              l10n.t(
+                                  "A shader: Sampler '{0}' has no texture on this sub-mesh.",
+                                  sampler,
+                              ),
                           )
-                        : l10n.t(
-                              "{0}: Sampler '{1}' has no texture on this sub-mesh.",
-                              shader,
-                              sampler,
+                        : sentence(
+                              l10n.t(
+                                  "{0}: Sampler '{1}' has no texture on this sub-mesh.",
+                                  shader,
+                                  sampler,
+                              ),
                           ),
                 );
             }

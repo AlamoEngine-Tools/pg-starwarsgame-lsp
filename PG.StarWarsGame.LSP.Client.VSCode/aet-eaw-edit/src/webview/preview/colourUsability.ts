@@ -11,6 +11,7 @@
 import * as l10n from "@vscode/l10n";
 import type { PreviewRgba } from "../../protocol/modelPreview";
 import { channelToLinear, contrastRatio } from "../shared/contrast";
+import { type MessageText, sentence } from "../../shared/messageText";
 
 /** CIE L*a*b*. */
 export interface Lab {
@@ -25,7 +26,7 @@ export type ColourBlindness = "protanopia" | "deuteranopia" | "tritanopia";
 /** Something worth telling the author about a colour. */
 export interface ColourFinding {
     severity: "warning" | "info";
-    message: string;
+    message: MessageText;
 }
 
 /**
@@ -41,13 +42,17 @@ const COLLISION_DELTA_E = 12;
  * The dark of space, and a mid daylight terrain, as the two backdrops a unit is seen against - each
  * with its whole sentence, as a backdrop's name slotted into another gives a translator nothing.
  */
-const BACKDROPS: { hardToSee: string; colour: PreviewRgba }[] = [
+const BACKDROPS: { hardToSee: MessageText; colour: PreviewRgba }[] = [
     {
-        hardToSee: l10n.t("Hard to pick out against the space backdrop."),
+        hardToSee: sentence(
+            l10n.t("Hard to pick out against the space backdrop."),
+        ),
         colour: { r: 10, g: 12, b: 20, a: 255 },
     },
     {
-        hardToSee: l10n.t("Hard to pick out against daylight terrain."),
+        hardToSee: sentence(
+            l10n.t("Hard to pick out against daylight terrain."),
+        ),
         colour: { r: 138, g: 132, b: 112, a: 255 },
     },
 ];
@@ -265,10 +270,11 @@ export function reviewFactionColour(
         if (distance < COLLISION_DELTA_E) {
             findings.push({
                 severity: "warning",
-                message:
+                message: sentence(
                     distance < 1
                         ? l10n.t("The same colour as {0}.", other.name)
                         : l10n.t("Hard to tell apart from {0}.", other.name),
+                ),
             });
             continue;
         }
@@ -287,10 +293,12 @@ export function reviewFactionColour(
             if (simulated < COLLISION_DELTA_E) {
                 findings.push({
                     severity: "warning",
-                    message: l10n.t(
-                        "Indistinguishable from {0} under {1}.",
-                        other.name,
-                        kind,
+                    message: sentence(
+                        l10n.t(
+                            "Indistinguishable from {0} under {1}.",
+                            other.name,
+                            kind,
+                        ),
                     ),
                 });
                 break;

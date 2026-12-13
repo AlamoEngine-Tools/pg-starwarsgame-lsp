@@ -18,7 +18,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
-import { type VisibilityTrack, visibilityTracks } from "./boneVisibility";
+import {
+    type VisibilityTrack,
+    posesLeftAlone,
+    visibilityTracks,
+} from "./boneVisibility";
 import { bufferOf } from "./payloadBytes";
 
 /** A model as it was read from its bytes. Shared by every part built from it: read, never written. */
@@ -28,6 +32,8 @@ export interface ParsedModel {
     readonly clips: readonly THREE.AnimationClip[];
     /** Each clip's visibility tracks, by clip name. */
     readonly visibility: ReadonlyMap<string, VisibilityTrack>;
+    /** The bones each clip leaves alone when it plays over another, by clip name. */
+    readonly leavesPose: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** What the glTF loader hands back, as far as a model is read off it. */
@@ -72,6 +78,7 @@ export function parsedModel(gltf: LoadedGltf): ParsedModel {
         // Off the raw glTF JSON: three's loader builds AnimationClips and does not carry an
         // animation's extras onto them, so the parser's own document is the only source.
         visibility: visibilityTracks(gltf.parser.json),
+        leavesPose: posesLeftAlone(gltf.parser.json),
     };
 }
 

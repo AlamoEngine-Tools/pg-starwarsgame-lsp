@@ -118,7 +118,7 @@ internal static class AlaChunkFixture
     /// <param name="visibility">
     ///     One bit per frame, least-significant bit first, or null to leave every frame visible.
     /// </param>
-    /// <param name="includeIgnoredMini10">Whether to write mini-chunk 10, which the engine ignores.</param>
+    /// <param name="flags">The bone's flags, mini-chunk 10, or null to leave them out.</param>
     /// <param name="includeSkippedTrack">Whether to write a track chunk the reader skips.</param>
     public static byte[] BoneV1(
         string name,
@@ -131,13 +131,13 @@ internal static class AlaChunkFixture
         byte[][]? scaleSamples = null,
         byte[][]? rotationSamples = null,
         bool[]? visibility = null,
-        bool includeIgnoredMini10 = true,
+        int? flags = 0,
         bool includeSkippedTrack = false)
     {
         var parts = new List<byte[]>
         {
             Descriptor(name, boneIndex, translationOffset, translationScale, scaleOffset, scaleScale,
-                includeIgnoredMini10, null)
+                flags, null)
         };
 
         if (translationSamples is not null) parts.Add(Chunk(0x1004, false, Concat(translationSamples)));
@@ -171,7 +171,8 @@ internal static class AlaChunkFixture
         int? scaleSlot = null,
         int? rotationSlot = null,
         (float X, float Y, float Z, float W)? defaultRotation = null,
-        bool[]? visibility = null)
+        bool[]? visibility = null,
+        int? flags = 0)
     {
         const ushort none = ushort.MaxValue;
         var d = defaultRotation ?? (0f, 0f, 0f, 1f);
@@ -185,7 +186,7 @@ internal static class AlaChunkFixture
         var parts = new List<byte[]>
         {
             Descriptor(name, boneIndex, translationOffset, translationScale, scaleOffset, scaleScale,
-                true, indices)
+                flags, indices)
         };
 
         if (visibility is not null) parts.Add(Chunk(0x1007, false, VisibilityBits(visibility)));
@@ -203,16 +204,17 @@ internal static class AlaChunkFixture
     /// <param name="sOffset">The scale track's offset.</param>
     /// <param name="sScale">The scale track's scale.</param>
     /// <param name="v2Indices">Version 2's slot index block, or null for version 1.</param>
-    /// <param name="includeIgnoredMini10">
-    ///     Mini-chunk 10 sits between the index and the offsets and is ignored by the engine. Present
-    ///     on 101844 of the 103650 shipped bone descriptors, absent on 1806, so both shapes occur.
+    /// <param name="flags">
+    ///     Mini-chunk 10, which sits between the index and the offsets: bit 0 says an overlay clip
+    ///     leaves the bone's pose alone. Present on 101844 of the 103650 shipped bone descriptors,
+    ///     absent on 1806, so both shapes occur.
     /// </param>
     private static byte[] Descriptor(
         string name, int boneIndex, Vector3 tOffset, Vector3 tScale, Vector3 sOffset, Vector3 sScale,
-        bool includeIgnoredMini10, byte[]? v2Indices)
+        int? flags, byte[]? v2Indices)
     {
         var parts = new List<byte[]> { Mini(4, Str(name)), Mini(5, I32(boneIndex)) };
-        if (includeIgnoredMini10) parts.Add(Mini(10, I32(0)));
+        if (flags is { } written) parts.Add(Mini(10, I32(written)));
 
         parts.Add(Mini(6, F32(tOffset.X, tOffset.Y, tOffset.Z)));
         parts.Add(Mini(7, F32(tScale.X, tScale.Y, tScale.Z)));

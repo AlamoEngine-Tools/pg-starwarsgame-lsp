@@ -56,10 +56,6 @@ import {
 } from "./settingsRestart";
 import { RestartCoordinator } from "./restartCoordinator";
 import { type Stores, createStores } from "./stores";
-import {
-    LocalisationNavigatorViewProvider,
-    LocTreeItem,
-} from "./localisationNavigatorViewProvider";
 import { logLine, setLogChannel, withoutHome } from "./log";
 import { directoriesNeedingOwnWatcher } from "./dependencyWatchers";
 import { LspGateway } from "./lsp/lspGateway";
@@ -109,10 +105,6 @@ import {
 } from "./protocol";
 import { StoryGraphPanel } from "./storyGraphPanel";
 import {
-    StoryNavigatorViewProvider,
-    StoryTreeItem,
-} from "./storyNavigatorViewProvider";
-import {
     acceptLabel,
     declineLabel,
     declinedMessage,
@@ -126,6 +118,8 @@ import {
     PreviewCacheBuildView,
     ShownProgress,
 } from "./previewCacheBuildView";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 // vscode-languageclient reads `<id>.trace.server` itself: when it sends initialize and on every
 // change. Named so that is aet-eaw-edit.lsp.debug.trace.server, the handshake is traced at the level
@@ -377,7 +371,7 @@ const routeChanges = new RouteChanges();
  *
  * Resolves the client per call rather than holding it: clients are replaced on every restart and
  * come and go with the projects, so anything that captured one would keep talking to a dead
- * process. Built once at module scope because the panels and navigators are handed it at
+ * process. Built once at module scope because the panels and the Mod Browser's view are handed it at
  * construction and outlive any single client.
  */
 const lsp = new RoutedLspGateway(
@@ -415,8 +409,8 @@ const pendingProjectGateway = new RoutedLspGateway(
 );
 
 /**
- * The key a request or a panel is for: the key given, or - for "", which the navigators use for
- * their one tree while the window holds a single project - that project's.
+ * The key a request or a panel is for: the key given, or - for "", which the Mod Browser's view uses for
+ * its one tree while the window holds a single project - that project's.
  */
 function resolveProjectKey(key: string | undefined): string {
     if (key) {
@@ -500,8 +494,7 @@ async function commandProjectKey(): Promise<string | null> {
 }
 
 /**
- * The project a localisation command acts on: the asking panel's, else the clicked tree row's, else
- * the command's usual choice. A panel is not a text editor, so without its own key a command run
+ * The project a localisation command acts on: the asking panel's, else the command's usual choice. A panel is not a text editor, so without its own key a command run
  * from it fell through to the remembered project or a pick (#276).
  */
 async function locCommandProjectKey(arg: unknown): Promise<string | null> {
@@ -509,21 +502,15 @@ async function locCommandProjectKey(arg: unknown): Promise<string | null> {
     if (typeof asked === "string" && asked) {
         return asked;
     }
-    const row =
-        arg instanceof LocTreeItem
-            ? localisationNavigatorProvider?.projectOf(arg)
-            : undefined;
-    return row ?? (await commandProjectKey());
+    return commandProjectKey();
 }
 
 let effectiveObjectProvider: EffectiveObjectContentProvider | undefined;
 let pgprojProposedProvider: PgprojProposedContentProvider | undefined;
-let localisationNavigatorProvider: ProjectGroupedTree<LocTreeItem> | undefined;
-let storyNavigatorProvider: ProjectGroupedTree<StoryTreeItem> | undefined;
 let modBrowserProvider: ProjectGroupedTree<ModBrowserOutlineItem> | undefined;
 
 /**
- * The projects the navigators show: one per running server, or the window's one tree - under the
+ * The projects the Mod Browser's view shows: one per running server, or the window's one tree - under the
  * key "" - when there is a single project or none.
  */
 function navigatorProjects(): NavigatorProject[] {
@@ -536,7 +523,7 @@ function navigatorProjects(): NavigatorProject[] {
 }
 
 /**
- * The key the navigators file a project's tree under: "" while the window has one. Panels always
+ * The key the Mod Browser's view files a project's tree under: "" while the window has one. Panels always
  * use the project's real key (#276).
  */
 function viewKey(project: ProjectClient): string {
@@ -778,7 +765,7 @@ function validateConfiguration(extensionPath: string): boolean {
         fs.existsSync,
     );
     if (serverMissing) {
-        void vscode.window.showErrorMessage(serverMissing);
+        void notifyError(serverMissing);
         valid = false;
     }
 
@@ -787,10 +774,12 @@ function validateConfiguration(extensionPath: string): boolean {
         fs.existsSync,
     );
     if (analyzerMissing) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
-                analyzerMissing,
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
+                    analyzerMissing,
+                ),
             ),
         );
         valid = false;
@@ -806,7 +795,7 @@ function validateConfiguration(extensionPath: string): boolean {
                 fs.existsSync(folder) && fs.statSync(folder).isDirectory(),
         );
         if (problem) {
-            void vscode.window.showWarningMessage(problem);
+            void notifyWarning(problem);
         }
     }
 
@@ -814,9 +803,11 @@ function validateConfiguration(extensionPath: string): boolean {
         cfg("lsp.source.baseline").get<string>("type") === "local" &&
         !cfg("lsp.source.baseline").get<string>("localPath")
     ) {
-        vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+        notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+                ),
             ),
         );
         valid = false;
@@ -826,9 +817,11 @@ function validateConfiguration(extensionPath: string): boolean {
         cfg("lsp.schema").get<string>("source") === "local" &&
         !cfg("lsp.schema").get<string>("localPath")
     ) {
-        vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Schema source is "local" but no directory is configured. Set "aet-eaw-edit.lsp.schema.localPath".',
+        notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Schema source is "local" but no directory is configured. Set "aet-eaw-edit.lsp.schema.localPath".',
+                ),
             ),
         );
         valid = false;
@@ -1092,16 +1085,18 @@ function startProjectClient(
                 serverVersion !== REQUIRED_SERVER_VERSION &&
                 project === primaryClient()
             ) {
-                void vscode.window.showWarningMessage(
-                    serverVersion
-                        ? vscode.l10n.t(
-                              'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
-                              serverVersion,
-                              REQUIRED_SERVER_VERSION,
-                          )
-                        : vscode.l10n.t(
-                              'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
-                          ),
+                void notifyWarning(
+                    sentence(
+                        serverVersion
+                            ? vscode.l10n.t(
+                                  'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  serverVersion,
+                                  REQUIRED_SERVER_VERSION,
+                              )
+                            : vscode.l10n.t(
+                                  'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                              ),
+                    ),
                 );
             }
         })
@@ -1117,18 +1112,18 @@ function startProjectClient(
             project.state = "failed";
             project.gateway.markStopped();
             updateStatus();
-            void vscode.window
-                .showErrorMessage(
+            void notifyError(
+                sentence(
                     vscode.l10n.t(
                         "EaWEdit: LSP server failed to start. Check the EaWEdit output channel for details.",
                     ),
-                    vscode.l10n.t("Show Output"),
-                )
-                .then((choice) => {
-                    if (choice === vscode.l10n.t("Show Output")) {
-                        log?.show(true);
-                    }
-                });
+                ),
+                vscode.l10n.t("Show Output"),
+            ).then((choice) => {
+                if (choice === vscode.l10n.t("Show Output")) {
+                    log?.show(true);
+                }
+            });
         });
 
     // The server has read a project file in an older format and wants to write the updated form.
@@ -1153,7 +1148,7 @@ function startProjectClient(
                 );
             }
 
-            const answer = await vscode.window.showInformationMessage(
+            const answer = await notifyInfo(
                 proposalMessage(proposal),
                 { modal: true },
                 acceptLabel(),
@@ -1179,9 +1174,7 @@ function startProjectClient(
             project.gateway.markStopped();
             updateStatus();
             void lspClient.stop().then(() => {
-                void vscode.window.showWarningMessage(
-                    declinedMessage(proposal.fileName),
-                );
+                void notifyWarning(declinedMessage(proposal.fileName));
             });
             return { accepted: false };
         },
@@ -1193,20 +1186,21 @@ function startProjectClient(
         // first moment the dependency directories can be asked for. The notification fires on
         // startup only, which is why a .pgproj change rebuilds them separately.
         void refreshDependencyWatchers(project);
-        // The index is open, but the views draw from feeds the server builds on request: the
-        // campaigns, the translations, the Mod Browser's lists. The bar used to show its check
-        // mark here while all three still said they were loading - two minutes apart on a large
-        // mod. The project is "loading" until each has answered once, in this order, and the bar
-        // names the one it waits for. A tree view only asks for its children on reveal, so this is
-        // also what spares the first click on a navigator its round trip.
+        // The index is open, but the Mod Browser draws from feeds the server builds on request: the
+        // campaigns, the translations, its own lists. The bar used to show its check mark here while
+        // all three were still being built - two minutes apart on a large mod. The project is
+        // "loading" until each has answered once, in this order, and the bar names the one it waits
+        // for. It is also what spares the first click on an outline the wait.
+        const lsp = gatewayFor(project.spec.key);
         const phases: [LoadingPhase, () => Promise<void> | undefined][] = [
             [
                 "campaigns",
-                () => storyNavigatorProvider?.preload(viewKey(project)),
+                async () => void (await lsp.request("aet/getStoryPlots")),
             ],
             [
                 "translations",
-                () => localisationNavigatorProvider?.preload(viewKey(project)),
+                async () =>
+                    void (await lsp.request("aet/getLocalisationProjects")),
             ],
             ["assets", () => modBrowserProvider?.preload(viewKey(project))],
         ];
@@ -1242,7 +1236,6 @@ function startProjectClient(
 
     lspClient.onNotification("aet/localisationIndexUpdated", () => {
         logLine("Localisation index updated - refreshing localisation views.");
-        localisationNavigatorProvider?.refresh(viewKey(project));
         // The Mod Browser's localisation pages decide for themselves whether to re-read: one with
         // staged edits must not be reloaded out from under the user. The notification fires on our
         // own saves too.
@@ -1255,7 +1248,6 @@ function startProjectClient(
             logLine(
                 `Story graph changed: ${params.campaigns.join(", ")} - refreshing story views.`,
             );
-            storyNavigatorProvider?.refresh(viewKey(project));
             StoryGraphPanel.refreshInvalidated(
                 params.campaigns ?? [],
                 project.spec.key,
@@ -1506,8 +1498,6 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     }
     routeChanges.fire();
     WebviewPanelHost.setProjectCount(clients.size);
-    storyNavigatorProvider?.projectsChanged();
-    localisationNavigatorProvider?.projectsChanged();
     modBrowserProvider?.projectsChanged();
     updateStatus();
     if (discovery.projects.length === 0 && folders.length > 0) {
@@ -1538,8 +1528,10 @@ async function offerProjectFile(folder: string): Promise<void> {
     const create = vscode.l10n.t("Create project file");
     const notNow = vscode.l10n.t("Not now");
     const never = vscode.l10n.t("Not for this folder");
-    const choice = await vscode.window.showInformationMessage(
-        vscode.l10n.t("EaWEdit: Mod without a project file - {0}", folder),
+    const choice = await notifyInfo(
+        sentence(
+            vscode.l10n.t("EaWEdit: Mod without a project file - {0}", folder),
+        ),
         create,
         notNow,
         never,
@@ -1559,19 +1551,23 @@ async function offerProjectFile(folder: string): Promise<void> {
         directory: folder,
     } satisfies AdoptModProjectParams);
     if (!outcome.ok) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                "EaWEdit: Project file not created - {0}",
-                outcome.message,
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    outcome.message,
+                ),
             ),
         );
         return;
     }
     if (outcome.value.projectFile === null) {
-        void vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "EaWEdit: Project file not created - {0}",
-                outcome.value.error ?? "",
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    outcome.value.error ?? "",
+                ),
             ),
         );
         return;
@@ -1688,11 +1684,6 @@ export async function activate(
     // decided in `stores`.
     stores = createStores(context.globalState, context.workspaceState);
 
-    localisationNavigatorProvider = new ProjectGroupedTree<LocTreeItem>(
-        navigatorProjects,
-        (key) => new LocalisationNavigatorViewProvider(gatewayFor(key)),
-    );
-
     effectiveObjectProvider = new EffectiveObjectContentProvider();
     pgprojProposedProvider = new PgprojProposedContentProvider();
     context.subscriptions.push(
@@ -1709,11 +1700,6 @@ export async function activate(
     modBrowserProvider = new ProjectGroupedTree<ModBrowserOutlineItem>(
         navigatorProjects,
         (key) => new ModBrowserViewProvider(gatewayFor(key)),
-    );
-
-    storyNavigatorProvider = new ProjectGroupedTree<StoryTreeItem>(
-        navigatorProjects,
-        (key) => new StoryNavigatorViewProvider(gatewayFor(key)),
     );
 
     statusItem = vscode.window.createStatusBarItem(
@@ -1848,8 +1834,6 @@ export async function activate(
         clients,
         lsp,
         stores,
-        localisationNavigatorProvider,
-        storyNavigatorProvider,
         modBrowserProvider,
         effectiveObjectProvider,
         gatewayFor,

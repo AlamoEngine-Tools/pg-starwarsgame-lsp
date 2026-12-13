@@ -19,6 +19,8 @@ import { SoundPlayerPanel, type SoundSubjectKind } from "../soundPlayerPanel";
 import { TextureViewerPanel } from "../textureViewerPanel";
 
 import type { HostDeps } from "./host";
+import { notifyInfo } from "../notify";
+import { sentence } from "../shared/messageText";
 
 /**
  * Asks which model to preview, from every model the project can reach - its own, its dependencies'
@@ -299,10 +301,12 @@ export function register(
                     vscode.l10n.t("Could not clear the preview cache"),
                 );
                 if (result) {
-                    void vscode.window.showInformationMessage(
-                        vscode.l10n.t(
-                            "Preview cache cleared - {0} converted models removed.",
-                            result.removed,
+                    void notifyInfo(
+                        sentence(
+                            vscode.l10n.t(
+                                "Preview cache cleared - {0} converted models removed.",
+                                result.removed,
+                            ),
                         ),
                     );
                 }
@@ -333,7 +337,9 @@ export function register(
                         validateInput: (v) =>
                             v?.trim()
                                 ? null
-                                : vscode.l10n.t("Object name is required"),
+                                : sentence(
+                                      vscode.l10n.t("Object name is required."),
+                                  ),
                     });
                 }
                 if (!objectId?.trim()) {

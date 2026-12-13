@@ -43,6 +43,30 @@ public static class TileLayouts
             [.. saved.Tiles.Where(t => !t.IsSpacer() && !catalogue.Contains(t.Id)).Select(t => t.Id)]);
     }
 
+    /// <summary>A page as it is sent: the shown tiles of its layout, each filled and in its place.</summary>
+    /// <param name="page">The page definition.</param>
+    /// <param name="saved">The layout the person saved for it; null for none.</param>
+    /// <param name="fill">Fills a tile of the page by its id.</param>
+    public static GetSymbolPreviewResult Compose(PreviewPage page, TileLayout? saved, Func<string, PreviewTile> fill)
+    {
+        var merged = Merge(page, saved);
+        var layout = merged.Layout;
+        List<PreviewTile> tiles =
+        [
+            .. layout.Tiles.Where(t => t.Shown && !t.IsSpacer())
+                .Select(t => merged.RemovedTiles.Contains(t.Id, StringComparer.Ordinal)
+                    // A tile whose kind went keeps its cells, as a placeholder naming it.
+                    ? new PreviewTile(PreviewTileStates.Removed, t.X, t.Y, t.Width, t.Height)
+                        { Id = t.Id, State = PreviewTileStates.Removed }
+                    : fill(t.Id) with { Id = t.Id, X = t.X, Y = t.Y, Width = t.Width, Height = t.Height })
+        ];
+        return new GetSymbolPreviewResult(page.Adapter, tiles)
+        {
+            Columns = layout.Columns, Rows = layout.RowsTaken(), Page = page.Id, Layout = layout,
+            NewTiles = merged.NewTiles, Saved = saved is not null, DefaultLayout = page.DefaultLayout
+        };
+    }
+
     /// <summary>
     ///     Refuses a layout that cannot be drawn: one that is not of <paramref name="page" />'s tiles and
     ///     spacers, or whose shown tiles leave the grid or overlap. A tile the catalogue lost may stay
