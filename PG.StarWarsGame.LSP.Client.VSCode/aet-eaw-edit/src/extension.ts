@@ -56,10 +56,6 @@ import {
 } from "./settingsRestart";
 import { RestartCoordinator } from "./restartCoordinator";
 import { type Stores, createStores } from "./stores";
-import {
-    LocalisationNavigatorViewProvider,
-    LocTreeItem,
-} from "./localisationNavigatorViewProvider";
 import { logLine, setLogChannel, withoutHome } from "./log";
 import { directoriesNeedingOwnWatcher } from "./dependencyWatchers";
 import { LspGateway } from "./lsp/lspGateway";
@@ -108,10 +104,6 @@ import {
     StorySimChangedParams,
 } from "./protocol";
 import { StoryGraphPanel } from "./storyGraphPanel";
-import {
-    StoryNavigatorViewProvider,
-    StoryTreeItem,
-} from "./storyNavigatorViewProvider";
 import {
     acceptLabel,
     declineLabel,
@@ -377,7 +369,7 @@ const routeChanges = new RouteChanges();
  *
  * Resolves the client per call rather than holding it: clients are replaced on every restart and
  * come and go with the projects, so anything that captured one would keep talking to a dead
- * process. Built once at module scope because the panels and navigators are handed it at
+ * process. Built once at module scope because the panels and the Mod Browser's view are handed it at
  * construction and outlive any single client.
  */
 const lsp = new RoutedLspGateway(
@@ -415,8 +407,8 @@ const pendingProjectGateway = new RoutedLspGateway(
 );
 
 /**
- * The key a request or a panel is for: the key given, or - for "", which the navigators use for
- * their one tree while the window holds a single project - that project's.
+ * The key a request or a panel is for: the key given, or - for "", which the Mod Browser's view uses for
+ * its one tree while the window holds a single project - that project's.
  */
 function resolveProjectKey(key: string | undefined): string {
     if (key) {
@@ -500,8 +492,7 @@ async function commandProjectKey(): Promise<string | null> {
 }
 
 /**
- * The project a localisation command acts on: the asking panel's, else the clicked tree row's, else
- * the command's usual choice. A panel is not a text editor, so without its own key a command run
+ * The project a localisation command acts on: the asking panel's, else the command's usual choice. A panel is not a text editor, so without its own key a command run
  * from it fell through to the remembered project or a pick (#276).
  */
 async function locCommandProjectKey(arg: unknown): Promise<string | null> {
@@ -509,21 +500,15 @@ async function locCommandProjectKey(arg: unknown): Promise<string | null> {
     if (typeof asked === "string" && asked) {
         return asked;
     }
-    const row =
-        arg instanceof LocTreeItem
-            ? localisationNavigatorProvider?.projectOf(arg)
-            : undefined;
-    return row ?? (await commandProjectKey());
+    return commandProjectKey();
 }
 
 let effectiveObjectProvider: EffectiveObjectContentProvider | undefined;
 let pgprojProposedProvider: PgprojProposedContentProvider | undefined;
-let localisationNavigatorProvider: ProjectGroupedTree<LocTreeItem> | undefined;
-let storyNavigatorProvider: ProjectGroupedTree<StoryTreeItem> | undefined;
 let modBrowserProvider: ProjectGroupedTree<ModBrowserOutlineItem> | undefined;
 
 /**
- * The projects the navigators show: one per running server, or the window's one tree - under the
+ * The projects the Mod Browser's view shows: one per running server, or the window's one tree - under the
  * key "" - when there is a single project or none.
  */
 function navigatorProjects(): NavigatorProject[] {
@@ -536,7 +521,7 @@ function navigatorProjects(): NavigatorProject[] {
 }
 
 /**
- * The key the navigators file a project's tree under: "" while the window has one. Panels always
+ * The key the Mod Browser's view files a project's tree under: "" while the window has one. Panels always
  * use the project's real key (#276).
  */
 function viewKey(project: ProjectClient): string {
@@ -1193,20 +1178,21 @@ function startProjectClient(
         // first moment the dependency directories can be asked for. The notification fires on
         // startup only, which is why a .pgproj change rebuilds them separately.
         void refreshDependencyWatchers(project);
-        // The index is open, but the views draw from feeds the server builds on request: the
-        // campaigns, the translations, the Mod Browser's lists. The bar used to show its check
-        // mark here while all three still said they were loading - two minutes apart on a large
-        // mod. The project is "loading" until each has answered once, in this order, and the bar
-        // names the one it waits for. A tree view only asks for its children on reveal, so this is
-        // also what spares the first click on a navigator its round trip.
+        // The index is open, but the Mod Browser draws from feeds the server builds on request: the
+        // campaigns, the translations, its own lists. The bar used to show its check mark here while
+        // all three were still being built - two minutes apart on a large mod. The project is
+        // "loading" until each has answered once, in this order, and the bar names the one it waits
+        // for. It is also what spares the first click on an outline the wait.
+        const lsp = gatewayFor(project.spec.key);
         const phases: [LoadingPhase, () => Promise<void> | undefined][] = [
             [
                 "campaigns",
-                () => storyNavigatorProvider?.preload(viewKey(project)),
+                async () => void (await lsp.request("aet/getStoryPlots")),
             ],
             [
                 "translations",
-                () => localisationNavigatorProvider?.preload(viewKey(project)),
+                async () =>
+                    void (await lsp.request("aet/getLocalisationProjects")),
             ],
             ["assets", () => modBrowserProvider?.preload(viewKey(project))],
         ];
@@ -1242,7 +1228,6 @@ function startProjectClient(
 
     lspClient.onNotification("aet/localisationIndexUpdated", () => {
         logLine("Localisation index updated - refreshing localisation views.");
-        localisationNavigatorProvider?.refresh(viewKey(project));
         // The Mod Browser's localisation pages decide for themselves whether to re-read: one with
         // staged edits must not be reloaded out from under the user. The notification fires on our
         // own saves too.
@@ -1255,7 +1240,6 @@ function startProjectClient(
             logLine(
                 `Story graph changed: ${params.campaigns.join(", ")} - refreshing story views.`,
             );
-            storyNavigatorProvider?.refresh(viewKey(project));
             StoryGraphPanel.refreshInvalidated(
                 params.campaigns ?? [],
                 project.spec.key,
@@ -1506,8 +1490,6 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     }
     routeChanges.fire();
     WebviewPanelHost.setProjectCount(clients.size);
-    storyNavigatorProvider?.projectsChanged();
-    localisationNavigatorProvider?.projectsChanged();
     modBrowserProvider?.projectsChanged();
     updateStatus();
     if (discovery.projects.length === 0 && folders.length > 0) {
@@ -1688,11 +1670,6 @@ export async function activate(
     // decided in `stores`.
     stores = createStores(context.globalState, context.workspaceState);
 
-    localisationNavigatorProvider = new ProjectGroupedTree<LocTreeItem>(
-        navigatorProjects,
-        (key) => new LocalisationNavigatorViewProvider(gatewayFor(key)),
-    );
-
     effectiveObjectProvider = new EffectiveObjectContentProvider();
     pgprojProposedProvider = new PgprojProposedContentProvider();
     context.subscriptions.push(
@@ -1709,11 +1686,6 @@ export async function activate(
     modBrowserProvider = new ProjectGroupedTree<ModBrowserOutlineItem>(
         navigatorProjects,
         (key) => new ModBrowserViewProvider(gatewayFor(key)),
-    );
-
-    storyNavigatorProvider = new ProjectGroupedTree<StoryTreeItem>(
-        navigatorProjects,
-        (key) => new StoryNavigatorViewProvider(gatewayFor(key)),
     );
 
     statusItem = vscode.window.createStatusBarItem(
@@ -1848,8 +1820,6 @@ export async function activate(
         clients,
         lsp,
         stores,
-        localisationNavigatorProvider,
-        storyNavigatorProvider,
         modBrowserProvider,
         effectiveObjectProvider,
         gatewayFor,

@@ -109,6 +109,8 @@ export async function foot(): Promise<{
 
 export interface RailNode {
     label: string;
+    /** What stands beside the name: a file's project, who plays a faction. */
+    aside: string;
     count: string;
     depth: number;
     title: string;
@@ -121,6 +123,7 @@ export async function rail(): Promise<RailNode[]> {
     return browser.execute(() =>
         Array.from(document.querySelectorAll('nav.rail [role="treeitem"]')).map((n) => ({
             label: (n.querySelector(".label")?.textContent ?? "").trim(),
+            aside: (n.querySelector(".aside")?.textContent ?? "").trim(),
             count: (n.querySelector(".count")?.textContent ?? "").trim(),
             depth: n.querySelectorAll(".guide").length,
             title: n.getAttribute("title") ?? "",

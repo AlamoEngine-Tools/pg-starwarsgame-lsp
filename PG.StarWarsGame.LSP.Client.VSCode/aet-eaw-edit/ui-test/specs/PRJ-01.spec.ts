@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { readJson, repo } from "../paths.js";
-import { logChannels, lspStatus, notifications, outputChannels, serverReady } from "../protocol.js";
+import { logChannels, lspStatus, notifications, outputChannels, serverReady, viewItems } from "../protocol.js";
 
 const eaw = path.join(repo, "eaw");
 const capital = path.join(eaw, "Data", "Xml", "Spaceunitscapital.xml");
@@ -88,25 +88,12 @@ describe("PRJ-01", () => {
         }
     });
 
-    it("lists the campaigns with no row for the project", async () => {
+    it("lists the Mod Browser's outlines with no row for the project", async () => {
         const project = fs.readdirSync(eaw).find((f) => f.toLowerCase().endsWith(".pgproj"))!;
         const name: string = readJson(path.join(eaw, project)).name;
 
-        const workbench = await browser.getWorkbench();
-        const container = await workbench.getActivityBar().getViewControl("Empire at War Edit");
-        expect(container).toBeDefined();
-        const view = await container!.openView();
-        const section = await view.getContent().getSection("Campaign Editor");
-        await section.expand();
-        let labels: string[] = [];
-        await browser.waitUntil(
-            async () => {
-                const items = await section.getVisibleItems();
-                labels = await Promise.all(items.map((i: any) => i.getLabel()));
-                return labels.length > 0;
-            },
-            { timeout: 60_000, timeoutMsg: "The Campaign Editor lists nothing" },
-        );
+        const labels = await viewItems("Mod Browser");
+        expect(labels).toContain("Game Data");
         expect(labels).not.toContain(name);
     });
 });

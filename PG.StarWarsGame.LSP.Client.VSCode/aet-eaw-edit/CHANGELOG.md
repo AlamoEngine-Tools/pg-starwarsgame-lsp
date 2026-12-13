@@ -231,12 +231,13 @@
   entry: the entry's own tile, its plot files and, for a story, its battles. Beside Go to definition the page
   has the action Open story graph, which opens the story graph on that story or battle
   ([#385](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/385))
-- **Localisation files and stories open in the Mod Browser** - Open Localisation Editor, the Localisation
-  Editor view's files and the Open choice after a conversion or a new language file open the file beneath its
-  language in the project's Mod Browser; a language file of a set opens the whole set, with every language.
-  Open Story Graph and the Campaign Editor view's factions and battles open the story's or the
-  battle's page beneath its campaign, whose action opens the graph. The localisation editor's own tab is gone,
-  and the credits preview commands are offered on the Mod Browser alone
+- **The Mod Browser is the one way in** - breaking: the Localisation Editor and Campaign Editor views are gone
+  from the side bar, with their refresh buttons, since the Mod Browser lists and does what they did. A view
+  that was moved to another place in the window goes with them. Open Localisation Editor opens the picked
+  file beneath its language in the project's Mod Browser; a language file of a set opens the whole set, with
+  every language. Open Story Graph opens the story's or the battle's page beneath its campaign, whose action
+  opens the graph. The localisation editor's own tab is gone, and the credits preview commands are offered on
+  the Mod Browser alone
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **One search for every list, and column filters on the table alone** - a Mod Browser list is searched with
   the search plate of the translation grid and the story graph, on the table's lower right corner, in place of

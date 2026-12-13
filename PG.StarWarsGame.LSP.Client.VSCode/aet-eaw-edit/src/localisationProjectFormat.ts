@@ -6,7 +6,7 @@ import type { SetLocalisationProjectFormatResult } from "./protocol/localisation
 
 /**
  * The choices and the outcome wording for "Set Localisation Project Format" (#121), kept free of the
- * VS Code API so the command, the navigator button that runs it, and the tests all read one thing.
+ * VS Code API so the command, the Mod Browser's button that runs it, and the tests all read one thing.
  */
 
 export interface FormatChoice {

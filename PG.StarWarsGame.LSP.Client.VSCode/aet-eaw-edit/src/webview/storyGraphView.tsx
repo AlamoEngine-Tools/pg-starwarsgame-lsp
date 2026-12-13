@@ -453,7 +453,7 @@ const NodeBox = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         opacity: 0.4;
     }
 
-    /* A battle's place in the order of play, under its name: the same words the navigator uses. */
+    /* A battle's place in the order of play, under its name: the same words the Mod Browser uses. */
 
     .battle-order {
         font-size: var(--font-size-10);

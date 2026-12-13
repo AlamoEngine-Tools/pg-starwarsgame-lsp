@@ -2,7 +2,7 @@
 // the grid's webview. The grid is the shared table (#384), inside the grid's frame.
 import { browser } from "@wdio/globals";
 import { openOutline, rail, railExpand } from "./modBrowser.js";
-import { inNewestWebview } from "./storyGraph.js";
+import { inShownWebview } from "./storyGraph.js";
 
 /** The grid's table. */
 export const GRID = ".grid-frame table.data-table";
@@ -21,7 +21,9 @@ export const GRID_SCROLL = ".grid-frame .data-table-scroll";
  */
 export async function openTextPage(file: string, project?: string, layer?: string): Promise<void> {
     await openOutline("Localisation", project);
-    await inNewestWebview(async () => {
+    // A panel already open comes forward a moment after the click.
+    await browser.pause(1000);
+    await inShownWebview(async () => {
         for (const list of ["Text", "Credits"]) {
             await browser.waitUntil(async () => (await rail()).some((n) => n.depth === 0 && n.label === list), {
                 timeout: 120_000,
@@ -83,76 +85,6 @@ async function openFileRow(file: string, layer?: string): Promise<boolean> {
     }
     await (await browser.$(`nav.rail [data-index="${index}"]`)).doubleClick();
     return true;
-}
-
-/**
- * Opens a file under the Localisation Editor view by its path of tree labels, as a reader does - the way
- * into the grid's own tab, which the tests of that view's projects and layers take. Walked by row level:
- * the view expands its rows by itself, and a project and its own layer share a name, so the page object's
- * openItem picked the layer row 'Alpha' for the project row 'Alpha'.
- */
-export async function openTextFile(...labels: string[]): Promise<void> {
-    const workbench = await browser.getWorkbench();
-    const container = await workbench.getActivityBar().getViewControl("Empire at War Edit");
-    const view = await container!.openView();
-    const pane = await view.getContent().getSection("Localisation Editor");
-    await pane.expand();
-    await browser.waitUntil(async () => (await pane.getVisibleItems()).length > 0, {
-        timeout: 120_000,
-        timeoutMsg: "The Localisation Editor lists nothing",
-    });
-    let after = -1;
-    for (let depth = 0; depth < labels.length; depth++) {
-        const last = depth === labels.length - 1;
-        let found = -1;
-        await browser.waitUntil(
-            async () => {
-                found = await browser.execute(
-                    (label: string, level: number, from: number) => {
-                        const section = Array.from(document.querySelectorAll(".pane")).find((p) =>
-                            /Localisation Editor/i.test(p.querySelector(".pane-header")?.textContent ?? ""),
-                        );
-                        const rows = Array.from(section?.querySelectorAll(".monaco-list-row") ?? []);
-                        document.querySelectorAll("[data-aet-row]").forEach((r) => r.removeAttribute("data-aet-row"));
-                        for (let i = from + 1; i < rows.length; i++) {
-                            const rowLevel = Number(rows[i].getAttribute("aria-level"));
-                            if (rowLevel < level) return -1;
-                            const text = (rows[i].querySelector(".label-name")?.textContent ?? "").trim();
-                            if (rowLevel === level && text === label) {
-                                rows[i].setAttribute("data-aet-row", "");
-                                return i;
-                            }
-                        }
-                        return -1;
-                    },
-                    labels[depth],
-                    depth + 1,
-                    after,
-                );
-                return found >= 0;
-            },
-            { timeout: 30_000, timeoutMsg: `No '${labels.slice(0, depth + 1).join(" > ")}' in the Localisation Editor` },
-        );
-        const row = await browser.$("[data-aet-row]");
-        if (last || (await row.getAttribute("aria-expanded")) === "false") {
-            await row.click();
-            await browser.pause(800);
-        }
-        after = found;
-    }
-}
-
-/** The Localisation Editor view's rows as drawn: label and tree level. */
-export async function treeRows(): Promise<{ label: string; level: number }[]> {
-    return browser.execute(() => {
-        const section = Array.from(document.querySelectorAll(".pane")).find((p) =>
-            /Localisation Editor/i.test(p.querySelector(".pane-header")?.textContent ?? ""),
-        );
-        return Array.from(section?.querySelectorAll(".monaco-list-row") ?? []).map((r) => ({
-            label: (r.querySelector(".label-name")?.textContent ?? "").trim(),
-            level: Number(r.getAttribute("aria-level")),
-        }));
-    });
 }
 
 /** The grid's column headers - a sortable text grid's and an ordered credits grid's alike. */

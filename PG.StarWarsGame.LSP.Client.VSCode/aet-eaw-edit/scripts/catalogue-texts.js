@@ -25,9 +25,9 @@ const MANIFEST_LABELS = new Set([
     "enumItemLabels",
 ]);
 
-/** Server keys whose text is a label: quick-fix titles, code lenses, inlay hints, nouns. */
+/** Server keys whose text is a label: quick-fix titles, code lenses, inlay hints, nouns, rows of the Mod Browser. */
 const SERVER_LABEL =
-    /^(FixTitle|AssetKind|DiagnosticGroup|StartupPipeline|StartupProgress)_|^Suppression_(AcrossProject|DiagnosticAcrossProject|ForThis|InThisFile|OpenReport|ReportOn)|Action_|CodeLens_|InlayHint_|_(Noun|RepairTitle|ChapterTarget|FunctionTarget)$/;
+    /^(FixTitle|AssetKind|DiagnosticGroup|ModBrowser|StartupPipeline|StartupProgress)_|^Suppression_(AcrossProject|DiagnosticAcrossProject|ForThis|InThisFile|OpenReport|ReportOn)|Action_|CodeLens_|InlayHint_|_(Noun|RepairTitle|ChapterTarget|FunctionTarget)$/;
 
 /**
  * Server keys whose text is a fragment, which owes no full stop (#530). Every other server text is a

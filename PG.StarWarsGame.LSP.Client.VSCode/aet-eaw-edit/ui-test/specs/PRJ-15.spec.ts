@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { projectsReady, serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { editCell, openTextFile, save, saveTitle } from "./locGrid.js";
+import { editCell, openTextPage, save, saveTitle } from "./locGrid.js";
 
 const root = "C:\\temp\\aet-test-PRJ-multi";
 const alphaCsv = `${root}\\alpha\\Data\\Text\\MasterTextFile.csv`;
@@ -17,7 +17,7 @@ describe("PRJ-15", () => {
     });
 
     it("keeps the tab's project when a second project starts", async () => {
-        await openTextFile("Text files", "Alpha", "MasterTextFile.csv");
+        await openTextPage("MasterTextFile.csv", undefined, "Alpha");
         await browser.waitUntil(async () => (await locTab()) !== undefined, { timeout: 60_000 });
         expect(await locTab()).not.toMatch(/ - Alpha$/);
 

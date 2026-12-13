@@ -14,7 +14,7 @@ import { EditBatchClient, type EditBatchSave } from "./lsp/editBatchClient";
 import { pathKey, samePath } from "./pathKey";
 import { LocalisationPanelState } from "./shared/localisationPanelState";
 import { mergeMembers } from "./shared/locSetMerge";
-import { siblingsOf } from "./shared/localisationTreeModel";
+import { siblingsOf } from "./shared/localisationSiblings";
 import { saveDialogGeometry } from "./stores";
 import { PanelProject } from "./panelProject";
 import type { CreditsCrawl } from "./protocol/panels/creditsPreview";

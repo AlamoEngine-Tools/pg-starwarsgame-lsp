@@ -181,9 +181,8 @@ export class LspGateway {
 
     /**
      * One request by a method name the compiler cannot read at the call: a webview's relayed
-     * request, which is data checked against its panel's allow-list, and a navigator's, whose method
-     * is a type parameter of its base class. Everything else goes through {@link request}, where the
-     * method types the params and the result.
+     * request, which is data checked against its panel's allow-list. Everything else goes through
+     * {@link request}, where the method types the params and the result.
      */
     async requestRaw<T>(
         method: string,

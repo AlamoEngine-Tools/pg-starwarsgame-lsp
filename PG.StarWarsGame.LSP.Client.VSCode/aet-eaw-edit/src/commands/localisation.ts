@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The localisation navigator and its commands: opening, creating, converting and exporting text files.
+// The localisation commands: opening, creating, converting and exporting text files.
 
 import * as l10n from "@vscode/l10n";
 import * as path from "path";
@@ -9,10 +9,6 @@ import * as vscode from "vscode";
 
 import { cfg } from "../hostSettings";
 import { creditsCrawl } from "../creditsCrawl";
-import {
-    LocTreeItem,
-    LocalisationNavigatorViewProvider,
-} from "../localisationNavigatorViewProvider";
 import { formatChoices, formatOutcome } from "../localisationProjectFormat";
 import { ModBrowserPanel } from "../modBrowserPanel";
 import { localisationTarget } from "../modBrowserTarget";
@@ -26,13 +22,6 @@ interface FileRequest {
     filePath?: string;
     /** The asking panel's project (#276). */
     projectKey?: string;
-}
-
-/** The file a command was asked to act on; none from the palette. */
-function fileAsked(
-    arg: LocTreeItem | FileRequest | undefined,
-): string | undefined {
-    return arg instanceof LocTreeItem ? arg.project?.filePath : arg?.filePath;
 }
 
 /**
@@ -110,24 +99,10 @@ export function register(
     context: vscode.ExtensionContext,
     deps: HostDeps,
 ): void {
-    const {
-        commandProjectKey,
-        gatewayFor,
-        locCommandProjectKey,
-        localisationNavigatorProvider,
-    } = deps;
+    const { commandProjectKey, gatewayFor, locCommandProjectKey } = deps;
 
     context.subscriptions.push(
-        vscode.window.registerTreeDataProvider(
-            LocalisationNavigatorViewProvider.viewId,
-            localisationNavigatorProvider,
-        ),
-        vscode.commands.registerCommand(
-            "aet-eaw-edit.lsp.refreshLocalisationNavigator",
-            () => localisationNavigatorProvider?.refresh(),
-        ),
-        // Hosted here rather than in the tree so the palette can reach it too. Lifted out of the
-        // sidebar webview, which owned this quick pick before the tree existed.
+        // One entry for the two ways to start: the palette's, and the Mod Browser's Localisation lists'.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.newLocalisationProject",
             async (arg?: { projectKey?: string }) => {
@@ -159,15 +134,11 @@ export function register(
             },
         ),
         // Opens a localisation file's page in the project's Mod Browser, where the grid is shown
-        // (#386). Invoked with the file tree item, or without arguments from the command palette
-        // (quick-picks a file, grouped by category).
+        // (#386): which one is asked for.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openLocalisationEditor",
-            async (arg?: LocTreeItem) => {
-                // A clicked row belongs to the project whose tree it is in.
-                const projectKey =
-                    (arg && localisationNavigatorProvider?.projectOf(arg)) ??
-                    (await commandProjectKey());
+            async () => {
+                const projectKey = await commandProjectKey();
                 if (projectKey === null) {
                     return;
                 }
@@ -175,37 +146,18 @@ export function register(
                 if (!lsp.requireRunning()) {
                     return;
                 }
-
-                // The quick pick below is for the palette, where nothing was clicked. A node that
-                // WAS clicked and carries no project is a node that should not have offered this
-                // action - answering it by listing every localisation file in the workspace is how
-                // clicking a credits group ended up offering unrelated .dat translation files.
-                if (arg !== undefined && arg.project === undefined) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: That node groups several files rather than being one. Open one of the files under it.",
-                        ),
-                    );
-                    return;
-                }
-
-                let project = arg?.project;
-                project ??= await askForFile(
+                const file = await askForFile(
                     lsp,
                     vscode.l10n.t("Open a localisation file"),
                 );
-                if (!project) {
-                    return;
+                if (file) {
+                    openLocalisationPage(
+                        context,
+                        deps,
+                        projectKey,
+                        file.filePath,
+                    );
                 }
-
-                // A set of single-language files is one page, so a translation sits beside its
-                // source: a language of the set lands on the set's page.
-                openLocalisationPage(
-                    context,
-                    deps,
-                    projectKey,
-                    arg?.setFilePaths?.[0] ?? project.filePath,
-                );
             },
         ),
         // The crawl lives in the editor title bar, where a preview belongs - the same place a
@@ -220,14 +172,10 @@ export function register(
             "aet-eaw-edit.lsp.previewCreditsCrawlFullScreen",
             () => creditsCrawl.request(true),
         ),
-        // Export was only ever reachable from inside the old sidebar webview; the tree is the
-        // natural home for it, and a menu entry needs a real command behind it.
-        // Opening the raw file is a thing you do to a file, so it belongs on the file's own menu in
-        // the tree rather than inside the editor showing it.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openLocalisationAsText",
-            async (arg?: LocTreeItem | FileRequest) => {
-                let filePath = fileAsked(arg);
+            async (arg?: FileRequest) => {
+                let filePath = arg?.filePath;
                 if (!filePath) {
                     const projectKey = await locCommandProjectKey(arg);
                     if (projectKey === null) {
@@ -260,9 +208,7 @@ export function register(
         // and the way its outcome is reported live in one place rather than two that drift.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.convertLocalisationFormat",
-            async (
-                arg?: LocTreeItem | (FileRequest & { targetFormat?: string }),
-            ) => {
+            async (arg?: FileRequest & { targetFormat?: string }) => {
                 const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
@@ -273,7 +219,7 @@ export function register(
                 }
 
                 const filePath =
-                    fileAsked(arg) ??
+                    arg?.filePath ??
                     (
                         await askForFile(
                             lsp,
@@ -284,8 +230,7 @@ export function register(
                     return;
                 }
 
-                let targetFormat =
-                    arg instanceof LocTreeItem ? undefined : arg?.targetFormat;
+                let targetFormat = arg?.targetFormat;
                 if (!targetFormat) {
                     // DAT is absent on purpose: it is the game's load format, produced by Export to DAT.
                     const picked = await vscode.window.showQuickPick(
@@ -384,7 +329,6 @@ export function register(
                     message,
                     vscode.l10n.t("Open"),
                 );
-                localisationNavigatorProvider?.refresh();
                 if (choice === vscode.l10n.t("Open") && result.writtenPath) {
                     openLocalisationPage(
                         context,
@@ -396,7 +340,7 @@ export function register(
             },
         ),
         // Which format the project LOADS (#121), as opposed to converting a file. The palette entry and
-        // the navigator's title-bar button are this one command. Nothing is converted: the .pgproj is
+        // the button of the Mod Browser's Localisation lists are this one command. Nothing is converted: the .pgproj is
         // repointed and the project reloads, so the message has to say how many files that leaves.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.setLocalisationProjectFormat",
@@ -453,14 +397,11 @@ export function register(
                 } else {
                     vscode.window.showInformationMessage(outcome.text);
                 }
-                if (result.changed) {
-                    localisationNavigatorProvider?.refresh();
-                }
             },
         ),
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.exportLocalisationToDat",
-            async (arg?: LocTreeItem | FileRequest) => {
+            async (arg?: FileRequest) => {
                 const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
@@ -470,7 +411,7 @@ export function register(
                     return;
                 }
                 const filePath =
-                    fileAsked(arg) ??
+                    arg?.filePath ??
                     (
                         await askForFile(
                             lsp,

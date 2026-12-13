@@ -33,11 +33,9 @@ describe("PRJ-28", () => {
         }
     });
 
-    it("lists the three projects in the navigators", async () => {
-        for (const view of ["Campaign Editor", "Localisation Editor", "Mod Browser"]) {
-            const items = await viewTopLevel(view);
-            expect(items.filter((i) => i.startsWith("Mono "))).toEqual(["Mono Core", "Mono Rev", "Mono TR"]);
-        }
+    it("lists the three projects in the Mod Browser's view", async () => {
+        const items = await viewTopLevel("Mod Browser");
+        expect(items.filter((i) => i.startsWith("Mono "))).toEqual(["Mono Core", "Mono Rev", "Mono TR"]);
     });
 
     it("gives a mod's file to the mod's server alone, and the root's file to the root's", async () => {

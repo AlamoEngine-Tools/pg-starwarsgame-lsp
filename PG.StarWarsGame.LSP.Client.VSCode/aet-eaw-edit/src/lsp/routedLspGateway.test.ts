@@ -16,7 +16,7 @@ function serverNamed(name: string): LspGateway {
 }
 
 /**
- * The gateway the panels and navigators hold, over one server per project (#229).
+ * The gateway the panels and the Mod Browser's view hold, over one server per project (#229).
  *
  * They were handed one gateway at construction and keep it for the session, while servers now come
  * and go per project. The routed gateway is that one object: each call goes to whichever project's

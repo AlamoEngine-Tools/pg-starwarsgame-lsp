@@ -44,7 +44,7 @@ const SEPARATOR = "";
  * The registry key for one target's panel.
  *
  * Case-folded, because the campaign name is an XML attribute and the faction comes from a tag name
- * and neither is written consistently across the corpus - `Rebel_Story_Name` and a navigator entry
+ * and neither is written consistently across the corpus - `Rebel_Story_Name` and an entry
  * that says `rebel` have to find the same tab. The scope is folded for the same reason: it is a
  * file reference, and the corpus writes those every way.
  */
@@ -82,7 +82,7 @@ export interface StoryGraphTargetItem {
  * The palette fallback's list: one flat entry per faction, followed by one per battle of that
  * faction in play order, rather than a campaign prompt followed by a faction prompt.
  *
- * The tree opens a graph from its own faction or battle node, so this is the only place left that
+ * The Mod Browser opens a graph from a story's or a battle's own page, so this is the only place that
  * has to ask at all - and asking twice for one action is what it exists to avoid. The manifest file
  * is the description because on a campaign whose factions are `Rebel` and `Empire` the manifest
  * name is what actually tells the reader which chain they are about to open; a battle's entry

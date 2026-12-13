@@ -325,7 +325,7 @@ public sealed partial class StoryOutlineSource(
         return models.GetChainResult().Campaigns.FirstOrDefault(c => Same(c.Name, campaign));
     }
 
-    // A faction's role in a campaign, as the campaign navigator reads it: the player's faction -
+    // A faction's role in a campaign: the player's faction -
     // with the AI type its player keeps, when it has one - else a human's or an AI's by its
     // control pair; nothing where the campaign says nothing about the faction. A control type of
     // Human is no AI, and every other type is one.

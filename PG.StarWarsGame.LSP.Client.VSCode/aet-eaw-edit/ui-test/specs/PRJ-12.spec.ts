@@ -3,8 +3,9 @@
 import fs from "node:fs";
 import { expect } from "@wdio/globals";
 import { notification, projectsReady } from "../protocol.js";
-import { inNewestWebview } from "./storyGraph.js";
-import { confirmDialog, editCell, openTextFile, pressAction, save, saveTitle, treeRows } from "./locGrid.js";
+import { rail } from "./modBrowser.js";
+import { inNewestWebview, inShownWebview } from "./storyGraph.js";
+import { confirmDialog, editCell, openTextPage, pressAction, save, saveTitle } from "./locGrid.js";
 
 const shared = "C:\\temp\\aet-test-PRJ-multi\\shared\\Data\\Text";
 const readOnly = (verb: string): RegExp =>
@@ -19,16 +20,19 @@ describe("PRJ-12", () => {
         await projectsReady(2);
     });
 
-    it("lists the layers under Text files, the project's first", async () => {
-        await openTextFile("Alpha", "Text files", "Alpha");
-        const rows = await treeRows();
-        const files = rows.findIndex((r, i) => r.label === "Text files" && rows[i - 1]?.label === "Alpha" && r.level === 2);
-        const layers = rows.slice(files + 1).filter((r) => r.level === 3);
-        expect(layers.slice(0, 2).map((r) => r.label)).toEqual(["Alpha", "Shared"]);
+    it("lists both projects' files under a language, the project's first", async () => {
+        await openTextPage("MasterTextFile.csv", "Alpha", "Alpha");
+        await inShownWebview(async () => {
+            const files = (await rail()).filter((n) => n.depth === 2);
+            expect(files.slice(0, 2).map((n) => [n.label, n.aside])).toEqual([
+                ["MasterTextFile.csv", "Alpha"],
+                ["MasterTextFile.csv", "Shared"],
+            ]);
+        });
     });
 
     it("refuses to save or export the shared file", async () => {
-        await openTextFile("Alpha", "Text files", "Shared", "MasterTextFile.csv");
+        await openTextPage("MasterTextFile.csv", "Alpha", "Shared");
         await inNewestWebview(async () => {
             await editCell("TEXT_SHARED_ONE", "Changed");
             expect(await saveTitle()).toMatch(/^Save - /);

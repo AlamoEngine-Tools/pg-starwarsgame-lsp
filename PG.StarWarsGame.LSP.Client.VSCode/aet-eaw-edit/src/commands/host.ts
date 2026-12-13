@@ -5,19 +5,17 @@
 //
 // A command lives in the module named after its area, and each module exports one
 // `register(context, deps)`. Everything a command needs from the running host - which project, its
-// gateway, its panels' project, the navigators - comes through here, so a module names what it
+// gateway, its panels' project, the Mod Browser's view - comes through here, so a module names what it
 // depends on and never reaches into the host's own state.
 
 import type * as vscode from "vscode";
 
-import type { LocTreeItem } from "../localisationNavigatorViewProvider";
 import type { LspGateway } from "../lsp/lspGateway";
 import type { ModBrowserOutlineItem } from "../modBrowserViewProvider";
 import type { PanelProject } from "../panelProject";
 import type { ProjectClient } from "../projectClient";
 import type { ProjectGroupedTree } from "../projectGroupedTree";
 import type { Stores } from "../stores";
-import type { StoryTreeItem } from "../storyNavigatorViewProvider";
 
 export interface HostDeps {
     /** The running servers by project key, in discovery order. */
@@ -29,8 +27,6 @@ export interface HostDeps {
     readonly lsp: LspGateway;
     /** Everything the extension remembers between sessions. */
     readonly stores: Stores;
-    readonly localisationNavigatorProvider: ProjectGroupedTree<LocTreeItem>;
-    readonly storyNavigatorProvider: ProjectGroupedTree<StoryTreeItem>;
     readonly modBrowserProvider: ProjectGroupedTree<ModBrowserOutlineItem>;
     /** The read-only documents that show an object with its variants applied. */
     readonly effectiveObjectProvider: { refresh(uri: vscode.Uri): void };
@@ -39,14 +35,14 @@ export interface HostDeps {
     gatewayFor(key: string | undefined): LspGateway;
     /** The project a panel opened for `key` belongs to, for its whole life. */
     panelProject(key: string | undefined): PanelProject;
-    /** The key given, or the single project's for the "" the navigators use. */
+    /** The key given, or the single project's for the "" its view uses. */
     resolveProjectKey(key: string | undefined): string;
     /**
      * The key of the project a command acts on, "" with none running, null when the picker was
      * dismissed.
      */
     commandProjectKey(): Promise<string | null>;
-    /** The same for a localisation command: the asking panel's, else the clicked row's. */
+    /** The same for a localisation command: the asking panel's, else the command's usual choice. */
     locCommandProjectKey(arg: unknown): Promise<string | null>;
     /** The project whose server owns a file, when one does. */
     ownerOf(fsPath: string): ProjectClient | undefined;

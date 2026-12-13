@@ -9,7 +9,7 @@ namespace PG.StarWarsGame.LSP.Localisation;
 // gets, since credits files are ordered and allow duplicate keys.
 // Language is set only for the single-language formats (.properties, .dat), which name their one
 // language in the file name; the multi-language formats carry every language inside the file and
-// leave it null. It exists so the navigator can present a set of language siblings as one entry
+// leave it null. It exists so the Mod Browser can present a set of language siblings as one entry
 // instead of as unrelated files that happen to sort next to each other.
 public sealed record LocProjectInfo(
     string Label,

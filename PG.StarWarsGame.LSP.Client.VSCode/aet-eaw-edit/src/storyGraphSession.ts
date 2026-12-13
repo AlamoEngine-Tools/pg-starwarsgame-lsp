@@ -237,7 +237,7 @@ export class StoryGraphSession {
             case "openScope":
                 // A portal on the galactic graph: the battle's own graph. The stub's label is the
                 // reference as the XML wrote it; the title takes the server's form of the name so
-                // the navigator and the portal open one and the same graph.
+                // the Mod Browser and the portal open one and the same graph.
                 this._owner.openGraph(
                     {
                         ...galacticOf(this._target),

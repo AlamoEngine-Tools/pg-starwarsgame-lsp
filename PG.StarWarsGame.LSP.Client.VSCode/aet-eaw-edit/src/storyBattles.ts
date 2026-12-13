@@ -6,7 +6,7 @@
 //
 // The server decides the split (which plot files a battle's manifest claims, and the order the
 // galactic story reaches the battles in); this is the client's reading of that answer for the
-// navigator and for the portals. Pure: no `vscode` import, so the unit harness covers it.
+// list Open Story Graph asks over and for the portals. Pure: no `vscode` import, so the unit harness covers it.
 
 import type {
     StoryBattleDto,
@@ -14,7 +14,7 @@ import type {
     StoryPlotThreadDto,
 } from "./protocol";
 
-/** One battle with the plot threads its manifest claims, as the navigator lists them. */
+/** One battle with the plot threads its manifest claims, as the server lists them. */
 export interface BattleBranch {
     battle: StoryBattleDto;
     threads: StoryPlotThreadDto[];
@@ -68,7 +68,7 @@ export function factionTree(faction: StoryFactionDto): FactionTree {
  * A battle's display name from any way its manifest is referred to: the tactical stub's label
  * (the reference as the XML wrote it, path and extension included), the plots feed's key, or the
  * feed's own label. The server names a battle by its manifest's file name without the extension,
- * and a panel opened from a portal must carry the same title as one opened from the navigator.
+ * and a panel opened from a portal must carry the same title as one opened from the Mod Browser.
  */
 export function battleLabelOf(reference: string): string {
     const file = reference.split(/[\\/]/).pop() ?? reference;

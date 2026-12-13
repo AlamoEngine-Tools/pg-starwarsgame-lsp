@@ -25,6 +25,33 @@ export async function inNewestWebview<T>(read: () => Promise<T>, timeout = 90_00
 }
 
 /**
+ * The same inside the webview panel on screen: with several panels open, the one a click just brought
+ * forward is not always the newest.
+ */
+export async function inShownWebview<T>(read: () => Promise<T>, timeout = 90_000): Promise<T> {
+    const workbench = await browser.getWorkbench();
+    let shown: Awaited<ReturnType<typeof workbench.getAllWebviews>>[number] | undefined;
+    await browser.waitUntil(
+        async () => {
+            for (const view of await workbench.getAllWebviews()) {
+                if (await view.elem.isDisplayed()) {
+                    shown = view;
+                }
+            }
+            return shown !== undefined;
+        },
+        { timeout, timeoutMsg: "No webview panel is on screen" },
+    );
+    await browser.executeWorkbench((vscode) => vscode.commands.executeCommand("notifications.hideToasts"));
+    await shown!.open();
+    try {
+        return await read();
+    } finally {
+        await shown!.close();
+    }
+}
+
+/**
  * Opens a campaign's story graph for a faction, as a reader does since the command lands in the Mod
  * Browser (#386): Open Story Graph opens the story's page there, and the page's action opens the graph.
  * The graph is then the newest panel.

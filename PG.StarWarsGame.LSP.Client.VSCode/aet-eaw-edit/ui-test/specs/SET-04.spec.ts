@@ -2,7 +2,8 @@
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { copyBugReport, eaw, hoverWhenReady, serverReady, viewItems } from "../protocol.js";
-import { storyModes } from "./storyGraph.js";
+import { openOutline, rail, tableReady } from "./modBrowser.js";
+import { inNewestWebview, storyModes } from "./storyGraph.js";
 
 describe("SET-04", () => {
     // With no setting, the baseline comes from the newest release; before the 0.5.0 baseline release
@@ -44,11 +45,21 @@ describe("SET-04", () => {
         expect(hints.join(" ").trim().length).toBeGreaterThan(0);
     });
 
-    it("fills the Campaign Editor, the Localisation Editor and the Mod Browser", async () => {
-        const campaigns = await viewItems("Campaign Editor");
-        expect(campaigns).toContain("Story_Campaign_Rebel");
-        expect(campaigns).toContain("Story_Campaign_Empire");
-        expect(await viewItems("Localisation Editor")).toContain("Text files");
+    it("fills the Mod Browser, its campaigns and its texts included", async () => {
+        await openOutline("Story");
+        await inNewestWebview(async () => {
+            await tableReady();
+            const sets = (await rail()).filter((n) => n.depth === 1).map((n) => n.label);
+            expect(sets).toContain("Story_Campaign_Rebel");
+            expect(sets).toContain("Story_Campaign_Empire");
+        });
+        await openOutline("Localisation");
+        await inNewestWebview(async () => {
+            await browser.waitUntil(async () => (await rail()).some((n) => n.label === "Text" && !n.inert), {
+                timeout: 60_000,
+                timeoutMsg: "The Localisation outline lists no text",
+            });
+        });
         expect(await viewItems("Mod Browser")).toEqual(expect.arrayContaining(["Game Data", "Assets", "Scripts", "Schema"]));
     });
 
