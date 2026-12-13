@@ -310,6 +310,18 @@ describe("rotarySwitchCss", () => {
     });
 
     /**
+     * A panel may give every button a ground under the pointer, as the story graph does. That rule
+     * reaches a disabled position too, so the dial says itself that such a position keeps its
+     * resting ground: PRV-30 found the disabled Edit position lighting up under the pointer.
+     */
+    it("keeps a disabled position's ground under the pointer", () => {
+        assert.match(
+            rotarySwitchCss,
+            /\.rotary-pos:disabled:hover\s*\{[^}]*background:\s*var\(--colour-action-2\)/,
+        );
+    });
+
+    /**
      * A position must not touch the readout.
      *
      * `RADIUS` in `RotaryModeSwitch` is the distance between their centres, so the clearance is

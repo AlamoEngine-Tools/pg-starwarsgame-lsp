@@ -92,9 +92,10 @@ describe("STY-20", () => {
         await inNewestWebview(async () => {
             await zoomOutTo(31);
             expect(await percent()).toBeGreaterThanOrEqual(12);
+            // The washes are storyGraph/palette.ts's: BAND_WASH for the band, TILE_WASH for the strip.
             const found = await counts({
-                flagBand: [ORANGE, 0.36],
-                timerBand: [YELLOW, 0.36],
+                flagBand: [ORANGE, 0.24],
+                timerBand: [YELLOW, 0.24],
                 speechStrip: [PURPLE, 0.2],
             });
             expect(found.flagBand).toBeGreaterThan(50);

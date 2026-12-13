@@ -1649,6 +1649,9 @@ export const rotarySwitchCss = `
         opacity: 0.25;
         cursor: default;
     }
+    /* Under the pointer it keeps its resting ground, whatever the panel does to its other
+       buttons there. */
+    .rotary-pos:disabled:hover { background: var(--colour-action-2); }
     /* The active position is LIT, like the indicator lamp over a console switch - that is the feel
        this control is after, and a merely tinted glyph does not read as a lamp.
 
