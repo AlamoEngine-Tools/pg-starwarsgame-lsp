@@ -244,6 +244,26 @@ describe("PRV-87", () => {
             // The graph is an action of the entry, beside going to its plot manifest.
             expect(tiles.find((t) => t.label === "Go to definition")?.disabled).toBe(false);
             expect(tiles.find((t) => t.label === "Open story graph")?.disabled).toBe(false);
+        });
+
+        // Going to the definition from the page opens the plot manifest the story is written in.
+        const manifest = await inNewestWebview(async () => {
+            const hint = (await rail()).find((n) => n.label === FACTION && n.depth === 3)?.title ?? "";
+            await (await browser.$('nav.preview-actions .dock-tile[title="Go to definition"]')).click();
+            return hint.split("\n")[1];
+        });
+        expect(manifest).toMatch(/\.xml$/i);
+        await browser.waitUntil(
+            async () => {
+                const open = await browser.executeWorkbench((vscode) => vscode.window.activeTextEditor?.document.fileName ?? "");
+                return (open as string).toLowerCase().endsWith(`\\${manifest.toLowerCase()}`);
+            },
+            { timeout: 30_000, timeoutMsg: `The page did not open ${manifest}` },
+        );
+
+        await openOutline("Story");
+        await inNewestWebview(async () => {
+            expect((await tabs()).find((t) => t.on)?.name).toBe(`${FACTION} - ${CAMPAIGN}`);
             await (await browser.$('nav.preview-actions .dock-tile[title="Open story graph"]')).click();
         });
 
