@@ -6,6 +6,7 @@
 import * as l10n from "@vscode/l10n";
 
 import type { SymbolSpot } from "./protocol/modBrowser";
+import { type MessageText, sentence } from "./shared/messageText";
 
 /** A rename of a set, as the Mod Browser asks for it: its name, and where one member writes it. */
 export interface SetRename {
@@ -20,16 +21,16 @@ export interface SetRename {
 export function setNameProblem(
     next: string,
     current: string,
-): string | undefined {
+): MessageText | undefined {
     const name = next.trim();
     if (name.length === 0) {
-        return l10n.t("The name is empty");
+        return sentence(l10n.t("The name is empty."));
     }
     if (name === current) {
-        return l10n.t("The set already has this name");
+        return sentence(l10n.t("The set already has this name."));
     }
     if (/[<>&]/.test(name)) {
-        return l10n.t("A set name cannot hold '<', '>' or '&'");
+        return sentence(l10n.t("A set name cannot hold '<', '>' or '&'."));
     }
     return undefined;
 }

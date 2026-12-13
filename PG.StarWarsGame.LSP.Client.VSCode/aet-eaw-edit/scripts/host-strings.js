@@ -13,12 +13,21 @@ const path = require("node:path");
 const ts = require("typescript");
 
 /**
+ * The one way to a notification, `src/notify.ts`: a message, then its buttons. It takes a
+ * `MessageText`, which only `sentence` and `writtenElsewhere` make (`src/shared/messageText.ts`).
+ */
+const NOTIFY = new Set(["notifyInfo", "notifyWarning", "notifyError"]);
+
+/**
  * Calls whose every string argument is shown: a notification's message and its buttons, and the
  * status setters that feed the slot a webview's reader watches - the story graph's `setStatus`
  * (the React state setter) and `reportStatus` (the module-level alias that reaches it from outside
  * the component).
  */
 const SHOWN_ARGUMENTS = new Set([
+    ...NOTIFY,
+    "sentence",
+    "writtenElsewhere",
     "showInformationMessage",
     "showWarningMessage",
     "showErrorMessage",
@@ -383,14 +392,93 @@ function isLabelSite(site, tree) {
     return false;
 }
 
-/** Where a catalogue text is a MESSAGE: a notification's own text, its first argument. */
+/** Where a catalogue text is a MESSAGE: marked as one, where it is written. */
 function isMessageSite(site) {
     const parent = site.parent;
-    return (
-        ts.isCallExpression(parent) &&
-        parent.arguments.indexOf(site) === 0 &&
-        /^show(Information|Warning|Error)Message$/.test(calleeName(parent))
+    return ts.isCallExpression(parent) && calleeName(parent) === "sentence";
+}
+
+const isCatalogueCall = (node, tree) =>
+    ts.isCallExpression(node) && /(^|\.)l10n\.t$/.test(node.expression.getText(tree));
+
+/** The values an expression can come to: each branch of a conditional, of `??` and of `||`. */
+function outcomes(node) {
+    if (ts.isParenthesizedExpression(node)) {
+        return outcomes(node.expression);
+    }
+    if (ts.isConditionalExpression(node)) {
+        return [...outcomes(node.whenTrue), ...outcomes(node.whenFalse)];
+    }
+    if (
+        ts.isBinaryExpression(node) &&
+        (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+            node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+    ) {
+        return [...outcomes(node.left), ...outcomes(node.right)];
+    }
+    return [node];
+}
+
+/**
+ * Where a message escapes its mark (#530). The type check finds an unmarked text that reaches a
+ * notification or a panel, through any variable; what it cannot see is a mark put on something the
+ * lint does not read, and the two places that take a plain string from VS Code's own side.
+ */
+function unmarkedMessages(file, source = fs.readFileSync(file, "utf8")) {
+    const tree = ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
+    const name = path.basename(file);
+    const found = [];
+    const report = (node, why) =>
+        found.push({
+            line: tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1,
+            why,
+        });
+    const visit = (node) => {
+        if (
+            ts.isPropertyAccessExpression(node) &&
+            /^show(Information|Warning|Error)Message$/.test(node.name.text) &&
+            name !== "notify.ts"
+        ) {
+            report(node, "a notification that does not go through notify.ts");
+        }
+        if (ts.isCallExpression(node) && node.arguments[0]) {
+            const callee = calleeName(node);
+            if (callee === "sentence" && !outcomes(node.arguments[0]).every((n) => isCatalogueCall(n, tree))) {
+                report(node, "sentence() takes the catalogue text itself: sentence(l10n.t(...))");
+            }
+            if (callee === "writtenElsewhere" && outcomes(node.arguments[0]).some((n) => isCatalogueCall(n, tree))) {
+                report(node, "writtenElsewhere() is not for a catalogue text: sentence(l10n.t(...))");
+            }
+        }
+        if (
+            ts.isAsExpression(node) &&
+            node.type.getText(tree) === "MessageText" &&
+            name !== "messageText.ts"
+        ) {
+            report(node, "a cast to MessageText: use sentence() or writtenElsewhere()");
+        }
+        // An input box shows its validator's answer as a message, and takes any string for one.
+        if (
+            ts.isPropertyAssignment(node) &&
+            node.name.getText(tree) === "validateInput" &&
+            (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+        ) {
+            for (const value of returnedValues(node.initializer).flatMap(outcomes)) {
+                if (isCatalogueCall(value, tree)) {
+                    report(value, "an input box's reason is a message: sentence(l10n.t(...))");
+                }
+            }
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(tree);
+    return found;
 }
 
 /** Every `l10n.t("...")` in one file, with whether that use is a label or a message. */
@@ -466,7 +554,7 @@ function webviewFiles(src) {
     return files.sort();
 }
 
-module.exports = {rawStrings, catalogueCalls, hostFiles, webviewFiles};
+module.exports = {rawStrings, catalogueCalls, unmarkedMessages, hostFiles, webviewFiles};
 
 if (require.main === module) {
     const src = path.join(__dirname, "..", "src");
@@ -480,6 +568,10 @@ if (require.main === module) {
             console.error(
                 `${path.relative(src, file)}:${s.line} text written in place: ${s.text}`,
             );
+            count++;
+        }
+        for (const m of unmarkedMessages(file)) {
+            console.error(`${path.relative(src, file)}:${m.line} ${m.why}`);
             count++;
         }
     }

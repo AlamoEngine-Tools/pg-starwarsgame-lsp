@@ -31,6 +31,8 @@ import {
     GetLocalisationRowsResult,
     LOC_CATEGORY,
 } from "./protocol";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { sentence, writtenElsewhere } from "./shared/messageText";
 
 /**
  * One file of an open set, and what is known about it.
@@ -200,17 +202,19 @@ export class LocalisationSession {
         }
 
         const count = this._state.pendingCount;
-        const choice = await vscode.window.showWarningMessage(
-            count === 1
-                ? vscode.l10n.t(
-                      "EaWEdit: 1 unsaved localisation change in '{0}'.",
-                      this.filePath,
-                  )
-                : vscode.l10n.t(
-                      "EaWEdit: {0} unsaved localisation changes in '{1}'.",
-                      count,
-                      this.filePath,
-                  ),
+        const choice = await notifyWarning(
+            sentence(
+                count === 1
+                    ? vscode.l10n.t(
+                          "EaWEdit: 1 unsaved localisation change in '{0}'.",
+                          this.filePath,
+                      )
+                    : vscode.l10n.t(
+                          "EaWEdit: {0} unsaved localisation changes in '{1}'.",
+                          count,
+                          this.filePath,
+                      ),
+            ),
             { modal: true },
             vscode.l10n.t("Save"),
         );
@@ -283,7 +287,7 @@ export class LocalisationSession {
             if (!outcome.ok) {
                 this._owner.post({
                     type: "error",
-                    message:
+                    message: sentence(
                         outcome.reason === "offline"
                             ? vscode.l10n.t("LSP server is not running.")
                             : vscode.l10n.t(
@@ -291,6 +295,7 @@ export class LocalisationSession {
                                   basename(filePath),
                                   outcome.message,
                               ),
+                    ),
                 });
                 return;
             }
@@ -298,7 +303,7 @@ export class LocalisationSession {
             if (outcome.value.error) {
                 this._owner.post({
                     type: "error",
-                    message: outcome.value.error,
+                    message: writtenElsewhere(outcome.value.error),
                 });
                 return;
             }
@@ -452,20 +457,25 @@ export class LocalisationSession {
         }
 
         if (result.error || !result.writtenPath) {
-            vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: {0}",
-                    result.error ?? vscode.l10n.t("could not create the file."),
+            notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: {0}",
+                        result.error ??
+                            vscode.l10n.t("Could not create the file."),
+                    ),
                 ),
             );
             return;
         }
 
         const writtenPath = result.writtenPath;
-        const choice = await vscode.window.showInformationMessage(
-            vscode.l10n.t(
-                "EaWEdit: Created {0} with every key from this file, ready to translate.",
-                writtenPath,
+        const choice = await notifyInfo(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Created {0} with every key from this file, ready to translate.",
+                    writtenPath,
+                ),
             ),
             vscode.l10n.t("Open"),
         );
@@ -530,9 +540,11 @@ export class LocalisationSession {
         // Answered rather than abandoned: a silent return left the Save button spinning with the
         // queue neither written nor released, which looks exactly like the button doing nothing.
         if (!this._owner.project.gateway.isRunning) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                    "EaWEdit LSP: Server is not running; the edits are still staged.",
+            void notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit LSP: Server is not running; the edits are still staged.",
+                    ),
                 ),
             );
             this._owner.post({ type: "saveResult", success: false });
@@ -595,8 +607,10 @@ export class LocalisationSession {
             (saved.reason === "notApplied"
                 ? vscode.l10n.t("The changes could not be applied.")
                 : vscode.l10n.t("unknown error"));
-        const choice = await vscode.window.showErrorMessage(
-            vscode.l10n.t("EaWEdit: Could not save - {0}{1}", why, where),
+        const choice = await notifyError(
+            sentence(
+                vscode.l10n.t("EaWEdit: Could not save - {0}{1}", why, where),
+            ),
             vscode.l10n.t("Reload"),
         );
 

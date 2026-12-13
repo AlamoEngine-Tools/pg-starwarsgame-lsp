@@ -12,6 +12,7 @@
 // Kept out of the viewport so the wording has tests without a GPU in the room.
 
 import * as l10n from "@vscode/l10n";
+import { type MessageText, sentence } from "../../shared/messageText";
 
 /** An attachment a caller asked for by name. */
 export interface AttachmentRequest {
@@ -43,33 +44,41 @@ export interface AttachmentFound {
 export function attachmentProblem(
     request: AttachmentRequest,
     found: AttachmentFound,
-): string | null {
+): MessageText | null {
     if (!found.part) {
         // Whole sentences, one per case: a clause glued into another gives a translator nothing to work with.
         return request.bone === undefined
-            ? l10n.t(
-                  "'{0}' has not loaded, so nothing can attach to it.",
-                  request.partId,
+            ? sentence(
+                  l10n.t(
+                      "'{0}' has not loaded, so nothing can attach to it.",
+                      request.partId,
+                  ),
               )
-            : l10n.t(
-                  "'{0}' has not loaded, so nothing can attach to its bone '{1}'.",
-                  request.partId,
-                  request.bone,
+            : sentence(
+                  l10n.t(
+                      "'{0}' has not loaded, so nothing can attach to its bone '{1}'.",
+                      request.partId,
+                      request.bone,
+                  ),
               );
     }
 
     if (request.bone !== undefined && !found.bone) {
         return request.boneIndex === undefined
-            ? l10n.t(
-                  "'{0}' has no bone '{1}', so nothing can attach to it.",
-                  request.partId,
-                  request.bone,
+            ? sentence(
+                  l10n.t(
+                      "'{0}' has no bone '{1}', so nothing can attach to it.",
+                      request.partId,
+                      request.bone,
+                  ),
               )
-            : l10n.t(
-                  "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.",
-                  request.partId,
-                  request.bone,
-                  request.boneIndex,
+            : sentence(
+                  l10n.t(
+                      "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.",
+                      request.partId,
+                      request.bone,
+                      request.boneIndex,
+                  ),
               );
     }
 

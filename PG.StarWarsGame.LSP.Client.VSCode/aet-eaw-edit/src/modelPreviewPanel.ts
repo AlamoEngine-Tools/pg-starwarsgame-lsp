@@ -27,6 +27,8 @@ import { revealDefinition } from "./revealDefinition";
 import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
 import { panelKey, PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 /** What the preview is showing, and therefore what to ask the server for. */
 export type PreviewSubject =
@@ -446,8 +448,10 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         const comma = dataUrl.indexOf(",");
 
         if (!dataUrl.startsWith("data:image/png;base64,") || comma < 0) {
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t("The preview produced no image to save."),
+            void notifyError(
+                sentence(
+                    vscode.l10n.t("The preview produced no image to save."),
+                ),
             );
             return;
         }
@@ -468,11 +472,14 @@ export class ModelPreviewPanel extends WebviewPanelHost<
 
         // Said out loud, and with a way to act on it: a file written somewhere the reader chose but
         // cannot see is a file they will look for in the wrong place.
-        const open = "Open";
-        const chosen = await vscode.window.showInformationMessage(
-            vscode.l10n.t(
-                "Saved {0}.",
-                target.path.split("/").pop() ?? vscode.l10n.t("the capture"),
+        const open = vscode.l10n.t("Open");
+        const chosen = await notifyInfo(
+            sentence(
+                vscode.l10n.t(
+                    "Saved {0}.",
+                    target.path.split("/").pop() ??
+                        vscode.l10n.t("the capture"),
+                ),
             ),
             open,
         );
@@ -518,10 +525,12 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             // given. Kept quiet on a refresh: the model on screen is still the last good one, and a
             // failed background re-read is not worth a modal over the top of it.
             if (!refresh) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        "EaWEdit: Could not build the preview scene. {0}",
-                        result.message,
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            "EaWEdit: Could not build the preview scene. {0}",
+                            result.message,
+                        ),
                     ),
                 );
             }
@@ -713,10 +722,12 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             ?.trim();
 
         if (executable === undefined || executable === "") {
-            const choice = await vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                    "EaWEdit: No path is configured for {0}.",
-                    tool.label,
+            const choice = await notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: No path is configured for {0}.",
+                        tool.label,
+                    ),
                 ),
                 vscode.l10n.t("Open settings"),
             );
@@ -737,8 +748,13 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             this.sceneSourceFile,
         );
         if (file === null) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t("EaWEdit: No file to open in {0}.", tool.label),
+            void notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: No file to open in {0}.",
+                        tool.label,
+                    ),
+                ),
             );
             return;
         }
@@ -748,11 +764,13 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         } catch (error) {
             const reason =
                 error instanceof Error ? error.message : String(error);
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: Could not start {0} - {1}",
-                    tool.label,
-                    reason,
+            void notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: Could not start {0} - {1}",
+                        tool.label,
+                        reason,
+                    ),
                 ),
             );
         }

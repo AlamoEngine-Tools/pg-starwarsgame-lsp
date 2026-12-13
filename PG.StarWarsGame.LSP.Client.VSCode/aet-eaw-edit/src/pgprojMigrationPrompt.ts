@@ -8,6 +8,7 @@
 // are exactly the parts worth pinning.
 
 import * as l10n from "@vscode/l10n";
+import { type MessageText, sentence } from "./shared/messageText";
 
 /** The server's proposal - the migrated project file, and why it changed. */
 export interface PgprojMigrationProposal {
@@ -39,13 +40,17 @@ export function diffTitle(fileName: string): string {
  * migration's own notice, which is the one channel a step has for saying it needs something done
  * by hand.
  */
-export function proposalMessage(proposal: PgprojMigrationProposal): string {
+export function proposalMessage(
+    proposal: PgprojMigrationProposal,
+): MessageText {
     const notices =
         proposal.notices.length > 0 ? ` ${proposal.notices.join(" ")}` : "";
-    return l10n.t(
-        "'{0}' uses an older project format.{1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
-        proposal.fileName,
-        notices,
+    return sentence(
+        l10n.t(
+            "'{0}' uses an older project format.{1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
+            proposal.fileName,
+            notices,
+        ),
     );
 }
 
@@ -64,9 +69,11 @@ export function outcomeOf(answer: string | undefined): ProposalOutcome {
 }
 
 /** What the user is told once the server has stopped, so the state is not a mystery. */
-export function declinedMessage(fileName: string): string {
-    return l10n.t(
-        "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.",
-        fileName,
+export function declinedMessage(fileName: string): MessageText {
+    return sentence(
+        l10n.t(
+            "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.",
+            fileName,
+        ),
     );
 }

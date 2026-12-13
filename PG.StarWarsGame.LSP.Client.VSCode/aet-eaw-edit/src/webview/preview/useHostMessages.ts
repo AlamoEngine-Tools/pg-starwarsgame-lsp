@@ -54,6 +54,7 @@ import {
 } from "../../shared/projectSettings";
 import { transport } from "../shared/vscodeApi";
 import { type SearchMode } from "../shared/searchPattern";
+import { type MessageText, writtenElsewhere } from "../../shared/messageText";
 
 /** What useHostMessages reads from the rest of the preview. */
 export interface HostMessagesInputs {
@@ -99,7 +100,7 @@ export interface HostMessagesInputs {
     setActiveAbilities: Dispatch<SetStateAction<ReadonlySet<string>>>;
     setAlt: Dispatch<SetStateAction<number>>;
     setAnimation: Dispatch<SetStateAction<string | null>>;
-    setAttachmentIssues: Dispatch<SetStateAction<string[]>>;
+    setAttachmentIssues: Dispatch<SetStateAction<MessageText[]>>;
     setAttacker: Dispatch<SetStateAction<Attacker>>;
     setAttackerPresets: Dispatch<SetStateAction<AttackerPreset[]>>;
     setAttackerProjectile: Dispatch<SetStateAction<string | null>>;
@@ -438,7 +439,10 @@ export function useHostMessages({
                         if (error !== null) {
                             setProblems((current) => [
                                 ...current,
-                                { severity: "error", message: error },
+                                {
+                                    severity: "error",
+                                    message: writtenElsewhere(error),
+                                },
                             ]);
                         }
 
@@ -710,7 +714,10 @@ export function useHostMessages({
                         if (error !== null) {
                             setProblems((current) => [
                                 ...current,
-                                { severity: "error", message: error },
+                                {
+                                    severity: "error",
+                                    message: writtenElsewhere(error),
+                                },
                             ]);
                         }
                         return;

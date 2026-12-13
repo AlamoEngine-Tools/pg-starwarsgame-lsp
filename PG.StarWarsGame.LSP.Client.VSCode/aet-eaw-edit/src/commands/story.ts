@@ -11,6 +11,8 @@ import { storyTarget } from "../modBrowserTarget";
 import { type StoryGraphTarget, graphTargets } from "../storyGraphTarget";
 
 import type { HostDeps } from "./host";
+import { notifyInfo, notifyWarning } from "../notify";
+import { sentence } from "../shared/messageText";
 
 /** The story to open, for a caller that knows it; the palette asks. */
 interface StoryRequest {
@@ -58,17 +60,21 @@ export function register(
                         return;
                     }
                     if (result.error) {
-                        vscode.window.showWarningMessage(
-                            vscode.l10n.t("EaWEdit: {0}", result.error),
+                        notifyWarning(
+                            sentence(
+                                vscode.l10n.t("EaWEdit: {0}", result.error),
+                            ),
                         );
                         return;
                     }
 
                     const items = graphTargets(result.campaigns ?? []);
                     if (!items.length) {
-                        vscode.window.showInformationMessage(
-                            vscode.l10n.t(
-                                "EaWEdit: No story campaigns found in this workspace.",
+                        notifyInfo(
+                            sentence(
+                                vscode.l10n.t(
+                                    "EaWEdit: No story campaigns found in this workspace.",
+                                ),
                             ),
                         );
                         return;
@@ -115,11 +121,13 @@ export function register(
                     return;
                 }
                 const refuse = (reason: string): void => {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: Cannot rename the set '{0}' - {1}",
-                            current,
-                            reason,
+                    notifyWarning(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit: Cannot rename the set '{0}' - {1}",
+                                current,
+                                reason,
+                            ),
                         ),
                     );
                 };

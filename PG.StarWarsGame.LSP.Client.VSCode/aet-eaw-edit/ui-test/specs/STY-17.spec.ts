@@ -284,7 +284,7 @@ describe("STY-17", () => {
             await wire((await card("Linked"))!.in!, await blank());
             await browser.pause(800);
             expect(await note()).toEqual({
-                text: "A reward edge changes through the reward's parameter",
+                text: "A reward edge changes through the reward's parameter.",
                 covered: false,
             });
             expect(await flagEdges()).toBe(before);

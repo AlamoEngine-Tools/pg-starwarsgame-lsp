@@ -20,6 +20,7 @@ import type {
     RequestParams,
     RequestResult,
 } from "../protocol/requests";
+import { type MessageText, sentence } from "../shared/messageText";
 
 /** The two ways a call can come back with nothing. */
 export type LspFailure =
@@ -46,9 +47,9 @@ export type LspOutcome<T> =
 
 /** Where the gateway's user-facing messages go. `vscode.window` in production. */
 export interface LspMessageSink {
-    warn(message: string): void;
+    warn(message: MessageText): void;
 
-    error(message: string): void;
+    error(message: MessageText): void;
 }
 
 /** The slice of `LanguageClient` this needs - so a test can supply a function. */
@@ -57,15 +58,20 @@ export interface LspRequestSender {
 }
 
 /** What a request says while no server runs. Read per call, so it follows the catalogue. */
-export function serverNotRunning(): string {
-    return l10n.t("EaWEdit LSP: Server is not running.");
+export function serverNotRunning(): MessageText {
+    return sentence(l10n.t("EaWEdit LSP: Server is not running."));
 }
 
 /** A failed request or command as the reader is told it, with what it was doing when there is a context. */
-function failureText(context: string | undefined, message: string): string {
-    return context
-        ? l10n.t("EaWEdit: {0}: {1}", context, message)
-        : l10n.t("EaWEdit: {0}", message);
+function failureText(
+    context: string | undefined,
+    message: string,
+): MessageText {
+    return sentence(
+        context
+            ? l10n.t("EaWEdit: {0}: {1}", context, message)
+            : l10n.t("EaWEdit: {0}", message),
+    );
 }
 
 /**

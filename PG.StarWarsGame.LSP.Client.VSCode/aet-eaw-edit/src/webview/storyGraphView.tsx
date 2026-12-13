@@ -193,6 +193,7 @@ import {
     STRIP_EDGE,
     TILE_WASH,
 } from "./storyGraph/palette";
+import { type MessageText, sentence } from "../shared/messageText";
 
 // The wire shapes come from ../protocol - one declaration shared with the extension host that
 // forwards them. The copy that used to sit here had already drifted from the host'"'"'s: it carried
@@ -1631,11 +1632,13 @@ function DetachButton(props: {
                         threadUri: props.threadUri,
                         eventName: props.eventName,
                     },
-                    l10n.t(
-                        "Remove {0} '{1}' and its parameters from '{2}'?",
-                        props.kind,
-                        props.typeName,
-                        props.eventName,
+                    sentence(
+                        l10n.t(
+                            "Remove {0} '{1}' and its parameters from '{2}'?",
+                            props.kind,
+                            props.typeName,
+                            props.eventName,
+                        ),
                     ),
                 )
             }
@@ -2119,9 +2122,11 @@ function EventForm(props: {
                                         threadUri: dto.threadUri,
                                         eventName: dto.label,
                                     },
-                                    l10n.t(
-                                        "Delete story event '{0}'?",
-                                        dto.label,
+                                    sentence(
+                                        l10n.t(
+                                            "Delete story event '{0}'?",
+                                            dto.label,
+                                        ),
                                     ),
                                 )
                             }
@@ -3896,7 +3901,7 @@ export function StoryGraph(props: {
     // Why the last gesture changed nothing. Not the status: that covers the graph, and a refused
     // gesture leaves the graph as it is.
     const [note, setNote] = useState<CanvasNoteText | null>(null);
-    const sayNote = useCallback((text: string) => setNote({ text }), []);
+    const sayNote = useCallback((text: MessageText) => setNote({ text }), []);
     const clearNote = useCallback(() => setNote(null), []);
     const [createRequest, setCreateRequest] = useState<CreateRequest | null>(
         null,
@@ -4171,8 +4176,10 @@ export function StoryGraph(props: {
             const thread = handle.nearestEventThread(position, threads);
             if (!thread) {
                 sayNote(
-                    l10n.t(
-                        "This campaign has no thread file to add events to - create a thread first.",
+                    sentence(
+                        l10n.t(
+                            "This campaign has no thread file to add events to - create a thread first.",
+                        ),
                     ),
                 );
                 return;
@@ -4182,9 +4189,11 @@ export function StoryGraph(props: {
             const owner = session.threadReadOnlyOwner(thread);
             if (owner) {
                 sayNote(
-                    l10n.t(
-                        "{0}. Drop the event beside this project's own events.",
-                        readOnlyMessage(owner),
+                    sentence(
+                        l10n.t(
+                            "{0} Drop the event beside this project's own events.",
+                            readOnlyMessage(owner),
+                        ),
                     ),
                 );
                 return;

@@ -33,6 +33,12 @@ import {
     StorySimMethod,
     type StoryTypeSchemaDto,
 } from "./protocol";
+import { notifyError, notifyWarning } from "./notify";
+import {
+    type MessageText,
+    sentence,
+    writtenElsewhere,
+} from "./shared/messageText";
 
 /** What a session needs of the panel that owns it. */
 export interface StoryGraphSessionOwner {
@@ -273,11 +279,13 @@ export class StoryGraphSession {
         if (this._pendingCommands.length === 0) {
             return;
         }
-        const choice = await vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "The story graph for '{0}' was closed with {1} unsaved change(s). Save them?",
-                this._target.campaign,
-                this._pendingCommands.length,
+        const choice = await notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "The story graph for '{0}' was closed with {1} unsaved change(s). Save them?",
+                    this._target.campaign,
+                    this._pendingCommands.length,
+                ),
             ),
             vscode.l10n.t("Save"),
             vscode.l10n.t("Discard"),
@@ -287,9 +295,11 @@ export class StoryGraphSession {
         }
 
         if (!this._owner.project.gateway.isRunning) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                    "EaWEdit LSP: Server is not running; changes were not saved.",
+            void notifyWarning(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit LSP: Server is not running; changes were not saved.",
+                    ),
                 ),
             );
             return;
@@ -308,11 +318,13 @@ export class StoryGraphSession {
             return;
         }
 
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                "EaWEdit: Could not save the closed story graph{0} - {1}",
-                changeOf(saved.failedIndex),
-                saved.message ?? "",
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Could not save the closed story graph{0} - {1}",
+                    changeOf(saved.failedIndex),
+                    saved.message ?? "",
+                ),
             ),
         );
     }
@@ -378,14 +390,14 @@ export class StoryGraphSession {
      */
     private async _runCommand(
         payload: StoryCommandPayload,
-        confirm: string | undefined,
+        confirm: MessageText | undefined,
     ): Promise<void> {
         if (!this._owner.project.gateway.requireRunning()) {
             return;
         }
 
         if (confirm) {
-            const choice = await vscode.window.showWarningMessage(
+            const choice = await notifyWarning(
                 confirm,
                 { modal: true },
                 vscode.l10n.t("Continue"),
@@ -414,10 +426,13 @@ export class StoryGraphSession {
         }
 
         if (!result.success) {
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: {0}",
-                    result.error ?? vscode.l10n.t("The story command failed."),
+            void notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: {0}",
+                        result.error ??
+                            vscode.l10n.t("The story command failed."),
+                    ),
                 ),
             );
             this._owner.post({ type: "invalidate" });
@@ -457,11 +472,13 @@ export class StoryGraphSession {
         // The webview needs an answer either way: without one the Save button stays spinning and
         // the queue is neither cleared nor released for another attempt.
         if (!saved.saved && saved.reason === "refused") {
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: {0}{1}",
-                    saved.message ?? vscode.l10n.t("The save failed."),
-                    changeOf(saved.failedIndex),
+            void notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: {0}{1}",
+                        saved.message ?? vscode.l10n.t("The save failed."),
+                        changeOf(saved.failedIndex),
+                    ),
                 ),
             );
         } else {
@@ -477,7 +494,7 @@ export class StoryGraphSession {
      */
     private async _confirmStage(
         payload: StoryCommandPayload,
-        confirm: string,
+        confirm: MessageText,
     ): Promise<void> {
         if (this._skipDeleteConfirm === undefined) {
             this._skipDeleteConfirm = await this._fetchSkipDeleteConfirm();
@@ -491,13 +508,15 @@ export class StoryGraphSession {
             return;
         }
 
-        const dontAskAgain = "Delete & Don't Ask Again";
-        const choice = await vscode.window.showWarningMessage(
+        const dontAskAgain = vscode.l10n.t("Delete & Don't Ask Again");
+        const choice = await notifyWarning(
             confirm,
             {
                 modal: true,
-                detail: vscode.l10n.t(
-                    "References to this event - prereqs and event-name params (TRIGGER_EVENT, RESET_EVENT, and so on) in other events - are NOT removed and will become unresolved. Validate afterwards finds them. Nothing is written until Save.",
+                detail: sentence(
+                    vscode.l10n.t(
+                        "References to this event - prereqs and event-name params (TRIGGER_EVENT, RESET_EVENT, and so on) in other events - are NOT removed and will become unresolved. Validate afterwards finds them. Nothing is written until Save.",
+                    ),
                 ),
             },
             vscode.l10n.t("Delete"),
@@ -627,9 +646,11 @@ export class StoryGraphSession {
      * switches; dismissing cancels.
      */
     private async _confirmDirtyExit(next: StoryEditorMode): Promise<void> {
-        const choice = await vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "Unsaved story changes. Save them before leaving Edit mode?",
+        const choice = await notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "Unsaved story changes. Save them before leaving Edit mode?",
+                ),
             ),
             { modal: true },
             vscode.l10n.t("Save"),
@@ -669,8 +690,8 @@ export class StoryGraphSession {
         }
 
         if (result.error) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t("EaWEdit: {0}", result.error),
+            void notifyWarning(
+                sentence(vscode.l10n.t("EaWEdit: {0}", result.error)),
             );
             return; // keep the current graph rather than blanking it
         }
@@ -705,8 +726,8 @@ export class StoryGraphSession {
 
         const result = outcome.value;
         if (result.error) {
-            void vscode.window.showWarningMessage(
-                vscode.l10n.t("EaWEdit: {0}", result.error),
+            void notifyWarning(
+                sentence(vscode.l10n.t("EaWEdit: {0}", result.error)),
             );
         }
         // The story composer places every problem in a file, so each carries where it is.
@@ -810,19 +831,23 @@ export class StoryGraphSession {
         if (!outcome.ok) {
             this._owner.post({
                 type: "error",
-                message:
+                message: sentence(
                     outcome.reason === "offline"
                         ? vscode.l10n.t("LSP server is not running.")
                         : vscode.l10n.t(
                               "Cannot load story graph: {0}",
                               outcome.message,
                           ),
+                ),
             });
             return;
         }
 
         if (outcome.value.error) {
-            this._owner.post({ type: "error", message: outcome.value.error });
+            this._owner.post({
+                type: "error",
+                message: writtenElsewhere(outcome.value.error),
+            });
             return;
         }
 
@@ -872,11 +897,13 @@ export class StoryGraphSession {
                 selection: new vscode.Range(position, position),
             });
         } catch (e) {
-            void vscode.window.showErrorMessage(
-                vscode.l10n.t(
-                    "EaWEdit: Cannot open {0} - {1}",
-                    threadUri,
-                    String(e),
+            void notifyError(
+                sentence(
+                    vscode.l10n.t(
+                        "EaWEdit: Cannot open {0} - {1}",
+                        threadUri,
+                        String(e),
+                    ),
                 ),
             );
         }

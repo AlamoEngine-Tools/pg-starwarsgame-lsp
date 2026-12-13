@@ -19,6 +19,7 @@ import type {
     LegacySimulation,
     SimulationView,
 } from "../../shared/simulationView";
+import { type MessageText } from "../../shared/messageText";
 
 /** The editor's modes, as the rotary switch offers them. */
 export type StoryEditorMode = "view" | "edit" | "simulate";
@@ -76,7 +77,7 @@ export interface StoryGraphOpenXml {
 export interface StoryGraphCommand {
     type: "command";
     payload: StoryCommandPayload;
-    confirm?: string;
+    confirm?: MessageText;
 }
 
 /** The node positions to store, and the edges whose corners changed. */
@@ -115,7 +116,7 @@ export interface StoryGraphPendingSync {
 export interface StoryGraphConfirmStage {
     type: "confirmStage";
     payload: StoryCommandPayload;
-    confirm: string;
+    confirm: MessageText;
 }
 
 /** Leaving Edit with staged changes: the host asks, and answers with `dirtyExitChoice`. */
@@ -322,7 +323,7 @@ export interface StoryGraphDirtyExitChoice {
 /** Why the graph could not be loaded, shown where it would have been. */
 export interface StoryGraphError {
     type: "error";
-    message: string;
+    message: MessageText;
 }
 
 export type StoryGraphToWebview =

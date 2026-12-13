@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 import * as l10n from "@vscode/l10n";
+import { type MessageText, sentence } from "../shared/messageText";
 // The scripts view without VS Code: the adapter's eawLua/* payloads and the rows they become.
 // Pure so it runs under the node test harness; luaScriptsViewProvider.ts turns rows into
 // TreeItems and talks to the debug session.
@@ -135,19 +136,25 @@ export function threadRows(script: ScriptNode): ThreadNode[] | undefined {
  */
 export function breakAvailability(
     runState: LuaRunState,
-): { allowed: true } | { allowed: false; reason: string } {
+): { allowed: true } | { allowed: false; reason: MessageText } {
     switch (runState) {
         case "running":
             return { allowed: true };
         case "breakArmed":
             return {
                 allowed: false,
-                reason: "A break is already armed and waiting for the next Lua line",
+                reason: sentence(
+                    l10n.t(
+                        "A break is already armed and waiting for the next Lua line.",
+                    ),
+                ),
             };
         case "suspended":
             return {
                 allowed: false,
-                reason: "A script is stopped; continue or step first",
+                reason: sentence(
+                    l10n.t("A script is stopped; continue or step first."),
+                ),
             };
     }
 }

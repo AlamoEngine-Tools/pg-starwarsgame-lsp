@@ -122,6 +122,7 @@ import { type DialAction } from "./shared/RotaryModeSwitch";
 import { resetScene } from "./preview/sceneReset";
 import { PageToolbar } from "./shared/PageToolbar";
 import { SeverityTag } from "./shared/SeverityTag";
+import { type MessageText } from "../shared/messageText";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
 // every drag back to it. Must run before anything measures itself.
@@ -323,7 +324,7 @@ function ModelPreview(): React.JSX.Element {
      * Its own slot rather than a push into `problems`, because it is a SNAPSHOT of the scene as it
      * stands - every entry has to be able to go away again when the part it names turns up.
      */
-    const [attachmentIssues, setAttachmentIssues] = useState<string[]>([]);
+    const [attachmentIssues, setAttachmentIssues] = useState<MessageText[]>([]);
 
     /**
      * The tree row whose details are open, if any.

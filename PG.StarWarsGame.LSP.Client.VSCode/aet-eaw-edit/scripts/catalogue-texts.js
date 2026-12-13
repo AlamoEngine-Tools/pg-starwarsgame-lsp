@@ -137,9 +137,9 @@ function manifestEntries(manifest, nls) {
 }
 
 /**
- * The bundle's texts, a label wherever any use of it is, and a message wherever one is a
- * notification's own text. The bundle has no key families, so the place a text is shown is all that
- * tells the two apart; a text shown anywhere else owes only the stop of a last sentence.
+ * The bundle's texts, a label wherever any use of it is, and a message wherever one is marked as
+ * such by `sentence(...)`. The bundle has no key families, so the place a text is written is all
+ * that tells the two apart; a text of neither kind owes only the stop of a last sentence.
  */
 function bundleEntries(bundle, calls) {
     const labels = new Set(calls.filter((c) => c.label).map((c) => c.text));
@@ -149,7 +149,7 @@ function bundleEntries(bundle, calls) {
         key: text,
         text: typeof bundle[text] === "string" ? bundle[text] : bundle[text].message,
         label: labels.has(text),
-        sentence: !labels.has(text) && messages.has(text),
+        sentence: messages.has(text),
     }));
 }
 

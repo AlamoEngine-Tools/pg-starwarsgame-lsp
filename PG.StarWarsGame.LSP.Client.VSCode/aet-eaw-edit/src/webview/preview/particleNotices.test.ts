@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { particleNotices, withParticleNotices } from "./particleNotices";
-
+import { writtenElsewhere } from "../../shared/messageText";
 describe("particleNotices", () => {
     it("keeps each problem's id and severity and names the system in front", () => {
         const problems = particleNotices("P_EXPLOSION_BIG00.ALO", {
@@ -13,14 +13,16 @@ describe("particleNotices", () => {
                 {
                     diagnosticId: "aetswg-014-0022",
                     severity: "warning",
-                    message:
+                    message: writtenElsewhere(
                         "Emitter 5 - chunk 0x7F is not read by the game and has no effect.",
+                    ),
                 },
                 {
                     diagnosticId: "aetswg-014-0023",
                     severity: "info",
-                    message:
+                    message: writtenElsewhere(
                         "Emitter 5 - the Particle Editor's link group is not read by the game and has no effect.",
+                    ),
                 },
             ],
         });
@@ -29,15 +31,17 @@ describe("particleNotices", () => {
             {
                 diagnosticId: "aetswg-014-0022",
                 severity: "warning",
-                message:
+                message: writtenElsewhere(
                     "P_EXPLOSION_BIG00.ALO: Emitter 5 - chunk 0x7F is not read by the game and has no effect.",
+                ),
                 hardpointId: null,
             },
             {
                 diagnosticId: "aetswg-014-0023",
                 severity: "info",
-                message:
+                message: writtenElsewhere(
                     "P_EXPLOSION_BIG00.ALO: Emitter 5 - the Particle Editor's link group is not read by the game and has no effect.",
+                ),
                 hardpointId: null,
             },
         ]);
@@ -61,7 +65,7 @@ describe("particleNotices", () => {
                 {
                     diagnosticId: "aetswg-014-0023",
                     severity: "info",
-                    message: "Emitters 0-2 - property 0x06",
+                    message: writtenElsewhere("Emitters 0-2 - property 0x06"),
                 },
             ],
         });
@@ -77,13 +81,18 @@ describe("withParticleNotices", () => {
     const note = (message: string) => ({
         diagnosticId: "aetswg-014-0023",
         severity: "info",
-        message,
+        message: writtenElsewhere(message),
         hardpointId: null,
     });
 
     it("adds a file's notes once, however many proxies asked for the file", () => {
         const first = withParticleNotices(
-            [{ severity: "warning", message: "Something else" }],
+            [
+                {
+                    severity: "warning",
+                    message: writtenElsewhere("Something else"),
+                },
+            ],
             [note("p_x.alo: Emitter 0 - property 0x06")],
         );
         const second = withParticleNotices(first, [

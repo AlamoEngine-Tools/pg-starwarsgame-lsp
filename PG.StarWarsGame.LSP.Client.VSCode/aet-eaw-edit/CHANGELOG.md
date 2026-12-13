@@ -845,9 +845,12 @@
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **A full stop after every sentence of a message** - a diagnostic, a notification, and an error message end
   with a full stop, a one-sentence message included. 105 server messages, 21 client messages, and 8 debugger
-  setting descriptions were missing theirs. A suppression with an unknown rule ID names the two expected
-  forms in quotes. A project file with a nested object from a newer version reports it as a sentence with
-  its stop ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
+  setting descriptions were missing theirs, and so were the reasons under an input box, the debugger's refusal
+  of a mod path with a space and of a break, and the preview's note on a missing shadow mesh. The story
+  graph's note on a drop beside a referenced project's events had two stops in a row. A suppression with an
+  unknown rule ID names the two expected forms in quotes. A project file with a nested object from a newer
+  version reports it as a sentence with its stop
+  ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
 - **A campaign keeps its set when the project folder is opened under another spelling of its path** - the
   index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
   another letter case, or after the folder was moved, every campaign of the project had no set in the

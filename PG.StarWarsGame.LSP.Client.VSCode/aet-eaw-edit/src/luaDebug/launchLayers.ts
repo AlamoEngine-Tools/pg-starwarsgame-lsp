@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 
 import { pathKey } from "../pathKey";
+import { type MessageText, sentence } from "../shared/messageText";
 /**
  * The launch-layers answer from the server and the two things a debug configuration is built
  * from it: the script roots the adapter maps game paths with, and the mod chain the game is
@@ -29,7 +30,7 @@ export interface LaunchLayersResult {
 
 export type ModChain =
     | { readonly ok: true; readonly args: readonly string[] }
-    | { readonly ok: false; readonly message: string };
+    | { readonly ok: false; readonly message: MessageText };
 
 /** Every layer's script roots in precedence order: the mod's first, its dependencies after. */
 export function collectSourceRoots(layers: readonly LaunchLayer[]): string[] {
@@ -63,9 +64,11 @@ export function buildModChain(
         if (withSpace !== undefined) {
             return {
                 ok: false,
-                message: l10n.t(
-                    "The mod path '{0}' contains a space; the game's command line cannot carry a path with one",
-                    withSpace,
+                message: sentence(
+                    l10n.t(
+                        "The mod path '{0}' contains a space; the game's command line cannot carry a path with one.",
+                        withSpace,
+                    ),
                 ),
             };
         }
@@ -76,8 +79,10 @@ export function buildModChain(
     if (ordered.length === 0) {
         return {
             ok: false,
-            message: l10n.t(
-                'No mod project is loaded, so there is nothing to launch the game with. Open a workspace with a .pgproj, or set "modPaths" in the launch configuration.',
+            message: sentence(
+                l10n.t(
+                    'No mod project is loaded, so there is nothing to launch the game with. Open a workspace with a .pgproj, or set "modPaths" in the launch configuration.',
+                ),
             ),
         };
     }
@@ -87,10 +92,12 @@ export function buildModChain(
         if (layer.modPath === null) {
             return {
                 ok: false,
-                message: l10n.t(
-                    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.",
-                    layer.name,
-                    layer.notRunnableReason ?? l10n.t("no reason given"),
+                message: sentence(
+                    l10n.t(
+                        "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.",
+                        layer.name,
+                        layer.notRunnableReason ?? l10n.t("no reason given"),
+                    ),
                 ),
             };
         }

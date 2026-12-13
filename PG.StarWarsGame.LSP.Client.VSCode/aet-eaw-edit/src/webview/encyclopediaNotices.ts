@@ -14,6 +14,7 @@ import { GetEncyclopediaEntryResult } from "../protocol/encyclopedia";
 import { isSubstitutedFont } from "./encyclopediaFonts";
 import { worstSeverity } from "./loc/validateState";
 import { ValidationState } from "./loc/useLocPanel";
+import { type MessageText, sentence } from "../shared/messageText";
 
 export interface EncyclopediaNotice {
     /**
@@ -25,7 +26,7 @@ export interface EncyclopediaNotice {
      * yellow - and a tag that cries warning at healthy data is one people stop reading.
      */
     severity: "info" | "warning";
-    message: string;
+    message: MessageText;
 }
 
 /** Warnings first: the worst of it should read first, whatever order it was collected in. */
@@ -59,17 +60,21 @@ export function encyclopediaNotices(
         if (icon.source === "Fallback") {
             notices.push({
                 severity: "warning",
-                message: l10n.t(
-                    "No artwork anywhere for '{0}' - the card is showing the missing-icon placeholder.",
-                    icon.name,
+                message: sentence(
+                    l10n.t(
+                        "No artwork anywhere for '{0}' - the card is showing the missing-icon placeholder.",
+                        icon.name,
+                    ),
                 ),
             });
         } else if (icon.isMegaTextureStale) {
             notices.push({
                 severity: "warning",
-                message: l10n.t(
-                    "'{0}' was found as a source image but is not in the workspace mega texture. Rebuild the MTD, or the game will not show it.",
-                    icon.name,
+                message: sentence(
+                    l10n.t(
+                        "'{0}' was found as a source image but is not in the workspace mega texture. Rebuild the MTD, or the game will not show it.",
+                        icon.name,
+                    ),
                 ),
             });
         }
@@ -83,9 +88,11 @@ export function encyclopediaNotices(
     if (gaps.length > 0) {
         notices.push({
             severity: "warning",
-            message: l10n.t(
-                'No icon sources configured for {0} - every icon falls back to the base game. Add an "icons" node naming the source folders to each project file, or build the mega texture.',
-                gaps.join(", "),
+            message: sentence(
+                l10n.t(
+                    'No icon sources configured for {0} - every icon falls back to the base game. Add an "icons" node naming the source folders to each project file, or build the mega texture.',
+                    gaps.join(", "),
+                ),
             ),
         });
     }
@@ -94,9 +101,11 @@ export function encyclopediaNotices(
     if (ships && !ships.fileFound) {
         notices.push({
             severity: "warning",
-            message: l10n.t(
-                "Ship name file not found: {0}. The card falls back to the class line.",
-                ships.sourcePath,
+            message: sentence(
+                l10n.t(
+                    "Ship name file not found: {0}. The card falls back to the class line.",
+                    ships.sourcePath,
+                ),
             ),
         });
     } else if (ships && ships.names.length === 0) {
@@ -104,9 +113,11 @@ export function encyclopediaNotices(
         // folded into the one above: the path is right and the encoding is not.
         notices.push({
             severity: "warning",
-            message: l10n.t(
-                "No names read from {0}. These files must be UTF-16 with a byte order mark, which is how the game ships them.",
-                ships.sourcePath,
+            message: sentence(
+                l10n.t(
+                    "No names read from {0}. These files must be UTF-16 with a byte order mark, which is how the game ships them.",
+                    ships.sourcePath,
+                ),
             ),
         });
     } else if (ships) {
@@ -116,9 +127,11 @@ export function encyclopediaNotices(
         // otherwise would be untrue.
         notices.push({
             severity: "info",
-            message: l10n.t(
-                "This object draws an individual name instead of showing its class. The game picks one and remembers which are used; the preview just picks, and keeps its pick while this panel is open. Names come from {0}.",
-                ships.sourcePath,
+            message: sentence(
+                l10n.t(
+                    "This object draws an individual name instead of showing its class. The game picks one and remembers which are used; the preview just picks, and keeps its pick while this panel is open. Names come from {0}.",
+                    ships.sourcePath,
+                ),
             ),
         });
     }
@@ -130,9 +143,11 @@ export function encyclopediaNotices(
     ) {
         notices.push({
             severity: "warning",
-            message: l10n.t(
-                "No artwork in the mega texture for '{0}' - the card falls back to its measured border.",
-                frame.textureName,
+            message: sentence(
+                l10n.t(
+                    "No artwork in the mega texture for '{0}' - the card falls back to its measured border.",
+                    frame.textureName,
+                ),
             ),
         });
     }
@@ -141,10 +156,12 @@ export function encyclopediaNotices(
     if (fonts.length > 0) {
         notices.push({
             severity: "info",
-            message: l10n.t(
-                "{0} {1} substituted. The game ships those fonts inside its executable under a commercial licence, so they are not ours to redistribute; glyph widths in the affected rows are approximate.",
-                fonts.join(" and "),
-                fonts.length > 1 ? "are" : "is",
+            message: sentence(
+                l10n.t(
+                    "{0} {1} substituted. The game ships those fonts inside its executable under a commercial licence, so they are not ours to redistribute; glyph widths in the affected rows are approximate.",
+                    fonts.join(" and "),
+                    fonts.length > 1 ? "are" : "is",
+                ),
             ),
         });
     }
@@ -166,8 +183,10 @@ export function encyclopediaNotices(
     ) {
         notices.push({
             severity: "info",
-            message: l10n.t(
-                'The cost reads "$" because the game writes a literal dollar sign there and draws it with a font whose dollar glyph is the credits symbol. In game it is a coin.',
+            message: sentence(
+                l10n.t(
+                    'The cost reads "$" because the game writes a literal dollar sign there and draws it with a font whose dollar glyph is the credits symbol. In game it is a coin.',
+                ),
             ),
         });
     }
@@ -175,8 +194,10 @@ export function encyclopediaNotices(
     if (view.multiplayer && !entry.usedMultiplayerBody) {
         notices.push({
             severity: "info",
-            message: l10n.t(
-                "No MP_Encyclopedia_Text on this object - showing the single-player body.",
+            message: sentence(
+                l10n.t(
+                    "No MP_Encyclopedia_Text on this object - showing the single-player body.",
+                ),
             ),
         });
     }

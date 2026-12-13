@@ -118,6 +118,8 @@ import {
     PreviewCacheBuildView,
     ShownProgress,
 } from "./previewCacheBuildView";
+import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 // vscode-languageclient reads `<id>.trace.server` itself: when it sends initialize and on every
 // change. Named so that is aet-eaw-edit.lsp.debug.trace.server, the handshake is traced at the level
@@ -763,7 +765,7 @@ function validateConfiguration(extensionPath: string): boolean {
         fs.existsSync,
     );
     if (serverMissing) {
-        void vscode.window.showErrorMessage(serverMissing);
+        void notifyError(serverMissing);
         valid = false;
     }
 
@@ -772,10 +774,12 @@ function validateConfiguration(extensionPath: string): boolean {
         fs.existsSync,
     );
     if (analyzerMissing) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
-                analyzerMissing,
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Lua analyzer not found - {0}. Fix "aet-eaw-edit.lua.analyzerPath", or clear it to use the bundled one.',
+                    analyzerMissing,
+                ),
             ),
         );
         valid = false;
@@ -791,7 +795,7 @@ function validateConfiguration(extensionPath: string): boolean {
                 fs.existsSync(folder) && fs.statSync(folder).isDirectory(),
         );
         if (problem) {
-            void vscode.window.showWarningMessage(problem);
+            void notifyWarning(problem);
         }
     }
 
@@ -799,9 +803,11 @@ function validateConfiguration(extensionPath: string): boolean {
         cfg("lsp.source.baseline").get<string>("type") === "local" &&
         !cfg("lsp.source.baseline").get<string>("localPath")
     ) {
-        vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+        notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+                ),
             ),
         );
         valid = false;
@@ -811,9 +817,11 @@ function validateConfiguration(extensionPath: string): boolean {
         cfg("lsp.schema").get<string>("source") === "local" &&
         !cfg("lsp.schema").get<string>("localPath")
     ) {
-        vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                'EaWEdit: Schema source is "local" but no directory is configured. Set "aet-eaw-edit.lsp.schema.localPath".',
+        notifyError(
+            sentence(
+                vscode.l10n.t(
+                    'EaWEdit: Schema source is "local" but no directory is configured. Set "aet-eaw-edit.lsp.schema.localPath".',
+                ),
             ),
         );
         valid = false;
@@ -1077,16 +1085,18 @@ function startProjectClient(
                 serverVersion !== REQUIRED_SERVER_VERSION &&
                 project === primaryClient()
             ) {
-                void vscode.window.showWarningMessage(
-                    serverVersion
-                        ? vscode.l10n.t(
-                              'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
-                              serverVersion,
-                              REQUIRED_SERVER_VERSION,
-                          )
-                        : vscode.l10n.t(
-                              'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
-                          ),
+                void notifyWarning(
+                    sentence(
+                        serverVersion
+                            ? vscode.l10n.t(
+                                  'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  serverVersion,
+                                  REQUIRED_SERVER_VERSION,
+                              )
+                            : vscode.l10n.t(
+                                  'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                              ),
+                    ),
                 );
             }
         })
@@ -1102,18 +1112,18 @@ function startProjectClient(
             project.state = "failed";
             project.gateway.markStopped();
             updateStatus();
-            void vscode.window
-                .showErrorMessage(
+            void notifyError(
+                sentence(
                     vscode.l10n.t(
                         "EaWEdit: LSP server failed to start. Check the EaWEdit output channel for details.",
                     ),
-                    vscode.l10n.t("Show Output"),
-                )
-                .then((choice) => {
-                    if (choice === vscode.l10n.t("Show Output")) {
-                        log?.show(true);
-                    }
-                });
+                ),
+                vscode.l10n.t("Show Output"),
+            ).then((choice) => {
+                if (choice === vscode.l10n.t("Show Output")) {
+                    log?.show(true);
+                }
+            });
         });
 
     // The server has read a project file in an older format and wants to write the updated form.
@@ -1138,7 +1148,7 @@ function startProjectClient(
                 );
             }
 
-            const answer = await vscode.window.showInformationMessage(
+            const answer = await notifyInfo(
                 proposalMessage(proposal),
                 { modal: true },
                 acceptLabel(),
@@ -1164,9 +1174,7 @@ function startProjectClient(
             project.gateway.markStopped();
             updateStatus();
             void lspClient.stop().then(() => {
-                void vscode.window.showWarningMessage(
-                    declinedMessage(proposal.fileName),
-                );
+                void notifyWarning(declinedMessage(proposal.fileName));
             });
             return { accepted: false };
         },
@@ -1520,8 +1528,10 @@ async function offerProjectFile(folder: string): Promise<void> {
     const create = vscode.l10n.t("Create project file");
     const notNow = vscode.l10n.t("Not now");
     const never = vscode.l10n.t("Not for this folder");
-    const choice = await vscode.window.showInformationMessage(
-        vscode.l10n.t("EaWEdit: Mod without a project file - {0}", folder),
+    const choice = await notifyInfo(
+        sentence(
+            vscode.l10n.t("EaWEdit: Mod without a project file - {0}", folder),
+        ),
         create,
         notNow,
         never,
@@ -1541,19 +1551,23 @@ async function offerProjectFile(folder: string): Promise<void> {
         directory: folder,
     } satisfies AdoptModProjectParams);
     if (!outcome.ok) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                "EaWEdit: Project file not created - {0}",
-                outcome.message,
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    outcome.message,
+                ),
             ),
         );
         return;
     }
     if (outcome.value.projectFile === null) {
-        void vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "EaWEdit: Project file not created - {0}",
-                outcome.value.error ?? "",
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    outcome.value.error ?? "",
+                ),
             ),
         );
         return;

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PreviewProblem } from "../../protocol/modelPreview";
 import { type Notices, type NoticesInputs, useNotices } from "./useNotices";
-
+import { writtenElsewhere } from "../../shared/messageText";
 function inputs(overrides: Partial<NoticesInputs>): NoticesInputs {
     return {
         anyShaderSource: false,
@@ -55,7 +55,7 @@ describe("useNotices", () => {
         const notices = firstRender(
             inputs({
                 problems: [problem("error", "From the scene")],
-                attachmentIssues: ["Nowhere to hang"],
+                attachmentIssues: [writtenElsewhere("Nowhere to hang")],
             }),
         );
 
@@ -87,7 +87,7 @@ describe("useNotices", () => {
             [
                 [
                     "info",
-                    "No shadow mesh: The game draws no shadow for this model",
+                    "No shadow mesh: The game draws no shadow for this model.",
                 ],
             ],
         );

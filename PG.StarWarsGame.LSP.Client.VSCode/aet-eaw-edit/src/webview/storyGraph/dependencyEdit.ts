@@ -4,6 +4,7 @@
 import * as l10n from "@vscode/l10n";
 
 import type { StoryGraphNodeDto } from "../../protocol/story";
+import { type MessageText, sentence } from "../../shared/messageText";
 
 /**
  * Which threads in the current graph belong to a referenced project, and to which one.
@@ -44,10 +45,12 @@ export function readOnlyOwnerOf(
 }
 
 /** Why an editing control is disabled, and where the edit does belong. */
-export function readOnlyMessage(owner: string): string {
-    return l10n.t(
-        "Read-only: '{0}' is a referenced project. Edit this thread in '{0}' itself.",
-        owner,
+export function readOnlyMessage(owner: string): MessageText {
+    return sentence(
+        l10n.t(
+            "Read-only: '{0}' is a referenced project. Edit this thread in '{0}' itself.",
+            owner,
+        ),
     );
 }
 

@@ -16,6 +16,8 @@ import type { LspGateway } from "../lsp/lspGateway";
 import { LOC_CATEGORY, type LocProjectInfo } from "../protocol";
 
 import type { HostDeps } from "./host";
+import { notifyError, notifyInfo, notifyWarning } from "../notify";
+import { sentence } from "../shared/messageText";
 
 /** A file a command is asked to act on, by the panel it is shown in (#386). */
 interface FileRequest {
@@ -45,10 +47,12 @@ async function askForFile(
     }
     const files = (result.projects ?? []).filter(suits);
     if (result.error || files.length === 0) {
-        vscode.window.showWarningMessage(
-            result.error
-                ? vscode.l10n.t("EaWEdit: {0}", result.error)
-                : vscode.l10n.t("EaWEdit: No localisation file found."),
+        notifyWarning(
+            sentence(
+                result.error
+                    ? vscode.l10n.t("EaWEdit: {0}", result.error)
+                    : vscode.l10n.t("EaWEdit: No localisation file found."),
+            ),
         );
         return undefined;
     }
@@ -281,8 +285,8 @@ export function register(
                 }
 
                 if (result.error) {
-                    vscode.window.showErrorMessage(
-                        vscode.l10n.t("EaWEdit: {0}", result.error),
+                    notifyError(
+                        sentence(vscode.l10n.t("EaWEdit: {0}", result.error)),
                     );
                     return;
                 }
@@ -301,7 +305,7 @@ export function register(
                     (result.writtenPath ? [result.writtenPath] : []);
                 // Whole sentences, one per case: clauses glued into one give a translator nothing to work with.
                 const names = written.map((p) => path.basename(p)).join(", ");
-                const message =
+                const message = sentence(
                     written.length > 1
                         ? orphans > 0
                             ? vscode.l10n.t(
@@ -324,11 +328,9 @@ export function register(
                           : vscode.l10n.t(
                                 "EaWEdit: Wrote {0}. The original file was kept.",
                                 written[0],
-                            );
-                const choice = await vscode.window.showInformationMessage(
-                    message,
-                    vscode.l10n.t("Open"),
+                            ),
                 );
+                const choice = await notifyInfo(message, vscode.l10n.t("Open"));
                 if (choice === vscode.l10n.t("Open") && result.writtenPath) {
                     openLocalisationPage(
                         context,
@@ -389,13 +391,13 @@ export function register(
 
                 const outcome = formatOutcome(result);
                 if (outcome.kind === "error") {
-                    vscode.window.showErrorMessage(outcome.text);
+                    notifyError(outcome.text);
                     return;
                 }
                 if (outcome.kind === "warning") {
-                    vscode.window.showWarningMessage(outcome.text);
+                    notifyWarning(outcome.text);
                 } else {
-                    vscode.window.showInformationMessage(outcome.text);
+                    notifyInfo(outcome.text);
                 }
             },
         ),
@@ -433,21 +435,25 @@ export function register(
                 }
 
                 if (result.error) {
-                    vscode.window.showErrorMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: DAT export failed - {0}",
-                            result.error,
+                    notifyError(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit: DAT export failed - {0}",
+                                result.error,
+                            ),
                         ),
                     );
                     return;
                 }
-                vscode.window.showInformationMessage(
-                    result.writtenFiles.length === 1
-                        ? vscode.l10n.t("EaWEdit: Exported 1 DAT file.")
-                        : vscode.l10n.t(
-                              "EaWEdit: Exported {0} DAT files.",
-                              result.writtenFiles.length,
-                          ),
+                notifyInfo(
+                    sentence(
+                        result.writtenFiles.length === 1
+                            ? vscode.l10n.t("EaWEdit: Exported 1 DAT file.")
+                            : vscode.l10n.t(
+                                  "EaWEdit: Exported {0} DAT files.",
+                                  result.writtenFiles.length,
+                              ),
+                    ),
                 );
             },
         ),
@@ -458,9 +464,11 @@ export function register(
             "aet-eaw-edit.lsp.createLocalisationKey",
             async (keyName?: string) => {
                 if (!keyName) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: No localisation key name provided.",
+                    notifyWarning(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit: No localisation key name provided.",
+                            ),
                         ),
                     );
                     return;
@@ -476,9 +484,11 @@ export function register(
                     "aet/getLocalisationProjects",
                 );
                 if (!fetched.ok) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: Could not fetch localisation projects from server.",
+                    notifyWarning(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit: Could not fetch localisation projects from server.",
+                            ),
                         ),
                     );
                     return;
@@ -486,9 +496,11 @@ export function register(
                 const projects = fetched.value.projects ?? [];
 
                 if (!projects.length) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: No localisation projects found. Use 'EaWEdit: Initialise Localisation Project from Baseline' first.",
+                    notifyWarning(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit: No localisation projects found. Use 'EaWEdit: Initialise Localisation Project from Baseline' first.",
+                            ),
                         ),
                     );
                     return;
@@ -523,7 +535,11 @@ export function register(
                     validateInput: (v) =>
                         v?.trim()
                             ? null
-                            : vscode.l10n.t("Translation text is required"),
+                            : sentence(
+                                  vscode.l10n.t(
+                                      "Translation text is required.",
+                                  ),
+                              ),
                 });
                 if (english === undefined) {
                     return;
@@ -558,9 +574,11 @@ export function register(
                     "aet/getRootLocalisationConfig",
                 );
                 if (!config.ok) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit LSP: Could not query the project's localisation config.",
+                    notifyWarning(
+                        sentence(
+                            vscode.l10n.t(
+                                "EaWEdit LSP: Could not query the project's localisation config.",
+                            ),
                         ),
                     );
                     return;
@@ -569,16 +587,17 @@ export function register(
 
                 // The .pgproj already declares a localisation node - it wins outright, no picker.
                 if (rootConfig.configured) {
-                    const confirmed =
-                        await vscode.window.showInformationMessage(
+                    const confirmed = await notifyInfo(
+                        sentence(
                             vscode.l10n.t(
                                 'Initialise the localisation project ({0} in "{1}")?',
                                 rootConfig.type ?? "",
                                 rootConfig.directory ?? "",
                             ),
-                            { modal: true },
-                            vscode.l10n.t("Initialise"),
-                        );
+                        ),
+                        { modal: true },
+                        vscode.l10n.t("Initialise"),
+                    );
                     if (confirmed !== vscode.l10n.t("Initialise")) {
                         return;
                     }
@@ -648,7 +667,9 @@ export function register(
                     validateInput: (v) =>
                         v?.trim()
                             ? null
-                            : vscode.l10n.t("A directory is required"),
+                            : sentence(
+                                  vscode.l10n.t("A directory is required."),
+                              ),
                 });
                 if (!directory) {
                     return;
@@ -826,7 +847,9 @@ export function register(
                         validateInput: (v) =>
                             v?.trim()
                                 ? null
-                                : vscode.l10n.t("A directory is required"),
+                                : sentence(
+                                      vscode.l10n.t("A directory is required."),
+                                  ),
                     });
                     if (!targetDirectory) {
                         return;

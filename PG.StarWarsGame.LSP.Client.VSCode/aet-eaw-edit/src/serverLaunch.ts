@@ -5,6 +5,7 @@ import * as l10n from "@vscode/l10n";
 // How the server process is started. Pure - no `vscode` import - so the decision is unit-tested.
 
 import * as path from "path";
+import { type MessageText, sentence } from "./shared/messageText";
 
 /** The variable the server reads for the Lua analyzer's path before its bundled one. */
 export const ANALYZER_VARIABLE = "AET_EMMYLUA_LS";
@@ -99,23 +100,27 @@ export function chooseServerCommand(input: ServerChoiceInput): ServerChoice {
 export function serverProblem(
     choice: ServerChoice,
     exists: (file: string) => boolean,
-): string | undefined {
+): MessageText | undefined {
     if (exists(choice.requires)) {
         return undefined;
     }
     if (choice.devMode) {
         // The default project path is right only when the extension runs from its source folder.
-        return l10n.t(
-            'EaWEdit: Dev mode project not found - {0}. Set "aet-eaw-edit.lsp.devMode.projectPath", or turn dev mode off.',
-            choice.requires,
+        return sentence(
+            l10n.t(
+                'EaWEdit: Dev mode project not found - {0}. Set "aet-eaw-edit.lsp.devMode.projectPath", or turn dev mode off.',
+                choice.requires,
+            ),
         );
     }
-    return choice.bundled
-        ? l10n.t(
-              'EaWEdit: The bundled server is missing - {0}. Reinstall the extension, or set "aet-eaw-edit.lsp.executable".',
-              choice.requires,
-          )
-        : l10n.t("EaWEdit: LSP server not found - {0}", choice.requires);
+    return sentence(
+        choice.bundled
+            ? l10n.t(
+                  'EaWEdit: The bundled server is missing - {0}. Reinstall the extension, or set "aet-eaw-edit.lsp.executable".',
+                  choice.requires,
+              )
+            : l10n.t("EaWEdit: LSP server not found - {0}", choice.requires),
+    );
 }
 
 /**

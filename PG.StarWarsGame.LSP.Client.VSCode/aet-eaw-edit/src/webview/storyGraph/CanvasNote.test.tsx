@@ -7,12 +7,16 @@ import { describe, it, mock } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { CanvasNote, NOTE_MS, untilNextAction } from "./CanvasNote";
-
+import { writtenElsewhere } from "../../shared/messageText";
 describe("CanvasNote", () => {
     it("is announced, and holds its whole text in the tooltip", () => {
         const html = renderToStaticMarkup(
             <CanvasNote
-                note={{ text: "Not linked to Plain: Reads no flag" }}
+                note={{
+                    text: writtenElsewhere(
+                        "Not linked to Plain: Reads no flag",
+                    ),
+                }}
                 onDone={() => undefined}
             />,
         );

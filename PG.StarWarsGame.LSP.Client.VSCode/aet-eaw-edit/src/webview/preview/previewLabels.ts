@@ -14,6 +14,7 @@ import type { TreeKind } from "./previewTree";
 import type { EyeState } from "./rowEye";
 import type { ShadowTintReach, StandInBlock } from "./shadowVolumePass";
 import type { PresetView } from "./viewportTypes";
+import { sentence } from "../../shared/messageText";
 
 /** What each kind is called in the filter row - the shared tree row's names for them. */
 export const KIND_LABELS = TREE_KIND_LABELS;
@@ -81,8 +82,10 @@ export const STAND_IN_BLOCKED: Record<Exclude<StandInBlock, null>, string> = {
 };
 
 /** Said once when a model loads with no mesh reaching the screen. */
-export const NOTHING_DRAWN = l10n.t(
-    "This model has no visible mesh at the current damage and detail level. Every sub-mesh is either tagged for another level, hidden in the file, or on a hidden bone.",
+export const NOTHING_DRAWN = sentence(
+    l10n.t(
+        "This model has no visible mesh at the current damage and detail level. Every sub-mesh is either tagged for another level, hidden in the file, or on a hidden bone.",
+    ),
 );
 
 /** What a faction with no colour of its own is drawn as, and the custom well's starting point. */

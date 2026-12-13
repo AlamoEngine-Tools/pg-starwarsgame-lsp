@@ -26,13 +26,14 @@ import { sendCommand } from "./commands";
 import { type EditorCore } from "./core";
 import { type EditorHandle } from "./handle";
 import { eventLabels } from "./labels";
+import { type MessageText, sentence } from "../../../shared/messageText";
 
 /** The output a reward's edges leave from. */
 export const REWARD_OUTPUT = "reward";
 
 /** What the note says when a reward's edge is pulled at on the canvas. */
-export const rewardEdgeFixedText = (): string =>
-    l10n.t("A reward edge changes through the reward's parameter");
+export const rewardEdgeFixedText = (): MessageText =>
+    sentence(l10n.t("A reward edge changes through the reward's parameter."));
 
 /** Why a target cannot take a reward, as the note and the list say it. */
 export function refusalText(refusal: ReachRefusal): string {
@@ -162,10 +163,12 @@ export function installRewardWiring(
         } else {
             bus.emit(
                 "status",
-                l10n.t(
-                    "Not linked to {0}: {1}",
-                    target.label,
-                    refusalText(reach.refusal),
+                sentence(
+                    l10n.t(
+                        "Not linked to {0}: {1}",
+                        target.label,
+                        refusalText(reach.refusal),
+                    ),
                 ),
             );
         }

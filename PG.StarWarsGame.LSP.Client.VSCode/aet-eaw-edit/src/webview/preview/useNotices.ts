@@ -10,11 +10,12 @@ import { type PreviewProblem } from "../../protocol/modelPreview";
 import { worstSeverity } from "../loc/validateState";
 import { shaderGapNotice } from "./shaderGap";
 import { type ColourFinding } from "./colourUsability";
+import { type MessageText, sentence } from "../../shared/messageText";
 
 /** What useNotices reads from the rest of the preview. */
 export interface NoticesInputs {
     anyShaderSource: boolean;
-    attachmentIssues: string[];
+    attachmentIssues: MessageText[];
     colourFindings: ColourFinding[];
     /** The Game renderer is on, and the model on stage authors no shadow mesh. */
     noShadowMesh: boolean;
@@ -69,8 +70,10 @@ export function useNotices({
             ? [
                   {
                       severity: "info",
-                      message: l10n.t(
-                          "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.",
+                      message: sentence(
+                          l10n.t(
+                              "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.",
+                          ),
                       ),
                       hardpointId: null,
                   },
@@ -87,10 +90,12 @@ export function useNotices({
                 : [
                       {
                           severity: "warning",
-                          message: l10n.t(
-                              "{0} {1} named as a shield mesh but not drawn with a shield shader - draws as solid geometry, not a field.",
-                              shieldOffShader.join(", "),
-                              shieldOffShader.length === 1 ? "is" : "are",
+                          message: sentence(
+                              l10n.t(
+                                  "{0} {1} named as a shield mesh but not drawn with a shield shader - draws as solid geometry, not a field.",
+                                  shieldOffShader.join(", "),
+                                  shieldOffShader.length === 1 ? "is" : "are",
+                              ),
                           ),
                           hardpointId: null,
                       },
@@ -102,8 +107,10 @@ export function useNotices({
             ? [
                   {
                       severity: "info",
-                      message: l10n.t(
-                          "No shadow mesh: The game draws no shadow for this model",
+                      message: sentence(
+                          l10n.t(
+                              "No shadow mesh: The game draws no shadow for this model.",
+                          ),
                       ),
                       hardpointId: null,
                   },

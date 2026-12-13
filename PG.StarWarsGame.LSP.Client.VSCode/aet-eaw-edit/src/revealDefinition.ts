@@ -11,6 +11,8 @@
 import * as vscode from "vscode";
 
 import { LspGateway } from "./lsp/lspGateway";
+import { notifyError, notifyWarning } from "./notify";
+import { sentence } from "./shared/messageText";
 
 /**
  * Resolves `value` and opens its definition beside the panel.
@@ -43,10 +45,13 @@ export async function revealDefinition(
     }
 
     if (result.error || !result.uri) {
-        void vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "EaWEdit: {0}",
-                result.error ?? vscode.l10n.t("Cannot resolve '{0}'.", value),
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: {0}",
+                    result.error ??
+                        vscode.l10n.t("Cannot resolve '{0}'.", value),
+                ),
             ),
         );
         return;
@@ -65,11 +70,13 @@ export async function revealDefinition(
             selection: new vscode.Range(position, position),
         });
     } catch (e) {
-        void vscode.window.showErrorMessage(
-            vscode.l10n.t(
-                "EaWEdit: Cannot open {0} - {1}",
-                result.uri,
-                String(e),
+        void notifyError(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Cannot open {0} - {1}",
+                    result.uri,
+                    String(e),
+                ),
             ),
         );
     }

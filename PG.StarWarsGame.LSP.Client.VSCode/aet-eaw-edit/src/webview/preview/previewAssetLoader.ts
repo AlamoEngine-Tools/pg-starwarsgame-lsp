@@ -36,6 +36,11 @@ import { AssetLedger } from "./loadProgress";
 import { bufferOf } from "./payloadBytes";
 import { decodePng, type TextureContent, textureContentOf } from "./pngDecode";
 import { addressingFor } from "./textures";
+import {
+    type MessageText,
+    sentence,
+    writtenElsewhere,
+} from "../../shared/messageText";
 
 /**
  * A texture as the host delivers it: the file's bytes and the format found, the word that the copy
@@ -50,7 +55,7 @@ export type TexturePayload = Pick<
 export interface AssetViewport {
     applyTranslatedEffect(shaderName: string, effect: TranslatedEffect): void;
     translatedCoverage(): { translated: number; total: number };
-    shaderTextureProblems(): string[];
+    shaderTextureProblems(): MessageText[];
     applyShaderState(shaderName: string, state: FxMaterialState): void;
     setTexture(name: string, texture: THREE.Texture): void;
     setParticleTexture(name: string, texture: THREE.Texture): void;
@@ -89,7 +94,7 @@ export interface AssetLoaderEvents {
     bloomReady(ready: boolean): void;
     /** An effect was translated; how many sub-meshes now draw with their own shaders. */
     translated(coverage: { translated: number; total: number }): void;
-    problem(severity: "warning" | "info", message: string): void;
+    problem(severity: "warning" | "info", message: MessageText): void;
 }
 
 export interface AssetLoaderOptions {
@@ -485,11 +490,14 @@ export class PreviewAssetLoader {
         // and the client could not decode.
         this.events.problem(
             "warning",
-            result.error ??
-                l10n.t(
-                    "Texture '{0}' was not found. Anything that draws with it shows the AET logo instead.",
-                    name,
-                ),
+            result.error !== null && result.error !== undefined
+                ? writtenElsewhere(result.error)
+                : sentence(
+                      l10n.t(
+                          "Texture '{0}' was not found. Anything that draws with it shows the AET logo instead.",
+                          name,
+                      ),
+                  ),
         );
     }
 
@@ -511,9 +519,11 @@ export class PreviewAssetLoader {
         if (content === "png") {
             this.events.problem(
                 "info",
-                l10n.t(
-                    "Texture '{0}' is a PNG file. The game loads it; DDS is recommended.",
-                    name,
+                sentence(
+                    l10n.t(
+                        "Texture '{0}' is a PNG file. The game loads it; DDS is recommended.",
+                        name,
+                    ),
                 ),
             );
         }
@@ -525,11 +535,13 @@ export class PreviewAssetLoader {
         ) {
             this.events.problem(
                 "info",
-                l10n.t(
-                    "Texture '{0}' is a {1} file under a .{2} name. The game decodes it by its content.",
-                    name,
-                    content.toUpperCase(),
-                    format.toLowerCase(),
+                sentence(
+                    l10n.t(
+                        "Texture '{0}' is a {1} file under a .{2} name. The game decodes it by its content.",
+                        name,
+                        content.toUpperCase(),
+                        format.toLowerCase(),
+                    ),
                 ),
             );
         }

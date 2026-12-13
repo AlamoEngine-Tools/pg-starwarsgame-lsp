@@ -5,10 +5,11 @@
 // in sight: the note goes with the next action, or by itself.
 
 import { type JSX, useEffect } from "react";
+import { type MessageText } from "../../shared/messageText";
 
 /** A note of its own per refusal, so the same refusal twice starts its time again. */
 export interface CanvasNoteText {
-    text: string;
+    text: MessageText;
 }
 
 /** How long a note stands when nothing is pressed. */

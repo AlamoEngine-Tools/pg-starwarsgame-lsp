@@ -16,6 +16,7 @@ import type {
     LocProblemDto,
     LocRowDto,
 } from "../localisation";
+import { type MessageText } from "../../shared/messageText";
 
 /** The bundle is listening; the file's rows can go now. */
 export interface LocalisationEditorReady {
@@ -125,7 +126,7 @@ export interface LocalisationEditorRows {
 /** The file could not be read; shown where the table would have been. */
 export interface LocalisationEditorError {
     type: "error";
-    message: string;
+    message: MessageText;
 }
 
 /** The result of a Validate; an empty list with an error when the check itself failed. */

@@ -4,6 +4,8 @@
 // The 3D model preview. Mirrors PG.StarWarsGame.LSP.Preview/PreviewScene.cs and
 // PG.StarWarsGame.LSP.Server/Preview/PreviewProtocol.cs.
 
+import type { MessageText } from "../shared/messageText";
+
 // ── the scene ────────────────────────────────────────────────────────────────
 
 /** What the scene was built from. Mirrors the C# `PreviewSceneKind`. */
@@ -582,7 +584,7 @@ export interface PreviewCamera {
 export interface PreviewProblem {
     /** `error`, `warning` or `info`. */
     severity: string;
-    message: string;
+    message: MessageText;
     hardpointId?: string | null;
     /**
      * The diagnostic id, as `aetswg-014-0007`.

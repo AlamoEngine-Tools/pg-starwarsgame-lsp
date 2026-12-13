@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { StoryEditorBus, type StoryEditorHandlers } from "./bus";
-
+import { writtenElsewhere } from "../../../shared/messageText";
 /** Handlers that write every request they are handed into `log`, as `name(arguments)`. */
 function recording(log: string[], tag = ""): StoryEditorHandlers {
     const note =
@@ -45,8 +45,16 @@ describe("StoryEditorBus", () => {
         const log: string[] = [];
         const bus = new StoryEditorBus(recording(log));
 
-        bus.emit("commandRequested", { kind: "addPrereq" }, "Really?");
-        bus.emit("stageConfirmRequested", { kind: "deleteEvent" }, "Delete?");
+        bus.emit(
+            "commandRequested",
+            { kind: "addPrereq" },
+            writtenElsewhere("Really?"),
+        );
+        bus.emit(
+            "stageConfirmRequested",
+            { kind: "deleteEvent" },
+            writtenElsewhere("Delete?"),
+        );
         bus.emit("layoutChanged", []);
         bus.emit("xmlRequested", "file:///mod/story.xml", 12);
         bus.emit("referenceRequested", "Hoth", "Planet");
@@ -85,7 +93,7 @@ describe("StoryEditorBus", () => {
         bus.emit("revealGalacticRequested", "a#intro");
         bus.emit("graphDesynced");
         bus.emit("simNodePicked", "a#intro");
-        bus.emit("status", "Thread is read-only");
+        bus.emit("status", writtenElsewhere("Thread is read-only"));
         bus.emit("pendingChanged");
         bus.emit("previewRequested");
 
@@ -118,7 +126,7 @@ describe("StoryEditorBus", () => {
 
         bus.detach();
         bus.emit("pendingChanged");
-        bus.emit("status", "late");
+        bus.emit("status", writtenElsewhere("late"));
 
         assert.deepEqual(log, ["pendingChanged()"]);
     });

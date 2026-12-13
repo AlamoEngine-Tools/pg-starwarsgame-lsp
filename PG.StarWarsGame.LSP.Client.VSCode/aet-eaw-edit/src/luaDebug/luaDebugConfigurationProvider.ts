@@ -10,6 +10,8 @@ import {
     type LaunchLayersResult,
 } from "./launchLayers";
 import { LUA_DEBUG_TYPE } from "./luaDebugAdapterFactory";
+import { notifyError } from "../notify";
+import { sentence } from "../shared/messageText";
 
 /**
  * Fills in what a launch.json leaves out: the game's default debug connection, and the script roots
@@ -82,9 +84,11 @@ export class LuaDebugConfigurationProvider
 
         if (config.request === "launch") {
             if (!config.program) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        'No game executable is configured. Set "program" in the launch configuration to the debug build of the game.',
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            'No game executable is configured. Set "program" in the launch configuration to the debug build of the game.',
+                        ),
                     ),
                 );
                 return undefined;
@@ -94,9 +98,11 @@ export class LuaDebugConfigurationProvider
                 ? (config.modPaths as string[])
                 : undefined;
             if (override === undefined && layers === undefined) {
-                void vscode.window.showErrorMessage(
-                    vscode.l10n.t(
-                        'The language server is not running, so the mod chain cannot be built. Start it, or set "modPaths" in the launch configuration.',
+                void notifyError(
+                    sentence(
+                        vscode.l10n.t(
+                            'The language server is not running, so the mod chain cannot be built. Start it, or set "modPaths" in the launch configuration.',
+                        ),
                     ),
                 );
                 return undefined;
@@ -104,7 +110,7 @@ export class LuaDebugConfigurationProvider
 
             const chain = buildModChain(layers?.layers ?? [], override);
             if (!chain.ok) {
-                void vscode.window.showErrorMessage(chain.message);
+                void notifyError(chain.message);
                 return undefined;
             }
 

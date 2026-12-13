@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 
 import { resolveServerCommand } from "../serverCommand";
 import { serverProblem } from "../serverLaunch";
+import { notifyError } from "../notify";
 
 export const LUA_DEBUG_TYPE = "eaw-lua";
 
@@ -29,7 +30,7 @@ export class LuaDebugAdapterDescriptorFactory
         ]);
         const serverMissing = serverProblem(command, fs.existsSync);
         if (serverMissing) {
-            void vscode.window.showErrorMessage(serverMissing);
+            void notifyError(serverMissing);
             return undefined;
         }
 

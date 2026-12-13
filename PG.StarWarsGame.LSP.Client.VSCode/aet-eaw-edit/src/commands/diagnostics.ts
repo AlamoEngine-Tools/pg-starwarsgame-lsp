@@ -24,6 +24,8 @@ import { LspGateway } from "../lsp/lspGateway";
 import { type ServerStatus } from "../protocol/serverStatus";
 
 import type { HostDeps } from "./host";
+import { notifyInfo, notifyWarning } from "../notify";
+import { sentence } from "../shared/messageText";
 
 /**
  * The basic bug report block: what the client knows about itself, plus the server's own status
@@ -130,10 +132,12 @@ async function reportDiagnosticOnGitHub(
     );
 
     if (!issue.fits) {
-        const choice = await vscode.window.showWarningMessage(
-            vscode.l10n.t(
-                "EaWEdit: The report for {0} is too long to prefill an issue.",
-                report.id,
+        const choice = await notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: The report for {0} is too long to prefill an issue.",
+                    report.id,
+                ),
             ),
             vscode.l10n.t("Open report in editor"),
         );
@@ -151,10 +155,12 @@ async function reportDiagnosticOnGitHub(
                 ? vscode.l10n.t("extended stats")
                 : vscode.l10n.t("part of the basic info"),
         );
-        const choice = await vscode.window.showInformationMessage(
-            vscode.l10n.t(
-                "EaWEdit: Issue prefill shortened - {0} left out.",
-                left.join(vscode.l10n.t(" and ")),
+        const choice = await notifyInfo(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Issue prefill shortened - {0} left out.",
+                    left.join(vscode.l10n.t(" and ")),
+                ),
             ),
             vscode.l10n.t("Open full report"),
         );
@@ -268,8 +274,8 @@ export function register(
                     tier.extended ? { extended: true, symbolTypes: true } : {},
                 );
                 await vscode.env.clipboard.writeText(text);
-                void vscode.window.showInformationMessage(
-                    vscode.l10n.t("EaWEdit: Bug report info copied."),
+                void notifyInfo(
+                    sentence(vscode.l10n.t("EaWEdit: Bug report info copied.")),
                 );
             },
         ),

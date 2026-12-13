@@ -86,6 +86,7 @@ export type {
     PresetView,
     ViewportStats,
 } from "./viewportTypes";
+import { type MessageText } from "../../shared/messageText";
 
 export class PreviewViewport {
     /** Raised when a targeting mark is clicked, so the dock can follow the viewport. */
@@ -420,7 +421,7 @@ export class PreviewViewport {
      * Every named attachment that still does not resolve, in words. See
      * `PartAssembly.unresolvedAttachments`.
      */
-    unresolvedAttachments(): string[] {
+    unresolvedAttachments(): MessageText[] {
         return this.assembly.unresolvedAttachments();
     }
 
@@ -482,7 +483,7 @@ export class PreviewViewport {
      * Samplers on translated materials that are reading nothing, in words. See
      * `MaterialBinder.shaderTextureProblems`.
      */
-    shaderTextureProblems(): string[] {
+    shaderTextureProblems(): MessageText[] {
         return this.materials.shaderTextureProblems();
     }
 

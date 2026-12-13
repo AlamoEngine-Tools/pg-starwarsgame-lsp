@@ -3,6 +3,7 @@
 
 import * as l10n from "@vscode/l10n";
 import type { SetLocalisationProjectFormatResult } from "./protocol/localisation";
+import { type MessageText, sentence } from "./shared/messageText";
 
 /**
  * The choices and the outcome wording for "Set Localisation Project Format" (#121), kept free of the
@@ -20,7 +21,7 @@ export interface FormatChoice {
 
 export interface FormatOutcome {
     kind: "info" | "warning" | "error";
-    text: string;
+    text: MessageText;
 }
 
 /**
@@ -60,14 +61,19 @@ export function formatOutcome(
     result: SetLocalisationProjectFormatResult,
 ): FormatOutcome {
     if (result.error) {
-        return { kind: "error", text: l10n.t("EaWEdit: {0}", result.error) };
+        return {
+            kind: "error",
+            text: sentence(l10n.t("EaWEdit: {0}", result.error)),
+        };
     }
 
     const format = result.format ?? "";
     if (!result.changed) {
         return {
             kind: "info",
-            text: l10n.t("EaWEdit: The project already loads {0}.", format),
+            text: sentence(
+                l10n.t("EaWEdit: The project already loads {0}.", format),
+            ),
         };
     }
 
@@ -77,11 +83,13 @@ export function formatOutcome(
     if (result.filesInFormat === 0) {
         return {
             kind: "warning",
-            text: l10n.t(
-                "EaWEdit: The project now loads {0}{1}, but there are no {2} files in its localisation directory, so no text is loaded. No files were converted.",
-                format,
-                from,
-                format,
+            text: sentence(
+                l10n.t(
+                    "EaWEdit: The project now loads {0}{1}, but there are no {2} files in its localisation directory, so no text is loaded. No files were converted.",
+                    format,
+                    from,
+                    format,
+                ),
             ),
         };
     }
@@ -90,11 +98,13 @@ export function formatOutcome(
         result.filesInFormat === 1 ? "1 file" : `${result.filesInFormat} files`;
     return {
         kind: "info",
-        text: l10n.t(
-            "EaWEdit: The project now loads {0}{1}: {2}. No files were converted.",
-            format,
-            from,
-            files,
+        text: sentence(
+            l10n.t(
+                "EaWEdit: The project now loads {0}{1}: {2}. No files were converted.",
+                format,
+                from,
+                files,
+            ),
         ),
     };
 }
