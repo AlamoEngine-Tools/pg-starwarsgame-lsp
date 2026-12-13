@@ -32,7 +32,7 @@ export interface SoundClipProps {
     reading: SoundReading | undefined;
     /** The part shown; null until the sound's length is known. */
     view: ClipView | null;
-    /** The line of text that goes with the sound - a sample's text - or null. */
+    /** The event's text for the sound, its `Text_ID` entry, which the game shows no subtitle for; or null. */
     text?: string | null;
     /** This clip is the one the transport plays. */
     selected: boolean;
@@ -298,6 +298,14 @@ export function SoundClip({
             </div>
             {text !== null && (
                 <p className="clip-text" title={text}>
+                    <span
+                        className="clip-text-label"
+                        title={l10n.t(
+                            "The game does not show an SFX event's text as a subtitle",
+                        )}
+                    >
+                        {l10n.t("Event text (no subtitle):")}
+                    </span>{" "}
                     {text}
                 </p>
             )}

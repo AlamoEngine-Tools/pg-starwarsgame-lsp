@@ -292,7 +292,8 @@
   it. An SFX event's lists are read with its `Use_Preset`
   applied as the game applies it, and its Event card plays it as the game picks: one pre sample, one sample and
   one post sample in turn, drawn at random each play or, with `Play_Sequentially`, in order. For a localized
-  event the text its `Text_ID` entry names stands under each sample's clip. The sound stops when the player
+  event the text its `Text_ID` entry names stands under each sample's clip, labelled as the event's text: the
+  game shows no subtitle for it. The sound stops when the player
   shows another subject or its tab closes. The game's own SFX events do not play: the baseline holds their names
   only. Show Effective Object shows an SFX event with its preset applied, and a code lens on an event that
   copies a preset opens it
