@@ -877,6 +877,11 @@
   does. `Damaged_Smoke_Asset_Name` was looked up among the objects and reported for every shipped value; it is
   checked as the model file it names
   ([#141](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/141))
+- **Neighbouring elements left open are closed side by side** - the repair of two or more neighbours without
+  their end tags wrote every end tag before the parent's, so each element ended up inside the one before it.
+  Each is now closed where its indentation shows it ends, or before the next element of its name. A root
+  element named like its children is no longer closed before the first of them
+  ([#543](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/543))
 
 ### Diagnostic IDs
 

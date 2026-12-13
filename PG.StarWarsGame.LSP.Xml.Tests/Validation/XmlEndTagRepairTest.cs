@@ -160,6 +160,83 @@ public sealed class XmlEndTagRepairTest
         Assert.Equal(original, Repaired(broken));
     }
 
+    /// <summary>
+    ///     The game reads each neighbour left open as the content of the one before it. Each still ends
+    ///     where the next one starts.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void NeighboursOfOneNameLeftOpen_AreEachClosedBeforeTheNext(int count)
+    {
+        var units = Enumerable.Range(1, count).Select(i => $"\t<Unit Name=\"U{i}\">\n\t\t<A>{i}</A>\n\t</Unit>\n");
+        var original = Decl + "<Root>\n" + string.Concat(units) + "</Root>";
+        var broken = original.Replace("\t</Unit>\n", "", StringComparison.Ordinal);
+
+        Assert.Equal(original, Repaired(broken));
+    }
+
+    [Fact]
+    public void NeighboursOfDifferentNamesLeftOpen_AreEachClosedWhereTheIndentationEndsThem()
+    {
+        const string original =
+            Decl + "<Root>\n\t<Ship>\n\t\t<A>1</A>\n\t</Ship>\n\t<Unit>\n\t\t<A>2</A>\n\t</Unit>\n</Root>";
+        var broken = original.Replace("\t</Ship>\n", "", StringComparison.Ordinal)
+            .Replace("\t</Unit>\n", "", StringComparison.Ordinal);
+
+        Assert.Equal(original, Repaired(broken));
+    }
+
+    [Fact]
+    public void NeighbouringOneLineValuesLeftOpen_AreEachClosedOnTheirLine()
+    {
+        const string original = Decl + "<Root>\n\t<Unit>\n\t\t<A>1</A>\n\t\t<B>2</B>\n\t</Unit>\n</Root>";
+        var broken = original.Replace("</A>", "", StringComparison.Ordinal)
+            .Replace("</B>", "", StringComparison.Ordinal);
+
+        Assert.Equal(original, Repaired(broken));
+    }
+
+    /// <summary>An element nested in its parent stays there when both are left open, content after it included.</summary>
+    [Fact]
+    public void ANestedElementLeftOpenWithItsParent_IsClosedInsideTheParent()
+    {
+        const string original = Decl + "<Root>\n\t<Unit>\n\t\t<Data>\n\t\t\t<A>1</A>\n\t\t</Data>\n\t\t<B>2</B>\n" +
+                                "\t</Unit>\n</Root>";
+        var broken = original.Replace("\t\t</Data>\n", "", StringComparison.Ordinal)
+            .Replace("\t</Unit>\n", "", StringComparison.Ordinal);
+
+        Assert.Equal(original, Repaired(broken));
+    }
+
+    [Fact]
+    public void NeighboursLeftOpen_TheSecondWithANestedElementLeftOpen_AreEachClosedInPlace()
+    {
+        const string original = Decl + "<Root>\n\t<Unit Name=\"A\">\n\t\t<C>1</C>\n\t</Unit>\n" +
+                                "\t<Unit Name=\"B\">\n\t\t<Data>\n\t\t\t<C>2</C>\n\t\t</Data>\n\t</Unit>\n</Root>";
+        var broken = original.Replace("\t\t</Data>\n", "", StringComparison.Ordinal)
+            .Replace("\t</Unit>\n", "", StringComparison.Ordinal);
+
+        Assert.Equal(original, Repaired(broken));
+    }
+
+    /// <summary>
+    ///     The root may hold elements of its own name, so the rule that closes an element before the next
+    ///     of its name is not for it. The last end tag closes the second child, so its indentation is the
+    ///     root's; everything else is as it was.
+    /// </summary>
+    [Fact]
+    public void RootNamedLikeItsChildren_NeighboursLeftOpen_TheRootStillHoldsBoth()
+    {
+        const string broken = Decl + "<Props>\n\t<Props Name=\"A\">\n\t\t<Scale>1</Scale>\n" +
+                              "\t<Props Name=\"B\">\n\t\t<Scale>2</Scale>\n</Props>\n";
+
+        var (text, _) = XmlStructureRepairs.FixAll(broken, new XmlStructuralValidator(), _ => true);
+
+        Assert.Equal(Decl + "<Props>\n\t<Props Name=\"A\">\n\t\t<Scale>1</Scale>\n\t</Props>\n" +
+                     "\t<Props Name=\"B\">\n\t\t<Scale>2</Scale>\n</Props>\n</Props>\n", text);
+    }
+
     [Fact]
     public void AnEndTagNamingNothingOpen_IsRenamed()
     {
