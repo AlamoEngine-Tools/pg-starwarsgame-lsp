@@ -89,8 +89,9 @@ updates:
       # importers, and the Lua debugger hashes the same datagram bytes as PG.Commons.
       - dependency-name: CsvHelper
       - dependency-name: System.IO.Hashing
-      # A Microsoft.Extensions major belongs to a .NET major; the family moves with the target
-      # framework, all at once - one package ahead of the rest is a package downgrade error.
+      # The Microsoft.Extensions family is held at the major the PetroglyphTools libraries
+      # reference and moves with them, all at once - one package behind the libraries is a package
+      # downgrade error.
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
 

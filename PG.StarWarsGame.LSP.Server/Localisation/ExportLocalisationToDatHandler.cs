@@ -4,6 +4,7 @@
 using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
+using PG.StarWarsGame.Files.DAT.Data;
 using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Localisation;
@@ -169,11 +170,28 @@ public sealed class ExportLocalisationToDatHandler
         }
 
         var dir = fs.Path.GetDirectoryName(request.ProjectFilePath)!;
-        var written = new List<string>();
-        foreach (var lang in languages)
+
+        // Every language is exported before a file is written. The exporter fails on an entry the
+        // DAT builder does not take, a key that ends in a space for one, and a failed export must
+        // not leave the files of the languages before it behind.
+        List<(IAlamoLanguageDefinition Language, IDatModel Model)> exported;
+        try
         {
-            var model = _datExporter.Export(merged, lang);
-            if (model.Count == 0) continue;
+            exported = languages
+                .Select(lang => (Language: lang, Model: _datExporter.Export(merged, lang)))
+                .Where(export => export.Model.Count > 0)
+                .ToList();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogError(ex, "Failed to export '{Path}' to DAT", request.ProjectFilePath);
+            return Task.FromResult(new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_FailedExport", ex.Message)));
+        }
+
+        var written = new List<string>();
+        foreach (var (lang, model) in exported)
+        {
             // Lowercase to match the engine's own files - it ships creditstext_english.dat and
             // mastertextfile_english.dat, and reads either case. A credits export written under the
             // MasterText stem would never be read as a crawl, which is why the stem is chosen here.

@@ -19,11 +19,14 @@
         <PackageVersion Include="MessagePack" Version="3.1.12"/>
         <!-- The Lua debugger computes the PgNet datagram CRC-32 directly; held at the version
              PG.Commons uses, since both hash the same bytes for the same protocol. -->
-        <PackageVersion Include="System.IO.Hashing" Version="10.0.12"/>
-        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15"/>
-        <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.15"/>
-        <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15"/>
-        <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.15"/>
+        <PackageVersion Include="System.IO.Hashing" Version="11.0.1"/>
+        <!-- The Microsoft.Extensions family is held at the version the PetroglyphTools libraries
+             reference, all four at once: one of them behind the libraries is a package downgrade
+             error, and one ahead of the rest mixes two majors in one process. -->
+        <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1"/>
+        <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1"/>
+        <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1"/>
+        <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.1"/>
         <!-- The Lua debug adapter speaks DAP through the same OmniSharp family as the language
              server, held at the same version so the two never disagree on the JSON-RPC layer. -->
         <PackageVersion Include="OmniSharp.Extensions.DebugAdapter.Client" Version="0.19.11"/>

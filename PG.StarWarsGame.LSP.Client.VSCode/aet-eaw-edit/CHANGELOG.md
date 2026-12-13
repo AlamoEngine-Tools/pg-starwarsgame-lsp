@@ -799,6 +799,12 @@
   index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
   another letter case, or after the folder was moved, every campaign of the project had no set in the
   Mod Browser and in the campaign list until its file was edited
+- **A blank row of a credits file kept in the exported DAT** - a credits crawl spaces its blocks with rows
+  that have a key and no text. Export DAT left those rows out, and the exported crawl lost its spacing. The
+  DAT file now holds them
+- **Export DAT names the entry it cannot write** - an entry the DAT file cannot hold, one whose key ends in
+  a space for example, was left out of the exported file without a message. The export now stops, names
+  the entry and writes no file
 
 ### Diagnostic IDs
 

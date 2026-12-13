@@ -4,7 +4,6 @@
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Reflection;
-using AnakinRaW.CommonUtilities.Hashing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -20,6 +19,7 @@ using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.Localisation.Baseline;
+using PG.StarWarsGame.LSP.Assets.Hashing;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Configuration;
@@ -484,15 +484,10 @@ public static class ServerConfigurator
                         sp.GetRequiredService<ServerStatusRecorder>(),
                         sp.GetRequiredService<ICrossProcessLock>()));
 
-                // Icon preview. The MTD reader needs PG.Commons' CRC32 hashing, and as of the 4.1.4
-                // packages nothing else supplies it: SupportDAT used to TryAdd IHashingService on
-                // the way through and no longer does, which left 127 tests resolving nothing.
-                //
-                // TryAdd, never Add. HashingService's constructor walks every IHashAlgorithmProvider
-                // it can see and rejects a duplicate 'CRC32' key, so registering it twice crashes
-                // the server at startup; TryAdd keeps this a no-op if a library starts supplying it
-                // again. Registration order is irrelevant to resolution.
-                services.TryAddSingleton<IHashingService>(sp => new HashingService(sp));
+                // Icon preview. The MTD reader, the MEG and DAT builders and the localisation key
+                // checks all resolve PG.Commons' CRC-32 service, and since PG.Commons 5 no library
+                // registers it: the host does. Registration order is irrelevant to resolution.
+                services.AddPetroglyphHashing();
                 services.SupportMTD();
                 services.AddSingleton<IconPackLoader>(sp =>
                     new IconPackLoader(
@@ -528,10 +523,8 @@ public static class ServerConfigurator
 
                 services.AddSingleton<IShipNameCatalogProvider, ShipNameCatalogProvider>();
 
-                // Model preview asset resolution. SupportMEG sits alongside SupportMTD above and is
-                // subject to the same CRC32 caveat documented there - if it ever starts calling
-                // PetroglyphCommons.ContributeServices itself, the server will refuse to start with
-                // "Hash provider with key 'CRC32' is already registered" rather than fail subtly.
+                // Model preview asset resolution. SupportMEG sits alongside SupportMTD above and
+                // resolves the same CRC-32 service registered there.
                 // The archive set is lazy, so a workspace with no game directory configured pays
                 // nothing for this registration.
                 services.SupportMEG();
