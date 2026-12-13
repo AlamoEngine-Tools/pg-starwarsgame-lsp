@@ -702,6 +702,11 @@ function App(): React.JSX.Element {
     /** It as a request's limit, which a list loaded whole goes without. */
     const limit = useRef<number>(undefined);
     limit.current = maxRows ?? undefined;
+    /**
+     * The most rows each list has had loaded, by its key: a search that holds fewer takes rows away, and
+     * once it is cleared they are loaded again (#379).
+     */
+    const mostRows = useRef(new Map<string, number>());
     /** Set by a changed setting: the next load starts over at the new number instead of keeping the rows (#379). */
     const startOver = useRef(false);
     /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
@@ -756,6 +761,7 @@ function App(): React.JSX.Element {
                 setDrafts({});
                 typing.current.forEach((timer) => window.clearTimeout(timer));
                 typing.current.clear();
+                mostRows.current.clear();
             }
             // The index changed: what was loaded may be stale, so it is asked again.
             if (msg.type === "refresh") {
@@ -929,6 +935,13 @@ function App(): React.JSX.Element {
                 }
                 const rows = result?.rows ?? [];
                 const total = result?.total ?? 0;
+                mostRows.current.set(
+                    node.key,
+                    Math.max(
+                        mostRows.current.get(node.key) ?? 0,
+                        from + rows.length,
+                    ),
+                );
                 setLoaded((known) => ({
                     ...known,
                     [node.key]: {
@@ -955,12 +968,13 @@ function App(): React.JSX.Element {
 
     useEffect(() => {
         if (list !== null) {
-            // As many rows as were loaded come back, those Load more added included, unless the
+            // As many rows as the list ever had come back, those Load more added included, unless the
             // setting changed (#379).
-            const keep = startOver.current
-                ? 0
-                : (loaded[list.key]?.rows.length ?? 0);
-            startOver.current = false;
+            if (startOver.current) {
+                mostRows.current.clear();
+                startOver.current = false;
+            }
+            const keep = mostRows.current.get(list.key) ?? 0;
             void load(list, filter, sort, 0, keep);
         }
         // The list is followed by its key: a new object for the same list must not reload it.
