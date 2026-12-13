@@ -27,6 +27,19 @@ public sealed record PreviewPage(string Id, string Adapter, TileLayout DefaultLa
 ///         Every other XML type is a page of its own on one shared default, so each keeps its own
 ///         layout; an asset, a script and a schema element are each one page.
 ///     </para>
+///     <para>
+///         Each default is a document embedded in the server, <c>Layouts/&lt;page&gt;.json</c>
+///         (<see cref="DefaultTileLayouts" />): the object a person's saved layout is, holding every
+///         tile the page offers in the order Add tile lists them, those the default leaves out hidden.
+///         A default sizes each tile to what it holds in the shipped data, measured through the
+///         server's own previews of both games. A grid row is 80 px, so a tile of h rows shows
+///         96h - 47 px: a list is as tall as three quarters of its filled entries need, five rows at
+///         most, and a tile of one to three lines gets one or two rows.
+///         Problems are prose - 90 characters at the median, 199 at the 90th percentile - so they take
+///         two thirds of a game object page's width. The header, the problems and the encyclopedia
+///         card keep the same cells on every game object page, and every default holds its shown tiles
+///         in reading order.
+///     </para>
 /// </remarks>
 public static class PreviewPages
 {
@@ -52,42 +65,19 @@ public static class PreviewPages
             [PreviewTiles.Hardpoints] = (Unit, "notAUnit")
         };
 
-    // Every tile a game object page offers, in the order Add tile lists them.
-    private static readonly string[] s_gameObjectTiles =
-    [
-        PreviewTiles.Identity, PreviewTiles.Problems, PreviewTiles.Encyclopedia, PreviewTiles.References,
-        PreviewTiles.Relations, PreviewTiles.Hardpoints, PreviewTiles.Models, PreviewTiles.SfxEvents,
-        PreviewTiles.ActiveAbilities, PreviewTiles.PassiveAbilities
-    ];
-
     /// <summary>The generic game object page: every game object no other page's condition holds for.</summary>
-    public static readonly PreviewPage GenericGameObject = GameObjectPage("gameObject",
-        (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-        (PreviewTiles.Encyclopedia, 2, 0, 1, 4), (PreviewTiles.References, 0, 2, 2, 3),
-        (PreviewTiles.Relations, 2, 4, 1, 2));
+    public static readonly PreviewPage GenericGameObject = Page("gameObject", GameObjectAdapter);
 
-    private static readonly PreviewPage s_planet = GameObjectPage("planet",
-        (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-        (PreviewTiles.Encyclopedia, 2, 0, 1, 2), (PreviewTiles.References, 0, 2, 2, 3),
-        (PreviewTiles.Relations, 2, 2, 1, 3), (PreviewTiles.Models, 0, 5, 1, 2),
-        (PreviewTiles.PassiveAbilities, 1, 5, 1, 2));
+    // A planet's encyclopedia card is not drawn yet (#523): the tile is out of scope on every planet, so
+    // its default leaves it out. It takes its four rows under the header again when the card is drawn.
+    private static readonly PreviewPage s_planet = Page("planet", GameObjectAdapter);
 
-    private static readonly PreviewPage s_upgrade = GameObjectPage("upgrade",
-        (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-        (PreviewTiles.Encyclopedia, 2, 0, 1, 4), (PreviewTiles.References, 0, 2, 2, 2),
-        (PreviewTiles.PassiveAbilities, 0, 4, 2, 2), (PreviewTiles.Relations, 2, 4, 1, 2));
+    private static readonly PreviewPage s_upgrade = Page("upgrade", GameObjectAdapter);
 
-    private static readonly PreviewPage s_team = GameObjectPage("team",
-        (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-        (PreviewTiles.Encyclopedia, 2, 0, 1, 4), (PreviewTiles.Relations, 0, 2, 2, 2),
-        (PreviewTiles.ActiveAbilities, 0, 4, 1, 2), (PreviewTiles.References, 1, 4, 2, 2));
+    private static readonly PreviewPage s_team = Page("team", GameObjectAdapter);
 
-    private static readonly PreviewPage s_unit = GameObjectPage("unit",
-        (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-        (PreviewTiles.Encyclopedia, 2, 0, 1, 4), (PreviewTiles.Hardpoints, 0, 2, 1, 2),
-        (PreviewTiles.ActiveAbilities, 1, 2, 1, 2), (PreviewTiles.References, 0, 4, 2, 2),
-        (PreviewTiles.Relations, 2, 4, 1, 2), (PreviewTiles.Models, 0, 6, 1, 1),
-        (PreviewTiles.SfxEvents, 1, 6, 1, 1), (PreviewTiles.PassiveAbilities, 2, 6, 1, 1));
+    // Its hardpoints sit low: four of five units have none, and a tile never gives up its cells.
+    private static readonly PreviewPage s_unit = Page("unit", GameObjectAdapter);
 
     /// <summary>The game object pages, first match wins.</summary>
     public static readonly CaseWhen<PreviewPage> GameObjects = CaseWhen<PreviewPage>
@@ -97,13 +87,15 @@ public static class PreviewPages
         .When(Unit, s_unit)
         .Else(GenericGameObject);
 
-    /// <summary>The page of an object of another XML type, by its page: one definition per type.</summary>
+    /// <summary>
+    ///     The page of an object of another XML type, by its page: one definition per type, all on the
+    ///     one default <c>xmlType</c>. On four columns: where such a type has problems they are the
+    ///     longest messages of all, so they take three of them, and the two lists share the page under
+    ///     them.
+    /// </summary>
     public static PreviewPage XmlType(string page)
     {
-        return new PreviewPage(page, "xmlObject", Layout(3,
-            [PreviewTiles.Identity, PreviewTiles.Problems, PreviewTiles.References, PreviewTiles.Relations],
-            (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2),
-            (PreviewTiles.References, 2, 0, 1, 4), (PreviewTiles.Relations, 0, 2, 2, 2)));
+        return Page(page, "xmlObject", "xmlType");
     }
 
     /// <summary>The page of an asset, a script or a schema element; null for a page with no preview.</summary>
@@ -111,36 +103,21 @@ public static class PreviewPages
     {
         return page switch
         {
-            "models" => Fixed(page, "model", 4,
-                (PreviewTiles.Identity, 0, 0, 1, 2), (PreviewTiles.Problems, 1, 0, 1, 2), ("hierarchy", 2, 0, 2, 6),
-                ("textures", 0, 2, 1, 2), ("particleSystems", 1, 2, 1, 2), ("animations", 0, 4, 1, 2),
-                (PreviewTiles.UsedBy, 1, 4, 1, 2)),
-            "particleSystems" => Fixed(page, "particleSystem", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Problems, 2, 0, 2, 2), ("textures", 0, 2, 4, 4),
-                (PreviewTiles.UsedBy, 4, 0, 2, 6)),
+            // A model's header has seven facts under its name, which two rows cut off.
+            "models" => Page(page, "model"),
+            "particleSystems" => Page(page, "particleSystem"),
             // An animation's usage (#293): the model whose clip it is, then the objects that play it as
             // their own model's and the objects that borrow it through their animation override.
-            "animations" => Fixed(page, "animation", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Problems, 2, 0, 2, 2), ("model", 4, 0, 2, 2),
-                ("playedBy", 0, 2, 3, 4), ("playedThroughOverride", 3, 2, 3, 4)),
-            "textures" => Fixed(page, "texture", 6,
-                (PreviewTiles.Identity, 0, 0, 3, 2), ("texture", 0, 2, 3, 2), (PreviewTiles.UsedBy, 0, 4, 3, 2),
-                ("picture", 3, 0, 3, 6)),
-            "audio" => Fixed(page, "sound", 6,
-                (PreviewTiles.Identity, 0, 0, 6, 1), ("waveform", 0, 1, 6, 1), ("sound", 0, 2, 3, 2),
-                (PreviewTiles.UsedBy, 3, 2, 3, 2)),
-            "luaScripts" => Fixed(page, "luaScript", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), ("loadedBy", 2, 0, 2, 2), ("requires", 4, 0, 2, 2)),
-            "schemaTypes" => Fixed(page, "schemaType", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Documentation, 2, 0, 4, 2), ("tags", 0, 2, 6, 2)),
-            "schemaTags" => Fixed(page, "schemaTag", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Documentation, 2, 0, 2, 2),
-                (PreviewTiles.Values, 4, 0, 2, 2)),
-            "enums" => Fixed(page, "enum", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Documentation, 2, 0, 2, 2),
-                (PreviewTiles.Values, 4, 0, 2, 4), (PreviewTiles.UsedBy, 0, 2, 4, 2)),
-            "behaviours" => Fixed(page, "behaviour", 6,
-                (PreviewTiles.Identity, 0, 0, 2, 2), (PreviewTiles.Documentation, 2, 0, 4, 2), ("objects", 0, 2, 6, 2)),
+            "animations" => Page(page, "animation"),
+            "textures" => Page(page, "texture"),
+            // A sound's header has three facts under its name, which one row hid.
+            "audio" => Page(page, "sound"),
+            // A script's header has five facts under its name.
+            "luaScripts" => Page(page, "luaScript"),
+            "schemaTypes" => Page(page, "schemaType"),
+            "schemaTags" => Page(page, "schemaTag"),
+            "enums" => Page(page, "enum"),
+            "behaviours" => Page(page, "behaviour"),
             _ => null
         };
     }
@@ -155,29 +132,13 @@ public static class PreviewPages
         return id.StartsWith("xml:", StringComparison.Ordinal) && id.Length > "xml:".Length ? XmlType(id) : Of(id);
     }
 
-    private static PreviewPage GameObjectPage(string id,
-        params (string Id, int X, int Y, int Width, int Height)[] shown)
+    // A page on the default its document holds - the one named for the page, unless several pages
+    // share one. A default the layout manager would refuse is a bug in the build, refused here.
+    private static PreviewPage Page(string id, string adapter, string? document = null)
     {
-        return new PreviewPage(id, GameObjectAdapter, Layout(3, s_gameObjectTiles, shown));
-    }
-
-    // A page whose catalogue is the tiles its default shows.
-    private static PreviewPage Fixed(string id, string adapter, int columns,
-        params (string Id, int X, int Y, int Width, int Height)[] shown)
-    {
-        return new PreviewPage(id, adapter, Layout(columns, [.. shown.Select(s => s.Id)], shown));
-    }
-
-    // The shown tiles in reading order, then every other tile of the catalogue, hidden, one cell
-    // wide and two tall until it is placed.
-    private static TileLayout Layout(int columns, IReadOnlyList<string> catalogue,
-        params (string Id, int X, int Y, int Width, int Height)[] shown)
-    {
-        var placed = shown.Select(s => new LayoutTile
-            { Id = s.Id, X = s.X, Y = s.Y, Width = s.Width, Height = s.Height });
-        var hidden = catalogue.Where(id => shown.All(s => s.Id != id))
-            .Select(id => new LayoutTile { Id = id, Width = 1, Height = 2, Shown = false });
-        return new TileLayout { Columns = columns, Tiles = [.. placed, .. hidden] };
+        var page = new PreviewPage(id, adapter, DefaultTileLayouts.Of(document ?? id));
+        TileLayouts.Validate(page, null, page.DefaultLayout);
+        return page;
     }
 }
 

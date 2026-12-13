@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-    contrastRatio,
     deltaE2000,
     reviewFactionColour,
     rgbToLab,
@@ -62,23 +61,6 @@ describe("rgbToLab", () => {
 
         assert.ok(Math.abs(grey.a) < 0.01);
         assert.ok(Math.abs(grey.b) < 0.01);
-    });
-});
-
-describe("contrastRatio", () => {
-    it("gives the WCAG extremes", () => {
-        assert.ok(
-            Math.abs(contrastRatio(rgba(255, 255, 255), rgba(0, 0, 0)) - 21) <
-                0.01,
-        );
-        assert.equal(contrastRatio(rgba(50, 50, 50), rgba(50, 50, 50)), 1);
-    });
-
-    it("does not care which colour is given first", () => {
-        const a = contrastRatio(rgba(20, 40, 60), rgba(200, 200, 200));
-        const b = contrastRatio(rgba(200, 200, 200), rgba(20, 40, 60));
-
-        assert.ok(Math.abs(a - b) < 1e-9);
     });
 });
 

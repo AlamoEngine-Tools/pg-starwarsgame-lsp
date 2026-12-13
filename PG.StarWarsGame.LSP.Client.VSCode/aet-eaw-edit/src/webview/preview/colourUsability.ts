@@ -10,6 +10,7 @@
 
 import * as l10n from "@vscode/l10n";
 import type { PreviewRgba } from "../../protocol/modelPreview";
+import { channelToLinear, contrastRatio } from "../shared/contrast";
 
 /** CIE L*a*b*. */
 export interface Lab {
@@ -69,13 +70,6 @@ const MIN_CONTRAST = 3;
  * BOTH luminance and hue before it genuinely disappears.
  */
 const BACKDROP_DELTA_E = 20;
-
-function channelToLinear(value: number): number {
-    const scaled = Math.min(255, Math.max(0, value)) / 255;
-    return scaled <= 0.04045
-        ? scaled / 12.92
-        : ((scaled + 0.055) / 1.055) ** 2.4;
-}
 
 /** sRGB to CIE L*a*b*, through XYZ under the D65 white point. */
 export function rgbToLab(colour: PreviewRgba): Lab {
@@ -180,23 +174,6 @@ export function deltaE2000(first: Lab, second: Lab): number {
             (deltaH / sh) ** 2 +
             rt * (deltaC / sc) * (deltaH / sh),
     );
-}
-
-/** WCAG relative luminance. */
-function relativeLuminance(colour: PreviewRgba): number {
-    return (
-        0.2126 * channelToLinear(colour.r) +
-        0.7152 * channelToLinear(colour.g) +
-        0.0722 * channelToLinear(colour.b)
-    );
-}
-
-/** WCAG contrast ratio, between 1 and 21. Order does not matter. */
-export function contrastRatio(first: PreviewRgba, second: PreviewRgba): number {
-    const a = relativeLuminance(first);
-    const b = relativeLuminance(second);
-
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 /**

@@ -66,11 +66,11 @@ describe("PRV-25", () => {
             const shown = (await panels()).filter((p) => p !== "Problems");
             expect(shown).toEqual([
                 "Header",
-                "Model tree",
                 "Textures",
+                "Model tree",
                 "Particle Systems",
-                "Animations",
                 "References",
+                "Animations",
             ]);
             expect(Object.keys((await entryHead()).rows)).toEqual(
                 expect.arrayContaining([

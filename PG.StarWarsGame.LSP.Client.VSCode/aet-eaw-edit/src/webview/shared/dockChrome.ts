@@ -18,6 +18,14 @@
 // gets it to every one of them without touching a single call site. The tile properties that used
 // to be declared here in full now live in tokens.ts with the reasoning that fitted them.
 
+import {
+    hoverGround,
+    inactiveSelectedGround,
+    onSelected,
+    onTint,
+    onWash,
+    selectedGround,
+} from "./grounds";
 import { tokensCss } from "./tokens";
 
 export const dockChromeCss = `
@@ -139,7 +147,7 @@ ${tokensCss}
     .dock-tile:disabled .tile-badge { font-family: inherit; border: 0; padding: 0; }
     .dock-tile[draggable="true"] { cursor: grab; }
     .dock-tile[draggable="true"]:active { cursor: grabbing; }
-    .dock-tile .tile-glyph { font-size: var(--icon-size-18); line-height: 1; opacity: 0.85; }
+    .dock-tile .tile-glyph { font-size: var(--icon-size-18); line-height: 1; }
     /* An SVG glyph takes no font size, so the tile states its box: every tile's glyph is one size. */
     .dock-tile .tile-glyph svg { width: var(--icon-size-18); height: var(--icon-size-18); display: block; }
     /* A tile carrying a badge has three stacked things in it, so its label gets one line; without
@@ -165,7 +173,7 @@ ${tokensCss}
         padding: 0 var(--space-4);
         border: var(--space-1) solid var(--colour-line);
         border-radius: var(--radius-3);
-        opacity: 0.7;
+        color: var(--colour-muted);
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -188,7 +196,7 @@ ${tokensCss}
     /* A row, so a label can carry a checkbox on its left and a readout on its right. Laid out the
        way a section title is: the count goes to the far edge. Without that they simply butted up
        against the label - "Wind speed1.0", "Light around45 deg" - which read as a missing space. */
-    .field-label { display: flex; align-items: center; gap: var(--space-4); font-size: var(--font-size-smaller); opacity: 0.7; }
+    .field-label { display: flex; align-items: center; gap: var(--space-4); font-size: var(--font-size-smaller); color: var(--colour-muted); }
 
     /* The mark on a label that has more to say. Sized and coloured like the text around it until
        it has a warning to carry, so a panel with nothing wrong on it stays quiet. */
@@ -204,16 +212,14 @@ ${tokensCss}
         border-radius: var(--radius-round);
         background: transparent;
         color: inherit;
-        opacity: 0.6;
         cursor: pointer;
     }
     .info-badge:hover, .info-badge:focus-visible {
-        opacity: 1;
         background: var(--colour-toolbar-hover);
     }
     .info-badge svg { flex-shrink: 0; }
-    .info-badge.sev-warning { color: var(--colour-warning); opacity: 1; }
-    .info-badge.sev-error { color: var(--colour-error); opacity: 1; }
+    .info-badge.sev-warning { color: var(--colour-warning); }
+    .info-badge.sev-error { color: var(--colour-error); }
 
     /* The BUBBLE's own styles are not here. This block is interpolated into a styled.div, so
        everything in it is scoped to that element - and the bubble is portalled to the document
@@ -242,7 +248,7 @@ ${tokensCss}
     /* The .panel-section family lived here: a second chrome for a dock section, differing from
        .dock-section on gap, on body spacing and on which colour role the heading took. Both meant
        the same thing, so they are one now - see .dock-section above and DockSection.tsx. */
-    .field-label .section-count { margin-left: auto; opacity: 0.85; }
+    .field-label .section-count { margin-left: auto; color: var(--colour-ink); }
     /* The sentence under a control that says what it does. It is support, not content, so it is
        quieter and tighter than the setting it explains. */
     .field-note {
@@ -293,7 +299,7 @@ ${tokensCss}
         line-height: 1.35;
     }
     .check-field input[type=checkbox] { margin-top: var(--space-2); flex-shrink: 0; }
-    .check-detail { opacity: 0.7; }
+    .check-detail { color: var(--colour-muted); }
 
     /* A one-of-N choice as joined buttons: the alternatives stay visible, and switching is one
        press rather than open-then-pick. Segments share their borders, so the group reads as one
@@ -335,10 +341,10 @@ ${tokensCss}
     .mode-selector button.active {
         background: var(--colour-action);
         color: var(--colour-action-ink);
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
     }
     /* The neighbour's shared edge, so the selected segment is not outlined by the one before it. */
-    .mode-selector button.active + button { border-left-color: var(--colour-action); }
+    .mode-selector button.active + button { border-left-color: var(--colour-action-edge); }
 
     /* ── Buttons ───────────────────────────────────────────────────────── */
     .btn {
@@ -499,7 +505,7 @@ ${tokensCss}
         min-height: 0;
         overflow-y: auto;
     }
-    .modal-note { margin: 0; opacity: 0.8; font-size: var(--font-size-smaller); line-height: 1.35; }
+    .modal-note { margin: 0; color: var(--colour-muted); font-size: var(--font-size-smaller); line-height: 1.35; }
 
     /* A form dialog: a field or two, never resized, so nothing needs clipping - and a field's
        dropdown must be free to hang below the body instead of scrolling inside it. */
@@ -560,11 +566,11 @@ ${tokensCss}
         align-items: center;
         gap: var(--space-6);
         margin: 0 auto 0 0;
-        opacity: 0.75;
+        color: var(--colour-muted);
         font-size: var(--font-size-smaller);
         line-height: 1.35;
     }
-    .modal-footnote svg { width: var(--icon-size-14); height: var(--icon-size-14); opacity: 0.9; flex: 0 0 auto; }
+    .modal-footnote svg { width: var(--icon-size-14); height: var(--icon-size-14); flex: 0 0 auto; }
 
     /* Aligned to the first line rather than centred: the message can wrap, and a centred icon then
        drifts into the middle of the text block. */
@@ -586,13 +592,13 @@ ${tokensCss}
         border: var(--space-1) solid transparent;
         cursor: pointer;
     }
-    .choice:hover { background: var(--colour-hover); }
+    .choice:hover { ${hoverGround} }
     .choice.selected {
         border-color: var(--colour-focus);
-        background: var(--colour-selected);
+        ${selectedGround}
     }
     .choice-label { font-weight: 600; }
-    .choice-detail { opacity: 0.75; font-size: var(--font-size-smaller); }
+    .choice-detail { color: var(--colour-muted); font-size: var(--font-size-smaller); }
 
     /* A row's right-click menu (RowMenuFrame): the localisation grids' and the Mod Browser's. An
        item names the key that does the same at its far end; a disabled one says why in its title. */
@@ -722,6 +728,7 @@ ${tokensCss}
     button.tag[aria-pressed="true"] {
         background: var(--colour-action);
         color: var(--colour-action-ink);
+        border-color: var(--colour-action-edge);
     }
     button.tag:disabled {
         background: transparent;
@@ -861,7 +868,7 @@ ${tokensCss}
         text-align: left;
         cursor: pointer;
     }
-    .entry-row:hover:not(:disabled) { background: var(--colour-hover); }
+    .entry-row:hover:not(:disabled) { ${hoverGround} }
     .entry-row:focus-visible { outline: var(--space-1) solid var(--colour-focus); outline-offset: -1px; }
     .entry-row:disabled { cursor: default; }
     .entry-name, .entry-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -884,7 +891,7 @@ ${tokensCss}
            stays as wide as its longest name and the list scrolls sideways anyway. */
         min-width: 0;
     }
-    .tree-row:hover { background: var(--colour-hover); }
+    .tree-row:hover:not(.selected) { ${hoverGround} }
     .tree-row .tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     /* A real box, not one the glyph gives it: sized by its icon alone the one control that folds a
        subtree is a hairline to aim at, and nothing at all if the icon has not loaded. */
@@ -896,9 +903,7 @@ ${tokensCss}
         height: 16px;
         flex-shrink: 0;
         cursor: pointer;
-        opacity: 0.7;
     }
-    .tree-row .twisty:hover { opacity: 1; }
     .tree-row .twisty.leaf { visibility: hidden; }
     /* A row's kind as a small picture, sized as a BOX so an icon that fails to load still leaves
        the columns lined up; a colour per kind, so a filtered tree does not read as one kind with
@@ -910,7 +915,6 @@ ${tokensCss}
         flex-shrink: 0;
         width: 15px;
         height: 15px;
-        opacity: 0.85;
     }
     .tree-row .row-kind.kind-bone { color: var(--colour-data-blue); }
     .tree-row .row-kind.kind-mesh { color: var(--colour-data-green); }
@@ -991,12 +995,12 @@ ${tokensCss}
         border: 0;
         border-radius: var(--radius-3);
         background: none;
-        color: var(--colour-faint);
+        color: var(--colour-muted);
         cursor: pointer;
     }
     .data-table th .th-filter svg { margin-left: 0; }
-    .data-table th .th-filter:hover:not(:disabled) { color: var(--colour-ink); background: var(--colour-hover); }
-    .data-table th .th-filter.active { color: var(--colour-action); }
+    .data-table th .th-filter:hover:not(:disabled) { color: var(--colour-ink); ${hoverGround} }
+    .data-table th .th-filter.active { color: var(--colour-link); }
     .data-table th .th-filter:disabled { cursor: default; opacity: 0.5; }
     .data-table th .th-grip {
         position: absolute;
@@ -1048,10 +1052,9 @@ ${tokensCss}
         z-index: 15;
     }
     .data-table tbody tr:nth-child(even) td { background: color-mix(in srgb, currentColor 4%, transparent); }
-    .data-table tbody tr:hover td { background: var(--colour-hover); }
+    .data-table tbody tr:hover td { ${hoverGround} }
     .data-table tbody tr.selected td {
-        background: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${selectedGround}
     }
     .data-table tbody tr:focus-visible { outline: var(--space-1) solid var(--colour-focus); outline-offset: -1px; }
     .data-table tbody tr.inert td { color: var(--colour-faint); }
@@ -1083,9 +1086,11 @@ ${tokensCss}
     }
     .data-table tbody tr:hover .row-actions {
         background: linear-gradient(var(--colour-hover), var(--colour-hover)), var(--colour-editor-ground);
+        ${onWash}
     }
     .data-table tbody tr.selected .row-actions {
         background: linear-gradient(var(--colour-selected), var(--colour-selected)), var(--colour-editor-ground);
+        ${onSelected}
     }
     .data-table-empty { padding: var(--space-12) var(--space-16); color: var(--colour-muted); }
     .data-table-foot {
@@ -1195,7 +1200,9 @@ export const dockHeaderCss = `
     .dock-header .header-left { position: absolute; left: 8px; }
     .dock-header .header-right { position: absolute; right: 8px; }
 
-    /* Soft, icon-forward buttons: almost no chrome until hovered, the glyph does the talking. */
+    /* Soft, icon-forward buttons: almost no chrome until hovered, the glyph does the talking. The
+       glyph is the reading colour at full strength: dimmed, the ratio it reached depended on what
+       lay under it, and fell short on a light theme's stage plate (#488). */
     .icon-btn {
         display: inline-flex;
         align-items: center;
@@ -1207,14 +1214,12 @@ export const dockHeaderCss = `
         border: none;
         border-radius: var(--radius-6);
         color: var(--colour-ink);
-        opacity: 0.72;
         font-size: var(--icon-size-14);
         line-height: 1;
         cursor: pointer;
     }
     .icon-btn:hover {
         background: var(--colour-toolbar-hover);
-        opacity: 1;
     }
     /* An ACTION rather than a state.
 
@@ -1225,7 +1230,6 @@ export const dockHeaderCss = `
     .icon-btn.as-action {
         background: var(--colour-action-2);
         border: var(--space-1) solid var(--colour-line-strong);
-        opacity: 1;
     }
     .icon-btn.as-action:hover:not(:disabled) {
         background: var(--colour-action-2-hover);
@@ -1235,13 +1239,13 @@ export const dockHeaderCss = `
     .icon-btn.active {
         background: var(--colour-action);
         color: var(--colour-action-ink);
-        opacity: 1;
+        box-shadow: inset 0 0 0 var(--space-1) var(--colour-action-edge);
     }
-    .icon-btn.sev-unvalidated { color: var(--colour-ink); opacity: 1; }
-    .icon-btn.sev-ok { color: var(--colour-data-green); opacity: 1; }
-    .icon-btn.sev-info { color: var(--colour-data-blue); opacity: 1; }
-    .icon-btn.sev-warning { color: var(--colour-data-yellow); opacity: 1; }
-    .icon-btn.sev-error { color: var(--colour-critical); opacity: 1; }
+    .icon-btn.sev-unvalidated { color: var(--colour-ink); }
+    .icon-btn.sev-ok { color: var(--colour-data-green); }
+    .icon-btn.sev-info { color: var(--colour-data-blue); }
+    .icon-btn.sev-warning { color: var(--colour-data-yellow); }
+    .icon-btn.sev-error { color: var(--colour-critical); }
     /* Header controls read out at roughly VS Code activity-bar icon scale. */
     .dock-header .icon-btn { font-size: var(--icon-size-18); padding: var(--space-6) var(--space-8); }
     .dock-header .icon-btn .codicon { font-size: var(--icon-size-18); }
@@ -1263,6 +1267,14 @@ export const dockHeaderCss = `
     }
     .validate-btn.sev-error {
         background: color-mix(in srgb, var(--colour-critical) 16%, transparent);
+    }
+    /* The tint says the severity and the glyph says it again by its shape. The count and the glyph
+       are the reading colour: the severity's colour on a tint of itself reached 2.82:1 (#488). */
+    .validate-btn.sev-ok,
+    .validate-btn.sev-info,
+    .validate-btn.sev-warning,
+    .validate-btn.sev-error {
+        color: var(--colour-ink);
     }
     .validate-btn:hover { filter: brightness(1.2); }
     .validate-btn:disabled:hover { filter: none; }
@@ -1354,7 +1366,7 @@ export const problemsPanelCss = `
     /* Only where the row actually goes somewhere - a row that names nothing navigable must not
        advertise a click, which is the same rule the ship-name list follows. */
     .problem-row.clickable { cursor: pointer; }
-    .problem-row:hover { background: var(--colour-hover); }
+    .problem-row:hover { ${hoverGround} }
     .problem-row .codicon.sev-error { color: var(--colour-critical); }
     .problem-row .codicon.sev-warning { color: var(--colour-data-yellow); }
     .problem-row .codicon.sev-info { color: var(--colour-data-blue); }
@@ -1391,7 +1403,7 @@ export const problemsPanelCss = `
         font-family: var(--font-family-code);
         font-size: var(--font-size-smaller);
         font-variant-numeric: tabular-nums;
-        opacity: 0.55;
+        color: var(--colour-muted);
         white-space: nowrap;
     }
 
@@ -1400,7 +1412,6 @@ export const problemsPanelCss = `
     .problem-row .problem-id.render-time {
         font-family: inherit;
         font-style: italic;
-        opacity: 0.4;
     }
 
     /* The problems band along the bottom of an editor, as the model preview and the encyclopedia
@@ -1521,11 +1532,12 @@ export const playCardCss = `
         background: var(--colour-panel);
     }
     .play-card:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
     .play-card.active {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
         background: color-mix(in srgb, var(--colour-action) 22%, transparent);
+        ${onTint}
     }
     .play-card-button {
         flex: 0 0 auto;
@@ -1546,7 +1558,6 @@ export const playCardCss = `
     }
     .play-card-button svg {
         flex-shrink: 0;
-        opacity: 0.85;
     }
     /* min-width 0, or a long name refuses to wrap and pushes the card wider than the dock. */
     .play-card-body {
@@ -1628,15 +1639,19 @@ export const rotarySwitchCss = `
         background: var(--colour-action-2);
         color: var(--colour-action-2-ink);
         cursor: pointer;
-        opacity: 0.6;
     }
-    .rotary-pos:hover:not(:disabled) { opacity: 1; }
+    /* At rest a position is drawn at full strength, as every icon button is; under the pointer it
+       gains the second action's hover ground. A lit position keeps its own look. */
+    .rotary-pos:hover:not(:disabled):not(.active) { background: var(--colour-action-2-hover); }
     /* A position that cannot be entered. With no rule of its own it kept the enabled look, so Edit
        on a read-only story graph looked pressable and only its tooltip said otherwise. */
     .rotary-pos:disabled {
         opacity: 0.25;
         cursor: default;
     }
+    /* Under the pointer it keeps its resting ground, whatever the panel does to its other
+       buttons there. */
+    .rotary-pos:disabled:hover { background: var(--colour-action-2); }
     /* The active position is LIT, like the indicator lamp over a console switch - that is the feel
        this control is after, and a merely tinted glyph does not read as a lamp.
 
@@ -1645,7 +1660,6 @@ export const rotarySwitchCss = `
        earlier attempt at a flat fill put two identical discs a few pixels apart and read as a
        rendering fault; an outline landed a blue ring against the readout's blue border. */
     .rotary-pos.active {
-        opacity: 1;
         background: var(--colour-action);
         color: var(--colour-action-ink);
         box-shadow:
@@ -1687,8 +1701,9 @@ export const rotarySwitchCss = `
  * corners use. The host places it; this is only what it looks like.
  */
 const stagePlateCss = `
-    /* One shared plate so every corner reads as the same kind of thing. Semi-transparent, since
-       a solid panel over a viewport looks like a hole in it. */
+    /* One shared plate so every corner reads as the same kind of thing. Solid, in the panel's own
+       colour: the 3D scene is dark whatever the theme, and seen through the plate it greyed a
+       light theme's controls below what an icon needs (#488). */
     .stage-chrome {
         position: absolute;
         z-index: 2;
@@ -1697,8 +1712,7 @@ const stagePlateCss = `
         gap: var(--space-4);
         padding: var(--space-2);
         border-radius: var(--radius-6);
-        background: color-mix(in srgb,
-            var(--colour-panel) 82%, transparent);
+        background: var(--colour-panel);
         border: var(--space-1) solid var(--colour-line-strong);
         /* Never wider than the stage; a long faction roster wraps rather than running off it. */
         max-width: calc(100% - 16px);
@@ -1745,7 +1759,6 @@ export const pillSelectCss = `
 
     .pill-select > svg {
         flex-shrink: 0;
-        opacity: 0.72;
     }
 
     /* Figures of one width, so the pill does not change size as the value changes. */
@@ -1761,7 +1774,6 @@ export const pillSelectCss = `
         align-self: stretch;
         padding: 0 var(--space-2);
         border-left: var(--space-1) solid var(--colour-line-strong);
-        opacity: 0.72;
     }
 
     /* Two classes, to outrank a host's own rule for a select on a plate. */
@@ -1877,7 +1889,7 @@ export const pillSelectCss = `
 
     .pill-select .pill-flyout .check-field:hover:not(:has(input:disabled)),
     .pill-select .pill-flyout .check-field:has(input:focus-visible) {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     .pill-select .pill-flyout .check-field:has(input:disabled) {
@@ -1904,11 +1916,11 @@ export const pillSelectCss = `
 
     .pill-select .pill-flyout .pill-pin-row:hover:not(:disabled),
     .pill-select .pill-flyout .pill-pin-row:focus-visible {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     .pill-select .pill-flyout .pill-pin-row[aria-pressed="true"] {
-        color: var(--colour-action);
+        color: var(--colour-link);
     }
 
     .pill-select .pill-flyout .pill-pin-row:disabled {
@@ -2087,7 +2099,7 @@ export const comboboxCss = `
         top: 50%;
         transform: translateY(-50%);
         display: flex;
-        opacity: 0.7;
+        color: var(--colour-muted);
         pointer-events: none;
     }
     /* The attribute selector outranks a host's own input[type=text] padding. */
@@ -2122,19 +2134,18 @@ export const comboboxCss = `
 
     .suggest-item:hover,
     .suggest-item.highlighted {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     /* The value the field already holds: offered with the rest, marked so it can be found. */
     .suggest-item.current {
         font-weight: 600;
-        color: var(--colour-selected-ink);
-        background: var(--colour-selected-inactive);
+        ${inactiveSelectedGround}
     }
 
     .suggest-item.current:hover,
     .suggest-item.current.highlighted {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 `;
 
@@ -2246,7 +2257,7 @@ export const inspectorCss = `
         font-size: var(--font-size-smaller);
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        opacity: 0.75;
+        color: var(--colour-muted);
         margin-bottom: var(--space-4);
     }
 
@@ -2275,7 +2286,7 @@ export const inspectorCss = `
         font: inherit;
         cursor: pointer;
     }
-    .geometry-tab:hover:not(:disabled) { background: var(--colour-hover); }
+    .geometry-tab:hover:not(:disabled) { ${hoverGround} }
     .geometry-tab:disabled { opacity: 0.4; cursor: default; }
 
     /* The open tab joins the panel below it: same border, and no line between the two. */
@@ -2289,7 +2300,6 @@ export const inspectorCss = `
 
     .geometry-tab .section-count {
         margin-left: 0;
-        opacity: 0.75;
         font-variant-numeric: tabular-nums;
     }
 
@@ -2346,7 +2356,6 @@ export const inspectorCss = `
         position: sticky;
         top: 0;
         background: var(--colour-panel);
-        opacity: 0.95;
         font-weight: 600;
         text-align: right;
     }
@@ -2694,7 +2703,7 @@ export const searchPlateCss = `
        does, so an open plate shows at a glance which of its filters are set. */
 
     .search-plate .pill-select.set {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
         background: var(--colour-action);
         color: var(--colour-action-ink);
     }

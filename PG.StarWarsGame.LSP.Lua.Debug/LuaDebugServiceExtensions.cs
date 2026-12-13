@@ -15,11 +15,8 @@ public static class LuaDebugServiceExtensions
 {
     /// <summary>
     ///     Registers the Lua debugger's protocol, session and adapter services. The datagram codec
-    ///     needs PG.Commons' <c>ICrc32HashingService</c>, which the host registers exactly once
-    ///     through <c>PetroglyphCommons.ContributeServices</c>: the language server already gets
-    ///     it from the localisation stack, the standalone adapter host does it in
-    ///     <see cref="LuaDebugAdapterHost.CreateServices" />. Logging and <c>IFileHelper</c> are
-    ///     the host's too.
+    ///     computes its CRC-32 itself and needs no hashing service from the host. Logging and
+    ///     <c>IFileHelper</c> are the host's.
     /// </summary>
     public static IServiceCollection AddLuaDebugServices(this IServiceCollection services)
     {

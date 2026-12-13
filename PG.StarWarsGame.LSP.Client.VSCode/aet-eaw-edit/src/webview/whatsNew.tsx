@@ -167,6 +167,10 @@ const Shell = styled.div`
         padding: 0 var(--space-4);
         border-radius: var(--radius-3);
         background: var(--colour-code-block);
+        /* The editor gives code a colour of its own, chosen for its own code ground: white in the
+           light high-contrast theme, where that ground is dark blue. On this one it is the
+           editor's text colour. */
+        color: var(--colour-editor-ink);
     }
 
     .notes pre {

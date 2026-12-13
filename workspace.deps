@@ -9,7 +9,7 @@
 #        e2e          Needed only by the E2E tests
 #
 # name            path                 group  ref                                       url
-ModVerify         ../ModVerify         build  ee9fc4bd6126054ac791e3a5c6e39d17c385e921  https://github.com/AlamoEngine-Tools/ModVerify.git
-PetroglyphTools   ../PetroglyphTools   build  85e8a6fc376513ea7498c169f5b45afaef2311c1  https://github.com/AlamoEngine-Tools/PetroglyphTools.git
+ModVerify         ../ModVerify         build  d1df14b7f35c04bdba3bee60c24b0a6b426de1dd  https://github.com/AlamoEngine-Tools/ModVerify.git
+PetroglyphTools   ../PetroglyphTools   build  8e5af5f23b0ae2da0fd4fb0d3dc0a61eacab489c  https://github.com/AlamoEngine-Tools/PetroglyphTools.git
 eaw-schema        schema               build  default                                   https://github.com/AlamoEngine-Tools/eaw-schema.git
 eaw-baseline      baseline             e2e    default                                   https://github.com/AlamoEngine-Tools/eaw-baseline.git

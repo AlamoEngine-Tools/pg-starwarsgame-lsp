@@ -11,7 +11,10 @@
   entry, and one with nothing to show says why, such as No problems, Not in this project or Not a unit. The
   Relations tile lists everything the entry names, grouped by relation, and a unit's page adds its
   hardpoints, its active and passive abilities, its models and its SFX events. A tab too narrow for the
-  columns stacks the tiles one to a row
+  columns stacks the tiles one to a row. Each page's default layout sizes its tiles to what they hold in
+  the shipped games: Problems takes two thirds of a game object page's width, a long list is four or five
+  rows tall, and a tile of one to three lines takes one or two. The Planet page leaves the Encyclopedia
+  tile out until planet cards are drawn
   ([#347](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/347))
 - **Preview pages arranged by hand** - Arrange tiles at the end of the breadcrumb bar turns a preview page
   into its own editor. A tile moves by its grip or the arrow keys, takes a size from its corner or its size
@@ -363,6 +366,16 @@
   as not the one the game plays; it lasts until the preview is opened again. A unit's override is taken with
   its own model, the land one with the land model and the space one with the space model, as the game does
   ([#164](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/164))
+- **Every panel readable in every default theme** - in each of the ten colour themes of VS Code's default
+  set, the two high-contrast themes included, every text in the extension's panels stands at least 4.5:1
+  against its ground, and every icon and focus mark at least 3:1. Measured in the open panels, 246 places
+  fell short before. The controls on the model preview's stage sit on a solid plate. A selected or hovered
+  row draws everything inside it in a colour that reads on that row, and text that was dimmed by opacity
+  takes a colour of its own. What is switched on carries an edge: the theme's active border in the
+  high-contrast themes, its focus colour in every other theme. The sound player's waveform and the story
+  graph's far view, lanes and flow take the new colours when the theme changes while the panel is open. The
+  nine further themes VS Code bundles are measured as well, and named where their own colours fall short
+  ([#488](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/488))
 
 ### Fixes
 
@@ -789,6 +802,12 @@
   index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
   another letter case, or after the folder was moved, every campaign of the project had no set in the
   Mod Browser and in the campaign list until its file was edited
+- **A blank row of a credits file kept in the exported DAT** - a credits crawl spaces its blocks with rows
+  that have a key and no text. Export DAT left those rows out, and the exported crawl lost its spacing. The
+  DAT file now holds them
+- **Export DAT names the entry it cannot write** - an entry the DAT file cannot hold, one whose key ends in
+  a space for example, was left out of the exported file without a message. The export now stops, names
+  the entry and writes no file
 
 ### Diagnostic IDs
 

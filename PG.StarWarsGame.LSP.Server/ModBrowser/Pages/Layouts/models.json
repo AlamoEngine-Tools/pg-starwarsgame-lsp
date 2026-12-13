@@ -1,0 +1,14 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 4,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 1, "height": 3, "shown": true },
+    { "id": "textures", "x": 1, "y": 0, "width": 1, "height": 2, "shown": true },
+    { "id": "hierarchy", "x": 2, "y": 0, "width": 2, "height": 6, "shown": true },
+    { "id": "particleSystems", "x": 1, "y": 2, "width": 1, "height": 2, "shown": true },
+    { "id": "problems", "x": 0, "y": 3, "width": 1, "height": 1, "shown": true },
+    { "id": "usedBy", "x": 0, "y": 4, "width": 1, "height": 2, "shown": true },
+    { "id": "animations", "x": 1, "y": 4, "width": 1, "height": 2, "shown": true }
+  ]
+}

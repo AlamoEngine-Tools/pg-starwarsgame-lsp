@@ -25,6 +25,7 @@ import {
     stageFlyoutCss,
     stageRowCss,
 } from "../shared/dockChrome";
+import { hoverGround, selectedGround } from "../shared/grounds";
 
 export const Shell = styled.div`
     ${dockChromeCss}
@@ -168,7 +169,6 @@ export const Shell = styled.div`
         font-size: var(--font-size-11);
         letter-spacing: 0.03em;
         text-transform: uppercase;
-        opacity: 0.6;
         color: var(--colour-muted);
     }
 
@@ -177,8 +177,8 @@ export const Shell = styled.div`
     }
 
     .card-group-title:hover {
-        background: var(--colour-hover);
-        opacity: 0.9;
+        ${hoverGround}
+        color: var(--colour-ink);
     }
 
     /* Pressed. The one control on the stage that FIRES rather than latching, so it says so for a
@@ -226,7 +226,6 @@ export const Shell = styled.div`
         font-size: var(--font-size-smaller);
         font-variant-numeric: tabular-nums;
         white-space: pre-wrap;
-        opacity: 0.85;
     }
 
     /* Given a height by the grip, the LIST is what should grow - not the empty space under it.
@@ -248,7 +247,7 @@ export const Shell = styled.div`
         padding: 0 0 0 var(--space-12);
         font-family: var(--font-family-code);
         font-size: 0.9em;
-        opacity: 0.7;
+        color: var(--colour-muted);
         font-variant-numeric: tabular-nums;
     }
 
@@ -265,12 +264,11 @@ export const Shell = styled.div`
     }
 
     .damage-log .log-nothing {
-        opacity: 0.55;
+        color: var(--colour-muted);
     }
 
     .fire-target {
         font-family: var(--font-family-code);
-        opacity: 0.85;
     }
 
     /* Written as part-list li and not just hardpoint-card.
@@ -295,14 +293,14 @@ export const Shell = styled.div`
     }
 
     .hardpoint-card:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     /* The selected card is the one the attacker is aimed at, which is the same state the Fire at
        list and the targeting marks show. One fact, three places, one highlight. */
 
     .hardpoint-card.selected {
-        background: var(--colour-selected);
+        ${selectedGround}
         border-color: var(--colour-focus);
     }
 
@@ -310,7 +308,7 @@ export const Shell = styled.div`
        put back, and a row that vanishes when destroyed takes the way back with it. */
 
     .hardpoint-card.gone .part-name {
-        opacity: 0.5;
+        color: var(--colour-muted);
         text-decoration: line-through;
     }
 
@@ -363,7 +361,6 @@ export const Shell = styled.div`
 
     .card-type {
         font-family: var(--font-family-code);
-        opacity: 0.75;
     }
 
     /* Small, and dimmed when the game would not draw it. The card says Is_Targetable in words as
@@ -448,13 +445,13 @@ export const Shell = styled.div`
         text-align: left;
     }
 
-    .muzzle-row:hover:not(:disabled) {
-        background: var(--colour-hover);
+    .muzzle-row:hover:not(:disabled):not(.selected) {
+        ${hoverGround}
     }
 
     .muzzle-row.selected {
         border-color: var(--colour-focus);
-        background: var(--colour-selected);
+        ${selectedGround}
     }
 
     .muzzle-row:disabled {
@@ -464,7 +461,6 @@ export const Shell = styled.div`
 
     .muzzle-slot {
         flex: 0 0 auto;
-        opacity: 0.75;
     }
 
     .muzzle-bone {
@@ -486,7 +482,7 @@ export const Shell = styled.div`
     }
 
     .card-info dt {
-        opacity: 0.65;
+        color: var(--colour-muted);
     }
 
     .card-info dd {
@@ -497,7 +493,6 @@ export const Shell = styled.div`
     .card-info dd:only-child,
     .card-info dd:not(dt + dd) {
         grid-column: 1 / -1;
-        opacity: 0.8;
     }
 
     /* Pushed to the far end: the three on its left DO something to the model, and this one only
@@ -572,7 +567,6 @@ export const Shell = styled.div`
         justify-content: center;
         gap: var(--space-4);
         font-size: var(--font-size-smaller);
-        opacity: 0.7;
         color: var(--colour-muted);
     }
 
@@ -623,7 +617,7 @@ export const Shell = styled.div`
     }
 
     .stage-field > span {
-        opacity: 0.7;
+        color: var(--colour-muted);
     }
 
     /* A slider says WHERE you are on the axis but never WHAT that is, so the value beside it says
@@ -633,7 +627,6 @@ export const Shell = styled.div`
 
     .stage-field .stage-value {
         min-width: 44px;
-        opacity: 0.85;
         font-variant-numeric: tabular-nums;
     }
 
@@ -1149,7 +1142,7 @@ export const Shell = styled.div`
 
     .load-detail {
         font-variant-numeric: tabular-nums;
-        opacity: 0.7;
+        color: var(--colour-muted);
     }
 
     /* Absolutely positioned, NOT a flex child. The renderer sets the canvas width ATTRIBUTE, which
@@ -1281,11 +1274,11 @@ export const Shell = styled.div`
     }
 
     .bone-row.selected {
-        background: var(--colour-selected);
+        ${selectedGround}
     }
 
     .bone-row.hidden-bone .tree-name {
-        opacity: 0.55;
+        color: var(--colour-muted);
         font-style: italic;
     }
 
@@ -1327,11 +1320,6 @@ export const Shell = styled.div`
         min-width: 18px;
         height: 18px;
         padding: 0 var(--space-2);
-        opacity: 0.85;
-    }
-
-    .bone-row .row-eye:hover {
-        opacity: 1;
     }
 
     /* An open eye is the ordinary state and stays quiet. A CLOSED one is the reader's own doing
@@ -1339,11 +1327,11 @@ export const Shell = styled.div`
        tick that "did nothing" all over again. */
 
     .bone-row .row-eye.eye-shown {
-        opacity: 0.7;
+        color: var(--colour-muted);
     }
 
     .bone-row:hover .row-eye.eye-shown {
-        opacity: 1;
+        color: var(--colour-ink);
     }
 
     /* Inherited: dimmed and inert, the way Blender greys an eye whose collection is hidden. The
@@ -1358,14 +1346,14 @@ export const Shell = styled.div`
         cursor: default;
     }
 
-    /* Dim until the row is under the pointer - a deep tree has to read as a list of names, not a
+    /* Quiet until the row is under the pointer - a deep tree has to read as a list of names, not a
        column of controls. Never hidden outright: a button that only exists on hover is one nobody
-       finds, which is what the reader reported about this one. Raised from 0.25, where it was
-       invisible against the default dark theme until hovered. */
+       finds, which is what the reader reported about this one. Quiet is the muted colour, which
+       holds its contrast in every theme; an opacity did not (#488). */
 
-    .bone-row .row-details {
+    .bone-row .row-details:not(.active) {
         flex-shrink: 0;
-        opacity: 0.45;
+        color: var(--colour-muted);
         /* An explicit box rather than one the glyph gives it. A button sized by its icon has no
            size at all if the icon font has not loaded, which makes it unclickable rather than
            merely unlabelled. */
@@ -1374,10 +1362,9 @@ export const Shell = styled.div`
         padding: 0 var(--space-2);
     }
 
-    .bone-row:hover .row-details,
-    .bone-row .row-details:focus-visible,
-    .bone-row .row-details.active {
-        opacity: 1;
+    .bone-row:hover .row-details:not(.active),
+    .bone-row .row-details:focus-visible:not(.active) {
+        color: var(--colour-ink);
     }
 
     /* The flyout a card's or an ability's info pill opens beside the dock. Shared with the story
@@ -1584,7 +1571,7 @@ export const Shell = styled.div`
     }
 
     .section-count.as-button:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     /* A picked bone is boxed on the model, so its button carries the same weight as the active
@@ -1593,7 +1580,7 @@ export const Shell = styled.div`
     .btn.selected {
         background: var(--colour-action);
         color: var(--colour-action-ink);
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
     }
 
     .stat-row {
@@ -1684,7 +1671,7 @@ export const Shell = styled.div`
 
     .anim-set-pill:hover,
     .anim-set-pill.active {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
     }
 
     .anim-set-pill.active {
@@ -1751,11 +1738,11 @@ export const Shell = styled.div`
     }
 
     .anim-set-row:hover:not(:disabled) {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     .anim-set-row.active {
-        border-color: var(--colour-action);
+        border-color: var(--colour-action-edge);
         background: color-mix(in srgb, var(--colour-action) 22%, transparent);
     }
 
@@ -1817,8 +1804,7 @@ export const Shell = styled.div`
     }
 
     .anim-set-list .anim-set-row.active {
-        background: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${selectedGround}
     }
 
     .anim-set-list .anim-set-row.active .anim-set-count {
@@ -1876,11 +1862,12 @@ export const Shell = styled.div`
     }
 
     .anim-take:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     .anim-take.active {
         background: var(--colour-action);
         color: var(--colour-action-ink);
+        border-color: var(--colour-action-edge);
     }
 `;

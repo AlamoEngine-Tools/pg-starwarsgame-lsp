@@ -13,6 +13,7 @@ interface Position {
     disabled: boolean;
     active: boolean;
     opacity: number;
+    ground: string;
     cursor: string;
 }
 
@@ -26,6 +27,7 @@ async function positions(): Promise<Position[]> {
                 disabled: b.disabled,
                 active: b.classList.contains("active"),
                 opacity: Number(style.opacity),
+                ground: style.backgroundColor,
                 cursor: style.cursor,
             };
         }),
@@ -59,15 +61,19 @@ describe("PRV-30", () => {
             const view = before.find((p) => p.active)!;
             expect(view.title.startsWith("View")).toBe(true);
 
-            // Hovered, the dimmed position stays as it is; an enabled one brightens.
+            // Hovered, the dimmed position stays as it is; an enabled one gains a ground.
             const editButton = await browser.$(`button.rotary-pos[title="${reason}"]`);
             await editButton.moveTo();
             await browser.pause(400);
-            expect((await positions()).find((p) => p.title === reason)!.opacity).toBe(edit!.opacity);
+            const hoveredEdit = (await positions()).find((p) => p.title === reason)!;
+            expect(hoveredEdit.opacity).toBe(edit!.opacity);
+            expect(hoveredEdit.ground).toBe(edit!.ground);
             const other = await browser.$(`button.rotary-pos[title="${enabled[0].title}"]`);
             await other.moveTo();
             await browser.pause(400);
-            expect((await positions()).find((p) => p.title === enabled[0].title)!.opacity).toBe(1);
+            const hoveredOther = (await positions()).find((p) => p.title === enabled[0].title)!;
+            expect(hoveredOther.opacity).toBe(1);
+            expect(hoveredOther.ground).not.toBe(enabled[0].ground);
 
             // Clicked, nothing happens: the graph stays in View.
             await editButton.click().catch(() => undefined);

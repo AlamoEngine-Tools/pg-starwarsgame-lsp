@@ -4,12 +4,11 @@
 using System.Drawing;
 using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
-using AnakinRaW.CommonUtilities.Hashing;
 using Microsoft.Extensions.DependencyInjection;
-using PG.Commons;
 using PG.StarWarsGame.Files.MTD;
 using PG.StarWarsGame.Files.MTD.Data;
 using PG.StarWarsGame.Files.MTD.Services;
+using PG.StarWarsGame.LSP.Assets.Hashing;
 
 namespace PG.StarWarsGame.LSP.Assets.Tests.Icons;
 
@@ -158,16 +157,14 @@ internal static class MegaTextureFixture
     ///     injected filesystem, so two mocks would silently disagree about what exists.
     /// </summary>
     /// <remarks>
-    ///     Mirrors BaselineBuilder's registration order. MTD entries are CRC32-keyed, so the
-    ///     directory reader needs the hashing services; PetroglyphCommons.ContributeServices uses
-    ///     TryAdd and does not supply IHashingService itself, so it has to be registered first.
+    ///     MTD entries are CRC32-keyed, so the directory reader needs the CRC-32 service, which
+    ///     the host registers.
     /// </remarks>
     public static IMtdService CreateMtdService(IFileSystem fileSystem)
     {
         var services = new ServiceCollection();
         services.AddSingleton(fileSystem);
-        services.AddSingleton<IHashingService>(sp => new HashingService(sp));
-        PetroglyphCommons.ContributeServices(services);
+        services.AddPetroglyphHashing();
         services.SupportMTD();
 
         return services.BuildServiceProvider().GetRequiredService<IMtdService>();

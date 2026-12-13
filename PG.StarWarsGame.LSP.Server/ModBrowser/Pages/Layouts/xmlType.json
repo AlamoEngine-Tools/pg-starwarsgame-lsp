@@ -1,0 +1,11 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 4,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 1, "height": 2, "shown": true },
+    { "id": "problems", "x": 1, "y": 0, "width": 3, "height": 2, "shown": true },
+    { "id": "relations", "x": 0, "y": 2, "width": 2, "height": 4, "shown": true },
+    { "id": "references", "x": 2, "y": 2, "width": 2, "height": 4, "shown": true }
+  ]
+}

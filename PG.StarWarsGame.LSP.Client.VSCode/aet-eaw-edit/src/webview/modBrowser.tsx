@@ -148,6 +148,7 @@ import {
     searchPlateCss,
 } from "./shared/dockChrome";
 import { Field } from "./shared/Field";
+import { hoverGround, onSelected, onWash } from "./shared/grounds";
 import { Icon, IconName } from "./shared/Icon";
 import { ModeSelector } from "./shared/ModeSelector";
 import { PillMultiSelect } from "./shared/PillMultiSelect";
@@ -3177,10 +3178,11 @@ const Shell = styled.div`
     }
     .node:hover {
         --fill: var(--colour-hover);
+        ${onWash}
     }
     .node.selected {
         --fill: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${onSelected}
     }
     .node:focus {
         outline: var(--space-1) solid var(--colour-focus-outline);
@@ -3206,6 +3208,7 @@ const Shell = styled.div`
     }
     .node.top:not(.selected):hover {
         --fill: var(--colour-hover);
+        ${onWash}
     }
     .branch:not(:first-child) > .node.top {
         margin-top: var(--space-8);
@@ -3249,7 +3252,7 @@ const Shell = styled.div`
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: var(--colour-faint);
+        color: var(--colour-muted);
     }
     .node.selected .aside {
         color: inherit;
@@ -3259,7 +3262,7 @@ const Shell = styled.div`
         display: inline-flex;
         vertical-align: middle;
         margin-right: var(--space-4);
-        color: var(--colour-faint);
+        color: var(--colour-muted);
     }
     /* One line per level, through the middle of that level's chevron. */
     .node .guide {
@@ -3472,7 +3475,7 @@ const Shell = styled.div`
         cursor: pointer;
     }
     .arrange-add-row:hover:not(:disabled) {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
     .arrange-add-row:disabled {
         color: var(--colour-faint);
@@ -3515,9 +3518,10 @@ const Shell = styled.div`
         border-top: var(--space-2) solid var(--colour-action);
         background: color-mix(
             in srgb,
-            var(--colour-action) 14%,
+            var(--colour-action) 8%,
             var(--colour-panel)
         );
+        ${onWash}
     }
     .entry-head .panel-body {
         display: grid;

@@ -21,6 +21,7 @@ import {
     pillSelectCss,
     searchPlateCss,
 } from "../shared/dockChrome";
+import { hoverGround } from "../shared/grounds";
 
 export const Shell = styled.div`
     ${dockChromeCss}
@@ -96,7 +97,7 @@ export const Shell = styled.div`
     .step-help {
         margin: 0;
         font-size: var(--font-size-smaller);
-        opacity: 0.6;
+        color: var(--colour-muted);
         line-height: 1.35;
     }
 
@@ -141,7 +142,7 @@ export const Shell = styled.div`
         border-top: var(--space-1) solid var(--colour-line);
         background: var(--colour-panel);
         font-size: var(--font-size-smaller);
-        opacity: 0.8;
+        color: var(--colour-muted);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -202,7 +203,7 @@ export const Shell = styled.div`
         font-weight: 600;
         letter-spacing: 0.04em;
         text-transform: uppercase;
-        opacity: 0.65;
+        color: var(--colour-muted);
     }
 
     /* Rows a validation run had something to say about, tinted by how bad it was. A single red
@@ -377,7 +378,7 @@ export const Shell = styled.div`
         display: flex;
         align-items: center;
         gap: var(--space-8);
-        opacity: 0.5;
+        color: var(--colour-muted);
         cursor: default;
         user-select: none;
     }
@@ -404,7 +405,7 @@ export const Shell = styled.div`
 
     .data-table tbody tr.inherited input,
     .data-table tbody tr.inherited select {
-        color: var(--colour-faint);
+        color: var(--colour-muted);
         font-style: italic;
     }
 
@@ -452,7 +453,6 @@ export const Shell = styled.div`
     }
 
     .field > span {
-        opacity: 0.85;
         font-size: var(--font-size-smaller);
     }
 
@@ -492,7 +492,7 @@ export const Shell = styled.div`
 
     .hint {
         margin: 0;
-        opacity: 0.6;
+        color: var(--colour-muted);
         font-size: var(--font-size-smaller);
     }
 
@@ -526,7 +526,7 @@ export const Shell = styled.div`
 
     .suggestions button:hover,
     .suggestions button:focus-visible {
-        background: var(--colour-hover);
+        ${hoverGround}
         outline: none;
     }
 
@@ -535,7 +535,7 @@ export const Shell = styled.div`
     }
 
     .suggestion-value {
-        opacity: 0.6;
+        color: var(--colour-muted);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

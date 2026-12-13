@@ -99,11 +99,11 @@ describe("PRV-23", () => {
                 "Header",
                 "Problems",
                 "Encyclopedia",
-                "Hardpoints",
-                "Active abilities",
-                "References",
                 "Relations",
+                "References",
                 "Models",
+                "Active abilities",
+                "Hardpoints",
                 "SFX Events",
                 "Passive abilities",
             ]);
@@ -113,16 +113,18 @@ describe("PRV-23", () => {
                 timeoutMsg: "The encyclopedia tile has no faction switch",
             });
             // A tile with nothing for the entry keeps its place and says why (#347): the frigate has no
-            // passive ability, and a planet's encyclopedia card is not drawn yet.
+            // passive ability. A planet's encyclopedia card is not drawn yet, so the Planet page leaves
+            // that tile out (PRV-24 adds it back).
             expect(await tileFace("Passive abilities")).toEqual({ face: "None", outOfScope: false });
             await railClick("Game Objects");
             await tableReady();
             await search("Corulag");
             await selectRow("Corulag");
             await openRow("Corulag");
-            expect(await tileFace("Encyclopedia")).toEqual({
-                face: "Planet cards are not supported yet",
-                outOfScope: true,
+            const planetPage = ["Header", "Problems", "Models", "Relations", "References", "Passive abilities"];
+            await browser.waitUntil(async () => JSON.stringify(await panels()) === JSON.stringify(planetPage), {
+                timeout: 30_000,
+                timeoutMsg: "The Planet page did not draw its six tiles",
             });
         });
     });

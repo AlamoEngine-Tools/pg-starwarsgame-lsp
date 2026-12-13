@@ -12,7 +12,7 @@
 //
 //   1. the token itself, --colour-data-blue
 //   2. the host variable behind it, --vscode-charts-blue
-//   3. the token's literal fallback
+//   3. the token's fallback: a literal, or another role, which is resolved the same way
 //
 // Step 1 alone should be enough: a custom property's computed value has its var() substituted, so
 // reading --colour-data-blue ought to return the theme's blue. I have not been able to prove that
@@ -21,7 +21,8 @@
 // if step 1 does turn out to be a no-op is therefore the same colour by a longer route, never a
 // missing one.
 
-import { colourTokens } from "./tokens";
+import { mixedTowards } from "./contrast";
+import { colourTokens, INK_ROLE } from "./tokens";
 
 const BY_NAME = new Map(colourTokens.map((token) => [token.name, token]));
 
@@ -41,7 +42,23 @@ export function resolveColourWith(read: PropertyReader, token: string): string {
         return "";
     }
 
-    return read(token).trim() || read(known.from).trim() || known.fallback;
+    // A canvas cannot paint a var(): a fallback that is another role is followed to its colour.
+    const otherRole = /^var\((--colour-[a-z0-9-]+)\)$/.exec(known.fallback);
+    const fallback = (): string =>
+        otherRole ? resolveColourWith(read, otherRole[1]) : known.fallback;
+
+    // A role that mixes the reading colour in reads back from the stylesheet as a color-mix()
+    // expression. The mix is made here instead, from the two colours it names, so what a canvas
+    // gets is a colour.
+    if (known.inkShare !== undefined) {
+        return mixedTowards(
+            read(known.from).trim() || fallback(),
+            resolveColourWith(read, INK_ROLE),
+            known.inkShare,
+        );
+    }
+
+    return read(token).trim() || read(known.from).trim() || fallback();
 }
 
 /**
@@ -49,8 +66,8 @@ export function resolveColourWith(read: PropertyReader, token: string): string {
  *
  * Call this ONCE per frame and index the result, never once per node: it reads the computed style,
  * which is not free, and the LOD overview exists specifically to keep a large campaign cheap to
- * draw. Resolving per frame rather than caching across frames is what lets a theme switch take
- * effect without anything having to listen for it.
+ * draw. Resolving per frame rather than caching across frames is what lets the next draw take a
+ * new theme's colours; what asks for that draw after a theme switch is shared/themeChange.ts.
  */
 export function colourResolver(element: Element): (token: string) => string {
     const style = getComputedStyle(element);

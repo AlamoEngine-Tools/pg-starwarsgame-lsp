@@ -21,6 +21,7 @@ import * as l10n from "@vscode/l10n";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import styled from "styled-components";
+import { inactiveSelectedGround } from "./shared/grounds";
 
 import { GetEncyclopediaEntryResult } from "../protocol/encyclopedia";
 import type {
@@ -154,7 +155,7 @@ const Shell = styled.div`
 
     .empty {
         padding: var(--space-12);
-        opacity: 0.7;
+        color: var(--colour-muted);
     }
 
     /* ── Header: the severity tag ───────────────────────────────────────── */
@@ -229,7 +230,7 @@ const Shell = styled.div`
 
     .name-list li.drawn {
         border-left-color: var(--colour-focus);
-        background: var(--colour-selected-inactive);
+        ${inactiveSelectedGround}
         font-weight: 600;
     }
 
@@ -237,7 +238,7 @@ const Shell = styled.div`
         margin-left: auto;
         font-size: var(--font-size-10);
         font-weight: normal;
-        opacity: 0.7;
+        color: var(--colour-muted);
         white-space: nowrap;
     }
 

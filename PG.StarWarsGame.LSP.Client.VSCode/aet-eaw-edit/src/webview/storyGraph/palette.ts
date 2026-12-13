@@ -47,10 +47,12 @@ export const UNKNOWN_LIFECYCLE_TOKEN = "--colour-faint";
 /**
  * How strongly a surface is washed in a family colour, in percent of the mix with the panel
  * colour. Read by the card's CSS and by the canvas that draws the card zoomed out, so the two show
- * one colour on either side of the zoom at which one takes over from the other.
+ * one colour on either side of the zoom at which one takes over from the other. Both are as
+ * strong as the editor's text colour still reads on, in every theme of the default set: a band at
+ * 36% left its title at 3.44:1 in Dark 2026. palette.test.ts measures it.
  */
 export const TILE_WASH = 20; // a palette tile, a badge, the reward's strip
-export const BAND_WASH = 36; // an event's headband: the node's head, stronger than the strip
+export const BAND_WASH = 24; // an event's headband: the node's head, stronger than the strip
 
 /** The width of the edge in the reward's colour on the left of its strip, in pixels at zoom 1. */
 export const STRIP_EDGE = 3;

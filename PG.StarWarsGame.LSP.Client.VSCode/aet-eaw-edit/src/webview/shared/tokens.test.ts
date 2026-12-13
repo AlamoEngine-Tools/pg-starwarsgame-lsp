@@ -235,10 +235,14 @@ describe("the colour block", () => {
      */
     it("generates its CSS from the list, so the two cannot drift", () => {
         for (const token of colourTokens) {
+            const host = `var(${token.from}, ${token.fallback})`;
+            const value =
+                token.inkShare === undefined
+                    ? host
+                    : `color-mix(in srgb, var(--colour-ink) ${token.inkShare}%, ${host})`;
+
             assert.ok(
-                colourCss.includes(
-                    `${token.name}: var(${token.from}, ${token.fallback});`,
-                ),
+                colourCss.includes(`${token.name}: ${value};`),
                 token.name,
             );
         }

@@ -166,11 +166,23 @@ export interface ColourToken {
     /** The host variable it defers to. In an IntelliJ port this is the column that changes. */
     readonly from: string;
     /**
-     * Used when the host defines nothing: the value VS Code's own dark theme ships, or - for a host
-     * variable a theme may leave unset - the role it stands nearest, as its call sites always did.
+     * Used when the host defines nothing: the role it stands nearest for a host variable a theme
+     * leaves unset, so the stand-in follows the theme, or - for one every theme sets - the value
+     * VS Code's own dark theme ships. A dark literal behind a variable a light or a high-contrast
+     * theme leaves unset is what that theme's reader gets; rolePairs.test.ts fails one.
      */
     readonly fallback: string;
+    /**
+     * How much of the reading colour, --colour-ink, is mixed into the role, in percent. For a role
+     * the editor has no colour for that holds its contrast in every theme it ships: the host colour
+     * stays the role's hue, and the reading colour of the same theme carries it over the ratio.
+     * The share is the smallest that does, measured by rolePairs.test.ts.
+     */
+    readonly inkShare?: number;
 }
+
+/** The reading colour: what a role with an `inkShare` is mixed towards. */
+export const INK_ROLE = "--colour-ink";
 
 /**
  * Every colour the layer publishes, and with it every host variable the webviews depend on.
@@ -181,9 +193,16 @@ export interface ColourToken {
 export const colourTokens: readonly ColourToken[] = [
     // Text.
     { name: "--colour-ink", from: "--vscode-foreground", fallback: "#cccccc" },
+    /*
+     * Support text. Not descriptionForeground, which is what the name suggests: on the dock and on
+     * a card it reaches 4.40:1 in Light+ and Visual Studio Light, short of what text needs. This is
+     * the editor's description colour that holds 4.5:1 on every ground in every theme of its default
+     * set. In those two themes it is the reading colour itself: they have no grey between the two
+     * that reads on their dock.
+     */
     {
         name: "--colour-muted",
-        from: "--vscode-descriptionForeground",
+        from: "--vscode-peekViewTitleDescription-foreground",
         fallback: "#999999",
     },
     {
@@ -195,6 +214,14 @@ export const colourTokens: readonly ColourToken[] = [
         name: "--colour-editor-ink",
         from: "--vscode-editor-foreground",
         fallback: "#cccccc",
+    },
+    // The strongest text a theme has: black in a light theme, white in a dark one. For what is
+    // written on a tint, where neither the reading colour nor the editor's is safe in every theme
+    // (shared/grounds.ts). An editor that does not know the variable yet gives the editor's text.
+    {
+        name: "--colour-strong",
+        from: "--vscode-strongForeground",
+        fallback: "var(--colour-editor-ink)",
     },
 
     /*
@@ -258,12 +285,12 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-line-strong",
         from: "--vscode-widget-border",
-        fallback: "#454545",
+        fallback: "var(--colour-line)",
     },
     {
         name: "--colour-input-line",
         from: "--vscode-input-border",
-        fallback: "#3c3c3c",
+        fallback: "var(--colour-line-strong)",
     },
     {
         name: "--colour-focus",
@@ -285,7 +312,7 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-action-2",
         from: "--vscode-button-secondaryBackground",
-        fallback: "#3a3d41",
+        fallback: "var(--colour-panel)",
     },
     {
         name: "--colour-action-2-ink",
@@ -300,33 +327,38 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-selected",
         from: "--vscode-list-activeSelectionBackground",
-        fallback: "#04395e",
+        fallback: "var(--colour-hover)",
     },
     {
         name: "--colour-selected-ink",
         from: "--vscode-list-activeSelectionForeground",
-        fallback: "#ffffff",
+        fallback: "var(--colour-ink)",
     },
     {
         name: "--colour-toolbar-hover",
         from: "--vscode-toolbar-hoverBackground",
-        fallback: "#5a5d5e",
+        fallback: "var(--colour-hover)",
     },
 
     // Severity. Separate from the data hues on purpose: these carry a meaning, and a chart series
-    // that happens to be red does not.
+    // that happens to be red does not. The editor's own error colour reads at 3.16:1 as text in
+    // Light Modern, so the reading colour is mixed in; its warning colour, 2.81:1 on a light dock,
+    // gives way to the amber it marks a modified file with, which holds 4.5:1 everywhere.
     {
         name: "--colour-critical",
         from: "--vscode-errorForeground",
         fallback: "#f14c4c",
+        inkShare: 30,
     },
     {
         name: "--colour-warning",
-        from: "--vscode-editorWarning-foreground",
-        fallback: "#cca700",
+        from: "--vscode-gitDecoration-modifiedResourceForeground",
+        fallback: "#e2c08d",
     },
 
-    // Data. The theme's own chart hues, which is what a lane or a branch is choosing between.
+    // Data. The theme's own chart hues, which is what a lane or a branch is choosing between. Its
+    // orange and yellow fall short of what a mark needs on a light ground (2.65:1 and 2.81:1), so
+    // those two carry a share of the reading colour.
     {
         name: "--colour-data-blue",
         from: "--vscode-charts-blue",
@@ -341,6 +373,7 @@ export const colourTokens: readonly ColourToken[] = [
         name: "--colour-data-orange",
         from: "--vscode-charts-orange",
         fallback: "#d18616",
+        inkShare: 20,
     },
     {
         name: "--colour-data-purple",
@@ -356,6 +389,7 @@ export const colourTokens: readonly ColourToken[] = [
         name: "--colour-data-yellow",
         from: "--vscode-charts-yellow",
         fallback: "#cca700",
+        inkShare: 10,
     },
     {
         name: "--colour-data-neutral",
@@ -392,17 +426,17 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-tabs",
         from: "--vscode-editorGroupHeader-tabsBackground",
-        fallback: "#252526",
+        fallback: "var(--colour-editor-ground)",
     },
     {
         name: "--colour-tabs-line",
         from: "--vscode-editorGroupHeader-tabsBorder",
-        fallback: "#2b2b2b",
+        fallback: "var(--colour-line)",
     },
     {
         name: "--colour-tab",
         from: "--vscode-tab-inactiveBackground",
-        fallback: "#2d2d2d",
+        fallback: "var(--colour-tabs)",
     },
     {
         name: "--colour-tab-ink",
@@ -427,7 +461,7 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-tab-active-edge",
         from: "--vscode-tab-activeBorderTop",
-        fallback: "#0078d4",
+        fallback: "var(--colour-focus)",
     },
     // Hover states the actions take on, beside the two they belong to. A role whose host variable a
     // theme may leave unset falls back to the role it stands nearest, as its call sites always did:
@@ -440,18 +474,30 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-action-2-hover",
         from: "--vscode-button-secondaryHoverBackground",
-        fallback: "#45494e",
+        fallback: "var(--colour-hover)",
     },
     {
         name: "--colour-action-line",
         from: "--vscode-button-border",
         fallback: "var(--colour-line-strong)",
     },
+    // The edge round what is switched on: a chosen segment, a latched button, a set filter. A
+    // fill alone does not say what is on in every theme: the dark high-contrast theme's button
+    // colour is the page's own black (1.14:1 against the segment beside it), and the blue of
+    // Dark+ and Visual Studio Dark stands 2.17:1 there. The edge is the editor's own mark for the
+    // active item, which only its high-contrast themes set, and the focus colour in every other
+    // theme - their button colour itself in Dark Modern, Light Modern and Light 2026, where the
+    // edge is therefore not seen.
+    {
+        name: "--colour-action-edge",
+        from: "--vscode-contrastActiveBorder",
+        fallback: "var(--colour-focus)",
+    },
     // A list's other selections: the one in a list without focus, and the focused row's outline.
     {
         name: "--colour-selected-inactive",
         from: "--vscode-list-inactiveSelectionBackground",
-        fallback: "#37373d",
+        fallback: "var(--colour-hover)",
     },
     {
         name: "--colour-focus-outline",
@@ -474,6 +520,7 @@ export const colourTokens: readonly ColourToken[] = [
         name: "--colour-error",
         from: "--vscode-editorError-foreground",
         fallback: "#f14c4c",
+        inkShare: 10,
     },
     {
         name: "--colour-breakpoint",
@@ -482,8 +529,8 @@ export const colourTokens: readonly ColourToken[] = [
     },
     {
         name: "--colour-passed",
-        from: "--vscode-testing-iconPassed",
-        fallback: "#73c991",
+        from: "--vscode-terminal-ansiGreen",
+        fallback: "#0dbc79",
     },
     // A value the reader typed that cannot be taken.
     {
@@ -499,13 +546,14 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-invalid-ink",
         from: "--vscode-inputValidation-errorForeground",
-        fallback: "var(--colour-critical)",
+        fallback: "var(--colour-input-ink)",
     },
     // The hint an empty input shows.
     {
         name: "--colour-placeholder",
         from: "--vscode-input-placeholderForeground",
         fallback: "var(--colour-muted)",
+        inkShare: 45,
     },
     // A tooltip or popover, read as the editor's own hover.
     {
@@ -542,12 +590,12 @@ export const colourTokens: readonly ColourToken[] = [
     {
         name: "--colour-menu-selected",
         from: "--vscode-menu-selectionBackground",
-        fallback: "#04395e",
+        fallback: "var(--colour-selected)",
     },
     {
         name: "--colour-menu-selected-ink",
         from: "--vscode-menu-selectionForeground",
-        fallback: "#ffffff",
+        fallback: "var(--colour-selected-ink)",
     },
     {
         name: "--colour-menu-separator",
@@ -590,6 +638,7 @@ export const colourTokens: readonly ColourToken[] = [
         name: "--colour-progress",
         from: "--vscode-progressBar-background",
         fallback: "#0078d4",
+        inkShare: 5,
     },
     // A block of code in rendered text.
     {
@@ -599,9 +648,20 @@ export const colourTokens: readonly ColourToken[] = [
     },
 ];
 
-/** The colour block, generated from the list above so the two can never disagree. */
+/**
+ * The colour block, generated from the list above so the two can never disagree. A role with an
+ * `inkShare` is that share of the reading colour mixed into its host colour.
+ */
 export const colourCss = `\n${colourTokens
-    .map((token) => `    ${token.name}: var(${token.from}, ${token.fallback});`)
+    .map((token) => {
+        const host = `var(${token.from}, ${token.fallback})`;
+        const value =
+            token.inkShare === undefined
+                ? host
+                : `color-mix(in srgb, var(${INK_ROLE}) ${token.inkShare}%, ${host})`;
+
+        return `    ${token.name}: ${value};`;
+    })
     .join("\n")}\n`;
 
 /** The whole layer, for a panel that wants one interpolation rather than three. */

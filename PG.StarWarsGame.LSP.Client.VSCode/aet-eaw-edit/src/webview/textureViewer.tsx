@@ -33,6 +33,7 @@ import {
     stageRowCss,
 } from "./shared/dockChrome";
 import { Field } from "./shared/Field";
+import { hoverGround, selectedGround } from "./shared/grounds";
 import { ModeSelector } from "./shared/ModeSelector";
 import { PageToolbar } from "./shared/PageToolbar";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
@@ -201,11 +202,10 @@ const Shell = styled.div`
         cursor: pointer;
     }
     .mip-row:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
     .mip-row[aria-pressed="true"] {
-        background: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${selectedGround}
         outline: var(--space-1) solid var(--colour-focus);
     }
     .mip-row .detail {

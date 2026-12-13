@@ -1,0 +1,17 @@
+{
+  "_type": "aetswg.TileLayout",
+  "_typeVersion": "aetswg-1.0.0",
+  "columns": 3,
+  "tiles": [
+    { "id": "identity", "x": 0, "y": 0, "width": 1, "height": 2, "shown": true },
+    { "id": "problems", "x": 1, "y": 0, "width": 2, "height": 2, "shown": true },
+    { "id": "encyclopedia", "x": 0, "y": 2, "width": 1, "height": 4, "shown": true },
+    { "id": "relations", "x": 1, "y": 2, "width": 1, "height": 5, "shown": true },
+    { "id": "references", "x": 2, "y": 2, "width": 1, "height": 5, "shown": true },
+    { "id": "models", "x": 0, "y": 6, "width": 1, "height": 1, "shown": true },
+    { "id": "activeAbilities", "x": 0, "y": 7, "width": 1, "height": 2, "shown": true },
+    { "id": "hardpoints", "x": 1, "y": 7, "width": 1, "height": 4, "shown": true },
+    { "id": "sfxEvents", "x": 2, "y": 7, "width": 1, "height": 4, "shown": true },
+    { "id": "passiveAbilities", "x": 0, "y": 9, "width": 1, "height": 2, "shown": true }
+  ]
+}

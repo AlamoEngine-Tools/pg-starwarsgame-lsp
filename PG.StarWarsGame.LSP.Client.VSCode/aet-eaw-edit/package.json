@@ -1005,6 +1005,8 @@
     "test:ui": "node ui-test/run.mjs",
     "screenshots:whats-new": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/whats-new/wdio.conf.ts",
     "screenshots:chrome": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/chrome-shots/wdio.conf.ts",
+    "themes:capture": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/theme-colours/wdio.conf.ts",
+    "audit:contrast": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/contrast-audit/wdio.conf.ts",
     "rig:translate": "node scripts/shader-rig/translate.js",
     "rig:glcheck": "node scripts/shader-rig/translate.js > scripts/shader-rig/out/translate.txt && node scripts/shader-rig/glcheck.js",
     "rig:render": "node scripts/shader-rig/render.js",

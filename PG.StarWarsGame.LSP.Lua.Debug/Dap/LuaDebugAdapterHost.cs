@@ -37,10 +37,9 @@ public static class LuaDebugAdapterHost
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
         services.AddSingleton<IFileSystem, FileSystem>();
         services.AddSingleton<IFileHelper, FileHelper>();
-        // The CRC-32 service resolves IHashingService, which only the newer PG.Commons registers
-        // in ContributeServices. Two builds of that library reach the server's output folder (the
-        // standalone PetroglyphTools and ModVerify's copy), so the hashing service is supplied here
-        // the way the baseline builder does it; under the newer copy this TryAdd is a no-op.
+        // PG.Commons registers no hashing of its own, so IHashingService is supplied here the way
+        // the baseline builder does it. The datagram codec asks for none: it computes its CRC-32
+        // itself.
         services.TryAddSingleton<IHashingService>(sp => new HashingService(sp));
         PetroglyphCommons.ContributeServices(services);
         services.AddLuaDebugServices();

@@ -12,6 +12,7 @@
         <PackageReference Include="Pfim"/>
         <PackageReference Include="SharpGLTF.Toolkit"/>
         <PackageReference Include="System.IO.Abstractions"/>
+        <PackageReference Include="System.IO.Hashing"/>
     </ItemGroup>
 
     <ItemGroup>

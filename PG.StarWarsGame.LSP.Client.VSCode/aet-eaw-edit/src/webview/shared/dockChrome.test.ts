@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 
 import {
     dockChromeCss,
+    dockHeaderCss,
     rotarySwitchCss,
     stageChromeCss,
     stageFlyoutCss,
@@ -169,6 +170,57 @@ describe("dockChromeCss", () => {
     });
 });
 
+describe("stageChromeCss", () => {
+    /**
+     * The plate was the panel colour at 82%, so the 3D scene showed through it. The scene is dark
+     * whatever the theme, which greyed a light theme's plate: with the icon on it drawn at 72%, an
+     * icon reached 2.50:1 in Light+ over the flat backdrop, where it needs 3:1 (#488). Solid, the
+     * plate reads the same over the flat backdrop, the stars and the sky.
+     */
+    it("draws the stage plate in the panel's own colour, with nothing of the scene through it", () => {
+        const plate =
+            stageChromeCss.match(/\.stage-chrome\s*\{[^}]*\}/)?.[0] ?? "";
+
+        assert.match(plate, /background:\s*var\(--colour-panel\);/);
+        assert.equal(/color-mix|transparent/.test(plate), false, plate);
+    });
+
+    it("draws the glyph of a pill at full strength", () => {
+        const glyph =
+            stageChromeCss.match(/\.pill-select > svg\s*\{[^}]*\}/)?.[0] ?? "";
+
+        assert.notEqual(glyph, "");
+        assert.equal(/opacity/.test(glyph), false, glyph);
+    });
+});
+
+describe("dockHeaderCss", () => {
+    /**
+     * An icon button at rest was the reading colour at 72%, which no colour role answers for: the
+     * ratio it reached depended on whatever lay under it. At rest it is the reading colour itself;
+     * under the pointer it gains a ground, pressed it is filled, and only a disabled one is dimmed.
+     */
+    it("draws an icon button at rest at full strength", () => {
+        const rest = dockHeaderCss.match(/\.icon-btn\s*\{[^}]*\}/)?.[0] ?? "";
+
+        assert.match(rest, /color:\s*var\(--colour-ink\)/);
+        assert.equal(/opacity/.test(rest), false, rest);
+        assert.match(dockHeaderCss, /\.icon-btn:disabled\s*\{[^}]*opacity:/);
+    });
+
+    /**
+     * The validate pill is tinted in its severity's colour. Its count and glyph were that colour
+     * too, a colour on a tint of itself: 2.82:1 for a warning in Light+. The tint says the
+     * severity and the glyph says it again by its shape; what is read is the reading colour.
+     */
+    it("writes the validate pill's count and glyph in the reading colour", () => {
+        assert.match(
+            dockHeaderCss,
+            /\.validate-btn\.sev-ok,\s*\.validate-btn\.sev-info,\s*\.validate-btn\.sev-warning,\s*\.validate-btn\.sev-error\s*\{[^}]*color:\s*var\(--colour-ink\)/,
+        );
+    });
+});
+
 describe("stageFlyoutCss", () => {
     /**
      * Shared since the story graph's colour key (#128) took the preview's flyout. Where a flyout
@@ -227,21 +279,23 @@ describe("rotarySwitchCss", () => {
     /**
      * A position that cannot be entered must look it.
      *
-     * Without its own rule a disabled position kept the enabled look - the same opacity, the
-     * pointer and the brightening on hover - so Edit on a read-only story graph looked pressable
-     * and only its tooltip said otherwise.
+     * Without its own rule a disabled position kept the enabled look - the same strength, the
+     * pointer and the change under the pointer - so Edit on a read-only story graph looked
+     * pressable and only its tooltip said otherwise. An enabled position is drawn at full strength
+     * and gains a ground under the pointer; only the disabled one is dimmed (#488).
      */
     it("shows a disabled position as disabled", () => {
-        const opacity = (selector: string): number => {
-            const rule = new RegExp(
-                `${selector}\\s*\\{[^}]*opacity:\\s*([\\d.]+)`,
-            ).exec(rotarySwitchCss);
-            assert.ok(rule !== null, `no opacity for ${selector}`);
-            return Number(rule[1]);
-        };
+        const rest =
+            rotarySwitchCss.match(/\.rotary-pos\s*\{[^}]*\}/)?.[0] ?? "";
+        const disabled =
+            /\.rotary-pos:disabled\s*\{[^}]*opacity:\s*([\d.]+)/.exec(
+                rotarySwitchCss,
+            );
 
+        assert.notEqual(rest, "");
+        assert.equal(/opacity/.test(rest), false, rest);
         assert.ok(
-            opacity("\\.rotary-pos:disabled") < opacity("\\.rotary-pos"),
+            disabled !== null && Number(disabled[1]) < 1,
             "a disabled position is as bright as an enabled one",
         );
         assert.match(
@@ -250,9 +304,21 @@ describe("rotarySwitchCss", () => {
         );
         assert.match(
             rotarySwitchCss,
-            /\.rotary-pos:hover:not\(:disabled\)\s*\{[^}]*opacity:\s*1/,
+            /\.rotary-pos:hover:not\(:disabled\):not\(\.active\)\s*\{[^}]*background:\s*var\(--colour-action-2-hover\)/,
         );
         assert.doesNotMatch(rotarySwitchCss, /\.rotary-pos:hover\s*\{/);
+    });
+
+    /**
+     * A panel may give every button a ground under the pointer, as the story graph does. That rule
+     * reaches a disabled position too, so the dial says itself that such a position keeps its
+     * resting ground: PRV-30 found the disabled Edit position lighting up under the pointer.
+     */
+    it("keeps a disabled position's ground under the pointer", () => {
+        assert.match(
+            rotarySwitchCss,
+            /\.rotary-pos:disabled:hover\s*\{[^}]*background:\s*var\(--colour-action-2\)/,
+        );
     });
 
     /**

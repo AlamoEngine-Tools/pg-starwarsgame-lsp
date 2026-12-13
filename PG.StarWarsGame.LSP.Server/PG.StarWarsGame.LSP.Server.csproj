@@ -14,6 +14,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- The preview pages' default layouts, read by DefaultTileLayouts under these names. -->
+        <EmbeddedResource Include="ModBrowser\Pages\Layouts\*.json" LogicalName="PreviewPageLayouts.%(Filename)%(Extension)"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Assets\PG.StarWarsGame.LSP.Assets.csproj"/>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Core\PG.StarWarsGame.LSP.Core.csproj"/>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Lua\PG.StarWarsGame.LSP.Lua.csproj"/>

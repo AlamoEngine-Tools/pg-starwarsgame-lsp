@@ -213,7 +213,7 @@ export function viewHandle(
             }
             // Once per frame, never per node: it reads the computed style, and the whole point of
             // this overview is that a large campaign stays cheap to draw. Per frame rather than
-            // cached across frames is what lets a theme switch land without anything listening.
+            // cached across frames is what lets the draw after a theme switch take the new colours.
             const colour = colourResolver(container);
             const w = container.clientWidth,
                 h = container.clientHeight;

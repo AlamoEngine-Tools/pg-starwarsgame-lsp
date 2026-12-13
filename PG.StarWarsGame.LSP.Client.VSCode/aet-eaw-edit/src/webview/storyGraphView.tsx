@@ -31,11 +31,13 @@ import {
     useState,
 } from "react";
 import { Combobox } from "./shared/Combobox";
+import { hoverGround, onTint, selectedGround } from "./shared/grounds";
 import { badgeIcon } from "./shared/badges";
 import { Icon, SeverityMark } from "./shared/Icon";
 import { ModalLayerContext } from "./shared/Modal";
 import { SearchPlate } from "./shared/SearchPlate";
 import { compileMatcher, type SearchMode } from "./shared/searchPattern";
+import { onThemeChange } from "./shared/themeChange";
 import {
     comboboxCss,
     detailsFlyoutCss,
@@ -814,7 +816,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         height: 4px;
         background: color-mix(
             in srgb,
-            var(--lifecycle-armed, #e2b93d) 30%,
+            var(--lifecycle-armed, var(--colour-warning)) 30%,
             transparent
         );
         border-radius: 0 0 var(--radius-6) var(--radius-6);
@@ -825,7 +827,7 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
     .gate-meter > span {
         display: block;
         height: 100%;
-        background: var(--lifecycle-armed, #e2b93d);
+        background: var(--lifecycle-armed, var(--colour-warning));
     }
 
     .gate-label {
@@ -907,6 +909,8 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
            corner instead of poking through it. */
         border-radius: calc(var(--radius-6) - 2px) calc(var(--radius-6) - 2px) 0
             0;
+        /* The band is its trigger's colour washed into the panel: see bandBg. */
+        ${onTint}
     }
 
     .band-text {
@@ -1026,6 +1030,8 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         flex-shrink: 0;
         padding: 0 var(--space-8);
         border-top: var(--space-1) solid var(--colour-line);
+        /* The strip is its reward's colour washed into the panel: see fadedBg. */
+        ${onTint}
     }
 
     .reward-strip > span:first-of-type {
@@ -1637,10 +1643,7 @@ function TypeName(props: {
             data-type={props.typeName}
             title={[shown.text, other].filter(Boolean).join("\n")}
         >
-            <span
-                className="type-glyph"
-                style={{ color: stepColor(props.kind, props.typeName) }}
-            >
+            <span className="type-glyph">
                 <Icon
                     name={
                         props.kind === "trigger"
@@ -2872,7 +2875,7 @@ const Shell = styled.div`
         align-items: center;
         justify-content: center;
         padding: var(--space-16);
-        color: var(--colour-faint);
+        color: var(--colour-muted);
         background: var(--colour-editor-ground);
     }
 
@@ -2992,6 +2995,8 @@ const Shell = styled.div`
         cursor: grab;
         /* For the info pill in its corner. */
         position: relative;
+        /* The tile is its family's colour washed into the panel: see fadedBg. */
+        ${onTint}
     }
 
     /* The pill in a type tile's corner: it opens the type's documentation beside the dock, and it
@@ -3248,7 +3253,7 @@ const Shell = styled.div`
     }
 
     .sim-status.owed {
-        border-color: var(--lifecycle-armed, #e2b93d);
+        border-color: var(--lifecycle-armed, var(--colour-warning));
         color: var(--colour-ink);
     }
 
@@ -3261,7 +3266,7 @@ const Shell = styled.div`
        fired colour on the border and a live dot. Paused keeps the quiet default look. */
 
     .sim-status.running {
-        border-color: var(--lifecycle-fired, #73c991);
+        border-color: var(--lifecycle-fired, var(--colour-passed));
         color: var(--colour-ink);
     }
 
@@ -3273,7 +3278,7 @@ const Shell = styled.div`
     }
 
     .sim-status.resolved.won {
-        border-color: var(--lifecycle-fired, #73c991);
+        border-color: var(--lifecycle-fired, var(--colour-passed));
     }
 
     .sim-status.resolved.lost,
@@ -3312,7 +3317,7 @@ const Shell = styled.div`
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--lifecycle-fired, #73c991);
+        background: var(--lifecycle-fired, var(--colour-passed));
         animation: sim-live 1.2s ease-in-out infinite;
     }
 
@@ -3379,19 +3384,18 @@ const Shell = styled.div`
         cursor: pointer;
     }
 
-    button.sim-row:hover,
-    .sim-row.decision:hover {
-        background: var(--colour-hover);
+    button.sim-row:hover:not(.selected),
+    .sim-row.decision:hover:not(.selected) {
+        ${hoverGround}
     }
 
     .sim-row.selected {
-        background: var(--colour-selected);
-        color: var(--colour-selected-ink);
+        ${selectedGround}
     }
 
     .sim-row.gone {
         text-decoration: line-through;
-        opacity: 0.6;
+        color: var(--colour-muted);
     }
 
     .sim-row-name {
@@ -3447,7 +3451,7 @@ const Shell = styled.div`
 
     /* A link is dockChromeCss's .link; a fired one takes the lifecycle colour. */
     .link.fired {
-        color: var(--lifecycle-fired, #73c991);
+        color: var(--lifecycle-fired, var(--colour-passed));
     }
 
     .sim-answer {
@@ -3482,7 +3486,7 @@ const Shell = styled.div`
     }
 
     .sim-arm-line.satisfied {
-        color: var(--lifecycle-fired, #73c991);
+        color: var(--lifecycle-fired, var(--colour-passed));
     }
 
     .sim-arm-member {
@@ -3499,15 +3503,15 @@ const Shell = styled.div`
     }
 
     .sim-row-value.lc-Fired {
-        color: var(--lifecycle-fired, #73c991);
+        color: var(--lifecycle-fired, var(--colour-passed));
     }
 
     .sim-row-value.lc-Armed {
-        color: var(--lifecycle-armed, #e2b93d);
+        color: var(--lifecycle-armed, var(--colour-warning));
     }
 
     .sim-row-value.lc-Disabled {
-        color: var(--lifecycle-disabled, #f14c4c);
+        color: var(--lifecycle-disabled, var(--colour-error));
     }
 
     /* Foot: the transport is the shared player - the status readout in the scrubber's slot, the
@@ -3604,7 +3608,7 @@ const Shell = styled.div`
     }
 
     .sim-trace-row.clickable:hover {
-        background: var(--colour-hover);
+        ${hoverGround}
     }
 
     .sim-trace-row.muted {
@@ -3627,7 +3631,7 @@ const Shell = styled.div`
     .sim-trace-row.cause-world .sim-trace-node,
     .sim-trace-row.cause-lua .sim-trace-node,
     .sim-trace-row.cause-manual .sim-trace-node {
-        color: var(--lifecycle-fired, #73c991);
+        color: var(--lifecycle-fired, var(--colour-passed));
     }
 
     .sim-trace-row.cause-breakpoint {
@@ -3635,7 +3639,7 @@ const Shell = styled.div`
     }
 
     .sim-trace-row.cause-ignored {
-        opacity: 0.6;
+        color: var(--colour-muted);
     }
 
     .sim-trace-detail {
@@ -6191,12 +6195,15 @@ function LodOverview(props: {
         draw();
         const unA = session.areaChanged.subscribe(draw);
         const unG = session.geometryChanged.subscribe(draw);
+        // The canvas keeps the colours it was drawn in, so a theme switch draws it again.
+        const unT = onThemeChange(draw);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
             }
             unA();
             unG();
+            unT();
         };
     }, [props]);
     return <canvas ref={canvasRef} className="lod-canvas" />;
@@ -6247,12 +6254,14 @@ function FlowOverlay(props: {
         kick();
         const unA = session.areaChanged.subscribe(kick);
         const unG = session.geometryChanged.subscribe(kick);
+        const unT = onThemeChange(kick);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
             }
             unA();
             unG();
+            unT();
         };
     }, [props, hidden]);
     return <canvas ref={canvasRef} className="lod-canvas flow-canvas" />;
@@ -6292,12 +6301,14 @@ function SwimlaneCanvas(props: {
         draw();
         const unA = session.areaChanged.subscribe(draw);
         const unG = session.geometryChanged.subscribe(draw);
+        const unT = onThemeChange(draw);
         return () => {
             if (raf) {
                 cancelAnimationFrame(raf);
             }
             unA();
             unG();
+            unT();
         };
     }, [props, showThread, showChapter, showGrid]);
     return <canvas ref={canvasRef} className="swimlane-canvas" />;
