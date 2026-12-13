@@ -1,4 +1,4 @@
-// PRV-89: the grid is the Localisation page (#384) - a localisation list opens as the grid inside the Mod
+// PRV-89: the grid is the Localisation page (#384) - a localisation file opens as the grid inside the Mod
 // Browser's own tab, an edit staged there is saved into the file, and picking another outline lets the grid
 // go and shows that outline's table. Runs on the two-language properties project of SET-36, and puts its
 // files back as it found them.
@@ -6,11 +6,12 @@ import fs from "node:fs";
 import { browser, expect } from "@wdio/globals";
 import { serverReady, tabLabels } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
-import { columns as gridColumns, editCell, GRID, rowTexts, save, saveTitle } from "./locGrid.js";
+import { columns as gridColumns, editCell, GRID, openTextPage, rowTexts, save, saveTitle } from "./locGrid.js";
 import { openOutline, tableReady } from "./modBrowser.js";
 
 const english = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_ENGLISH.properties";
 const german = "C:\\temp\\aet-test-SET-set\\Data\\Text\\MasterTextFile_GERMAN.properties";
+const SET = "mastertextfile.properties";
 const nothingStaged = "Save - nothing is staged";
 
 const gridShown = async (): Promise<boolean> => browser.execute((grid: string) => document.querySelector(grid) !== null, GRID);
@@ -29,7 +30,7 @@ describe("PRV-89", () => {
     });
 
     it("shows the grid in the browser's own tab and saves an edit into the file", async () => {
-        await openOutline("Localisation");
+        await openTextPage(SET);
         // The grid is a page of the browser, not an editor tab of its own.
         await browser.waitUntil(async () => (await tabLabels()).includes("Mod Browser"), { timeout: 60_000 });
         expect((await tabLabels()).some((label) => label.startsWith("Loc:"))).toBe(false);
@@ -63,7 +64,7 @@ describe("PRV-89", () => {
             expect(await gridShown()).toBe(false);
         });
 
-        await openOutline("Localisation");
+        await openTextPage(SET);
         await inNewestWebview(async () => {
             await browser.waitUntil(gridShown, { timeout: 60_000, timeoutMsg: "The grid did not come back" });
             await browser.waitUntil(async () => (await rowTexts()).some((r) => r.startsWith("TEXT_SET_BETA | Beta Two")), {
