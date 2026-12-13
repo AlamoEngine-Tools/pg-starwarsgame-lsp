@@ -5,10 +5,10 @@
 
 import * as vscode from "vscode";
 
+import { type SetRename, setNameProblem } from "../campaignSet";
 import { ModBrowserPanel } from "../modBrowserPanel";
 import { storyTarget } from "../modBrowserTarget";
 import { type StoryGraphTarget, graphTargets } from "../storyGraphTarget";
-import { setNameProblem } from "../storyNavigatorModel";
 import {
     StoryNavigatorViewProvider,
     StoryTreeItem,
@@ -161,9 +161,11 @@ export function register(
         // the refactoring it is, which saves the files it touched when the editor is set to.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.renameCampaignSet",
-            async (item?: StoryTreeItem) => {
-                const at = item?.renameAt;
-                const current = item?.setName;
+            async (asked?: StoryTreeItem | SetRename) => {
+                const { at, set: current } =
+                    asked instanceof StoryTreeItem
+                        ? { at: asked.renameAt, set: asked.setName }
+                        : (asked ?? {});
                 if (!at || !current) {
                     return;
                 }

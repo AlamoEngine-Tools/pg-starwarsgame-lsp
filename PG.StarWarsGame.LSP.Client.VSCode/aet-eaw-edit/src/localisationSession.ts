@@ -153,7 +153,7 @@ export class LocalisationSession {
                 await vscode.commands.executeCommand(
                     "aet-eaw-edit.lsp.exportLocalisationToDat",
                     {
-                        project: { filePath: this.filePath },
+                        filePath: this.filePath,
                         projectKey: this._owner.project.key,
                     },
                 );

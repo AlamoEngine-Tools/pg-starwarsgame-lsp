@@ -3,6 +3,7 @@
 
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Server.Story;
 using PG.StarWarsGame.LSP.Story.Discovery;
 using PG.StarWarsGame.LSP.Story.Graph;
 using PG.StarWarsGame.LSP.Core.Assets;
@@ -93,7 +94,15 @@ public sealed partial class StoryOutlineSource(
 
     public SymbolRow Describe(SymbolRow row)
     {
-        return row with { Value = Chain(row.Id)?.PlayerFaction ?? row.Value };
+        var current = index.Current;
+        var definition = current.ResolveOfType(row.Id, CampaignKind)?.Origin as FileOrigin;
+        return row with
+        {
+            Value = Chain(row.Id)?.PlayerFaction ?? row.Value,
+            SetAt = CampaignSets.WrittenAt(current, definition, row.Group) is { } written
+                ? new SymbolSpot(definition!.Uri, written.TagLine, written.TagColumn)
+                : null
+        };
     }
 
     /// <summary>

@@ -108,6 +108,13 @@ export interface SymbolRelation {
     inline?: boolean;
 }
 
+/** A value in a document, zero-based: where a rename of it is asked. */
+export interface SymbolSpot {
+    uri: string;
+    line: number;
+    column: number;
+}
+
 /** Where a definition starts. */
 export interface SymbolLocation {
     uri: string;
@@ -161,7 +168,8 @@ export interface SymbolStoryTarget {
 export interface SymbolAction {
     /**
      * `definition`, `previewUnit`, `encyclopedia`, `effectiveObject`, `previewModel`, `previewClip`
-     * (an animation, on its model), `viewTexture` or `reveal`.
+     * (an animation, on its model), `viewTexture` or `reveal`, and for a localisation file
+     * `openAsText`, `exportDat` and `convertFormat`.
      */
     action: string;
     /** Why it is unavailable; null when it is available. */
@@ -396,6 +404,16 @@ export interface SymbolRow {
      * `Campaign_Set`. Absent for a row listed outside every group.
      */
     group?: string | null;
+    /**
+     * Where a campaign writes its set, the place a rename of it is asked at (#386). Absent for a campaign
+     * in no set, and for one the project may not rewrite.
+     */
+    setAt?: SymbolSpot | null;
+    /**
+     * The file on disk a localisation file's row is for (#386): of a set of language files the one in the
+     * language it is listed under.
+     */
+    file?: string | null;
     /**
      * What a list names the row by, where that is not the entry's own name (#497): a campaign's
      * story by the faction it is the story of.

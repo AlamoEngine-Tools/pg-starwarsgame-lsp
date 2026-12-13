@@ -112,11 +112,19 @@
   open of a campaign and on Arrange; a stored arrangement stays as it is until Arrange. A pair is left as
   the story's flow puts it when the story leads from the later battle back to the earlier one
   ([#180](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/180))
-- **Rename Set in the Campaign Editor** - the context menu of a `Campaign_Set` node renames the set: the
-  new name is written to every member the project owns, each file changed in that one value and saved as
-  a refactoring is, and one undo in any of the files takes the rename back in all of them. The entry is
-  disabled, with the reason, on the node of the campaigns that declare no set and on a set no member of
-  the project belongs to ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181))
+- **Rename set in the campaign list** - the context menu of a `Campaign_Set` in the Mod Browser's campaign list
+  renames the set: every campaign of the project that names it is rewritten in its `Campaign_Set` value and in
+  nothing else, and one undo takes it back in all of them. A dependency's campaign keeps the name it writes.
+  The entry is disabled, with the reason, for a set with no campaign of the project and for the campaigns of no
+  set
+  ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181),
+  [#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **A localisation file's actions in the Mod Browser** - the context menu of a localisation file opens it as
+  text, exports it to DAT and converts it to another format, and the Text and Credits lists carry New
+  localisation project and Set localisation project format. A dependency's file offers its text alone, a
+  compiled DAT its conversion. Open Localisation File as Text and Export Localisation to DAT ask for the file
+  when they are run from the command palette, where they said that none was selected
+  ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **A page toolbar above the editor and its dock** - the story graph, the localisation and credits editors,
   the model preview and the encyclopedia preview carry one bar across the top of the page. Save is its first
   control on the left and the validation tag its last on the right, on every page that has them. The

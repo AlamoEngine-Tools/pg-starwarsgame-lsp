@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 
@@ -36,6 +37,7 @@ public sealed class LocalisationOutlineSource(
     ILocalisationProjectRegistry registry,
     ILocalisationRowReader reader,
     IFileHelper fileHelper,
+    IProjectLayerMap layers,
     IMessageCatalog messages,
     ILogger<LocalisationOutlineSource> logger)
     : ISymbolOutlineSource
@@ -130,6 +132,7 @@ public sealed class LocalisationOutlineSource(
             return new GetSymbolNodeResult(Row(file), [])
             {
                 File = (asked ?? file.Members[0]).FilePath,
+                Actions = Actions(file),
                 Grid = new SymbolGrid(GridPrefix + file.Path, [.. file.Members.Select(m => m.FilePath)], file.Name),
                 ListedUnder = new SymbolStep(list, under.Id)
             };
@@ -141,6 +144,30 @@ public sealed class LocalisationOutlineSource(
         {
             return string.Equals(fileHelper.NormalizeUri(path), wanted, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    // What can be done to a file besides opening it. An export and a conversion write beside it, which a
+    // dependency's folder is not for.
+    private IReadOnlyList<SymbolAction> Actions(LocFile file)
+    {
+        var path = file.Members[0].FilePath;
+        var compiled = path.EndsWith(".dat", StringComparison.OrdinalIgnoreCase);
+        var foreign = LocalisationLayerGuard.ReadOnlyObjection(layers, fileHelper, path, messages) is null
+            ? null
+            : "dependency";
+        return
+        [
+            new SymbolAction("openAsText", compiled ? "binary" : null),
+            new SymbolAction("exportDat", compiled ? "alreadyDat" : foreign),
+            new SymbolAction("convertFormat", foreign)
+        ];
+    }
+
+    // The file of a set in a language; of a file that holds every language itself, that file.
+    private static LocProjectInfo Member(LocFile file, string language)
+    {
+        return file.Members.FirstOrDefault(m => m.Language is { } own && SameLanguage(own, language)) ??
+               file.Members[0];
     }
 
     private static bool SameLanguage(string one, string other)
@@ -183,9 +210,7 @@ public sealed class LocalisationOutlineSource(
         return new SymbolRow(language.Id, language.Name, null, [], Origin(first), first.ProjectName, [], list)
         {
             Value = string.Join(", ", language.Files
-                .Select(f => f.Members.FirstOrDefault(m => m.Language is { } own && SameLanguage(own, language.Id)) ??
-                             f.Members[0])
-                .Select(m => m.Label).Distinct(StringComparer.OrdinalIgnoreCase))
+                .Select(f => Member(f, language.Id).Label).Distinct(StringComparer.OrdinalIgnoreCase))
         };
     }
 
@@ -194,8 +219,7 @@ public sealed class LocalisationOutlineSource(
         var first = file.Members[0];
         return new SymbolRow(file.Path, file.Name, null, [], Origin(first), first.ProjectName, [], FileEntries)
         {
-            Value = string.Join(", ", LanguagesOf(file).Select(l => l.ToUpperInvariant())),
-            Detail = file.Path
+            Value = string.Join(", ", LanguagesOf(file).Select(l => l.ToUpperInvariant()))
         };
     }
 
@@ -320,7 +344,9 @@ public sealed class LocalisationOutlineSource(
 
         public override IReadOnlyList<SymbolRow> Rows(IReadOnlyDictionary<string, string> bound)
         {
-            return [.. on.Language(list, bound[list])?.Files.Select(on.Row) ?? []];
+            return on.Language(list, bound[list]) is { } language
+                ? [.. language.Files.Select(f => on.Row(f) with { File = Member(f, language.Id).FilePath })]
+                : [];
         }
     }
 }

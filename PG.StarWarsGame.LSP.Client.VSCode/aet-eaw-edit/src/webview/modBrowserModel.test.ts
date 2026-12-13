@@ -9,6 +9,7 @@ import {
     actionItems,
     actionReasonLabel,
     arrangeGroups,
+    campaignSetMenu,
     branchesOf,
     columnTable,
     columnFiltersActive,
@@ -686,6 +687,52 @@ describe("actionItems", () => {
             ]).map((c) => c.action),
             ["definition", "previewUnit", "copyName"],
         );
+    });
+});
+
+describe("a localisation file's actions (#386)", () => {
+    it("are called what they do, and say why one cannot be done", () => {
+        const choices = actionChoices(true, [
+            { action: "openAsText", reason: "binary" },
+            { action: "exportDat", reason: "alreadyDat" },
+            { action: "convertFormat", reason: "dependency" },
+        ]).flat();
+        const of = (action: string) => {
+            const { label, reason } = choices.find((c) => c.action === action)!;
+            return [label, reason];
+        };
+
+        assert.deepEqual(of("openAsText"), ["Open as text", "Not a text file"]);
+        assert.deepEqual(of("exportDat"), [
+            "Export to DAT",
+            "Already a compiled DAT",
+        ]);
+        assert.deepEqual(of("convertFormat"), [
+            "Convert to another format...",
+            "Read-only - a dependency's file",
+        ]);
+    });
+});
+
+describe("campaignSetMenu (#386)", () => {
+    const at = { uri: "file:///mod/campaigns.xml", line: 6, column: 18 };
+
+    it("renames at the first member the project may rewrite, a dependency's passed over", () => {
+        const menu = campaignSetMenu([{ setAt: null }, { setAt: at }], true);
+
+        assert.deepEqual(menu.setAt, at);
+        assert.equal(menu.choice.label, "Rename set...");
+        assert.equal(menu.choice.disabled, false);
+    });
+
+    it("stays, disabled with the reason, where there is nothing to rename", () => {
+        const foreign = campaignSetMenu([{ setAt: null }, {}], true);
+        assert.equal(foreign.choice.disabled, true);
+        assert.equal(foreign.choice.reason, "No member in this project");
+
+        const loose = campaignSetMenu([{ setAt: at }], false);
+        assert.equal(loose.choice.disabled, true);
+        assert.equal(loose.choice.reason, "No Campaign_Set");
     });
 });
 
@@ -1671,25 +1718,40 @@ describe("the campaign view's shape", () => {
         const played = (...factions: (string | null)[]) =>
             factions.map((value) => ({ value }));
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire", "Rebel")),
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", "Rebel"),
+                true,
+            ),
             "2 factions",
         );
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire")),
+            groupSummary("xml:Campaign", undefined, played("Empire"), true),
             "1 faction",
         );
         // A set whose members do not each name who plays them groups campaigns, not sides of one.
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played("Empire", null)),
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", null),
+                true,
+            ),
             "2 campaigns",
         );
         assert.equal(
-            groupSummary("xml:Campaign", undefined, played(null)),
+            groupSummary("xml:Campaign", undefined, played(null), true),
             "1 campaign",
         );
         // A faction's campaigns are grouped by set too.
         assert.equal(
-            groupSummary("xml:Faction", "campaigns", played("Empire", "Rebel")),
+            groupSummary(
+                "xml:Faction",
+                "campaigns",
+                played("Empire", "Rebel"),
+                true,
+            ),
             "2 factions",
         );
         // Any other group is counted, as every list is.
@@ -1698,8 +1760,19 @@ describe("the campaign view's shape", () => {
                 "xml:GameObjectType",
                 "startingForces",
                 played("2", "1"),
+                true,
             ),
             undefined,
+        );
+        // The campaigns of no set are unrelated, whoever plays them: they are no sides of one campaign.
+        assert.equal(
+            groupSummary(
+                "xml:Campaign",
+                undefined,
+                played("Empire", "Rebel"),
+                false,
+            ),
+            "2 campaigns",
         );
     });
 

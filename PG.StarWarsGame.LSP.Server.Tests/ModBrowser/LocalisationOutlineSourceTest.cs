@@ -10,6 +10,7 @@ using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
@@ -96,8 +97,15 @@ public sealed class LocalisationOutlineSourceTest
         var registry = new LocalisationProjectRegistry();
         registry.Set(registered);
         var reader = new CountingReader(provider.GetRequiredService<ILocalisationRowReader>());
+        // The mod is the project; the library under it is a dependency.
+        var layers = new ProjectLayerMap(provider.GetRequiredService<IFileHelper>());
+        layers.SetLayers(
+        [
+            new ProjectLayer(0, "Core", [], [], ["/core/text"], [], "Csv"),
+            new ProjectLayer(1, "Mod", [], [], ["/mod/text", "/set/text"], [], "Csv")
+        ]);
         var source = new LocalisationOutlineSource(registry, reader, provider.GetRequiredService<IFileHelper>(),
-            ResxMessageCatalog.Server("en"), NullLogger<LocalisationOutlineSource>.Instance);
+            layers, ResxMessageCatalog.Server("en"), NullLogger<LocalisationOutlineSource>.Instance);
         return (source, files, reader, registry);
     }
 
@@ -239,6 +247,35 @@ public sealed class LocalisationOutlineSourceTest
         Assert.Null(node.Open.Reason);
     }
 
+    private static IEnumerable<(string, string?)> ActionsOf(LocalisationOutlineSource source, string path)
+    {
+        return source.Node(Files, path).Actions.Select(a => (a.Action, a.Reason));
+    }
+
+    /// <summary>What the Localisation Editor view offered on a file (#386), each with why where it cannot.</summary>
+    [Fact]
+    public void AFile_OffersItsText_ItsDatAndAnotherFormat()
+    {
+        var source = Source();
+
+        Assert.Equal([("openAsText", null), ("exportDat", null), ("convertFormat", null)],
+            ActionsOf(source, ModTexts));
+        // Both write beside the file, and a dependency's folder is not the project's to write.
+        Assert.Equal([("openAsText", null), ("exportDat", "dependency"), ("convertFormat", "dependency")],
+            ActionsOf(source, CoreTexts));
+    }
+
+    [Fact]
+    public void ACompiledDat_HasNoText_AndIsWhatAnExportWouldWrite()
+    {
+        const string dat = "/mod/text/mastertextfile_english.dat";
+        var (source, _, _, _) = Build([],
+            [new LocProjectInfo("mastertextfile_english.dat", dat, "Dat", "Mod", 1, Language: "ENGLISH")]);
+
+        Assert.Equal([("openAsText", "binary"), ("exportDat", "alreadyDat"), ("convertFormat", null)],
+            ActionsOf(source, dat));
+    }
+
     /// <summary>
     ///     An id comes from the client. Only a file the project registers is answered for, whatever sits
     ///     at any other path.
@@ -349,6 +386,8 @@ public sealed class LocalisationOutlineSourceTest
         Assert.Equal([Set, Merged], FilesOf(source, Texts, "ENGLISH").Select(f => f.Id));
         Assert.Equal([Set, Merged], FilesOf(source, Texts, "GERMAN").Select(f => f.Id));
         Assert.Equal("mastertextfile.properties", FilesOf(source, Texts, "GERMAN")[0].Name);
+        // What is done to the file beneath a language is done to the one in that language.
+        Assert.Equal([German, Merged], FilesOf(source, Texts, "GERMAN").Select(f => f.File));
     }
 
     /// <summary>One table for the set, its files by language: the order the grid's columns take.</summary>

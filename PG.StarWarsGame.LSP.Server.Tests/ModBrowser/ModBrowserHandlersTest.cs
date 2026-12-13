@@ -61,7 +61,7 @@ public sealed class ModBrowserHandlersTest
         return new ModBrowserOutlines([
             new IndexOutlineSource(index, schema, new NoTags(), new FakeAssets(), files, [], []),
             new LocalisationOutlineSource(new LocalisationProjectRegistry(), new NoRows(), files,
-                ResxMessageCatalog.Server("en"),
+                new ProjectLayerMap(files), ResxMessageCatalog.Server("en"),
                 NullLogger<LocalisationOutlineSource>.Instance),
             new StoryOutlineSource(new StoryBattleFixture.ModelService(), index, schema, new ListedAssets(index))
         ], DossierFilter.None);

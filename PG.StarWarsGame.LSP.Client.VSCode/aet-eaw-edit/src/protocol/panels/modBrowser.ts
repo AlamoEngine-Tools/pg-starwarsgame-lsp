@@ -4,7 +4,7 @@
 // The Mod Browser's messages (#208): ModBrowserPanel and modBrowser.tsx. Its lists, pages and previews
 // come through the shared request relay (common.ts) on MOD_BROWSER_METHODS; these are the rest.
 
-import type { SymbolOutline, SymbolStep } from "../modBrowser";
+import type { SymbolOutline, SymbolSpot, SymbolStep } from "../modBrowser";
 import type {
     LocalisationEditorToHost,
     LocalisationEditorToWebview,
@@ -34,6 +34,26 @@ export interface ModBrowserRun {
      * story, or one battle of it. Absent for every entry that is no story.
      */
     story?: ModBrowserStoryTarget | null;
+}
+
+/** One of a localisation file's actions (#386), run on that file. */
+export interface ModBrowserRunFile {
+    type: "runFile";
+    action: string;
+    path: string;
+}
+
+/** One of the Localisation lists' own actions (#386): about the project, and no entry of it. */
+export interface ModBrowserRunProject {
+    type: "runProject";
+    action: "newLocalisationProject" | "setLocalisationFormat";
+}
+
+/** Renames a campaign set (#386), asked at where one campaign of the project writes it. */
+export interface ModBrowserRenameSet {
+    type: "renameSet";
+    set: string;
+    at: SymbolSpot;
 }
 
 /** Opens a file at a line: a row's definition, or a place a preview names. */
@@ -126,6 +146,9 @@ export interface ModBrowserTargetStep {
 export type ModBrowserToHost =
     | ModBrowserReady
     | ModBrowserRun
+    | ModBrowserRunFile
+    | ModBrowserRunProject
+    | ModBrowserRenameSet
     | ModBrowserOpenLocation
     | ModBrowserCopy
     | ModBrowserReveal

@@ -15,6 +15,7 @@ import type {
     SymbolLocation,
     SymbolOutline,
     SymbolRow,
+    SymbolSpot,
     SymbolStep,
     PreviewTile,
     TileLayout,
@@ -304,6 +305,50 @@ export function ungroupedLabel(
     return isCampaignList(page, relation) ? l10n.t("Ungrouped") : undefined;
 }
 
+/** A campaign set's one menu item, and where the rename is asked when it can be. */
+export interface CampaignSetMenu {
+    choice: ActionChoice;
+    setAt: SymbolSpot | null;
+}
+
+/**
+ * The context menu of a campaign set (#386): its rename, asked at the value one member of the project
+ * writes - the server then rewrites every member the project has. It is the menu's only item, so it stays
+ * where nothing can be renamed, disabled with the reason: the set's campaigns are all the game's or a
+ * dependency's, or they are the campaigns of no set.
+ */
+export function campaignSetMenu(
+    rows: readonly { setAt?: SymbolSpot | null }[],
+    /** Whether the group is a set; false for the campaigns of none. */
+    named: boolean,
+): CampaignSetMenu {
+    const setAt = named
+        ? (rows.map((row) => row.setAt).find((at) => !!at) ?? null)
+        : null;
+    return {
+        setAt,
+        choice: {
+            action: "renameSet",
+            label: l10n.t("Rename set..."),
+            disabled: setAt === null,
+            reason:
+                setAt !== null
+                    ? undefined
+                    : named
+                      ? l10n.t("No member in this project")
+                      : l10n.t("No Campaign_Set"),
+        },
+    };
+}
+
+/**
+ * Whether a list is one of the two of the Localisation outline, which carries the project's localisation
+ * actions (#386).
+ */
+export function isLocalisationList(page: string): boolean {
+    return page === TEXT_LIST || page === CREDITS_LIST;
+}
+
 /**
  * A group's picture: a campaign set is the folder the campaign view drew for it, the campaigns of
  * no set a plain one; any other group is a grouping of rows.
@@ -411,18 +456,20 @@ export function railRelations<
 /**
  * What a group of a list says beside its name, in place of a bare count: a campaign set by what it
  * holds, as the campaign view said it. A set whose members each name the faction they are played as
- * is one campaign with a side per faction; any other groups campaigns. Undefined for every other
- * group, which is counted.
+ * is one campaign with a side per faction; any other groups campaigns, and so do the campaigns of no set,
+ * whoever plays them: they have nothing in common. Undefined for every other group, which is counted.
  */
 export function groupSummary(
     page: string,
     relation: string | undefined,
     rows: readonly { value?: string | null }[],
+    /** Whether the group is a set; false for the campaigns of none. */
+    named: boolean,
 ): string | undefined {
     if (!isCampaignList(page, relation)) {
         return undefined;
     }
-    if (rows.length > 0 && rows.every((row) => !!row.value)) {
+    if (named && rows.length > 0 && rows.every((row) => !!row.value)) {
         const factions = new Set(
             rows.map((row) => (row.value as string).toLowerCase()),
         ).size;
@@ -1571,6 +1618,12 @@ function actionLabel(action: string): string {
             return l10n.t("Copy name");
         case "reveal":
             return l10n.t("Reveal in File Explorer");
+        case "openAsText":
+            return l10n.t("Open as text");
+        case "exportDat":
+            return l10n.t("Export to DAT");
+        case "convertFormat":
+            return l10n.t("Convert to another format...");
         default:
             return action;
     }
@@ -1607,6 +1660,10 @@ export function actionReasonLabel(reason: string): string {
             return l10n.t("Samples not in the baseline");
         case "noPreview":
             return l10n.t("No preview for this type");
+        case "alreadyDat":
+            return l10n.t("Already a compiled DAT");
+        case "dependency":
+            return l10n.t("Read-only - a dependency's file");
         case "severalFiles":
             return l10n.t("In several files - pick one");
         default:

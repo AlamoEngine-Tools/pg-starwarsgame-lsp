@@ -12,6 +12,7 @@ import {
     StoryLuaScriptDto,
     StoryPlotThreadDto,
 } from "./protocol";
+import type { SymbolSpot } from "./protocol/modBrowser";
 import { type BattleBranch, factionTree } from "./storyBattles";
 import {
     definitionLabel,
@@ -20,7 +21,6 @@ import {
     orderedDefinitions,
     orderedFactions,
     roleLabel,
-    type SetRenameTarget,
     setRenameTarget,
     setSummary,
 } from "./storyNavigatorModel";
@@ -34,7 +34,7 @@ export class StoryTreeItem extends vscode.TreeItem {
     /** 0-based line to reveal in {@link openUri}. */
     public openLine?: number;
     /** On a set node: where "Rename Set" asks the rename; undefined when no member is the project's. */
-    public renameAt?: SetRenameTarget;
+    public renameAt?: SymbolSpot;
 
     constructor(
         label: string,

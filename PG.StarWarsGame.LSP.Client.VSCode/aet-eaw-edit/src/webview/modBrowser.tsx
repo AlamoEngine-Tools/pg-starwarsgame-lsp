@@ -63,6 +63,7 @@ import {
     actionChoices,
     actionItems,
     arrangeGroups,
+    campaignSetMenu,
     branchesOf,
     ColumnFilters,
     columnFiltersActive,
@@ -81,6 +82,7 @@ import {
     factionChoices,
     listColumns,
     listKind,
+    isLocalisationList,
     LANGUAGE_FILES,
     listedInPlace,
     loadedKindCounts,
@@ -344,6 +346,8 @@ interface GroupNode {
     summary?: string;
     /** What the group hints at: why the campaigns of no set are listed together. */
     title?: string;
+    /** Whether the group is a named one; false for the rows of no group. */
+    named: boolean;
     /** The group's picture: a campaign set is a folder, any other a grouping of rows. */
     icon: IconName;
     list: ListNode;
@@ -595,6 +599,20 @@ function tabKey(node: EntryNode): string {
     return `${node.page}\n${node.row.id}`;
 }
 
+/** An open context menu of a campaign set (#386). */
+interface SetMenu {
+    x: number;
+    y: number;
+    node: GroupNode;
+}
+
+/** An entry's actions that are run on its file rather than on its name: a localisation file's (#386). */
+const FILE_ACTIONS: ReadonlySet<string> = new Set([
+    "openAsText",
+    "exportDat",
+    "convertFormat",
+]);
+
 /** An open context menu: where, and on which entry. */
 interface Menu {
     x: number;
@@ -692,6 +710,8 @@ function App(): React.JSX.Element {
     const [refreshed, setRefreshed] = useState(0);
     const [menu, setMenu] = useState<Menu | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
+    const [setMenuAt, setSetMenuAt] = useState<SetMenu | null>(null);
+    const closeSetMenu = useCallback(() => setSetMenuAt(null), []);
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
@@ -1013,8 +1033,14 @@ function App(): React.JSX.Element {
             key,
             label,
             count: members.length,
-            summary: groupSummary(node.page, node.parent?.relation, members),
+            summary: groupSummary(
+                node.page,
+                node.parent?.relation,
+                members,
+                named,
+            ),
             title: named ? undefined : l10n.t("No Campaign_Set"),
+            named,
             icon: groupIcon(node.page, node.parent?.relation, named),
             list: node,
             rows: members,
@@ -1490,6 +1516,12 @@ function App(): React.JSX.Element {
                     line: location.line,
                 });
             }
+        } else if (FILE_ACTIONS.has(action)) {
+            // Of a set of language files, the one in the language the entry is listed under.
+            const path = node.row.file ?? (await fetchNode(node))?.file;
+            if (path) {
+                post({ type: "runFile", action, path });
+            }
         } else {
             post({
                 type: "run",
@@ -1947,6 +1979,15 @@ function App(): React.JSX.Element {
                     if (node.kind === "entry" && row.more === undefined) {
                         e.preventDefault();
                         openMenu(e.clientX, e.clientY, node, -1);
+                    } else if (
+                        node.kind === "group" &&
+                        ungroupedLabel(
+                            node.list.page,
+                            node.list.parent?.relation,
+                        ) !== undefined
+                    ) {
+                        e.preventDefault();
+                        setSetMenuAt({ x: e.clientX, y: e.clientY, node });
                     }
                 }}
             >
@@ -2158,11 +2199,40 @@ function App(): React.JSX.Element {
                             </span>
                         ))}
                         {!activeTab && (
-                            <span className="end">
+                            <span className="end crumb-tools">
                                 {l10n.t(
                                     "{0} of {1}",
                                     rows.length.toLocaleString(),
                                     total.toLocaleString(),
+                                )}
+                                {/* The project's localisation itself, which no entry stands for (#386). */}
+                                {isLocalisationList(list.page) && (
+                                    <>
+                                        <IconButton
+                                            icon="add"
+                                            title={l10n.t(
+                                                "New localisation project",
+                                            )}
+                                            onClick={() =>
+                                                post({
+                                                    type: "runProject",
+                                                    action: "newLocalisationProject",
+                                                })
+                                            }
+                                        />
+                                        <IconButton
+                                            icon="convertFormat"
+                                            title={l10n.t(
+                                                "Set localisation project format",
+                                            )}
+                                            onClick={() =>
+                                                post({
+                                                    type: "runProject",
+                                                    action: "setLocalisationFormat",
+                                                })
+                                            }
+                                        />
+                                    </>
                                 )}
                             </span>
                         )}
@@ -2395,9 +2465,41 @@ function App(): React.JSX.Element {
                         />
                     )}
                 </main>
+                {setMenuAt && (
+                    <EntryMenu
+                        x={setMenuAt.x}
+                        y={setMenuAt.y}
+                        choices={[
+                            [
+                                campaignSetMenu(
+                                    setMenuAt.node.rows,
+                                    setMenuAt.node.named,
+                                ).choice,
+                            ],
+                        ]}
+                        onAct={() => {
+                            const { label, rows, named } = setMenuAt.node;
+                            const { setAt } = campaignSetMenu(rows, named);
+                            if (setAt) {
+                                post({
+                                    type: "renameSet",
+                                    set: label,
+                                    at: setAt,
+                                });
+                            }
+                        }}
+                        onClose={closeSetMenu}
+                    />
+                )}
                 {menu && (
                     <EntryMenu
-                        menu={menu}
+                        x={menu.x}
+                        y={menu.y}
+                        // The table names its rows by their id; a menu opened in the rail has no row
+                        // to follow.
+                        anchorKey={
+                            menu.anchor === -1 ? undefined : menu.node.row.id
+                        }
                         choices={menuChoices(
                             actionChoices(
                                 !!menu.node.row.page,
@@ -2414,24 +2516,28 @@ function App(): React.JSX.Element {
     );
 }
 
-/** An entry's context menu: each item with the key that does the same, a disabled one with why. */
+/** The context menu of an entry or of a campaign set: each item with the key that does the same, a disabled one with why. */
 function EntryMenu({
-    menu,
+    x,
+    y,
+    anchorKey = "",
     choices,
     onAct,
     onClose,
 }: {
-    menu: Menu;
+    x: number;
+    y: number;
+    /** The table row the menu follows; none for one opened in the rail. */
+    anchorKey?: string;
     choices: ActionChoice[][];
     onAct: (action: string) => void;
     onClose: () => void;
 }): React.JSX.Element {
     return (
         <RowMenuFrame
-            x={menu.x}
-            y={menu.y}
-            // The table names its rows by their id; a menu opened in the rail has no row to follow.
-            anchorKey={menu.anchor === -1 ? "" : menu.node.row.id}
+            x={x}
+            y={y}
+            anchorKey={anchorKey}
             onClose={onClose}
             focusFirst
         >

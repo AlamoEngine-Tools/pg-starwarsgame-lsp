@@ -16,9 +16,79 @@ import {
 import { formatChoices, formatOutcome } from "../localisationProjectFormat";
 import { ModBrowserPanel } from "../modBrowserPanel";
 import { localisationTarget } from "../modBrowserTarget";
-import { LOC_CATEGORY } from "../protocol";
+import type { LspGateway } from "../lsp/lspGateway";
+import { LOC_CATEGORY, type LocProjectInfo } from "../protocol";
 
 import type { HostDeps } from "./host";
+
+/** A file a command is asked to act on, by the panel it is shown in (#386). */
+interface FileRequest {
+    filePath?: string;
+    /** The asking panel's project (#276). */
+    projectKey?: string;
+}
+
+/** The file a command was asked to act on; none from the palette. */
+function fileAsked(
+    arg: LocTreeItem | FileRequest | undefined,
+): string | undefined {
+    return arg instanceof LocTreeItem ? arg.project?.filePath : arg?.filePath;
+}
+
+/**
+ * Asks which localisation file of a project is meant, for a command run from the palette: its texts
+ * first, then its credits. Undefined where nothing was picked, and where the project has none, which is
+ * said.
+ */
+async function askForFile(
+    lsp: LspGateway,
+    placeHolder: string,
+    /** The files the command can do something with; all of them without it. */
+    suits: (file: LocProjectInfo) => boolean = () => true,
+): Promise<LocProjectInfo | undefined> {
+    const result = await lsp.requestOrReport(
+        "aet/getLocalisationProjects",
+        {},
+        vscode.l10n.t("Could not list localisation files"),
+    );
+    if (!result) {
+        return undefined;
+    }
+    const files = (result.projects ?? []).filter(suits);
+    if (result.error || files.length === 0) {
+        vscode.window.showWarningMessage(
+            result.error
+                ? vscode.l10n.t("EaWEdit: {0}", result.error)
+                : vscode.l10n.t("EaWEdit: No localisation file found."),
+        );
+        return undefined;
+    }
+    const picked = await vscode.window.showQuickPick(
+        files
+            .sort(
+                (a, b) =>
+                    // "text" after "credits" by name: the texts are what is usually meant.
+                    b.category.localeCompare(a.category) ||
+                    a.label.localeCompare(b.label),
+            )
+            .map((file) => ({
+                label: file.label,
+                description:
+                    file.category === LOC_CATEGORY.credits
+                        ? vscode.l10n.t("Credits")
+                        : vscode.l10n.t("Text"),
+                detail: file.filePath,
+                file,
+            })),
+        { placeHolder },
+    );
+    return picked?.file;
+}
+
+/** A compiled DAT is the game's: it has no text to open, and is what an export writes. */
+function isCompiled(file: LocProjectInfo): boolean {
+    return file.filePath.toLowerCase().endsWith(".dat");
+}
 
 /** Opens a localisation file's page in its project's Mod Browser (#386): the grid is shown there. */
 function openLocalisationPage(
@@ -60,7 +130,7 @@ export function register(
         // sidebar webview, which owned this quick pick before the tree existed.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.newLocalisationProject",
-            async () => {
+            async (arg?: { projectKey?: string }) => {
                 const choice = await vscode.window.showQuickPick(
                     [
                         {
@@ -84,7 +154,7 @@ export function register(
                     },
                 );
                 if (choice) {
-                    await vscode.commands.executeCommand(choice.command);
+                    await vscode.commands.executeCommand(choice.command, arg);
                 }
             },
         ),
@@ -120,55 +190,12 @@ export function register(
                 }
 
                 let project = arg?.project;
+                project ??= await askForFile(
+                    lsp,
+                    vscode.l10n.t("Open a localisation file"),
+                );
                 if (!project) {
-                    const result = await lsp.requestOrReport(
-                        "aet/getLocalisationProjects",
-                        {},
-                        vscode.l10n.t("Could not list localisation files"),
-                    );
-                    if (!result) {
-                        return;
-                    }
-                    if (result.error || !result.projects?.length) {
-                        vscode.window.showWarningMessage(
-                            vscode.l10n.t(
-                                "EaWEdit: {0}",
-                                result.error ??
-                                    vscode.l10n.t(
-                                        "no localisation files found in this workspace.",
-                                    ),
-                            ),
-                        );
-                        return;
-                    }
-
-                    const picked = await vscode.window.showQuickPick(
-                        result.projects
-                            .slice()
-                            .sort(
-                                (a, b) =>
-                                    a.category.localeCompare(b.category) ||
-                                    a.label.localeCompare(b.label),
-                            )
-                            .map((p) => ({
-                                label: p.label,
-                                description:
-                                    p.category === LOC_CATEGORY.credits
-                                        ? vscode.l10n.t("Credits")
-                                        : vscode.l10n.t("Text"),
-                                detail: p.filePath,
-                                project: p,
-                            })),
-                        {
-                            placeHolder: vscode.l10n.t(
-                                "Open a localisation file",
-                            ),
-                        },
-                    );
-                    if (!picked) {
-                        return;
-                    }
-                    project = picked.project;
+                    return;
                 }
 
                 // A set of single-language files is one page, so a translation sits beside its
@@ -199,14 +226,28 @@ export function register(
         // the tree rather than inside the editor showing it.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openLocalisationAsText",
-            async (arg?: LocTreeItem) => {
-                const filePath = arg?.project?.filePath;
+            async (arg?: LocTreeItem | FileRequest) => {
+                let filePath = fileAsked(arg);
                 if (!filePath) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: No localisation file selected.",
-                        ),
-                    );
+                    const projectKey = await locCommandProjectKey(arg);
+                    if (projectKey === null) {
+                        return;
+                    }
+                    const lsp = gatewayFor(projectKey);
+                    if (!lsp.requireRunning()) {
+                        return;
+                    }
+                    filePath = (
+                        await askForFile(
+                            lsp,
+                            vscode.l10n.t(
+                                "Open which localisation file as text?",
+                            ),
+                            (file) => !isCompiled(file),
+                        )
+                    )?.filePath;
+                }
+                if (!filePath) {
                     return;
                 }
                 await vscode.window.showTextDocument(
@@ -220,14 +261,7 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.convertLocalisationFormat",
             async (
-                arg?:
-                    | LocTreeItem
-                    | {
-                          filePath?: string;
-                          targetFormat?: string;
-                          /** The asking panel's project (#276). */
-                          projectKey?: string;
-                      },
+                arg?: LocTreeItem | (FileRequest & { targetFormat?: string }),
             ) => {
                 const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
@@ -238,57 +272,20 @@ export function register(
                     return;
                 }
 
-                const direct = arg as
-                    | {
-                          filePath?: string;
-                          targetFormat?: string;
-                      }
-                    | undefined;
-                let filePath =
-                    direct?.filePath ??
-                    (arg as LocTreeItem | undefined)?.project?.filePath;
-
+                const filePath =
+                    fileAsked(arg) ??
+                    (
+                        await askForFile(
+                            lsp,
+                            vscode.l10n.t("Convert which localisation file?"),
+                        )
+                    )?.filePath;
                 if (!filePath) {
-                    const result = await lsp.requestOrReport(
-                        "aet/getLocalisationProjects",
-                        {},
-                        vscode.l10n.t("Could not list localisation files"),
-                    );
-                    if (!result) {
-                        return;
-                    }
-                    if (result.error || !result.projects?.length) {
-                        vscode.window.showWarningMessage(
-                            vscode.l10n.t(
-                                "EaWEdit: {0}",
-                                result.error ??
-                                    vscode.l10n.t(
-                                        "no localisation files found in this workspace.",
-                                    ),
-                            ),
-                        );
-                        return;
-                    }
-                    const picked = await vscode.window.showQuickPick(
-                        result.projects.map((p) => ({
-                            label: p.label,
-                            description: p.resourceType.toUpperCase(),
-                            detail: p.filePath,
-                            project: p,
-                        })),
-                        {
-                            placeHolder: vscode.l10n.t(
-                                "Convert which localisation file?",
-                            ),
-                        },
-                    );
-                    if (!picked) {
-                        return;
-                    }
-                    filePath = picked.project.filePath;
+                    return;
                 }
 
-                let targetFormat = direct?.targetFormat;
+                let targetFormat =
+                    arg instanceof LocTreeItem ? undefined : arg?.targetFormat;
                 if (!targetFormat) {
                     // DAT is absent on purpose: it is the game's load format, produced by Export to DAT.
                     const picked = await vscode.window.showQuickPick(
@@ -403,8 +400,8 @@ export function register(
         // repointed and the project reloads, so the message has to say how many files that leaves.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.setLocalisationProjectFormat",
-            async () => {
-                const projectKey = await commandProjectKey();
+            async (arg?: { projectKey?: string }) => {
+                const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
                 }
@@ -463,22 +460,25 @@ export function register(
         ),
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.exportLocalisationToDat",
-            async (arg?: LocTreeItem & { projectKey?: string }) => {
-                const filePath = arg?.project?.filePath;
-                if (!filePath) {
-                    vscode.window.showWarningMessage(
-                        vscode.l10n.t(
-                            "EaWEdit: No localisation file selected.",
-                        ),
-                    );
-                    return;
-                }
+            async (arg?: LocTreeItem | FileRequest) => {
                 const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
                 }
                 const lsp = gatewayFor(projectKey);
                 if (!lsp.requireRunning()) {
+                    return;
+                }
+                const filePath =
+                    fileAsked(arg) ??
+                    (
+                        await askForFile(
+                            lsp,
+                            vscode.l10n.t("Export which localisation file?"),
+                            (file) => !isCompiled(file),
+                        )
+                    )?.filePath;
+                if (!filePath) {
                     return;
                 }
 
@@ -603,8 +603,8 @@ export function register(
     context.subscriptions.push(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.initLocalisationProject",
-            async () => {
-                const projectKey = await commandProjectKey();
+            async (arg?: { projectKey?: string }) => {
+                const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
                 }
@@ -725,8 +725,8 @@ export function register(
     context.subscriptions.push(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.importLocalisationProject",
-            async () => {
-                const projectKey = await commandProjectKey();
+            async (arg?: { projectKey?: string }) => {
+                const projectKey = await locCommandProjectKey(arg);
                 if (projectKey === null) {
                     return;
                 }

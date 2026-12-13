@@ -183,9 +183,13 @@ public sealed record SymbolStoryTarget(string Campaign, string Faction)
 /// <param name="Line">The zero-based line the definition starts on.</param>
 public sealed record SymbolLocation(string Uri, int Line);
 
+/// <summary>A value in a document, zero-based: where a rename of it is asked.</summary>
+public sealed record SymbolSpot(string Uri, int Line, int Column);
+
 /// <param name="Action">
-///     <c>definition</c>, <c>previewUnit</c>, <c>encyclopedia</c>, <c>effectiveObject</c> or
-///     <c>previewModel</c>, <c>previewClip</c>, <c>viewTexture</c> or <c>reveal</c>.
+///     <c>definition</c>, <c>previewUnit</c>, <c>encyclopedia</c>, <c>effectiveObject</c>,
+///     <c>previewModel</c>, <c>previewClip</c>, <c>viewTexture</c> or <c>reveal</c>, and for a
+///     localisation file <c>openAsText</c>, <c>exportDat</c> and <c>convertFormat</c>.
 /// </param>
 /// <param name="Reason">Why it is unavailable; null when it is available.</param>
 public sealed record SymbolAction(string Action, string? Reason)
@@ -505,6 +509,19 @@ public sealed record SymbolRow(
     ///     <c>Campaign_Set</c>. Null for a row listed outside every group.
     /// </summary>
     public string? Group { get; init; }
+
+    /// <summary>
+    ///     Where a campaign writes its <see cref="Group" />, the place a rename of the set is asked at
+    ///     (#386). Null for a campaign in no set, and for one the project may not rewrite: the game's, or a
+    ///     dependency's.
+    /// </summary>
+    public SymbolSpot? SetAt { get; init; }
+
+    /// <summary>
+    ///     The file on disk a localisation file's row is for (#386): of a set of language files the one in
+    ///     the language it is listed under. Null for every other row.
+    /// </summary>
+    public string? File { get; init; }
 
     /// <summary>
     ///     What a list names the row by, where that is not the entry's own name (#497): a campaign's

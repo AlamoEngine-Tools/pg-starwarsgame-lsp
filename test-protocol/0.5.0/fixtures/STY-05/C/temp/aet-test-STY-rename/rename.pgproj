@@ -1,1 +1,1 @@
-{"_type":"aetswg.ModProject","_typeVersion":"aetswg-1.1.0","game":"foc","name":"Set Rename Mod","directories":{"xml":["data/xml"]},"projectReferences":[]}
+{"_type":"aetswg.ModProject","_typeVersion":"aetswg-1.1.0","game":"foc","name":"Set Rename Mod","directories":{"xml":["data/xml"]},"projectReferences":[{"path":"../aet-test-STY-rename-core/core.pgproj"}]}

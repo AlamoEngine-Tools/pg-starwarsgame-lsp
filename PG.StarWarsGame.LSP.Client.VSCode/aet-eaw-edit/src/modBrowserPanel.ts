@@ -40,6 +40,19 @@ const ACTION_COMMANDS: Record<string, { command: string; byName?: true }> = {
     playSound: { command: "aet-eaw-edit.lsp.playSound" },
 };
 
+/** The commands a localisation file's actions run (#386), each with the file and this panel's project. */
+const FILE_COMMANDS: Record<string, string> = {
+    openAsText: "aet-eaw-edit.lsp.openLocalisationAsText",
+    exportDat: "aet-eaw-edit.lsp.exportLocalisationToDat",
+    convertFormat: "aet-eaw-edit.lsp.convertLocalisationFormat",
+};
+
+/** The commands of the Localisation lists themselves (#386), each with this panel's project. */
+const PROJECT_COMMANDS: Record<string, string> = {
+    newLocalisationProject: "aet-eaw-edit.lsp.newLocalisationProject",
+    setLocalisationFormat: "aet-eaw-edit.lsp.setLocalisationProjectFormat",
+};
+
 /** The action of a Story and a Battle entry that opens its graph, as the server names it. */
 const STORY_GRAPH_ACTION = "storyGraph";
 
@@ -201,6 +214,33 @@ export class ModBrowserPanel extends WebviewPanelHost<
         }
         if (msg.type === "run") {
             await this._run(msg);
+        }
+        if (msg.type === "runFile" && typeof msg.path === "string") {
+            const command = FILE_COMMANDS[msg.action];
+            if (command) {
+                await vscode.commands.executeCommand(command, {
+                    filePath: msg.path,
+                    projectKey: this.project.key,
+                });
+            }
+        }
+        if (msg.type === "runProject") {
+            const command = PROJECT_COMMANDS[msg.action];
+            if (command) {
+                await vscode.commands.executeCommand(command, {
+                    projectKey: this.project.key,
+                });
+            }
+        }
+        if (
+            msg.type === "renameSet" &&
+            typeof msg.set === "string" &&
+            typeof msg.at?.uri === "string"
+        ) {
+            await vscode.commands.executeCommand(
+                "aet-eaw-edit.lsp.renameCampaignSet",
+                { set: msg.set, at: msg.at },
+            );
         }
         if (
             msg.type === "openLocation" &&
