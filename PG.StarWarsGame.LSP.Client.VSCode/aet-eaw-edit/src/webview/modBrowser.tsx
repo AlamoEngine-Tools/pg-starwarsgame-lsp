@@ -173,7 +173,13 @@ import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import {
+    hostAnswer,
+    poster,
+    transport,
+    useHostMessages,
+    vscodeApi,
+} from "./shared/vscodeApi";
 import { readTexture, type TextureReading } from "./texture/textureReading";
 import { readSound, type SoundReading } from "./sound/soundReading";
 import { textureCanvasCss } from "./texture/textureCanvasCss";
@@ -185,7 +191,7 @@ import type {
     ModBrowserPath,
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
-
+import { pathKey } from "../pathKey";
 const post = poster<ModBrowserToHost>();
 initPanelLayout(vscodeApi);
 
@@ -227,25 +233,18 @@ function loadTexture(name: string): Promise<TextureReading> {
     }
 
     const request = ++textureRequests;
-    const reading = new Promise<TextureReading>((resolve) => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (msg.type !== "texture" || msg.request !== request) {
-                return;
-            }
-            stop();
-            resolve(
-                msg.data
-                    ? readTexture(msg.data)
-                    : {
-                          texture: null,
-                          facts: null,
-                          reason: msg.error ?? l10n.t("No file found"),
-                      },
-            );
-        });
-        post({ type: "requestTexture", name, request });
-    });
+    const reading = hostAnswer<ModBrowserToWebview, TextureReading>((msg) =>
+        msg.type !== "texture" || msg.request !== request
+            ? undefined
+            : msg.data
+              ? readTexture(msg.data)
+              : {
+                    texture: null,
+                    facts: null,
+                    reason: msg.error ?? l10n.t("No file found"),
+                },
+    );
+    post({ type: "requestTexture", name, request });
 
     textureReadings.set(key, reading);
     while (textureReadings.size > TEXTURE_READINGS_KEPT) {
@@ -263,32 +262,25 @@ let soundRequests = 0;
  * both. The newest few are kept, as textures' are.
  */
 function loadSound(path: string): Promise<SoundReading> {
-    const key = path.toLowerCase();
+    const key = pathKey(path);
     const held = soundReadings.get(key);
     if (held !== undefined) {
         return held;
     }
 
     const request = ++soundRequests;
-    const reading = new Promise<SoundReading>((resolve) => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (msg.type !== "sound" || msg.request !== request) {
-                return;
-            }
-            stop();
-            if (msg.data) {
-                void readSound(msg.data).then(resolve);
-            } else {
-                resolve({
+    const reading = hostAnswer<ModBrowserToWebview, SoundReading>((msg) =>
+        msg.type !== "sound" || msg.request !== request
+            ? undefined
+            : msg.data
+              ? readSound(msg.data)
+              : {
                     audio: null,
                     facts: null,
                     reason: msg.error ?? l10n.t("No file found"),
-                });
-            }
-        });
-        post({ type: "requestSound", path, request });
-    });
+                },
+    );
+    post({ type: "requestSound", path, request });
 
     soundReadings.set(key, reading);
     while (soundReadings.size > SOUND_READINGS_KEPT) {
@@ -738,55 +730,53 @@ function App(): React.JSX.Element {
         (width) => writePanelSize(RAIL_WIDTH_KEY, width),
     );
 
-    useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as ModBrowserToWebview;
-            if (
-                msg.type === "outline" &&
-                msg.outline &&
-                opensOutline(shownOutline.current, msg.outline)
-            ) {
-                shownOutline.current = msg.outline;
-                setOutline(msg.outline);
-                setCurrent(null);
-                setTableList(null);
-                setTabs(NO_TABS);
-                setExpanded(new Set());
-                setLoaded({});
-                setNodes({});
-                setPreviews({});
-                setFilters({});
-                setColumnFilters({});
-                setSorts({});
-                setDrafts({});
-                typing.current.forEach((timer) => window.clearTimeout(timer));
-                typing.current.clear();
-                mostRows.current.clear();
-            }
-            // The index changed: what was loaded may be stale, so it is asked again.
-            if (msg.type === "refresh") {
-                textureReadings.clear();
-                soundReadings.clear();
+    useHostMessages<ModBrowserToWebview>((msg) => {
+        if (
+            msg.type === "outline" &&
+            msg.outline &&
+            opensOutline(shownOutline.current, msg.outline)
+        ) {
+            shownOutline.current = msg.outline;
+            setOutline(msg.outline);
+            setCurrent(null);
+            setTableList(null);
+            setTabs(NO_TABS);
+            setExpanded(new Set());
+            setLoaded({});
+            setNodes({});
+            setPreviews({});
+            setFilters({});
+            setColumnFilters({});
+            setSorts({});
+            setDrafts({});
+            typing.current.forEach((timer) => window.clearTimeout(timer));
+            typing.current.clear();
+            mostRows.current.clear();
+        }
+        // The index changed: what was loaded may be stale, so it is asked again.
+        if (msg.type === "refresh") {
+            textureReadings.clear();
+            soundReadings.clear();
+            setRefreshed((n) => n + 1);
+        }
+        // The setting changed: what was loaded is asked for again by its new number. The first
+        // one comes before the outline, with nothing loaded.
+        if (msg.type === "maxRows") {
+            setMaxRows(msg.maxRows);
+            if (shownOutline.current !== null) {
+                startOver.current = true;
                 setRefreshed((n) => n + 1);
             }
-            // The setting changed: what was loaded is asked for again by its new number. The first
-            // one comes before the outline, with nothing loaded.
-            if (msg.type === "maxRows") {
-                setMaxRows(msg.maxRows);
-                if (shownOutline.current !== null) {
-                    startOver.current = true;
-                    setRefreshed((n) => n + 1);
-                }
-            }
-            if (msg.type === "goTo" && msg.target) {
-                setTarget(msg.target);
-            }
-            if (msg.type === "definition") {
-                definitionAtKeys.current();
-            }
-        });
+        }
+        if (msg.type === "goTo" && msg.target) {
+            setTarget(msg.target);
+        }
+        if (msg.type === "definition") {
+            definitionAtKeys.current();
+        }
+    });
+    useEffect(() => {
         post({ type: "ready" });
-        return stop;
     }, []);
 
     const tops = useMemo<ListNode[]>(

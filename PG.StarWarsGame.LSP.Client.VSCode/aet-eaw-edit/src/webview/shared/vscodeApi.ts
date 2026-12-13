@@ -12,7 +12,7 @@
 // `window.acquireVsCodeApi` before the bundle loads - which is the fake transport the Mod Browser rig
 // has always used.
 
-import { useEffect, useRef } from "react";
+import { isMessage, useChannelMessages } from "./channelMessages";
 
 /** How a page talks to its host: what it posts, and what it hears back. */
 export interface Transport {
@@ -42,27 +42,29 @@ export function poster<T extends { type: string }>(): (message: T) => void {
 }
 
 /**
- * Hands the host's messages to `handler`, typed by what this panel's host sends.
- *
- * The handler may change from render to render; the subscription does not, so a message is never
- * dropped between an unsubscribe and the next subscribe.
+ * Hands the host's messages to `handler`, typed by what this panel's host sends. The page asks for its
+ * first message in an effect AFTER this hook, so it is listening by then. See `useChannelMessages`.
  */
 export function useHostMessages<T extends { type: string }>(
     handler: (message: T) => void,
 ): void {
-    const current = useRef(handler);
-    current.current = handler;
-    useEffect(
-        () =>
-            transport.listen((message) => {
-                if (
-                    typeof message === "object" &&
-                    message !== null &&
-                    typeof (message as { type?: unknown }).type === "string"
-                ) {
-                    current.current(message as T);
-                }
-            }),
-        [],
-    );
+    useChannelMessages(transport, handler);
+}
+
+/**
+ * The one answer to a question a page posts outside a component: the first message `take` makes
+ * something of. Listens from the call on, so the question is posted after it.
+ */
+export function hostAnswer<T extends { type: string }, A>(
+    take: (message: T) => A | Promise<A> | undefined,
+): Promise<A> {
+    return new Promise((resolve) => {
+        const stop = transport.listen((message) => {
+            const answer = isMessage(message) ? take(message as T) : undefined;
+            if (answer !== undefined) {
+                stop();
+                resolve(answer);
+            }
+        });
+    });
 }

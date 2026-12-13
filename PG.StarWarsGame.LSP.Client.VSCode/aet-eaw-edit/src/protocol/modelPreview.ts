@@ -33,14 +33,6 @@ export const PREVIEW_PARTICLE_GATE = {
     hardpointAlive: "HardpointAlive",
 } as const;
 
-/** Why a part is in the scene. Mirrors the C# `PreviewPartOrigin`. */
-export const PREVIEW_PART_ORIGIN = {
-    /** The object's own tactical model. */
-    hull: "Hull",
-    /** A hardpoint's `Model_To_Attach`. */
-    hardpoint: "Hardpoint",
-} as const;
-
 /** Four 0-255 channels, alpha last, exactly as the game writes them. */
 export interface PreviewRgba {
     r: number;
@@ -91,7 +83,10 @@ export interface PreviewPart {
     attachToPartId?: string | null;
     /** The bone on that part, or absent to sit at its origin. */
     attachBone?: string | null;
-    /** See {@link PREVIEW_PART_ORIGIN}. */
+    /**
+     * Why the part is in the scene, as the C# `PreviewPartOrigin` names it: `Hull`, the object's own
+     * tactical model, or `Hardpoint`, a hardpoint's `Model_To_Attach`.
+     */
     origin: string;
     hardpointId?: string | null;
     resolved: boolean;
@@ -101,14 +96,6 @@ export interface PreviewPart {
 export const PREVIEW_WEAPON_SOURCE = {
     hardpoint: "Hardpoint",
     unit: "Unit",
-} as const;
-
-/** How the engine picks which fire point a shot leaves from. Mirrors `PreviewFirePointMode`. */
-export const PREVIEW_FIRE_POINT_MODE = {
-    /** Each bone in turn, one per volley. What every shipped hardpoint does. */
-    cycleBones: "CycleBones",
-    /** Any random point along the line between the fire bones. */
-    randomAlongLine: "RandomAlongLine",
 } as const;
 
 /**
@@ -133,7 +120,10 @@ export interface PreviewWeapon {
     hardpointId?: string | null;
     label: string;
     fireBones: string[];
-    /** See {@link PREVIEW_FIRE_POINT_MODE}. */
+    /**
+     * Which fire point a shot leaves from, as the C# `PreviewFirePointMode` names it: `CycleBones`, each
+     * bone in turn, one per volley, or `RandomAlongLine`, any point between the fire bones.
+     */
     firePointMode: string;
     /** Forces the shot straight down the bone rather than anywhere in the cone. */
     firesForward: boolean;
@@ -169,19 +159,6 @@ export interface PreviewWeapon {
     deployedConeHeightDegrees?: number | null;
 }
 
-/** How the engine puts a projectile on screen. Mirrors `PreviewProjectileRender`. */
-export const PREVIEW_PROJECTILE_RENDER = {
-    /** Drawn from its `.alo`. */
-    model: "Model",
-    /**
-     * Drawn by the engine as a textured quad.
-     *
-     * NOT exclusive with naming a model - 40 of foc's 63 custom-rendered projectiles carry one
-     * anyway - so the flag decides how it draws and `modelFile` travels regardless.
-     */
-    customQuad: "CustomQuad",
-} as const;
-
 /**
  * One projectile a weapon on this subject fires.
  *
@@ -194,7 +171,11 @@ export const PREVIEW_PROJECTILE_RENDER = {
  */
 export interface PreviewProjectile {
     id: string;
-    /** See {@link PREVIEW_PROJECTILE_RENDER}. */
+    /**
+     * How the engine puts it on screen, as the C# `PreviewProjectileRender` names it: `Model`, from its
+     * `.alo`, or `CustomQuad`, a textured quad. A projectile drawn as a quad may name a model anyway,
+     * so `modelFile` travels regardless.
+     */
     render: string;
     modelFile?: string | null;
     width?: number | null;
@@ -1348,17 +1329,12 @@ export interface AlamoEmitter {
     linkGroup?: number;
 }
 
-/** How a particle file's unapplied data is classified. Mirrors the C# `AlamoParticleNoticeKind`. */
-export const ALAMO_PARTICLE_NOTICE_KIND = {
-    /** The game's reader has no case for it: opened, left unread and closed, by the game and the server alike. */
-    unreadByGame: "UnreadByGame",
-    /** Known data the game does not apply - the Particle Editor's link group, property 0x06. */
-    ignoredByGame: "IgnoredByGame",
-} as const;
-
 /** One chunk a particle file carries that the game does not apply. Mirrors `AlamoSkippedChunk`. */
 export interface AlamoSkippedChunk {
-    /** See {@link ALAMO_PARTICLE_NOTICE_KIND}. */
+    /**
+     * As the C# `AlamoParticleNoticeKind` names it: `UnreadByGame`, data the game's reader has no case
+     * for, or `IgnoredByGame`, known data the game does not apply.
+     */
     kind: string;
     /** The emitter's index in the file, or null for a chunk at the system's own level. */
     emitter?: number | null;
@@ -1368,7 +1344,10 @@ export interface AlamoSkippedChunk {
 
 /** One property one emitter carries that the game does not apply. Mirrors `AlamoSkippedProperty`. */
 export interface AlamoSkippedProperty {
-    /** See {@link ALAMO_PARTICLE_NOTICE_KIND}. */
+    /**
+     * As the C# `AlamoParticleNoticeKind` names it: `UnreadByGame`, data the game's reader has no case
+     * for, or `IgnoredByGame`, known data the game does not apply.
+     */
     kind: string;
     /** The emitter's index in the file. */
     emitter: number;

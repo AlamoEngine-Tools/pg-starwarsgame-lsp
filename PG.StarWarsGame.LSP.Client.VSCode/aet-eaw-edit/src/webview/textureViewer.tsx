@@ -40,7 +40,7 @@ import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { RightDock } from "./shared/RightDock";
 import { SeverityTag } from "./shared/SeverityTag";
 import { StageSlots } from "./shared/Stage";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { ZoomSlider } from "./shared/ZoomSlider";
 import {
     DEFAULT_TEXTURE_VIEW,
@@ -273,23 +273,21 @@ function App(): React.JSX.Element {
     const drag = useRef<{ x: number; y: number; pan: Point } | null>(null);
     const box = useBox(stageRef);
 
+    useHostMessages<TextureViewerToWebview>((msg) => {
+        if (msg.type === "subject") {
+            setShown({ subject: msg, reading: readingOf(msg) });
+            // The level, zoom and pan are the texture's; the rest is how the reader looks.
+            setView((v) => ({
+                ...v,
+                mip: 0,
+                zoom: null,
+                pan: { x: 0, y: 0 },
+            }));
+            setReadout(null);
+        }
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as TextureViewerToWebview;
-            if (msg.type === "subject") {
-                setShown({ subject: msg, reading: readingOf(msg) });
-                // The level, zoom and pan are the texture's; the rest is how the reader looks.
-                setView((v) => ({
-                    ...v,
-                    mip: 0,
-                    zoom: null,
-                    pan: { x: 0, y: 0 },
-                }));
-                setReadout(null);
-            }
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     // A texture shown no more is let go of on the GPU.

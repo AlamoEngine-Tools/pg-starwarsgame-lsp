@@ -34,7 +34,7 @@ import type {
     ModelInspectorToHost,
     ModelInspectorToWebview,
 } from "../protocol/panels/modelInspector";
-import { poster, transport } from "./shared/vscodeApi";
+import { poster, useHostMessages } from "./shared/vscodeApi";
 import {
     type GeometryTable,
     type GetSubMeshGeometryResult,
@@ -123,35 +123,32 @@ function ModelInspector(): React.JSX.Element {
     // until it does.
     const asked = useRef<string | null>(null);
 
+    useHostMessages<ModelInspectorToWebview<InspectorSubject>>((message) => {
+        if (message.type === "setSubject") {
+            setSubject(message.subject);
+            return;
+        }
+
+        if (message.type === "subMeshGeometry") {
+            // Wrapped in `result` the way every other host reply is - the request either
+            // answered or said why, and both halves travel together.
+            const result: GetSubMeshGeometryResult = message.result ?? {};
+
+            asked.current = null;
+
+            // Folded into what is already in hand rather than replacing it - the reader is
+            // scrolling one long table, and the pages behind it are ours to keep track of.
+            setGeometry((current) =>
+                result.page === null || result.page === undefined
+                    ? current
+                    : appendPage(current, result.page),
+            );
+
+            setGeometryError(result.error ?? null);
+        }
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const message = data as ModelInspectorToWebview<InspectorSubject>;
-
-            if (message.type === "setSubject") {
-                setSubject(message.subject);
-                return;
-            }
-
-            if (message.type === "subMeshGeometry") {
-                // Wrapped in `result` the way every other host reply is - the request either
-                // answered or said why, and both halves travel together.
-                const result: GetSubMeshGeometryResult = message.result ?? {};
-
-                asked.current = null;
-
-                // Folded into what is already in hand rather than replacing it - the reader is
-                // scrolling one long table, and the pages behind it are ours to keep track of.
-                setGeometry((current) =>
-                    result.page === null || result.page === undefined
-                        ? current
-                        : appendPage(current, result.page),
-                );
-
-                setGeometryError(result.error ?? null);
-            }
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     // A page belongs to the sub-mesh it is OF, so it survives everything that does not change which

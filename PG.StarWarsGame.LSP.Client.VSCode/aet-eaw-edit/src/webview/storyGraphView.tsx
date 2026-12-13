@@ -194,6 +194,7 @@ import {
     TILE_WASH,
 } from "./storyGraph/palette";
 import { type MessageText, sentence } from "../shared/messageText";
+import { useChannelMessages } from "./shared/channelMessages";
 
 // The wire shapes come from ../protocol - one declaration shared with the extension host that
 // forwards them. The copy that used to sit here had already drifted from the host'"'"'s: it carried
@@ -4748,316 +4749,299 @@ export function StoryGraph(props: {
         [runSetGraph],
     );
 
-    useEffect(() => {
-        const onMessage = (data: unknown): void => {
-            const msg = data as StoryGraphToWebview;
-            switch (msg.type) {
-                case "schema": {
-                    session.typeNotes.clear();
-                    for (const [name, notes] of Object.entries(
-                        (msg.typeNotes as
-                            Record<string, StoryNote[]> | undefined) ?? {},
-                    )) {
-                        session.typeNotes.set(name, notes);
-                    }
-                    setEventTypes(
-                        (msg.eventTypes as string[] | undefined) ?? [],
-                    );
-                    setRewardTypes(
-                        (msg.rewardTypes as string[] | undefined) ?? [],
-                    );
-                    setEventTypeLabels(
-                        new Map(
-                            Object.entries(
-                                (msg.eventTypeLabels as
-                                    Record<string, string> | undefined) ?? {},
-                            ),
-                        ),
-                    );
-                    setRewardTypeLabels(
-                        new Map(
-                            Object.entries(
-                                (msg.rewardTypeLabels as
-                                    Record<string, string> | undefined) ?? {},
-                            ),
-                        ),
-                    );
-                    setEventTypeDocs(
-                        new Map(
-                            Object.entries(
-                                (msg.eventTypeDocs as
-                                    Record<string, TypeDoc> | undefined) ?? {},
-                            ),
-                        ),
-                    );
-                    setRewardTypeDocs(
-                        new Map(
-                            Object.entries(
-                                (msg.rewardTypeDocs as
-                                    Record<string, TypeDoc> | undefined) ?? {},
-                            ),
-                        ),
-                    );
-                    // EventNodeView is rendered by rete's own portal pipeline, not as an App
-                    // child, so it can't receive these as React props - they are kept on the
-                    // session (eventTypeParams, rewardTypeParams) for that reason.
-                    session.eventTypeParams.clear();
-                    for (const [name, params] of Object.entries(
-                        (msg.eventTypeParams as
-                            | Record<string, StoryParamSchemaDto[]>
-                            | undefined) ?? {},
-                    )) {
-                        session.eventTypeParams.set(name, params);
-                    }
-                    session.rewardTypeParams.clear();
-                    for (const [name, params] of Object.entries(
-                        (msg.rewardTypeParams as
-                            | Record<string, StoryParamSchemaDto[]>
-                            | undefined) ?? {},
-                    )) {
-                        session.rewardTypeParams.set(name, params);
-                    }
-                    editorRef.current?.refreshMode(); // param schema changed → row counts may have too
-                    break;
+    useChannelMessages<StoryGraphToWebview>(host, (msg) => {
+        switch (msg.type) {
+            case "schema": {
+                session.typeNotes.clear();
+                for (const [name, notes] of Object.entries(
+                    (msg.typeNotes as
+                        Record<string, StoryNote[]> | undefined) ?? {},
+                )) {
+                    session.typeNotes.set(name, notes);
                 }
-                case "graph": {
-                    // A preview (staged structural change) always patches in place - never re-layout,
-                    // so the viewport and node positions stay put - and must not consume a pending
-                    // full render queued by a real fetch/filter change.
-                    const full = msg.preview ? false : fullRenderRef.current;
-                    if (!msg.preview) {
-                        fullRenderRef.current = false;
-                    }
-                    const graphNodes =
-                        (msg.nodes as StoryGraphNodeDto[] | undefined) ?? [];
-                    setScope(
-                        typeof msg.scope === "string" && msg.scope
-                            ? msg.scope
-                            : null,
-                    );
-                    // Big campaigns render hundreds of full form nodes - collapse the Trigger and
-                    // Reward sections by default past a threshold so first paint (and every later
-                    // measure) touches far less DOM. Only seeds nodes with no explicit choice yet,
-                    // so a user's expand/collapse persists across refreshes. Must run BEFORE the
-                    // graph is applied - buildFull reads collapse state when it measures heights.
-                    if (graphNodes.length > LARGE_GRAPH_NODE_COUNT) {
-                        for (const dto of graphNodes) {
-                            if (dto.kind === "Event") {
-                                session.foldByDefault(dto.id);
-                            }
+                setEventTypes((msg.eventTypes as string[] | undefined) ?? []);
+                setRewardTypes((msg.rewardTypes as string[] | undefined) ?? []);
+                setEventTypeLabels(
+                    new Map(
+                        Object.entries(
+                            (msg.eventTypeLabels as
+                                Record<string, string> | undefined) ?? {},
+                        ),
+                    ),
+                );
+                setRewardTypeLabels(
+                    new Map(
+                        Object.entries(
+                            (msg.rewardTypeLabels as
+                                Record<string, string> | undefined) ?? {},
+                        ),
+                    ),
+                );
+                setEventTypeDocs(
+                    new Map(
+                        Object.entries(
+                            (msg.eventTypeDocs as
+                                Record<string, TypeDoc> | undefined) ?? {},
+                        ),
+                    ),
+                );
+                setRewardTypeDocs(
+                    new Map(
+                        Object.entries(
+                            (msg.rewardTypeDocs as
+                                Record<string, TypeDoc> | undefined) ?? {},
+                        ),
+                    ),
+                );
+                // EventNodeView is rendered by rete's own portal pipeline, not as an App
+                // child, so it can't receive these as React props - they are kept on the
+                // session (eventTypeParams, rewardTypeParams) for that reason.
+                session.eventTypeParams.clear();
+                for (const [name, params] of Object.entries(
+                    (msg.eventTypeParams as
+                        Record<string, StoryParamSchemaDto[]> | undefined) ??
+                        {},
+                )) {
+                    session.eventTypeParams.set(name, params);
+                }
+                session.rewardTypeParams.clear();
+                for (const [name, params] of Object.entries(
+                    (msg.rewardTypeParams as
+                        Record<string, StoryParamSchemaDto[]> | undefined) ??
+                        {},
+                )) {
+                    session.rewardTypeParams.set(name, params);
+                }
+                editorRef.current?.refreshMode(); // param schema changed → row counts may have too
+                break;
+            }
+            case "graph": {
+                // A preview (staged structural change) always patches in place - never re-layout,
+                // so the viewport and node positions stay put - and must not consume a pending
+                // full render queued by a real fetch/filter change.
+                const full = msg.preview ? false : fullRenderRef.current;
+                if (!msg.preview) {
+                    fullRenderRef.current = false;
+                }
+                const graphNodes =
+                    (msg.nodes as StoryGraphNodeDto[] | undefined) ?? [];
+                setScope(
+                    typeof msg.scope === "string" && msg.scope
+                        ? msg.scope
+                        : null,
+                );
+                // Big campaigns render hundreds of full form nodes - collapse the Trigger and
+                // Reward sections by default past a threshold so first paint (and every later
+                // measure) touches far less DOM. Only seeds nodes with no explicit choice yet,
+                // so a user's expand/collapse persists across refreshes. Must run BEFORE the
+                // graph is applied - buildFull reads collapse state when it measures heights.
+                if (graphNodes.length > LARGE_GRAPH_NODE_COUNT) {
+                    for (const dto of graphNodes) {
+                        if (dto.kind === "Event") {
+                            session.foldByDefault(dto.id);
                         }
                     }
-                    setGraphNodeIds(new Set(graphNodes.map((n) => n.id)));
-                    simGraphRef.current = {
-                        nodes: graphNodes,
-                        edges:
-                            (msg.edges as StoryGraphEdgeDto[] | undefined) ??
-                            [],
-                    };
-                    setSimGraphVersion((v) => v + 1);
-                    // The stored corners, before the graph is applied: the build hands each
-                    // connection its own as it creates it.
-                    session.takeWaypoints(
-                        (msg.waypoints as StoryLayoutEdgeDto[] | undefined) ??
-                            [],
-                        (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
-                        !msg.preview,
-                    );
-                    // Colours follow the CAMPAIGN's branches, so a filter leaves them alone. Set
-                    // before the graph is applied: the build reads the assignment as it goes.
-                    const campaignBranches = facetList(
-                        msg.branches as string[] | undefined,
-                        graphNodes.map((n) => n.branch),
-                        filtersRef.current.branch,
-                    );
-                    const coloursMoved =
-                        campaignBranches.join("\n") !==
-                        session.branchColourList.join("\n");
-                    if (coloursMoved) {
-                        session.branchColourList = campaignBranches;
-                        session.branchColourOf =
-                            branchColours(campaignBranches);
-                    }
-                    setBranchEntries(
-                        branchKey(graphNodes, session.branchColourOf),
-                    );
-                    applyGraph(
-                        graphNodes,
-                        (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
-                        (msg.layout as StoryLayoutEntryDto[] | undefined) ?? [],
-                        full,
-                        {
-                            branches: msg.branches as string[] | undefined,
-                            threads: msg.threads as string[] | undefined,
-                        },
-                    );
-                    // A full build repaints everything anyway; a patch keeps nodes that were
-                    // rendered in the old slots.
-                    if (coloursMoved && !full) {
-                        editorRef.current?.repaintBranchColours();
-                    }
-                    // A running simulation keeps painting its lifecycles over fresh renders.
-                    if (simRef.current?.running) {
-                        applySimOverlay(simRef.current, false);
-                    }
+                }
+                setGraphNodeIds(new Set(graphNodes.map((n) => n.id)));
+                simGraphRef.current = {
+                    nodes: graphNodes,
+                    edges: (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
+                };
+                setSimGraphVersion((v) => v + 1);
+                // The stored corners, before the graph is applied: the build hands each
+                // connection its own as it creates it.
+                session.takeWaypoints(
+                    (msg.waypoints as StoryLayoutEdgeDto[] | undefined) ?? [],
+                    (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
+                    !msg.preview,
+                );
+                // Colours follow the CAMPAIGN's branches, so a filter leaves them alone. Set
+                // before the graph is applied: the build reads the assignment as it goes.
+                const campaignBranches = facetList(
+                    msg.branches as string[] | undefined,
+                    graphNodes.map((n) => n.branch),
+                    filtersRef.current.branch,
+                );
+                const coloursMoved =
+                    campaignBranches.join("\n") !==
+                    session.branchColourList.join("\n");
+                if (coloursMoved) {
+                    session.branchColourList = campaignBranches;
+                    session.branchColourOf = branchColours(campaignBranches);
+                }
+                setBranchEntries(branchKey(graphNodes, session.branchColourOf));
+                applyGraph(
+                    graphNodes,
+                    (msg.edges as StoryGraphEdgeDto[] | undefined) ?? [],
+                    (msg.layout as StoryLayoutEntryDto[] | undefined) ?? [],
+                    full,
+                    {
+                        branches: msg.branches as string[] | undefined,
+                        threads: msg.threads as string[] | undefined,
+                    },
+                );
+                // A full build repaints everything anyway; a patch keeps nodes that were
+                // rendered in the old slots.
+                if (coloursMoved && !full) {
+                    editorRef.current?.repaintBranchColours();
+                }
+                // A running simulation keeps painting its lifecycles over fresh renders.
+                if (simRef.current?.running) {
+                    applySimOverlay(simRef.current, false);
+                }
+                break;
+            }
+            case "simState":
+                applySimOverlay((msg.state as StorySimStateDto | null) ?? null);
+                break;
+            case "simError":
+                // The server refused the command: the slot is free, play stops - the next
+                // tick would be refused the same way - and the dock says why until the next
+                // state arrives.
+                inFlightRef.current = null;
+                setPlayingBoth(false);
+                setSimNotice(String(msg.message ?? ""));
+                break;
+            case "simChanged":
+                simRequest(session, "getState");
+                break;
+            case "enterMode":
+                // A battle entered from the galactic simulation opens into its own session.
+                if (
+                    msg.mode === "simulate" ||
+                    msg.mode === "edit" ||
+                    msg.mode === "view"
+                ) {
+                    doSwitchMode(msg.mode);
+                }
+                break;
+            case "centerNode": {
+                // A portal's landing spot. Outside the current filter the node was never sent,
+                // so the filter goes and the jump waits for the fuller graph; mid-build it waits
+                // for the nodes to mount; otherwise it goes straight to the editor.
+                const id = String(msg.nodeId ?? "");
+                if (!id) {
                     break;
                 }
-                case "simState":
-                    applySimOverlay(
-                        (msg.state as StorySimStateDto | null) ?? null,
-                    );
-                    break;
-                case "simError":
-                    // The server refused the command: the slot is free, play stops - the next
-                    // tick would be refused the same way - and the dock says why until the next
-                    // state arrives.
-                    inFlightRef.current = null;
-                    setPlayingBoth(false);
-                    setSimNotice(String(msg.message ?? ""));
-                    break;
-                case "simChanged":
-                    simRequest(session, "getState");
-                    break;
-                case "enterMode":
-                    // A battle entered from the galactic simulation opens into its own session.
-                    if (
-                        msg.mode === "simulate" ||
-                        msg.mode === "edit" ||
-                        msg.mode === "view"
-                    ) {
-                        doSwitchMode(msg.mode);
-                    }
-                    break;
-                case "centerNode": {
-                    // A portal's landing spot. Outside the current filter the node was never sent,
-                    // so the filter goes and the jump waits for the fuller graph; mid-build it waits
-                    // for the nodes to mount; otherwise it goes straight to the editor.
-                    const id = String(msg.nodeId ?? "");
-                    if (!id) {
-                        break;
-                    }
-                    const inView = new Set(
-                        simGraphRef.current.nodes.map((n) => n.id),
-                    );
-                    if (resolveProblemJump(id, inView) === "unfilter") {
-                        pendingJumpRef.current = id;
-                        setNameDraft("");
-                        fetchGraph({ ...EMPTY_FILTERS });
-                    } else if (!graphSettledRef.current) {
-                        pendingJumpRef.current = id;
-                    } else {
-                        editorRef.current?.centerNode(id);
-                    }
-                    break;
+                const inView = new Set(
+                    simGraphRef.current.nodes.map((n) => n.id),
+                );
+                if (resolveProblemJump(id, inView) === "unfilter") {
+                    pendingJumpRef.current = id;
+                    setNameDraft("");
+                    fetchGraph({ ...EMPTY_FILTERS });
+                } else if (!graphSettledRef.current) {
+                    pendingJumpRef.current = id;
+                } else {
+                    editorRef.current?.centerNode(id);
                 }
-                case "diagnostics": {
-                    const diags =
-                        (msg.diagnostics as StoryDiagnosticDto[] | undefined) ??
-                        [];
-                    // Repaint only the nodes whose marker set actually changed (union of before
-                    // and after), not every node - a whole-graph refreshMode() here was a real
-                    // hitch on large campaigns.
-                    const affected = new Set<string>(
-                        session.nodeDiagnostics.keys(),
-                    );
-                    session.nodeDiagnostics.clear();
-                    for (const d of diags) {
-                        if (!d.nodeId) {
-                            continue;
-                        }
-                        const list =
-                            session.nodeDiagnostics.get(d.nodeId) ?? [];
-                        list.push(d);
-                        session.nodeDiagnostics.set(d.nodeId, list);
-                        affected.add(d.nodeId);
+                break;
+            }
+            case "diagnostics": {
+                const diags =
+                    (msg.diagnostics as StoryDiagnosticDto[] | undefined) ?? [];
+                // Repaint only the nodes whose marker set actually changed (union of before
+                // and after), not every node - a whole-graph refreshMode() here was a real
+                // hitch on large campaigns.
+                const affected = new Set<string>(
+                    session.nodeDiagnostics.keys(),
+                );
+                session.nodeDiagnostics.clear();
+                for (const d of diags) {
+                    if (!d.nodeId) {
+                        continue;
                     }
-                    setProblems(diags);
-                    setValidated(true); // a validation run just completed
-                    // Validate is the only source of diagnostics now - auto-open the bottom panel
-                    // when there's something to show (clean run just greens the Validate button).
-                    setShowProblems(diags.length > 0);
-                    editorRef.current?.repaintNodes(affected);
-                    break;
+                    const list = session.nodeDiagnostics.get(d.nodeId) ?? [];
+                    list.push(d);
+                    session.nodeDiagnostics.set(d.nodeId, list);
+                    affected.add(d.nodeId);
                 }
-                case "invalidate":
+                setProblems(diags);
+                setValidated(true); // a validation run just completed
+                // Validate is the only source of diagnostics now - auto-open the bottom panel
+                // when there's something to show (clean run just greens the Validate button).
+                setShowProblems(diags.length > 0);
+                editorRef.current?.repaintNodes(affected);
+                break;
+            }
+            case "invalidate":
+                post({
+                    type: "fetch",
+                    filters: filtersRef.current,
+                });
+                break;
+            case "workspaceSettings":
+                setShowThreadLanes(msg.showThreadLanes === true);
+                setShowChapterLanes(msg.showChapterLanes === true);
+                break;
+            case "canvasView":
+                setShowGrid(msg.grid !== false);
+                break;
+            case "simulationView":
+                simulationKnownRef.current = true;
+                paceRef.current = msg.view.pace;
+                setPaceState(msg.view.pace);
+                setAutoResumeState(msg.view.autoResume);
+                setSimLensesState(msg.view.lenses);
+                if (msg.carried) {
+                    retireLegacySimulation();
+                }
+                break;
+            case "availableModes":
+                setAvailableModes({
+                    edit: msg.edit === true,
+                    simulate: msg.simulate === true,
+                });
+                break;
+            case "typeNames":
+                setTypeNames(typeNameMode(msg.mode));
+                break;
+            case "confirmStageResult":
+                if (msg.proceed) {
+                    session.stage(msg.payload as Record<string, unknown>);
+                }
+                break;
+            case "saveResult":
+                setSaving(false);
+                // Success clears the queue; the server's storyGraphChanged then reconciles the
+                // graph to committed truth. Failure keeps the queue - the panel surfaced the
+                // error and named the offending change, so the user can fix and re-save.
+                if (msg.success) {
+                    session.clearPending();
+                    // A successful save returns to View mode (a dirty-exit save targets whatever
+                    // mode the user was switching to - View or Simulate).
+                    doSwitchMode(pendingModeAfterSave.current ?? "view");
+                    pendingModeAfterSave.current = null;
+                } else {
+                    pendingModeAfterSave.current = null; // save failed → stay in Edit to fix it
+                }
+                break;
+            case "dirtyExitChoice": {
+                const next = msg.next as EditorMode;
+                if (msg.choice === "save") {
+                    pendingModeAfterSave.current = next; // switch once the save lands
+                    saveEdits();
+                } else if (msg.choice === "discard") {
+                    session.clearPending();
+                    // Staged edits were local-only - re-fetch to drop them and show committed state.
                     post({
                         type: "fetch",
                         filters: filtersRef.current,
                     });
-                    break;
-                case "workspaceSettings":
-                    setShowThreadLanes(msg.showThreadLanes === true);
-                    setShowChapterLanes(msg.showChapterLanes === true);
-                    break;
-                case "canvasView":
-                    setShowGrid(msg.grid !== false);
-                    break;
-                case "simulationView":
-                    simulationKnownRef.current = true;
-                    paceRef.current = msg.view.pace;
-                    setPaceState(msg.view.pace);
-                    setAutoResumeState(msg.view.autoResume);
-                    setSimLensesState(msg.view.lenses);
-                    if (msg.carried) {
-                        retireLegacySimulation();
-                    }
-                    break;
-                case "availableModes":
-                    setAvailableModes({
-                        edit: msg.edit === true,
-                        simulate: msg.simulate === true,
-                    });
-                    break;
-                case "typeNames":
-                    setTypeNames(typeNameMode(msg.mode));
-                    break;
-                case "confirmStageResult":
-                    if (msg.proceed) {
-                        session.stage(msg.payload as Record<string, unknown>);
-                    }
-                    break;
-                case "saveResult":
-                    setSaving(false);
-                    // Success clears the queue; the server's storyGraphChanged then reconciles the
-                    // graph to committed truth. Failure keeps the queue - the panel surfaced the
-                    // error and named the offending change, so the user can fix and re-save.
-                    if (msg.success) {
-                        session.clearPending();
-                        // A successful save returns to View mode (a dirty-exit save targets whatever
-                        // mode the user was switching to - View or Simulate).
-                        doSwitchMode(pendingModeAfterSave.current ?? "view");
-                        pendingModeAfterSave.current = null;
-                    } else {
-                        pendingModeAfterSave.current = null; // save failed → stay in Edit to fix it
-                    }
-                    break;
-                case "dirtyExitChoice": {
-                    const next = msg.next as EditorMode;
-                    if (msg.choice === "save") {
-                        pendingModeAfterSave.current = next; // switch once the save lands
-                        saveEdits();
-                    } else if (msg.choice === "discard") {
-                        session.clearPending();
-                        // Staged edits were local-only - re-fetch to drop them and show committed state.
-                        post({
-                            type: "fetch",
-                            filters: filtersRef.current,
-                        });
-                        doSwitchMode(next);
-                    }
-                    // 'cancel' → stay in Edit with the queue intact
-                    break;
+                    doSwitchMode(next);
                 }
-                case "error":
-                    setStatus(l10n.t("Warning: {0}", String(msg.message)));
-                    break;
+                // 'cancel' → stay in Edit with the queue intact
+                break;
             }
-        };
-        const stop = host.listen(onMessage);
+            case "error":
+                setStatus(l10n.t("Warning: {0}", String(msg.message)));
+                break;
+        }
+    });
+    useEffect(() => {
         const simulation = readLegacySimulation();
         post({ type: "ready", ...(simulation && { simulation }) });
-        return stop;
-    }, [applyGraph, applySimOverlay, doSwitchMode, saveEdits]);
+    }, []);
 
     // What the editor asks of this page. The pipes and node views live outside React, beside rete,
     // so a gesture reaches the page's state through the bus. It is built once and its handlers are

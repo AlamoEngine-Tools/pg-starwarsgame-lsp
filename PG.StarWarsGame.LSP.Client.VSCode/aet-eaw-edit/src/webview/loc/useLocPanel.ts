@@ -30,6 +30,7 @@ import { worstSeverity } from "./validateState";
 import { initPanelLayout } from "../shared/panelLayoutBridge";
 import { transport, vscodeApi } from "../shared/vscodeApi";
 import { requestDiscard } from "../shared/discardRequest";
+import { useChannelMessages } from "../shared/channelMessages";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
 // every drag back to it. Must run before anything measures itself.
@@ -141,89 +142,82 @@ export function useLocPanel<C>(options: {
     const [validation, setValidation] =
         useState<ValidationState>("unvalidated");
 
-    // Held in refs so the message listener can stay mounted for the life of the webview. Re-binding
-    // it on every render would drop messages that arrive mid-update.
     const { onFileLoaded, onFocusLanguageChanged, onMessage } = options;
 
-    useEffect(() => {
-        const stop = channel.listen((data) => {
-            const msg = data as LocPanelMessage;
+    useChannelMessages<LocPanelMessage>(channel, (msg) => {
+        switch (msg.type) {
+            case "rows":
+                setRows(msg.rows);
+                setLanguages(msg.languages);
+                setOrdered(msg.ordered);
+                setCategory(msg.category);
+                setCanAddLanguage(msg.canAddLanguage === true);
+                setFocusLanguage(msg.focusLanguage ?? null);
+                setAddLanguageCreatesFile(msg.addLanguageCreatesFile === true);
+                setReadOnlyReason(msg.readOnlyReason ?? null);
+                setSupportedLanguages(msg.supportedLanguages ?? []);
+                // Seeded here rather than on a message of its own: it arrives with the file,
+                // before any dialog can be opened, which is the only ordering that matters.
+                loadDialogGeometry(msg.dialogGeometry, (id, geometry) =>
+                    post({ type: "saveDialogGeometry", id, geometry }),
+                );
+                setQueue([]);
+                setProblems([]);
+                setValidation("unvalidated");
+                setError(null);
+                setLoaded(true);
+                onFileLoaded?.();
+                // Validate what just arrived, with nothing staged. A file can already have
+                // problems - a duplicate key it was saved with - and they are worth knowing
+                // about before an edit is made rather than only after one. This also means the
+                // indicator says something true from the moment the file opens, instead of
+                // sitting inert until it is clicked.
+                post({ type: "validateBatch", commands: [] });
+                break;
 
-            switch (msg.type) {
-                case "rows":
-                    setRows(msg.rows);
-                    setLanguages(msg.languages);
-                    setOrdered(msg.ordered);
-                    setCategory(msg.category);
-                    setCanAddLanguage(msg.canAddLanguage === true);
-                    setFocusLanguage(msg.focusLanguage ?? null);
-                    setAddLanguageCreatesFile(
-                        msg.addLanguageCreatesFile === true,
-                    );
-                    setReadOnlyReason(msg.readOnlyReason ?? null);
-                    setSupportedLanguages(msg.supportedLanguages ?? []);
-                    // Seeded here rather than on a message of its own: it arrives with the file,
-                    // before any dialog can be opened, which is the only ordering that matters.
-                    loadDialogGeometry(msg.dialogGeometry, (id, geometry) =>
-                        post({ type: "saveDialogGeometry", id, geometry }),
-                    );
+            case "problems":
+                setProblems(msg.problems ?? []);
+                // The tag reads out the highest level reported - see worstSeverity, which is
+                // the rule the story graph editor's Validate button uses too.
+                setValidation(worstSeverity(msg.problems ?? []));
+                break;
+
+            case "saveResult":
+                if (msg.success) {
                     setQueue([]);
                     setProblems([]);
                     setValidation("unvalidated");
-                    setError(null);
-                    setLoaded(true);
-                    onFileLoaded?.();
-                    // Validate what just arrived, with nothing staged. A file can already have
-                    // problems - a duplicate key it was saved with - and they are worth knowing
-                    // about before an edit is made rather than only after one. This also means the
-                    // indicator says something true from the moment the file opens, instead of
-                    // sitting inert until it is clicked.
-                    post({ type: "validateBatch", commands: [] });
-                    break;
+                    post({ type: "fetch" });
+                }
+                break;
 
-                case "problems":
-                    setProblems(msg.problems ?? []);
-                    // The tag reads out the highest level reported - see worstSeverity, which is
-                    // the rule the story graph editor's Validate button uses too.
-                    setValidation(worstSeverity(msg.problems ?? []));
-                    break;
+            // The tab was re-aimed at one language of its set, or back at all of them.
+            case "focusLanguage":
+                setFocusLanguage(msg.language ?? null);
+                onFocusLanguageChanged?.();
+                break;
 
-                case "saveResult":
-                    if (msg.success) {
-                        setQueue([]);
-                        setProblems([]);
-                        setValidation("unvalidated");
-                        post({ type: "fetch" });
-                    }
-                    break;
+            case "invalidate":
+                // Only re-read when nothing is staged: reloading over unsaved edits would
+                // discard work still on screen. A dirty tab keeps what it has until Save.
+                if (!msg.dirty) {
+                    post({ type: "fetch" });
+                }
+                break;
 
-                // The tab was re-aimed at one language of its set, or back at all of them.
-                case "focusLanguage":
-                    setFocusLanguage(msg.language ?? null);
-                    onFocusLanguageChanged?.();
-                    break;
+            case "error":
+                setError(msg.message);
+                setLoaded(true);
+                break;
 
-                case "invalidate":
-                    // Only re-read when nothing is staged: reloading over unsaved edits would
-                    // discard work still on screen. A dirty tab keeps what it has until Save.
-                    if (!msg.dirty) {
-                        post({ type: "fetch" });
-                    }
-                    break;
-
-                case "error":
-                    setError(msg.message);
-                    setLoaded(true);
-                    break;
-
-                default:
-                    onMessage?.(msg);
-                    break;
-            }
-        });
+            default:
+                onMessage?.(msg);
+                break;
+        }
+    });
+    useEffect(() => {
         post({ type: "ready" });
-        return stop;
-    }, [channel, post, onFileLoaded, onFocusLanguageChanged, onMessage]);
+    }, [post]);
 
     // The panel mirrors the queue so it can offer to save if the tab is closed while dirty.
     useEffect(() => {

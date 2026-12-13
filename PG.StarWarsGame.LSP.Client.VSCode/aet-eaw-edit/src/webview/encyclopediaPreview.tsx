@@ -55,7 +55,7 @@ import { RightDock } from "./shared/RightDock";
 import { SelectField } from "./shared/SelectField";
 
 import { initPanelLayout } from "./shared/panelLayoutBridge";
-import { poster, transport, vscodeApi } from "./shared/vscodeApi";
+import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { SeverityTag } from "./shared/SeverityTag";
 import { PageToolbar } from "./shared/PageToolbar";
 import { ModeSelector } from "./shared/ModeSelector";
@@ -309,23 +309,21 @@ function App(): React.JSX.Element {
         return () => stage.removeEventListener("wheel", onWheel);
     }, []);
 
+    useHostMessages<EncyclopediaToWebview>((msg) => {
+        if (msg.type !== "entry" || msg.entry === undefined) {
+            return;
+        }
+        setEntry(msg.entry);
+        setShipName(msg.shipName ?? null);
+        // The mode the host actually requested. Note this is not `usedMultiplayerBody` - it is
+        // what was asked for, which is what the toggle represents.
+        if (typeof msg.multiplayer === "boolean") {
+            setMultiplayer(msg.multiplayer);
+        }
+        setScreen(encyclopediaScreenFrom(msg.screen));
+    });
     useEffect(() => {
-        const stop = transport.listen((data) => {
-            const msg = data as EncyclopediaToWebview;
-            if (msg.type !== "entry" || msg.entry === undefined) {
-                return;
-            }
-            setEntry(msg.entry);
-            setShipName(msg.shipName ?? null);
-            // The mode the host actually requested. Note this is not `usedMultiplayerBody` - it is
-            // what was asked for, which is what the toggle represents.
-            if (typeof msg.multiplayer === "boolean") {
-                setMultiplayer(msg.multiplayer);
-            }
-            setScreen(encyclopediaScreenFrom(msg.screen));
-        });
         post({ type: "ready" });
-        return stop;
     }, []);
 
     const onToggleMultiplayer = (next: boolean): void => {
