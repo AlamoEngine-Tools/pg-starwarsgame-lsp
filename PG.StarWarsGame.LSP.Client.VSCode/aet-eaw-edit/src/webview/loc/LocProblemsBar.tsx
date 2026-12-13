@@ -14,6 +14,16 @@ import { problemLook } from "../shared/problemLook";
 import { ProblemsPanel } from "../shared/ProblemsPanel";
 import { LocProblem } from "./useLocPanel";
 
+/** The band's heading. The errors are counted only where they are not simply all of the problems. */
+export function problemsTitle(total: number, errors: number): string {
+    if (errors === 0 || errors === total) {
+        return l10n.t("Problems ({0})", total);
+    }
+    return errors === 1
+        ? l10n.t("Problems ({0}, 1 error)", total)
+        : l10n.t("Problems ({0}, {1} errors)", total, errors);
+}
+
 export function LocProblemsBar(props: {
     problems: LocProblem[];
     /** Renders the entry a problem names - a key or a row number, depending on the editor. */
@@ -23,13 +33,7 @@ export function LocProblemsBar(props: {
     onClose: () => void;
 }): React.JSX.Element {
     const errors = props.problems.filter((p) => p.severity === "error").length;
-    // The error count is only worth showing when it is not simply the total - "3 problems, 3
-    // errors" says the same thing twice.
-    const title = `Problems (${props.problems.length}${
-        errors > 0 && errors < props.problems.length
-            ? `, ${errors} error${errors === 1 ? "" : "s"}`
-            : ""
-    })`;
+    const title = problemsTitle(props.problems.length, errors);
 
     return (
         <ProblemsPanel

@@ -86,7 +86,7 @@ export function WeatherSection({
                 value={
                     hasWeather
                         ? `${Math.round(weatherIntensity * 100)}%`
-                        : "no weather"
+                        : l10n.t("no weather")
                 }
                 info={
                     hasWeather ? (

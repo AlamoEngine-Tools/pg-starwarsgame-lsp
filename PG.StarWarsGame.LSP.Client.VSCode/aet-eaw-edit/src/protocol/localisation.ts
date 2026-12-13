@@ -1,8 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-import * as l10n from "@vscode/l10n";
-
 import type { EditBatchProblemDto } from "./editBatch";
 
 // The localisation editor's wire contract. Mirrors the records under PG.StarWarsGame.LSP.Localisation
@@ -18,7 +16,8 @@ import type { EditBatchProblemDto } from "./editBatch";
  */
 export const LOC_CATEGORY = {
     /** Keyed: one entry per key, order irrelevant. The usual MasterText case. */
-    text: l10n.t("text"),
+    // l10n-exempt: the word the server sends
+    text: "text",
     /** Ordered: duplicate keys allowed, row order significant. */
     credits: "credits",
 } as const;

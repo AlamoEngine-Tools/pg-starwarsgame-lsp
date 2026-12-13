@@ -822,9 +822,8 @@ function App(): React.JSX.Element {
                                     </>
                                 }
                                 clock={l10n.t(
-                                    "{0}{1}{2}s",
+                                    "{0} / {1}s",
                                     playback.position.toFixed(2),
-                                    " / ",
                                     playback.duration.toFixed(2),
                                 )}
                                 middle={

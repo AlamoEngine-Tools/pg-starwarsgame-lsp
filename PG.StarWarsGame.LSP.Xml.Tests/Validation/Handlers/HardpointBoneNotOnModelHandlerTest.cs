@@ -50,6 +50,8 @@ public sealed class HardpointBoneNotOnModelHandlerTest
         Assert.Contains("Model_To_Attach", message, StringComparison.Ordinal);
         // The phrase the hardpoint E2E smoke test keys on.
         Assert.Contains("does not exist", message, StringComparison.Ordinal);
+        Assert.Contains(", nor on 'NV_pirate_turret.alo', the hardpoint's own Model_To_Attach. Aimed fire", message,
+            StringComparison.Ordinal);
     }
 
     /// <summary>

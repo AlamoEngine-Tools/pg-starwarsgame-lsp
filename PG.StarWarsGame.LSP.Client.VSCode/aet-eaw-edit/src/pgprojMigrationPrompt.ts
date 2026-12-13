@@ -43,14 +43,17 @@ export function diffTitle(fileName: string): string {
 export function proposalMessage(
     proposal: PgprojMigrationProposal,
 ): MessageText {
-    const notices =
-        proposal.notices.length > 0 ? ` ${proposal.notices.join(" ")}` : "";
     return sentence(
-        l10n.t(
-            "'{0}' uses an older project format.{1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
-            proposal.fileName,
-            notices,
-        ),
+        proposal.notices.length > 0
+            ? l10n.t(
+                  "'{0}' uses an older project format. {1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
+                  proposal.fileName,
+                  proposal.notices.join(" "),
+              )
+            : l10n.t(
+                  "'{0}' uses an older project format. Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
+                  proposal.fileName,
+              ),
     );
 }
 

@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { logLine } from "./log";
 import { reportSave, reportUnreached } from "./editBatchReport";
 import { EditBatchClient } from "./lsp/editBatchClient";
+import { refusedClosingSave, refusedSave } from "./saveRefusal";
 import { PanelProject } from "./panelProject";
 import { revealDefinition } from "./revealDefinition";
 import { battleLabelOf } from "./storyBattles";
@@ -237,7 +238,7 @@ export class StoryGraphSession {
                 // The webview cannot reach the clipboard on every host; the extension can.
                 await vscode.env.clipboard.writeText(String(msg.text ?? ""));
                 void vscode.window.setStatusBarMessage(
-                    "EaWEdit: simulation log copied",
+                    vscode.l10n.t("EaWEdit: Simulation log copied"),
                     2000,
                 );
                 break;
@@ -318,15 +319,7 @@ export class StoryGraphSession {
             return;
         }
 
-        void notifyError(
-            sentence(
-                vscode.l10n.t(
-                    "EaWEdit: Could not save the closed story graph{0} - {1}",
-                    changeOf(saved.failedIndex),
-                    saved.message ?? "",
-                ),
-            ),
-        );
+        void notifyError(refusedClosingSave(saved.message, saved.failedIndex));
     }
 
     /**
@@ -472,15 +465,7 @@ export class StoryGraphSession {
         // The webview needs an answer either way: without one the Save button stays spinning and
         // the queue is neither cleared nor released for another attempt.
         if (!saved.saved && saved.reason === "refused") {
-            void notifyError(
-                sentence(
-                    vscode.l10n.t(
-                        "EaWEdit: {0}{1}",
-                        saved.message ?? vscode.l10n.t("The save failed."),
-                        changeOf(saved.failedIndex),
-                    ),
-                ),
-            );
+            void notifyError(refusedSave(saved.message, saved.failedIndex));
         } else {
             reportSave(saved, vscode.l10n.t("Save failed"));
         }
@@ -961,8 +946,3 @@ function docsOf(
 }
 
 /** " (change N)" for the command the server refused, counted from one; empty when it named none. */
-function changeOf(failedIndex: number | undefined): string {
-    return typeof failedIndex === "number"
-        ? ` (change ${failedIndex + 1})`
-        : "";
-}

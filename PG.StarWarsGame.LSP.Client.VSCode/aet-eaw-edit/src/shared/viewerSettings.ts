@@ -13,6 +13,8 @@
 // trusts what it is handed: a missing field takes its default, a wrong one is refused, and nothing
 // throws. A preview that opens blank because of a bad string in a settings file has no way back.
 
+import * as l10n from "@vscode/l10n";
+
 import { asRecord, boolean_, names, number_, string_ } from "./storedValue";
 
 /**
@@ -80,9 +82,9 @@ export const LIGHT_NAMES: readonly DirectionalName[] = [
 ];
 
 export const LIGHT_LABELS: Record<DirectionalName, string> = {
-    sun: "Sun",
-    fill1: "Fill 1",
-    fill2: "Fill 2",
+    sun: l10n.t("Sun"),
+    fill1: l10n.t("Fill 1"),
+    fill2: l10n.t("Fill 2"),
 };
 
 /** A colour as an `input type=color` wants it. */

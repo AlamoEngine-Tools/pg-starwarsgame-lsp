@@ -60,12 +60,11 @@ export function AttackControls({
                             className={
                                 "as-action" + (combat.justFired ? " fired" : "")
                             }
-                            title={l10n.t(
-                                "Fire at {0}",
+                            title={
                                 combat.fireTarget === "hull"
-                                    ? "the whole unit"
-                                    : combat.fireTarget,
-                            )}
+                                    ? l10n.t("Fire at the whole unit")
+                                    : l10n.t("Fire at {0}", combat.fireTarget)
+                            }
                             disabled={
                                 combat.fireTarget === "hull" &&
                                 !combat.shipTargetable

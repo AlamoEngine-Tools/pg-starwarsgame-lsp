@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { formatChoices, formatOutcome } from "./localisationProjectFormat";
+import { translated } from "./testing/translated";
 
 describe("formatChoices", () => {
     /**
@@ -29,6 +30,19 @@ describe("formatChoices", () => {
         assert.match(
             choices.find((c) => c.format === "CSV")!.description,
             /^Current/,
+        );
+    });
+
+    /** The host sets the catalogue when it activates, after this module has loaded. */
+    it("describes the formats in the catalogue's words", () => {
+        const choices = translated(
+            { "Comma-separated values (.csv)": "TRANSLATED CSV" },
+            () => formatChoices(null),
+        );
+
+        assert.equal(
+            choices.find((c) => c.format === "CSV")?.description,
+            "TRANSLATED CSV",
         );
     });
 
@@ -78,14 +92,36 @@ describe("formatOutcome", () => {
         const outcome = formatOutcome({
             changed: true,
             format: "DAT",
-            previousFormat: "CSV",
+            previousFormat: "csv",
             filesInFormat: 2,
         });
 
         assert.equal(outcome.kind, "info");
-        assert.match(outcome.text, /CSV/);
-        assert.match(outcome.text, /DAT/);
-        assert.match(outcome.text, /2 files/);
+        assert.equal(
+            outcome.text,
+            "EaWEdit: The project now loads DAT instead of CSV. Files: 2. No files were converted.",
+        );
+    });
+
+    it("names the new format alone when the project declared none", () => {
+        assert.equal(
+            formatOutcome({
+                changed: true,
+                format: "DAT",
+                previousFormat: null,
+                filesInFormat: 1,
+            }).text,
+            "EaWEdit: The project now loads DAT. Files: 1. No files were converted.",
+        );
+        assert.equal(
+            formatOutcome({
+                changed: true,
+                format: "DAT",
+                previousFormat: null,
+                filesInFormat: 0,
+            }).text,
+            "EaWEdit: The project now loads DAT, but its localisation directory has no DAT files. No files were converted.",
+        );
     });
 
     /** A switch to a format with no files on disk leaves the project loading nothing - that is a warning. */
@@ -98,18 +134,9 @@ describe("formatOutcome", () => {
         });
 
         assert.equal(outcome.kind, "warning");
-        assert.match(outcome.text, /no XML files/);
-    });
-
-    it("counts one file in the singular", () => {
-        assert.match(
-            formatOutcome({
-                changed: true,
-                format: "CSV",
-                previousFormat: "DAT",
-                filesInFormat: 1,
-            }).text,
-            /1 file\b/,
+        assert.equal(
+            outcome.text,
+            "EaWEdit: The project now loads XML instead of CSV, but its localisation directory has no XML files. No files were converted.",
         );
     });
 });

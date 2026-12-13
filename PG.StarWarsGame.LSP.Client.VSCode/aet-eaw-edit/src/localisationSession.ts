@@ -11,6 +11,7 @@ import * as vscode from "vscode";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { heldBack, reportSave } from "./editBatchReport";
 import { EditBatchClient, type EditBatchSave } from "./lsp/editBatchClient";
+import { refusedSave } from "./saveRefusal";
 import { pathKey, samePath } from "./pathKey";
 import { LocalisationPanelState } from "./shared/localisationPanelState";
 import { mergeMembers } from "./shared/locSetMerge";
@@ -597,20 +598,14 @@ export class LocalisationSession {
     private async _reportSaveFailure(
         saved: Extract<EditBatchSave, { saved: false }>,
     ): Promise<void> {
-        const where =
-            typeof saved.failedIndex === "number"
-                ? ` (change ${saved.failedIndex + 1})`
-                : "";
         const why =
             heldBack(saved) ??
             saved.message ??
             (saved.reason === "notApplied"
                 ? vscode.l10n.t("The changes could not be applied.")
-                : vscode.l10n.t("unknown error"));
+                : undefined);
         const choice = await notifyError(
-            sentence(
-                vscode.l10n.t("EaWEdit: Could not save - {0}{1}", why, where),
-            ),
+            refusedSave(why, saved.failedIndex),
             vscode.l10n.t("Reload"),
         );
 

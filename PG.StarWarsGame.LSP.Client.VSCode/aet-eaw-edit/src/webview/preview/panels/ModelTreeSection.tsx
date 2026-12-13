@@ -282,10 +282,7 @@ ${becauseText(node.because)}`
                                 tree.kinds.has(kind) ? "active" : undefined
                             }
                             pressed={tree.kinds.has(kind)}
-                            title={l10n.t(
-                                "Show {0}",
-                                KIND_LABELS[kind].toLowerCase(),
-                            )}
+                            title={l10n.t("Show {0}", KIND_LABELS[kind])}
                             onClick={() =>
                                 tree.setKinds((current) => {
                                     const next = new Set(current);

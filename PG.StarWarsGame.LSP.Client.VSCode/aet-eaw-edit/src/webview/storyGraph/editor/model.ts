@@ -6,6 +6,7 @@
 // The minimap, the swimlanes and the saved layout read the model, so they stay whole once a
 // large graph mounts only the nodes in view.
 
+import * as l10n from "@vscode/l10n";
 import {
     StoryGraphEdgeDto,
     StoryGraphNodeDto,
@@ -94,7 +95,7 @@ export function createModel(
                     continue;
                 }
                 key = String(m.dto.storyChapter);
-                title = `Chapter ${m.dto.storyChapter}`;
+                title = l10n.t("Chapter {0}", m.dto.storyChapter);
             }
             const x0 = m.x,
                 y0 = m.y,

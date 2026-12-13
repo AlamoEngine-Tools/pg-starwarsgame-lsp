@@ -5,6 +5,7 @@
 // the tag shows and the title it carries.
 
 import * as l10n from "@vscode/l10n";
+import { notesTooltip } from "../shared/notesTooltip";
 import { useMemo } from "react";
 import { type PreviewProblem } from "../../protocol/modelPreview";
 import { worstSeverity } from "../loc/validateState";
@@ -92,9 +93,8 @@ export function useNotices({
                           severity: "warning",
                           message: sentence(
                               l10n.t(
-                                  "{0} {1} named as a shield mesh but not drawn with a shield shader - draws as solid geometry, not a field.",
+                                  "Shield mesh without a shield shader: {0}. Drawn as solid geometry.",
                                   shieldOffShader.join(", "),
-                                  shieldOffShader.length === 1 ? "is" : "are",
                               ),
                           ),
                           hardpointId: null,
@@ -137,14 +137,7 @@ export function useNotices({
     ]);
 
     const severity = worstSeverity(notices);
-    // One catalogue text per number and state: a word joined into a sentence cannot be translated.
-    const problemsTitle = problemsOpen
-        ? notices.length === 1
-            ? l10n.t("Hide 1 note")
-            : l10n.t("Hide {0} notes", notices.length)
-        : notices.length === 1
-          ? l10n.t("Read 1 note")
-          : l10n.t("Read {0} notes", notices.length);
+    const problemsTitle = notesTooltip(notices.length, problemsOpen);
 
     return {
         notices,

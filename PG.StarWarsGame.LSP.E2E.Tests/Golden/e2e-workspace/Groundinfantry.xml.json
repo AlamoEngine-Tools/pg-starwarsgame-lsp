@@ -42,7 +42,7 @@
     "StartCharacter": 37,
     "EndLine": 51,
     "EndCharacter": 45,
-    "Message": "<Presence_Induced_Animations> has to start with an Animation (AnimationType): 'Atention' is none. The engine drops the whole value."
+    "Message": "<Presence_Induced_Animations> starts with 'Atention', which is no Animation (AnimationType). The engine drops the whole value."
   },
   {
     "Code": "aetswg-010-0005",

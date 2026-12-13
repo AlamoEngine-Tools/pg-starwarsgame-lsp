@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -24,6 +25,7 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
     private readonly IFileHelper _fileHelper;
     private readonly IGameIndexService _indexService;
     private readonly ILogger<LuaCompletionHandler> _logger;
+    private readonly IMessageCatalog _messages;
     private readonly ILuaParseCache _parseCache;
     private readonly ILuaApiSchemaProvider _schemaProvider;
 
@@ -34,7 +36,8 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
         IFileHelper fileHelper,
         ILuaApiSchemaProvider schemaProvider,
         ILogger<LuaCompletionHandler> logger,
-        ILuaAnalyzer analyzer)
+        ILuaAnalyzer analyzer,
+        IMessageCatalog messages)
     {
         _indexService = indexService;
         _parseCache = parseCache;
@@ -42,6 +45,7 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
         _schemaProvider = schemaProvider;
         _logger = logger;
         _analyzer = analyzer;
+        _messages = messages;
     }
 
     public override async Task<CompletionList> Handle(CompletionParams request, CancellationToken ct)
@@ -208,7 +212,9 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
         {
             Label = s.Name,
             Kind = CompletionItemKind.EnumMember,
-            Detail = s.Detail is null ? "state" : $"state - handler {s.Detail}"
+            Detail = s.Detail is null
+                ? _messages.Format("LuaCompletion_State")
+                : _messages.Format("LuaCompletion_StateHandler", s.Detail)
         });
     }
 

@@ -5,6 +5,7 @@
 // the facts it shows (levels, decals, stealth, skinning, animated visibility), the inspection a row opens, and
 // the reader's show and hide overrides. It reads the parts, the skeleton and the particle systems; nothing else.
 
+import * as l10n from "@vscode/l10n";
 import * as THREE from "three";
 import { blastTouches } from "./blastStages";
 import { type BoneId } from "./boneIds";
@@ -1182,10 +1183,9 @@ export class ModelRows {
 
         const heat = entry.instance.emitterIsHeat();
 
-        return (
-            entry.system.name +
-            (heat.length > 0 && heat.every(Boolean) ? " [heat]" : "")
-        );
+        return heat.length > 0 && heat.every(Boolean)
+            ? l10n.t("{0} [heat]", entry.system.name)
+            : entry.system.name;
     }
 
     /**

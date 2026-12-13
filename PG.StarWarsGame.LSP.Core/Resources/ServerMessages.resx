@@ -700,13 +700,13 @@
     <value>No object declares an ability called '{0}'.</value>
   </data>
   <data name="HardpointBoneNotOnModel_NamesBoneWhichDoesNot" xml:space="preserve">
-    <value>&lt;{0}&gt; names bone '{1}', which does not exist on {2}{3}.</value>
+    <value>&lt;{0}&gt; names bone '{1}', which does not exist on {2}.</value>
   </data>
   <data name="HardpointBoneNotOnModel_NamesWhichDoesNotExist" xml:space="preserve">
-    <value>&lt;{0}&gt; names '{1}', which does not exist as a mesh or a bone on {2}{3}. Aimed fire and land projectiles still reach it; untargeted space fire never does.</value>
+    <value>&lt;{0}&gt; names '{1}', which does not exist as a mesh or a bone on {2}. Aimed fire and land projectiles still reach it; untargeted space fire never does.</value>
   </data>
-  <data name="HardpointBoneNotOnModel_NorOnAttached" xml:space="preserve">
-    <value>, nor on '{0}', the hardpoint's own Model_To_Attach</value>
+  <data name="HardpointBoneNotOnModel_NamesWhichDoesNotExistOnEither" xml:space="preserve">
+    <value>&lt;{0}&gt; names '{1}', which does not exist as a mesh or a bone on {2}, nor on '{3}', the hardpoint's own Model_To_Attach. Aimed fire and land projectiles still reach it; untargeted space fire never does.</value>
   </data>
   <data name="HardpointBoneNotOnModel_OwnModel" xml:space="preserve">
     <value>its own model '{0}'</value>
@@ -859,16 +859,16 @@
     <value>'{0}' already starts a group of &lt;{1}&gt; on line {2}. The engine keeps the groups apart and does not merge them.</value>
   </data>
   <data name="ListMap_HasToStartWithIs" xml:space="preserve">
-    <value>&lt;{0}&gt; has to start with {1} {2}: '{3}' is none. The engine drops the whole value.</value>
+    <value>&lt;{0}&gt; starts with '{1}', which is no {2}. The engine drops the whole value.</value>
   </data>
   <data name="ListMap_IsANotTheEngine" xml:space="preserve">
-    <value>'{0}' is a {1}, not {2} {3}. The engine accepts any object in &lt;{4}&gt;, and loads it all the same.</value>
+    <value>'{0}' has the type {1}, not {2}. The engine accepts any object in &lt;{3}&gt;, and loads it all the same.</value>
   </data>
   <data name="ListMap_IsAsWellAsAn" xml:space="preserve">
-    <value>'{0}' is {1} {2} as well as an object, so the engine starts a new group with it instead of adding it to '{3}'.</value>
+    <value>'{0}' is both an object and a key. The engine starts a new group with it instead of adding it to '{1}'.</value>
   </data>
   <data name="ListMap_IsNotTheEngineAccepts" xml:space="preserve">
-    <value>'{0}' is not {1} {2}. The engine accepts any object in &lt;{3}&gt;, and loads it all the same.</value>
+    <value>'{0}' is no {1}. The engine accepts any object in &lt;{2}&gt;, and loads it all the same.</value>
   </data>
   <data name="ListMap_StartsWithWhichIsNo" xml:space="preserve">
     <value>&lt;{0}&gt; starts with '{1}', which is no {2}, so its items join the key '{3}' of the previous &lt;{4}&gt;.</value>
@@ -1349,6 +1349,18 @@
   </data>
   <data name="LuaHover_Returns" xml:space="preserve">
     <value>**Returns:** `{0}`</value>
+  </data>
+  <data name="LuaCodeLens_Usage" xml:space="preserve">
+    <value>1 usage</value>
+  </data>
+  <data name="LuaCodeLens_Usages" xml:space="preserve">
+    <value>{0} usages</value>
+  </data>
+  <data name="LuaCompletion_State" xml:space="preserve">
+    <value>state</value>
+  </data>
+  <data name="LuaCompletion_StateHandler" xml:space="preserve">
+    <value>state - handler {0}</value>
   </data>
   <data name="LuaHover_State" xml:space="preserve">
     <value>state</value>
@@ -1901,10 +1913,10 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' never matches '{1}': The game looks this name up as written, and the case differs.</value>
   </data>
   <data name="ReferenceResolution_KindMismatch" xml:space="preserve">
-    <value>Type mismatch for '{0}': Expected a {1}{2}.</value>
+    <value>Type mismatch for '{0}': Expected a {1}.</value>
   </data>
-  <data name="ReferenceResolution_NoBehaviour" xml:space="preserve">
-    <value>, but it has no {0} behaviour</value>
+  <data name="ReferenceResolution_KindWithoutBehaviour" xml:space="preserve">
+    <value>Type mismatch for '{0}': Expected a {1}, but it has no {2} behaviour.</value>
   </data>
   <data name="ReferenceResolution_TypeMismatch" xml:space="preserve">
     <value>Type mismatch for '{0}': Expected '{1}' but found '{2}'.</value>

@@ -749,12 +749,10 @@ export function usePreviewMessages({
                     // in the effect if the row does not say what it is.
                     setHasWeather(viewport.hasWeather());
                     setEmitters(
-                        system.emitters.map(
-                            (emitter) =>
-                                emitter.name +
-                                (emitter.properties.isHeatParticle
-                                    ? " [heat]"
-                                    : ""),
+                        system.emitters.map((emitter) =>
+                            emitter.properties.isHeatParticle
+                                ? l10n.t("{0} [heat]", emitter.name)
+                                : emitter.name,
                         ),
                     );
 

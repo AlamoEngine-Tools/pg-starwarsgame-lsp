@@ -250,7 +250,7 @@ export class LuaScriptsViewProvider
         item.id = `thread:${row.scriptId}:${row.threadIndex}`;
         item.description = row.description;
         item.tooltip = this._withBreakRule(
-            `${row.label} of script ${row.scriptId}`,
+            vscode.l10n.t("{0} of script {1}", row.label, row.scriptId),
         );
         item.iconPath = new vscode.ThemeIcon(row.icon);
         item.contextValue = row.contextValue;
@@ -275,7 +275,7 @@ export class LuaScriptsViewProvider
         const availability = breakAvailability(this._result.runState);
         return availability.allowed
             ? tooltip
-            : `${tooltip}\nBreak unavailable - ${availability.reason}`;
+            : `${tooltip}\n${vscode.l10n.t("Break unavailable - {0}", availability.reason)}`;
     }
 
     // -- session plumbing -------------------------------------------------------------------

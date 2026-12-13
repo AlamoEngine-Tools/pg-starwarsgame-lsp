@@ -94,14 +94,8 @@ export function HardpointsSection({
                         aria-expanded={!foldedGroups.has(group.type)}
                         title={
                             foldedGroups.has(group.type)
-                                ? l10n.t(
-                                      "Show the {0} hardpoints",
-                                      group.label.toLowerCase(),
-                                  )
-                                : l10n.t(
-                                      "Hide the {0} hardpoints",
-                                      group.label.toLowerCase(),
-                                  )
+                                ? l10n.t("Show hardpoints: {0}", group.label)
+                                : l10n.t("Hide hardpoints: {0}", group.label)
                         }
                         onClick={() =>
                             setFoldedGroups((current) =>

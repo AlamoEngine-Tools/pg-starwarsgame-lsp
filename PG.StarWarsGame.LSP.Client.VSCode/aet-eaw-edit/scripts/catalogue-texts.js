@@ -47,12 +47,12 @@ const SERVER_FRAGMENT = new RegExp(
         "^(ApplicableUnitRule|AssetTiers|BooleanGatedRequirement|CaseSensitiveTags|DamageAbsorbsNothing)_",
         "^(DeathAnimationClip|LuaTypeNames|StoryDialogReference|HullFiringArc|PreviewSubMesh|CloakKeepsParts)_",
         "^EitherOrRequirement_(DoesNothing|Off|SetOneToYes)$",
-        "^HardpointBoneNotOnModel_(NorOnAttached|OwnModel|OwnerModel)$",
+        "^HardpointBoneNotOnModel_(OwnModel|OwnerModel)$",
         "^HardpointModeRowWithoutAbility_(NoAbility|Abilities)$",
         "^(EditBatch|LocLayer|StoryCommand)_A(LowerLayer|Dependency)$",
         "^EngineTextLimit_(ObjectName|Tag)$",
         "^MissingRequiredTag_(ReportsItAsUnset|AndTheEngine)$",
-        "^ReferenceResolution_(BehaviourSeparator|NoBehaviour)$",
+        "^ReferenceResolution_BehaviourSeparator$",
         "^ModProject_AtLine",
         "^CampaignStoryAttachment_InCampaign$",
         "^LuaPooledState_RunsAtDefinitionTime$",
@@ -66,8 +66,8 @@ const SERVER_FRAGMENT = new RegExp(
         "^PreviewScene_(Muzzle|PlacedAt)",
         "^IncomeSplitHandlers_TheEngine$",
         "^TagComparison_ButIsAgainst$",
-        // A line of a hover card or a hint.
-        "^(HoverUtility|LuaHover|ValueTypeHint|TupleSlotHover|EffectiveObject|TupleItems)_",
+        // A line of a hover card, a hint or a completion list.
+        "^(HoverUtility|LuaCompletion|LuaHover|ValueTypeHint|TupleSlotHover|EffectiveObject|TupleItems)_",
         // The title of an action: a quick fix, a command, an undo name.
         "^StoryCommand_(Add|Attach|Create|Delete|Detach|Remove|Rename|Retarget|Set)",
         "^XmlGameReader_(Insert|Move|Remove|Rename|Separate|Use|Close)",

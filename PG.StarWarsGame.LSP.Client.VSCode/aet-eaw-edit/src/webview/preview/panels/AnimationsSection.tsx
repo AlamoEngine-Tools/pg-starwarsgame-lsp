@@ -123,13 +123,10 @@ export function AnimationsSection({
                                     aria-expanded={!folded}
                                     title={
                                         folded
-                                            ? l10n.t(
-                                                  "Open {0}",
-                                                  group.label.toLowerCase(),
-                                              )
+                                            ? l10n.t("Open {0}", group.label)
                                             : l10n.t(
                                                   "Fold {0} away",
-                                                  group.label.toLowerCase(),
+                                                  group.label,
                                               )
                                     }
                                     onClick={() =>

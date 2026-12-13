@@ -160,11 +160,10 @@ export function otherModeChips(
     if (mode !== "gameplay" && activity.destroyed > 0) {
         chips.push({
             mode: "gameplay",
-            text: l10n.t(
-                "{0} hardpoint{1} destroyed",
-                activity.destroyed,
-                activity.destroyed === 1 ? "" : "s",
-            ),
+            text:
+                activity.destroyed === 1
+                    ? l10n.t("1 hardpoint destroyed")
+                    : l10n.t("{0} hardpoints destroyed", activity.destroyed),
         });
     }
 
@@ -173,11 +172,10 @@ export function otherModeChips(
     if (mode !== "gameplay" && activity.abilities > 0) {
         chips.push({
             mode: "gameplay",
-            text: l10n.t(
-                "{0} abilit{1} active",
-                activity.abilities,
-                activity.abilities === 1 ? "y" : "ies",
-            ),
+            text:
+                activity.abilities === 1
+                    ? l10n.t("1 ability active")
+                    : l10n.t("{0} abilities active", activity.abilities),
         });
     }
 

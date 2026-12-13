@@ -851,6 +851,14 @@
   unknown rule ID names the two expected forms in quotes. A project file with a nested object from a newer
   version reports it as a sentence with its stop
   ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
+- **Every sentence is one text in the catalogue** - some texts were put together from English pieces, so a
+  translation would have reached only part of them: the notice after a change of the localisation project
+  format, a refused save, the older project format prompt, the counts under the localisation grids, the model
+  preview's levels, weapon and hardpoint facts, damage log and lens chips, the simulator's status, and the
+  story graph's parameter tooltips. Three server messages, the Lua usage count, and a state's detail in the
+  completion list were the same. The format picker's descriptions were read before the translations loaded and
+  stayed English
+  ([#530](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/530))
 - **A campaign keeps its set when the project folder is opened under another spelling of its path** - the
   index cache kept each `Campaign_Set` membership at the path it was written under. Read under a path in
   another letter case, or after the folder was moved, every campaign of the project had no set in the

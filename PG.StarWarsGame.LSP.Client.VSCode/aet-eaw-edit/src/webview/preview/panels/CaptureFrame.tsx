@@ -24,12 +24,7 @@ export function CaptureFrame({
                 }}
             >
                 <span className="capture-frame-size">
-                    {l10n.t(
-                        "{0} x{1}{2}",
-                        captureDims.width,
-                        " ",
-                        captureDims.height,
-                    )}
+                    {l10n.t("{0} x {1}", captureDims.width, captureDims.height)}
                 </span>
             </div>
         </div>

@@ -145,10 +145,10 @@ const DECISION_ICON: Record<DecisionKind, IconName> = {
 };
 
 const DECISION_TITLE: Record<DecisionKind, string> = {
-    world: "World",
-    tactical: "Battles",
-    lua: "Scripts",
-    assume: "Assumptions",
+    world: l10n.t("World"),
+    tactical: l10n.t("Battles"),
+    lua: l10n.t("Scripts"),
+    assume: l10n.t("Assumptions"),
 };
 
 function shortId(nodeId: string): string {
@@ -209,12 +209,12 @@ export function SimStatus(props: {
             };
         }
         if (state.outcome) {
-            const text = state.outcome === "won" ? "Won" : "Lost";
+            const won = state.outcome === "won";
             return {
                 kind: "resolved " + state.outcome,
                 glyph: <Icon name="tactical" size={14} />,
-                text,
-                title: l10n.t("Battle {0}", state.outcome),
+                text: won ? l10n.t("Won") : l10n.t("Lost"),
+                title: won ? l10n.t("Battle won") : l10n.t("Battle lost"),
             };
         }
         if (retry && props.onRetry) {
@@ -246,11 +246,10 @@ export function SimStatus(props: {
                 kind: "owed",
                 glyph: <Icon name="decision" size={14} />,
                 text: l10n.t("Waiting for input"),
-                title: l10n.t(
-                    "Waiting for input - {0} decision{1}",
-                    owed,
-                    owed === 1 ? "" : "s",
-                ),
+                title:
+                    owed === 1
+                        ? l10n.t("Waiting for input - 1 decision")
+                        : l10n.t("Waiting for input - {0} decisions", owed),
                 onClick: () =>
                     props.onSelect({ kind: "decision", nodeId: first.nodeId }),
             };
@@ -486,7 +485,11 @@ export function SimInventory(props: {
 
             <DockSection
                 title={l10n.t("World")}
-                count={`${state.world.planets.length} planets`}
+                count={
+                    state.world.planets.length === 1
+                        ? l10n.t("1 planet")
+                        : l10n.t("{0} planets", state.world.planets.length)
+                }
                 id="sim-world"
                 collapsed={folded.has("sim-world")}
                 onToggle={toggle}
@@ -1979,10 +1982,11 @@ export function TracePanel(props: {
             className="sim-trace"
             memoKey="storyGraph.simLog"
             defaultHeight={160}
-            title={l10n.t(
-                "Trace ({0})",
-                query ? `${shown.length} of ${rows.length}` : rows.length,
-            )}
+            title={
+                query
+                    ? l10n.t("Trace ({0} of {1})", shown.length, rows.length)
+                    : l10n.t("Trace ({0})", rows.length)
+            }
             onClose={props.onClose}
             actions={
                 <IconButton

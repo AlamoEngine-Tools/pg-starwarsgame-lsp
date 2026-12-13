@@ -117,6 +117,16 @@ describe("host strings", () => {
         );
     });
 
+    // A word the server sends, under a property a text usually goes by: translated, it matches nothing.
+    it("passes a property marked as no text, and only that one", () => {
+        assert.deepEqual(
+            texts(
+                'const KIND = {\n    // l10n-exempt: the word the server sends\n    text: "text",\n    label: "Text",\n};',
+            ),
+            ['"Text"'],
+        );
+    });
+
     /** Every text the extension host shows a reader comes from the l10n bundle. */
     it("finds no text written in place in the extension host", () => {
         const found = hostFiles(path.join(__dirname, "..", "src")).flatMap(

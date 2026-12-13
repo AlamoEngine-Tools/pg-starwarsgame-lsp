@@ -8,6 +8,8 @@
 // both exist to answer it: a filter you cannot see is a filter nobody can undo, so the plate's
 // filter icon turns into the reset and the header counts what is left.
 
+import * as l10n from "@vscode/l10n";
+
 /**
  * How many rows a tree holds, counting the ones a fold is currently hiding.
  *
@@ -58,7 +60,9 @@ export function treeFilterSummary(
 ): string | null {
     const narrowed = shown < total || kindsOn < TREE_KIND_COUNT;
 
-    return narrowed && shown !== total ? `${shown} of ${total}` : null;
+    return narrowed && shown !== total
+        ? l10n.t("{0} of {1}", shown, total)
+        : null;
 }
 
 /**

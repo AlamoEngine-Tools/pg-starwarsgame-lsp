@@ -29,6 +29,16 @@ export interface EncyclopediaNotice {
     message: MessageText;
 }
 
+/** The panel's heading. The warnings are counted only where they are not simply all of the notes. */
+export function notesTitle(total: number, warnings: number): string {
+    if (warnings === 0 || warnings === total) {
+        return l10n.t("Notes ({0})", total);
+    }
+    return warnings === 1
+        ? l10n.t("Notes ({0}, 1 warning)", total)
+        : l10n.t("Notes ({0}, {1} warnings)", total, warnings);
+}
+
 /** Warnings first: the worst of it should read first, whatever order it was collected in. */
 const RANK: Record<EncyclopediaNotice["severity"], number> = {
     warning: 0,
@@ -158,9 +168,8 @@ export function encyclopediaNotices(
             severity: "info",
             message: sentence(
                 l10n.t(
-                    "{0} {1} substituted. The game ships those fonts inside its executable under a commercial licence, so they are not ours to redistribute; glyph widths in the affected rows are approximate.",
-                    fonts.join(" and "),
-                    fonts.length > 1 ? "are" : "is",
+                    "Substituted fonts: {0}. The game's own are inside its executable under a commercial licence and cannot be redistributed. Glyph widths in the affected rows are approximate.",
+                    fonts.join(", "),
                 ),
             ),
         });

@@ -7,6 +7,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
@@ -163,7 +164,8 @@ public sealed class LuaInlayHintHandler(ILuaAnalyzer analyzer) : InlayHintsHandl
 public sealed class LuaCodeLensHandler(
     ILuaAnalyzer analyzer,
     ILuaSandboxProvider sandbox,
-    LuaStubLocation stubs)
+    LuaStubLocation stubs,
+    IMessageCatalog messages)
     : CodeLensHandlerBase
 {
     // The router's own key rides in the lens data, and with it present the analyzer resolves
@@ -206,7 +208,9 @@ public sealed class LuaCodeLensHandler(
             l["uri"]?.Value<string>() is not { } uri ||
             (LuaAnalyzerPassThrough.IsUsage(document.Value<string>()!, uri, current, stubs) &&
              !(DocumentUris.Same(uri, document.Value<string>()!) && Covers(l["range"], position)))));
-        var title = kept.Count == 1 ? "1 usage" : $"{kept.Count} usages";
+        var title = kept.Count == 1
+            ? messages.Format("LuaCodeLens_Usage")
+            : messages.Format("LuaCodeLens_Usages", kept.Count);
         return command with { Title = title, Arguments = new JArray(document, arguments[1], kept) };
     }
 

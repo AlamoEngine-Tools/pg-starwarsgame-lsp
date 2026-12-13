@@ -29,7 +29,7 @@ async function setField(event: string, label: string, value: string): Promise<vo
                         (n.getAttribute("data-node-id") ?? "").endsWith(`#${name.toLowerCase()}`),
                     );
                     if (!node) return false;
-                    const expand = node.querySelector<HTMLElement>('.section-toggle[title="Expand the general section"]');
+                    const expand = node.querySelector<HTMLElement>('.section-toggle[title="Expand the General section"]');
                     if (expand) {
                         expand.click();
                         return false;

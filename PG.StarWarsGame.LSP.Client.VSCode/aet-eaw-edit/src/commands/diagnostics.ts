@@ -110,7 +110,9 @@ async function reportDiagnosticOnGitHub(
     gateway: LspGateway,
     report: DiagnosticReportPayload,
 ): Promise<void> {
-    const tier = await pickReportTier(`Report ${report.id} on GitHub`);
+    const tier = await pickReportTier(
+        vscode.l10n.t("Report {0} on GitHub", report.id),
+    );
     if (!tier) {
         return;
     }
@@ -158,8 +160,8 @@ async function reportDiagnosticOnGitHub(
         const choice = await notifyInfo(
             sentence(
                 vscode.l10n.t(
-                    "EaWEdit: Issue prefill shortened - {0} left out.",
-                    left.join(vscode.l10n.t(" and ")),
+                    "EaWEdit: Issue prefill shortened. Left out: {0}",
+                    left.join(", "),
                 ),
             ),
             vscode.l10n.t("Open full report"),

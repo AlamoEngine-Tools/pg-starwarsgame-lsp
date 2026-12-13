@@ -162,9 +162,8 @@ export function GeometryRowsTable({
                 wrong every time the reader stopped scrolling. */}
             <div className="geometry-foot">
                 {l10n.t(
-                    "{0} of{1}{2}",
+                    "{0} of {1}",
                     rows.rows.length.toLocaleString(),
-                    " ",
                     rows.total.toLocaleString(),
                 )}
             </div>

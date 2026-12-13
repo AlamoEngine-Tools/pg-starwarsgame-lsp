@@ -586,6 +586,17 @@ function fractionOf(left: number, capacity: number): number {
     return capacity > 0 ? Math.min(1, Math.max(0, left / capacity)) : 0;
 }
 
+/** What is left of a pool, with the armour that defends it where the object declares one. */
+function leftOf(
+    left: number,
+    capacity: number,
+    armor: string | null | undefined,
+): string {
+    return armor === null || armor === undefined
+        ? l10n.t("{0} of {1}", round(left), round(capacity))
+        : l10n.t("{0} of {1} - {2}", round(left), round(capacity), armor);
+}
+
 /**
  * What the target has left, pool by pool.
  *
@@ -620,14 +631,10 @@ export function poolRows(
                 options.shieldsDown === true
                     ? l10n.t("down - every shield generator has been destroyed")
                     : defence.isShielded
-                      ? l10n.t(
-                            "{0} of {1}{2}",
-                            round(pools.shield),
-                            round(defence.shieldPoints ?? 0),
-                            defence.shieldArmorType === null ||
-                                defence.shieldArmorType === undefined
-                                ? ""
-                                : ` - ${defence.shieldArmorType}`,
+                      ? leftOf(
+                            pools.shield,
+                            defence.shieldPoints ?? 0,
+                            defence.shieldArmorType,
                         )
                       : l10n.t("not in play - Shield_Points without SHIELDED"),
             title: l10n.t("Shield_Points, defended by Shield_Armor_Type"),
@@ -655,28 +662,23 @@ export function poolRows(
     );
 
     if (hullMax > 0) {
-        const armor =
-            defence.armorType === null || defence.armorType === undefined
-                ? ""
-                : ` - ${defence.armorType}`;
+        const armor = defence.armorType ?? null;
+        const percent = Math.round(shown * 100);
         const leashed =
             (hardpoints?.max ?? 0) > 0 && defence.diesWithHardpoints;
 
         rows.push({
             id: "hull",
             label: l10n.t("Health"),
-            detail: leashed
-                ? l10n.t(
-                      "{0}% - lower of hull and hardpoints{1}",
-                      Math.round(shown * 100),
-                      armor,
-                  )
-                : l10n.t(
-                      "{0} of {1}{2}",
-                      round(hullNow),
-                      round(hullMax),
-                      armor,
-                  ),
+            detail: !leashed
+                ? leftOf(hullNow, hullMax, armor)
+                : armor === null
+                  ? l10n.t("{0}% - lower of hull and hardpoints", percent)
+                  : l10n.t(
+                        "{0}% - lower of hull and hardpoints - {1}",
+                        percent,
+                        armor,
+                    ),
             title: leashed
                 ? l10n.t(
                       "The lower of Tactical_Health and combined hardpoint health, as the game draws it. The damage log holds both. The damage stage follows the hull alone.",

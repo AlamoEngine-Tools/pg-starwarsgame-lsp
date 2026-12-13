@@ -327,17 +327,19 @@ function cadenceText(weapon: PreviewWeapon): string | null {
     const recharge = weapon.rechargeSeconds ?? null;
 
     if (shots !== null) {
-        parts.push(`${num(shots)} shot${shots === 1 ? "" : "s"}`);
+        parts.push(
+            shots === 1 ? l10n.t("1 shot") : l10n.t("{0} shots", num(shots)),
+        );
     }
 
     // The gap between shots of one volley. With a single shot there is no gap, so a delay the data
     // happens to carry is not something to read out.
     if (delay !== null && (shots === null || shots > 1)) {
-        parts.push(`${num(delay)}s apart`);
+        parts.push(l10n.t("{0}s apart", num(delay)));
     }
 
     if (recharge !== null) {
-        parts.push(`${num(recharge)}s recharge`);
+        parts.push(l10n.t("{0}s recharge", num(recharge)));
     }
 
     return parts.length === 0 ? null : parts.join(", ");
@@ -352,8 +354,8 @@ function damageText(weapon: PreviewWeapon): string | null {
     }
 
     return type === null
-        ? `${num(damage)} damage`
-        : `${num(damage)} damage, ${type}`;
+        ? l10n.t("{0} damage", num(damage))
+        : l10n.t("{0} damage, {1}", num(damage), type);
 }
 
 function reachText(weapon: PreviewWeapon): string | null {
@@ -366,7 +368,9 @@ function reachText(weapon: PreviewWeapon): string | null {
     // limit the weapon does not have.
     const min = weapon.minRange ?? 0;
 
-    return min > 0 ? `${num(min)}-${num(range)} units` : `${num(range)} units`;
+    return min > 0
+        ? l10n.t("{0}-{1} units", num(min), num(range))
+        : l10n.t("{0} units", num(range));
 }
 
 function coneText(weapon: PreviewWeapon): string | null {
@@ -377,7 +381,7 @@ function coneText(weapon: PreviewWeapon): string | null {
         return null;
     }
 
-    return `${num(width ?? 0)} x ${num(height ?? 0)} deg`;
+    return l10n.t("{0} x {1} deg", num(width ?? 0), num(height ?? 0));
 }
 
 /**

@@ -82,10 +82,7 @@ export function LightSection({
                     options={LIGHT_NAMES.map((name) => ({
                         id: name,
                         label: LIGHT_LABELS[name],
-                        title: l10n.t(
-                            "Edit the {0}",
-                            LIGHT_LABELS[name].toLowerCase(),
-                        ),
+                        title: l10n.t("Edit {0}", LIGHT_LABELS[name]),
                     }))}
                     onSelect={setEditing}
                 />
@@ -96,9 +93,8 @@ export function LightSection({
                 value={
                     <>
                         {l10n.t(
-                            "{0}{1}deg, {2}",
+                            "{0} deg, {1}",
                             lights[editing].azimuth,
-                            " ",
                             bearing.from,
                         )}
                     </>
@@ -146,9 +142,8 @@ export function LightSection({
                 value={
                     <>
                         {l10n.t(
-                            "{0}{1}deg, {2}",
+                            "{0} deg, {1}",
                             lights[editing].elevation,
-                            " ",
                             bearing.height,
                         )}
                     </>

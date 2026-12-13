@@ -135,23 +135,17 @@ export function hardpointFacts(card: HardpointCard): string[] {
     const facts: string[] = [];
 
     if (!card.isDestroyable) {
-        facts.push("indestructible");
+        facts.push(l10n.t("indestructible"));
     }
 
     if (card.attachBone !== null) {
-        facts.push(`on ${card.attachBone}`);
+        facts.push(l10n.t("on {0}", card.attachBone));
     }
 
     // Degrees as the XML writes them, not halved into a per-side figure. `Turret_Rotate_Extent_
     // Degrees` is the full swing, and a reader checking the panel against their file needs the
     // number that is in it.
-    if ((card.turret?.rotateExtentDegrees ?? 0) > 0) {
-        facts.push(`swings ${card.turret?.rotateExtentDegrees} deg`);
-    }
-
-    if ((card.turret?.elevateExtentDegrees ?? 0) > 0) {
-        facts.push(`elevates ${card.turret?.elevateExtentDegrees} deg`);
-    }
+    facts.push(...turretFacts(card.turret));
 
     return facts;
 }
@@ -169,14 +163,21 @@ export function hardpointFacts(card: HardpointCard): string[] {
  * against their file sees the number that is in it.
  */
 export function unitWeaponFacts(weapon: WeaponRow): string[] {
-    const facts: string[] = [];
+    return turretFacts(weapon.turret);
+}
 
-    if ((weapon.turret?.rotateExtentDegrees ?? 0) > 0) {
-        facts.push(`swings ${weapon.turret?.rotateExtentDegrees} deg`);
+/** How far a turret turns and lifts, with an extent of zero left out. */
+function turretFacts(turret: WeaponRow["turret"] | undefined): string[] {
+    const facts: string[] = [];
+    const swing = turret?.rotateExtentDegrees ?? 0;
+    const lift = turret?.elevateExtentDegrees ?? 0;
+
+    if (swing > 0) {
+        facts.push(l10n.t("swings {0} deg", swing));
     }
 
-    if ((weapon.turret?.elevateExtentDegrees ?? 0) > 0) {
-        facts.push(`elevates ${weapon.turret?.elevateExtentDegrees} deg`);
+    if (lift > 0) {
+        facts.push(l10n.t("elevates {0} deg", lift));
     }
 
     return facts;

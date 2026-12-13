@@ -385,7 +385,11 @@ export function useCombatLens({
                                         pool: "hull",
                                         destroyed: false,
                                         workings: [
-                                            `Health ${before} -> ${full ?? 0}`,
+                                            l10n.t(
+                                                "Health {0} -> {1}",
+                                                before,
+                                                full ?? 0,
+                                            ),
                                         ],
                                     },
                                 ]),
@@ -1102,7 +1106,7 @@ export function useCombatLens({
                         .map((hit) => ({
                             source,
                             amount: hit.took,
-                            target: scene?.subject ?? "the unit",
+                            target: scene?.subject ?? l10n.t("the unit"),
                             armor:
                                 hit.pool === "shield"
                                     ? (defence.shieldArmorType ?? null)
@@ -1170,7 +1174,7 @@ export function useCombatLens({
                           {
                               source,
                               amount: current.shield - result.pools.shield,
-                              target: scene?.subject ?? "the unit",
+                              target: scene?.subject ?? l10n.t("the unit"),
                               armor: defence.shieldArmorType ?? null,
                               pool: "shield" as const,
                               destroyed: false,
@@ -1257,7 +1261,8 @@ export function useCombatLens({
                                       kind: "repair",
                                       source: BY_HAND,
                                       amount: Math.max(full.hull - before, 0),
-                                      target: scene?.subject ?? "the unit",
+                                      target:
+                                          scene?.subject ?? l10n.t("the unit"),
                                       armor: null,
                                       pool: "hull",
                                       destroyed: false,

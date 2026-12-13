@@ -133,13 +133,14 @@ function returnedTexts(node) {
 }
 
 /**
- * The mark that a returned text reaches no reader - a CSS value, the markup of a page around its texts.
- * Written as a comment directly above the `return`, with the reason: `// l10n-exempt: a CSS value`.
+ * The mark that a text reaches no reader - a CSS value, the markup of a page around its texts, a word
+ * the server sends. Written as a comment directly above the `return` or the property, with the reason:
+ * `// l10n-exempt: a CSS value`.
  */
 const EXEMPT = /\/\/\s*l10n-exempt:\s*\S/;
 
-function isExempt(statement, source) {
-    return (ts.getLeadingCommentRanges(source, statement.getFullStart()) ?? []).some((range) =>
+function isExempt(node, source) {
+    return (ts.getLeadingCommentRanges(source, node.getFullStart()) ?? []).some((range) =>
         EXEMPT.test(source.slice(range.pos, range.end)),
     );
 }
@@ -296,7 +297,8 @@ function rawStrings(file, source = fs.readFileSync(file, "utf8")) {
         if (
             ts.isPropertyAssignment(node) &&
             SHOWN_PROPERTIES.has(node.name.getText(tree)) &&
-            isRaw(node.initializer)
+            isRaw(node.initializer) &&
+            !isExempt(node, source)
         ) {
             report(node.initializer);
         }

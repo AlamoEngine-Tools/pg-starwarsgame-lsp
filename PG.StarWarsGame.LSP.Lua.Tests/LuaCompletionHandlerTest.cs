@@ -59,7 +59,8 @@ public sealed class LuaCompletionHandlerTest
             new FileHelper(new MockFileSystem()),
             schema,
             NullLogger<LuaCompletionHandler>.Instance,
-            analyzer ?? new ScriptedLuaAnalyzer());
+            analyzer ?? new ScriptedLuaAnalyzer(),
+            TestCatalogues.English);
     }
 
     // Set_Next_State takes a registered state's name (#252).
@@ -85,7 +86,8 @@ public sealed class LuaCompletionHandlerTest
         var list = await BuildHandler(index, new LuaApiSchemaProvider([]), host)
             .Handle(CompletionAt(3, 16), CancellationToken.None);
 
-        Assert.Equal(["Attack", "Init"], list.Items.Select(i => i.Label).Order());
+        Assert.Equal([("Attack", "state - handler B"), ("Init", "state - handler A")],
+            list.Items.Select(i => (i.Label, i.Detail)).Order());
     }
 
     private static LuaCompletionHandler WithAnalyzer(string text, ScriptedLuaAnalyzer? analyzer)
@@ -563,7 +565,7 @@ public sealed class LuaCompletionHandlerTest
             TestLuaParseCache.For(new FakeGameWorkspaceHost(), fileHelper), // no open doc - read from disk
             fileHelper,
             schema,
-            NullLogger<LuaCompletionHandler>.Instance, new ScriptedLuaAnalyzer());
+            NullLogger<LuaCompletionHandler>.Instance, new ScriptedLuaAnalyzer(), TestCatalogues.English);
 
         var result = await handler.Handle(
             new CompletionParams

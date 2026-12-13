@@ -29,7 +29,12 @@ import type {
     EncyclopediaToWebview,
 } from "../protocol/panels/encyclopedia";
 import { EncyclopediaCard } from "./encyclopediaCard";
-import { encyclopediaNotices, noticeSeverity } from "./encyclopediaNotices";
+import {
+    encyclopediaNotices,
+    noticeSeverity,
+    notesTitle,
+} from "./encyclopediaNotices";
+import { notesTooltip } from "./shared/notesTooltip";
 import {
     DEFAULT_ENCYCLOPEDIA_SCREEN,
     ENCYCLOPEDIA_SCREENS,
@@ -363,18 +368,13 @@ function App(): React.JSX.Element {
     // Everything the preview has to report about this card, in one place - see encyclopediaNotices.
     const notices = encyclopediaNotices(entry, { multiplayer, factionSlot });
     const severity = noticeSeverity(notices);
-    const noticeWord = notices.length === 1 ? "note" : "notes";
-    // Counted heading, the shape the other two editors' bars use. The warning count is only worth
-    // showing when it is not simply the total - "2 notes, 2 warnings" says the same thing twice.
-    const warnings = notices.filter((n) => n.severity === "warning").length;
-    const noticeTitle = `Notes (${notices.length}${
-        warnings > 0 && warnings < notices.length
-            ? `, ${warnings} warning${warnings === 1 ? "" : "s"}`
-            : ""
-    })`;
+    const noticeTitle = notesTitle(
+        notices.length,
+        notices.filter((n) => n.severity === "warning").length,
+    );
     const title =
         entry === null
-            ? "Encyclopedia"
+            ? l10n.t("Encyclopedia")
             : entry.displayName?.trim() || entry.objectId;
 
     return (
@@ -387,12 +387,7 @@ function App(): React.JSX.Element {
                         expanded={noticesOpen}
                         disabled={notices.length === 0}
                         disabledReason={l10n.t("No problems")}
-                        title={l10n.t(
-                            "{0} {1} about this card. Press to {2} them.",
-                            notices.length,
-                            noticeWord,
-                            noticesOpen ? "hide" : "read",
-                        )}
+                        title={notesTooltip(notices.length, noticesOpen)}
                         onClick={() => setNoticesOpen((open) => !open)}
                     />
                 }

@@ -101,8 +101,10 @@ describe("the texts", () => {
                 "Update project file": "TRANSLATED ACCEPT",
                 "Discard and stop": "TRANSLATED DECLINE",
                 "{0} - on disk <-> updated format": "TRANSLATED TITLE {0}",
-                "'{0}' uses an older project format.{1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.":
-                    "TRANSLATED QUESTION {0}{1}",
+                "'{0}' uses an older project format. {1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.":
+                    "TRANSLATED QUESTION {0} {1}",
+                "'{0}' uses an older project format. Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.":
+                    "TRANSLATED PLAIN QUESTION {0}",
                 "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.":
                     "TRANSLATED STOPPED {0}",
             },
@@ -115,6 +117,10 @@ describe("the texts", () => {
             assert.equal(
                 proposalMessage({ ...proposal, notices: ["A note."] }),
                 "TRANSLATED QUESTION mymod.pgproj A note.",
+            );
+            assert.equal(
+                proposalMessage({ ...proposal, notices: [] }),
+                "TRANSLATED PLAIN QUESTION mymod.pgproj",
             );
             assert.equal(
                 declinedMessage("m.pgproj"),

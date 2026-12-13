@@ -97,7 +97,8 @@ public sealed class LuaAnalyzerHandlersTest
         };
         var analyzer = new ScriptedLuaAnalyzer().Answer("codeLens/resolve", resolved);
 
-        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), new LuaStubLocation())
+        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), new LuaStubLocation(),
+                TestCatalogues.English)
             .Handle(new CodeLens { Range = new Range(40, 9, 40, 20) }, CancellationToken.None);
 
         Assert.Equal("2 usages", result.Command!.Title);
@@ -121,7 +122,8 @@ public sealed class LuaAnalyzerHandlersTest
             }
         });
 
-        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), new LuaStubLocation())
+        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), new LuaStubLocation(),
+                TestCatalogues.English)
             .Handle(new CodeLens { Range = new Range(44, 9, 44, 20) }, CancellationToken.None);
 
         Assert.Equal("2 usages", result.Command!.Title);
@@ -161,7 +163,7 @@ public sealed class LuaAnalyzerHandlersTest
             }
         });
 
-        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), s_stubs)
+        var result = await new LuaCodeLensHandler(analyzer, TwoObjectScripts(), s_stubs, TestCatalogues.English)
             .Handle(new CodeLens { Range = new Range(40, 9, 40, 20) }, CancellationToken.None);
 
         Assert.Equal("1 usage", result.Command!.Title);
@@ -236,7 +238,8 @@ public sealed class LuaAnalyzerHandlersTest
         var theirs = new CodeLensContainer(new CodeLens { Range = new Range(2, 0, 2, 0) });
         var analyzer = new ScriptedLuaAnalyzer().Answer("textDocument/codeLens", theirs);
 
-        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation())
+        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation(),
+                TestCatalogues.English)
             .Handle(new CodeLensParams { TextDocument = Lua }, CancellationToken.None);
 
         Assert.Equal(2, Assert.Single(result!).Range.Start.Line);
@@ -249,7 +252,8 @@ public sealed class LuaAnalyzerHandlersTest
         var resolved = new CodeLens { Range = new Range(2, 0, 2, 0), Command = new Command { Title = "3 usages" } };
         var analyzer = new ScriptedLuaAnalyzer().Answer("codeLens/resolve", resolved);
 
-        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation())
+        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation(),
+                TestCatalogues.English)
             .Handle(new CodeLens { Range = new Range(2, 0, 2, 0) }, CancellationToken.None);
 
         Assert.Equal("3 usages", result.Command!.Title);
@@ -266,8 +270,8 @@ public sealed class LuaAnalyzerHandlersTest
             Data = JObject.Parse("""{"DeclId":"373|15","$$__handler_id__$$":"8f41a571"}""")
         };
 
-        await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation()).Handle(lens,
-            CancellationToken.None);
+        await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation(), TestCatalogues.English)
+            .Handle(lens, CancellationToken.None);
 
         var sent = (CodeLens)Assert.Single(analyzer.Requests).Parameters;
         Assert.Equal("""{"DeclId":"373|15"}""", sent.Data!.ToString(Formatting.None));
@@ -291,7 +295,8 @@ public sealed class LuaAnalyzerHandlersTest
         };
         var analyzer = new ScriptedLuaAnalyzer().Answer("codeLens/resolve", resolved);
 
-        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation())
+        var result = await new LuaCodeLensHandler(analyzer, FixedSandbox.Empty(), new LuaStubLocation(),
+                TestCatalogues.English)
             .Handle(new CodeLens { Range = new Range(2, 0, 2, 0) }, CancellationToken.None);
 
         Assert.Equal("aet-eaw-edit.lsp.showReferences", result.Command!.Name);
@@ -304,8 +309,8 @@ public sealed class LuaAnalyzerHandlersTest
         var lens = new CodeLens { Range = new Range(2, 0, 2, 0) };
 
         var result =
-            await new LuaCodeLensHandler(new ScriptedLuaAnalyzer(), FixedSandbox.Empty(), new LuaStubLocation()).Handle(
-                lens, CancellationToken.None);
+            await new LuaCodeLensHandler(new ScriptedLuaAnalyzer(), FixedSandbox.Empty(), new LuaStubLocation(),
+                TestCatalogues.English).Handle(lens, CancellationToken.None);
 
         Assert.Same(lens, result);
     }

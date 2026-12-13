@@ -28,7 +28,8 @@ public sealed class RealCodeLensTest
         stack.Analyzer.DidOpen(script, await File.ReadAllTextAsync(stack.FileHelper.FileUriToPath(script)!,
             TestContext.Current.CancellationToken), 1);
         await VanillaScriptStack.UntilAsync(() => reported, TimeSpan.FromSeconds(30));
-        var handler = new LuaCodeLensHandler(stack.Analyzer, new NoScripts(stack.FileHelper), new LuaStubLocation());
+        var handler = new LuaCodeLensHandler(stack.Analyzer, new NoScripts(stack.FileHelper), new LuaStubLocation(),
+            TestCatalogues.English);
 
         var lenses = await handler.Handle(
             new CodeLensParams { TextDocument = new TextDocumentIdentifier(DocumentUri.From(script)) },

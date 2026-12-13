@@ -451,5 +451,5 @@ export function playheadLabel(
             ? `${action.label} ${take.label}`
             : action.label;
 
-    return rouletting ? `${shown} - random` : shown;
+    return rouletting ? l10n.t("{0} - random", shown) : shown;
 }

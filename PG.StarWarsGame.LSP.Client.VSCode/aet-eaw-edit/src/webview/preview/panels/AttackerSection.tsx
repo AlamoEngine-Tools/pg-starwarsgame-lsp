@@ -37,7 +37,9 @@ export function AttackerSection({
     return (
         <DockSection
             title={l10n.t("Attacker")}
-            count={defence.isShielded ? "shielded" : "unshielded"}
+            count={
+                defence.isShielded ? l10n.t("shielded") : l10n.t("unshielded")
+            }
         >
             <div className="field-note">
                 {l10n.t(
@@ -102,9 +104,8 @@ export function AttackerSection({
                     ) && (
                         <option value={combat.attacker.damageType}>
                             {l10n.t(
-                                "{0}{1}(not in this tree)",
+                                "{0} (not in this tree)",
                                 combat.attacker.damageType,
-                                " ",
                             )}
                         </option>
                     )}
@@ -271,7 +272,9 @@ export function AttackerSection({
                             // so, which made the catalogue read as broken - and
                             // as incomplete, since 104 of its 105 entries do
                             // nothing on any given subject. Now it asks.
-                            combat.setProjectileNote(`Loading ${picked}...`);
+                            combat.setProjectileNote(
+                                l10n.t("Loading {0}...", picked),
+                            );
                             post({
                                 type: "requestProjectile",
                                 name: picked,

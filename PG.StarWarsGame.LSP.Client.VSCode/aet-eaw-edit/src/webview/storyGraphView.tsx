@@ -1336,13 +1336,16 @@ function EventParamRows(props: {
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const rows = paramRowSpecs(props.params, props.schema);
-    const label = props.kind === "event" ? "Param" : "Reward";
+    const numbered = (position: number): string =>
+        props.kind === "event"
+            ? l10n.t("Param {0}", position + 1)
+            : l10n.t("Reward {0}", position + 1);
     const schemaByPosition = new Map(props.schema.map((s) => [s.position, s]));
     const diagnostics = session.nodeDiagnostics.get(props.nodeId) ?? [];
     // The schema's label ("Planets", "Flash id"), else the first phrase of its description, else
     // "Param N". The description is the tooltip.
     const rowLabel = (position: number): string =>
-        paramLabel(schemaByPosition.get(position), `${label} ${position + 1}`);
+        paramLabel(schemaByPosition.get(position), numbered(position));
 
     const commit = (position: number, value: string): void => {
         sendCommand(session, {
@@ -1375,17 +1378,17 @@ function EventParamRows(props: {
                 ]
                     .filter((c) => c)
                     .join(" ");
-                const title =
-                    `${label} ${row.position + 1}` +
-                    (schemaParam?.description
-                        ? ` - ${schemaParam.description}`
-                        : "") +
-                    (row.missing
-                        ? " (required)"
-                        : optionalUnset
-                          ? " (optional)"
-                          : "") +
-                    (diagnostic ? `\nWarning: ${diagnostic.message}` : "");
+                const described = schemaParam?.description
+                    ? `${numbered(row.position)} - ${schemaParam.description}`
+                    : numbered(row.position);
+                const marked = row.missing
+                    ? l10n.t("{0} (required)", described)
+                    : optionalUnset
+                      ? l10n.t("{0} (optional)", described)
+                      : described;
+                const title = diagnostic
+                    ? `${marked}\n${l10n.t("Warning: {0}", diagnostic.message)}`
+                    : marked;
                 // List params hold several tokens; go-to targets the first one.
                 const firstToken =
                     row.value.split(/[\s,]+/).filter((t) => t)[0] ?? "";
@@ -1532,10 +1535,10 @@ function SectionHead(props: {
     const collapsed = session.isSectionCollapsed(props.nodeId, props.section);
     const label =
         props.section === "general"
-            ? "General"
+            ? l10n.t("General")
             : props.section === "trigger"
-              ? "Trigger"
-              : "Reward";
+              ? l10n.t("Trigger")
+              : l10n.t("Reward");
     return (
         <div className="row section-head">
             <Drag.NoDrag>
@@ -1543,14 +1546,8 @@ function SectionHead(props: {
                     className="section-toggle"
                     title={
                         collapsed
-                            ? l10n.t(
-                                  "Expand the {0} section",
-                                  label.toLowerCase(),
-                              )
-                            : l10n.t(
-                                  "Collapse the {0} section",
-                                  label.toLowerCase(),
-                              )
+                            ? l10n.t("Expand the {0} section", label)
+                            : l10n.t("Collapse the {0} section", label)
                     }
                     onClick={() =>
                         session.toggleSection(props.nodeId, props.section)
@@ -1670,7 +1667,7 @@ function RewardStrip(props: {
                     <Icon name="reward" size={13} />
                     {props.readOnly
                         ? l10n.t("(none)")
-                        : l10n.t("drop a {0} type here", "reward")}
+                        : l10n.t("drop a reward type here")}
                 </span>
             </div>
         );
@@ -1690,8 +1687,11 @@ function RewardStrip(props: {
                     className="strip-toggle"
                     title={
                         collapsed
-                            ? l10n.t("Expand the {0} section", "reward")
-                            : l10n.t("Collapse the {0} section", "reward")
+                            ? l10n.t("Expand the {0} section", l10n.t("Reward"))
+                            : l10n.t(
+                                  "Collapse the {0} section",
+                                  l10n.t("Reward"),
+                              )
                     }
                     onClick={() =>
                         session.toggleSection(props.dto.id, "reward")
@@ -1954,7 +1954,7 @@ function EventForm(props: {
                             <span className="type-empty">
                                 {readOnly
                                     ? l10n.t("(none)")
-                                    : l10n.t("drop a {0} type here", "trigger")}
+                                    : l10n.t("drop a trigger type here")}
                             </span>
                         )}
                     </div>

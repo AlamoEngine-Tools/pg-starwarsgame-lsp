@@ -130,7 +130,10 @@ describe("encyclopediaNotices", () => {
                 notices[0].message.match(/EmpireAtWar-Bold/g)?.length,
                 1,
             );
-            assert.match(notices[0].message, /EmpireAtWar-Medium/);
+            assert.match(
+                notices[0].message,
+                /^Substituted fonts: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
+            );
         });
 
         it("says nothing when a mod re-fonts those rows to something we can draw", () => {
