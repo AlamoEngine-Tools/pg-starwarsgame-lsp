@@ -30,10 +30,13 @@ public sealed class PreviewNamesTest
         var start = s_model.IndexOf($"export function {function}(", StringComparison.Ordinal);
         Assert.True(start >= 0, $"modBrowserModel.ts has no {function}");
         var body = s_model[start..s_model.IndexOf("\n}", start, StringComparison.Ordinal)];
-        return [.. Regex.Matches(body, "case \"([^\"]+)\":").Select(m => m.Groups[1].Value),
+        return
+        [
+            .. Regex.Matches(body, "case \"([^\"]+)\":").Select(m => m.Groups[1].Value),
             // The client's constants for the ids it uses more than once.
             .. Regex.Matches(body, "case ([A-Z_]+):").Select(m =>
-                Regex.Match(s_model, $"const {m.Groups[1].Value} = \"([^\"]+)\"").Groups[1].Value)];
+                Regex.Match(s_model, $"const {m.Groups[1].Value} = \"([^\"]+)\"").Groups[1].Value)
+        ];
     }
 
     [Fact]
