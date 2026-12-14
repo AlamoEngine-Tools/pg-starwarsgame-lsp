@@ -43,7 +43,7 @@ _TL;DR:_
 
 - All parts of the project use AI coding approaches, from test-driven development with AI-written
   tests to fully AI-written code with human review.
-- *The C# of the language server is a mixture of my own and AI-assisted work (yes,
+- The C# of the language server is a mixture of my own and AI-assisted work (yes,
   I am a big fan of AI keeping the doc comments readable and in sync); the TypeScript of the user
   interface is mostly AI-assisted, in parts even AI-led.
 - I review every code change before merge as I would with a human contributor, and I review every
@@ -58,9 +58,9 @@ AI art but my day job led me to it: I work as a software engineer at BSI, the co
 Eclipse Scout framework, and for that I need to know where AI can be used sensibly without losing
 control of software quality. In that context boilerplate is never the problem, and neither are established
 rules (Scout has 25+ years of them!) and almost any model follows them well enough when it is pointed at
-existing use cases. The hard part building new maintianable features, because an AI agent left to 
+existing use cases. The hard part is building new maintainable features, because an AI agent left to
 itself takes the most direct, brute-force route. This repository is where I try out how to rein that in,
-which I can't always do in a similarily open ended capacity in my day job: Experiments from what a prompt
+which I can't always do in a similarly open ended capacity in my day job: Experiments from what a prompt
 has to say, how a `CLAUDE.md` is to be structured, how sub-agents are handled sensibly, and so on.
 
 How much an agent wrote differs from part to part. My languages are C#, C, C++, Rust, and Java, not

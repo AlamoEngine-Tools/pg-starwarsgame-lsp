@@ -64,12 +64,12 @@ Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-
 
 ### Migration
 
-| Before                                     | Now                                                                                                        |
-|--------------------------------------------|------------------------------------------------------------------------------------------------------------|
-| The Localisation Editor view               | The Localisation outline of the Mod Browser                                                                |
-| The Campaign Editor view                   | The Story outline of the Mod Browser                                                                       |
-| A compiled `.dat` edited in the grid       | The project converted to CSV or XML with Set Localisation Project Format, the DAT built with Export to DAT |
-| `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                 |
+| Before                                     | Now                                                                                                                              |
+|--------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| The Localisation Editor view               | The Localisation outline of the Mod Browser                                                                                      |
+| The Campaign Editor view                   | The Story outline of the Mod Browser                                                                                             |
+| A compiled `.dat` edited in the grid       | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
+| `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
 
 A suppression of a retired ID silences nothing and is reported by `aetswg-013-0003`:
 
