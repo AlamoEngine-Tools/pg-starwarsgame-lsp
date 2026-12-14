@@ -21,23 +21,6 @@ export type PinnedGraphFilter = keyof typeof GRAPH_PIN_PATHS;
 export type GraphFilterRest = Record<PinnedGraphFilter, string>;
 
 /**
- * Whether any of the filters is set.
- *
- * Reads the protocol's shape, where every field is optional, rather than the webview's own state
- * type where all of them are required strings - the panel is entitled to send a subset. The mode a
- * pattern is read in is not a filter: it narrows nothing without a pattern, and the reset keeps it.
- */
-export function anyFilterSet(filters: GraphFilters): boolean {
-    return (
-        (filters.nameFilter ?? "") !== "" ||
-        (filters.branch ?? "") !== "" ||
-        (filters.lifecycle ?? "") !== "" ||
-        (filters.reachableFrom ?? "") !== "" ||
-        (filters.plotState ?? "") !== ""
-    );
-}
-
-/**
  * Where each pill rests: at its pin where this graph has the value pinned - a branch is one story's -
  * and at nothing otherwise, the pin kept for the graphs that have it.
  */
@@ -56,7 +39,13 @@ export function restingGraphFilters(
     };
 }
 
-/** Whether the filters are away from where they rest - what the plate's reset acts on. */
+/**
+ * Whether the filters are away from where they rest - what the plate's reset acts on.
+ *
+ * Reads the protocol's shape, where every field is optional, rather than the webview's own state
+ * type where all of them are required strings - the panel is entitled to send a subset. The mode a
+ * pattern is read in is not a filter: it narrows nothing without a pattern, and the reset keeps it.
+ */
 export function awayFromRest(
     filters: GraphFilters,
     resting: GraphFilterRest,

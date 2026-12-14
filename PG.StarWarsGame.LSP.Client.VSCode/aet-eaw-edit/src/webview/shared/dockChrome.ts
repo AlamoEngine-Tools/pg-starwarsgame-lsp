@@ -179,11 +179,6 @@ ${tokensCss}
         text-overflow: ellipsis;
     }
 
-    /* ── Search ────────────────────────────────────────────────────────── */
-    .dock-search { display: flex; flex-direction: column; gap: var(--space-6); }
-    .search-field { position: relative; display: flex; align-items: center; }
-    .search-field input[type=text] { width: 100%; padding: var(--space-4) var(--space-8); }
-
     /* A control and its label are a pair and sit close; the gap BETWEEN fields is what the
        section body sets, and it is larger. Three pixels here had the label almost touching the
        control above it, so a run of settings read as one block of text with sliders in it. */
@@ -516,11 +511,6 @@ ${tokensCss}
     .modal-actions { display: flex; gap: var(--space-4); margin-right: auto; }
     .modal-form .form-row { display: flex; gap: var(--space-4); align-items: center; }
     .modal-form .form-row .integer-field { flex: 0 0 auto; width: 120px; }
-    .modal-form label.modal-field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-4);
-    }
 
     /* A whole-number field: the text between a decrement and an increment button. */
     .integer-field {

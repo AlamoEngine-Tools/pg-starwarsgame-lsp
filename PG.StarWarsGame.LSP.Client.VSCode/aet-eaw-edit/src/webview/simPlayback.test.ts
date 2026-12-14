@@ -7,7 +7,6 @@ import { describe, it } from "node:test";
 import { StorySimStepDto } from "../protocol/story";
 import {
     Adjacent,
-    fireDelta,
     groupByTick,
     isLifecycleStep,
     resolvePath,
@@ -94,28 +93,6 @@ describe("resolvePath", () => {
         assert.deepEqual(
             resolvePath("c", "a", adjacency, (id) => junctions.has(id)),
             [],
-        );
-    });
-});
-
-describe("fireDelta", () => {
-    it("counts fires by cause and ignores arming, resets and notes", () => {
-        const delta = fireDelta([
-            step(0, 0, "a", "Armed", "load"),
-            step(1, 1, "a", "Fired", "poll"),
-            step(1, 2, "b", "Armed", "prereq", "a"),
-            step(1, 3, "b", "Fired", "prereq", "a"),
-            step(1, 4, "b", null, "flag"),
-            step(2, 5, "b", "Waiting", "reset", "r"),
-            step(2, 6, "b", "Fired", "trigger", "r"),
-        ]);
-
-        assert.deepEqual(
-            [...delta.entries()],
-            [
-                ["a", 1],
-                ["b", 2],
-            ],
         );
     });
 });

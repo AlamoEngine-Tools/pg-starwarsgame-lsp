@@ -22,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const {unrendered} = require('./classUse');
 const {codiconOffences, hostOffences, hostRoles, tokenOffences} = require('./styleTokenRules');
 
 // The tree to lint: src by default, or the folder named on the command line, which is how the test
@@ -256,6 +257,14 @@ function main() {
         console.error(
             `\n${cutShort} styled template${cutShort === 1 ? '' : 's'} cut short by a comment.`);
         console.error('Rewrite it without backticks - name the class or property in plain words.');
+    }
+
+    // A rule whose component went matches nothing, so nothing on the page shows that it is left over.
+    for (const {file, line, name} of unrendered(sources(ROOT).map(file =>
+        ({file, text: fs.readFileSync(file, 'utf8')})))) {
+        console.error(`${path.relative(process.cwd(), file)}:${line}  .${name}`);
+        console.error('    no component renders this class: remove the rule, or see scripts/classUse.js');
+        failed++;
     }
 
     if (failed > 0) {

@@ -627,8 +627,10 @@ export class ModelRows {
      *
      * Called when a clip starts: watching an animation is checking whether the animation works, and
      * that can only be answered against the model as authored. The clip already resets the pose
-     * each time it runs; the visibilities are part of that pose. Master toggles are untouched - see
-     * `clearedForPlayback`.
+     * each time it runs; the visibilities are part of that pose, and a mesh switched off by hand
+     * three minutes ago would otherwise quietly answer the question wrong. Master toggles are
+     * untouched on purpose: effects hidden because they obstruct the view are the one thing anyone
+     * wants to keep switched off while watching a clip.
      */
     clearRowOverrides(): void {
         this.rowOverrides.clear();

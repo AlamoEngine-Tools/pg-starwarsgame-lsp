@@ -8,12 +8,11 @@ import {
     cardFacts,
     channelsLabel,
     durationLabel,
-    factsLine,
     headerFacts,
     peaks,
     playheadAt,
+    rangeTicks,
     roleGroups,
-    rulerTicks,
     volumeGain,
     volumeLabel,
 } from "./soundModel";
@@ -94,22 +93,6 @@ describe("peaks", () => {
     });
 });
 
-describe("factsLine", () => {
-    it("says the container, rate, channels, duration and size, as the dock's header does", () => {
-        assert.equal(
-            factsLine({
-                container: "WAV",
-                encoding: "PCM 16-bit",
-                sampleRate: 22050,
-                channels: 1,
-                duration: 1.82,
-                size: 79872,
-            }),
-            "WAV - 22,050 Hz - Mono - 1.82 s - 78 KB",
-        );
-    });
-});
-
 describe("labels", () => {
     it("says a sound card's facts on two lines, each a list of whole facts: what it sounds like, then how it is stored", () => {
         assert.deepEqual(
@@ -161,9 +144,9 @@ describe("labels", () => {
 
 describe("playheadAt", () => {
     // The stage's ruler (#499): round steps, as many as fit without their labels touching.
-    describe("rulerTicks", () => {
+    describe("rangeTicks", () => {
         it("marks a short sound every half second across a wide stage", () => {
-            assert.deepEqual(rulerTicks(1.82, 600), [
+            assert.deepEqual(rangeTicks(0, 1.82, 600), [
                 { at: 0, label: "0.0 s" },
                 { at: 0.5, label: "0.5 s" },
                 { at: 1, label: "1.0 s" },
@@ -173,14 +156,21 @@ describe("playheadAt", () => {
 
         it("marks a long one in whole seconds, and fewer of them on a narrow stage", () => {
             assert.deepEqual(
-                rulerTicks(12, 300).map((t) => t.label),
+                rangeTicks(0, 12, 300).map((t) => t.label),
                 ["0 s", "5 s", "10 s"],
             );
         });
 
+        it("starts at the first round mark inside a part of the sound", () => {
+            assert.deepEqual(
+                rangeTicks(0.7, 2.2, 400).map((t) => t.label),
+                ["1.0 s", "1.5 s", "2.0 s"],
+            );
+        });
+
         it("marks nothing where there is nothing to measure", () => {
-            assert.deepEqual(rulerTicks(0, 600), []);
-            assert.deepEqual(rulerTicks(2, 0), []);
+            assert.deepEqual(rangeTicks(0, 0, 600), []);
+            assert.deepEqual(rangeTicks(0, 2, 0), []);
         });
     });
 

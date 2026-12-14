@@ -26,7 +26,7 @@
 // word on the row itself beats every switch in both directions, because full control over what is on
 // screen is the point of the model view - a shadow volume is exactly the row worth ticking on.
 //
-// Starting a clip CLEARS every row override - see `clearedForPlayback` - because watching an
+// Starting a clip CLEARS every row override - see `clearRowOverrides` - because watching an
 // animation is checking whether the animation works, and that can only be answered against the model
 // as authored. The master toggles stay: effects switched off because they obstruct the view stay off
 // while the clip plays.
@@ -394,7 +394,7 @@ export interface OverrideChange {
 }
 
 /**
- * What clicking one row's tick does to it and to everything beneath it.
+ * What it takes to make one row visible, or not, along with everything beneath it.
  *
  * The two directions are deliberately NOT symmetrical:
  *
@@ -406,30 +406,11 @@ export interface OverrideChange {
  *
  * The clicked row is forced rather than cleared for the opposite reason: a shadow volume is gated
  * off and is exactly the row worth ticking, so clearing it would leave it invisible.
- */
-export function toggleRow(
-    rowId: string,
-    descendantIds: readonly string[],
-    effective: boolean,
-    authored: boolean,
-): OverrideChange[] {
-    // From what the reader can SEE, never from a stored flag. The old tree computed the next state
-    // from a value it was not the one writing, which is why the tick stuck.
-    return setRow(rowId, descendantIds, !effective, authored);
-}
-
-/**
- * What it takes to make one row visible, or not, along with everything beneath it.
  *
- * The counterpart of `toggleRow` and the primitive underneath it: this one is told what the reader
- * WANTS, where `toggleRow` is told what they can currently see and works it out.
- *
- * Both exist because the callers genuinely differ. A checkbox's change event already carries the
- * state being asked for, and a button labelled "Hide" plainly says what it will do; a bare tick on
- * a row that has no stored state has only what is on screen to go on. Handing a wanted state to the
- * function that expects a seen one inverts it silently - which is exactly what happened: the tick
- * kept setting each row to the state it was already in and so appeared dead, and Hide showed things
- * while Show hid them.
+ * `visible` is what the reader WANTS, never what they see now: a checkbox's change event carries the
+ * state being asked for, and a button labelled "Hide" says what it will do. Taking it for the state on
+ * screen inverts every one of them silently, which happened once: the tick kept setting each row to
+ * the state it was already in and so appeared dead, and Hide showed things while Show hid them.
  */
 export function setRow(
     rowId: string,
@@ -459,22 +440,6 @@ export function setRow(
             override: visible ? null : ("hidden" as const),
         })),
     ];
-}
-
-/**
- * The row overrides that survive a clip starting: none.
- *
- * Watching an animation means checking whether the animation works, and that question can only be
- * answered against the model as its author left it. Every clip already resets the pose each time it
- * runs, and the visibilities are part of that pose - a mesh switched off by hand three minutes ago
- * would otherwise quietly answer the question wrong.
- *
- * The master toggles are untouched on purpose. They are not per-row statements about the model:
- * effects hidden because they obstruct the view are still hidden, which is the one thing anyone
- * legitimately wants to keep switched off while watching a clip.
- */
-export function clearedForPlayback(): Map<string, RowOverride> {
-    return new Map();
 }
 
 /**

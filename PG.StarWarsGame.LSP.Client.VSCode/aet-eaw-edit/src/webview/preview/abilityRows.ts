@@ -167,7 +167,7 @@ export function shieldRevealed(active: ReadonlySet<string>): boolean {
  * exists to fix.
  *
  * The answer is the same one a clip already gets: switching an ability TAKES ITS OWN ROWS BACK, the
- * way starting a clip takes the whole model back (`clearedForPlayback`). A clip may be global
+ * way starting a clip takes the whole model back (`clearRowOverrides`). A clip may be global
  * because it resets the pose; an ability may not, because it is one statement about a handful of
  * rows and the reader's word on everything else still stands.
  */

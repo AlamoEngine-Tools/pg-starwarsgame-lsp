@@ -1126,7 +1126,6 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         flex: 0 0 auto;
     }
 
-    .row > span > .type-chip,
     .row > .type-empty,
     .row > span > .type-empty {
         flex: 1;
@@ -2618,36 +2617,6 @@ const GraphStyle = createGlobalStyle`
         color: var(--colour-data-yellow);
     }
 
-    /* Immutable-type chips - used in node bodies and the toolbar's create form. In a node body the
-       chip is tinted by its trigger/reward family colour (stepColor/fadedBg, set inline) and leads
-       with its trigger or reward glyph; the create form leaves the default badge colours. */
-    .type-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--space-4);
-        min-width: 0;
-        padding: var(--space-1) var(--space-6);
-        border: var(--space-1) solid var(--colour-line);
-        border-radius: var(--radius-3);
-        background: var(--colour-badge);
-        /* Pair the text with the badge background - without this the chip inherited the dark
-           editor foreground and read as near-black on the theme's (often blue) badge colour. */
-        color: var(--colour-badge-ink);
-    }
-
-    .type-chip svg {
-        width: var(--icon-size-12);
-        height: var(--icon-size-12);
-        flex-shrink: 0;
-    }
-
-    .type-chip-name {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
     .type-empty {
         padding: var(--space-1) var(--space-6);
         border: var(--space-1) dashed var(--colour-line);
@@ -2747,22 +2716,6 @@ const Shell = styled.div`
 
     button.danger {
         color: var(--colour-critical);
-    }
-
-    .mode-switch {
-        display: flex;
-        flex-shrink: 0;
-        border: var(--space-1) solid var(--colour-line);
-        border-radius: var(--radius-3);
-        overflow: hidden;
-    }
-
-    .mode-switch button {
-        border-radius: 0;
-    }
-
-    .mode-switch button + button {
-        border-left: var(--space-1) solid var(--colour-line);
     }
 
     .body {
@@ -3606,11 +3559,6 @@ const Shell = styled.div`
         .sim-trace-detail {
             display: none;
         }
-    }
-
-    .sim-head {
-        font-weight: bold;
-        margin-bottom: var(--space-2);
     }
 
     /* ── Bottom panels (full width) ────────────────────────────────────── */

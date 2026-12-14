@@ -388,7 +388,7 @@ export class AnimationRig {
         // the animation works, and that can only be answered against the model as its author left
         // it - so every row goes back to what the model says. The master toggles are untouched:
         // effects switched off because they obstruct the view are the one thing worth keeping off
-        // while a clip runs. See `clearedForPlayback`.
+        // while a clip runs.
         this.context.rows.clearRowOverrides();
 
         if (name === null) {

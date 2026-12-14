@@ -13,7 +13,6 @@ import {
     mipLevels,
     texelAt,
     texelReadout,
-    zoomPercent,
 } from "./textureViewerModel";
 
 const facts = {
@@ -154,11 +153,5 @@ describe("readouts", () => {
             texelReadout({ x: 0, y: 1 }, [0, 10, 255, 7]),
             "0, 1 - 000AFF - A 07",
         );
-    });
-
-    it("says a zoom in percent of a device pixel a texel", () => {
-        assert.equal(zoomPercent(1), "100%");
-        assert.equal(zoomPercent(2.4), "240%");
-        assert.equal(zoomPercent(0.125), "13%");
     });
 });

@@ -33,12 +33,8 @@ import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
 import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
 import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
-import {
-    LocPanelMessage,
-    LocProblem,
-    useLocChannel,
-    useLocPanel,
-} from "./loc/useLocPanel";
+import { useLocChannel } from "./loc/locChannel";
+import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
 import { DIALOG_IDS } from "./shared/dialogGeometryStore";
 import { ResizeHandles } from "./shared/ResizeHandles";
 import { useMovableDialog } from "./shared/useMovableDialog";
@@ -77,8 +73,7 @@ const rowIndexKey = (row: LocRow): string => String(row.index);
 
 /**
  * The translation grid: a localisation file, or a set of language siblings, as one table addressed
- * by key. A component, so the standalone editor's tab and the Mod Browser's page both show it (#384);
- * the standalone bundle's entry, translationEditor.tsx, only mounts it.
+ * by key (#384).
  */
 export function TranslationEditor(): React.JSX.Element {
     const { post } = useLocChannel();
