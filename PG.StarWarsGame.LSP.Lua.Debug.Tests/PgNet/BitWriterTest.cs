@@ -28,7 +28,7 @@ public sealed class BitWriterTest
         writer.WriteString("Yo!");
         writer.WriteString("Spoot");
 
-        Assert.Equal("Yo!Spoot"u8.ToArray(), writer.ToArray());
+        Assert.Equal("\u0003Yo!\u0005Spoot"u8.ToArray(), writer.ToArray());
     }
 
     [Fact]

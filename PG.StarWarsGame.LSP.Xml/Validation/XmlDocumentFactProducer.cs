@@ -197,7 +197,7 @@ public sealed class XmlDocumentFactProducer(
 
         return declarations
             .Where(d => d.Notes.Count > 0)
-            .Select(d => string.Join('', d.Notes.Select(Fingerprint)))
+            .Select(d => string.Join('\u001f', d.Notes.Select(Fingerprint)))
             .Distinct(StringComparer.Ordinal)
             .Count() > 1;
     }
@@ -207,10 +207,10 @@ public sealed class XmlDocumentFactProducer(
     // order really are different content, and this says so.
     private static string Fingerprint(SchemaNote note)
     {
-        var text = string.Join('', note.Text
+        var text = string.Join('\u001e', note.Text
             .OrderBy(t => t.Key, StringComparer.Ordinal)
-            .Select(t => t.Key + '' + t.Value));
-        return $"{note.Kind}{note.Value}{text}";
+            .Select(t => t.Key + '\u001e' + t.Value));
+        return $"{note.Kind}\u001e{note.Value}\u001e{text}";
     }
 
     /// <summary>
