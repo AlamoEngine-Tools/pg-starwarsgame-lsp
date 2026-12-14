@@ -18,11 +18,3 @@ public interface IHeapTrimmer
     /// </summary>
     void TrimAfterBulkWork(string reason);
 }
-
-/// <summary>No trimming - for tests and for hosts that manage the heap themselves.</summary>
-public sealed class NullHeapTrimmer : IHeapTrimmer
-{
-    public void TrimAfterBulkWork(string reason)
-    {
-    }
-}

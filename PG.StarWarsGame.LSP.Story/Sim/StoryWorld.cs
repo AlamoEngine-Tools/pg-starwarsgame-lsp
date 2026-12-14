@@ -161,11 +161,6 @@ public sealed record StoryWorld
         var key = name + "|" + faction;
         return this with { Counters = Counters.SetItem(key, Counters.GetValueOrDefault(key) + delta) };
     }
-
-    public int Counter(string name, string faction)
-    {
-        return Counters.GetValueOrDefault(name + "|" + faction);
-    }
 }
 
 /// <summary>

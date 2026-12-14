@@ -139,9 +139,5 @@ public sealed class XmlStructureRepairCodeActionProviderTest
         public void Add(SuppressionMatcher matcher, string? reason = null)
         {
         }
-
-        public void Remove(SuppressionMatcher matcher)
-        {
-        }
     }
 }

@@ -19,7 +19,7 @@ internal sealed class StoryParamValueCompletionStrategy : IXmlTagValueCompletion
     {
         if (ctx.StoryParamSide is null) return [];
 
-        var storyCtx = StoryEventCompletionContextReader.Read(ctx.Doc, ctx.LineIndex, ctx.Character);
+        var storyCtx = StoryEventCompletionContextReader.Read(ctx.Doc, ctx.LineIndex);
 
         ParamDefinition? paramDef;
         if (string.Equals(ctx.StoryParamSide, "Event", StringComparison.OrdinalIgnoreCase))

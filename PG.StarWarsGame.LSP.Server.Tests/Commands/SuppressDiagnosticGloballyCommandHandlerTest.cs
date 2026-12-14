@@ -139,10 +139,6 @@ public sealed class SuppressDiagnosticGloballyCommandHandlerTest
         {
             Added.Add((matcher, reason));
         }
-
-        public void Remove(SuppressionMatcher matcher)
-        {
-        }
     }
 
     private sealed class FakeRepublisher : IDiagnosticsRepublisher

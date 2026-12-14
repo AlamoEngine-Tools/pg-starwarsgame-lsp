@@ -95,19 +95,6 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
         }
     }
 
-    public void Remove(SuppressionMatcher matcher)
-    {
-        lock (_gate)
-        {
-            var document = LoadLocked();
-            var wire = matcher.ToString();
-            if (document.Entries.RemoveAll(e => string.Equals(e.Id, wire, StringComparison.OrdinalIgnoreCase)) == 0)
-                return;
-
-            SaveLocked(document);
-        }
-    }
-
     private SuppressionsDocument.Payload LoadLocked()
     {
         var load = _store.Load();

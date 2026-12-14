@@ -7,7 +7,7 @@ namespace PG.StarWarsGame.LSP.Xml.Completion;
 
 public static class StoryEventCompletionContextReader
 {
-    public static StoryEventCompletionContext Read(HtmlDocument doc, int line, int character)
+    public static StoryEventCompletionContext Read(HtmlDocument doc, int line)
     {
         var cursorLine = line + 1; // HAP uses 1-based line numbers
 

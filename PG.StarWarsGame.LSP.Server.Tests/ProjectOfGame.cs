@@ -10,7 +10,6 @@ namespace PG.StarWarsGame.LSP.Server.Tests;
 /// <summary>A loaded project that targets <paramref name="game" /> and does nothing else.</summary>
 internal sealed class ProjectOfGame(TargetGame game = TargetGame.FOC) : IModProjectReloadService
 {
-    public IReadOnlyList<string>? LastAssetRoots => null;
     public WorkspaceConfiguration LastWorkspaceConfig { get; } = WorkspaceConfiguration.Empty with { Game = game };
     public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

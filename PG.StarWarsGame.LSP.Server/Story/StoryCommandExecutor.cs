@@ -179,7 +179,7 @@ internal sealed class StoryCommandExecutor(
             switch (request.Kind)
             {
                 case "deleteEvent":
-                    edits = StoryXmlWriter.DeleteEvent(text, storyEvent);
+                    edits = StoryXmlWriter.DeleteEvent(storyEvent);
                     label = messages.Format("StoryCommand_DeleteStoryEvent", storyEvent.Name);
                     break;
                 case "setEventType":
@@ -191,11 +191,11 @@ internal sealed class StoryCommandExecutor(
                     label = messages.Format("StoryCommand_SetRewardType", storyEvent.Name);
                     break;
                 case "clearEventType":
-                    edits = StoryXmlWriter.ClearTypeBlock(text, storyEvent, "Event");
+                    edits = StoryXmlWriter.ClearTypeBlock(storyEvent, "Event");
                     label = messages.Format("StoryCommand_RemoveTrigger", storyEvent.Name);
                     break;
                 case "clearRewardType":
-                    edits = StoryXmlWriter.ClearTypeBlock(text, storyEvent, "Reward");
+                    edits = StoryXmlWriter.ClearTypeBlock(storyEvent, "Reward");
                     label = messages.Format("StoryCommand_RemoveReward", storyEvent.Name);
                     break;
                 case "setBranch":
@@ -275,7 +275,7 @@ internal sealed class StoryCommandExecutor(
                     }
 
                     // Without a group index (edge-removal gesture) the token goes from every line.
-                    edits = StoryXmlWriter.RemovePrereq(text, storyEvent, request.GroupIndex, request.Token!);
+                    edits = StoryXmlWriter.RemovePrereq(storyEvent, request.GroupIndex, request.Token!);
                     label = messages.Format("StoryCommand_RemovePrereqFrom", storyEvent.Name);
                     break;
                 }

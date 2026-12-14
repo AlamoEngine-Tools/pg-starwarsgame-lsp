@@ -41,11 +41,4 @@ public static class OwnerAgnosticReferenceId
         bareName = targetId;
         return false;
     }
-
-    /// <summary>The bare name, whether or not <paramref name="targetId" /> carries the marker.</summary>
-    public static string StripMarker(string targetId)
-    {
-        TryGetBareName(targetId, out var bare);
-        return bare;
-    }
 }

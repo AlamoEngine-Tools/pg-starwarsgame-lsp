@@ -141,7 +141,6 @@ public sealed class SetLocalisationProjectFormatHandlerTest
     private sealed class SpyReloadService : IModProjectReloadService
     {
         public bool Reloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

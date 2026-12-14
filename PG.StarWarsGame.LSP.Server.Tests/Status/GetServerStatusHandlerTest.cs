@@ -499,7 +499,6 @@ public sealed class GetServerStatusHandlerTest
     private sealed class RootsOnly(IReadOnlyList<string> roots, WorkspaceConfiguration? config = null)
         : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => config;
         public IReadOnlyList<string> LastWorkspaceRoots => roots;
 

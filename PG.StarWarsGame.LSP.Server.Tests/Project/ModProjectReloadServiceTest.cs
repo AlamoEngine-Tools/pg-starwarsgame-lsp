@@ -278,13 +278,13 @@ public sealed class ModProjectReloadServiceTest
     }
 
     [Fact]
-    public async Task LoadAsync_TracksLastAssetRoots()
+    public async Task LoadAsync_KeepsTheConfigurationItLoaded()
     {
         var (service, _, _) = Build(SampleConfig);
 
         await service.LoadAsync(["/ws"], CancellationToken.None);
 
-        Assert.Equal(["/ws/data/art", "/ws/data/audio"], service.LastAssetRoots);
+        Assert.Equal(["/ws/data/art", "/ws/data/audio"], service.LastWorkspaceConfig!.AssetRoots);
     }
 
     [Fact]

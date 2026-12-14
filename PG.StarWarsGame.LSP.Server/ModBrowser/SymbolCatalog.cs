@@ -179,15 +179,10 @@ public sealed class SymbolCatalog
             : null;
     }
 
-    /// <summary>The row of an XML object, on whatever page its type puts it; null when none defines it.</summary>
-    public SymbolRow? FindObject(string id)
-    {
-        return FindObject(id, null);
-    }
-
     /// <summary>
-    ///     The row of the XML object <paramref name="id" /> of <paramref name="typeName" /> - every type
-    ///     is an id space of its own. With no type, or none of it, the game object's row, else the first.
+    ///     The row of the XML object <paramref name="id" /> of <paramref name="typeName" />, on whatever
+    ///     page its type puts it - every type is an id space of its own. With no type, or none of it, the
+    ///     game object's row, else the first; null when none defines the id.
     /// </summary>
     public SymbolRow? FindObject(string id, string? typeName)
     {

@@ -436,7 +436,6 @@ public sealed class InitLocalisationProjectCommandHandlerTest
     {
         public bool LocalisationOnlyReloaded { get; private set; }
         public bool FullyReloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

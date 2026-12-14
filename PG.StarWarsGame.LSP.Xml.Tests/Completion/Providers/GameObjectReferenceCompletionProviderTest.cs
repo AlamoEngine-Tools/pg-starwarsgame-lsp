@@ -194,7 +194,6 @@ public sealed class GameObjectReferenceCompletionProviderTest
                 ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add("Millennium_Falcon", [baselineSym]),
                 DateTimeOffset.UtcNow, "hash",
                 ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-                ImmutableDictionary<string, ImmutableArray<string>>.Empty,
                 ImmutableDictionary<string, ImmutableArray<string>>.Empty)
         };
 

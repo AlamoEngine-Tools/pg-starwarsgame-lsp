@@ -84,7 +84,6 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         _icons = icons;
     }
 
-    public IReadOnlyList<string>? LastAssetRoots { get; private set; }
     public WorkspaceConfiguration? LastWorkspaceConfig { get; private set; }
     public IReadOnlyList<string>? LastWorkspaceRoots { get; private set; }
 
@@ -206,7 +205,6 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         _indexer.ApplyDynamicEnumCatalog(config.XmlDirectories);
         _indexer.ApplyAssetCatalog(config);
         _indexer.ApplyModelBoneCatalog(config);
-        LastAssetRoots = config.AssetRoots;
 
         try
         {

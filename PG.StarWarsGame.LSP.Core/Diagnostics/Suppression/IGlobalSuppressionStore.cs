@@ -51,7 +51,4 @@ public interface IGlobalSuppressionStore
     ///     "suppress everywhere" quick fix stays idempotent.
     /// </summary>
     void Add(SuppressionMatcher matcher, string? reason = null);
-
-    /// <summary>Removes a matcher and persists. Silent when it was not present.</summary>
-    void Remove(SuppressionMatcher matcher);
 }

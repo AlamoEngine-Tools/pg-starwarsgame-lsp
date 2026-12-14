@@ -61,7 +61,7 @@ public static class StoryXmlWriter
     }
 
     /// <summary>Removes the event block's full lines.</summary>
-    public static IReadOnlyList<StoryTextEdit> DeleteEvent(string text, StoryEvent storyEvent)
+    public static IReadOnlyList<StoryTextEdit> DeleteEvent(StoryEvent storyEvent)
     {
         return
         [
@@ -115,8 +115,7 @@ public static class StoryXmlWriter
     ///     one atomic edit set. The graph editor's immutable-type rule: changing a type means
     ///     clearing it (params included, so nothing stale survives) and attaching a new one.
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(
-        string text, StoryEvent storyEvent, string prefix)
+    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(StoryEvent storyEvent, string prefix)
     {
         var isEvent = string.Equals(prefix, "Event", StringComparison.OrdinalIgnoreCase);
         var typeTag = prefix + "_Type";
@@ -219,14 +218,13 @@ public static class StoryXmlWriter
     ///     gesture doesn't know line indices). Removing the last token removes the whole line.
     ///     Unknown tokens produce no edits (the handler validates first).
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> RemovePrereq(
-        string text, StoryEvent storyEvent, int? groupIndex, string token)
+    public static IReadOnlyList<StoryTextEdit> RemovePrereq(StoryEvent storyEvent, int? groupIndex, string token)
     {
         if (groupIndex is null)
         {
             var edits = new List<StoryTextEdit>();
             for (var i = 0; i < storyEvent.PrereqGroups.Count; i++)
-                edits.AddRange(RemovePrereq(text, storyEvent, i, token));
+                edits.AddRange(RemovePrereq(storyEvent, i, token));
             return edits;
         }
 

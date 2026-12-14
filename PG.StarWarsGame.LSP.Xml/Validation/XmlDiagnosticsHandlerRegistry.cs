@@ -60,9 +60,4 @@ public sealed class XmlDiagnosticsHandlerRegistry : IXmlDiagnosticsHandlerRegist
             });
         }
     }
-
-    public IEnumerable<XmlDiagnosticResult> DispatchAll(IEnumerable<XmlFact> facts, DiagnosticsContext ctx)
-    {
-        return facts.SelectMany(f => Dispatch(f, ctx));
-    }
 }

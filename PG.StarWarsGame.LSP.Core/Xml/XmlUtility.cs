@@ -122,17 +122,6 @@ public static class XmlUtility
         return node is not null;
     }
 
-    public static bool TryFindNode(HtmlDocument doc, string tagName, int line, out HtmlNode? node)
-    {
-        node = doc.DocumentNode
-            .Descendants()
-            .FirstOrDefault(n =>
-                n.NodeType == HtmlNodeType.Element &&
-                n.Name.Equals(tagName, StringComparison.OrdinalIgnoreCase) &&
-                n.Line - 1 == line);
-        return node is not null;
-    }
-
     public static int GetDepth(HtmlNode? node)
     {
         if (node is null) return InvalidLineMarker;

@@ -75,7 +75,7 @@ public sealed class DynamicEnumCatalogBuilder
         var resolvedFiles = new Dictionary<string, (string DiskPath, string Content)>(
             StringComparer.OrdinalIgnoreCase);
 
-        var (workspace, _) = DynamicEnumExtractor.Extract(_schema, FileReader);
+        var workspace = DynamicEnumExtractor.Extract(_schema, FileReader);
 
         // Build per-value file locations for both plain-file and $anchor format enums.
         var defsBuilder =

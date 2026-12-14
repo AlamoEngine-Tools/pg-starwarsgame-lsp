@@ -1008,7 +1008,6 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         public int ReloadCount { get; private set; }
         public int LocalisationReloadCount { get; private set; }
 
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

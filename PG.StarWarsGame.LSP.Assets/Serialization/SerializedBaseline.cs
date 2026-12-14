@@ -29,7 +29,14 @@ public sealed class SerializedBaseline
     [Key(1)] public long BuiltAtMs { get; set; }
     [Key(2)] public string SourceManifestHash { get; set; } = string.Empty;
     [Key(3)] public SerializedEnumValues[] DynamicEnumValues { get; set; } = [];
-    [Key(4)] public SerializedEnumValues[] HardcodedEnumValues { get; set; } = [];
+
+    /// <summary>
+    ///     Not read since 0.6.0, and never to be used for anything else. Written as an empty list: the
+    ///     servers up to 0.5.2 download every new baseline of this version and refuse one without it.
+    /// </summary>
+    [Key(4)]
+    public SerializedEnumValues[] Unread { get; set; } = [];
+
     [Key(5)] public SerializedEnumValues[] FileTypeMap { get; set; } = [];
     [Key(6)] public SerializedGroupMemberships[] GroupMemberships { get; set; } = [];
     [Key(7)] public string[] AssetFiles { get; set; } = [];
