@@ -40,7 +40,7 @@
   "config.localisation.format.enumItemLabels.1": "CSV",
   "config.localisation.format.enumItemLabels.2": "XML",
   "config.localisation.format.enumItemLabels.3": "NLS",
-  "config.localisation.format.markdownDescription": "Default format offered when initialising a new localisation project. Only used when the `.pgproj` does not already declare a `localisation` node - an existing project's own declared format always wins.\n\nTo change an existing project's format, run **EaWEdit: Set Localisation Project Format**, or use the button in the Localisation view's title bar.",
+  "config.localisation.format.markdownDescription": "Default format offered when initialising a new localisation project. Only used when the `.pgproj` does not already declare a `localisation` node - an existing project's own declared format always wins.\n\nTo change an existing project's format, run **EaWEdit: Set Localisation Project Format**, or use **Set localisation project format** on the Text or Credits list of the Mod Browser.",
   "config.localisation.format.markdownEnumDescriptions.0": "The game's proprietary *.DAT format.\n\n*Not recommended if the project is being worked on by multiple people.*",
   "config.localisation.format.markdownEnumDescriptions.1": "A comma-separated file per language. Recommended.",
   "config.localisation.format.markdownEnumDescriptions.2": "An XML file used by the [Empire at War Text Editor](https://www.nexusmods.com/starwarsempireatwar/mods/1859)",

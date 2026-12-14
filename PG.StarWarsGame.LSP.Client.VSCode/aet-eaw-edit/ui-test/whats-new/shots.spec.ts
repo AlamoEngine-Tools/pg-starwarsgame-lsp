@@ -1,6 +1,10 @@
-// The highlight frames of the What's New page, each 1920x1080: the Mod Browser in the two-project
-// workspace, and a Lua file beside an XML file with their findings and a hover. AET_SHOT picks one
-// ("browser", "editors", "probe"); unset, both frames are taken.
+// The highlight frames of the What's New page, each 1920x1080, by release (AET_SHOT_RELEASE).
+// 0.5.0: the Mod Browser in the two-project workspace ("browser"), and a Lua file beside an XML file with
+// their findings and a hover ("editors").
+// 0.6.0: the Mod Browser on a campaign's story ("campaign"), the sound player on an SFX event ("sound"), the
+// story graph zoomed in on its events ("story"), and a unit in the unit preview with the handles of a turret
+// ("unit").
+// AET_SHOT picks one frame by that name, or "probe"; unset, every frame of the release is taken.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -8,7 +12,7 @@ import { browser } from "@wdio/globals";
 import { repo } from "../paths.js";
 import { clearNotifications, projectsReady } from "../protocol.js";
 import { openOutline, openRow, railClick, railExpand, search, selectRow, tableReady } from "../specs/modBrowser.js";
-import { closeAll, inNewestWebview } from "../specs/storyGraph.js";
+import { closeAll, graphLoaded, inNewestWebview, openStoryGraph, pressFootTool, zoomPercent } from "../specs/storyGraph.js";
 
 const EAW = "Empire at War - Vanilla";
 const storagePath = path.join("C:\\temp\\aet-vscode", "whats-new-ui");
@@ -16,6 +20,12 @@ const storagePath = path.join("C:\\temp\\aet-vscode", "whats-new-ui");
 const release = process.env.AET_SHOT_RELEASE ?? "0.5.0";
 const out = path.resolve(import.meta.dirname, "..", "..", "media", "whats-new", release);
 const shot = process.env.AET_SHOT ?? "all";
+// The frames of each release; one that is not listed is taken only when AET_SHOT names it.
+const FRAMES: Record<string, string[]> = {
+    "0.5.0": ["browser", "editors"],
+    "0.6.0": ["campaign", "sound", "story", "unit"],
+};
+const wanted = (name: string): boolean => shot === name || (shot === "all" && (FRAMES[release] ?? []).includes(name));
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
@@ -25,6 +35,13 @@ const needle = new RegExp(process.env.AET_SHOT_NEEDLE ?? 'Find_Object_Type\\("Re
 // The token under the pointer for the hover card, on the line the needle brings into view.
 const hoverToken = process.env.AET_SHOT_HOVER ?? "Find_Object_Type";
 const object = process.env.AET_SHOT_OBJECT ?? "Star_Destroyer";
+// The 0.6.0 frames: a story of the base game, an SFX event with several samples, and a unit with turrets.
+const campaign = process.env.AET_SHOT_CAMPAIGN ?? "Full_Story_Campaign_Rebel";
+const faction = process.env.AET_SHOT_FACTION ?? "Rebel";
+const sfxEvent = process.env.AET_SHOT_SFX_EVENT ?? "Unit_X_Wing_Death_SFX";
+const unit = process.env.AET_SHOT_UNIT ?? "Gargantuan_Battle_Platform";
+const turret = process.env.AET_SHOT_TURRET ?? "hardpoint:HP_Gargantuan_Main_Turret_Front";
+const storyZoom = Number(process.env.AET_SHOT_STORY_ZOOM ?? 70);
 // The vanilla files are clean, so each editor gets a slip of the kind a modder makes, in the buffer only:
 // a misspelt tag and a misspelt object name in the XML, a misspelt object name in the script.
 type Edits = [pattern: string, replacement: string][];
@@ -100,6 +117,41 @@ async function command(id: string, ...args: unknown[]): Promise<void> {
     );
 }
 
+/** Starts a command without waiting for it: one that opens a panel returns only once the panel is up. */
+async function start(id: string, ...args: unknown[]): Promise<void> {
+    await browser.executeWorkbench(
+        (vscode, id: string, args: unknown[]) => {
+            void vscode.commands.executeCommand(id, ...args);
+        },
+        id,
+        args,
+    );
+}
+
+/**
+ * Puts a file of a project in front. A command that names no project goes to the project of the document
+ * in front, and asks when there is none; the first XML file of the project's data serves.
+ */
+async function inFront(project: "eaw" | "foc"): Promise<void> {
+    const folder = path.join(repo, project, "Data", "Xml");
+    const file = fs.readdirSync(folder).find((f) => f.toLowerCase().endsWith(".xml"));
+    if (!file) throw new Error(`No XML file in ${folder}`);
+    await browser.executeWorkbench(async (vscode, file: string) => {
+        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)), { preview: false });
+    }, path.join(folder, file));
+    await browser.pause(1000);
+}
+
+/**
+ * Leaves the panel in front as the only tab, with the side bar closed: the frame shows the panel alone, and
+ * no file that was opened to reach it.
+ */
+async function alone(): Promise<void> {
+    await command("workbench.action.closeOtherEditors");
+    await command("workbench.action.closeSidebar");
+    await browser.pause(1500);
+}
+
 describe("What's New frames", () => {
     before(async () => {
         console.log("waiting for both projects");
@@ -155,7 +207,7 @@ describe("What's New frames", () => {
         });
     }
 
-    if (shot === "all" || shot === "browser") {
+    if (wanted("browser")) {
         it("frames the Mod Browser in the two-project workspace", async () => {
             await openOutline("Game Data", EAW);
             await inNewestWebview(async () => {
@@ -180,7 +232,7 @@ describe("What's New frames", () => {
         });
     }
 
-    if (shot === "all" || shot === "editors") {
+    if (wanted("editors")) {
         it("frames a Lua file beside an XML file", async () => {
             await command("workbench.view.explorer");
             await command("workbench.files.action.collapseExplorerFolders");
@@ -246,6 +298,127 @@ describe("What's New frames", () => {
             await token.moveTo();
             await browser.pause(2500);
             await capture("lua-and-xml", true);
+        });
+    }
+
+    if (wanted("campaign")) {
+        it("frames the Mod Browser on a campaign's story", async () => {
+            await inFront("eaw");
+            // Open Story Graph opens the story's page in the Mod Browser, beneath its campaign.
+            await start("aet-eaw-edit.lsp.openStoryGraph", { campaignName: campaign, factionName: faction });
+            await inNewestWebview(async () => {
+                await (await browser.$('nav.preview-actions .dock-tile[title="Open story graph"]')).waitForExist({
+                    timeout: 120_000,
+                    timeoutMsg: `The Mod Browser did not open the story of ${faction} in ${campaign}`,
+                });
+                await browser.pause(3000);
+            });
+            await alone();
+            await capture("mod-browser");
+            await closeAll();
+        });
+    }
+
+    if (wanted("sound")) {
+        it("frames the sound player on an SFX event", async () => {
+            await inFront("eaw");
+            await start("aet-eaw-edit.lsp.playSound", sfxEvent, null, "SFXEvent");
+            await inNewestWebview(async () => {
+                await (await browser.$("canvas")).waitForExist({
+                    timeout: 120_000,
+                    timeoutMsg: `The sound player drew no waveform for ${sfxEvent}`,
+                });
+                await browser.pause(4000);
+            });
+            await alone();
+            await capture("sound-player");
+            await closeAll();
+        });
+    }
+
+    if (wanted("story")) {
+        it("frames the story graph zoomed in on its events", async () => {
+            await inFront("eaw");
+            await openStoryGraph(campaign, faction);
+            await inNewestWebview(async () => {
+                await graphLoaded();
+                for (let i = 0; i < 20 && (await zoomPercent()) < storyZoom; i++) {
+                    await pressFootTool("Zoom in");
+                }
+                console.log(`story graph at ${await zoomPercent()}%`);
+                await browser.pause(2000);
+            });
+            await alone();
+            await capture("story-graph");
+            await closeAll();
+        });
+    }
+
+    if (wanted("unit")) {
+        it("frames a unit in the unit preview with the handles of a turret", async () => {
+            await inFront("foc");
+            await start("aet-eaw-edit.lsp.previewAssembledUnit", unit);
+            await inNewestWebview(async () => {
+                await browser.waitUntil(
+                    async () =>
+                        browser.execute(
+                            (id: string) =>
+                                (
+                                    window as unknown as {
+                                        aetDebugViewport?: { turret: { turretHandleNodes: Map<string, unknown> } };
+                                    }
+                                ).aetDebugViewport?.turret.turretHandleNodes.has(id) === true,
+                            turret,
+                        ),
+                    { timeout: 300_000, interval: 1000, timeoutMsg: `The preview of ${unit} has no turret ${turret}` },
+                );
+                await browser.pause(6000);
+            });
+            await alone();
+            await clearNotifications();
+            await inNewestWebview(async () => {
+                // Pointing at a turret draws its handles: the turret's bone, as an offset from the canvas's middle.
+                const at = await browser.execute((id: string) => {
+                    type V3 = { clone(): V3; project(camera: unknown): V3; x: number; y: number };
+                    type Node = { getWorldPosition(v: V3): V3; position: { constructor: new () => V3 } };
+                    const v = (
+                        window as unknown as {
+                            aetDebugViewport: {
+                                turret: { turretHandleNodes: Map<string, { yaw: { bone: Node } }> };
+                                camera: unknown;
+                                canvas: HTMLCanvasElement;
+                            };
+                        }
+                    ).aetDebugViewport;
+                    const bone = v.turret.turretHandleNodes.get(id)!.yaw.bone;
+                    const p = new bone.position.constructor();
+                    bone.getWorldPosition(p);
+                    const ndc = p.clone().project(v.camera);
+                    const rect = v.canvas.getBoundingClientRect();
+                    return { x: Math.round(ndc.x * 0.5 * rect.width), y: Math.round(-ndc.y * 0.5 * rect.height) };
+                }, turret);
+                // The pointer is left where it is: releasing the action would take it off the turret.
+                await browser
+                    .action("pointer")
+                    .move({ origin: await browser.$("canvas"), x: at.x, y: at.y })
+                    .pause(300)
+                    .perform(true);
+                await browser.pause(1500);
+                const drawn = await browser.execute(
+                    (id: string) =>
+                        (
+                            window as unknown as {
+                                aetDebugViewport: {
+                                    turret: { turretHandleNodes: Map<string, { yaw: { anchor: { visible: boolean } } }> };
+                                };
+                            }
+                        ).aetDebugViewport.turret.turretHandleNodes.get(id)!.yaw.anchor.visible,
+                    turret,
+                );
+                console.log(`pointer at ${at.x},${at.y} from the canvas's middle; handles drawn: ${drawn}`);
+            });
+            await capture("unit-preview", true);
+            await closeAll();
         });
     }
 });

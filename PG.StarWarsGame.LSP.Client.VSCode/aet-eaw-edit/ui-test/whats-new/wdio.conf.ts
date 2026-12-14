@@ -1,6 +1,8 @@
 // Takes the What's New page's highlight screenshots through the VS Code UI: one window at 1920x1080 on a
 // workspace of the two vanilla projects, the extension under development. Local only, like the protocol
-// tests; the frames land in media/whats-new/<version>/ and ship inside the VSIX.
+// tests; the frames land in media/whats-new/<version>/ and ship inside the VSIX. The npm script starts the
+// run through ui-test/offDesktop.ps1, so the window opens on the UI tests' own desktop and never takes the
+// foreground from whoever is at the machine.
 //
 //   npm run screenshots:whats-new              every frame
 //   AET_SHOT=probe npm run screenshots:whats-new
