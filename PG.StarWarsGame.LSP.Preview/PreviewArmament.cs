@@ -19,20 +19,6 @@ public enum PreviewWeaponSource
     Unit
 }
 
-/// <summary>How the engine chooses which fire point a shot leaves from.</summary>
-public enum PreviewFirePointMode
-{
-    /// <summary>Each bone in turn, one per volley. What every shipped hardpoint does.</summary>
-    CycleBones,
-
-    /// <summary>
-    ///     Any random point along the line between the fire bones, in their direction. Set by
-    ///     <c>Randomize_Between_Fire_Bones</c>, which says No on all 8 shipped uses - so the preview
-    ///     is the first place anyone will see this branch drawn.
-    /// </summary>
-    RandomAlongLine
-}
-
 /// <summary>
 ///     One weapon: everything needed to draw its arc and describe its cadence.
 /// </summary>
@@ -64,7 +50,6 @@ public sealed record PreviewWeapon(
     string? HardpointId,
     string Label,
     IReadOnlyList<string> FireBones,
-    PreviewFirePointMode FirePointMode,
     bool FiresForward,
     string? ProjectileType,
     float? Damage,
@@ -81,7 +66,6 @@ public sealed record PreviewWeapon(
     float? RechargeSeconds,
     IReadOnlyList<string> FireModes,
     PreviewTurret? Turret,
-    string? FireSfxEvent,
     // The arc while DEPLOYED, as full angles, or null for a weapon whose unit is never deployed.
     // Only a unit with Deploys and the walk locomotor is ever deployed, and while it is the
     // engine reads Deployed_Turret_*_Extent_Degrees in place of the normal pair - defaults 360
@@ -239,11 +223,7 @@ public sealed record PreviewProjectile(
     string? ModelFile,
     float? Width,
     float? Length,
-    string? TextureSlot,
-    string? LaserColor,
     float? Speed,
-    float? MaxFlightDistance,
-    float? MaxRateOfTurn,
     float? Damage,
     string? DamageType,
     string? Category,
@@ -261,7 +241,4 @@ public sealed record PreviewProjectile(
     // apply their full damage anywhere inside the radius.
     bool BlastAreaDropoff,
     // How many concentric bands the falloff is quantised into.
-    int? BlastAreaDropoffTiers,
-    string? DetonationParticles,
-    string? ShieldAbsorbParticles,
-    string? DetonateSfxEvent);
+    int? BlastAreaDropoffTiers);

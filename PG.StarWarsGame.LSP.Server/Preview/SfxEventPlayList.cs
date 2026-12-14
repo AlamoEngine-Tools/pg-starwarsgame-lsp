@@ -10,8 +10,8 @@ namespace PG.StarWarsGame.LSP.Server.Preview;
 /// <summary>
 ///     What the sound player plays for an SFX event (#499), read from the event's effective object - its
 ///     presets copied as the engine copies them: the pre, primary and post sample lists, each in the order
-///     written with its repeats, the text keys, and the <c>Localize</c> and <c>Play_Sequentially</c>
-///     switches the play rules read.
+///     written with its repeats, the samples' texts, and the <c>Play_Sequentially</c> switch the play rules
+///     read.
 /// </summary>
 /// <remarks>
 ///     The public baseline carries the game's object names, never their tags, so a shipped event's lists are
@@ -39,9 +39,8 @@ public static class SfxEventPlayList
 
         var samples = Names(effective, "Samples");
         var textIds = Names(effective, "Text_ID");
-        var localize = effective.BoolOf("Localize");
         // Paired only where the game's load check passes: a localized event, one key a sample.
-        IReadOnlyList<SampleText> sampleTexts = localize && textIds.Count == samples.Count
+        IReadOnlyList<SampleText> sampleTexts = effective.BoolOf("Localize") && textIds.Count == samples.Count
             ? [.. textIds.Select(key => new SampleText(key, texts?.GetValue(key)))]
             : [];
 
@@ -50,17 +49,15 @@ public static class SfxEventPlayList
             effective.ObjectId,
             null,
             effective.CopiesPreset ? [.. effective.Chain.Skip(1)] : [],
-            localize,
             effective.BoolOf("Play_Sequentially"),
             Names(effective, "Pre_Samples"),
             samples,
-            Names(effective, "Post_Samples"),
-            textIds) { SampleTexts = sampleTexts };
+            Names(effective, "Post_Samples")) { SampleTexts = sampleTexts };
     }
 
     private static GetSfxEventResult Empty(string name, bool found, string reason)
     {
-        return new GetSfxEventResult(found, name, reason, [], false, false, [], [], [], []);
+        return new GetSfxEventResult(found, name, reason, [], false, [], [], []);
     }
 
     // Every name a list tag holds, across its occurrences, in the order written; a repeat is kept, since

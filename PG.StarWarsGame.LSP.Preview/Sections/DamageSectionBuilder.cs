@@ -53,17 +53,12 @@ public sealed class DamageSectionBuilder(
     ///     is the defensive half of the damage model and the only half that comes from the file.
     ///     Only the two armor COLUMNS this target uses are sent; see <see cref="PreviewTargetDefence" />.
     /// </remarks>
-    public PreviewTargetDefence Defence(GameIndex index,
-        EffectiveObject effective, IReadOnlyList<PreviewHardpoint> hardpoints)
+    public PreviewTargetDefence Defence(GameIndex index, EffectiveObject effective)
     {
         var table = PreviewDamageTable.From(index, tagSource);
 
         var armor = effective.ValueOf("Armor_Type");
         var shieldArmor = effective.ValueOf("Shield_Armor_Type");
-
-        // Only the hardpoints that can actually die. An indestructible one can never be part of a
-        // death, so counting its health would put a floor under the bar that nothing could remove.
-        var destructible = hardpoints.Where(h => h.IsDestroyable).ToList();
 
         return new PreviewTargetDefence(
             IsShielded(effective),
@@ -72,7 +67,6 @@ public sealed class DamageSectionBuilder(
             effective.FloatOf("Shield_Points"),
             effective.FloatOf("Tactical_Health"),
             effective.FloatOf("Energy_Capacity"),
-            destructible.Count == 0 ? null : destructible.Sum(h => h.Health ?? 0f),
             DiesWithHardpoints(effective),
             HullVsHardpointsConstraint(index),
             table.FactorsFor(armor),
@@ -240,8 +234,6 @@ public sealed class DamageSectionBuilder(
     public List<PreviewDeathClone> DeathClones(GameIndex index,
         EffectiveObjectResolver resolver, EffectiveObject effective, List<PreviewProblem> problems)
     {
-        // On the OBJECT, not on the row, so it is the same answer for every clone it names.
-        var playsIdle = effective.BoolOf("Should_Death_Clone_Play_Idle");
         var clones = new List<PreviewDeathClone>();
 
         foreach (var tag in effective.Tags.Where(t =>
@@ -262,7 +254,7 @@ public sealed class DamageSectionBuilder(
                 // and the game says nothing about it.
                 problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewDeathCloneNotDefined,
                     messages.Format("PreviewScene_DeathCloneNotDefinedThis", row[1])));
-                clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], null, playsIdle));
+                clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], null));
                 continue;
             }
 
@@ -270,7 +262,7 @@ public sealed class DamageSectionBuilder(
 
             // Its OWN model's clips and effects. Everything else on the wire describes the subject,
             // and a clone is a replacement for it rather than a piece of it.
-            clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], model, playsIdle,
+            clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], model,
                 model is null ? [] : AnimationSectionBuilder.AnimationsFor(index, assets.Names, model),
                 model is null ? [] : _parts.ProxiesOf(model, row[1], [], problems),
                 // The clone's OWN scale, read off the resolved clone - variants included - through

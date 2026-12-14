@@ -366,7 +366,6 @@ const detail = (over: Partial<ModelDetail> = {}): ModelDetail => ({
             name: "hull",
             boneIndex: 3,
             visible: true,
-            collidable: true,
             alt: null,
             lod: null,
             boundsMin: [-1, -2, -3],

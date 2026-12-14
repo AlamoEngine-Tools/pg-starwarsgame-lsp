@@ -190,8 +190,7 @@ public sealed class GetPreviewSceneHandler(
                     request.AnimationSet));
 
         return new GetPreviewSceneResult(PreviewScene.NotFound(
-            string.Empty, messages.Format("PreviewHandlers_NoObjectModelAnimationWas"),
-            assets.Tiers));
+            string.Empty, messages.Format("PreviewHandlers_NoObjectModelAnimationWas")));
     }
 
     /// <summary>

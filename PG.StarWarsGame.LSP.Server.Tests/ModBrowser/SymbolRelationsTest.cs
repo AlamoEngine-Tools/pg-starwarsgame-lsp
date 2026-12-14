@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using Newtonsoft.Json.Linq;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -368,6 +369,16 @@ public sealed class SymbolRelationsTest
         Assert.Null(destroyer.VariantOf);
         Assert.Equal("Star_Destroyer", variant.VariantOf);
         Assert.Null(shipped.Location);
+    }
+
+    /// <summary>The preview's header sends what an entry is a variant of; the opened entry itself does not.</summary>
+    [Fact]
+    public void AnOpenedObject_DoesNotSendWhatItIsAVariantOf()
+    {
+        var sent = JObject.FromObject(Relations().Node(Page, "Star_Destroyer_Mk2"));
+
+        Assert.NotNull(sent[nameof(GetSymbolNodeResult.Location)]);
+        Assert.Null(sent[nameof(GetSymbolNodeResult.VariantOf)]);
     }
 
     [Fact]

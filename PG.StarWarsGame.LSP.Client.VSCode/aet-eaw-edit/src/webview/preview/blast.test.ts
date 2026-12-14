@@ -15,11 +15,7 @@ function projectile(over: Partial<PreviewProjectile> = {}): PreviewProjectile {
         modelFile: null,
         width: null,
         length: null,
-        textureSlot: null,
-        laserColor: null,
         speed: null,
-        maxFlightDistance: null,
-        maxRateOfTurn: null,
         damage: 50,
         damageType: "Damage_Default",
         category: null,
@@ -31,9 +27,6 @@ function projectile(over: Partial<PreviewProjectile> = {}): PreviewProjectile {
         blastAreaMaxVictims: null,
         blastAreaDropoff: false,
         blastAreaDropoffTiers: null,
-        detonationParticles: null,
-        shieldAbsorbParticles: null,
-        detonateSfxEvent: null,
         ...over,
     };
 }

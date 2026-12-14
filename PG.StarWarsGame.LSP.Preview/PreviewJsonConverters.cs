@@ -43,15 +43,13 @@ public sealed class PreviewEnumConverter : JsonConverter
         typeof(PreviewPartOrigin),
         typeof(PreviewParticleGate),
         typeof(PreviewWeaponSource),
-        typeof(PreviewFirePointMode),
         typeof(PreviewProjectileRender),
         typeof(AlamoSpawnShape),
         typeof(AlamoTrackInterpolation),
         typeof(AlamoTrackChannel),
         typeof(AlamoParticleBlendMode),
         typeof(AlamoGroundBehavior),
-        typeof(AlamoEmitFromMesh),
-        typeof(AlamoParticleNoticeKind)
+        typeof(AlamoEmitFromMesh)
     ];
 
     /// <summary>The preview protocol is server-to-client only; nothing sends these back.</summary>

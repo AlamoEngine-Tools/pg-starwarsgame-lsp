@@ -39,32 +39,11 @@ public sealed record GetStoryPlotsResult(IReadOnlyList<StoryCampaignDto> Campaig
 
 // Set is the Campaign_Set grouping value (a referenceGroup key) this campaign belongs to, sourced
 // from the workspace group index; null when the campaign declares no Campaign_Set.
-/// <param name="PlayerFaction">
-///     <c>Starting_Active_Player</c> - the faction the human plays, and what a <c>Campaign_Set</c>
-///     picks its member by. Null when the campaign names none.
-/// </param>
-/// <param name="DefinitionUri">The document declaring the campaign, or null when it is not indexed.</param>
-/// <param name="DefinitionLine">0-based line of the <c>&lt;Campaign&gt;</c> element in that document.</param>
-/// <param name="SetLine">
-///     0-based line of the <c>Campaign_Set</c> value in <paramref name="DefinitionUri" />: where a
-///     rename of the set is asked. Null when the campaign declares no set, and when its definition
-///     is not the project's to write - the game's, or a dependency's.
-/// </param>
-/// <param name="SetColumn">0-based column of that value; null whenever <paramref name="SetLine" /> is.</param>
 public sealed record StoryCampaignDto(
     string Name,
     IReadOnlyList<StoryFactionDto> Factions,
-    string? Set = null,
-    string? PlayerFaction = null,
-    string? DefinitionUri = null,
-    int? DefinitionLine = null,
-    int? SetLine = null,
-    int? SetColumn = null);
+    string? Set = null);
 
-/// <param name="Control">
-///     The faction's <c>AI_Player_Control</c> player type as written (<c>BasicEmpire</c>, <c>None</c>,
-///     <c>Human</c>, ...), or null when the campaign has no pair for it.
-/// </param>
 [PublicAPI]
 public sealed record StoryFactionDto(
     string Faction,
@@ -73,14 +52,11 @@ public sealed record StoryFactionDto(
     IReadOnlyList<StoryLuaScriptDto> LuaScripts,
     // The faction's tactical battles in the order the galactic story reaches them; each opens as
     // its own graph through getStoryGraph's Scope.
-    IReadOnlyList<StoryBattleDto>? Battles = null,
-    string? Control = null);
+    IReadOnlyList<StoryBattleDto>? Battles = null);
 
 /// <param name="Key">The scope key for getStoryGraph.</param>
 /// <param name="Label">The plot manifest's file name without extension.</param>
-/// <param name="EntryEventIds">The galactic event node ids whose reward links the battle in.</param>
 /// <param name="Rank">0-based order in which the galactic story reaches the battle.</param>
-/// <param name="Threads">The battle's thread document URIs.</param>
 /// <param name="Threads">
 ///     The battle's plot files as its tactical manifest lists them, each with the document it
 ///     resolved to. The faction's own thread list never carries these.
@@ -93,7 +69,6 @@ public sealed record StoryFactionDto(
 public sealed record StoryBattleDto(
     string Key,
     string Label,
-    IReadOnlyList<string> EntryEventIds,
     int Rank,
     IReadOnlyList<StoryPlotThreadDto> Threads,
     IReadOnlyList<StoryLuaScriptDto>? LuaScripts = null);

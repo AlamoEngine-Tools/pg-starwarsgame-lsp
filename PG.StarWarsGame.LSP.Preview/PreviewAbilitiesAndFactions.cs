@@ -92,5 +92,4 @@ public sealed record PreviewAbility(
 public sealed record PreviewFaction(
     string Name,
     PreviewRgba? Color,
-    PreviewRgba? NoColorizationColor,
-    PreviewRgba? DisplayFontColor);
+    PreviewRgba? NoColorizationColor);

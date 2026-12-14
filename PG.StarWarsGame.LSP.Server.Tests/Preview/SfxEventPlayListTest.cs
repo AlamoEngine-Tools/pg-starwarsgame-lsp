@@ -38,19 +38,15 @@ public sealed class SfxEventPlayListTest
         Assert.Equal(["pre.wav"], list.PreSamples);
         Assert.Equal(["a.wav", "b.wav", "c.wav", "a.wav"], list.Samples);
         Assert.Equal(["post_1.wav", "post_2.wav"], list.PostSamples);
-        Assert.Equal(["TEXT_SFX_A", "TEXT_SFX_B"], list.TextIds);
     }
 
     [Fact]
-    public void From_ReadsTheTwoSwitchesThePlayRulesNeed()
+    public void From_ReadsTheSwitchThePlayRulesNeed()
     {
-        var on = SfxEventPlayList.From(Event(Tag("Localize", "Yes"), Tag("Play_Sequentially", "Yes")), true,
-            TestCatalogues.English);
+        var on = SfxEventPlayList.From(Event(Tag("Play_Sequentially", "Yes")), true, TestCatalogues.English);
         var off = SfxEventPlayList.From(Event(Tag("Samples", "a.wav")), true, TestCatalogues.English);
 
-        Assert.True(on.Localize);
         Assert.True(on.PlaySequentially);
-        Assert.False(off.Localize);
         Assert.False(off.PlaySequentially);
     }
 

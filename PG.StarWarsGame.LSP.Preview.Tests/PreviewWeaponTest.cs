@@ -60,7 +60,6 @@ public sealed class PreviewWeaponTest
         Assert.Equal(45f, weapon.Damage);
         Assert.Equal("Damage_Ship_Laser", weapon.DamageType);
         Assert.Equal("Proj_Ship_Small_Laser_Cannon_Green", weapon.ProjectileType);
-        Assert.Equal("SFX_Laser", weapon.FireSfxEvent);
         Assert.Equal(3f, weapon.RechargeSeconds);
     }
 
@@ -74,25 +73,6 @@ public sealed class PreviewWeaponTest
         // it could, so the gates travel rather than being collapsed to a boolean here.
         Assert.Contains("Fire_When_Deployed", weapon.FireModes);
         Assert.DoesNotContain("Fire_When_Undeployed", weapon.FireModes);
-    }
-
-    [Fact]
-    public void BuildForObject_DefaultsToCyclingItsFireBones()
-    {
-        var weapon = Assert.Single(Build().Weapons);
-
-        // Randomize_Between_Fire_Bones is a HARDPOINT tag and says No on all 8 shipped uses, so
-        // cycling is the case every real mount takes.
-        Assert.Equal(PreviewFirePointMode.CycleBones, weapon.FirePointMode);
-    }
-
-    [Fact]
-    public void BuildForObject_HonoursRandomizeBetweenFireBones()
-    {
-        var scene = Build(("Randomize_Between_Fire_Bones", "Yes"));
-        var weapon = Assert.Single(scene.Weapons);
-
-        Assert.Equal(PreviewFirePointMode.RandomAlongLine, weapon.FirePointMode);
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using JetBrains.Annotations;
+using Newtonsoft.Json;
 
 namespace PG.StarWarsGame.LSP.Server.Encyclopedia;
 
@@ -30,9 +31,8 @@ public static class EncyclopediaTextAlignment
 }
 
 /// <summary>How one text row of the popup is drawn.</summary>
-/// <param name="Component">The CommandBarComponent name this came from, for diagnostics.</param>
 /// <param name="FontName">Font family, e.g. <c>Arial</c> or <c>Arial Bold</c>.</param>
-/// <param name="FontPointSize">Point size before <paramref name="Scale" />.</param>
+/// <param name="FontPointSize">Point size before <paramref name="Scale" />. The server's own: the card draws <paramref name="FontUnits" />.</param>
 /// <param name="Scale">Multiplier the engine applies to the point size.</param>
 /// <param name="TextColor">Glyph colour.</param>
 /// <param name="Alignment">Resolved from the justify tags' presence.</param>
@@ -63,9 +63,8 @@ public static class EncyclopediaTextAlignment
 /// </param>
 [PublicAPI]
 public sealed record EncyclopediaTextStyle(
-    string Component,
     string FontName,
-    double FontPointSize,
+    [property: JsonIgnore] double FontPointSize,
     double Scale,
     EncyclopediaRgba TextColor,
     string Alignment,
@@ -100,16 +99,16 @@ public sealed record EncyclopediaTextStyle(
 ///     asset of 26 units, which at the reference scale above puts the slot at 26 * 0.66 / 0.75, or
 ///     about 23 units.
 /// </param>
-/// <param name="BackdropColor">Tint applied to the frame behind the text.</param>
 /// <param name="BackdropTextureName">
 ///     <c>encyclopedia_back</c>'s <c>Blank_Texture_Name</c> - the atlas entry the card's backdrop is
 ///     drawn from. Data rather than a constant: unlike <c>E_TOPBAR</c>, <c>E_LINE</c>,
 ///     <c>E_AGAINST_FRAME</c> and <c>E_UNIT_AGAINST</c>, which appear in no shipped XML and so are
-///     genuinely engine-fixed, this one is named in the file and a reskin renames it.
+///     genuinely engine-fixed, this one is named in the file and a reskin renames it. The server cuts
+///     the picture out; the name itself is not sent.
 /// </param>
 /// <param name="FactionFrameTextureNames">
 ///     <c>encyclopedia_back</c>'s <c>Icon_Alternate_Texture_Name</c>, in list order - the faction
-///     frames drawn over the card, one per faction slot.
+///     frames drawn over the card, one per faction slot. Cut out by the server like the backdrop.
 /// </param>
 /// <param name="Header">The name row (<c>encyclopedia_header_text</c>).</param>
 /// <param name="Body">The body rows (<c>encyclopedia_text</c>).</param>
@@ -123,9 +122,8 @@ public sealed record EncyclopediaLayout(
     double OffsetY,
     double IconScale,
     double AbilityIconScale,
-    EncyclopediaRgba BackdropColor,
-    string BackdropTextureName,
-    IReadOnlyList<string> FactionFrameTextureNames,
+    [property: JsonIgnore] string BackdropTextureName,
+    [property: JsonIgnore] IReadOnlyList<string> FactionFrameTextureNames,
     EncyclopediaTextStyle Header,
     EncyclopediaTextStyle Body,
     EncyclopediaTextStyle RightText,

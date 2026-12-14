@@ -30,7 +30,7 @@ public sealed class PreviewProblemIdTest
     [Fact]
     public void SubjectThatDoesNotResolve_NamesItsId()
     {
-        var scene = PreviewScene.NotFound("Nowhere_Unit", "no such object", new GameAssetTiers(0, false, false, 0));
+        var scene = PreviewScene.NotFound("Nowhere_Unit", "no such object");
 
         Assert.Equal(DiagnosticIds.PreviewSubjectNotFound,
             Assert.Single(scene.Problems).DiagnosticId);

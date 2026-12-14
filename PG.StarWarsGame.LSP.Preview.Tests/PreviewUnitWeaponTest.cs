@@ -98,14 +98,6 @@ public sealed class PreviewUnitWeaponTest
     }
 
     [Fact]
-    public void BuildForObject_AlwaysCyclesForAUnitWeapon()
-    {
-        // Randomize_Between_Fire_Bones is a HardPoint parameter; it is not on GameObjectType at all,
-        // so this case has no other branch.
-        Assert.Equal(PreviewFirePointMode.CycleBones, Assert.Single(Fighter().Weapons).FirePointMode);
-    }
-
-    [Fact]
     public void BuildForObject_CarriesFiresForward()
     {
         var scene = Build(

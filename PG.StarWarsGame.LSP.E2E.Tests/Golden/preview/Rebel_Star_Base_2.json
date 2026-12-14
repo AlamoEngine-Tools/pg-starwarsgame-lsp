@@ -280,12 +280,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 247,
-        "G": 201,
-        "B": 13,
-        "A": 255
       }
     },
     {
@@ -300,12 +294,6 @@
         "R": 231,
         "G": 221,
         "B": 67,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
         "A": 255
       }
     },
@@ -322,12 +310,6 @@
         "G": 105,
         "B": 59,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 185,
-        "G": 40,
-        "B": 39,
-        "A": 255
       }
     },
     {
@@ -342,12 +324,6 @@
         "R": 255,
         "G": 255,
         "B": 255,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 24,
-        "G": 133,
-        "B": 251,
         "A": 255
       }
     },
@@ -364,12 +340,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
-        "A": 255
       }
     },
     {
@@ -385,12 +355,6 @@
         "G": 255,
         "B": 255,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 128,
-        "G": 128,
-        "B": 128,
-        "A": 255
       }
     },
     {
@@ -402,12 +366,6 @@
         "A": 255
       },
       "NoColorizationColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
-      },
-      "DisplayFontColor": {
         "R": 153,
         "G": 21,
         "B": 223,
@@ -427,23 +385,10 @@
         "G": 21,
         "B": 223,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
       }
     }
   ],
   "Problems": [],
-  "Tiers": {
-    "WorkspaceRootCount": 2,
-    "HasBaseGamePath": true,
-    "HasExpansionPath": true,
-    "ArchiveCount": 29,
-    "CanResolveShippedAssets": true
-  },
   "AnimationSource": null,
   "Cameras": [
     {
@@ -533,7 +478,6 @@
     "ShieldPoints": 750,
     "TacticalHealth": 2200,
     "EnergyCapacity": 5000,
-    "HardpointHealthTotal": 4350,
     "DiesWithHardpoints": true,
     "HullVsHardpointsConstraint": 0.2,
     "HullFactors": {
@@ -793,7 +737,6 @@
       "DamageType": "Damage_Normal",
       "ObjectId": "Rebel_Star_Base_2_Death_Clone",
       "ModelFile": "RB_station_02_break.alo",
-      "PlaysIdle": false,
       "ScaleFactor": 1,
       "PersistenceSeconds": 34,
       "FadeSeconds": null,
@@ -1488,11 +1431,7 @@
       "ModelFile": "W_concussion_missile.alo",
       "Width": null,
       "Length": null,
-      "TextureSlot": null,
-      "LaserColor": null,
       "Speed": 7,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 3,
       "Damage": 18,
       "DamageType": "Damage_Con_Missile",
       "Category": "MISSILE",
@@ -1503,10 +1442,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Conc_Missile_Detonation_Particle",
-      "ShieldAbsorbParticles": null,
-      "DetonateSfxEvent": "SFX_Concussion_Missile_Detonation"
+      "BlastAreaDropoffTiers": null
     },
     {
       "Id": "Proj_Ship_Large_Laser_Cannon_Red",
@@ -1514,11 +1450,7 @@
       "ModelFile": "W_LASER_LARGE.ALO",
       "Width": 1.6,
       "Length": 20,
-      "TextureSlot": "0,0",
-      "LaserColor": null,
       "Speed": 25,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 0,
       "Damage": 10,
       "DamageType": null,
       "Category": "Laser",
@@ -1529,10 +1461,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Medium_Damage_Space",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Medium",
-      "DetonateSfxEvent": "SFX_Small_Damage_Detonation"
+      "BlastAreaDropoffTiers": null
     },
     {
       "Id": "Proj_Ship_Turbolaser_Red",
@@ -1540,11 +1469,7 @@
       "ModelFile": null,
       "Width": 5,
       "Length": 10,
-      "TextureSlot": "2,0",
-      "LaserColor": "238,71,54,255",
       "Speed": 25,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 0,
       "Damage": 15,
       "DamageType": "Damage_Turbolaser",
       "Category": "Laser",
@@ -1555,10 +1480,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Large_Damage_Space",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Large",
-      "DetonateSfxEvent": "SFX_Small_Damage_Detonation"
+      "BlastAreaDropoffTiers": null
     },
     {
       "Id": "Proj_Ship_Proton_Torpedo",
@@ -1566,11 +1488,7 @@
       "ModelFile": null,
       "Width": 5,
       "Length": 10,
-      "TextureSlot": "2,0",
-      "LaserColor": "238,71,54,255",
       "Speed": 5,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 3,
       "Damage": 20,
       "DamageType": "Damage_Proton_Torp",
       "Category": "MISSILE",
@@ -1581,10 +1499,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Conc_Missile_Detonation_Particle",
-      "ShieldAbsorbParticles": null,
-      "DetonateSfxEvent": "SFX_Proton_Torpedo_Detonation"
+      "BlastAreaDropoffTiers": null
     }
   ],
   "Weapons": [
@@ -1597,7 +1512,6 @@
         "FP01_CCM_00",
         "FP01_CCM_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Concussion_Missile",
       "Damage": null,
@@ -1612,7 +1526,6 @@
       "RechargeSeconds": 5,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Missile_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1625,7 +1538,6 @@
         "FP01_LC_00",
         "FP01_LC_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Large_Laser_Cannon_Red",
       "Damage": null,
@@ -1669,7 +1581,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Rebel_Ship_Laser_Cannon_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1682,7 +1593,6 @@
         "FP01_TBL_00",
         "FP01_TBL_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Turbolaser_Red",
       "Damage": null,
@@ -1726,7 +1636,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Turbo_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1739,7 +1648,6 @@
         "FP02_LC_00",
         "FP02_LC_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Large_Laser_Cannon_Red",
       "Damage": null,
@@ -1783,7 +1691,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Rebel_Ship_Laser_Cannon_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1796,7 +1703,6 @@
         "FP02_PRT_00",
         "FP02_PRT_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Proton_Torpedo",
       "Damage": null,
@@ -1811,7 +1717,6 @@
       "RechargeSeconds": 8,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Torpedo_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1824,7 +1729,6 @@
         "FP02_TBL_00",
         "FP02_TBL_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Turbolaser_Red",
       "Damage": null,
@@ -1868,7 +1772,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Turbo_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     }
@@ -1892,7 +1795,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Huge",
       "DeathExplosions": "Huge_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1914,7 +1816,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Huge",
       "DeathExplosions": "Huge_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1936,7 +1837,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Huge",
       "DeathExplosions": "Huge_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1958,7 +1858,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Huge",
       "DeathExplosions": "Huge_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     }

@@ -33,7 +33,6 @@ public sealed record StorySimStateDto(
     bool Running,
     int Tick,
     double Clock,
-    double ClockStepSeconds,
     IReadOnlyList<StorySimFlagDto> Flags,
     IReadOnlyList<StorySimNodeStateDto> Nodes,
     IReadOnlyList<StorySimInterventionDto> Interventions,
@@ -66,7 +65,7 @@ public sealed record StorySimStateDto(
     IReadOnlyList<string>? RuledOut = null)
 {
     public static StorySimStateDto NotRunning { get; } =
-        new(false, 0, 0, 1, [], [], [], [], [], [], 0, [], false, null, StorySimWorldDto.Empty, []);
+        new(false, 0, 0, [], [], [], [], [], [], 0, [], false, null, StorySimWorldDto.Empty, []);
 }
 
 /// <param name="Status">
@@ -155,10 +154,9 @@ public sealed record StorySimWorldDto(
     IReadOnlyList<StorySimFlagDto> Tech,
     IReadOnlyList<StorySimFlagDto> Credits,
     string? Era,
-    IReadOnlyList<StorySimFlagDto> Counters,
     IReadOnlyList<string> Objectives)
 {
-    public static StorySimWorldDto Empty { get; } = new([], [], [], [], null, [], []);
+    public static StorySimWorldDto Empty { get; } = new([], [], [], [], null, []);
 }
 
 /// <summary>One trace transition; lifecycles travel as their enum names, null when the step is not a lifecycle change.</summary>

@@ -163,12 +163,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 247,
-        "G": 201,
-        "B": 13,
-        "A": 255
       }
     },
     {
@@ -183,12 +177,6 @@
         "R": 231,
         "G": 221,
         "B": 67,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
         "A": 255
       }
     },
@@ -205,12 +193,6 @@
         "G": 105,
         "B": 59,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 185,
-        "G": 40,
-        "B": 39,
-        "A": 255
       }
     },
     {
@@ -225,12 +207,6 @@
         "R": 255,
         "G": 255,
         "B": 255,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 24,
-        "G": 133,
-        "B": 251,
         "A": 255
       }
     },
@@ -247,12 +223,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
-        "A": 255
       }
     },
     {
@@ -268,12 +238,6 @@
         "G": 255,
         "B": 255,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 128,
-        "G": 128,
-        "B": 128,
-        "A": 255
       }
     },
     {
@@ -285,12 +249,6 @@
         "A": 255
       },
       "NoColorizationColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
-      },
-      "DisplayFontColor": {
         "R": 153,
         "G": 21,
         "B": 223,
@@ -310,23 +268,10 @@
         "G": 21,
         "B": 223,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
       }
     }
   ],
   "Problems": [],
-  "Tiers": {
-    "WorkspaceRootCount": 2,
-    "HasBaseGamePath": true,
-    "HasExpansionPath": true,
-    "ArchiveCount": 29,
-    "CanResolveShippedAssets": true
-  },
   "AnimationSource": null,
   "Cameras": [],
   "ObjectType": null,
@@ -373,7 +318,6 @@
     "ShieldPoints": 700,
     "TacticalHealth": 3600,
     "EnergyCapacity": 3000,
-    "HardpointHealthTotal": 1300,
     "DiesWithHardpoints": true,
     "HullVsHardpointsConstraint": 0.2,
     "HullFactors": {
@@ -684,7 +628,6 @@
       "DamageType": "Damage_Normal",
       "ObjectId": "Nebulon_Death_Clone",
       "ModelFile": "RV_nebulonb_D.ALO",
-      "PlaysIdle": false,
       "ScaleFactor": 0.76,
       "PersistenceSeconds": null,
       "FadeSeconds": null,
@@ -1094,11 +1037,7 @@
       "ModelFile": null,
       "Width": 5,
       "Length": 10,
-      "TextureSlot": "2,0",
-      "LaserColor": "238,71,54,255",
       "Speed": 25,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 0,
       "Damage": 15,
       "DamageType": "Damage_Turbolaser",
       "Category": "Laser",
@@ -1109,10 +1048,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Large_Damage_Space",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Large",
-      "DetonateSfxEvent": "SFX_Small_Damage_Detonation"
+      "BlastAreaDropoffTiers": null
     },
     {
       "Id": "Proj_Ship_Large_Laser_Cannon_Red",
@@ -1120,11 +1056,7 @@
       "ModelFile": "W_LASER_LARGE.ALO",
       "Width": 1.6,
       "Length": 20,
-      "TextureSlot": "0,0",
-      "LaserColor": null,
       "Speed": 25,
-      "MaxFlightDistance": 2200,
-      "MaxRateOfTurn": 0,
       "Damage": 10,
       "DamageType": null,
       "Category": "Laser",
@@ -1135,10 +1067,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Medium_Damage_Space",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Medium",
-      "DetonateSfxEvent": "SFX_Small_Damage_Detonation"
+      "BlastAreaDropoffTiers": null
     }
   ],
   "Weapons": [
@@ -1151,7 +1080,6 @@
         "FP_F-L_00",
         "FP_F-L_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Turbolaser_Red",
       "Damage": null,
@@ -1195,7 +1123,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Turbo_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1208,7 +1135,6 @@
         "FP_F-R_00",
         "FP_F-R_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Turbolaser_Red",
       "Damage": null,
@@ -1252,7 +1178,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Turbo_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1265,7 +1190,6 @@
         "FP_B-L_00",
         "FP_B-L_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Large_Laser_Cannon_Red",
       "Damage": null,
@@ -1309,7 +1233,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Rebel_Ship_Laser_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     },
@@ -1322,7 +1245,6 @@
         "FP_B-R_00",
         "FP_B-R_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ship_Large_Laser_Cannon_Red",
       "Damage": null,
@@ -1366,7 +1288,6 @@
       "RechargeSeconds": 3,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": "Unit_Rebel_Ship_Laser_Fire",
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     }
@@ -1390,7 +1311,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Large",
       "DeathExplosions": "Medium_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1412,7 +1332,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Large",
       "DeathExplosions": "Medium_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1434,7 +1353,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Large",
       "DeathExplosions": "Medium_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     },
@@ -1456,7 +1374,6 @@
       "MaxLifetimeSeconds": 25,
       "AttachedParticle": "Space_Debris_Fire_Large",
       "DeathExplosions": "Medium_Explosion_Space",
-      "RemoveUponDeath": true,
       "Animations": [],
       "Particles": []
     }

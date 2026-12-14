@@ -46,13 +46,9 @@ async function askForFile(
         return undefined;
     }
     const files = (result.projects ?? []).filter(suits);
-    if (result.error || files.length === 0) {
+    if (files.length === 0) {
         notifyWarning(
-            sentence(
-                result.error
-                    ? vscode.l10n.t("EaWEdit: {0}", result.error)
-                    : vscode.l10n.t("EaWEdit: No localisation file found."),
-            ),
+            sentence(vscode.l10n.t("EaWEdit: No localisation file found.")),
         );
         return undefined;
     }

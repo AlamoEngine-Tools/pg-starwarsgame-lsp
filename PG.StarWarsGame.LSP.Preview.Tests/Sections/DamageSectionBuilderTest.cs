@@ -95,21 +95,15 @@ public sealed class DamageSectionBuilderTest
     }
 
     [Fact]
-    public void Defence_ReadsArmourShieldsAndHealth_AndSumsTheDestructibleHardpoints()
+    public void Defence_ReadsArmourShieldsAndHealth()
     {
         var tags = new FakeVariantTagSource().With("Ship",
             Tag("SpaceBehavior", "SELECTABLE, SHIELDED"), Tag("Armor_Type", " Armor_Frigate "),
             Tag("Shield_Armor_Type", "Shield_Frigate"), Tag("Shield_Points", "900"), Tag("Tactical_Health", "1800"),
             Tag("Energy_Capacity", "500"), Tag("Should_Be_Destroyed_When_All_Hardpoints_Destroyed", "No"));
         var (index, resolver) = Setup(tags, Sym("Ship", "GameObjectType"));
-        PreviewHardpoint[] hardpoints =
-        [
-            new("HP_A", null, "T", "B", true, true, 100f, null, null, null, null, null, true, null, null, null),
-            new("HP_B", null, "T", "B", false, true, 50f, null, null, null, null, null, true, null, null, null),
-            new("HP_C", null, "T", "B", true, true, 25f, null, null, null, null, null, true, null, null, null)
-        ];
 
-        var defence = Builder(tags).Defence(index, resolver.Resolve("Ship"), hardpoints);
+        var defence = Builder(tags).Defence(index, resolver.Resolve("Ship"));
 
         Assert.True(defence.IsShielded);
         Assert.Equal("Armor_Frigate", defence.ArmorType);
@@ -117,18 +111,16 @@ public sealed class DamageSectionBuilderTest
         Assert.Equal(900f, defence.ShieldPoints);
         Assert.Equal(1800f, defence.TacticalHealth);
         Assert.Equal(500f, defence.EnergyCapacity);
-        Assert.Equal(125f, defence.HardpointHealthTotal);
         Assert.False(defence.DiesWithHardpoints);
         // No GameConstants in the tree: the engine's fallback, which both shipped corpora also write.
         Assert.Equal(0.2f, defence.HullVsHardpointsConstraint);
     }
 
     [Fact]
-    public void DeathClones_ResolveTheRow_WithItsModelIdleAndScale()
+    public void DeathClones_ResolveTheRow_WithItsModelAndScale()
     {
         var tags = new FakeVariantTagSource()
-            .With("Ship", Tag("Death_Clone", "Damage_Normal, Ship_Death_Clone"),
-                Tag("Should_Death_Clone_Play_Idle", "Yes"))
+            .With("Ship", Tag("Death_Clone", "Damage_Normal, Ship_Death_Clone"))
             .With("Ship_Death_Clone", Tag("Space_Model_Name", "ship_death.alo"), Tag("Scale_Factor", "2"));
         var (index, resolver) = Setup(tags, Sym("Ship", "GameObjectType"), Sym("Ship_Death_Clone", "GameObjectType"));
         var problems = new List<PreviewProblem>();
@@ -138,7 +130,6 @@ public sealed class DamageSectionBuilderTest
         Assert.Equal("Damage_Normal", clone.DamageType);
         Assert.Equal("Ship_Death_Clone", clone.ObjectId);
         Assert.Equal("ship_death.alo", clone.ModelFile);
-        Assert.True(clone.PlaysIdle);
         Assert.Equal(2f, clone.ScaleFactor);
         Assert.Empty(problems);
     }
