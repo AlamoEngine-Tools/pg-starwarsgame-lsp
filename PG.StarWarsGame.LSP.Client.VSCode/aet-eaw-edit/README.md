@@ -50,20 +50,18 @@ _TL;DR:_
   because ultimately it may or may not be a viable way of using AI in my day job, where not using
   AI is less of an option each month.
 
-EaWEdit is two things these days: a tool I have wanted to build for years, and a testbed for my day
-job. I started EaWEdit several times, first as a standalone application and later as a language
-server, and never had the time to finish it.
+I started EaWEdit several times, first as a standalone application and later as a language server,
+and never had the time to finish it.
 
 I am not a fan of AI. As an active musician I would oppose it, given what happens with AI music and
-AI art. My day job led me to it: I work at BSI, the company behind Eclipse Scout, and for that I
-need to know where AI can be used sensibly without losing control of software quality.
-
-Boilerplate is never the problem, and neither are established rules: Scout, my usual reference, has
-25 years of them, and almost any model follows them well enough when it is pointed at existing use
-cases. The hard part is a new feature built to last, because an agent left to itself takes the most
-direct, brute-force route. This repository is where I try out how to rein that in, which I can't
-always do in my day job: what a prompt has to say, how a `CLAUDE.md` is structured, how sub-agents
-are handled, and so on.
+AI art but my day job led me to it: I work at BSI, the company behind Eclipse Scout, and for that I
+need to know where AI can be used sensibly without losing control of software quality. In that
+context boilerplate is never the problem, and neither are established rules (Scout has 25+ years of
+them!) and almost any model follows them well enough when it is pointed at existing use cases. The
+hard part is a new feature built to last, because an agent left to itself takes the most direct,
+brute-force route. This repository is where I try out how to rein that in, which I can't always do
+in my day job: what a prompt has to say, how a `CLAUDE.md` is structured, how sub-agents are
+handled, and so on.
 
 How much an agent wrote differs from part to part. My languages are C#, C, C++, Rust, and Java, not
 TypeScript, so the agents do the most in the extension's user interface, whilst I do the fun parts
