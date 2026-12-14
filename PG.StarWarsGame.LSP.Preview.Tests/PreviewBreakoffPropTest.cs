@@ -42,7 +42,6 @@ public sealed class PreviewBreakoffPropTest
         Assert.Equal(25f, prop.MaxLifetimeSeconds);
         Assert.Equal("Space_Debris_Fire_Large_Empire", prop.AttachedParticle);
         Assert.Equal("Large_Explosion_Space_Empire", prop.DeathExplosions);
-        Assert.True(prop.RemoveUponDeath);
     }
 
     [Fact]

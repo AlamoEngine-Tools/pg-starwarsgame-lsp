@@ -126,7 +126,7 @@ public sealed class SetTileLayoutHandler(IUserStateStore userState)
         });
 
         var merged = TileLayouts.Merge(page, updated.Layouts.GetValueOrDefault(key));
-        return Task.FromResult(new SetTileLayoutResult(merged.Layout, merged.NewTiles, merged.RemovedTiles));
+        return Task.FromResult(new SetTileLayoutResult(merged.Layout, merged.NewTiles));
     }
 }
 

@@ -52,7 +52,6 @@ public sealed record PreviewBreakoffProp(
     float? MaxLifetimeSeconds,
     string? AttachedParticle,
     string? DeathExplosions,
-    bool RemoveUponDeath,
     IReadOnlyList<string>? Animations = null,
     IReadOnlyList<PreviewParticle>? Particles = null)
 {
@@ -123,13 +122,6 @@ public sealed record PreviewSpinAway(
 ///         as well as its own.
 ///     </para>
 /// </remarks>
-/// <param name="PlaysIdle">
-///     <c>Should_Death_Clone_Play_Idle</c>, which is a Boolean on the OBJECT rather than a field on
-///     the row - so it reads the same on every clone this object names. 28 shipped uses, all
-///     <c>true</c>. Worth knowing that it asks for an idle the clone models do not appear to carry:
-///     of eaw's 44 clone objects with a model, 42 ship only a <c>_die</c> clip and NONE ships an
-///     idle.
-/// </param>
 /// <param name="Animations">
 ///     The clips of the CLONE'S OWN model, by file name.
 /// </param>
@@ -154,7 +146,6 @@ public sealed record PreviewDeathClone(
     string? DamageType,
     string ObjectId,
     string? ModelFile,
-    bool PlaysIdle,
     IReadOnlyList<string>? Animations = null,
     IReadOnlyList<PreviewParticle>? Particles = null,
     // The CLONE's own Scale_Factor, or 1 - not the ship's.
@@ -221,19 +212,6 @@ public sealed record PreviewTargetDefence(
     float? ShieldPoints,
     float? TacticalHealth,
     float? EnergyCapacity,
-    // The summed Health of every DESTRUCTIBLE hardpoint, or null where there are none.
-    //     A unit with hardpoints cannot be targeted itself - only its hardpoints can - and it dies
-    //     when the last of them does. Untargetable hardpoints count: the game warns about that
-    //     combination and at least two mods use it deliberately, so an untargetable hardpoint still
-    //     has to die before the unit does. Indestructible ones cannot contribute to a death and
-    //     are left out.
-    //     Sent ALONGSIDE TacticalHealth rather than replacing it, because
-    //     the two are SEPARATE POOLS and disagree in the shipped data - the Star Destroyer
-    //     declares 2000 against 4075 of hardpoint health. How the engine reconciles them was
-    //     settled by decompiling the 2018 build: each pool is capped at the other's PERCENTAGE
-    //     plus HullVsHardpointsConstraint, so the absolute totals never have to
-    //     agree. See DiesWithHardpoints for the half that is gated.
-    float? HardpointHealthTotal,
     // Should_Be_Destroyed_When_All_Hardpoints_Destroyed, defaulting to true.
     // Gates three links from the hardpoints back to the hull: dying when the last destroyable
     // hardpoint does, the per-tick pull of the hull down toward the hardpoints, and the health
@@ -242,6 +220,9 @@ public sealed record PreviewTargetDefence(
     // hull by any route. Absent means true: exactly one shipped object writes the tag.
     bool DiesWithHardpoints,
     // Hull_Vs_Hard_Points_Health_Constraint from GameConstants, shipped at 0.2.
+    // TacticalHealth and the summed Health of the destructible hardpoints are SEPARATE POOLS and
+    // disagree in the shipped data - the Star Destroyer declares 2000 against 4075 - so each is capped
+    // at the other's PERCENTAGE plus this, and the absolute totals never have to agree.
     // How far either pool may run ahead of the other, as a fraction. Read rather than assumed
     // because it is a global a mod can change, and the change is drastic: at 1 every cap clamps
     // to 100% and BOTH corrections stop running, leaving the pools fully independent. Drawing

@@ -216,29 +216,6 @@ public sealed class PreviewDeathCloneTest
     }
 
     [Fact]
-    public void DeathClones_CarryTheObjectsPlayIdleFlag()
-    {
-        // `Should_Death_Clone_Play_Idle` is a Boolean on the OBJECT rather than a third field on the
-        // row, so it is the same answer for every clone the object names. 28 shipped uses, all
-        // `true`.
-        var scene = Scene(
-            Tag("Space_Model_Name", "hull.alo"),
-            Tag("Should_Death_Clone_Play_Idle", "true"),
-            Tag("Death_Clone", "Damage_Normal, Wreck"));
-
-        Assert.True(Assert.Single(scene.DeathClones).PlaysIdle);
-    }
-
-    [Fact]
-    public void DeathClones_DefaultToNotPlayingAnIdle()
-    {
-        var scene = Scene(
-            Tag("Space_Model_Name", "hull.alo"), Tag("Death_Clone", "Damage_Normal, Wreck"));
-
-        Assert.False(Assert.Single(scene.DeathClones).PlaysIdle);
-    }
-
-    [Fact]
     public void DeathClones_AreEmptyForAnObjectThatNamesNone()
     {
         Assert.Empty(Scene(Tag("Space_Model_Name", "hull.alo")).DeathClones);

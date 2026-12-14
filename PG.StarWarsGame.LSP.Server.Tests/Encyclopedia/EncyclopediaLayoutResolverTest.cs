@@ -55,7 +55,6 @@ public sealed class EncyclopediaLayoutResolverTest
         Assert.Equal("Arial Bold", layout.Header.FontName);
         Assert.Equal(new EncyclopediaRgba(192, 192, 192, 200), layout.Body.TextColor);
         Assert.Equal(new EncyclopediaRgba(255, 255, 255, 255), layout.Header.TextColor);
-        Assert.Equal(new EncyclopediaRgba(255, 255, 255, 128), layout.BackdropColor);
     }
 
     // ── the wrap budget ──────────────────────────────────────────────────────
@@ -126,13 +125,12 @@ public sealed class EncyclopediaLayoutResolverTest
     {
         var index = IndexWith("encyclopedia_back");
         var source = new FakeVariantTagSource()
-            .With("encyclopedia_back", Tag("Size", "400 20"), Tag("Color", "10 20 30 40"));
+            .With("encyclopedia_back", Tag("Size", "400 20"));
 
         var layout = Resolve(index, source);
 
         Assert.Equal(400d, layout.Width);
         Assert.Equal(20d, layout.RowHeight);
-        Assert.Equal(new EncyclopediaRgba(10, 20, 30, 40), layout.BackdropColor);
     }
 
     [Fact]

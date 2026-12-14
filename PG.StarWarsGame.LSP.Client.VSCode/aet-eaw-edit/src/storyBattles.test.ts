@@ -31,7 +31,6 @@ const faction: StoryFactionDto = {
             key: "story_plots_m5_space.xml",
             label: "Story_Plots_M5_Space",
             rank: 1,
-            entryEventIds: [],
             threads: [
                 {
                     file: "story_m5_SPACE.xml",
@@ -44,7 +43,6 @@ const faction: StoryFactionDto = {
             key: "story_plots_m2_land.xml",
             label: "Story_Plots_M2_Land",
             rank: 0,
-            entryEventIds: [],
             threads: [
                 {
                     file: "Story_M2_Land.xml",

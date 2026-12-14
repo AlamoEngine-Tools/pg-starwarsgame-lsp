@@ -175,7 +175,6 @@ public sealed class StorySimulationServiceTest
         Assert.Null(error);
         Assert.Equal(2, state!.Tick);
         Assert.Equal(2.0, state.Clock);
-        Assert.Equal(1.0, state.ClockStepSeconds);
         Assert.All(state.Steps, s => Assert.True(s.Seq >= started.TotalSteps));
         Assert.Contains(state.Steps, s => s.Cause == "poll" && s.To == "Fired");
         Assert.True(state.TotalSteps > started.TotalSteps);
@@ -233,7 +232,6 @@ public sealed class StorySimulationServiceTest
         var kuat = Assert.Single(state!.World.Planets, p => p.Name == "Kuat");
         Assert.Equal("Rebel", kuat.Owner);
         Assert.Contains(state.Steps, s => s.Cause == "fact");
-        Assert.Equal(1, state.World.Counters.Single(c => c.Name == "conquered|Rebel").Value);
     }
 
     [Fact]

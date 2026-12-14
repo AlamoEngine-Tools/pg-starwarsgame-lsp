@@ -97,8 +97,7 @@ public sealed class PreviewSceneBuilder(
         var effective = resolver.Resolve(objectId, GameTypeNames.GameObjectType);
 
         if (!effective.Found)
-            return PreviewScene.NotFound(objectId, _messages.Format("PreviewScene_NoObjectNamedIndexed", objectId),
-                assets.Tiers);
+            return PreviewScene.NotFound(objectId, _messages.Format("PreviewScene_NoObjectNamedIndexed", objectId));
 
         var problems = new List<PreviewProblem>();
         if (effective.Cyclic)
@@ -183,7 +182,7 @@ public sealed class PreviewSceneBuilder(
             .ToList();
 
         return new PreviewScene(PreviewSceneKind.Object, effective.ObjectId, parts, hardpoints,
-            _factions.Factions(index), problems, assets.Tiers, animationSource, particles,
+            _factions.Factions(index), problems, animationSource, particles,
             animations,
             // The HULL's cameras only. A turret carries its own skeleton and could in principle
             // declare one, but it was aimed at the turret, and the subject here is the whole unit.
@@ -197,7 +196,7 @@ public sealed class PreviewSceneBuilder(
             // NAMED from here on. The positional list is twenty arguments long and every optional
             // one is a list or a record, so inserting in the wrong slot type-checks against its
             // neighbour often enough to be dangerous - it did, once.
-            _damage.Defence(index, effective, hardpoints),
+            _damage.Defence(index, effective),
             _abilities.Abilities(effective, particles,
                 animations, problems,
                 icons, index.Localisation),

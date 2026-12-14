@@ -85,7 +85,7 @@ public sealed class GetEffectiveObjectHandlerTest
     }
 
     [Fact]
-    public async Task Handle_CyclicChain_FlagsCyclic()
+    public async Task Handle_CyclicChain_SaysWhereItLoopsInTheXml()
     {
         var index = IndexWith(Sym("A", "B"), Sym("B", "A"));
         var source = new FakeVariantTagSource().With("A", new VariantTag("X", "1", "<X>1</X>", 0));
@@ -93,6 +93,7 @@ public sealed class GetEffectiveObjectHandlerTest
         var result = await Handler(index, source)
             .Handle(new GetEffectiveObjectParams { ObjectId = "A" }, CancellationToken.None);
 
-        Assert.True(result.Cyclic);
+        Assert.True(result.Found);
+        Assert.Contains(TestCatalogues.English.Format("EffectiveObject_Cyclic", "A"), result.Xml);
     }
 }

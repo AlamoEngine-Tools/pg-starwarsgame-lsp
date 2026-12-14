@@ -248,62 +248,6 @@ public sealed class PreviewTargetDefenceTest
     }
 
     [Fact]
-    public void Defence_TotalsTheHealthOfEveryDestructibleHardpoint()
-    {
-        // The convention most mods author to: a unit with hardpoints has its health set to the SUM
-        // of theirs. Nobody knows what the engine's own
-        // Hull_Vs_Hard_Points_Health_Constraint (0.2) computes - the community never worked it out -
-        // so the preview carries BOTH numbers and lets the reader see them. The Star Destroyer
-        // declares Tactical_Health 2000 against 4075 of hardpoint health, so they can differ wildly.
-        var scene = Ship(
-            [
-                Tag("Space_Model_Name", "hull.alo"), Tag("Tactical_Health", "2000"),
-                Tag("HardPoints", "HP_A, HP_B, HP_C")
-            ],
-            ("HP_A", [Tag("Health", "350"), Tag("Is_Destroyable", "Yes")]),
-            ("HP_B", [Tag("Health", "375"), Tag("Is_Destroyable", "Yes")]),
-            ("HP_C", [Tag("Health", "325"), Tag("Is_Destroyable", "Yes")]));
-
-        Assert.Equal(1050f, scene.Defence!.HardpointHealthTotal);
-        Assert.Equal(2000f, scene.Defence.TacticalHealth);
-    }
-
-    [Fact]
-    public void Defence_CountsAnUntargetableHardpointTowardsTheTotal()
-    {
-        // Untargetable but destructible is a supported shape, not an authoring mistake: the game
-        // warns about it and at least two mods use it as a gameplay element. It cannot be shot at
-        // directly, but it still has to die before the unit does - so its health is part of the pool.
-        var scene = Ship(
-            [Tag("Space_Model_Name", "hull.alo"), Tag("HardPoints", "HP_A, HP_Hidden")],
-            ("HP_A", [Tag("Health", "350"), Tag("Is_Destroyable", "Yes"), Tag("Is_Targetable", "Yes")]),
-            ("HP_Hidden", [Tag("Health", "100"), Tag("Is_Destroyable", "Yes"), Tag("Is_Targetable", "No")]));
-
-        Assert.Equal(450f, scene.Defence!.HardpointHealthTotal);
-    }
-
-    [Fact]
-    public void Defence_LeavesAnIndestructibleHardpointOutOfTheTotal()
-    {
-        // It can never die, so it can never contribute to the unit dying either.
-        var scene = Ship(
-            [Tag("Space_Model_Name", "hull.alo"), Tag("HardPoints", "HP_A, HP_Fixed")],
-            ("HP_A", [Tag("Health", "350"), Tag("Is_Destroyable", "Yes")]),
-            ("HP_Fixed", [Tag("Health", "999"), Tag("Is_Destroyable", "No")]));
-
-        Assert.Equal(350f, scene.Defence!.HardpointHealthTotal);
-    }
-
-    [Fact]
-    public void Defence_HasNoHardpointTotalForAUnitWithoutHardpoints()
-    {
-        // A fighter takes damage on its own pools directly, so there is no second number to show.
-        var scene = Scene(Tag("Space_Model_Name", "hull.alo"), Tag("Tactical_Health", "400"));
-
-        Assert.Null(scene.Defence!.HardpointHealthTotal);
-    }
-
-    [Fact]
     public void Defence_IsAbsentForABareModel()
     {
         // A `.alo` opened directly has no XML behind it, so there is nothing to be shot at.

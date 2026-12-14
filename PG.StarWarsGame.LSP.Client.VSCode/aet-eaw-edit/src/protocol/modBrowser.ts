@@ -127,8 +127,6 @@ export interface GetSymbolNodeResult {
     relations: SymbolRelation[];
     /** Where the definition the game uses is; null for one no text file of the project defines. */
     location?: SymbolLocation | null;
-    /** The object this one is a variant of. */
-    variantOf?: string | null;
     /** What can be done with the entry - the code lens set - each with why when it cannot. */
     actions?: SymbolAction[];
     /** Opening the entry into its preview; its reason is `noPreview` where its type has none. */
@@ -223,7 +221,6 @@ export interface SetTileLayoutParams {
 export interface SetTileLayoutResult {
     layout: TileLayout;
     newTiles: string[];
-    removedTiles: string[];
 }
 
 /** One tile, placed and sized in grid cells; which members it fills depends on its kind. */
