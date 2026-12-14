@@ -395,15 +395,15 @@ dotnet build PG.StarWarsGame.LSP.slnx
 
 ## AI Disclosure
 
-TL;DR:
+_TL;DR:_
 
-- **Everywhere:** all parts of the project use AI coding approaches, from test-driven development with AI-written tests to fully AI-written code with human review.
+- All parts of the project use AI coding approaches, from test-driven development with AI-written tests to fully AI-written code with human review.
 - **By language:** the C# of the language server is a mixture of my own and AI-assisted work (yes, I am a big fan of AI keeping the doc comments readable and in sync); the TypeScript of the user interface is mostly AI-assisted, in parts even AI-led.
-- **Review:** I read every line that is merged, whoever wrote it, and I review every approach because ultimately it may or may not be a viable way of using AI in my day job, where not using AI is less of an option each month.
+- **Code Review:** I read every line that is merged, whoever wrote it, and I review every approach because ultimately it may or may not be a viable way of using AI in my day job, where not using AI is less of an option each month.
 
 EaWEdit is two things these days: a tool I have wanted to build for years, and a testbed for my day job. I started EaWEdit several times, first as a standalone application and later as a language server, and never had the time to finish it.
 
-I am not a fan of AI. As a musician I would oppose it, given what happens with AI music and AI art. My day job led me to it: I work at BSI, the company behind Eclipse Scout, and for that I need to know where AI can be used sensibly without losing control of software quality.
+I am not a fan of AI. As an active musician I would oppose it, given what happens with AI music and AI art. My day job led me to it: I work at BSI, the company behind Eclipse Scout, and for that I need to know where AI can be used sensibly without losing control of software quality.
 
 Boilerplate is never the problem, and neither are established rules: Scout, my usual reference, has 25 years of them, and almost any model follows them well enough when it is pointed at existing use cases. The hard part is a new feature built to last, because an agent left to itself takes the most direct, brute-force route. This repository is where I try out how to rein that in, which I can't always do in my day job: what a prompt has to say, how a `CLAUDE.md` is structured, how sub-agents are handled, and so on.
 
