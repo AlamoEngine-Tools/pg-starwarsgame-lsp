@@ -43,26 +43,26 @@ _TL;DR:_
 
 - All parts of the project use AI coding approaches, from test-driven development with AI-written
   tests to fully AI-written code with human review.
-- **By language:** the C# of the language server is a mixture of my own and AI-assisted work (yes,
+- *The C# of the language server is a mixture of my own and AI-assisted work (yes,
   I am a big fan of AI keeping the doc comments readable and in sync); the TypeScript of the user
   interface is mostly AI-assisted, in parts even AI-led.
-- **Code Review:** I read every line that is merged, whoever wrote it, and I review every approach
-  because ultimately it may or may not be a viable way of using AI in my day job, where not using
+- I review every code change before merge as I would with a human contributor, and I review every
+  approach because ultimately it may or may not be a viable way of using AI in my day job, where not using
   AI is less of an option each month.
 
 I started EaWEdit several times, first as a standalone application and later as a language server,
 and never had the time to finish it.
 
 I am not a fan of AI. As an active musician I would oppose it, given what happens with AI music and
-AI art but my day job led me to it: I work at BSI, the company behind Eclipse Scout, and for that I
-need to know where AI can be used sensibly without losing control of software quality. In that
-context boilerplate is never the problem, and neither are established rules (Scout has 25+ years of
-them!) and almost any model follows them well enough when it is pointed at existing use cases. The
-hard part is a new feature built to last, because an agent left to itself takes the most direct,
-brute-force route. This repository is where I try out how to rein that in, which I can't always do
-in my day job: what a prompt has to say, how a `CLAUDE.md` is structured, how sub-agents are
-handled, and so on.
+AI art but my day job led me to it: I work as a software engineer at BSI, the company behind the
+Eclipse Scout framework, and for that I need to know where AI can be used sensibly without losing
+control of software quality. In that context boilerplate is never the problem, and neither are established
+rules (Scout has 25+ years of them!) and almost any model follows them well enough when it is pointed at
+existing use cases. The hard part building new maintianable features, because an AI agent left to 
+itself takes the most direct, brute-force route. This repository is where I try out how to rein that in,
+which I can't always do in a similarily open ended capacity in my day job: Experiments from what a prompt
+has to say, how a `CLAUDE.md` is to be structured, how sub-agents are handled sensibly, and so on.
 
 How much an agent wrote differs from part to part. My languages are C#, C, C++, Rust, and Java, not
 TypeScript, so the agents do the most in the extension's user interface, whilst I do the fun parts
-in the C# LSP backend - everything else is a wild mix that has been iterated on over the past year.
+in the C# LSP backend - everything else is a wild mix that has been iterated on over the course of the project.
