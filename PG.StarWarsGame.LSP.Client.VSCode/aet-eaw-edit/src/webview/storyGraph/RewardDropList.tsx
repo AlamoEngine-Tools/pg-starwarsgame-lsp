@@ -214,6 +214,7 @@ export function RewardDropList({
                 { width: window.innerWidth, height: window.innerHeight },
             ),
         );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The point's two numbers, not the object.
     }, [at.x, at.y]);
 
     useMenuDismiss(true, () => [ref.current], onClose);

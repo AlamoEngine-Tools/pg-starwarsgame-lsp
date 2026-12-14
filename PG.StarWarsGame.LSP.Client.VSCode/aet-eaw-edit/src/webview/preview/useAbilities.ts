@@ -113,7 +113,7 @@ export function useAbilities({
                 setAnimation(clip);
             }
         },
-        [scene],
+        [scene, setAnimation, viewportRef],
     );
 
     return {

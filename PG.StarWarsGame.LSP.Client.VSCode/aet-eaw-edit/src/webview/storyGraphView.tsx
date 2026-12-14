@@ -1920,6 +1920,7 @@ function EventForm(props: {
             session.pendingAutoRename.delete(key);
             openRename();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Once, as the node mounts: the create that put it here asked for the rename.
     }, []);
 
     const eventSchema = session.eventTypeParams.get(dto.eventType ?? "") ?? [];
@@ -3827,13 +3828,16 @@ export function StoryGraph(props: {
     /** The filter pills' pins, as the project's view state keeps them (#381). */
     const pins = useViewPinStore(request);
     const post = host.post;
-    const sendSim = (method: string, args?: Record<string, unknown>): void =>
-        post({ type: "sim", method, args });
-    const simRequest = (
-        of: Session,
-        method: string,
-        args?: Record<string, unknown>,
-    ): void => sendSim(method, { sinceSeq: of.simLastSeq, ...(args ?? {}) });
+    const sendSim = useCallback(
+        (method: string, args?: Record<string, unknown>): void =>
+            post({ type: "sim", method, args }),
+        [post],
+    );
+    const simRequest = useCallback(
+        (of: Session, method: string, args?: Record<string, unknown>): void =>
+            sendSim(method, { sinceSeq: of.simLastSeq, ...(args ?? {}) }),
+        [sendSim],
+    );
     const containerRef = useRef<HTMLDivElement>(null);
     const editorRef = useRef<EditorHandle | null>(null);
     const filtersRef = useRef<FilterState>({ ...EMPTY_FILTERS });
@@ -3845,6 +3849,83 @@ export function StoryGraph(props: {
         layout: StoryLayoutEntryDto[];
         full: boolean;
     } | null>(null);
+
+    // What the editor asks of this page. The pipes and node views live outside React, beside rete,
+    // so a gesture reaches the page's state through the bus. It is built once and its handlers are
+    // bound again after every render, so each closes over that render's state. Ahead of the page's
+    // own callbacks, which list the session among what they read.
+    const handlers: StoryEditorHandlers = {
+        reachableFromRequested: (id, direction) =>
+            setFilter({ reachableFrom: id, reachableDirection: direction }),
+        // A portal pressed: opening or revealing another panel is the extension's to do.
+        openBattleRequested: (battleKey, label, simulate) =>
+            post({
+                type: "openScope",
+                scope: battleKey,
+                label,
+                simulate,
+            }),
+        revealGalacticRequested: (galacticNodeId) =>
+            post({ type: "revealScope", nodeId: galacticNodeId }),
+        // Re-fetch with the current filters; the incremental patch restores the view.
+        graphDesynced: () =>
+            post({ type: "fetch", filters: filtersRef.current }),
+        // A node picked on the canvas while simulating opens its detail beside the dock.
+        simNodePicked: (nodeId) => {
+            const kind = simGraphRef.current.nodes.find(
+                (n) => n.id === nodeId,
+            )?.kind;
+            const battleKey = battleKeyOfNode(nodeId);
+            if (kind === "Event") {
+                setSimSelection({ kind: "node", nodeId });
+            } else if (kind === "TacticalPlot" && battleKey) {
+                setSimSelection({ kind: "battle", key: battleKey });
+            }
+        },
+        status: (message) => sayNote(message),
+        pendingChanged: () => {
+            setPendingCount(session.pendingCommands.length);
+            setValidated(false); // the staged set changed -> the last validation is stale
+            // Mirror the queue to the extension so it can offer to save if the tab is closed while
+            // dirty (a disposed webview can't prompt - the panel owns that).
+            post({
+                type: "pendingSync",
+                commands: [...session.pendingCommands],
+            });
+        },
+        // Asks the extension for a preview graph over the staged commands.
+        previewRequested: () =>
+            post({
+                type: "previewGraph",
+                commands: [...session.pendingCommands],
+                filters: filtersRef.current,
+            }),
+        // What the editor wants of the host: it holds no line to it, this page does.
+        commandRequested: (payload, confirm) =>
+            post({ type: "command", payload, confirm }),
+        stageConfirmRequested: (payload, confirm) =>
+            post({ type: "confirmStage", payload, confirm }),
+        layoutChanged: (entries) => post({ type: "saveLayout", entries }),
+        waypointsChanged: (edges) =>
+            post({ type: "saveLayout", entries: [], edges }),
+        rewardWireReleased: (sourceId, x, y) =>
+            setRewardDrop({ sourceId, x, y }),
+        xmlRequested: (threadUri, line) =>
+            post({ type: "openXml", threadUri, line }),
+        referenceRequested: (value, referenceType) =>
+            post({ type: "resolveRef", value, referenceType }),
+        paramOptions: (side, typeName, position, query) =>
+            fetchParamOptions(request, side, typeName, position, query),
+    };
+    const [bus] = useState(() => new StoryEditorBus(handlers));
+    useEffect(() => {
+        bus.bind(handlers);
+        return () => {
+            bus.detach();
+        };
+    });
+    const [session] = useState(() => new EditorSession<EditorHandle>(bus));
+    useEffect(() => () => session.dispose(), [session]);
 
     const [filters, setFiltersState] = useState<FilterState>({
         ...EMPTY_FILTERS,
@@ -3883,7 +3964,7 @@ export function StoryGraph(props: {
             reward: { mode: typeNames, labels: rewardTypeLabels },
         };
         editorRef.current?.repaintAllNodes();
-    }, [typeNames, eventTypeLabels, rewardTypeLabels]);
+    }, [typeNames, eventTypeLabels, rewardTypeLabels, session]);
     // What the schema says about each type in prose, and whose documentation is open beside the
     // palette - one at a time, like every row flyout.
     const [eventTypeDocs, setEventTypeDocs] = useState<
@@ -3951,7 +4032,7 @@ export function StoryGraph(props: {
                 },
             });
         }
-    }, []);
+    }, [post]);
     // What the server last refused, shown beside the chip until the next state arrives.
     const [simNotice, setSimNotice] = useState<string | null>(null);
     // Whether this battle panel already handed the reader back to the galaxy for its outcome.
@@ -3960,16 +4041,22 @@ export function StoryGraph(props: {
     const hangRef = useRef<string | null>(null);
     const answeredRef = useRef(false);
     const inFlightRef = useRef<number | null>(null);
-    const setPace = useCallback((next: SimPace) => {
-        paceRef.current = next;
-        setPaceState(next);
-        keepSimulation();
-    }, []);
-    const setAutoResume = useCallback((on: boolean) => {
-        autoResumeRef.current = on;
-        setAutoResumeState(on);
-        keepSimulation();
-    }, []);
+    const setPace = useCallback(
+        (next: SimPace) => {
+            paceRef.current = next;
+            setPaceState(next);
+            keepSimulation();
+        },
+        [keepSimulation],
+    );
+    const setAutoResume = useCallback(
+        (on: boolean) => {
+            autoResumeRef.current = on;
+            setAutoResumeState(on);
+            keepSimulation();
+        },
+        [keepSimulation],
+    );
     const setPlayingBoth = useCallback((next: boolean) => {
         playingRef.current = next;
         setPlaying(next);
@@ -4021,11 +4108,14 @@ export function StoryGraph(props: {
     // Mirror for the overlay routine, which decides whether a wait already has its decision open.
     const simSelectionRef = useRef<SimSelection | null>(null);
     simSelectionRef.current = simSelection;
-    const setSimLenses = useCallback((next: SimLenses) => {
-        simLensesRef.current = next;
-        setSimLensesState(next);
-        keepSimulation();
-    }, []);
+    const setSimLenses = useCallback(
+        (next: SimLenses) => {
+            simLensesRef.current = next;
+            setSimLensesState(next);
+            keepSimulation();
+        },
+        [keepSimulation],
+    );
     // The overview honours the lenses too, so a zoom across the LOD threshold changes nothing.
     useEffect(() => {
         editorRef.current?.setSimLenses(simLenses);
@@ -4067,7 +4157,7 @@ export function StoryGraph(props: {
     useEffect(() => {
         session.mode = mode;
         editorRef.current?.refreshMode();
-    }, [mode]);
+    }, [mode, session]);
 
     const saveEdits = useCallback(() => {
         if (!session.hasPendingChanges()) {
@@ -4078,7 +4168,7 @@ export function StoryGraph(props: {
             type: "saveBatch",
             commands: [...session.pendingCommands],
         });
-    }, []);
+    }, [post, session]);
 
     // Drops what is staged and stays in Edit: the graph is read again, which shows what is saved.
     const discardEdits = useCallback(() => {
@@ -4091,36 +4181,39 @@ export function StoryGraph(props: {
                 post({ type: "fetch", filters: filtersRef.current });
             },
         );
-    }, []);
+    }, [host, post, session]);
 
     const validateEdits = useCallback(() => {
         post({
             type: "validateBatch",
             commands: [...session.pendingCommands],
         });
-    }, []);
+    }, [post, session]);
 
     // When a Save is triggered by leaving Edit with unsaved changes, the mode switch waits for the
     // save to land (View/Simulate must run against committed text) - this holds the target mode.
     const pendingModeAfterSave = useRef<EditorMode | null>(null);
 
-    const doSwitchMode = useCallback((next: EditorMode) => {
-        setMode(next);
-        if (next === "simulate") {
-            setShowTrace(true); // re-show the trace each time simulation is entered
-            if (!simRef.current?.running) {
-                session.simLastSeq = 0;
-                sendSim("start");
+    const doSwitchMode = useCallback(
+        (next: EditorMode) => {
+            setMode(next);
+            if (next === "simulate") {
+                setShowTrace(true); // re-show the trace each time simulation is entered
+                if (!simRef.current?.running) {
+                    session.simLastSeq = 0;
+                    sendSim("start");
+                }
+            } else if (simRef.current?.running) {
+                setPlayingBoth(false);
+                setSimSelection(null);
+                sendSim("stop");
             }
-        } else if (simRef.current?.running) {
-            setPlayingBoth(false);
-            setSimSelection(null);
-            sendSim("stop");
-        }
-        if (next !== "edit") {
-            setCreateRequest(null);
-        }
-    }, []);
+            if (next !== "edit") {
+                setCreateRequest(null);
+            }
+        },
+        [sendSim, session, setPlayingBoth],
+    );
 
     const switchMode = useCallback(
         (next: EditorMode) => {
@@ -4145,7 +4238,7 @@ export function StoryGraph(props: {
             }
             doSwitchMode(next);
         },
-        [mode, doSwitchMode, availableModes, editBlockedBy],
+        [mode, doSwitchMode, availableModes, editBlockedBy, post, session],
     );
 
     const onCanvasDragOver = useCallback(
@@ -4210,7 +4303,7 @@ export function StoryGraph(props: {
                 eventType: eventType || null,
             });
         },
-        [sayNote, threads],
+        [sayNote, threads, session],
     );
 
     const closeRewardDrop = useCallback(() => setRewardDrop(null), []);
@@ -4277,8 +4370,7 @@ export function StoryGraph(props: {
             });
             handle.linkReward(source.id, target.position, target.name);
         },
-        // The session is created once with the page and never replaced.
-        [],
+        [session],
     );
 
     const onCanvasDrop = useCallback(
@@ -4365,7 +4457,7 @@ export function StoryGraph(props: {
                 drag.category === "trigger" ? drag.type : null,
             );
         },
-        [mode, createEventAt],
+        [mode, createEventAt, session],
     );
 
     /**
@@ -4536,7 +4628,7 @@ export function StoryGraph(props: {
                 })
                 .catch(() => undefined);
         },
-        [],
+        [post, session, setPlayingBoth],
     );
     applySimOverlayRef.current = applySimOverlay;
 
@@ -4561,7 +4653,7 @@ export function StoryGraph(props: {
         requestTick();
         const id = setInterval(requestTick, paceIntervalMs(pace));
         return () => clearInterval(id);
-    }, [playing, pace]);
+    }, [playing, pace, session, simRequest]);
 
     // Every request the dock can make. Built once: the callbacks read refs, so a re-render of the
     // dock never has to wait for a new object.
@@ -4643,21 +4735,24 @@ export function StoryGraph(props: {
             centerNode: (nodeId) => editorRef.current?.centerNode(nodeId),
             copy: (text) => post({ type: "copy", text }),
         }),
-        [],
+        [post, sendSim, session, setPlayingBoth, simRequest],
     );
 
-    const fetchGraph = useCallback((next: FilterState) => {
-        filtersRef.current = next;
-        // Node bodies render through rete's portal pipeline, where App state is out of reach, so the
-        // active filter reaches their menus through the session, as the mode does.
-        session.reachable = {
-            from: next.reachableFrom,
-            direction: next.reachableDirection,
-        };
-        setFiltersState(next);
-        fullRenderRef.current = true;
-        post({ type: "fetch", filters: next });
-    }, []);
+    const fetchGraph = useCallback(
+        (next: FilterState) => {
+            filtersRef.current = next;
+            // Node bodies render through rete's portal pipeline, where App state is out of reach, so the
+            // active filter reaches their menus through the session, as the mode does.
+            session.reachable = {
+                from: next.reachableFrom,
+                direction: next.reachableDirection,
+            };
+            setFiltersState(next);
+            fullRenderRef.current = true;
+            post({ type: "fetch", filters: next });
+        },
+        [post, session],
+    );
 
     /** Runs setGraph, keeping the canvas covered for the duration of a full rebuild's auto-arrange. */
     const runSetGraph = useCallback(
@@ -4700,7 +4795,7 @@ export function StoryGraph(props: {
                 void done.finally(() => setLayouting(false));
             }
         },
-        [],
+        [session],
     );
 
     const applyGraph = useCallback(
@@ -5041,83 +5136,7 @@ export function StoryGraph(props: {
     useEffect(() => {
         const simulation = readLegacySimulation();
         post({ type: "ready", ...(simulation && { simulation }) });
-    }, []);
-
-    // What the editor asks of this page. The pipes and node views live outside React, beside rete,
-    // so a gesture reaches the page's state through the bus. It is built once and its handlers are
-    // bound again after every render, so each closes over that render's state.
-    const handlers: StoryEditorHandlers = {
-        reachableFromRequested: (id, direction) =>
-            setFilter({ reachableFrom: id, reachableDirection: direction }),
-        // A portal pressed: opening or revealing another panel is the extension's to do.
-        openBattleRequested: (battleKey, label, simulate) =>
-            post({
-                type: "openScope",
-                scope: battleKey,
-                label,
-                simulate,
-            }),
-        revealGalacticRequested: (galacticNodeId) =>
-            post({ type: "revealScope", nodeId: galacticNodeId }),
-        // Re-fetch with the current filters; the incremental patch restores the view.
-        graphDesynced: () =>
-            post({ type: "fetch", filters: filtersRef.current }),
-        // A node picked on the canvas while simulating opens its detail beside the dock.
-        simNodePicked: (nodeId) => {
-            const kind = simGraphRef.current.nodes.find(
-                (n) => n.id === nodeId,
-            )?.kind;
-            const battleKey = battleKeyOfNode(nodeId);
-            if (kind === "Event") {
-                setSimSelection({ kind: "node", nodeId });
-            } else if (kind === "TacticalPlot" && battleKey) {
-                setSimSelection({ kind: "battle", key: battleKey });
-            }
-        },
-        status: sayNote,
-        pendingChanged: () => {
-            setPendingCount(session.pendingCommands.length);
-            setValidated(false); // the staged set changed → the last validation is stale
-            // Mirror the queue to the extension so it can offer to save if the tab is closed while
-            // dirty (a disposed webview can't prompt - the panel owns that).
-            post({
-                type: "pendingSync",
-                commands: [...session.pendingCommands],
-            });
-        },
-        // Asks the extension for a preview graph over the staged commands.
-        previewRequested: () =>
-            post({
-                type: "previewGraph",
-                commands: [...session.pendingCommands],
-                filters: filtersRef.current,
-            }),
-        // What the editor wants of the host: it holds no line to it, this page does.
-        commandRequested: (payload, confirm) =>
-            post({ type: "command", payload, confirm }),
-        stageConfirmRequested: (payload, confirm) =>
-            post({ type: "confirmStage", payload, confirm }),
-        layoutChanged: (entries) => post({ type: "saveLayout", entries }),
-        waypointsChanged: (edges) =>
-            post({ type: "saveLayout", entries: [], edges }),
-        rewardWireReleased: (sourceId, x, y) =>
-            setRewardDrop({ sourceId, x, y }),
-        xmlRequested: (threadUri, line) =>
-            post({ type: "openXml", threadUri, line }),
-        referenceRequested: (value, referenceType) =>
-            post({ type: "resolveRef", value, referenceType }),
-        paramOptions: (side, typeName, position, query) =>
-            fetchParamOptions(request, side, typeName, position, query),
-    };
-    const [bus] = useState(() => new StoryEditorBus(handlers));
-    useEffect(() => {
-        bus.bind(handlers);
-        return () => {
-            bus.detach();
-        };
-    });
-    const [session] = useState(() => new EditorSession<EditorHandle>(bus));
-    useEffect(() => () => session.dispose(), [session]);
+    }, [post]);
 
     useEffect(() => {
         const container = containerRef.current;
@@ -5162,8 +5181,8 @@ export function StoryGraph(props: {
         if (settledName === filtersRef.current.nameFilter) {
             return;
         }
-        // setFilter reads the filter REF rather than state, so the settled text is the only dependency.
         setFilter({ nameFilter: settledName });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- setFilter reads the filter REF rather than state, so the settled text is the only dependency.
     }, [settledName]);
 
     /** Where the pinned filters rest: at their pins where this graph has the value, at nothing otherwise. */
@@ -5189,6 +5208,7 @@ export function StoryGraph(props: {
         if (untouched && awayFromRest(now, resting)) {
             fetchGraph({ ...now, ...resting });
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- What the graph rests at by its three values: the object is new on every render.
     }, [
         pins.loaded,
         branchesKnown,
@@ -5979,7 +5999,7 @@ function CanvasZoomReadout(props: {
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const [, force] = useReducer((x: number) => x + 1, 0);
-    useEffect(() => session.areaChanged.subscribe(() => force()), []);
+    useEffect(() => session.areaChanged.subscribe(() => force()), [session]);
     const zoom = props.getHandle()?.zoomLevel() ?? 1;
 
     return (
@@ -6010,7 +6030,7 @@ function Minimap(props: {
     const wrapRef = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(150);
     const dragging = useRef(false);
-    useEffect(() => session.areaChanged.subscribe(() => force()), []);
+    useEffect(() => session.areaChanged.subscribe(() => force()), [session]);
     useEffect(() => {
         const el = wrapRef.current;
         if (!el) {
@@ -6200,7 +6220,7 @@ function LodOverview(props: {
             unG();
             unT();
         };
-    }, [props]);
+    }, [props, session]);
     return <canvas ref={canvasRef} className="lod-canvas" />;
 }
 
@@ -6258,7 +6278,7 @@ function FlowOverlay(props: {
             unG();
             unT();
         };
-    }, [props, hidden]);
+    }, [props, hidden, session]);
     return <canvas ref={canvasRef} className="lod-canvas flow-canvas" />;
 }
 
@@ -6305,7 +6325,7 @@ function SwimlaneCanvas(props: {
             unG();
             unT();
         };
-    }, [props, showThread, showChapter, showGrid]);
+    }, [props, showThread, showChapter, showGrid, session]);
     return <canvas ref={canvasRef} className="swimlane-canvas" />;
 }
 

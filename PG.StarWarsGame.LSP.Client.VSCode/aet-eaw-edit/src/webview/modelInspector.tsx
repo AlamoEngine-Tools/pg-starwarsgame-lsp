@@ -195,6 +195,7 @@ function ModelInspector(): React.JSX.Element {
                 count: GEOMETRY_PAGE,
             });
         },
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The sub-mesh by its three parts: a tree rebuild hands over a new object for the same one.
         [key?.modelReference, key?.meshIndex, key?.subMeshIndex],
     );
 
@@ -220,6 +221,7 @@ function ModelInspector(): React.JSX.Element {
         if (key !== null && selectedTable !== null && geometry === null) {
             requestGeometry(selectedTable, 0);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the sub-mesh, see above.
     }, [
         key?.modelReference,
         key?.meshIndex,
