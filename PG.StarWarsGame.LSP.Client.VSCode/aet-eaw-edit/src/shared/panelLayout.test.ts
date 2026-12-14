@@ -6,10 +6,13 @@ import { beforeEach, describe, it } from "node:test";
 
 import {
     applyStoredLayout,
+    type PanelLayout,
     panelLayoutFrom,
     readPanelSize,
+    readPanelSwitch,
     resetPanelLayoutForTests,
     writePanelSize,
+    writePanelSwitch,
 } from "./panelLayout";
 
 describe("panelLayoutFrom", () => {
@@ -48,6 +51,35 @@ describe("panelLayoutFrom", () => {
 describe("the panel size store", () => {
     beforeEach(() => {
         resetPanelLayoutForTests();
+    });
+
+    // The dock header's fold: switching it off was dropped on the way to the host, as a size of 0 is,
+    // so a header folded once opened folded for good.
+    it("keeps a switch in both states through the host's store", () => {
+        // As the host keeps it: a value it drops leaves the one before it standing.
+        const stored: PanelLayout = {};
+        const press = (on: boolean): boolean => {
+            resetPanelLayoutForTests(([key, value]) => {
+                Object.assign(stored, panelLayoutFrom({ [key]: value }));
+            });
+            writePanelSwitch("modelPreview.dock.headerFolded", on);
+            // The next panel: nothing of this session, only what the host kept.
+            resetPanelLayoutForTests();
+            applyStoredLayout(stored);
+            return readPanelSwitch("modelPreview.dock.headerFolded", false);
+        };
+
+        assert.equal(press(true), true);
+        assert.equal(press(false), false);
+    });
+
+    it("reads a header an earlier build folded as folded", () => {
+        applyStoredLayout({ "modelPreview.dock.headerFolded": 1 });
+
+        assert.equal(
+            readPanelSwitch("modelPreview.dock.headerFolded", false),
+            true,
+        );
     });
 
     it("falls back to the caller default when nothing is stored", () => {

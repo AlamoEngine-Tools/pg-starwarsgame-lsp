@@ -385,6 +385,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
 - **Mod Browser icons in one colour** - the icons of Game Data and Schema were orange and the others plain. All
   are plain, and the view lists Game Data, Story, Scripts, Assets, Localisation, and Schema in this order
+- **Dock header folded for good** - in the model preview and the story graph, a dock header folded once opened
+  folded from then on, even after it was opened again. It opens the way it was left
 - **Mod Browser folding on an index change** - a change of the index, such as opening a file from the browser,
   folded the tree and left an open preview on `Loading...`. The tree keeps its rows, and the open previews
   reload in place

@@ -941,6 +941,9 @@
   "PRV-105": {
     "open": "{repo}\\foc"
   },
+  "PRV-106": {
+    "open": "{repo}\\eaw"
+  },
   "SET-40": {
     "open": "C:\\temp\\aet-test-SET-actions\\Mod"
   },
