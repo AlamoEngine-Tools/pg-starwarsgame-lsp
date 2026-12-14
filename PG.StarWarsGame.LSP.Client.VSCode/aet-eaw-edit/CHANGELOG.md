@@ -21,7 +21,7 @@ resized, and hidden. One search field serves every list, and a filter can be pin
 
 Manual: [Mod Browser](https://aet-sweaw-modding.readthedocs.io/eaw-edit/mod-browser/)
 
-![The Mod Browser open on a campaign, with its stories, battles, and map in the tree](media/whats-new/0.6.0/mod-browser.png)
+![The Mod Browser open on a story of a campaign, with its plot files and battles on the page and in the tree](media/whats-new/0.6.0/mod-browser.png)
 
 #### Texture Viewer and Sound Player
 
@@ -42,7 +42,7 @@ documentation.
 
 Manual: [Story mode](https://aet-sweaw-modding.readthedocs.io/eaw-edit/story/)
 
-![The story graph zoomed in on an event card with its trigger, parameters, and reward](media/whats-new/0.6.0/story-graph.png)
+![The story graph zoomed in on event cards with their triggers, parameters, and rewards](media/whats-new/0.6.0/story-graph.png)
 
 #### UI/UX Overhaul
 
@@ -60,7 +60,7 @@ whose model lacks their parts, built-in damage types, and the names of engine li
 
 Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-preview/)
 
-![A unit in the unit preview with the yaw and pitch handles of a turret](media/whats-new/0.6.0/unit-preview.png)
+![A unit in the unit preview with the handle of its front turret drawn](media/whats-new/0.6.0/unit-preview.png)
 
 ### Migration
 
