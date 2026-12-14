@@ -1529,7 +1529,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Could not load mod project '{0}': {1}.</value>
   </data>
   <data name="ModProject_CouldNotLoadModProject3" xml:space="preserve">
-    <value>Could not load mod project '{0}': 'directories.text' and 'directories.textResourceType' were removed in 0.2.0. Move the localisation directory into a top-level 'localisation' node instead, e.g. "localisation": {{ "type": "CSV", "directory": "data/text" }}. See the extension's 'Upgrading from 0.1.x' README section for the full migration steps.</value>
+    <value>Could not load mod project '{0}': 'directories.text' and 'directories.textResourceType' were removed in 0.2.0. Move the localisation directory into a top-level 'localisation' node instead, e.g. "localisation": {{ "type": "CSV", "directory": "data/text" }}. The full migration steps are at https://aet-sweaw-modding.readthedocs.io/eaw-edit/setup/#upgrading-from-01x.</value>
   </data>
   <data name="ModProject_CouldNotLoadModProject4" xml:space="preserve">
     <value>Could not load mod project '{0}': 'localisation.credits.files' must name at least one file when 'localisation.credits.detection' is 'explicit'.</value>
