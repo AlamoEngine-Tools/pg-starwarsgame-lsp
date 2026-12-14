@@ -1999,7 +1999,7 @@ React 19; current language client, VS Code typings, ESLint and build tooling. He
   - `type`: `CSV`, `DAT`, `XML` or `NLS` (uppercase)
   - A `.pgproj` in the old shape fails to load with a notification naming the fix
   - Full steps, including clearing cached
-    indexes: [Upgrading from 0.1.x](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/blob/master/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/README.md#upgrading-from-01x)
+    indexes: [Upgrading from 0.1.x](https://aet-sweaw-modding.readthedocs.io/eaw-edit/setup/#upgrading-from-01x)
 
 - **Multiple `.pgproj` files under one workspace root fail startup** with a notification listing them, instead of
   picking one at random. Remove the extras or open the subfolder.

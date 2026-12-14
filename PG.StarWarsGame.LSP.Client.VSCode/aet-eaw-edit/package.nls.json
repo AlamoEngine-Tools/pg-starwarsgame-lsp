@@ -135,7 +135,7 @@
   "debugger.eaw-lua.snippet.launch.description": "Start the game with the project's mod chain and attach",
   "debugger.eaw-lua.snippet.launch.label": "Empire at War: Launch with the Lua debugger",
   "debugger.eaw-lua.snippet.launch.name": "Launch Empire at War (Lua)",
-  "extension.description": "Editor intelligence for Star Wars: Empire at War and Forces of Corruption mod development - XML completions, diagnostics, hover, go-to-definition, rename, and Lua support.",
+  "extension.description": "Visual Studio Code extension for modding Star Wars: Empire at War and Forces of Corruption: XML and Lua support, a browser for the mod's and the game's data, and previews of models, campaigns, and texts.",
   "extension.displayName": "Alamo Engine Tools - Empire at War Edit",
   "view.lsp.modBrowser.name": "Mod Browser",
   "view.luaDebug.scripts.contextualTitle": "Empire at War Lua scripts",

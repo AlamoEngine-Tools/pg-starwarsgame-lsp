@@ -61,8 +61,8 @@ public sealed class ServerLogLevelTest
     /// </summary>
     /// <remarks>
     ///     The setting hands its value straight to <c>--log-level=</c>, and an unparseable one falls
-    ///     back to Information SILENTLY - so a level the extension README names and this server does
-    ///     not parse would quietly do nothing. The setting is no longer contributed, so the README's
+    ///     back to Information SILENTLY - so a level the manual's settings page names and this server
+    ///     does not parse would quietly do nothing. The setting is no longer contributed, so that page's
     ///     list is the one checked here.
     /// </remarks>
     [Theory]

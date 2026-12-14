@@ -8,6 +8,7 @@
   "publisher": "AlamoEngineTools",
   "version": "0.5.2",
   "preview": true,
+  "license": "MIT",
   "keywords": [
     "star wars",
     "empire at war",
@@ -941,6 +942,7 @@
     "url": "https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues",
     "email": "gruenwald.lk@outlook.com"
   },
+  "homepage": "https://aet-sweaw-modding.readthedocs.io/eaw-edit/",
   "repository": {
     "type": "git",
     "url": "https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp.git"

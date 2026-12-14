@@ -305,7 +305,8 @@ public sealed class ProjectStartsProtocolTest
         Assert.Contains("': 'directories.text' and 'directories.textResourceType' were removed in 0.2.0. Move the " +
                         "localisation directory into a top-level 'localisation' node instead", error,
             StringComparison.Ordinal);
-        Assert.EndsWith("See the extension's 'Upgrading from 0.1.x' README section for the full migration steps.",
+        Assert.EndsWith(
+            "The full migration steps are at https://aet-sweaw-modding.readthedocs.io/eaw-edit/setup/#upgrading-from-01x.",
             error, StringComparison.Ordinal);
     }
 

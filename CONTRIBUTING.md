@@ -1,0 +1,48 @@
+# Contributing
+
+## Building from source
+
+**git, the .NET 10 SDK and Node.js.** The server builds against sibling repositories listed in `workspace.deps`; the setup script clones them next to this repo.
+
+```
+git clone https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp.git PG.StarWarsGame.LSP
+cd PG.StarWarsGame.LSP
+./setup-workspace.sh            # or: pwsh ./setup-workspace.ps1
+dotnet build PG.StarWarsGame.LSP.slnx
+```
+
+- **Back in sync** - the same command: fast-forwards this repo and the owned repos (`schema/`, `baseline/`) on their default branch, moves ModVerify and PetroglyphTools to their pinned commits
+  - A repo with uncommitted changes or on another branch is left alone and reported
+- **State without changes** - `./setup-workspace.sh check`
+- **E2E data** - `--groups build,e2e` adds `baseline/`; the game files in `eaw/` and `foc/` are not distributable
+- **Cross-repo changes** - a schema or baseline branch named like the LSP branch, only when that repo changes; CI on the pull request builds against it, and against the default branch otherwise
+- **Formatting** - Rider's Reformat Code; CI checks C# with JetBrains' command-line cleanup (`dotnet tool restore`, then `dotnet jb cleanupcode` as in `.github/workflows/test.yml`) and TypeScript with Prettier, its defaults (`npm run format` in the extension folder; `npm run lint` checks it, and Rider and VS Code are set to format TypeScript with it)
+- **Package** - `pwsh ./scripts/stage-bundled-executables.ps1` puts the server and the pinned Lua analyzer into the extension's `server/` folder, then `npx @vscode/vsce package --no-dependencies --target win32-x64` in the extension folder; an extension run from source also picks up a staged server
+- **External update** - the wanted commit checked out in `../ModVerify` or `../PetroglyphTools`, then `./setup-workspace.sh record` and a commit of `workspace.deps`
+
+### Releasing
+
+**GitHub Actions, two runs.** Maintainers only.
+
+1. **Prepare Release** - Actions tab, input `version`; branch `release/v<version>` with the version bump, and its pull request
+2. **Changelog** - the `## <version>` section of the extension's `CHANGELOG.md`, committed to that branch; the push runs CI
+3. **Merge** the pull request into `master`
+4. **Release** - Actions tab, on `master`; tests and builds, then waits
+5. **Approve** - one approval in the `release` environment publishes everything: GitHub release with the changelog section as notes, tag, Marketplace
+   - All or nothing: a draft release first, the Marketplace next, the draft made public last; a failure removes the draft
+
+- **Schema first** - the schema version the server is built against must already be released; eaw-schema releases the same way, Prepare Release then Release, and nothing publishes on a merge
+- **Nothing automatic** - no step starts the next; the release branch reaches `master` only through the merge
+
+## Documentation
+
+The manual lives in [eaw-doc-pages](https://github.com/AlamoEngine-Tools/eaw-doc-pages), under
+`src/content/docs/eaw-edit/`. A change that users notice needs:
+
+- an entry in the extension's `CHANGELOG.md`, in the same commit: a title, one to three sentences,
+  and the issue link
+- a pull request to eaw-doc-pages when a manual page describes the behaviour
+
+The READMEs change only with a requirement, the installation, a download, or a whole feature area.
+Commands, settings, diagnostics, and `.pgproj` keys need no manual text: the site generates those
+pages from the release.

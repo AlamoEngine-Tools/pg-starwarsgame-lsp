@@ -524,6 +524,7 @@ docs/
 !/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/ui-test/doc-captures/*.ps1
 *.md
 *.MD
+!/CONTRIBUTING.md
 /dist
 .vscode-test/
 shader-sources/
