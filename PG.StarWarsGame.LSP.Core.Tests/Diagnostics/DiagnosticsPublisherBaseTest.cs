@@ -3,18 +3,17 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
-using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using PG.StarWarsGame.LSP.Testing;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Core.Tests.Diagnostics;
@@ -421,6 +420,45 @@ public sealed class DiagnosticsPublisherBaseTest
         published.Clear();
 
         indexService.Raise(index with { LoadOrder = LoadOrder.From([], [], ["musicevents.xml"]) });
+
+        Assert.Equal(2, published.Count);
+    }
+
+    /// <summary>The parts of the index a run does not compare as a whole, and what it does instead.</summary>
+    private static readonly HashSet<string> ComparedOtherwise = new(StringComparer.Ordinal)
+    {
+        // Entry by entry: a document is published again for its own entry or a related document's.
+        nameof(GameIndex.Documents)
+    };
+
+    public static TheoryData<string> PartsComparedAsAWhole()
+    {
+        return
+        [
+            .. typeof(GameIndex).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.SetMethod is not null && !ComparedOtherwise.Contains(p.Name))
+                .Select(p => p.Name)
+        ];
+    }
+
+    // A rule may read any part of the index, so a part that changes alone changes findings anywhere. A
+    // part added to the index fails here until a run compares it.
+    [Theory]
+    [MemberData(nameof(PartsComparedAsAWhole))]
+    public void IndexChanged_OnePartReplaced_RepublishesAllOpenDocuments(string part)
+    {
+        var (_, published, indexService, workspaceHost) = Build();
+        workspaceHost.With("file:///a.xml", "content");
+        workspaceHost.With("file:///b.xml", "content");
+        var index = IndexWithDoc("file:///a.xml");
+        indexService.Raise(index);
+        published.Clear();
+
+        var replaced = index with { };
+        var property = typeof(GameIndex).GetProperty(part)!;
+        // A run compares references, so another object of the same class is enough, with nothing in it.
+        property.SetValue(replaced, RuntimeHelpers.GetUninitializedObject(property.GetValue(index)!.GetType()));
+        indexService.Raise(replaced);
 
         Assert.Equal(2, published.Count);
     }

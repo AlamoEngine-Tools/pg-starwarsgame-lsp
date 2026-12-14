@@ -334,19 +334,25 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         var openUris = new HashSet<string>(openDocs.Select(d => d.Uri), DocumentUris.Comparer);
 
         // Reference-diff against the last run: a document's diagnostics can only change when its
-        // own Documents entry changed or when any cross-document input (symbols, references,
-        // groups, baseline, localisation, assets, bones, enums) changed. GameIndex is an immutable
-        // record, so unchanged fields keep their references across updates; a content-only edit
-        // replaces just the edited document's entry.
+        // own Documents entry changed or when any other part of the index did, since a rule may read
+        // all of it. GameIndex is an immutable record, so unchanged parts keep their references across
+        // updates; a content-only edit replaces just the edited document's entry. A test holds this
+        // list against the record.
         var last = _lastRunIndex;
         var crossDocInputsChanged = last is null
                                     || !ReferenceEquals(last.WorkspaceDefinitions, index.WorkspaceDefinitions)
                                     || !ReferenceEquals(last.WorkspaceReferences, index.WorkspaceReferences)
                                     || !ReferenceEquals(last.WorkspaceGroupMemberships, index.WorkspaceGroupMemberships)
+                                    || !ReferenceEquals(last.WorkspaceNameHashes, index.WorkspaceNameHashes)
                                     || !ReferenceEquals(last.Baseline, index.Baseline)
+                                    || !ReferenceEquals(last.BaselineNameHashes, index.BaselineNameHashes)
                                     || !ReferenceEquals(last.Localisation, index.Localisation)
                                     || !ReferenceEquals(last.AssetFiles, index.AssetFiles)
                                     || !ReferenceEquals(last.ModelBones, index.ModelBones)
+                                    || !ReferenceEquals(last.ModelTextures, index.ModelTextures)
+                                    || !ReferenceEquals(last.ModelProxies, index.ModelProxies)
+                                    || !ReferenceEquals(last.ModelParts, index.ModelParts)
+                                    || !ReferenceEquals(last.ParticleSystems, index.ParticleSystems)
                                     || !ReferenceEquals(last.WorkspaceDynamicEnumValues,
                                         index.WorkspaceDynamicEnumValues)
                                     || !ReferenceEquals(last.WorkspaceEnumValueDefinitions,

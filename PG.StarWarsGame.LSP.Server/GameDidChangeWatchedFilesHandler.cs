@@ -34,7 +34,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
     ///         <c>synchronize.fileEvents</c>, and that copy is the one that actually creates the
     ///         watchers - this registration was never delivered, so for a long time nothing watched
     ///         anything and every on-disk reaction only ran at startup. Change one list, change the
-    ///         other.
+    ///         other: a test compares the two.
     ///     </para>
     ///     <para>
     ///         The asset globs are the catalog's own extension list. A loose texture or model is

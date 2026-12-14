@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -604,6 +605,24 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
     {
         foreach (var extension in MegAssetCatalogBuilder.KnownAssetExtensions)
             Assert.Contains($"**/*{extension}", GameDidChangeWatchedFilesHandler.WatchedGlobs);
+    }
+
+    /// <summary>
+    ///     The client's list is the one that creates the watchers, so a pattern only the server has is a
+    ///     file kind nothing reports, and one only the client has is a notification nothing answers.
+    /// </summary>
+    [Fact]
+    public void WatchedGlobs_AreTheOnesTheClientWatches()
+    {
+        var client = File.ReadAllText(Path.Combine(RepositoryFiles.ClientSources, "extension.ts"));
+        var list = Regex.Match(client, @"const WATCHED_GLOBS = \[(?<globs>[^\]]*)\]");
+        Assert.True(list.Success, "extension.ts no longer declares WATCHED_GLOBS as a list of patterns.");
+
+        var watched = Regex.Matches(list.Groups["globs"].Value, """["'](?<glob>[^"']+)["']""")
+            .Select(m => m.Groups["glob"].Value);
+
+        Assert.Equal(GameDidChangeWatchedFilesHandler.WatchedGlobs.Order(StringComparer.Ordinal),
+            watched.Order(StringComparer.Ordinal));
     }
 
     // ── dynamic enum source file changes ─────────────────────────────────────────
