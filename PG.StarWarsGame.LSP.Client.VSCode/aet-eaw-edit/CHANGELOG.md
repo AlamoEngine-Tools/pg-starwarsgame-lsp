@@ -70,6 +70,7 @@ Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-
 | The Campaign Editor view                   | The Story outline of the Mod Browser                                                                                             |
 | A compiled `.dat` edited in the grid       | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
 | `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
+| `aet-eaw-edit.experimental.storyEditing`   | Nothing; Edit mode needs no setting, and the entry can be removed                                                                |
 
 A suppression of a retired ID silences nothing and is reported by `aetswg-013-0003`:
 
@@ -90,6 +91,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and Open Story Graph opens the story's or battle's page, whose action opens the graph. The credits preview
   commands are offered in the Mod Browser only
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **Story editing setting removed** - the story graph's Edit mode is no longer experimental and is there
+  without a setting. Simulation stays experimental: The dial shows it disabled while
+  `aet-eaw-edit.experimental.storySimulator` is off.
 - **A compiled DAT is no longer edited** - the `.dat` files of a `"type": "DAT"` localisation project were
   rewritten on every save. A `.dat` still opens, shows its rows, and is validated. Its cells, its row actions,
   Add language, Fill language, and Save are disabled with the reason `Convert to CSV or XML to edit`

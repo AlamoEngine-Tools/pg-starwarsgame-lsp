@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { logLine } from "./log";
 import { reportSave, reportUnreached } from "./editBatchReport";
 import { EditBatchClient } from "./lsp/editBatchClient";
+import { resolveFeatureFlags, SIMULATOR_SETTING } from "./hostSettings";
 import { refusedClosingSave, refusedSave } from "./saveRefusal";
 import { PanelProject } from "./panelProject";
 import { revealDefinition } from "./revealDefinition";
@@ -102,6 +103,9 @@ export class StoryGraphSession {
                 if (event.affectsConfiguration(TYPE_NAMES_SETTING)) {
                     this._sendTypeNames();
                 }
+                if (event.affectsConfiguration(SIMULATOR_SETTING)) {
+                    this._sendSimulatorSetting();
+                }
             },
         );
     }
@@ -179,7 +183,7 @@ export class StoryGraphSession {
     async handle(msg: StoryGraphToHost): Promise<void> {
         switch (msg.type) {
             case "ready":
-                this._sendAvailableModes();
+                this._sendSimulatorSetting();
                 this._sendTypeNames();
                 await this._sendSchema();
                 await this._sendWorkspaceSettings();
@@ -528,20 +532,14 @@ export class StoryGraphSession {
     }
 
     /**
-     * Tells the webview which editor modes it may offer. Edit and Simulation are experimental, each
-     * behind its own setting and off by default, so the rotary switch must not advertise a mode whose
-     * every request the server would reject. View is always available. Read here rather than in the
-     * webview because only the extension host can see configuration.
+     * Tells the webview whether the story simulator is on. It is experimental and off by default, and
+     * the server rejects its every request then, so the dial disables Simulation. Read here rather than
+     * in the webview because only the extension host can see configuration.
      */
-    private _sendAvailableModes(): void {
-        const experimental = vscode.workspace.getConfiguration(
-            "aet-eaw-edit.experimental",
-        );
+    private _sendSimulatorSetting(): void {
         this._owner.post({
-            type: "availableModes",
-            edit: experimental.get<boolean>("storyEditing", false) === true,
-            simulate:
-                experimental.get<boolean>("storySimulator", false) === true,
+            type: "simulatorSetting",
+            on: resolveFeatureFlags().storySimulator,
         });
     }
 

@@ -5,11 +5,6 @@ using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Assets;
-using PG.StarWarsGame.LSP.Core.Configuration;
-using PG.StarWarsGame.LSP.Core.Localisation;
-using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -68,7 +63,7 @@ public sealed class ExecuteStoryCommandHandlerTest
 
     private static ExecuteStoryCommandHandler Handler(
         CapturingApplier applier, GameIndex? index = null,
-        IStoryModelService? modelService = null, bool storyEditing = true)
+        IStoryModelService? modelService = null)
     {
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -78,7 +73,6 @@ public sealed class ExecuteStoryCommandHandlerTest
             [Path.Combine(XmlDir, "campaigns_test.xml")] = new(CampaignSetText)
         });
         var fileHelper = new FileHelper(fs);
-        var config = FakeLspConfigurationProvider.WithFeatures(new FeatureFlags { StoryEditing = storyEditing });
         return new ExecuteStoryCommandHandler(
             modelService ?? new StubModelService(),
             new FakeGameIndexService(index ?? DefaultIndex()),
@@ -90,7 +84,6 @@ public sealed class ExecuteStoryCommandHandlerTest
                 XmlDirectories = [DepXmlDir, XmlDir]
             }),
             applier,
-            config,
             new ShippedSides(),
             NullLogger<ExecuteStoryCommandHandler>.Instance, TestCatalogues.English);
     }
@@ -120,22 +113,6 @@ public sealed class ExecuteStoryCommandHandlerTest
     }
 
     // ── Gating & validation ──────────────────────────────────────────────────
-
-    /// <summary>
-    ///     The legacy single-command mutation path is authoring too - Edit mode off must refuse it
-    ///     even though the panel itself is enabled for viewing.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_ReturnsDisabledMessage_AndAppliesNothing()
-    {
-        var applier = new CapturingApplier();
-
-        var result = await Handler(applier, storyEditing: false)
-            .Handle(Command("deleteEvent", eventName: "Start"), CancellationToken.None);
-
-        Assert.Equal(ResxMessageCatalog.Server("en").Format(StoryEditingFeature.DisabledKey), result.Error);
-        Assert.Null(applier.Edit);
-    }
 
     [Fact]
     public async Task UnknownCampaign_ReturnsError()

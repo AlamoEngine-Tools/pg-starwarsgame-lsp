@@ -9,7 +9,10 @@ using PG.StarWarsGame.LSP.Core.Messages;
 
 namespace PG.StarWarsGame.LSP.Server.Story;
 
-/// <summary>Gating for the <c>aet/storySim*</c> endpoints - same pattern as <see cref="StoryEditingFeature" />.</summary>
+/// <summary>
+///     Gating for the <c>aet/storySim*</c> endpoints. The result carries the message naming the setting to
+///     turn on.
+/// </summary>
 public static class StorySimFeature
 {
     public const string DisabledKey = "StorySimFeature_Disabled";

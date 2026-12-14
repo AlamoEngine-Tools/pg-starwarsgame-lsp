@@ -287,11 +287,10 @@ export interface StoryGraphSimulationView {
     carried: boolean;
 }
 
-/** Which experimental modes the settings allow. */
-export interface StoryGraphAvailableModes {
-    type: "availableModes";
-    edit: boolean;
-    simulate: boolean;
+/** Whether the setting of the experimental story simulator is on. */
+export interface StoryGraphSimulatorSetting {
+    type: "simulatorSetting";
+    on: boolean;
 }
 
 /** Which of a type's two names the palette's tiles show, as the setting has it. */
@@ -339,7 +338,7 @@ export type StoryGraphToWebview =
     | StoryGraphWorkspaceSettings
     | StoryGraphCanvasView
     | StoryGraphSimulationView
-    | StoryGraphAvailableModes
+    | StoryGraphSimulatorSetting
     | StoryGraphTypeNames
     | StoryGraphConfirmStageResult
     | StoryGraphSaveResult
