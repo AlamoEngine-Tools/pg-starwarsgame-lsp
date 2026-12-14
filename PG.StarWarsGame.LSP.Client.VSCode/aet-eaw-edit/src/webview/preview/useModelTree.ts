@@ -199,10 +199,7 @@ export function useModelTree({
         const clicked = toggleTargets(selected, id);
 
         // `visible` is what the reader is asking FOR - a checkbox's change event carries the
-        // state it is moving to, and a button labelled Hide says what it will do. It used to be
-        // handed to `toggleRow`, which is told what the reader can SEE and flips it, so every one
-        // of these was inverted: the tick set each row to the state it was already in and looked
-        // dead, and Hide showed things while Show hid them.
+        // state it is moving to, and a button labelled Hide says what it will do. See `setRow`.
         //
         // Hiding pushes down the subtree; showing clears what is under them, so switching a bone
         // back on does not drag its collision hull into view.

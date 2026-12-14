@@ -38,18 +38,6 @@ export function worstSeverity(
     return "ok";
 }
 
-export function severityIconFor(validation: ValidationState): string {
-    return validation === "unvalidated"
-        ? "question"
-        : validation === "error"
-          ? "error"
-          : validation === "warning"
-            ? "warning"
-            : validation === "info"
-              ? "info"
-              : "check";
-}
-
 /**
  * What the control says on hover: the verdict when there is one, and what pressing it will do.
  *

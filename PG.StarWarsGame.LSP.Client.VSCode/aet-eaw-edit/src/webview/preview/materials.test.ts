@@ -9,7 +9,6 @@ import {
     collectTextureNames,
     debugColour,
     isShieldMesh,
-    isStealthMesh,
     isVisibleAt,
     isVisibleAtLevel,
     type MaterialExtras,
@@ -675,45 +674,6 @@ describe("isShieldMesh", () => {
 
     it("says no with no name at all", () => {
         assert.equal(isShieldMesh({}), false);
-    });
-});
-
-describe("isStealthMesh", () => {
-    // Measured over all 3340 shipped models: nine carry one, and every one is named `stealth` or
-    // `stealth_LOD<n>` in one case or another - `Ev_tie_phantom`, `Ri_skywalker`, `Uv_vengeance`,
-    // `Ui_tyber`, `Ui_tyber_in_jail`, `Ui_urai_fen`, `Uv_f9tztransport`,
-    // `Uv_kraytclassdestroyer_tyber`, `W_mousedroid`.
-    it("takes the shell by the name the models use", () => {
-        assert.equal(isStealthMesh({ alamoMesh: "stealth" }), true);
-        assert.equal(isStealthMesh({ alamoMesh: "Stealth" }), true);
-    });
-
-    it("takes the LOD variants, which three of the nine ship", () => {
-        // Tyber and Urai Fen carry `Stealth_LOD0/1/2`, so the suffix has to pass the name test and
-        // then be gated by the ordinary LOD rules like any other mesh.
-        assert.equal(isStealthMesh({ alamoMesh: "Stealth_LOD0" }), true);
-        assert.equal(isStealthMesh({ alamoMesh: "stealth_LOD2" }), true);
-    });
-
-    it("leaves a CLOAK alone, which is a garment and not this", () => {
-        // The trap a looser test falls into. Vader, Palpatine, Obi-Wan, Yoda and the sand people
-        // all carry a `cloak` mesh, and it is clothing - hiding the hull behind it would strip
-        // five heroes the moment anything went near the stealth rules.
-        for (const name of [
-            "Cloak",
-            "EI_Palpatine_cloak",
-            "RI_ObiCloak",
-            "NI_SandPeople_CLoak",
-            "Shadow_Cloak",
-        ]) {
-            assert.equal(isStealthMesh({ alamoMesh: name }), false, name);
-        }
-    });
-
-    it("needs the whole word, not a prefix of one", () => {
-        assert.equal(isStealthMesh({ alamoMesh: "stealthy_bits" }), false);
-        assert.equal(isStealthMesh({ alamoMesh: "basemesh" }), false);
-        assert.equal(isStealthMesh({}), false);
     });
 });
 

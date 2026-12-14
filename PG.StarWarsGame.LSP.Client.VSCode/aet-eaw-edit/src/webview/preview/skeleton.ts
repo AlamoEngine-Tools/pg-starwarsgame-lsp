@@ -1,11 +1,10 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The skeleton tree: shape, filtering and label policy.
+// The skeleton: bone names, label policy and the path to a bone.
 //
 // Pure on purpose. The viewport owns the geometry - where a joint lands on screen - and this owns
-// every decision about it, so the decisions can be tested. "The tree hid the bone I searched for"
-// is otherwise only ever found by looking at it.
+// every decision about it, so the decisions can be tested. The tree's rows are previewTree.ts's.
 
 /** One bone, as read back off the loaded scene. */
 export interface FlatBone {
@@ -33,13 +32,6 @@ export interface BoneAttachment {
     meshId?: string;
     /** Whether it is currently drawn, so the tree can show a checked box. */
     visible?: boolean;
-}
-
-/** A bone with its children resolved. */
-export interface BoneNode extends FlatBone {
-    children: BoneNode[];
-    depth: number;
-    attachments: BoneAttachment[];
 }
 
 /** How many bone labels the viewport draws. */
@@ -82,126 +74,6 @@ export function alamoNodeName(node: {
 }): string {
     const original = node.userData.name;
     return typeof original === "string" ? original : node.name;
-}
-
-/**
- * Builds the forest.
- *
- * A parent index outside the list, or one pointing forward, is treated as a root rather than
- * dropped: the bone still exists and still anchors whatever is attached to it, and losing it from the
- * tree would hide geometry that is plainly on screen.
- */
-export function buildBoneTree(
-    bones: readonly FlatBone[],
-    attachments: ReadonlyMap<number, BoneAttachment[]> = new Map(),
-): BoneNode[] {
-    const nodes = bones.map<BoneNode>((bone) => ({
-        ...bone,
-        children: [],
-        depth: 0,
-        attachments: attachments.get(bone.index) ?? [],
-    }));
-
-    const roots: BoneNode[] = [];
-
-    for (const node of nodes) {
-        const parent =
-            node.parent >= 0 &&
-            node.parent < nodes.length &&
-            node.parent !== node.index
-                ? nodes[node.parent]
-                : null;
-
-        if (parent === null) {
-            roots.push(node);
-        } else {
-            parent.children.push(node);
-        }
-    }
-
-    for (const root of roots) {
-        setDepth(root, 0);
-    }
-
-    return roots;
-}
-
-function setDepth(node: BoneNode, depth: number): void {
-    node.depth = depth;
-    for (const child of node.children) {
-        setDepth(child, depth + 1);
-    }
-}
-
-/**
- * Narrows the tree to bones matching <paramref name="query" />, keeping each match's ancestors.
- *
- * Ancestors are kept so a match stays reachable and its place in the hierarchy is still readable -
- * a flat list of matches would answer "which bones" but not "where". Descendants are dropped: typing
- * `HP_` should give the hardpoint bones, not also the twenty damage proxies attached to them.
- */
-export function filterBones(
-    roots: readonly BoneNode[],
-    query: string,
-): BoneNode[] {
-    const needle = query.trim().toLowerCase();
-    if (needle === "") {
-        return [...roots];
-    }
-
-    const keep = (node: BoneNode): BoneNode | null => {
-        const matches = node.name.toLowerCase().includes(needle);
-        const children = node.children
-            .map(keep)
-            .filter((child): child is BoneNode => child !== null);
-
-        if (!matches && children.length === 0) {
-            return null;
-        }
-
-        // A match keeps its own subtree collapsed away; an ancestor keeps only the path down.
-        return { ...node, children: matches ? [] : children };
-    };
-
-    return roots.map(keep).filter((node): node is BoneNode => node !== null);
-}
-
-/** A row of the rendered tree. */
-export interface BoneRow {
-    node: BoneNode;
-    /** Whether this row has children to reveal, so the caller knows to draw a twisty. */
-    expandable: boolean;
-    expanded: boolean;
-}
-
-/**
- * The rows to draw, honouring which nodes are collapsed.
- *
- * Collapsed by exception rather than by default: a skeleton is usually shallow and hiding it behind
- * twisties on open makes the tree useless at a glance.
- */
-export function visibleRows(
-    roots: readonly BoneNode[],
-    collapsed: ReadonlySet<number>,
-): BoneRow[] {
-    const rows: BoneRow[] = [];
-
-    const walk = (node: BoneNode): void => {
-        const expanded = !collapsed.has(node.index);
-        rows.push({ node, expandable: node.children.length > 0, expanded });
-
-        if (expanded) {
-            for (const child of node.children) {
-                walk(child);
-            }
-        }
-    };
-
-    for (const root of roots) {
-        walk(root);
-    }
-
-    return rows;
 }
 
 /**

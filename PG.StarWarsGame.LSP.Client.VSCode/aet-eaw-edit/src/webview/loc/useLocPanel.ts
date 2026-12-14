@@ -8,13 +8,7 @@
 // translations address entries by key, credits address rows by position - and nothing else here
 // cares which.
 
-import {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { LocProblemDto } from "../../protocol";
 import type {
@@ -24,7 +18,7 @@ import type {
 import { loadDialogGeometry } from "../shared/dialogGeometryStore";
 import { LocRow } from "../loc/locRow";
 import { useDebounced, VALIDATE_DEBOUNCE_MS } from "../shared/useDebounced";
-import { directChannel, type LocChannel } from "./pageChannel";
+import { useLocChannel } from "./locChannel";
 import { worstSeverity } from "./validateState";
 
 import { initPanelLayout } from "../shared/panelLayoutBridge";
@@ -35,21 +29,6 @@ import { useChannelMessages } from "../shared/channelMessages";
 // Reads the dock and drawer sizes the host seeded into the page, and reports
 // every drag back to it. Must run before anything measures itself.
 initPanelLayout(vscodeApi);
-
-/**
- * How a grid reaches its host (#384). The standalone editor's webview is the grid's alone, so the
- * default is the webview's own transport; a page of the Mod Browser provides its own, which puts
- * every message in the page's envelope. The staged commands travel as `unknown`: each editor knows
- * its own command type, and the host never looks inside one.
- */
-export const LocChannelContext = createContext<LocChannel>(
-    directChannel(transport),
-);
-
-/** The channel of the grid this component is part of. */
-export function useLocChannel(): LocChannel {
-    return useContext(LocChannelContext);
-}
 
 /**
  * A validation finding, in the editors' own vocabulary.

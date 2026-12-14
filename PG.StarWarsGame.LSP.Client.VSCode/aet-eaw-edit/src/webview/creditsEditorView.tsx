@@ -56,12 +56,8 @@ import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
 import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
 import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
-import {
-    LocPanelMessage,
-    LocProblem,
-    useLocChannel,
-    useLocPanel,
-} from "./loc/useLocPanel";
+import { useLocChannel } from "./loc/locChannel";
+import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
 import type { LocalisationSeedSource } from "../protocol/panels/localisationEditor";
 import { DockSection } from "./shared/DockSection";
 import { buildRowFilter, FilterMode } from "./locFilter";
@@ -90,11 +86,7 @@ const FORMAT_COLUMN = "format";
 /** A row as the table names it: by its place in the file, which is what a credits edit addresses. */
 const rowIndexKey = (row: LocRow): string => String(row.index);
 
-/**
- * The credits editor: a credits file as an ordered list addressed by position. A component, so the
- * standalone editor's tab and the Mod Browser's page both show it (#384); the standalone bundle's
- * entry, creditsEditor.tsx, only mounts it.
- */
+/** The credits editor: a credits file as an ordered list addressed by position (#384). */
 export function CreditsEditor(): React.JSX.Element {
     const { post } = useLocChannel();
     const [filter, setFilter] = useState("");

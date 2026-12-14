@@ -418,25 +418,6 @@ export function isShieldMesh(extras: MaterialExtras): boolean {
 }
 
 /**
- * Whether this mesh is the model's STEALTH SHELL - the thing a cloak ability swaps the hull for.
- *
- * By NAME, like the shield, and for the same reason: nothing in the data declares it. Measured over
- * all 3340 shipped models - nine carry one, and every one is called `stealth` or `stealth_LOD<n>`.
- * Three of the nine ship the LOD variants (`Ui_tyber`, `Ui_tyber_in_jail`, `Ui_urai_fen`), so the
- * suffix has to pass here and be gated by the ordinary level rules afterwards.
- *
- * The shader cannot decide it either: the shell is on `MeshShield.fx` for the four ships and
- * `RSkinAdditive.fx` for the five characters, and both of those draw plenty of other things.
- *
- * `stealth`, not `cloak`. Five models carry a mesh named some form of `cloak` - Vader, Palpatine,
- * Obi-Wan, Yoda, the sand people - and on every one of them it is a GARMENT. A test loose enough to
- * catch those would strip five heroes the first time anything went near the stealth rules.
- */
-export function isStealthMesh(extras: MaterialExtras): boolean {
-    return /^stealth(_|$)/i.test((extras.alamoMesh ?? "").trim());
-}
-
-/**
  * A mesh the shield rules will reveal that is not actually on a shield shader.
  *
  * Not an error - the name is what decides, and the model may be doing something deliberate - but a

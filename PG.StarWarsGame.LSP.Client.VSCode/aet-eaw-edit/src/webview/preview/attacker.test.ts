@@ -15,9 +15,9 @@ import {
     attackerProjectile,
     DAMAGE_SWITCHES,
     damageSwitches,
-    fireAtHardpoint,
     fireBlast,
     poolRows,
+    type Pools,
     poolsFor,
     poolSummary,
     projectileChoices,
@@ -71,6 +71,37 @@ function pools() {
     return { subject: "Target", shield: 2000, hull: 7500, energy: 8000 };
 }
 
+/** A shot aimed at one hardpoint and nothing else in reach, on the path every such shot takes. */
+function fireAtHardpoint(
+    shot: Attacker,
+    defence: PreviewTargetDefence,
+    before: Pools,
+    health: number | null,
+) {
+    const result = fireBlast(
+        shot,
+        defence,
+        before,
+        [
+            {
+                id: "HP",
+                directDamage: shot.damage,
+                blastDamage: 0,
+                tier: null,
+                wasted: false,
+            },
+        ],
+        { HP: health },
+    );
+
+    return {
+        pools: result.pools,
+        hardpointHealth: result.hardpointHealth.HP,
+        destroyed: result.destroyed.has("HP"),
+        workings: result.perVictim.HP ?? [],
+    };
+}
+
 describe("armorFactor", () => {
     it("reads the factor the table declares", () => {
         assert.equal(armorFactor(SHIELDED.hullFactors, "Damage_Ion"), 4);
@@ -96,7 +127,7 @@ describe("armorFactor", () => {
 
 describe("resolveHit, an unshielded target", () => {
     it("puts hitpoint damage on the hull, scaled by the armor factor", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ damageType: "Damage_Ion", hitpoint: true }),
             UNSHIELDED,
             pools(),
@@ -110,7 +141,7 @@ describe("resolveHit, an unshielded target", () => {
     it("puts shield damage NOWHERE - there is no shield to deplete", () => {
         // SHIELDED is what puts a shield in play. An object carrying leftover Shield_Points without
         // the behaviour has none, so a shield-only weapon simply does nothing to it.
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ shield: true }),
             UNSHIELDED,
             pools(),
@@ -122,7 +153,7 @@ describe("resolveHit, an unshielded target", () => {
 
 describe("resolveHit, the four rules on a shielded target", () => {
     it("energy only drains the energy pool", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ energy: true, damageType: "Damage_Ion" }),
             SHIELDED,
             pools(),
@@ -134,7 +165,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     });
 
     it("shield only depletes the shield and leaves the hull alone", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ shield: true, damageType: "Damage_Ion" }),
             SHIELDED,
             pools(),
@@ -148,7 +179,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     it("hitpoint only BYPASSES the shield and hits the hull", () => {
         // The rule most likely to be got wrong: a hitpoint-only bolt is not stopped by a full
         // shield, it ignores it.
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ hitpoint: true, damageType: "Damage_Ion" }),
             SHIELDED,
             pools(),
@@ -159,7 +190,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     });
 
     it("more than one switch takes the shield first, then the hull", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({
                 shield: true,
                 hitpoint: true,
@@ -177,7 +208,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     });
 
     it("a multi-switch hit the shield absorbs entirely leaves the hull untouched", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({
                 shield: true,
                 hitpoint: true,
@@ -193,7 +224,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     });
 
     it("a multi-switch hit on an ALREADY DOWN shield goes straight to the hull", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({
                 shield: true,
                 hitpoint: true,
@@ -207,7 +238,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
     });
 
     it("drains energy alongside, when that switch is set too", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ shield: true, energy: true, damageType: "Damage_Ion" }),
             SHIELDED,
             pools(),
@@ -220,7 +251,7 @@ describe("resolveHit, the four rules on a shielded target", () => {
 
 describe("resolveHit, the edges", () => {
     it("never drives a pool below zero", () => {
-        const after = resolveHit(
+        const { pools: after } = resolveHit(
             attacker({ hitpoint: true, damage: 999999 }),
             SHIELDED,
             pools(),
@@ -231,14 +262,17 @@ describe("resolveHit, the edges", () => {
 
     it("does nothing at all when no switch is set", () => {
         // Every switch off is a projectile that damages nothing. Real: a tractor beam bolt.
-        assert.deepEqual(resolveHit(attacker(), SHIELDED, pools()), pools());
+        assert.deepEqual(resolveHit(attacker(), SHIELDED, pools()), {
+            pools: pools(),
+            workings: [],
+        });
     });
 
     it("does nothing with no defence data, rather than throwing", () => {
         // A bare model has no XML behind it, so there is nothing to shoot at.
         assert.deepEqual(
             resolveHit(attacker({ hitpoint: true }), null, pools()),
-            pools(),
+            { pools: pools(), workings: [] },
         );
     });
 
@@ -248,12 +282,11 @@ describe("resolveHit, the edges", () => {
             ...SHIELDED,
             energyCapacity: null,
         };
-        const after = resolveHit(attacker({ energy: true }), noEnergy, {
-            subject: "Target",
-            shield: 2000,
-            hull: 7500,
-            energy: 0,
-        });
+        const { pools: after } = resolveHit(
+            attacker({ energy: true }),
+            noEnergy,
+            { subject: "Target", shield: 2000, hull: 7500, energy: 0 },
+        );
 
         assert.equal(after.energy, 0);
     });
@@ -317,7 +350,7 @@ describe("attackerFromProjectile", () => {
     });
 });
 
-describe("fireAtHardpoint", () => {
+describe("fireBlast, aimed at one hardpoint", () => {
     it("takes the hardpoint down by the hull-scaled damage, not the shield-scaled one", () => {
         // MEASURED: a hardpoint declares no Armor_Type and no shield of its own - 0 of them do, and
         // 145 declare only Health. So a hardpoint is hull geometry and takes the hull's factor.

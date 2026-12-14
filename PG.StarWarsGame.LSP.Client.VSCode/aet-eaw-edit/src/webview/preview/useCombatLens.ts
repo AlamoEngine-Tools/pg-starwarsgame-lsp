@@ -43,7 +43,7 @@ import {
     fullPools,
     type Pools,
     poolsFor,
-    resolveHitWithWorkings,
+    resolveHit,
 } from "./attacker";
 import { blastCharge, shieldRevealed } from "./abilityRows";
 import { SPECIAL_WEAPON } from "./blastStages";
@@ -1086,7 +1086,7 @@ export function useCombatLens({
                 ?.id ?? attacker.damageType;
 
         if (fireTarget === "hull") {
-            const { pools: after, workings } = resolveHitWithWorkings(
+            const { pools: after, workings } = resolveHit(
                 attacker,
                 defence,
                 current,

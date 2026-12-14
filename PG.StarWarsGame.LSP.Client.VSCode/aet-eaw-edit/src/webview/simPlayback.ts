@@ -3,8 +3,8 @@
 
 /**
  * Pure helpers for playing a simulation trace on the graph: which steps belong to which tick,
- * which connections a step travels along, and how the fire counts change. The rete editor and
- * the timers stay in storyGraph.tsx; everything here is testable without a DOM.
+ * and which connections a step travels along. The rete editor and the timers stay in
+ * storyGraph.tsx; everything here is testable without a DOM.
  */
 
 import { StorySimStepDto } from "../protocol/story";
@@ -101,19 +101,6 @@ function unwind(
         at = link.from;
     }
     return path;
-}
-
-/** How many times each node fired within these steps. */
-export function fireDelta(
-    steps: readonly StorySimStepDto[],
-): Map<string, number> {
-    const delta = new Map<string, number>();
-    for (const step of steps) {
-        if (step.to === "Fired" && FIRE_CAUSES.has(step.cause)) {
-            delta.set(step.nodeId, (delta.get(step.nodeId) ?? 0) + 1);
-        }
-    }
-    return delta;
 }
 
 /** True when the step changes a lifecycle the canvas paints. */

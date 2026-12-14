@@ -37,18 +37,6 @@ export const PATH_DIRECTIONS: readonly PathDirectionChoice[] = [
     { direction: "Downstream", label: l10n.t("Outgoing"), icon: "outgoing" },
 ];
 
-const DEFAULT_DIRECTION: PathDirection = "Downstream";
-
 export function isPathDirection(value: string): value is PathDirection {
     return PATH_DIRECTIONS.some((choice) => choice.direction === value);
-}
-
-/** The label for a wire value, falling back to the default direction for anything unrecognised. */
-export function directionLabel(value: string | undefined): string {
-    const direction =
-        value !== undefined && isPathDirection(value)
-            ? value
-            : DEFAULT_DIRECTION;
-    return PATH_DIRECTIONS.find((choice) => choice.direction === direction)!
-        .label;
 }

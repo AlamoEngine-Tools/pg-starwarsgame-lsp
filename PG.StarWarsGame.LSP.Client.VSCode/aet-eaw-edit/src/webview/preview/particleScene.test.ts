@@ -9,7 +9,6 @@ import type {
     PreviewParticle,
 } from "../../protocol/modelPreview";
 import {
-    describeGate,
     effectPrefix,
     type GroupingContext,
     groupState,
@@ -366,18 +365,6 @@ describe("groupState", () => {
 
     it("reads none for a group with nothing in it", () => {
         assert.equal(groupState({ ...group, ids: [] }, new Set(["a"])), "none");
-    });
-});
-
-describe("describeGate", () => {
-    it("says what switches each kind on, in words rather than a code", () => {
-        assert.match(describeGate("HardpointDestroyed", "HP_Left"), /HP_Left/);
-        assert.match(
-            describeGate("HardpointDestroyed", "HP_Left"),
-            /destroyed/i,
-        );
-        assert.match(describeGate("HardpointAlive", "HP_Engine"), /HP_Engine/);
-        assert.equal(describeGate("Always", null), "");
     });
 });
 

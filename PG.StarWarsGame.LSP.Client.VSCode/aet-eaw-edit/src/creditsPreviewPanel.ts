@@ -83,10 +83,6 @@ export class CreditsPreviewPanel extends WebviewPanelHost<
             ?._send(payload);
     }
 
-    static isOpen(project: PanelProject, filePath: string): boolean {
-        return CreditsPreviewPanel._panels.has(project.key, panelKey(filePath));
-    }
-
     static disposeAll(): void {
         CreditsPreviewPanel._panels.disposeAll();
     }

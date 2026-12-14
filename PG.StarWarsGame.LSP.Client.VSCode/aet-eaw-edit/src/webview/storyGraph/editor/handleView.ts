@@ -58,14 +58,11 @@ export function viewHandle(
     | "fit"
     | "toGraphPosition"
     | "centerNode"
-    | "viewportCentre"
     | "getMinimap"
     | "panTo"
     | "zoomLevel"
     | "zoomTo"
-    | "isWindowed"
     | "drawLodTo"
-    | "getGroupBounds"
     | "drawSwimlanesTo"
 > {
     const { area, container, editor, graphModel, mountedIds, session } = core;
@@ -145,14 +142,6 @@ export function viewHandle(
                 .then(() => reconcileWindow())
                 .then(() => flash());
         },
-        viewportCentre(): { x: number; y: number } {
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            return {
-                x: (rect.width / 2 - x) / k,
-                y: (rect.height / 2 - y) / k,
-            };
-        },
         getMinimap(showThreads: boolean) {
             // The far view: the blocks the overview draws below K_LABEL, in their colours.
             const simulating = session.mode === "simulate";
@@ -207,9 +196,6 @@ export function viewHandle(
             );
             // The 'zoomed' pipe then reconciles the mounted window and tells the foot, as a wheel does.
             void area.area.zoom(zoom, ox, oy);
-        },
-        isWindowed(): boolean {
-            return core.windowed;
         },
         drawLodTo(canvas: HTMLCanvasElement): void {
             const ctx = canvas.getContext("2d");
@@ -549,9 +535,6 @@ export function viewHandle(
                 }
             }
             ctx.globalAlpha = 1;
-        },
-        getGroupBounds(by: "thread" | "chapter") {
-            return computeGroupBounds(by);
         },
         drawSwimlanesTo(
             canvas: HTMLCanvasElement,

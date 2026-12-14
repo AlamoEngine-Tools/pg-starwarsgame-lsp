@@ -278,20 +278,3 @@ export function groupState(
 
     return on === group.ids.length ? "all" : "some";
 }
-
-/** What switches this group on, in words. Empty when nothing does. */
-export function describeGate(gate: string, hardpointId: string | null): string {
-    if (gate === PREVIEW_PARTICLE_GATE.hardpointDestroyed) {
-        return hardpointId === null
-            ? l10n.t("when its hardpoint is destroyed")
-            : l10n.t("when {0} is destroyed", hardpointId);
-    }
-
-    if (gate === PREVIEW_PARTICLE_GATE.hardpointAlive) {
-        return hardpointId === null
-            ? l10n.t("until its hardpoint is destroyed")
-            : l10n.t("until {0} is destroyed", hardpointId);
-    }
-
-    return "";
-}
