@@ -57,6 +57,14 @@ public sealed partial class ProtocolMethodContractTest
     private static readonly HashSet<string> ServerMethodsNoClientCalls =
         new(StringComparer.Ordinal);
 
+    /// <summary>Story commands the server carries out that no client sends yet.</summary>
+    private static readonly HashSet<string> StoryCommandsNoClientSends = new(StringComparer.Ordinal)
+    {
+        // Plot files and manifests managed from the story graph: the client's half is #554.
+        "createThread", "deleteThread", "setThreadState", "attachLuaScript",
+        "addPlotManifest", "removePlotManifest"
+    };
+
     /// <summary>A request the client makes has somewhere to land.</summary>
     [Fact]
     public void EveryMethodTheClientCalls_IsDeclaredByTheServer()
@@ -155,6 +163,31 @@ public sealed partial class ProtocolMethodContractTest
         Assert.True(missed.Count == 0,
             $"The source scan missed method(s) a [Method] attribute declares: "
             + $"{string.Join(", ", missed)}. The scan's regex no longer matches how they are written.");
+    }
+
+    /// <summary>A story command the server carries out is sent by the client, or named as waiting for it.</summary>
+    /// <remarks>
+    ///     Every story edit travels through one method, so the method names above say nothing about a
+    ///     command whose last sender went. The list is exact: a command the client starts to send
+    ///     leaves it.
+    /// </remarks>
+    [Fact]
+    public void EveryStoryCommand_IsSentByTheClientOrNamedAsWaiting()
+    {
+        var executor = File.ReadAllText(Path.Combine(
+            RepositoryFiles.Root, "PG.StarWarsGame.LSP.Server", "Story", "StoryCommandExecutor.cs"));
+        var dispatch = CommandDispatch().Match(executor);
+        Assert.True(dispatch.Success, "StoryCommandExecutor no longer dispatches on request.Kind in one switch.");
+        var kinds = Word().Matches(dispatch.Value).Select(m => m.Groups["word"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("createEvent", kinds);
+
+        var sent = ClientFiles().Where(f => !f.IsDeclaration)
+            .SelectMany(f => Word().Matches(f.Text)).Select(m => m.Groups["word"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(StoryCommandsNoClientSends.Order(StringComparer.Ordinal),
+            kinds.Where(k => !sent.Contains(k)).Order(StringComparer.Ordinal));
     }
 
     /// <summary>A declared dynamic prefix still stands for real endpoints.</summary>
@@ -272,6 +305,12 @@ public sealed partial class ProtocolMethodContractTest
 
     [GeneratedRegex(@"\b[A-Z][A-Z0-9_]*\b")]
     private static partial Regex Identifier();
+
+    [GeneratedRegex(@"request\.Kind switch.*?_ =>", RegexOptions.Singleline)]
+    private static partial Regex CommandDispatch();
+
+    [GeneratedRegex("""["'](?<word>[A-Za-z]+)["']""")]
+    private static partial Regex Word();
 
     /// <summary>A source file: its path beneath the scanned folder, with forward slashes, and its text.</summary>
     private sealed record ClientFile(string Path, string Text)
