@@ -274,7 +274,8 @@ public class LspServerFixture : IAsyncLifetime
         var assemblyDir = Path.GetDirectoryName(typeof(LspServerFixture).Assembly.Location)!;
         var serverDll = Path.Combine(assemblyDir, "PG.StarWarsGame.LSP.Server.dll");
 
-        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\"")
+        // Asked for, because a Release server writes no log file of its own accord and some tests read it.
+        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\" --log-file-level=Debug")
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
