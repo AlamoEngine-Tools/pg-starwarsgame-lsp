@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 /// </summary>
 public interface ISymbolOutlineSource
 {
-    /// <summary>The keys of the outlines the source serves, in the order a sidebar lists them.</summary>
+    /// <summary>The keys of the outlines the source serves; <see cref="SymbolOutlines.InOrder" /> orders them.</summary>
     IReadOnlyList<string> Outlines { get; }
 
     /// <summary>

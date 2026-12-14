@@ -7,7 +7,7 @@ namespace PG.StarWarsGame.LSP.Server.Tests.ModBrowser;
 
 /// <summary>
 ///     The Mod Browser's outlines come from sources (#383): the list of outlines is the sources' own,
-///     in their order, and a request goes to the source that owns its outline or its page. Which
+///     in the sidebar's order, and a request goes to the source that owns its outline or its page. Which
 ///     pages an entry has is decided for the path it was reached on (#497).
 /// </summary>
 public sealed class ModBrowserOutlinesTest
@@ -110,9 +110,31 @@ public sealed class ModBrowserOutlinesTest
     private static readonly SymbolStep[] s_beneathTheFirst = [new("one:a", "A")];
 
     [Fact]
-    public void Keys_AreEverySourcesOutlines_InSourceOrder()
+    public void Keys_StandInTheSidebarsOrder_WhateverSourceServesThem()
     {
-        Assert.Equal(["first", "second"], TwoSources().Keys);
+        var outlines = new ModBrowserOutlines(
+        [
+            new Source(SymbolOutlines.Schema, "a:"), new Source(SymbolOutlines.Localisation, "b:"),
+            new Source(SymbolOutlines.Assets, "c:"), new Source(SymbolOutlines.GameData, "d:"),
+            new Source(SymbolOutlines.Scripts, "e:"), new Source(SymbolOutlines.Story, "f:")
+        ], DossierFilter.None);
+
+        Assert.Equal(
+        [
+            SymbolOutlines.GameData, SymbolOutlines.Story, SymbolOutlines.Scripts, SymbolOutlines.Assets,
+            SymbolOutlines.Localisation, SymbolOutlines.Schema
+        ], outlines.Keys);
+    }
+
+    [Fact]
+    public void Keys_TheOrderDoesNotName_StandLast_InSourceOrder()
+    {
+        var outlines = new ModBrowserOutlines(
+        [
+            new Source("first", "one:"), new Source("second", "two:"), new Source(SymbolOutlines.Schema, "three:")
+        ], DossierFilter.None);
+
+        Assert.Equal([SymbolOutlines.Schema, "first", "second"], outlines.Keys);
     }
 
     [Fact]

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { client } from "../paths.js";
-import { serverReady, settingsFound, tabLabels, viewItems } from "../protocol.js";
+import { serverReady, settingsFound, tabLabels, viewIconColours, viewItems } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import {
     columns,
@@ -77,10 +77,17 @@ describe("PRV-20", () => {
     });
 
     it("lists the server's outlines and declares no feature flag", async () => {
-        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema", "Localisation", "Story"]);
+        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Story", "Scripts", "Assets", "Localisation", "Schema"]);
         const manifest = JSON.parse(fs.readFileSync(path.join(client, "package.json"), "utf8"));
         const keys = manifest.contributes.configuration.flatMap((c: any) => Object.keys(c.properties ?? {}));
         expect(keys).not.toContain("aet-eaw-edit.features.tools.modBrowser");
+    });
+
+    // VS Code paints an icon named for a code symbol in that symbol's colour, so two of the six stood out.
+    it("draws every outline's icon in one colour", async () => {
+        const colours = await viewIconColours("Mod Browser");
+        expect(colours).toHaveLength(6);
+        expect([...new Set(colours)]).toHaveLength(1);
     });
 
     it("opens one panel on Game Data and pages the game objects", async () => {
