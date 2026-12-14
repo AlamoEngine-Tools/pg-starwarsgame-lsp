@@ -8,7 +8,7 @@
 // menu, because dismissal is where they went apart: the reward list copied the path menu's rule that
 // any wheel closes it, and so closed when its own rows were scrolled.
 
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { createGlobalStyle } from "styled-components";
 
 import { tokensRootCss } from "./tokens";
@@ -84,6 +84,7 @@ export function useMenuDismiss(
     inside: () => readonly (Holder | null | undefined)[],
     close: () => void,
 ): void {
+    const held = useEffectEvent(() => inside());
     useEffect(() => {
         if (!open) {
             return;
@@ -95,7 +96,7 @@ export function useMenuDismiss(
             }
         };
         const onOutside = (event: Event): void => {
-            if (isOutside(event.target, inside())) {
+            if (isOutside(event.target, held())) {
                 close();
             }
         };

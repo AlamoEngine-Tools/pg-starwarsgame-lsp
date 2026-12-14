@@ -227,7 +227,7 @@ export function useRoomSettings(options: RoomSettingsOptions) {
             background,
             cameraPreset: cameraView ?? "",
         });
-        // The options are read when the effect runs; the values are what decide that it runs.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The options are new on every render and read when the effect runs; the values are what decide that it runs.
     }, [
         grid,
         floor,

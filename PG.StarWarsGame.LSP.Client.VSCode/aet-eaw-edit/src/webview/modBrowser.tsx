@@ -877,6 +877,7 @@ function App(): React.JSX.Element {
     }, [listed]);
 
     // What led to the node is loaded as it unfolds, so the row may come some renders later.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Looked for after every render until the row is there; finding it ends the search, so it cannot chain.
     useEffect(() => {
         const index = shownRows.current.findIndex((r) => r.key === revealing);
         if (revealing === null || index < 0) {
@@ -973,7 +974,7 @@ function App(): React.JSX.Element {
             const keep = mostRows.current.get(list.key) ?? 0;
             void load(list, filter, sort, 0, keep);
         }
-        // The list is followed by its key: a new object for the same list must not reload it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The list by its key and the filter by what it asks the server for: a new object for the same list must not reload it.
     }, [list?.key, searched, sort, refreshed, load]);
 
     const shownOf = (node: ListNode): Loaded =>
@@ -1519,7 +1520,7 @@ function App(): React.JSX.Element {
             setTarget(null);
             void goTo(target, summary.pages);
         }
-        // goTo reads the browser as it is when the target's outline is listed; it is no trigger.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- goTo reads the browser as it is when the target's outline is listed; it is no trigger.
     }, [target, summary, summaryOf]);
 
     /** Does one item of an entry's menu. */
@@ -1786,7 +1787,7 @@ function App(): React.JSX.Element {
                 void fetchPreview(entry, true);
             }
         }
-        // Only a change of the index asks again: the rows are read as they are at that moment.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Only a change of the index asks again: the rows are read as they are at that moment.
     }, [refreshed]);
 
     if (outline === null || summary === null || list === null) {
@@ -2014,7 +2015,7 @@ function App(): React.JSX.Element {
                 onDoubleClick={() =>
                     node.kind === "entry" &&
                     row.more === undefined &&
-                    openEntry(node)
+                    void openEntry(node)
                 }
                 onContextMenu={(e) => {
                     if (node.kind === "entry" && row.more === undefined) {
@@ -2229,7 +2230,7 @@ function App(): React.JSX.Element {
                                         onClick={() =>
                                             node.kind === "list"
                                                 ? select(node)
-                                                : openEntry(node)
+                                                : void openEntry(node)
                                         }
                                     >
                                         {nodeName(node)}
@@ -2354,7 +2355,7 @@ function App(): React.JSX.Element {
                             preview={previews[tabKey(activeTab)]}
                             result={nodes[activeTab.key] ?? null}
                             layers={layers}
-                            onOpen={openEntry}
+                            onOpen={(entry) => void openEntry(entry)}
                             onAct={(action) => void act(action, activeTab)}
                             onRemoveTile={(preview, id) =>
                                 void removeTile(activeTab, preview, id)

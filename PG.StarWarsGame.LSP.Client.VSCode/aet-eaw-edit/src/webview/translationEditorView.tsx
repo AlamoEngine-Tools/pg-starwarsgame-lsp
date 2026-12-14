@@ -174,6 +174,7 @@ export function TranslationEditor(): React.JSX.Element {
         (value) => value === "key" || languages.includes(value),
     );
     const scope = scopePick.value;
+    const pickScope = scopePick.pick;
 
     /** Adds a fully formed entry from the dialog. Position is never asked for. */
     const addEntry = useCallback(
@@ -327,10 +328,10 @@ export function TranslationEditor(): React.JSX.Element {
     const onColumnHidden = useCallback(
         (language: string) => {
             if (scope === language) {
-                scopePick.pick(ALL_FIELDS);
+                pickScope(ALL_FIELDS);
             }
         },
-        [scope, scopePick.pick],
+        [scope, pickScope],
     );
 
     const { hidden, shownLanguages, toggleLanguage, materialise } =

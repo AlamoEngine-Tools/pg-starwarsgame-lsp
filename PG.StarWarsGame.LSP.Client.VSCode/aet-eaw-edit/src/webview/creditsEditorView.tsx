@@ -193,6 +193,7 @@ export function CreditsEditor(): React.JSX.Element {
         (value) => value === "key" || languages.includes(value),
     );
     const scope = scopePick.value;
+    const pickScope = scopePick.pick;
 
     /**
      * Inserts a row and takes the user to it.
@@ -314,7 +315,7 @@ export function CreditsEditor(): React.JSX.Element {
         }
 
         setPendingCrawl(null);
-    }, [pendingCrawl, rows, languages, crawlLanguage]);
+    }, [pendingCrawl, rows, languages, crawlLanguage, post]);
 
     // A preview beside shows what is staged, so it follows the edits rather than the file.
     useEffect(() => {
@@ -328,7 +329,7 @@ export function CreditsEditor(): React.JSX.Element {
             languages,
             language: crawlLanguage,
         });
-    }, [previewOpen, rows, languages, crawlLanguage]);
+    }, [previewOpen, rows, languages, crawlLanguage, post]);
 
     // A fresh validation result reopens the bar; closing it is a decision about that result, not a
     // standing preference to never see the next one.
@@ -432,10 +433,10 @@ export function CreditsEditor(): React.JSX.Element {
     const onColumnHidden = useCallback(
         (language: string) => {
             if (scope === language) {
-                scopePick.pick(ALL_FIELDS);
+                pickScope(ALL_FIELDS);
             }
         },
-        [scope, scopePick.pick],
+        [scope, pickScope],
     );
 
     // No focusLanguage: a credits set is never opened one language at a time, since credits stay

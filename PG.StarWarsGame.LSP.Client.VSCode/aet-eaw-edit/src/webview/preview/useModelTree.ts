@@ -188,7 +188,7 @@ export function useModelTree({
         );
         setHiddenEmitters(new Set());
         setTreeItems(viewportRef.current?.treeItems() ?? []);
-    }, [levels]);
+    }, [levels, setAlt, setHiddenEmitters, setLod, setTreeItems, viewportRef]);
 
     /**
      * Applies a visibility change to the clicked row, or to the whole selection it belongs to -

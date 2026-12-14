@@ -251,6 +251,7 @@ export function DataTable<R>({
         // Looked for again whenever the rows change: the row asked for may only arrive with the
         // next list - a filter that hid it is lifted a moment later. The owner clears the request
         // through onRevealed once the row was found, so it is never brought into view twice.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
     }, [reveal, rows]);
     // Never sized to the rows: a filter or a sort that changes what is shown must not move the
     // columns. Until the reader drags one, each keeps its share of the table's width.

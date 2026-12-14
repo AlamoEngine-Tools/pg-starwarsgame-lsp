@@ -911,6 +911,7 @@
     "dompurify": "^3.4.17",
     "esbuild": "^0.28.1",
     "eslint": "^10.5.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "markdown-it": "^15.0.3",
     "prettier": "3.10.1",
     "typescript": "^6.0.0",

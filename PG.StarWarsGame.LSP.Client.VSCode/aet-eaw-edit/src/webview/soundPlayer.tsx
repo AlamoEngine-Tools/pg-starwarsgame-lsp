@@ -348,7 +348,7 @@ function App(): React.JSX.Element {
             playback.play();
         }
         pendingPlay.current = false;
-        // Runs when the selected clip's sound arrives, after the playback has taken it up.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Runs when the selected clip's sound arrives, after the playback has taken it up.
     }, [reading?.audio]);
 
     const sounds = subject?.sounds ?? [];
@@ -440,6 +440,7 @@ function App(): React.JSX.Element {
         document
             .querySelectorAll(".sound-samples .play-card")
             [at]?.scrollIntoView(options);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- A new selection or subject scrolls; the groups are derived anew on every render.
     }, [index, subject]);
 
     const atEnd =
@@ -520,6 +521,7 @@ function App(): React.JSX.Element {
         } else {
             setRun(null);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The playback's start and end step the run; the run is read as it is then.
     }, [playback.playing, atEnd]);
 
     // Another subject ends whatever run was under way.

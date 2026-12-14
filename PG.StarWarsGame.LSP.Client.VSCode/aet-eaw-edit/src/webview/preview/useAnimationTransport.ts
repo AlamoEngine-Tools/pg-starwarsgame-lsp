@@ -32,6 +32,9 @@ export interface AnimationTransportInputs {
 
 export type AnimationTransport = ReturnType<typeof useAnimationTransport>;
 
+/** The clips before the viewport has reported any: one list, so what is derived from it is kept. */
+const NO_ANIMATIONS: ViewportStats["animations"] = [];
+
 /** What pressing a card or a take does: see {@link cardPress}. */
 export type CardPress = "play" | "pause" | "resume" | "replay";
 
@@ -104,7 +107,7 @@ export function useAnimationTransport({
      */
     const scrubbingRef = useRef(false);
 
-    const animations = stats?.animations ?? [];
+    const animations = stats?.animations ?? NO_ANIMATIONS;
 
     /**
      * The model the clips are named after - see `clipNamingModel`.

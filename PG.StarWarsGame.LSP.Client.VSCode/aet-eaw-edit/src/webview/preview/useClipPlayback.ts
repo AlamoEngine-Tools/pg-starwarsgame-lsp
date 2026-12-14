@@ -92,5 +92,6 @@ export function useClipPlayback({
         // `lods` is read but deliberately NOT a dependency: this fires when the CLIP changes, or is
         // started again by hand (`clipStart`), and adding it would reset the model every time the
         // defined levels were recomputed - which happens on every load and every level change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Fires for the clip alone, see above; the rest are refs, setters and what blends at that moment.
     }, [animation, clipStart]);
 }

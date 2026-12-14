@@ -82,7 +82,7 @@ export function useHardpointList({
         if (!onScreen) {
             setInfoCard(null);
         }
-    }, [infoCard, hardpointGroups, looseWeapons]);
+    }, [infoCard, hardpointGroups, looseWeapons, setInfoCard]);
 
     /**
      * Brings the aimed-at hardpoint's card into view.

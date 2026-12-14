@@ -468,7 +468,7 @@ export function useCombatLens({
                 );
             }
         },
-        [scene, playEffect],
+        [scene, playEffect, breakoffsRef, destroyedRef, viewportRef],
     );
 
     /**
@@ -499,7 +499,7 @@ export function useCombatLens({
                 viewport.batch(each);
             }
         },
-        [scene, setHardpointDestroyed],
+        [scene, setHardpointDestroyed, viewportRef],
     );
 
     useEffect(() => {
@@ -594,7 +594,15 @@ export function useCombatLens({
             // that names it says so.
             setTreeItems(viewport.treeItems() ?? []);
         });
-    }, [destroyed, scene, abilityProxyIds, activeAbilities, effectDrawsNow]);
+    }, [
+        destroyed,
+        scene,
+        abilityProxyIds,
+        activeAbilities,
+        effectDrawsNow,
+        setTreeItems,
+        viewportRef,
+    ]);
 
     /**
      * Everything the target has left, rebuilt whenever the scene changes.
@@ -632,7 +640,7 @@ export function useCombatLens({
 
         viewport.setUnitSpeed(speed);
         viewport.setEnginesDisabled(enginesDisabled && movedByLocomotor);
-    }, [speed, enginesDisabled, movedByLocomotor, scene]);
+    }, [speed, enginesDisabled, movedByLocomotor, scene, viewportRef]);
 
     // A stun switches the ion effects, which is the rows' to draw: the dock follows.
     useEffect(() => {
@@ -643,7 +651,7 @@ export function useCombatLens({
 
         viewport.setIonStunned(ionStunned && stunnable);
         setTreeItems(viewport.treeItems() ?? []);
-    }, [ionStunned, stunnable, scene]);
+    }, [ionStunned, stunnable, scene, setTreeItems, viewportRef]);
 
     /** Whether the subject has been finished off, and by which clone. */
     const [unitDead, setUnitDead] = useState(false);
@@ -681,7 +689,7 @@ export function useCombatLens({
 
         cloneDeathRef.current = null;
         requestedClonesRef.current.clear();
-    }, [dropPassiveEffects]);
+    }, [dropPassiveEffects, sceneRef, viewportRef]);
 
     /** Read by the glb handler, which has to know whether a clone arriving is already needed. */
     const deadRef = useRef(false);
@@ -844,6 +852,9 @@ export function useCombatLens({
     const altDrivenByHull =
         mode === "gameplay" && (scene?.damageTable ?? []).length > 0;
 
+    /** How much of the hull is left, 0 to 1; whole for a unit that declares none. */
+    const hullShare = hull.max > 0 ? hull.current / hull.max : 1;
+
     /**
      * Drives the damage STAGE from the hull, which is what the damage table is for.
      *
@@ -865,8 +876,8 @@ export function useCombatLens({
             return;
         }
 
-        setAlt(stageForHull(table, hull.max > 0 ? hull.current / hull.max : 1));
-    }, [mode, scene, hull.current, hull.max]);
+        setAlt(stageForHull(table, hullShare));
+    }, [mode, scene, hullShare, setAlt]);
 
     /**
      * Kills the unit when its hardpoints are gone, or when its own hull pool empties.
@@ -1014,6 +1025,7 @@ export function useCombatLens({
         playEffect,
         restoreFromDeath,
         cancelEffect,
+        viewportRef,
     ]);
 
     /**
@@ -1228,6 +1240,7 @@ export function useCombatLens({
         fireTarget,
         destroyed,
         setHardpointDestroyed,
+        viewportRef,
     ]);
 
     /**
@@ -1293,7 +1306,7 @@ export function useCombatLens({
                 ),
             );
         },
-        [scene],
+        [scene, breakoffsRef, viewportRef],
     );
 
     /**
@@ -1415,6 +1428,7 @@ export function useCombatLens({
      */
     useEffect(() => {
         setHiddenWeapons(allWeaponIds(weapons));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the subject alone, see above.
     }, [scene]);
 
     return {
