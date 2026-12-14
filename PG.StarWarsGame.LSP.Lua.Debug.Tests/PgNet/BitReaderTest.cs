@@ -22,7 +22,7 @@ public sealed class BitReaderTest
     [Fact]
     public void ReadString_LengthPrefixedAscii_ReturnsBothStrings()
     {
-        var reader = new BitReader("Yo!Spoot"u8.ToArray());
+        var reader = new BitReader("\u0003Yo!\u0005Spoot"u8.ToArray());
 
         Assert.Equal("Yo!", reader.ReadString());
         Assert.Equal("Spoot", reader.ReadString());
