@@ -17,9 +17,6 @@ public enum ProjectProblem
     /// <summary>No <c>.pgproj</c> under any workspace root.</summary>
     Missing,
 
-    /// <summary>More than one <c>.pgproj</c> under one root.</summary>
-    Ambiguous,
-
     /// <summary>Not readable as the JSON object a project file is.</summary>
     Unparseable,
 

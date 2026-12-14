@@ -28,9 +28,4 @@ public sealed class FakeGlobalSuppressionStore : IGlobalSuppressionStore
         _matchers.Add(matcher);
         Reasons.Add(reason);
     }
-
-    public void Remove(SuppressionMatcher matcher)
-    {
-        _matchers.Remove(matcher);
-    }
 }

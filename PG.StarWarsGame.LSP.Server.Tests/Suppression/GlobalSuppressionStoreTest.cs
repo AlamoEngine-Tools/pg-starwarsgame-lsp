@@ -160,27 +160,6 @@ public sealed class GlobalSuppressionStoreTest
         Assert.Equal([CommentInsideValue, SuppressionMatcher.ForGroup(DiagnosticGroup.Assets)], store.GetAll());
     }
 
-    [Fact]
-    public void Remove_TakesItOutAndPersists()
-    {
-        var (store, fs) = Build();
-        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-        store.Remove(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-
-        Assert.Equal([CommentInsideValue], store.GetAll());
-        Assert.DoesNotContain("aetswg-009", fs.File.ReadAllText(SidecarPath));
-    }
-
-    [Fact]
-    public void Remove_UnknownMatcher_IsSilent()
-    {
-        var (store, _) = Build();
-
-        store.Remove(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-
-        Assert.Equal([CommentInsideValue], store.GetAll());
-    }
-
     // Failing open - reporting everything - is the safe direction: a corrupt file must not silence
     // diagnostics wholesale, which would look exactly like "the mod is clean".
     [Fact]
@@ -362,7 +341,6 @@ public sealed class GlobalSuppressionStoreTest
 
     private sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration LastWorkspaceConfig => config;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

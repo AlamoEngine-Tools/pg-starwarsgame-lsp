@@ -21,6 +21,11 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 ///         in the schema: they are true of every tag regardless of what the schema says a tag holds,
 ///         and they will need re-measuring against the 64-bit build rather than versioning.
 ///     </para>
+///     <para>
+///         A tag's NAME has a buffer of its own, 256 bytes, which no rule reports: a name that long
+///         resolves to no tag at all, so the unknown-tag rule reaches it first and says something more
+///         useful.
+///     </para>
 /// </remarks>
 public static class EngineTextLimits
 {
@@ -33,13 +38,6 @@ public static class EngineTextLimits
     ///     <see cref="ValueIsCopiedToBuffer" />.
     /// </remarks>
     public const int TagValue = 0x2000;
-
-    /// <summary>
-    ///     A tag's NAME, uppercased into a fixed buffer when the engine maps it. Read from the
-    ///     comparison that guards the copy. Not reported today: a name that long resolves to no tag
-    ///     at all, so the unknown-tag rule reaches it first and says something more useful.
-    /// </summary>
-    public const int TagName = 0x100;
 
     /// <summary>
     ///     An object's name, copied and uppercased by the engine when it hashes the name.

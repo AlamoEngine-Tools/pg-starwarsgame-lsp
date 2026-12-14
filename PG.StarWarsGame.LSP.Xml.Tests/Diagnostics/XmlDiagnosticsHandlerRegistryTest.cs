@@ -30,14 +30,6 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         Assert.Empty(registry.Dispatch(fact, EmptyCtx));
     }
 
-    [Fact]
-    public void DispatchAll_EmptyFacts_ReturnsEmpty()
-    {
-        var registry = new XmlDiagnosticsHandlerRegistry([]);
-
-        Assert.Empty(registry.DispatchAll([], EmptyCtx));
-    }
-
     // ── routing ──────────────────────────────────────────────────────────────
 
     [Fact]
@@ -90,28 +82,6 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         Assert.Equal(2, results.Count);
         Assert.Contains(results, r => r.Message == "h1");
         Assert.Contains(results, r => r.Message == "h2");
-    }
-
-    [Fact]
-    public void DispatchAll_MultipleFacts_AggregatesAllResults()
-    {
-        var registry = new XmlDiagnosticsHandlerRegistry(
-        [
-            new LambdaHandler<XmlTagValueFact>((f, _) =>
-                [new XmlDiagnosticResult($"warn:{f.RawValue}", Level: DiagnosticLevel.Warning)])
-        ]);
-
-        var facts = new XmlFact[]
-        {
-            new XmlTagValueFact("file:///test.xml", 0, 0, 1, FloatTag, "x"),
-            new XmlTagValueFact("file:///test.xml", 1, 0, 1, FloatTag, "y")
-        };
-
-        var results = registry.DispatchAll(facts, EmptyCtx).ToList();
-
-        Assert.Equal(2, results.Count);
-        Assert.Contains(results, r => r.Message == "warn:x");
-        Assert.Contains(results, r => r.Message == "warn:y");
     }
 
     // ── dispatch ignores HandledValueType ─────────────────────────────────────

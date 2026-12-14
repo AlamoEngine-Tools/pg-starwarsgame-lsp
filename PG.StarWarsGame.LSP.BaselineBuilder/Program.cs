@@ -429,9 +429,8 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
         return enumStream is null ? null : new StreamReader(enumStream).ReadToEnd();
     };
 
-    var (dynEnums, hardEnums) = DynamicEnumExtractor.Extract(
-        schemaProvider ?? new NullSchemaProvider(), enumFileReader);
-    baseline = baseline with { DynamicEnumValues = dynEnums, HardcodedEnumValues = hardEnums };
+    var dynEnums = DynamicEnumExtractor.Extract(schemaProvider ?? new NullSchemaProvider(), enumFileReader);
+    baseline = baseline with { DynamicEnumValues = dynEnums };
     Console.WriteLine(
         $"Dynamic enums: {dynEnums.Count} enum(s), {dynEnums.Sum(kv => kv.Value.Length)} value(s) total");
 

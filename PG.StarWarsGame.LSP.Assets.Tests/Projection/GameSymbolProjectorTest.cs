@@ -382,11 +382,10 @@ public sealed class GameSymbolProjectorTest
     // ── Dynamic enum extraction is delegated to DynamicEnumExtractor ──────────
 
     [Fact]
-    public void Project_AlwaysReturnsEmptyDynamicAndHardcodedEnums()
+    public void Project_AlwaysReturnsEmptyDynamicEnums()
     {
         var result = Build().Project([], [], "hash");
         Assert.Empty(result.DynamicEnumValues);
-        Assert.Empty(result.HardcodedEnumValues);
     }
 
     private static ProjectableEntry Singleton(params BaselineTag[] tags)

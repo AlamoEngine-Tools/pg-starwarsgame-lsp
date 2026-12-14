@@ -60,7 +60,6 @@ public sealed class GameIndexServiceTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add("A", [Symbol("A")]),
             DateTimeOffset.UtcNow, "h",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 
         svc.ApplyBaseline(baseline);

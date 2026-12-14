@@ -46,7 +46,6 @@ public sealed class BaselineLoaderTest
             DateTimeOffset.UtcNow,
             "testhash",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty
                 .Add("data/xml/units.xml", ImmutableArray.Create("GameObjectType")));
     }

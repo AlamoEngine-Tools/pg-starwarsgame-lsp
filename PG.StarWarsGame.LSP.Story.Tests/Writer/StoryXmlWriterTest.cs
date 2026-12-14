@@ -181,7 +181,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void DeleteEvent_RemovesTheWholeBlock_CommentStays()
     {
-        var edits = StoryXmlWriter.DeleteEvent(Fixture, Event(Fixture, "Start"));
+        var edits = StoryXmlWriter.DeleteEvent(Event(Fixture, "Start"));
 
         var expected = Fixture.Replace(
             "\t<Event Name=\"Start\">\n" +
@@ -268,7 +268,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void ClearTypeBlock_Event_RemovesTypeAndParamLines()
     {
-        var edits = StoryXmlWriter.ClearTypeBlock(Fixture, Event(Fixture, "Start"), "Event");
+        var edits = StoryXmlWriter.ClearTypeBlock(Event(Fixture, "Start"), "Event");
 
         Assert.Equal(Fixture.Replace(
                 "\t\t<Event_Type>STORY_ELAPSED</Event_Type>\n\t\t<Event_Param1>10</Event_Param1>\n", ""),
@@ -278,7 +278,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void ClearTypeBlock_Reward_LeavesTriggerAndPrereqsAlone()
     {
-        var edits = StoryXmlWriter.ClearTypeBlock(Fixture, Event(Fixture, "Next"), "Reward");
+        var edits = StoryXmlWriter.ClearTypeBlock(Event(Fixture, "Next"), "Reward");
 
         Assert.Equal(Fixture.Replace(
                 "\t\t<Reward_Type>TRIGGER_EVENT</Reward_Type>\n\t\t<Reward_Param1>Start</Reward_Param1>\n", ""),
@@ -299,7 +299,7 @@ public sealed class StoryXmlWriterTest
             "\t</Event>\n" +
             "</Story>\n";
 
-        var edits = StoryXmlWriter.ClearTypeBlock(withFilter, Event(withFilter, "F"), "Event");
+        var edits = StoryXmlWriter.ClearTypeBlock(Event(withFilter, "F"), "Event");
 
         Assert.Equal(withFilter.Replace(
                 "\t\t<Event_Type>STORY_WIN_BATTLES</Event_Type>\n\t\t<Event_Param1>3</Event_Param1>\n" +
@@ -312,7 +312,7 @@ public sealed class StoryXmlWriterTest
     {
         const string bare = "<Story>\n\t<Event Name=\"B\">\n\t\t<Branch>Act1</Branch>\n\t</Event>\n</Story>\n";
 
-        Assert.Empty(StoryXmlWriter.ClearTypeBlock(bare, Event(bare, "B"), "Reward"));
+        Assert.Empty(StoryXmlWriter.ClearTypeBlock(Event(bare, "B"), "Reward"));
     }
 
     // ── AddPrereqAlternatives — one new OR-line per token, for the OR-junction authoring gesture ─
@@ -345,7 +345,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void RemovePrereq_MiddleToken_SwallowsSeparator()
     {
-        var edits = StoryXmlWriter.RemovePrereq(Fixture, Event(Fixture, "Next"), 1, "AltB");
+        var edits = StoryXmlWriter.RemovePrereq(Event(Fixture, "Next"), 1, "AltB");
 
         Assert.Equal(Fixture.Replace("<Prereq>AltA AltB</Prereq>", "<Prereq>AltA</Prereq>"),
             Apply(Fixture, edits));
@@ -354,7 +354,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void RemovePrereq_FirstOfTwoTokens_SwallowsSeparator()
     {
-        var edits = StoryXmlWriter.RemovePrereq(Fixture, Event(Fixture, "Next"), 1, "AltA");
+        var edits = StoryXmlWriter.RemovePrereq(Event(Fixture, "Next"), 1, "AltA");
 
         Assert.Equal(Fixture.Replace("<Prereq>AltA AltB</Prereq>", "<Prereq>AltB</Prereq>"),
             Apply(Fixture, edits));
@@ -363,7 +363,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void RemovePrereq_LastToken_RemovesTheLine()
     {
-        var edits = StoryXmlWriter.RemovePrereq(Fixture, Event(Fixture, "Next"), 0, "Start");
+        var edits = StoryXmlWriter.RemovePrereq(Event(Fixture, "Next"), 0, "Start");
 
         Assert.Equal(Fixture.Replace("\t\t<Prereq>Start</Prereq>\n", ""), Apply(Fixture, edits));
     }
@@ -371,7 +371,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void RemovePrereq_UnknownToken_NoEdits()
     {
-        Assert.Empty(StoryXmlWriter.RemovePrereq(Fixture, Event(Fixture, "Next"), 0, "Ghost"));
+        Assert.Empty(StoryXmlWriter.RemovePrereq(Event(Fixture, "Next"), 0, "Ghost"));
     }
 
     [Fact]
@@ -387,7 +387,7 @@ public sealed class StoryXmlWriterTest
             "\t</Event>\n" +
             "</Story>\n";
 
-        var edits = StoryXmlWriter.RemovePrereq(text, Event(text, "Multi"), null, "Start");
+        var edits = StoryXmlWriter.RemovePrereq(Event(text, "Multi"), null, "Start");
 
         Assert.Equal(text
                 .Replace("\t\t<Prereq>Start</Prereq>\n", "")

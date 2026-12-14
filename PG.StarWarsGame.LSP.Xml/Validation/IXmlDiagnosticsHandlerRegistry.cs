@@ -8,6 +8,4 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 public interface IXmlDiagnosticsHandlerRegistry
 {
     IEnumerable<XmlDiagnosticResult> Dispatch(XmlFact fact, DiagnosticsContext ctx);
-
-    IEnumerable<XmlDiagnosticResult> DispatchAll(IEnumerable<XmlFact> facts, DiagnosticsContext ctx);
 }

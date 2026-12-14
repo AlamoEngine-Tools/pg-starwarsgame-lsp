@@ -106,7 +106,6 @@ public sealed class WorkspaceIconCatalogStartupTest
     private sealed class LoadingProjects : IModProjectReloadService
     {
         public bool HasLoadedProjects { get; init; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string> LastWorkspaceRoots => [Root];
 

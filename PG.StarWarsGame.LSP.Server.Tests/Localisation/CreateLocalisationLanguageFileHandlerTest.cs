@@ -208,7 +208,6 @@ public sealed class CreateLocalisationLanguageFileHandlerTest
     /// <summary>The handler asks for a reload so the tree sees the new file; nothing here needs it.</summary>
     private sealed class NoopReloadService : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => null;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

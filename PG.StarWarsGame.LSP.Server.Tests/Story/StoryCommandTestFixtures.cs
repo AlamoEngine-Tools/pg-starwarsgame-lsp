@@ -252,7 +252,6 @@ internal static class StoryCommandTestFixtures
 
     public sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration LastWorkspaceConfig => config;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 
