@@ -693,3 +693,16 @@ export async function settingsShown(): Promise<{ label: string; category: string
         })),
     );
 }
+/** The colour each row's icon is drawn in, in a section of the 'Empire at War Edit' view container. */
+export async function viewIconColours(section: string): Promise<string[]> {
+    const pane = await paneOf(section);
+    await browser.waitUntil(async () => (await pane.getVisibleItems()).length > 0, { timeout: 60_000 });
+    const root = (await pane.elem) as unknown as HTMLElement;
+    return browser.execute(
+        (pane: HTMLElement) =>
+            Array.from(pane.querySelectorAll(".monaco-list-row .custom-view-tree-node-item-icon")).map(
+                (icon) => getComputedStyle(icon, "::before").color,
+            ),
+        root,
+    );
+}

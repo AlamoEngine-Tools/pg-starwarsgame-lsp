@@ -21,6 +21,11 @@ public static class SymbolOutlines
 
     /// <summary>The campaigns, each a page of its factions (#383).</summary>
     public const string Story = "story";
+
+    /// <summary>
+    ///     The outlines in the order a sidebar lists them. One that is not named here stands after these.
+    /// </summary>
+    public static readonly IReadOnlyList<string> InOrder = [GameData, Story, Scripts, Assets, Localisation, Schema];
 }
 
 /// <summary>An outline's pages with their counts, and the project's layers.</summary>

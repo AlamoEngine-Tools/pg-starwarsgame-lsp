@@ -383,6 +383,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Narrow highlight in menus** - the highlight of an item in the Mod Browser's context menu was as wide as
   its text, and the story graph's path menu left a margin. A row is highlighted from edge to edge
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **Mod Browser icons in one colour** - the icons of Game Data and Schema were orange and the others plain. All
+  are plain, and the view lists Game Data, Story, Scripts, Assets, Localisation, and Schema in this order
 - **Mod Browser folding on an index change** - a change of the index, such as opening a file from the browser,
   folded the tree and left an open preview on `Loading...`. The tree keeps its rows, and the open previews
   reload in place

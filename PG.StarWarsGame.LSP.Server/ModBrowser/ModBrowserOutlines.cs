@@ -15,8 +15,18 @@ public sealed class ModBrowserOutlines(IEnumerable<ISymbolOutlineSource> sources
 {
     private readonly IReadOnlyList<ISymbolOutlineSource> _sources = [.. sources];
 
-    /// <summary>Every outline's key, in source order.</summary>
-    public IReadOnlyList<string> Keys => [.. _sources.SelectMany(s => s.Outlines)];
+    /// <summary>
+    ///     Every outline's key, as <see cref="SymbolOutlines.InOrder" /> lists them, whatever source serves
+    ///     them; one it does not name stands after those, in source order.
+    /// </summary>
+    public IReadOnlyList<string> Keys
+    {
+        get
+        {
+            var served = _sources.SelectMany(s => s.Outlines).ToList();
+            return [.. SymbolOutlines.InOrder.Where(served.Contains), .. served.Except(SymbolOutlines.InOrder)];
+        }
+    }
 
     /// <summary>An outline's pages with their counts; none for an outline no source serves.</summary>
     public IReadOnlyList<SymbolPageSummary> Pages(string outline)

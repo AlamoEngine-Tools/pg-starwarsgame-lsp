@@ -33,23 +33,26 @@ export class ModBrowserOutlineItem extends vscode.TreeItem {
 /**
  * An outline's name and picture in the view. The server names the outlines by key (#383); the words
  * are the client's, and an outline it has none for is listed by its key.
+ *
+ * No picture is one of VS Code's symbol icons: it paints those in the colour of their symbol kind, and
+ * an outline in a colour among plain ones reads as marked.
  */
 function outlineLook(outline: SymbolOutline): { label: string; icon: string } {
     switch (outline) {
         case "gameData":
-            return { label: vscode.l10n.t("Game Data"), icon: "symbol-class" };
+            return { label: vscode.l10n.t("Game Data"), icon: "database" };
         case "assets":
             return { label: vscode.l10n.t("Assets"), icon: "file-media" };
         case "scripts":
             return { label: vscode.l10n.t("Scripts"), icon: "file-code" };
         case "schema":
-            return { label: vscode.l10n.t("Schema"), icon: "symbol-enum" };
+            return { label: vscode.l10n.t("Schema"), icon: "book" };
         case "localisation":
             return { label: vscode.l10n.t("Localisation"), icon: "table" };
         case "story":
             return { label: vscode.l10n.t("Story"), icon: "type-hierarchy" };
         default:
-            return { label: outline, icon: "symbol-misc" };
+            return { label: outline, icon: "list-unordered" };
     }
 }
 
