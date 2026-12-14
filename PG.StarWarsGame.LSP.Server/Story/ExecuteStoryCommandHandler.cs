@@ -4,7 +4,6 @@
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -30,7 +29,6 @@ public sealed class ExecuteStoryCommandHandler(
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
     IWorkspaceEditApplier applier,
-    ILspConfigurationProvider config,
     IStorySideNamesSource sides,
     ILogger<ExecuteStoryCommandHandler> logger,
     IMessageCatalog messages)
@@ -38,9 +36,6 @@ public sealed class ExecuteStoryCommandHandler(
 {
     public Task<ExecuteStoryCommandResult> Handle(ExecuteStoryCommandParams request, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(Error(rejection));
-
         // A referenced project is read-only. The client hides the affordances; this refuses
         // anything that reaches the boundary another way, before any edit is staged - the point
         // being that the refusal arrives instead of the work, not after it.

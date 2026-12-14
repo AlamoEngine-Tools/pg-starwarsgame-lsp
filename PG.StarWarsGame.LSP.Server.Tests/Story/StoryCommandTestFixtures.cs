@@ -6,7 +6,6 @@ using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -100,11 +99,6 @@ internal static class StoryCommandTestFixtures
         return new DocumentTextSource(new FakeGameWorkspaceHost(), fileHelper, NullLogger<DocumentTextSource>.Instance);
     }
 
-    public static ILspConfigurationProvider Config(bool storyEditing = true)
-    {
-        return FakeLspConfigurationProvider.WithFeatures(new FeatureFlags { StoryEditing = storyEditing });
-    }
-
     public static StubReloadService Reload()
     {
         return new StubReloadService(WorkspaceConfiguration.Empty with
@@ -144,11 +138,10 @@ internal static class StoryCommandTestFixtures
 
     /// <summary>The story graph's composer over the sample campaign.</summary>
     /// <param name="index">The game index; the sample one when not given.</param>
-    /// <param name="storyEditing">Whether the Story Editing feature is on.</param>
     /// <param name="threadText">The project's own thread file; <see cref="ThreadText" /> when not given.</param>
     /// <param name="collector">What finds problems in a thread's text; nothing does when not given.</param>
     public static StoryEditBatchComposer Composer(
-        GameIndex? index = null, bool storyEditing = true, string? threadText = null,
+        GameIndex? index = null, string? threadText = null,
         IXmlDiagnosticsCollector? collector = null)
     {
         var fileHelper = FileHelperFor(NewFileSystem(threadText));
@@ -159,7 +152,6 @@ internal static class StoryCommandTestFixtures
             new SchemaProviderBuilder().Build(),
             fileHelper,
             Reload(),
-            Config(storyEditing),
             new ShippedSides(),
             collector ?? new MarkerCollector("<a marker no thread holds>"),
             NullLogger<StoryEditBatchComposer>.Instance,

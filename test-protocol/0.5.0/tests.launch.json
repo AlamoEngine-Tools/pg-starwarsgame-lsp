@@ -95,10 +95,7 @@
     "open": null
   },
   "SET-28": {
-    "open": "D:\\temp\\aet-test-SET-28\\RefMod",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "D:\\temp\\aet-test-SET-28\\RefMod"
   },
   "SET-29": {
     "open": null
@@ -471,7 +468,6 @@
   "PRV-30": {
     "open": "{modLeaf}",
     "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true,
       "aet-eaw-edit.experimental.storySimulator": true
     }
   },
@@ -717,7 +713,6 @@
   "STY-03": {
     "open": "C:\\temp\\aet-test-STY-save",
     "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true,
       "aet-eaw-edit.editors.confirmDiscard": false
     }
   },
@@ -728,10 +723,7 @@
     "open": "C:\\temp\\aet-test-SET-set"
   },
   "STY-04": {
-    "open": "C:\\temp\\aet-test-STY-order",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-order"
   },
   "STY-05": {
     "open": "C:\\temp\\aet-test-STY-rename"
@@ -755,25 +747,16 @@
     "open": "{repo}\\eaw"
   },
   "STY-07": {
-    "open": "{repo}\\eaw",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "{repo}\\eaw"
   },
   "STY-08": {
-    "open": "{repo}\\eaw",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "{repo}\\eaw"
   },
   "PRV-81": {
     "open": "{repo}\\eaw"
   },
   "STY-09": {
-    "open": "{repo}\\eaw",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "{repo}\\eaw"
   },
   "PRV-82": {
     "open": "{repo}\\eaw"
@@ -789,16 +772,10 @@
     }
   },
   "STY-10": {
-    "open": "{repo}\\eaw",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "{repo}\\eaw"
   },
   "STY-11": {
-    "open": "{repo}\\eaw",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "{repo}\\eaw"
   },
   "PRV-83": {
     "open": "{repo}\\eaw"
@@ -864,34 +841,19 @@
     "open": "{repo}\\eaw"
   },
   "STY-13": {
-    "open": "C:\\temp\\aet-test-STY-types",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-types"
   },
   "STY-14": {
-    "open": "C:\\temp\\aet-test-STY-dots",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-dots"
   },
   "STY-15": {
-    "open": "C:\\temp\\aet-test-STY-route",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-route"
   },
   "STY-16": {
-    "open": "C:\\temp\\aet-test-STY-waypoints",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-waypoints"
   },
   "STY-17": {
-    "open": "C:\\temp\\aet-test-STY-wiring",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-wiring"
   },
   "STY-18": {
     "open": "C:\\temp\\aet-test-STY-groups"
@@ -906,16 +868,16 @@
     }
   },
   "STY-21": {
-    "open": "C:\\temp\\aet-test-STY-corners",
-    "settings": {
-      "aet-eaw-edit.experimental.storyEditing": true
-    }
+    "open": "C:\\temp\\aet-test-STY-corners"
   },
   "STY-22": {
     "open": "C:\\temp\\aet-test-STY-simview",
     "settings": {
       "aet-eaw-edit.experimental.storySimulator": true
     }
+  },
+  "STY-24": {
+    "open": "{repo}\\eaw"
   },
   "XML-34": {
     "open": "C:\\temp\\aet-test-XML-goto"

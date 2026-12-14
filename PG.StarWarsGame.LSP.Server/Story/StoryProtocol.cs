@@ -4,31 +4,8 @@
 using JetBrains.Annotations;
 using MediatR;
 using OmniSharp.Extensions.JsonRpc;
-using PG.StarWarsGame.LSP.Core.Configuration;
-using PG.StarWarsGame.LSP.Core.Messages;
 
 namespace PG.StarWarsGame.LSP.Server.Story;
-
-/// <summary>
-///     Gating for the authoring endpoints behind Edit mode - the staged-batch preview and the writes
-///     themselves. The result carries the message naming the setting to turn on.
-///     <para>
-///         Note that validating a story batch (<c>aet/validateEditBatch</c>) is deliberately NOT
-///         here: validating writes nothing and the Validate button is available in every mode, so
-///         it belongs to the read surface.
-///     </para>
-/// </summary>
-public static class StoryEditingFeature
-{
-    public const string DisabledKey = "StoryEditingFeature_Disabled";
-
-    public static string? Rejection(ILspConfigurationProvider config, IMessageCatalog messages)
-    {
-        if (!config.Current.Features.StoryEditing)
-            return messages.Format(DisabledKey);
-        return null;
-    }
-}
 
 // ── aet/getStoryPlots - the campaigns' stories ──────────────────────────────
 

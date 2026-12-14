@@ -4,7 +4,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -37,7 +36,6 @@ public sealed class StoryEditBatchComposer(
     ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    ILspConfigurationProvider config,
     IStorySideNamesSource sides,
     IXmlDiagnosticsCollector collector,
     ILogger<StoryEditBatchComposer> logger,
@@ -51,11 +49,9 @@ public sealed class StoryEditBatchComposer(
     public Task<ValidateEditBatchResult> ValidateAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        // Not gated on editing: validation writes nothing, and the panel's Validate button is
-        // available in every mode (it is the only source of story diagnostics
-        // there). In View mode the batch is empty, so this is simply "diagnose the committed
-        // campaign" - gating it behind Edit mode would leave read-only users with no diagnostics.
-
+        // Validation writes nothing, and the panel's Validate button is available in every mode, where
+        // it is the only source of story diagnostics. In View mode the batch is empty, so this
+        // diagnoses the saved campaign.
         if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
             return Task.FromResult(new ValidateEditBatchResult([], unreadable));
 
@@ -111,9 +107,6 @@ public sealed class StoryEditBatchComposer(
     public Task<ApplyEditBatchResult> ComposeAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(new ApplyEditBatchResult(false, Error: rejection));
-
         if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
             return Task.FromResult(new ApplyEditBatchResult(false, Error: unreadable));
 

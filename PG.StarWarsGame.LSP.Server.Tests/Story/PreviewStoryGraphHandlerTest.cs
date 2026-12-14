@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Server.Story;
 using static PG.StarWarsGame.LSP.Server.Tests.Story.StoryCommandTestFixtures;
 
@@ -9,7 +8,7 @@ namespace PG.StarWarsGame.LSP.Server.Tests.Story;
 
 public sealed class PreviewStoryGraphHandlerTest
 {
-    private static PreviewStoryGraphHandler Handler(bool storyEditing = true)
+    private static PreviewStoryGraphHandler Handler()
     {
         var fs = NewFileSystem();
         var fileHelper = FileHelperFor(fs);
@@ -20,25 +19,12 @@ public sealed class PreviewStoryGraphHandlerTest
             new SchemaProviderBuilder().Build(),
             fileHelper,
             Reload(),
-            Config(storyEditing),
             new ShippedSides(), TestCatalogues.English);
     }
 
     private static PreviewStoryGraphParams Preview(params StoryCommandDto[] commands)
     {
         return new PreviewStoryGraphParams("GC", "Rebel", commands);
-    }
-
-    /// <summary>
-    ///     Previewing is an authoring operation: with the panel enabled for read-only viewing but
-    ///     Edit mode off, it must be refused - and name the editing flag, not the panel flag.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_ReturnsDisabledMessage()
-    {
-        var result = await Handler(storyEditing: false).Handle(Preview(), CancellationToken.None);
-
-        Assert.Equal(ResxMessageCatalog.Server("en").Format(StoryEditingFeature.DisabledKey), result.Error);
     }
 
     [Fact]

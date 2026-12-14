@@ -3,7 +3,6 @@
 
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.JsonRpc;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -29,16 +28,12 @@ public sealed class PreviewStoryGraphHandler(
     ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    ILspConfigurationProvider config,
     IStorySideNamesSource sides,
     IMessageCatalog messages)
     : IJsonRpcRequestHandler<PreviewStoryGraphParams, GetStoryGraphResult>
 {
     public Task<GetStoryGraphResult> Handle(PreviewStoryGraphParams request, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(new GetStoryGraphResult([], [], rejection));
-
         var baseModel = modelService.GetCampaignModel(request.Campaign, request.Faction);
         if (baseModel is null)
             return Task.FromResult(new GetStoryGraphResult([], [],

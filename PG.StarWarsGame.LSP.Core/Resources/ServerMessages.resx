@@ -2344,9 +2344,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryDialog_CommentSwallowsLine" xml:space="preserve">
     <value>The game skips this line as part of the comment on line {0}.</value>
   </data>
-  <data name="StoryEditingFeature_Disabled" xml:space="preserve">
-    <value>Story editing is disabled. Enable 'aet-eaw-edit.experimental.storyEditing' in the editor settings.</value>
-  </data>
   <data name="StoryGraph_AmbiguousTarget" xml:space="preserve">
     <value>'{0}' names more than one event in the same plot file - the engine's pick is undefined.</value>
   </data>

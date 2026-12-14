@@ -16,24 +16,6 @@ public sealed class StoryEditBatchValidateTest
         return Composer(collector: new MarkerCollector(marker, severity));
     }
 
-    /// <summary>
-    ///     Validation must survive Edit mode being off. The panel's Validate button renders in every
-    ///     mode and is the only source of story diagnostics there, so gating this on the editing flag
-    ///     silently left read-only users with none - regression guard for exactly that. The handler
-    ///     is built without a configuration provider, so it has no flag to read: a gate cannot come
-    ///     back without this construction changing.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_StillValidates()
-    {
-        var result = await Handler("STORY_ELAPSED")
-            .ValidateAsync(Subject, Staged(), CancellationToken.None);
-
-        Assert.Null(result.Error);
-        var diagnostic = Assert.Single(result.Problems);
-        Assert.Equal(StoryGraphBuilder.EventNodeId(ThreadUri, "Start"), diagnostic.NodeId);
-    }
-
     [Fact]
     public async Task NoBatch_DiagnosesCommittedText()
     {

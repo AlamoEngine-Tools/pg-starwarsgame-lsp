@@ -53,7 +53,7 @@ import {
     stageChromeCss,
     stageFlyoutCss,
 } from "./shared/dockChrome";
-import { type RotaryMode, RotaryModeSwitch } from "./shared/RotaryModeSwitch";
+import { RotaryModeSwitch } from "./shared/RotaryModeSwitch";
 import { RightDock } from "./shared/RightDock";
 import {
     type ProblemFilterControl,
@@ -125,6 +125,7 @@ import {
 } from "./storyGraph/typeNames";
 import { type PathDirection } from "./storyGraph/pathDirection";
 import { stepZoom } from "./storyGraph/canvasZoom";
+import { canEnter, storyModes } from "./storyGraph/storyModes";
 import { booleanParamLabel, paramLabel } from "./storyGraph/paramLabels";
 import { paramRowSpecs } from "./storyGraph/paramRows";
 import {
@@ -4010,15 +4011,14 @@ export function StoryGraph(props: {
         setPlaying(next);
     }, []);
     const [mode, setMode] = useState<EditorMode>("view");
-    // Which modes the flags permit. Both default off, matching the extension's own fallbacks, so a
-    // panel that somehow never receives the message stays read-only rather than offering modes whose
-    // every request the server would reject. View is implied - the panel wouldn't open without it.
-    const [availableModes, setAvailableModes] = useState<{
-        edit: boolean;
-        simulate: boolean;
-    }>({ edit: false, simulate: false });
+    // Whether the simulator's setting is on. Off until the host says so, as the setting is by default.
+    const [simulator, setSimulator] = useState(false);
     /** Why Edit is disabled for the graph on screen, or null when it can be entered. */
     const [editBlockedBy, setEditBlockedBy] = useState<string | null>(null);
+    const modes = useMemo(
+        () => storyModes({ simulator, editBlockedBy }),
+        [simulator, editBlockedBy],
+    );
     const [problems, setProblems] = useState<StoryDiagnosticDto[]>([]);
 
     /**
@@ -4167,11 +4167,7 @@ export function StoryGraph(props: {
         (next: EditorMode) => {
             // A disabled mode is not offered by the switch, but guard here too - this is the single
             // funnel every mode change goes through, including the centre-button cycle.
-            if (
-                (next === "edit" &&
-                    (!availableModes.edit || editBlockedBy !== null)) ||
-                (next === "simulate" && !availableModes.simulate)
-            ) {
+            if (!canEnter(modes, next)) {
                 return;
             }
             // Leaving Edit with unsaved staged changes → ask (the panel shows the modal and replies with
@@ -4186,8 +4182,15 @@ export function StoryGraph(props: {
             }
             doSwitchMode(next);
         },
-        [mode, doSwitchMode, availableModes, editBlockedBy, post, session],
+        [mode, doSwitchMode, modes, post, session],
     );
+
+    // The simulator switched off in the settings while it was open: its server is gone with it.
+    useEffect(() => {
+        if (mode === "simulate" && !simulator) {
+            doSwitchMode("view");
+        }
+    }, [mode, simulator, doSwitchMode]);
 
     const onCanvasDragOver = useCallback(
         (e: DragEvent): void => {
@@ -5030,11 +5033,8 @@ export function StoryGraph(props: {
                     retireLegacySimulation();
                 }
                 break;
-            case "availableModes":
-                setAvailableModes({
-                    edit: msg.edit === true,
-                    simulate: msg.simulate === true,
-                });
+            case "simulatorSetting":
+                setSimulator(msg.on);
                 break;
             case "typeNames":
                 setTypeNames(typeNameMode(msg.mode));
@@ -5329,56 +5329,37 @@ export function StoryGraph(props: {
                     />
                 ) : null}
                 <PageToolbar
-                    // A window without story editing shows the story and stages nothing.
-                    save={
-                        availableModes.edit
-                            ? {
-                                  title: l10n.t(
-                                      "Save - write all staged changes to the XML files",
-                                  ),
-                                  pending: pendingCount,
-                                  disabled:
-                                      mode !== "edit" ||
-                                      pendingCount === 0 ||
-                                      saving,
-                                  disabledReason:
-                                      mode !== "edit"
-                                          ? l10n.t("Save - Edit mode only")
-                                          : saving
-                                            ? l10n.t(
-                                                  "Save - writing the staged changes now",
-                                              )
-                                            : l10n.t(
-                                                  "Save - nothing is staged",
-                                              ),
-                                  onSave: saveEdits,
-                              }
-                            : undefined
-                    }
-                    discard={
-                        availableModes.edit
-                            ? {
-                                  title: l10n.t(
-                                      "Discard - drop all staged changes",
-                                  ),
-                                  disabled:
-                                      mode !== "edit" ||
-                                      pendingCount === 0 ||
-                                      saving,
-                                  disabledReason:
-                                      mode !== "edit"
-                                          ? l10n.t("Discard - Edit mode only")
-                                          : saving
-                                            ? l10n.t(
-                                                  "Discard - writing the staged changes now",
-                                              )
-                                            : l10n.t(
-                                                  "Discard - nothing is staged",
-                                              ),
-                                  onDiscard: discardEdits,
-                              }
-                            : undefined
-                    }
+                    save={{
+                        title: l10n.t(
+                            "Save - write all staged changes to the XML files",
+                        ),
+                        pending: pendingCount,
+                        disabled:
+                            mode !== "edit" || pendingCount === 0 || saving,
+                        disabledReason:
+                            mode !== "edit"
+                                ? l10n.t("Save - Edit mode only")
+                                : saving
+                                  ? l10n.t(
+                                        "Save - writing the staged changes now",
+                                    )
+                                  : l10n.t("Save - nothing is staged"),
+                        onSave: saveEdits,
+                    }}
+                    discard={{
+                        title: l10n.t("Discard - drop all staged changes"),
+                        disabled:
+                            mode !== "edit" || pendingCount === 0 || saving,
+                        disabledReason:
+                            mode !== "edit"
+                                ? l10n.t("Discard - Edit mode only")
+                                : saving
+                                  ? l10n.t(
+                                        "Discard - writing the staged changes now",
+                                    )
+                                  : l10n.t("Discard - nothing is staged"),
+                        onDiscard: discardEdits,
+                    }}
                     verdict={
                         <SeverityTag
                             severity={severity}
@@ -5566,27 +5547,7 @@ export function StoryGraph(props: {
                             <>
                                 <RotaryModeSwitch
                                     mode={mode}
-                                    modes={STORY_MODES.filter((m) =>
-                                        m.id === "edit"
-                                            ? availableModes.edit
-                                            : m.id === "simulate"
-                                              ? availableModes.simulate
-                                              : true,
-                                    )
-                                        // Edit is DISABLED on a graph whose every thread belongs to a
-                                        // referenced project. Not hidden, and not left clickable with
-                                        // the refusal arriving after the drop.
-                                        .map((m) =>
-                                            m.id === "edit" &&
-                                            editBlockedBy !== null
-                                                ? {
-                                                      ...m,
-                                                      disabled: true,
-                                                      disabledReason:
-                                                          editBlockedBy,
-                                                  }
-                                                : m,
-                                        )}
+                                    modes={modes}
                                     onSelect={switchMode}
                                 />
                             </>
@@ -5915,23 +5876,6 @@ function ProblemsBar(props: {
         </ProblemsPanel>
     );
 }
-
-/**
- * The three editor modes on a "half-horizon" arc: they sit ABOVE the horizontal line through the
- * lower half of the centre readout. Edit and Simulation are feature-flagged and a mode that is off
- * is omitted entirely rather than shown disabled - there is nothing the user could do about it from
- * here, and every request it makes would be refused server-side.
- */
-const STORY_MODES: RotaryMode<EditorMode>[] = [
-    { id: "view", icon: "viewMode", label: l10n.t("View"), angle: 210 },
-    { id: "edit", icon: "editMode", label: l10n.t("Edit"), angle: 270 },
-    {
-        id: "simulate",
-        icon: "simulationMode",
-        label: l10n.t("Simulation"),
-        angle: 330,
-    },
-];
 
 // Tall enough for the two pills over it to stand apart: the lanes pill centred on the right edge,
 // the zoom pill below it on the lower-right corner.

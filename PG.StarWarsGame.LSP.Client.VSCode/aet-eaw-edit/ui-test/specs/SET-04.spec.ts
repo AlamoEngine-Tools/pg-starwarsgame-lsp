@@ -1,9 +1,9 @@
-// SET-04: with no setting at all, everything but the two experimental modes is on.
+// SET-04: with no setting at all, everything but the experimental story simulator is on.
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { copyBugReport, eaw, hoverWhenReady, serverReady, viewItems } from "../protocol.js";
 import { openOutline, rail, tableReady } from "./modBrowser.js";
-import { inNewestWebview, storyModes } from "./storyGraph.js";
+import { inNewestWebview, SIMULATION_OFF, storyModes } from "./storyGraph.js";
 
 describe("SET-04", () => {
     // With no setting, the baseline comes from the newest release; before the 0.5.0 baseline release
@@ -63,11 +63,11 @@ describe("SET-04", () => {
         expect(await viewItems("Mod Browser")).toEqual(expect.arrayContaining(["Game Data", "Assets", "Scripts", "Schema"]));
     });
 
-    it("offers the story graph in View only", async () => {
-        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View"]);
+    it("offers the story graph in View and Edit", async () => {
+        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View", "Edit", SIMULATION_OFF]);
     });
 
-    it("reports both experimental modes off", async () => {
-        expect(await copyBugReport()).toContain("- Features off: storyEditing, storySimulator");
+    it("reports the experimental simulator off", async () => {
+        expect(await copyBugReport()).toContain("- Features off: storySimulator");
     });
 });
