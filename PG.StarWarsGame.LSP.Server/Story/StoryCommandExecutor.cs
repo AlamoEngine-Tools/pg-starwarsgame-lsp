@@ -451,7 +451,7 @@ public sealed class StoryCommandExecutor(
         if (composable || !StoryRenameGuard.IsStorySymbol(request.EventName!, index))
             return ModelRenameEvent(campaign, request, model, texts);
 
-        if (StoryRenameGuard.Check(request.EventName!, request.NewName, index) is { } objection)
+        if (StoryRenameGuard.Check(request.EventName!, request.NewName, index, messages) is { } objection)
             return (null, objection);
 
         // A story event is one element indexed under two types: renamed in both.

@@ -6,6 +6,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -32,6 +33,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
 
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger _logger;
+    private readonly IMessageCatalog _messages;
     private readonly object _publishLock = new();
 
     // What was last sent per document, before the origin stamp. A project-wide suppression added
@@ -60,9 +62,11 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         ServerOptions options,
         ILogger logger,
         IGlobalSuppressionStore globalSuppressions,
-        IProjectLayerMap layerMap)
+        IProjectLayerMap layerMap,
+        IMessageCatalog messages)
     {
         _layerMap = layerMap;
+        _messages = messages;
         _sink = sink;
         _workspaceHost = workspaceHost;
         _debounceMs = (int)options.DiagnosticsDebounce.TotalMilliseconds;
@@ -228,7 +232,8 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 layerName = _layerMap.GetLayerName(rank);
         }
 
-        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerName, p.Uri)).ToList();
+        var layerLabel = layerName is null ? null : _messages.Format("Diagnostics_Layer", layerName);
+        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerLabel, p.Uri)).ToList();
         return new PublishDiagnosticsParams
         {
             Uri = p.Uri,
@@ -237,15 +242,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         };
     }
 
-    private static Diagnostic Stamp(Diagnostic d, string source, string? layerName, DocumentUri uri)
+    private static Diagnostic Stamp(Diagnostic d, string source, string? layerLabel, DocumentUri uri)
     {
         var related = d.RelatedInformation;
-        if (layerName is not null)
+        if (layerLabel is not null)
         {
             var mine = new DiagnosticRelatedInformation
             {
                 Location = new Location { Uri = uri, Range = d.Range },
-                Message = "Layer - " + layerName
+                Message = layerLabel
             };
             related = related is null
                 ? new Container<DiagnosticRelatedInformation>(mine)

@@ -78,6 +78,24 @@ public sealed class SchemaBootstrapperTest
         Assert.Empty(notifier.Errors);
     }
 
+    // An older major is refused as well, and the remedy is the schema's, not the extension's.
+    [Fact]
+    public async Task LoadAsync_SchemaMajorRetired_NamesBothVersionsAndThatTheSchemaIsOld()
+    {
+        var notifier = new RecordingUserNotifier();
+        var bootstrapper = Build(
+            new FakeHttpClientFactory(new ManifestHttpHandler("""{ "schemaVersion": "2.3.1" }""")),
+            notifier, out var proxy);
+
+        await bootstrapper.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(proxy.AllTags);
+        var message = Assert.Single(notifier.Errors);
+        Assert.Contains("2.3.1", message);
+        Assert.Contains(SchemaVersionGate.SupportedRange, message);
+        Assert.Contains("schema is updated", message);
+    }
+
     // ── what the bug report is told ──────────────────────────────────────────
 
     // The provider that ran is dropped once the proxy is configured, and its version check with it,
@@ -292,6 +310,31 @@ public sealed class SchemaBootstrapperTest
         finally
         {
             Directory.Delete(repoRoot, true);
+        }
+    }
+
+    // A manifest that cannot be read is named, so the file to fix is in the message.
+    [Fact]
+    public async Task LoadAsync_LocalManifestUnreadable_NamesTheManifest()
+    {
+        // A real folder: the local provider watches it, which the mock file system cannot.
+        var schema = Path.Combine(Path.GetTempPath(), "aet-schema-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(schema);
+        File.WriteAllText(Path.Combine(schema, "_index.json"), "{ this is not json");
+        try
+        {
+            var notifier = new RecordingUserNotifier();
+            var bootstrapper = Build(new FakeHttpClientFactory(StubServer(new Dictionary<string, string>())),
+                notifier, out _, out _, fileSystem: new FileSystem(),
+                source: new SchemaSourceConfig { Type = SchemaSourceType.Local, LocalPath = schema });
+
+            await bootstrapper.LoadAsync(CancellationToken.None);
+
+            Assert.Contains(notifier.Errors, e => e.Contains(Path.Combine(schema, "_index.json")));
+        }
+        finally
+        {
+            Directory.Delete(schema, true);
         }
     }
 

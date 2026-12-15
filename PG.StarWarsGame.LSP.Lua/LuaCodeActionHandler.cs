@@ -136,17 +136,12 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         if (d.RelatedInformation is null || d.RelatedInformation.Count() < 2)
             yield break;
 
+        // The upvalue check sends the local's declaration first and the capturing function second;
+        // a layer's stamp may follow them. They are taken by place, never by their text, which is
+        // the catalogue's and translated.
         var relInfoList = d.RelatedInformation.ToList();
-        var localEntry = relInfoList.FirstOrDefault(r =>
-            r.Message.Contains("local", StringComparison.OrdinalIgnoreCase));
-        var funcEntry = relInfoList.FirstOrDefault(r =>
-            r.Message.Contains("function", StringComparison.OrdinalIgnoreCase));
-
-        if (localEntry is null || funcEntry is null)
-            yield break;
-
-        var declLine = localEntry.Location.Range.Start.Line;
-        var funcDeclLine = funcEntry.Location.Range.Start.Line;
+        var declLine = relInfoList[0].Location.Range.Start.Line;
+        var funcDeclLine = relInfoList[1].Location.Range.Start.Line;
 
         // "Suppress with ---@upvalue-ok" — always available
         yield return BuildSuppressUpvalueAction(docUri, d, declLine);
@@ -155,10 +150,8 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         var upvalueCode = DiagnosticIds.LuaEngineUpvalue.ToString();
         var sameDeclCount = allDiagnostics.Count(other =>
             other.Code?.String == upvalueCode &&
-            other.RelatedInformation is not null &&
-            other.RelatedInformation.Any(r =>
-                r.Message.Contains("local", StringComparison.OrdinalIgnoreCase) &&
-                r.Location.Range.Start.Line == declLine));
+            other.RelatedInformation?.FirstOrDefault() is { } otherLocal &&
+            otherLocal.Location.Range.Start.Line == declLine);
 
         if (sameDeclCount == 1)
         {

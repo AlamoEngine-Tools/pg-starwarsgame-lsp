@@ -676,7 +676,7 @@ public sealed class DiagnosticsPublisherBaseTest
             : base(new DelegateSink(publish), indexService, workspaceHost,
                 ServerOptions.Default with { DiagnosticsDebounce = TimeSpan.FromMilliseconds(debounceMs) },
                 NullLogger.Instance, globalSuppressions ?? new FakeGlobalSuppressionStore(),
-                layerMap ?? new ProjectLayerMap(new FileHelper(new MockFileSystem())))
+                layerMap ?? new ProjectLayerMap(new FileHelper(new MockFileSystem())), TestCatalogues.English)
         {
             FileExtension = extension;
             DiagnosticsEnabled = enabled;
@@ -724,7 +724,7 @@ public sealed class DiagnosticsPublisherBaseTest
             string throwingUri)
             : base(new DelegateSink(publish), indexService, workspaceHost, TestServerOptions.Immediate,
                 NullLogger.Instance, new FakeGlobalSuppressionStore(),
-                new ProjectLayerMap(new FileHelper(new MockFileSystem())))
+                new ProjectLayerMap(new FileHelper(new MockFileSystem())), TestCatalogues.English)
         {
             _throwingUri = throwingUri;
         }

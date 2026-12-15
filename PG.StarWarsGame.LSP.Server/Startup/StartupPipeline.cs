@@ -96,7 +96,7 @@ public sealed class StartupPipeline
         {
             // Before the gate opens, so a status read the moment it opens sees the outcome.
             _status.RecordIndexFinished(failed, clock.Elapsed);
-            _progress.Report("Finalising", 95);
+            _progress.Report(_messages.Format("StartupPipeline_Finalising"), 95);
             await _gate.OpenAsync();
             _progress.Complete();
             _notifier.NotifyScanComplete();

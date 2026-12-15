@@ -121,7 +121,7 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
                 LoadEaWSchemaAsync((HttpSchemaProvider)realProvider, ct),
                 LoadLuaSchemaFromHttpAsync(DeriveLuaHttpUrl(location.BaseUrl), ct));
 
-        ReportVersionIncompatibility(realProvider);
+        ReportVersionIncompatibility(realProvider, isLocal ? src.LocalPath : null);
 
         // Recorded here because this is the last place the real provider is reachable: the proxy
         // hides it, and its version check goes with it.
@@ -149,15 +149,25 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
     ///     Surfaces a refused schema to the user. Nothing works in that state - no hover,
     ///     completion, navigation or validation - and a silent, wholly inert extension reads as a
     ///     bug rather than as "your schema is newer than your extension", so the log alone is not
-    ///     enough. Only a refusal is reported: a merely older or unversioned schema still works.
+    ///     enough. Only a refusal is reported: a merely older or unversioned schema still works. The
+    ///     provider has already logged it.
     /// </summary>
-    private void ReportVersionIncompatibility(ISchemaProvider provider)
+    private void ReportVersionIncompatibility(ISchemaProvider provider, string? localPath)
     {
         if (provider is not IVersionedSchemaProvider { LastVersionCheck: { CanLoad: false } check })
             return;
 
-        _logger.LogError("Schema version check failed: {Message}", check.Message);
-        _notifier.ShowError(check.Message);
+        _notifier.ShowError(check.Compatibility switch
+        {
+            SchemaVersionCompatibility.Malformed =>
+                _messages.Format("SchemaBootstrapper_VersionUnreadable", check.DeclaredVersion),
+            SchemaVersionCompatibility.ManifestUnreadable =>
+                _messages.Format("SchemaBootstrapper_ManifestUnreadable",
+                    _fileHelper.FileSystem.Path.Combine(localPath ?? string.Empty, "_index.json")),
+            SchemaVersionCompatibility.Retired =>
+                _messages.Format("SchemaBootstrapper_VersionTooOld", check.DeclaredVersion, check.SupportedRange),
+            _ => _messages.Format("SchemaBootstrapper_VersionTooNew", check.DeclaredVersion, check.SupportedRange)
+        });
     }
 
     /// <summary>

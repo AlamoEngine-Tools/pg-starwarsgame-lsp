@@ -56,14 +56,8 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
         // still where the contract version lives, so read it for that alone. An incompatible
         // schema leaves the previous index untouched rather than half-replacing it.
         LastVersionCheck = ReadVersion();
-        if (!LastVersionCheck.CanLoad)
-        {
-            _logger.LogError("Schema rejected: {Message}", LastVersionCheck.Message);
-            return;
-        }
-
-        if (LastVersionCheck.Message.Length > 0)
-            _logger.LogWarning("{Message}", LastVersionCheck.Message);
+        LastVersionCheck.WriteTo(_logger);
+        if (!LastVersionCheck.CanLoad) return;
 
         Publish(SchemaBuilder.Build(WalkFolder(),
             relativePath => _fileSystem.File.ReadAllText(_fileSystem.Path.Combine(_rootPath, relativePath)),
@@ -128,9 +122,7 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
         {
             _logger.LogError(ex, "Could not read schema manifest '{Path}'", manifestPath);
             return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Malformed, null, SchemaVersionGate.SupportedRange,
-                $"The game schema manifest at '{manifestPath}' could not be read, so the schema " +
-                "cannot be checked for compatibility. XML support is disabled.");
+                SchemaVersionCompatibility.ManifestUnreadable, null, SchemaVersionGate.SupportedRange);
         }
     }
 

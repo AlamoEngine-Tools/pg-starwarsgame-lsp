@@ -70,7 +70,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         IGlobalSuppressionStore globalSuppressions,
         ILuaAnalyzer analyzer,
         IGameAssetResolver assets)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _assets = assets;
         _fileHelper = fileHelper;
