@@ -1,24 +1,15 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
-using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
-using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.Localisation.Services;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using PG.StarWarsGame.LSP.Server.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Localisation;
@@ -36,55 +27,40 @@ namespace PG.StarWarsGame.LSP.Server.Localisation;
 public sealed class ConvertLocalisationFormatHandler
     : IJsonRpcRequestHandler<ConvertLocalisationFormatParams, ConvertLocalisationFormatResult>
 {
-    private readonly ILspConfigurationProvider _config;
     private readonly IMessageCatalog _messages;
-    private readonly ILocalisationFormatConverter _converter;
-    private readonly ICsvTranslationImporter _csvImporter;
-    private readonly IDatService _datFileService;
-    private readonly IDatTranslationImporter _datImporter;
+    private readonly ILocalisationFileExporter _exporter;
     private readonly ITranslationDatabaseFactory _factory;
     private readonly IFileHelper _fileHelper;
     private readonly IModProjectFileWriter _fileWriter;
+    private readonly ILocalisationFileImporter _importer;
     private readonly ILanguageService _langService;
     private readonly IProjectLayerMap _layers;
     private readonly ILogger<ConvertLocalisationFormatHandler> _logger;
-    private readonly IPropertiesTranslationImporter _nlsImporter;
     private readonly ILocalisationProjectRegistry _projectRegistry;
     private readonly IModProjectReloadService _reloadService;
-    private readonly IXmlTranslationImporter _xmlImporter;
 
     public ConvertLocalisationFormatHandler(
-        ICsvTranslationImporter csvImporter,
-        IXmlTranslationImporter xmlImporter,
-        IPropertiesTranslationImporter nlsImporter,
-        IDatTranslationImporter datImporter,
-        IDatService datFileService,
+        ILocalisationFileImporter importer,
+        ILocalisationFileExporter exporter,
         ITranslationDatabaseFactory factory,
         ILanguageService langService,
-        ILocalisationFormatConverter converter,
         IFileHelper fileHelper,
         ILocalisationProjectRegistry projectRegistry,
         IModProjectReloadService reloadService,
         IModProjectFileWriter fileWriter,
         ILogger<ConvertLocalisationFormatHandler> logger,
-        ILspConfigurationProvider config,
         IProjectLayerMap layers,
         IMessageCatalog messages)
     {
-        _csvImporter = csvImporter;
-        _xmlImporter = xmlImporter;
-        _nlsImporter = nlsImporter;
-        _datImporter = datImporter;
-        _datFileService = datFileService;
+        _importer = importer;
+        _exporter = exporter;
         _factory = factory;
         _langService = langService;
-        _converter = converter;
         _fileHelper = fileHelper;
         _projectRegistry = projectRegistry;
         _reloadService = reloadService;
         _fileWriter = fileWriter;
         _logger = logger;
-        _config = config;
         _messages = messages;
         _layers = layers;
     }
@@ -107,25 +83,27 @@ public sealed class ConvertLocalisationFormatHandler
             return Fail(readOnly);
 
         // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract - deserialized data; the declared type is not the payload's contract
-        var targetFormat = request.TargetFormat ?? string.Empty;
-        if (string.Equals(targetFormat, "dat", StringComparison.OrdinalIgnoreCase))
+        var targetFormat = LocalisationFormat.FromId(request.TargetFormat ?? string.Empty);
+        if (targetFormat == LocalisationFormat.Dat)
             return Fail(_messages.Format("LocConvert_DatNotATarget"));
 
-        var targetExtension = _converter.ExtensionFor(targetFormat);
-        if (targetExtension is null)
+        if (targetFormat is not { IsText: true })
             return Fail(_messages.Format("LocConvert_NotFormatCanBeWritten",
                 request.TargetFormat));
 
         var sourceExtension = fs.Path.GetExtension(request.ProjectFilePath).ToLowerInvariant();
-        if (string.Equals(sourceExtension, targetExtension, StringComparison.OrdinalIgnoreCase))
+        if (LocalisationFormat.FromExtension(sourceExtension) is not { } sourceFormat)
+            return Fail(_messages.Format("LocConvert_CannotConvertNotLocalisationFormat",
+                request.ProjectFilePath, sourceExtension));
+
+        if (sourceFormat == targetFormat)
             return Fail(
                 _messages.Format("LocConvert_AlreadyFormat", request.ProjectFilePath));
 
         // A single-language target gets one file per language in the source. Writing one file would
         // mean picking a language and dropping the others, which is exactly the silent data loss this
         // avoids - and the name has to say which language each file holds anyway.
-        var fansOutPerLanguage =
-            LocalisationFileNameLanguageResolver.CarriesLanguageInFileName(targetExtension);
+        var fansOutPerLanguage = targetFormat.CarriesLanguageInFileName;
 
         // Credits repeat their keys and their order is the content, so they need the ordered
         // database - a keyed one silently collapses the crawl. Nothing is seeded underneath either
@@ -137,12 +115,12 @@ public sealed class ConvertLocalisationFormatHandler
             ? _factory.CreateOrdered(languages)
             : _factory.CreateKeyed(languages);
 
-        if (await ReadSourceAsync(request.ProjectFilePath, sourceExtension, db, ct) is { } readError)
+        if (await ReadSourceAsync(request.ProjectFilePath, sourceFormat, db, ct) is { } readError)
             return Fail(readError);
 
         var targets = fansOutPerLanguage
-            ? TargetsPerLanguage(request.ProjectFilePath, targetExtension, db)
-            : [fs.Path.ChangeExtension(request.ProjectFilePath, targetExtension)];
+            ? TargetsPerLanguage(request.ProjectFilePath, targetFormat.Extension, db)
+            : [fs.Path.ChangeExtension(request.ProjectFilePath, targetFormat.Extension)];
 
         if (targets.Count == 0)
             return Fail(_messages.Format("LocConvert_CannotConvertHoldsNoTranslations",
@@ -153,7 +131,7 @@ public sealed class ConvertLocalisationFormatHandler
             return Fail(_messages.Format("LocConvert_TargetExists", existing));
 
         foreach (var target in targets)
-            if (!await _converter.WriteAsync(db, targetFormat, target, ct))
+            if (!await _exporter.WriteAsync(db, targetFormat, target, ct))
                 return Fail(
                     _messages.Format("LocConvert_NotFormatCanBeWritten",
                         request.TargetFormat));
@@ -162,7 +140,7 @@ public sealed class ConvertLocalisationFormatHandler
             "aet/convertLocalisationFormat: wrote {Count} file(s) from '{Source}': {Targets}.",
             targets.Count, request.ProjectFilePath, string.Join(", ", targets));
 
-        var (changed, leftBehind) = await RepointProjectAsync(sourceExtension, targetFormat, ct);
+        var (changed, leftBehind) = await RepointProjectAsync(sourceFormat, targetFormat, ct);
         return new ConvertLocalisationFormatResult(targets, changed, leftBehind);
     }
 
@@ -198,46 +176,18 @@ public sealed class ConvertLocalisationFormatHandler
 
     /// <summary>Reads the file into <paramref name="db" />, or returns why it could not be.</summary>
     private async Task<string?> ReadSourceAsync(
-        string path, string extension, ITranslationDatabase db, CancellationToken ct)
+        string path, LocalisationFormat format, ITranslationDatabase db, CancellationToken ct)
     {
+        // A DAT carries its language in its file name and nowhere else, so one whose name gives none
+        // holds a language nobody can tell.
+        if (format == LocalisationFormat.Dat &&
+            !LocalisationFileNameLanguageResolver.TryResolve(path, _langService, out _))
+            return _messages.Format("LocConvert_DatLanguageUnknown", path);
+
         try
         {
-            // DAT is binary and single-language, with the language carried by the file name rather
-            // than by anything inside it.
-            if (extension == ".dat")
-            {
-                if (!LocalisationFileNameLanguageResolver.TryResolve(path, _langService, out var language))
-                    return _messages.Format("LocConvert_DatLanguageUnknown", path);
-
-                using var datFile = _datFileService.LoadFile(path);
-                _datImporter.Import(datFile.Content, language!, db);
-                return null;
-            }
-
-            var content = await _fileHelper.FileSystem.File.ReadAllTextAsync(path, ct);
-            switch (extension)
-            {
-                case ".csv":
-                    using (var reader = new StringReader(content))
-                    {
-                        _csvImporter.Import(reader, db);
-                    }
-
-                    return null;
-                case ".xml":
-                    _xmlImporter.Import(XDocument.Parse(content), db);
-                    return null;
-                case ".properties":
-                    using (var reader = new StringReader(content))
-                    {
-                        _nlsImporter.Import(reader, NlsLanguageOf(path), db);
-                    }
-
-                    return null;
-                default:
-                    return _messages.Format("LocConvert_CannotConvertNotLocalisationFormat",
-                        path, extension);
-            }
+            await _importer.ImportAsync(path, format, db, ct);
+            return null;
         }
         catch (Exception ex)
         {
@@ -256,7 +206,7 @@ public sealed class ConvertLocalisationFormatHandler
     ///     written and the project is left exactly as it was.
     /// </remarks>
     private async Task<(bool Changed, int LeftBehind)> RepointProjectAsync(
-        string sourceExtension, string targetFormat, CancellationToken ct)
+        LocalisationFormat sourceFormat, LocalisationFormat targetFormat, CancellationToken ct)
     {
         var fs = _fileHelper.FileSystem;
         var rootLayer = _reloadService.LastWorkspaceConfig?.Layers
@@ -267,25 +217,22 @@ public sealed class ConvertLocalisationFormatHandler
             rootLayer.TextRoots.Count == 0)
             return (false, 0);
 
-        // Through the format utility, not the converter: the converter answers "can this be
-        // written", which is false for DAT - so a DAT project never recognised its own files and
-        // its .pgproj was left pointing at the old format.
-        if (!string.Equals(LocalisationFormatUtility.ToExtension(declaredFormat), sourceExtension,
-                StringComparison.OrdinalIgnoreCase))
+        // DAT is on the list of formats though no text format, so a DAT project recognises its own
+        // files and its .pgproj follows the conversion.
+        if (LocalisationFormat.FromId(declaredFormat) != sourceFormat)
             return (false, 0);
 
         var relative = fs.Path.GetRelativePath(fs.Path.GetDirectoryName(pgprojPath)!, rootLayer.TextRoots[0]);
         if (fs.Path.IsPathRooted(relative)) return (false, 0);
 
         await _fileWriter.SetLocalisationAsync(
-            pgprojPath, targetFormat.ToUpperInvariant(), GamePaths.Key(relative), ct);
+            pgprojPath, targetFormat.Id.ToUpperInvariant(), GamePaths.Key(relative), ct);
         await _reloadService.ReloadAsync(ct);
 
         // Everything still in the old format is now inert: the loader reads the declared format
         // only. The count is what lets the caller warn while the change is still fresh.
-        var leftBehind = _projectRegistry.Projects.Count(p =>
-            string.Equals(LocalisationFormatUtility.ToExtension(p.ResourceType), sourceExtension,
-                StringComparison.OrdinalIgnoreCase)) - 1;
+        var leftBehind =
+            _projectRegistry.Projects.Count(p => LocalisationFormat.FromId(p.ResourceType) == sourceFormat) - 1;
 
         return (true, Math.Max(0, leftBehind));
     }
@@ -294,18 +241,5 @@ public sealed class ConvertLocalisationFormatHandler
     {
         _logger.LogWarning("aet/convertLocalisationFormat: {Reason}", message);
         return new ConvertLocalisationFormatResult([], Error: message);
-    }
-
-    /// <summary>
-    ///     The language a <c>.properties</c> source holds. NLS names its language in the file name and
-    ///     nowhere else, so a file that does not name one falls back to the workspace's configured game
-    ///     language rather than being assumed to be the service default.
-    /// </summary>
-    private IAlamoLanguageDefinition NlsLanguageOf(string path)
-    {
-        return LocalisationFileNameLanguageResolver.Resolve(
-            path, _langService,
-            LocalisationFileNameLanguageResolver.Configured(_langService, _config.Current.Localisation),
-            out _);
     }
 }

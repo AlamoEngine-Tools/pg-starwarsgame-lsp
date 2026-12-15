@@ -1,27 +1,19 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Xml.Linq;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
-using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
-using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
-using PG.StarWarsGame.LSP.Server.Localisation;
 using PG.StarWarsGame.LSP.Server.Project;
 using PG.StarWarsGame.LSP.Server.Startup;
 
@@ -38,26 +30,18 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
     private readonly ILspConfigurationProvider _config;
 
     private readonly IMessageCatalog _messages;
-    private readonly ICsvTranslationImporter _csvImporter;
-    private readonly IDatService _datFileService;
-    private readonly IDatTranslationImporter _datImporter;
     private readonly ITranslationDatabaseFactory _factory;
     private readonly IFileHelper _fileHelper;
     private readonly IModProjectFileWriter _fileWriter;
+    private readonly ILocalisationFileImporter _importer;
     private readonly ILanguageService _langService;
     private readonly ILogger<ImportLocalisationProjectCommandHandler> _logger;
-    private readonly IPropertiesTranslationImporter _nlsImporter;
     private readonly IUserNotifier _notifier;
     private readonly IModProjectReloadService _reloadService;
     private readonly ILocalisationSeedFileWriter _seedWriter;
-    private readonly IXmlTranslationImporter _xmlImporter;
 
     public ImportLocalisationProjectCommandHandler(
-        ICsvTranslationImporter csvImporter,
-        IXmlTranslationImporter xmlImporter,
-        IPropertiesTranslationImporter nlsImporter,
-        IDatTranslationImporter datImporter,
-        IDatService datFileService,
+        ILocalisationFileImporter importer,
         ITranslationDatabaseFactory factory,
         ILanguageService langService,
         ILocalisationSeedFileWriter seedWriter,
@@ -70,11 +54,7 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
         IMessageCatalog messages)
     {
         _notifier = notifier;
-        _csvImporter = csvImporter;
-        _xmlImporter = xmlImporter;
-        _nlsImporter = nlsImporter;
-        _datImporter = datImporter;
-        _datFileService = datFileService;
+        _importer = importer;
         _factory = factory;
         _langService = langService;
         _seedWriter = seedWriter;
@@ -94,17 +74,25 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
             return Unit.Value;
         }
 
-        var sourceFormat = args.Value<string>("sourceFormat");
+        var sourceFormatName = args.Value<string>("sourceFormat");
         var sourceDirectory = args.Value<string>("sourceDirectory");
-        var targetFormat = args.Value<string>("targetFormat");
+        var targetFormatName = args.Value<string>("targetFormat");
         var targetDirectory = args.Value<string>("targetDirectory"); // required only when converting
 
-        if (string.IsNullOrWhiteSpace(sourceFormat) || string.IsNullOrWhiteSpace(sourceDirectory) ||
-            string.IsNullOrWhiteSpace(targetFormat))
+        if (string.IsNullOrWhiteSpace(sourceFormatName) || string.IsNullOrWhiteSpace(sourceDirectory) ||
+            string.IsNullOrWhiteSpace(targetFormatName))
         {
             Fail(_messages.Format("LocImport_CannotImportLocalisationFilesSource"));
             return Unit.Value;
         }
+
+        if (LocalisationFormat.FromId(sourceFormatName) is not { } sourceFormat)
+        {
+            Fail(_messages.Format("LocImport_CannotImportNoFormat", sourceFormatName));
+            return Unit.Value;
+        }
+
+        var targetFormat = LocalisationFormat.FromId(targetFormatName);
 
         var rootLayer = _reloadService.LastWorkspaceConfig?.Layers
             .OrderByDescending(l => l.Rank).FirstOrDefault();
@@ -122,7 +110,7 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
             return Unit.Value;
         }
 
-        var sourceExt = ResourceTypeToExtension(sourceFormat);
+        var sourceExt = sourceFormat.Extension;
         var sourceFiles = fs.Directory
             .EnumerateFiles(sourceDirectory, "*", SearchOption.TopDirectoryOnly)
             // Filtered rather than globbed - see LocalisationLoader.EnumerateFromTextRoots.
@@ -137,11 +125,10 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
         }
 
         var pgprojDir = fs.Path.GetDirectoryName(pgprojPath)!;
-        var sameFormat = string.Equals(sourceFormat, targetFormat, StringComparison.OrdinalIgnoreCase);
 
         string relativeDirectory;
         string outcome;
-        if (sameFormat)
+        if (targetFormat == sourceFormat)
         {
             // Pure registration - the user's existing files are left untouched.
             var relative = fs.Path.GetRelativePath(pgprojDir, sourceDirectory);
@@ -160,19 +147,18 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
         {
             if (string.IsNullOrWhiteSpace(targetDirectory))
             {
-                Fail(_messages.Format("LocImport_CannotConvertNoTargetFolder", sourceFormat,
-                    targetFormat));
+                Fail(_messages.Format("LocImport_CannotConvertNoTargetFolder", sourceFormatName,
+                    targetFormatName));
                 return Unit.Value;
             }
 
-            var targetFileName = LocalisationFormatUtility.ToSeedFileName(
-                targetFormat,
+            var targetFileName = targetFormat?.SeedFileName(
                 LocalisationFileNameLanguageResolver
                     .Configured(_langService, _config.Current.Localisation).LanguageIdentifier);
-            if (targetFileName is null)
+            if (targetFormat is null || targetFileName is null)
             {
                 Fail(_messages.Format("LocImport_CannotImportLocalisationFilesNot",
-                    targetFormat));
+                    targetFormatName));
                 return Unit.Value;
             }
 
@@ -204,7 +190,7 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
             if (writtenPath is null)
             {
                 Fail(_messages.Format("LocImport_CannotImportLocalisationFilesNot",
-                    targetFormat));
+                    targetFormatName));
                 return Unit.Value;
             }
 
@@ -214,10 +200,10 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
 
             relativeDirectory = targetDirectory;
             outcome = _messages.Format("LocImport_LocalisationProjectImportedConvertedFile",
-                sourceFiles.Count - skipped, sourceFormat, writtenPath);
+                sourceFiles.Count - skipped, sourceFormatName, writtenPath);
         }
 
-        await _fileWriter.SetLocalisationAsync(pgprojPath, targetFormat.ToUpperInvariant(), relativeDirectory, ct);
+        await _fileWriter.SetLocalisationAsync(pgprojPath, targetFormat.Id.ToUpperInvariant(), relativeDirectory, ct);
         await _reloadService.ReloadAsync(ct);
 
         _logger.LogInformation(
@@ -241,106 +227,34 @@ public sealed class ImportLocalisationProjectCommandHandler : ExecuteCommandHand
 
     /// <summary>Reads one source file into <paramref name="db" />. False if it had to be skipped.</summary>
     private async Task<bool> ImportFileAsync(
-        string path, string format, IKeyedTranslationDatabase db, CancellationToken ct)
+        string path, LocalisationFormat format, IKeyedTranslationDatabase db, CancellationToken ct)
     {
-        // DAT is binary - never goes through the text-read path below. It's also one file per
-        // language with no self-describing language tag, so the language comes from the file name.
-        if (string.Equals(format, "dat", StringComparison.OrdinalIgnoreCase))
+        // A DAT is one file per language with no self-describing language tag, so the language comes
+        // from the file name - and one whose name gives none holds a language nobody can tell.
+        if (format == LocalisationFormat.Dat &&
+            !LocalisationFileNameLanguageResolver.TryResolve(path, _langService, out _))
         {
-            if (!LocalisationFileNameLanguageResolver.TryResolve(path, _langService, out var language))
-            {
-                _logger.LogWarning(
-                    "aet-eaw-edit.lsp.importLocalisationProject: could not determine a language from DAT " +
-                    "file name '{Path}' (expected '..._<LANGUAGE>.dat'); skipping.", path);
-                return false;
-            }
-
-            try
-            {
-                using var datFile = _datFileService.LoadFile(path);
-                _datImporter.Import(datFile.Content, language!, db);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex,
-                    "aet-eaw-edit.lsp.importLocalisationProject: failed to import DAT file '{Path}'.", path);
-                return false;
-            }
-
-            return true;
-        }
-
-        string content;
-        try
-        {
-            content = await _fileHelper.FileSystem.File.ReadAllTextAsync(path, ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "aet-eaw-edit.lsp.importLocalisationProject: could not read '{Path}'.", path);
+            _logger.LogWarning(
+                "aet-eaw-edit.lsp.importLocalisationProject: could not determine a language from DAT " +
+                "file name '{Path}' (expected '..._<LANGUAGE>.dat'); skipping.", path);
             return false;
         }
 
         try
         {
-            switch (format.ToLowerInvariant())
-            {
-                case "csv":
-                    using (var reader = new StringReader(content))
-                    {
-                        _csvImporter.Import(reader, db);
-                    }
-
-                    break;
-                case "xml":
-                    _xmlImporter.Import(XDocument.Parse(content), db);
-                    break;
-                case "nls":
-                    using (var reader = new StringReader(content))
-                    {
-                        _nlsImporter.Import(reader, NlsLanguageOf(path), db);
-                    }
-
-                    break;
-            }
+            await _importer.ImportAsync(path, format, db, ct);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "aet-eaw-edit.lsp.importLocalisationProject: failed to import '{Path}'.", path);
             return false;
         }
-
-        return true;
-    }
-
-    private static string ResourceTypeToExtension(string format)
-    {
-        return format.ToLowerInvariant() switch
-        {
-            "csv" => ".csv",
-            "xml" => ".xml",
-            "nls" => ".properties",
-            "dat" => ".dat",
-            _ => ".csv"
-        };
     }
 
     protected override ExecuteCommandRegistrationOptions CreateRegistrationOptions(
         ExecuteCommandCapability capability, ClientCapabilities clientCapabilities)
     {
         return new ExecuteCommandRegistrationOptions { Commands = new Container<string>(CommandName) };
-    }
-
-    /// <summary>
-    ///     The language a <c>.properties</c> source holds. NLS names its language in the file name and
-    ///     nowhere else, so a file that does not name one falls back to the workspace's configured game
-    ///     language rather than being assumed to be the service default.
-    /// </summary>
-    private IAlamoLanguageDefinition NlsLanguageOf(string path)
-    {
-        return LocalisationFileNameLanguageResolver.Resolve(
-            path, _langService,
-            LocalisationFileNameLanguageResolver.Configured(_langService, _config.Current.Localisation),
-            out _);
     }
 }

@@ -1035,6 +1035,9 @@
   <data name="LocImport_CannotImportLocalisationFilesNot" xml:space="preserve">
     <value>Cannot import localisation files: '{0}' is not a format that can be written. Use CSV, XML or NLS.</value>
   </data>
+  <data name="LocImport_CannotImportNoFormat" xml:space="preserve">
+    <value>Cannot import localisation files: '{0}' is not a localisation format. Use CSV, XML, NLS or DAT.</value>
+  </data>
   <data name="LocImport_CannotImportLocalisationFilesSource" xml:space="preserve">
     <value>Cannot import localisation files: The source format, source folder and target format are all required.</value>
   </data>

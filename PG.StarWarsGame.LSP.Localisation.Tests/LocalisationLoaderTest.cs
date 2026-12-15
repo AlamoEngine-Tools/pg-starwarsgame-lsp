@@ -334,6 +334,29 @@ public sealed class LocalisationLoaderTest
         Assert.True(indexService.Current.Localisation.ContainsKey("TEXT_HEURISTIC_KEY"));
     }
 
+    // A format the loader does not know used to fall back to CSV: the layer's .csv files were listed
+    // under the unknown name and read by nothing.
+    [Fact]
+    public async Task LoadAsync_UnknownResourceType_ListsAndReadsNothingOfThatLayer()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/rev/text/mastertextfile.csv"] = new("key,ENGLISH\nTEXT_UNIT,X-Wing")
+        });
+        var config = new LspConfiguration { Localisation = new LocalisationConfig { ResourceType = "Csv" } };
+        var workspaceConfig = WorkspaceConfiguration.Empty with
+        {
+            Layers = [new ProjectLayer(1, "Root", [], [], ["/rev/text"], [], "Json")]
+        };
+        var (loader, indexService, registry, layerRegistry) = BuildLoader(fs, config);
+
+        await loader.LoadAsync(workspaceConfig, CancellationToken.None);
+
+        Assert.Empty(registry.Projects);
+        Assert.Empty(layerRegistry.Layers);
+        Assert.False(indexService.Current.Localisation.ContainsKey("TEXT_UNIT"));
+    }
+
     // ── layered (project-reference) localisation ─────────────────────────────
 
     [Fact]
@@ -831,6 +854,7 @@ public sealed class LocalisationLoaderTest
                 NullLogger<GameIndexService>.Instance, new ProjectLayerMap(new FileHelper(new MockFileSystem())),
                 DistinctObjectNameHash.Instance));
         services.AddSingleton<ILogger<LocalisationLoader>>(NullLogger<LocalisationLoader>.Instance);
+        services.AddSingleton<ILocalisationFileImporter, LocalisationFileImporter>();
         services.AddSingleton<LocalisationProjectRegistry>();
         services.AddSingleton<ILocalisationProjectRegistry>(sp => sp.GetRequiredService<LocalisationProjectRegistry>());
         services.AddSingleton<LocalisationLayerRegistry>();

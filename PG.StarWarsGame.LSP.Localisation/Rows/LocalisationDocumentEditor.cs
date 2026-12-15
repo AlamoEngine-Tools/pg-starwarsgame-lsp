@@ -169,14 +169,13 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
     ///     language means another file, not another column.
     ///     <para>
     ///         Both <c>addLanguage</c> refusals below defer to this, so does the read endpoint that
-    ///         tells the client whether to offer the action, and so does
-    ///         <see cref="LocalisationFileNameLanguageResolver.CarriesLanguageInFileName" /> - the list
-    ///         of single-language formats lives here only.
+    ///         tells the client whether to offer the action. Which formats hold one language is
+    ///         <see cref="LocalisationFormat.CarriesLanguageInFileName" />.
     ///     </para>
     /// </remarks>
     public static bool SupportsMultipleLanguages(string extension)
     {
-        return extension.ToLowerInvariant() is not (".properties" or ".dat");
+        return LocalisationFormat.FromExtension(extension) is not { CarriesLanguageInFileName: true };
     }
 
     /// <summary>

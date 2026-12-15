@@ -470,6 +470,13 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   first reward param, where the game keeps the last, and an event param written twice kept only its first
   names, where the game adds both. Every reader now takes what the game keeps, and an empty or `TBD`
   value, an empty `Prereq` included, changes nothing
+- **A localisation format the tool does not know** - a project declaring one had its `.csv` files listed
+  under that name and read by nothing, and an import from one registered those files or wrote an empty
+  file. Nothing of such a project is listed now, and the import refuses the format and names the ones it
+  takes
+- **A localisation file written while it opens** - the editor took its rows and the check its next save is
+  held to from two reads of the file, so a write between the two let a save pass over text the editor
+  never showed. Both now come from one read
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
