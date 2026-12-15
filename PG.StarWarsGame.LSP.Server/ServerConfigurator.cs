@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO.Abstractions;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -15,10 +14,6 @@ using OmniSharp.Extensions.LanguageServer.Server;
 using PG.Commons.Hashing;
 using PG.StarWarsGame.Files.MEG;
 using PG.StarWarsGame.Files.MTD;
-using PG.StarWarsGame.LSP.Localisation.Rows;
-using PG.StarWarsGame.LSP.Localisation;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.LSP.Assets.Hashing;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Caching;
@@ -64,8 +59,6 @@ using PG.StarWarsGame.LSP.Server.Symbols;
 using PG.StarWarsGame.LSP.Server.Variants;
 using PG.StarWarsGame.LSP.Server.Workspace;
 using PG.StarWarsGame.LSP.Story.Dialog;
-using PG.StarWarsGame.LSP.Story.Dialog.Handlers;
-using PG.StarWarsGame.LSP.Story.Sim;
 using PG.StarWarsGame.LSP.Xml;
 using PG.StarWarsGame.LSP.Xml.Commands;
 using PG.StarWarsGame.LSP.Xml.Parsing;
@@ -244,462 +237,21 @@ public static class ServerConfigurator
             .WithHandler<StorySimHandler<StorySimRetryBattleParams>>()
             .WithServices(services =>
             {
-                services.AddSingleton(serverOptions ?? CoreServerOptions.Default);
-                // Game paths the editor leaves unset are the detected installs'.
-                services.AddSingleton<IGameInstallLocator, GameInstallLocator>();
-                services.AddSingleton<ILspConfigurationProvider, LspConfigurationProvider>();
-                // The server's own texts outside a diagnostics run, in the configured locale.
-                services.AddSingleton<IMessageCatalog, ConfiguredMessageCatalog>();
-                services.AddSingleton<IFileSystem, FileSystem>();
-                services.AddSingleton<IFileHelper, FileHelper>();
-                services.AddSingleton<SchemaHttpCache>();
-                // One release lookup per start; the client is taken from the factory then, so
-                // holding it in a singleton costs no handler rotation that matters.
-                services.AddSingleton(sp => new SchemaReleaseResolver(
-                    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(SchemaReleaseResolver)),
-                    sp.GetRequiredService<ILogger<SchemaReleaseResolver>>()));
-                services.AddSingleton<SchemaLocationResolver>();
-
-                // Late-binding proxy: OmniSharp resolves ISchemaProvider at handler-registration time
-                // (before OnInitialize). The proxy starts empty; Configure() is called in OnInitialize
-                // once the schema source is known from initializationOptions.
-                services.AddSingleton<SchemaProviderProxy>();
-                services.AddSingleton<ISchemaProvider>(sp => sp.GetRequiredService<SchemaProviderProxy>());
-
-                services.AddSingleton<EaWXmlContext>();
-                services.AddSingleton<IEaWXmlContext>(sp => sp.GetRequiredService<EaWXmlContext>());
-                services.AddSingleton<IProjectLayerMap, ProjectLayerMap>();
-
-                services.AddSingleton<IGameWorkspaceHost, GameWorkspaceHost>();
-                services.AddSingleton<IDocumentTextSource, DocumentTextSource>();
-                // Where every diagnostics publisher sends: the editor. The one seam a test replaces.
-                services.AddSingleton<IDiagnosticsSink, LanguageServerDiagnosticsSink>();
-                services.AddSingleton<IGameDocumentParser, XmlGameDocumentParser>();
-                services.AddSingleton<IGameIndexService, GameIndexService>();
-                services.AddSingleton<IFileTypeRegistry, FileTypeRegistry>();
-                services.AddSingleton<IRegistryWalkStore, RegistryWalkStore>();
-                // Live chain problems (open-buffer-first, invalidated per document version); the
-                // startup snapshot it also accepts only answers until the first real scan.
-                services.AddSingleton<IStoryChainProblemStore>(sp =>
-                    new LiveStoryChainProblemStore(
-                        sp.GetRequiredService<IStoryModelService>));
-
-                // Story campaign models (per-campaign threads + graph) and their diagnostics.
-                services.AddSingleton<IStoryModelService, StoryModelService>();
-                // The sides the project's GameConstants names, which the dedicated story tags attach
-                // their plots to: read by the chain scan, the attachment check and the manifest writer (#192).
-                services.AddSingleton<IStorySideNamesSource, GameConstantsStorySideNames>();
-                // Turns story commands into edits: one instance for a single command, the preview and both
-                // halves of a batch, so a batch is validated as it is saved.
-                services.AddSingleton<StoryCommandExecutor>();
-                // The visual editors' one way to write: a composer per editor behind one pair.
-                services.AddSingleton<IEditBatchComposer, StoryEditBatchComposer>();
-                services.AddSingleton<LocalisationBatchDocuments>();
-                services.AddSingleton<IEditBatchComposer, TranslationEditBatchComposer>();
-                services.AddSingleton<IEditBatchComposer, CreditsEditBatchComposer>();
-                services.AddSingleton<EditBatchComposers>();
-                services.AddSingleton<EditBatchLayerGuard>();
-                services.AddSingleton<ICacheStatisticsSource>(sp =>
-                    (ICacheStatisticsSource)sp.GetRequiredService<IStoryModelService>());
-                services.AddSingleton<IStoryGraphDiagnosticsSource, StoryGraphDiagnosticsService>();
-                services.AddSingleton<StoryGraphChangeNotifier>(sp =>
-                    new StoryGraphChangeNotifier(
-                        sp.GetRequiredService<IGameIndexService>(),
-                        sp.GetRequiredService<IStartupGate>(),
-                        sp.GetRequiredService<IStoryModelService>(),
-                        p => sp.GetRequiredService<ILanguageServerFacade>()
-                            .SendNotification("aet/storyGraphChanged", p),
-                        sp.GetRequiredService<ILogger<StoryGraphChangeNotifier>>()));
-
-                // Story editor mutations reach the client via workspace/applyEdit (undo/redo and
-                // open-editor sync come free); the facade is resolved lazily per call.
-                services.AddSingleton<IWorkspaceEditApplier>(sp =>
-                    new FacadeWorkspaceEditApplier(sp.GetRequiredService<ILanguageServerFacade>));
-                services.AddSingleton<IStoryLayoutStore, StoryLayoutStore>();
-                services
-                    .AddSingleton<IGlobalSuppressionStore,
-                        GlobalSuppressionStore>();
-                services.AddSingleton<IWorkspaceSettingsStore, WorkspaceSettingsStore>();
-                services.AddSingleton<IViewStateStore, ViewStateStore>();
-                // In the user's home, beside the baseline caches: what follows the person across projects.
-                // A test run names another home (UserHome), so no spec starts from another's state.
-                services.AddSingleton<IUserStateStore>(sp => new UserStateStore(
-                    UserHome.Directory(),
-                    sp.GetRequiredService<IFileHelper>(), sp.GetRequiredService<ICrossProcessLock>(),
-                    sp.GetRequiredService<ILogger<UserStateStore>>(), sp.GetRequiredService<IMessageCatalog>()));
-                // What the simulator's world may name: the index's symbols. A factory only for the
-                // delegate that tells the client a session moved on.
-                services.AddSingleton<IStoryWorldSymbols, IndexWorldSymbols>();
-                services.AddSingleton<IStorySimulationService>(sp => new StorySimulationService(
-                    sp.GetRequiredService<IStoryModelService>(),
-                    sp.GetRequiredService<IGameIndexService>(),
-                    sp.GetRequiredService<ISchemaProvider>(),
-                    key => sp.GetRequiredService<ILanguageServerFacade>()
-                        .SendNotification("aet/storySimChanged",
-                            new StorySimChangedParams(key.Campaign, key.Faction, key.Scope)),
-                    sp.GetRequiredService<IStoryWorldSymbols>(),
-                    sp.GetRequiredService<IMessageCatalog>()));
-
-                // Story-dialog (.txt) language service, scoped by the pgproj storyDialog node.
-                services.AddSingleton<IStoryDialogScope, StoryDialogScopeService>();
-                services.AddSingleton<DialogFactProducer>();
-                services.AddSingleton<IDialogDiagnosticsHandler, DialogArgValueHandler>();
-                services.AddSingleton<IDialogDiagnosticsHandler, UntestedDialogCommandHandler>();
-                services.AddSingleton<IDialogDiagnosticsHandler, DialogArgReferenceHandler>();
-                services.AddSingleton<DialogDiagnosticsHandlerRegistry>();
-                services.AddSingleton<DialogDiagnosticsPublisher>();
-                services.AddSingleton<IDialogDiagnosticsRevalidator>(sp =>
-                    sp.GetRequiredService<DialogDiagnosticsPublisher>());
-                services.AddSingleton<IDiagnosticsRepublisher>(sp =>
-                    sp.GetRequiredService<DialogDiagnosticsPublisher>());
-
-                // Particle files into the Problems view, on "Re-validate Workspace" only.
-                services.AddSingleton<ParticleFileDiagnosticsPublisher>();
-                services.AddSingleton<IDiagnosticsRepublisher>(sp =>
-                    sp.GetRequiredService<ParticleFileDiagnosticsPublisher>());
-
-                // The inbound event gate: buffers client notifications while the linear startup
-                // pipeline runs, then drains them in order. Replaces the old PreOpenBuffer race.
-                services.AddSingleton<IStartupGate, StartupGate>();
-
-                // One server runs per open project, so several processes write the same cache
-                // files at once: ~/.aetswg and a shared dependency's .aetswg/. The named mutex is
-                // what serializes them; registered before anything that writes a cache.
-                services.AddSingleton<ICrossProcessLock, NamedMutexLock>();
-                services.AddSingleton<IProjectIndexCache, ProjectIndexCache>();
-                services.AddSingleton<IModelBoneCatalogCache, ModelBoneCatalogCache>();
-                services.AddSingleton<MetafileRegistrar>();
-                services.AddSingleton<ParseableFiles>();
-                services.AddSingleton<IndexFingerprints>();
-                services.AddSingleton<DocumentIndexer>();
-                services.AddSingleton<AssetCatalogBuilder>();
-                services.AddSingleton<ModelCatalogBuilder>();
-                services.AddSingleton<DynamicEnumCatalogBuilder>();
-                services.AddSingleton<WorkspaceIndexer>();
-                services.AddSingleton<IWorkspaceIndexer>(sp => sp.GetRequiredService<WorkspaceIndexer>());
-
-                // A factory only for the type migrations, which are a value and not a service; the
-                // loader has one constructor, so the sink and the steps cannot be skipped.
-                services.AddSingleton<ModProjectLoader>(sp => new ModProjectLoader(
-                    sp.GetRequiredService<IFileHelper>(),
-                    sp.GetRequiredService<ILogger<ModProjectLoader>>(),
-                    sp.GetRequiredService<IPgprojMigrationSink>(),
-                    PgprojMigrations.All,
-                    sp.GetRequiredService<IMessageCatalog>()));
-                services.AddSingleton<ProjectDependencyGraph>();
-                services.AddSingleton<ModProjectResolver>();
-                services.AddSingleton<IModProjectDetector, ModProjectDetector>();
-                services.AddSingleton<IProjectConfigurationResolver, ProjectConfigurationResolver>();
-                services.AddSingleton<ITargetGameProbe, TargetGameProbe>();
-                // One reading of what a folder is to the game, shared by New Mod Project and Adopt
-                // Project, so the two refuse the same folders (#317).
-                services.AddSingleton<ModLayout>();
-                services.AddSingleton<IModProjectReloadService, ModProjectReloadService>();
-
-                // The Lua analyzer sidecar (emmylua_ls): one process per open script, holding that
-                // script's instance - itself and its require tree, as the game gives every script a
-                // Lua state of its own - and one whole-project process that answers renames and where
-                // a library is used, nothing else. Started once the project load knows the layers,
-                // each with its configuration in a directory of its own. Absent executable: never
-                // started, every call a no-op.
-                services.AddSingleton<LuaStubLocation>();
-                // The annotations this server knows - stub types, state handler messages, a plan's
-                // task forces - inserted into the text the analyzer reads: an open script's and
-                // every file of a script's require tree.
-                services.AddSingleton<ILuaAnnotationSource, StubOverrideAnnotations>();
-                services.AddSingleton<ILuaAnnotationSource, StateHandlerAnnotations>();
-                services.AddSingleton<ILuaAnnotationSource, TaskForceAnnotations>();
-                services.AddSingleton<LuaGeneratedTexts>();
-                services.AddSingleton(sp =>
-                {
-                    var command = ResolveLuaAnalyzer(sp) ?? "";
-                    var logger = sp.GetRequiredService<ILogger<LuaAnalyzerHost>>();
-                    return new LuaAnalyzerInstances(
-                        directory => new LuaAnalyzerHost(
-                            new LuaAnalyzerOptions { Command = command, ConfigDirectory = directory }, logger),
-                        sp.GetRequiredService<IGameIndexService>(),
-                        sp.GetRequiredService<IFileHelper>(),
-                        sp.GetRequiredService<LuaStubLocation>(),
-                        sp.GetRequiredService<LuaGeneratedTexts>(),
-                        LuaAnalyzerDirectory,
-                        sp.GetRequiredService<ILogger<LuaAnalyzerInstances>>(),
-                        timing: LuaAnalyzerInstanceTiming.Editor);
-                });
-                services.AddSingleton(sp => new LuaAnalyzerHost(new LuaAnalyzerOptions
-                {
-                    Command = ResolveLuaAnalyzer(sp) ?? "",
-                    ConfigDirectory = Path.Combine(LuaAnalyzerDirectory, "project")
-                }, sp.GetRequiredService<ILogger<LuaAnalyzerHost>>()));
-                // Every handler talks to the analyzers through generated documents, each request
-                // routed to the one whose states hold the file it is about.
-                services.AddSingleton<ILuaAnalyzer>(sp => new GeneratedAnalyzerDocuments(
-                    new LuaAnalyzerRoutes(sp.GetRequiredService<LuaAnalyzerInstances>(),
-                        sp.GetRequiredService<LuaAnalyzerHost>(),
-                        uri => sp.GetRequiredService<ILuaSandboxProvider>().Current.IsShared(uri)),
-                    sp.GetRequiredService<LuaGeneratedTexts>()));
-                services.AddSingleton<ILuaAnalyzerStarter>(sp => new LuaAnalyzerStarter(
-                    sp.GetRequiredService<LuaAnalyzerInstances>(),
-                    sp.GetRequiredService<LuaAnalyzerHost>(),
-                    sp.GetRequiredService<LuaStubLocation>(),
-                    ResolveLuaAnalyzer(sp) is not null,
-                    sp.GetRequiredService<ILogger<LuaAnalyzerStarter>>()));
-                // One compacting collection after each workspace load: the parallel bulk parse
-                // leaves the heap fragmented (MEASURED about 200 MB on a two-layer workspace) and
-                // nothing else ever compacts it.
-                services.AddSingleton<IHeapTrimmer, GcHeapTrimmer>();
-                services.AddSingleton<IModProjectFileWriter, ModProjectFileWriter>();
-                services.AddSingleton<ILocalisationSeedFileWriter, LocalisationSeedFileWriter>();
-                services.AddSingleton<ILocalisationFileImporter, LocalisationFileImporter>();
-                services.AddSingleton<ILocalisationFileExporter, LocalisationFileExporter>();
-                services.AddSingleton<ILocalisationEntryWriter, LocalisationEntryWriter>();
-
-                // Linear startup pipeline and its stage collaborators.
-                services.AddSingleton<ISchemaBootstrapper, SchemaBootstrapper>();
-                services.AddSingleton<IBaselineBootstrapper, BaselineBootstrapper>();
-                services.AddSingleton<IStartupProgress, StartupProgress>();
-                services.AddSingleton<IClientRefreshNotifier, ClientRefreshNotifier>();
-                services.AddSingleton<IStartupNotifier, StartupNotifier>();
-                services.AddSingleton<IUserNotifier, WindowUserNotifier>();
-                services.AddSingleton<StartupPipeline>();
-
-                // One instance behind both roles: the loader reports migrated projects into it as
-                // the sink, and the startup pipeline asks it to put the question once the gate is
-                // open. Two registrations of the same type would queue into one and ask the other.
-                services.AddSingleton<IPgprojMigrationPrompt, WindowPgprojMigrationPrompt>();
-                services.AddSingleton<PgprojMigrationOffer>();
-                services.AddSingleton<IPgprojMigrationSink>(sp => sp.GetRequiredService<PgprojMigrationOffer>());
-                services.AddSingleton<IPgprojMigrationOffer>(sp => sp.GetRequiredService<PgprojMigrationOffer>());
-
-
-                // What startup learned about itself, for aet/getServerStatus. One instance: every
-                // startup step writes into it and the bug report reads it.
-                services.AddSingleton<ServerStatusRecorder>();
-
-                // One release lookup per start, shared by the baseline and its icon sidecar; the
-                // release listing goes through the schema resolver's client, which already carries
-                // the GitHub API headers.
-                services.AddSingleton<BaselineLocationResolver>();
-                services.AddSingleton<BaselineLoader>(sp =>
-                    new BaselineLoader(
-                        sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(BaselineLoader)),
-                        sp.GetRequiredService<BaselineLocationResolver>(),
-                        sp.GetRequiredService<IFileHelper>(),
-                        sp.GetRequiredService<ILogger<BaselineLoader>>(),
-                        sp.GetRequiredService<ServerStatusRecorder>(),
-                        sp.GetRequiredService<ICrossProcessLock>()));
-
-                // Icon preview. The MTD reader, the MEG and DAT builders and the localisation key
-                // checks all resolve PG.Commons' CRC-32 service, and since PG.Commons 5 no library
-                // registers it: the host does. Registration order is irrelevant to resolution.
-                services.AddPetroglyphHashing();
-                services.SupportMTD();
-                services.AddSingleton<IconPackLoader>(sp =>
-                    new IconPackLoader(
-                        sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IconPackLoader)),
-                        sp.GetRequiredService<BaselineLocationResolver>(),
-                        sp.GetRequiredService<IFileHelper>(),
-                        sp.GetRequiredService<ILogger<IconPackLoader>>(),
-                        sp.GetRequiredService<ServerStatusRecorder>(),
-                        sp.GetRequiredService<ICrossProcessLock>()));
-                services.AddSingleton<IIconCatalogProvider, IconCatalogProvider>();
-                services.AddSingleton<ICacheStatisticsSource>(sp =>
-                    (ICacheStatisticsSource)sp.GetRequiredService<IIconCatalogProvider>());
-                // Same instance behind both contracts: the Xml diagnostics pipeline consumes the
-                // Core-side interface, which is how it stays unaware of the server's icon catalog.
-                services.AddSingleton<IIconRepackStatusProvider>(sp =>
-                    sp.GetRequiredService<IIconCatalogProvider>());
-
-                // One place that answers "the icon catalog for the workspace I have open". Three
-                // features wanted it and each had grown its own copy; one of those copies carried
-                // a DI bug that made every project-configured icon path fall back silently.
-                services.AddSingleton<IWorkspaceIconCatalog, WorkspaceIconCatalog>();
-
-                // "Is this texture packed into a mega texture?", for the XML diagnostics. Same
-                // Core-side seam as the two above, and a thin adapter over the catalog itself so the
-                // editor and the preview can never disagree about whether a piece of art exists.
-                services.AddSingleton<IIconNameIndex, IconCatalogNameIndex>();
-
-                // "Where is this name defined?", for panels that hold a name and nothing else - a
-                // webview row has no document and no offset, so textDocument/definition cannot
-                // answer it. Ungated: this was the story editor's private lookup until the preview's
-                // ability rows needed the same jump.
-                services.AddSingleton<IDefinitionLocator, DefinitionLocator>();
-
-                services.AddSingleton<IShipNameCatalogProvider, ShipNameCatalogProvider>();
-
-                // Model preview asset resolution. SupportMEG sits alongside SupportMTD above and
-                // resolves the same CRC-32 service registered there.
-                // The archive set is lazy, so a workspace with no game directory configured pays
-                // nothing for this registration.
-                services.SupportMEG();
-                services.AddSingleton<IMegArchiveSet, MegArchiveSet>();
-                // What the workspace's own archives HOLD, for the asset catalog. Read once at
-                // startup, unlike the archive set, which reads bytes on demand.
-                services.AddSingleton<IMegEntryReader, MegEntryReader>();
-                // The icon names a project's own mega texture lists, for the asset catalog (#498).
-                services.AddSingleton<IMegaTextureNames, MtdMegaTextureNames>();
-                // Which archives the game loads and in which order, for both of the above.
-                services.AddSingleton<MegArchiveLoadOrder>();
-                services.AddSingleton<IGameAssetResolver, GameAssetResolver>();
-
-                // What the preview knows of the files it has served (#436). A watched-file event
-                // forgets a file here, and every open preview is then told to ask for its assets
-                // again: the ones that did not change come back as "still yours", without bytes.
-                services.AddSingleton<IPreviewAssetFingerprints>(sp =>
-                {
-                    var fingerprints = new PreviewAssetFingerprints(
-                        sp.GetRequiredService<IGameAssetResolver>(),
-                        sp.GetRequiredService<IFileHelper>());
-                    fingerprints.Changed += () =>
-                    {
-                        try
-                        {
-                            sp.GetRequiredService<ILanguageServerFacade>()
-                                .SendNotification(PreviewAssetFingerprints.ChangedNotification);
-                        }
-                        catch (Exception e)
-                        {
-                            // A client that has gone away must not fail the watcher event.
-                            sp.GetRequiredService<ILogger<PreviewAssetFingerprints>>().LogWarning(e,
-                                "Failed to send {Method} (non-fatal)",
-                                PreviewAssetFingerprints.ChangedNotification);
-                        }
-                    };
-                    return fingerprints;
-                });
-
-                // Converted models, under the root project's .aetswg/preview/ (#436). A factory
-                // rather than a type: the converter version is a constructor default the container
-                // has no business choosing.
-                services.AddSingleton<IPreviewModelCache>(sp => new PreviewModelCache(
-                    sp.GetRequiredService<IPreviewAssetFingerprints>(),
-                    sp.GetRequiredService<IFileHelper>(),
-                    sp.GetRequiredService<IPreviewCacheLocation>(),
-                    sp.GetRequiredService<ILogger<PreviewModelCache>>()));
-
-                // The one conversion from a model and its clips to a GLB, for a request and for the
-                // background build alike (#436).
-                services.AddSingleton<IModelGlbConverter, ModelGlbConverter>();
-
-                // The pipe the preview's large payloads leave by (#436). Opened on the first offer.
-                services.AddSingleton<IPreviewTransferChannel, PreviewTransferPipe>();
-
-                // Fills the preview cache once a project's first index is live (#436).
-                services.AddSingleton<IPreviewBuildProgress>(sp => new NotifiedPreviewBuildProgress(
-                    progress => sp.GetRequiredService<ILanguageServerFacade>()
-                        .SendNotification(NotifiedPreviewBuildProgress.Notification, progress),
-                    sp.GetRequiredService<ILogger<NotifiedPreviewBuildProgress>>()));
-                services.AddSingleton<IPreviewCacheLocation>(sp => new ProjectPreviewCacheLocation(
-                    sp.GetRequiredService<IModProjectReloadService>(),
-                    sp.GetRequiredService<IProjectIndexCache>()));
-                services.AddSingleton<IPreviewCacheBuilder, PreviewCacheBuilder>();
-
-                // The textures a model names inside itself, for the XML diagnostics. Registered
-                // behind the Core-side contract as well, the same way the icon catalog is: that is
-                // how the Xml project consumes it without ever referencing the asset layer it
-                // cannot depend on.
-                services.AddSingleton<ModelTextureIndex>();
-                services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<ModelTextureIndex>());
-                services.AddSingleton<IModelTextureIndex>(sp =>
-                    sp.GetRequiredService<ModelTextureIndex>());
-                services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<ModelTextureIndex>());
-
-                // The bone names an animation clip carries, for the animation override check; behind the
-                // Core-side contract for the same reason.
-                services.AddSingleton<AnimationTrackIndex>();
-                services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<AnimationTrackIndex>());
-                services.AddSingleton<IAnimationTrackIndex>(sp => sp.GetRequiredService<AnimationTrackIndex>());
-                services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<AnimationTrackIndex>());
-
-                // The game the loaded project targets, for the rules the two executables answer
-                // differently. Read through the reload service on each use and resolved lazily: the
-                // reload service reaches the indexer, which reaches the diagnostics publisher.
-                services.AddSingleton<ITargetGameSource>(sp =>
-                    new ProjectTargetGameSource(sp.GetRequiredService<IModProjectReloadService>));
-
-                // Assembles a unit from its XML. Holds no index: every build captures one snapshot
-                // and passes it down, so a re-index mid-build cannot mix two into one scene, and a
-                // single instance never answers from a stale one.
-                services.AddSingleton<PreviewSceneBuilder>();
-                services.AddSingleton<ShaderSourceResolver>();
-
-                services.AddHttpClient(nameof(HttpSchemaProvider));
-                services.AddHttpClient(nameof(SchemaReleaseResolver));
-                services.AddHttpClient(nameof(BaselineLoader));
-                services.AddHttpClient(nameof(IconPackLoader));
-                services.AddHttpClient("LuaSchema");
-
+                // By area. The order counts only where several areas register the same service, which
+                // a list resolves in registration order: the diagnostics republishers, the cache
+                // statistics and the edit batch composers. ServerRegistrationsTest holds it.
+                AddWorkspaceServices(services, serverOptions ?? CoreServerOptions.Default);
+                AddProjectServices(services);
+                AddStartupServices(services);
+                AddLuaAnalyzerServices(services);
+                services.AddStoryServices();
+                services.AddLocalisationServices();
+                AddAssetServices(services);
+                services.AddPreviewServices();
                 services.AddLuaLanguageServices();
                 services.AddXmlLanguageServices();
-                services.SupportLocalisationBaseline();
-                // The engine's object name hash, which the index keeps game objects by and the XML
-                // diagnostics find collisions with. It is PG.Commons' CRC-32, which only the host
-                // references; one cache in front of it means each name is hashed once.
-                services.AddSingleton<IObjectNameHash>(sp => new CachedObjectNameHash(
-                    new EngineObjectNameHash(sp.GetRequiredService<ICrc32HashingService>())));
-                services.AddSingleton<LocalisationProjectRegistry>();
-                services.AddSingleton<ILocalisationProjectRegistry>(sp =>
-                    sp.GetRequiredService<LocalisationProjectRegistry>());
-                services.AddSingleton<LocalisationLayerRegistry>();
-                services.AddSingleton<ILocalisationLayerRegistry>(sp =>
-                    sp.GetRequiredService<LocalisationLayerRegistry>());
-                services.AddSingleton<ILocalisationLoader, LocalisationLoader>();
-                services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
-                services.AddSingleton<ILocalisationDocumentEditor, LocalisationDocumentEditor>();
-                services.AddSingleton<LocalisationIndexChangedNotifier>(sp =>
-                    new LocalisationIndexChangedNotifier(
-                        sp.GetRequiredService<IGameIndexService>(),
-                        sp.GetRequiredService<IStartupGate>(),
-                        method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
-                        sp.GetRequiredService<ILogger<LocalisationIndexChangedNotifier>>()));
-
-                // Tells an open model preview the tree it was built from has moved on. Same shape
-                // as the notifier above; see PreviewSceneChangeNotifier for why it is driven by the
-                // index rather than off a watcher in the client.
-                services.AddSingleton<PreviewSceneChangeNotifier>(sp =>
-                    new PreviewSceneChangeNotifier(
-                        sp.GetRequiredService<IGameIndexService>(),
-                        sp.GetRequiredService<IStartupGate>(),
-                        method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
-                        sp.GetRequiredService<ILogger<PreviewSceneChangeNotifier>>()));
-                // The Mod Browser lists the index; one debounced notification per burst of writes
-                // (edits, reloads, a re-globbed asset catalog) tells its panels to ask again.
-                services.AddSingleton<ModBrowserChangeNotifier>(sp =>
-                    new ModBrowserChangeNotifier(
-                        sp.GetRequiredService<IGameIndexService>(),
-                        sp.GetRequiredService<IStartupGate>(),
-                        method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
-                        sp.GetRequiredService<ILogger<ModBrowserChangeNotifier>>()));
-                // The Mod Browser's outlines, one source each (#383). The order here is the order a
-                // sidebar lists them in: the index's four, then Localisation, then Story.
-                services.AddSingleton<ISymbolOutlineSource, IndexOutlineSource>();
-                services.AddSingleton<ISymbolOutlineSource, LocalisationOutlineSource>();
-                // A campaign's map comes before its factions in the campaign's dossier, so its source
-                // is listed before the stories'. It also tells the Trade Routes list each route's ends.
-                services.AddSingleton<CampaignMapSource>();
-                services.AddSingleton<ISymbolOutlineSource>(sp => sp.GetRequiredService<CampaignMapSource>());
-                services.AddSingleton<IRowFacts>(sp => sp.GetRequiredService<CampaignMapSource>());
-                // The stories are one object in two roles (#497): an outline source, and what tells
-                // the index's script entries which story or battle attaches them.
-                services.AddSingleton<StoryOutlineSource>();
-                services.AddSingleton<ISymbolOutlineSource>(sp => sp.GetRequiredService<StoryOutlineSource>());
-                services.AddSingleton<IScriptLoaders>(sp => sp.GetRequiredService<StoryOutlineSource>());
-                services.AddSingleton<IRowFacts>(sp => sp.GetRequiredService<StoryOutlineSource>());
-                // The pages dossiers leave out (#497): none. A dossier shows every page its path can
-                // answer; an exclusion goes here once one is decided.
-                services.AddSingleton(DossierFilter.None);
-                services.AddSingleton<ModBrowserOutlines>();
-
-                // GameHoverHandler hands a request to the first of these that handles the document.
-                // Registered as the provider interface only so DryIoc does not see them as competing
-                // IHoverHandler registrations - see the router-vs-dual-registration note above
-                // .WithHandler<>().
-                services.AddSingleton<IHoverProvider, XmlHoverHandler>();
-                services.AddSingleton<IHoverProvider, LuaHoverHandler>();
-
-                // GameRenameHandler and GamePrepareRenameHandler route the same way. Same reason.
-                services.AddSingleton<IRenameProvider, XmlRenameHandler>();
-                services.AddSingleton<IRenameProvider, LuaRenameHandler>();
+                services.AddModBrowserServices();
+                AddLanguageRouting(services);
             })
             .OnInitialize(async (server, request, _) =>
             {
@@ -826,6 +378,310 @@ public static class ServerConfigurator
                 RegisterFormatting(server, formattingAfterStart.Document, formattingAfterStart.Range);
                 await Task.CompletedTask;
             });
+    }
+
+    /// <summary>Configuration, files, the schema, the index and what every editor shares.</summary>
+    private static void AddWorkspaceServices(IServiceCollection services, CoreServerOptions serverOptions)
+    {
+        services.AddSingleton(serverOptions);
+        // Game paths the editor leaves unset are the detected installs'.
+        services.AddSingleton<IGameInstallLocator, GameInstallLocator>();
+        services.AddSingleton<ILspConfigurationProvider, LspConfigurationProvider>();
+        // The server's own texts outside a diagnostics run, in the configured locale.
+        services.AddSingleton<IMessageCatalog, ConfiguredMessageCatalog>();
+        services.AddSingleton<IFileSystem, FileSystem>();
+        services.AddSingleton<IFileHelper, FileHelper>();
+        services.AddSingleton<SchemaHttpCache>();
+        // One release lookup per start; the client is taken from the factory then, so
+        // holding it in a singleton costs no handler rotation that matters.
+        services.AddSingleton(sp => new SchemaReleaseResolver(
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(SchemaReleaseResolver)),
+            sp.GetRequiredService<ILogger<SchemaReleaseResolver>>()));
+        services.AddSingleton<SchemaLocationResolver>();
+
+        // Late-binding proxy: OmniSharp resolves ISchemaProvider at handler-registration time
+        // (before OnInitialize). The proxy starts empty; Configure() is called in OnInitialize
+        // once the schema source is known from initializationOptions.
+        services.AddSingleton<SchemaProviderProxy>();
+        services.AddSingleton<ISchemaProvider>(sp => sp.GetRequiredService<SchemaProviderProxy>());
+
+        services.AddSingleton<EaWXmlContext>();
+        services.AddSingleton<IEaWXmlContext>(sp => sp.GetRequiredService<EaWXmlContext>());
+        services.AddSingleton<IProjectLayerMap, ProjectLayerMap>();
+
+        services.AddSingleton<IGameWorkspaceHost, GameWorkspaceHost>();
+        services.AddSingleton<IDocumentTextSource, DocumentTextSource>();
+        // Where every diagnostics publisher sends: the editor. The one seam a test replaces.
+        services.AddSingleton<IDiagnosticsSink, LanguageServerDiagnosticsSink>();
+        services.AddSingleton<IGameDocumentParser, XmlGameDocumentParser>();
+        services.AddSingleton<IGameIndexService, GameIndexService>();
+        services.AddSingleton<IFileTypeRegistry, FileTypeRegistry>();
+        services.AddSingleton<IRegistryWalkStore, RegistryWalkStore>();
+
+        // The visual editors' one way to write: a composer per editor behind one pair. Each
+        // editor's composer is registered with its area.
+        services.AddSingleton<EditBatchComposers>();
+        services.AddSingleton<EditBatchLayerGuard>();
+        // Editor mutations reach the client via workspace/applyEdit (undo/redo and open-editor
+        // sync come free); the facade is resolved lazily per call.
+        services.AddSingleton<IWorkspaceEditApplier>(sp =>
+            new FacadeWorkspaceEditApplier(sp.GetRequiredService<ILanguageServerFacade>));
+
+        services.AddSingleton<IGlobalSuppressionStore, GlobalSuppressionStore>();
+        services.AddSingleton<IWorkspaceSettingsStore, WorkspaceSettingsStore>();
+        services.AddSingleton<IViewStateStore, ViewStateStore>();
+        // In the user's home, beside the baseline caches: what follows the person across projects.
+        // A test run names another home (UserHome), so no spec starts from another's state.
+        services.AddSingleton<IUserStateStore>(sp => new UserStateStore(
+            UserHome.Directory(),
+            sp.GetRequiredService<IFileHelper>(), sp.GetRequiredService<ICrossProcessLock>(),
+            sp.GetRequiredService<ILogger<UserStateStore>>(), sp.GetRequiredService<IMessageCatalog>()));
+
+        // The inbound event gate: buffers client notifications while the linear startup
+        // pipeline runs, then drains them in order. Replaces the old PreOpenBuffer race.
+        services.AddSingleton<IStartupGate, StartupGate>();
+
+        // "Where is this name defined?", for panels that hold a name and nothing else - a
+        // webview row has no document and no offset, so textDocument/definition cannot
+        // answer it. Ungated: this was the story editor's private lookup until the preview's
+        // ability rows needed the same jump.
+        services.AddSingleton<IDefinitionLocator, DefinitionLocator>();
+
+        // The game the loaded project targets, for the rules the two executables answer
+        // differently. Read through the reload service on each use and resolved lazily: the
+        // reload service reaches the indexer, which reaches the diagnostics publisher.
+        services.AddSingleton<ITargetGameSource>(sp =>
+            new ProjectTargetGameSource(sp.GetRequiredService<IModProjectReloadService>));
+
+        // The engine's object name hash, which the index keeps game objects by and the XML
+        // diagnostics find collisions with. It is PG.Commons' CRC-32, which only the host
+        // references; one cache in front of it means each name is hashed once.
+        services.AddSingleton<IObjectNameHash>(sp => new CachedObjectNameHash(
+            new EngineObjectNameHash(sp.GetRequiredService<ICrc32HashingService>())));
+    }
+
+    /// <summary>Loading a project, its caches and indexing it.</summary>
+    private static void AddProjectServices(IServiceCollection services)
+    {
+        // One server runs per open project, so several processes write the same cache
+        // files at once: ~/.aetswg and a shared dependency's .aetswg/. The named mutex is
+        // what serializes them.
+        services.AddSingleton<ICrossProcessLock, NamedMutexLock>();
+        services.AddSingleton<IProjectIndexCache, ProjectIndexCache>();
+        services.AddSingleton<IModelBoneCatalogCache, ModelBoneCatalogCache>();
+        services.AddSingleton<MetafileRegistrar>();
+        services.AddSingleton<ParseableFiles>();
+        services.AddSingleton<IndexFingerprints>();
+        services.AddSingleton<DocumentIndexer>();
+        services.AddSingleton<AssetCatalogBuilder>();
+        services.AddSingleton<ModelCatalogBuilder>();
+        services.AddSingleton<DynamicEnumCatalogBuilder>();
+        services.AddSingleton<WorkspaceIndexer>();
+        services.AddSingleton<IWorkspaceIndexer>(sp => sp.GetRequiredService<WorkspaceIndexer>());
+
+        // A factory only for the type migrations, which are a value and not a service; the
+        // loader has one constructor, so the sink and the steps cannot be skipped.
+        services.AddSingleton<ModProjectLoader>(sp => new ModProjectLoader(
+            sp.GetRequiredService<IFileHelper>(),
+            sp.GetRequiredService<ILogger<ModProjectLoader>>(),
+            sp.GetRequiredService<IPgprojMigrationSink>(),
+            PgprojMigrations.All,
+            sp.GetRequiredService<IMessageCatalog>()));
+        services.AddSingleton<ProjectDependencyGraph>();
+        services.AddSingleton<ModProjectResolver>();
+        services.AddSingleton<IModProjectDetector, ModProjectDetector>();
+        services.AddSingleton<IProjectConfigurationResolver, ProjectConfigurationResolver>();
+        services.AddSingleton<ITargetGameProbe, TargetGameProbe>();
+        // One reading of what a folder is to the game, shared by New Mod Project and Adopt
+        // Project, so the two refuse the same folders (#317).
+        services.AddSingleton<ModLayout>();
+        services.AddSingleton<IModProjectReloadService, ModProjectReloadService>();
+        // One compacting collection after each workspace load: the parallel bulk parse
+        // leaves the heap fragmented (MEASURED about 200 MB on a two-layer workspace) and
+        // nothing else ever compacts it.
+        services.AddSingleton<IHeapTrimmer, GcHeapTrimmer>();
+        services.AddSingleton<IModProjectFileWriter, ModProjectFileWriter>();
+    }
+
+    /// <summary>The startup pipeline, what it downloads and what it reports.</summary>
+    private static void AddStartupServices(IServiceCollection services)
+    {
+        // Linear startup pipeline and its stage collaborators.
+        services.AddSingleton<ISchemaBootstrapper, SchemaBootstrapper>();
+        services.AddSingleton<IBaselineBootstrapper, BaselineBootstrapper>();
+        services.AddSingleton<IStartupProgress, StartupProgress>();
+        services.AddSingleton<IClientRefreshNotifier, ClientRefreshNotifier>();
+        services.AddSingleton<IStartupNotifier, StartupNotifier>();
+        services.AddSingleton<IUserNotifier, WindowUserNotifier>();
+        services.AddSingleton<StartupPipeline>();
+
+        // One instance behind both roles: the loader reports migrated projects into it as
+        // the sink, and the startup pipeline asks it to put the question once the gate is
+        // open. Two registrations of the same type would queue into one and ask the other.
+        services.AddSingleton<IPgprojMigrationPrompt, WindowPgprojMigrationPrompt>();
+        services.AddSingleton<PgprojMigrationOffer>();
+        services.AddSingleton<IPgprojMigrationSink>(sp => sp.GetRequiredService<PgprojMigrationOffer>());
+        services.AddSingleton<IPgprojMigrationOffer>(sp => sp.GetRequiredService<PgprojMigrationOffer>());
+
+        // What startup learned about itself, for aet/getServerStatus. One instance: every
+        // startup step writes into it and the bug report reads it.
+        services.AddSingleton<ServerStatusRecorder>();
+
+        // One release lookup per start, shared by the baseline and its icon sidecar; the
+        // release listing goes through the schema resolver's client, which already carries
+        // the GitHub API headers.
+        services.AddSingleton<BaselineLocationResolver>();
+        services.AddSingleton<BaselineLoader>(sp =>
+            new BaselineLoader(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(BaselineLoader)),
+                sp.GetRequiredService<BaselineLocationResolver>(),
+                sp.GetRequiredService<IFileHelper>(),
+                sp.GetRequiredService<ILogger<BaselineLoader>>(),
+                sp.GetRequiredService<ServerStatusRecorder>(),
+                sp.GetRequiredService<ICrossProcessLock>()));
+
+        services.AddHttpClient(nameof(HttpSchemaProvider));
+        services.AddHttpClient(nameof(SchemaReleaseResolver));
+        services.AddHttpClient(nameof(BaselineLoader));
+        services.AddHttpClient(nameof(IconPackLoader));
+        services.AddHttpClient("LuaSchema");
+    }
+
+    /// <summary>
+    ///     The Lua analyzer sidecar (emmylua_ls): one process per open script, holding that
+    ///     script's instance - itself and its require tree, as the game gives every script a
+    ///     Lua state of its own - and one whole-project process that answers renames and where
+    ///     a library is used, nothing else. Started once the project load knows the layers,
+    ///     each with its configuration in a directory of its own. Absent executable: never
+    ///     started, every call a no-op.
+    /// </summary>
+    private static void AddLuaAnalyzerServices(IServiceCollection services)
+    {
+        services.AddSingleton<LuaStubLocation>();
+        // The annotations this server knows - stub types, state handler messages, a plan's
+        // task forces - inserted into the text the analyzer reads: an open script's and
+        // every file of a script's require tree.
+        services.AddSingleton<ILuaAnnotationSource, StubOverrideAnnotations>();
+        services.AddSingleton<ILuaAnnotationSource, StateHandlerAnnotations>();
+        services.AddSingleton<ILuaAnnotationSource, TaskForceAnnotations>();
+        services.AddSingleton<LuaGeneratedTexts>();
+        services.AddSingleton(sp =>
+        {
+            var command = ResolveLuaAnalyzer(sp) ?? "";
+            var logger = sp.GetRequiredService<ILogger<LuaAnalyzerHost>>();
+            return new LuaAnalyzerInstances(
+                directory => new LuaAnalyzerHost(
+                    new LuaAnalyzerOptions { Command = command, ConfigDirectory = directory }, logger),
+                sp.GetRequiredService<IGameIndexService>(),
+                sp.GetRequiredService<IFileHelper>(),
+                sp.GetRequiredService<LuaStubLocation>(),
+                sp.GetRequiredService<LuaGeneratedTexts>(),
+                LuaAnalyzerDirectory,
+                sp.GetRequiredService<ILogger<LuaAnalyzerInstances>>(),
+                timing: LuaAnalyzerInstanceTiming.Editor);
+        });
+        services.AddSingleton(sp => new LuaAnalyzerHost(new LuaAnalyzerOptions
+        {
+            Command = ResolveLuaAnalyzer(sp) ?? "",
+            ConfigDirectory = Path.Combine(LuaAnalyzerDirectory, "project")
+        }, sp.GetRequiredService<ILogger<LuaAnalyzerHost>>()));
+        // Every handler talks to the analyzers through generated documents, each request
+        // routed to the one whose states hold the file it is about.
+        services.AddSingleton<ILuaAnalyzer>(sp => new GeneratedAnalyzerDocuments(
+            new LuaAnalyzerRoutes(sp.GetRequiredService<LuaAnalyzerInstances>(),
+                sp.GetRequiredService<LuaAnalyzerHost>(),
+                uri => sp.GetRequiredService<ILuaSandboxProvider>().Current.IsShared(uri)),
+            sp.GetRequiredService<LuaGeneratedTexts>()));
+        services.AddSingleton<ILuaAnalyzerStarter>(sp => new LuaAnalyzerStarter(
+            sp.GetRequiredService<LuaAnalyzerInstances>(),
+            sp.GetRequiredService<LuaAnalyzerHost>(),
+            sp.GetRequiredService<LuaStubLocation>(),
+            ResolveLuaAnalyzer(sp) is not null,
+            sp.GetRequiredService<ILogger<LuaAnalyzerStarter>>()));
+    }
+
+    /// <summary>The game's assets: icons, archives, ship names and what models and animations hold.</summary>
+    private static void AddAssetServices(IServiceCollection services)
+    {
+        // Icon preview. The MTD reader, the MEG and DAT builders and the localisation key
+        // checks all resolve PG.Commons' CRC-32 service, and since PG.Commons 5 no library
+        // registers it: the host does. Registration order is irrelevant to resolution.
+        services.AddPetroglyphHashing();
+        services.SupportMTD();
+        services.AddSingleton<IconPackLoader>(sp =>
+            new IconPackLoader(
+                sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IconPackLoader)),
+                sp.GetRequiredService<BaselineLocationResolver>(),
+                sp.GetRequiredService<IFileHelper>(),
+                sp.GetRequiredService<ILogger<IconPackLoader>>(),
+                sp.GetRequiredService<ServerStatusRecorder>(),
+                sp.GetRequiredService<ICrossProcessLock>()));
+        services.AddSingleton<IIconCatalogProvider, IconCatalogProvider>();
+        services.AddSingleton<ICacheStatisticsSource>(sp =>
+            (ICacheStatisticsSource)sp.GetRequiredService<IIconCatalogProvider>());
+        // Same instance behind both contracts: the Xml diagnostics pipeline consumes the
+        // Core-side interface, which is how it stays unaware of the server's icon catalog.
+        services.AddSingleton<IIconRepackStatusProvider>(sp =>
+            sp.GetRequiredService<IIconCatalogProvider>());
+
+        // One place that answers "the icon catalog for the workspace I have open". Three
+        // features wanted it and each had grown its own copy; one of those copies carried
+        // a DI bug that made every project-configured icon path fall back silently.
+        services.AddSingleton<IWorkspaceIconCatalog, WorkspaceIconCatalog>();
+
+        // "Is this texture packed into a mega texture?", for the XML diagnostics. Same
+        // Core-side seam as the two above, and a thin adapter over the catalog itself so the
+        // editor and the preview can never disagree about whether a piece of art exists.
+        services.AddSingleton<IIconNameIndex, IconCatalogNameIndex>();
+
+        services.AddSingleton<IShipNameCatalogProvider, ShipNameCatalogProvider>();
+
+        // Model preview asset resolution. SupportMEG sits alongside SupportMTD above and
+        // resolves the same CRC-32 service registered there.
+        // The archive set is lazy, so a workspace with no game directory configured pays
+        // nothing for this registration.
+        services.SupportMEG();
+        services.AddSingleton<IMegArchiveSet, MegArchiveSet>();
+        // What the workspace's own archives HOLD, for the asset catalog. Read once at
+        // startup, unlike the archive set, which reads bytes on demand.
+        services.AddSingleton<IMegEntryReader, MegEntryReader>();
+        // The icon names a project's own mega texture lists, for the asset catalog (#498).
+        services.AddSingleton<IMegaTextureNames, MtdMegaTextureNames>();
+        // Which archives the game loads and in which order, for both of the above.
+        services.AddSingleton<MegArchiveLoadOrder>();
+        services.AddSingleton<IGameAssetResolver, GameAssetResolver>();
+
+        // The textures a model names inside itself, for the XML diagnostics. Registered
+        // behind the Core-side contract as well, the same way the icon catalog is: that is
+        // how the Xml project consumes it without ever referencing the asset layer it
+        // cannot depend on.
+        services.AddSingleton<ModelTextureIndex>();
+        services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<ModelTextureIndex>());
+        services.AddSingleton<IModelTextureIndex>(sp =>
+            sp.GetRequiredService<ModelTextureIndex>());
+        services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<ModelTextureIndex>());
+
+        // The bone names an animation clip carries, for the animation override check; behind the
+        // Core-side contract for the same reason.
+        services.AddSingleton<AnimationTrackIndex>();
+        services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+        services.AddSingleton<IAnimationTrackIndex>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+        services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+    }
+
+    /// <summary>
+    ///     GameHoverHandler hands a request to the first of these that handles the document, and
+    ///     GameRenameHandler and GamePrepareRenameHandler route the same way. Registered as the
+    ///     provider interface only so DryIoc does not see them as competing IHoverHandler and
+    ///     IRenameHandler registrations - see the router-vs-dual-registration note above
+    ///     .WithHandler&lt;&gt;().
+    /// </summary>
+    private static void AddLanguageRouting(IServiceCollection services)
+    {
+        services.AddSingleton<IHoverProvider, XmlHoverHandler>();
+        services.AddSingleton<IHoverProvider, LuaHoverHandler>();
+        services.AddSingleton<IRenameProvider, XmlRenameHandler>();
+        services.AddSingleton<IRenameProvider, LuaRenameHandler>();
     }
 
     private static void RegisterFormatting(ILanguageServer server, bool document, bool range)

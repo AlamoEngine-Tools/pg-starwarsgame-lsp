@@ -1,0 +1,685 @@
+AnakinRaW.CommonUtilities.Hashing.IHashingService
+    Singleton factory AnakinRaW.CommonUtilities.Hashing.HashingService
+OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerInitializeDelegate
+    Singleton instance OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerInitializeDelegate
+OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerInitializedDelegate
+    Singleton instance OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerInitializedDelegate
+OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerStartedDelegate
+    Singleton instance OmniSharp.Extensions.LanguageServer.Protocol.Server.OnLanguageServerStartedDelegate
+PG.Commons.Hashing.ICrc32HashingService
+    Singleton PG.StarWarsGame.LSP.Assets.Hashing.PetroglyphHashing+Crc32HashingService
+PG.StarWarsGame.Files.DAT.Binary.IDatBinaryConverter
+    Transient factory PG.StarWarsGame.Files.DAT.Binary.DatBinaryConverter
+PG.StarWarsGame.Files.DAT.Binary.IDatFileReader
+    Transient factory PG.StarWarsGame.Files.DAT.Binary.DatFileReader
+PG.StarWarsGame.Files.DAT.Services.IDatModelService
+    Singleton factory PG.StarWarsGame.Files.DAT.Services.DatModelService
+PG.StarWarsGame.Files.DAT.Services.IDatService
+    Singleton factory PG.StarWarsGame.Files.DAT.Services.DatService
+PG.StarWarsGame.Files.MEG.Binary.IMegBinaryServiceFactory
+    Singleton factory PG.StarWarsGame.Files.MEG.Binary.MegBinaryServiceFactory
+PG.StarWarsGame.Files.MEG.Binary.IMegVersionIdentifier
+    Singleton factory PG.StarWarsGame.Files.MEG.Binary.MegVersionIdentifier
+PG.StarWarsGame.Files.MEG.Services.Builder.IDataEntryPathResolver
+    Singleton factory PG.StarWarsGame.Files.MEG.Services.Builder.PetroglyphRelativeDataEntryPathResolver
+PG.StarWarsGame.Files.MEG.Services.IMegFileExtractor
+    Singleton factory PG.StarWarsGame.Files.MEG.Services.MegFileExtractor
+PG.StarWarsGame.Files.MEG.Services.IMegService
+    Singleton factory PG.StarWarsGame.Files.MEG.Services.MegService
+PG.StarWarsGame.Files.MEG.Services.IVirtualMegArchiveBuilder
+    Singleton factory PG.StarWarsGame.Files.MEG.Services.VirtualMegArchiveBuilder
+PG.StarWarsGame.Files.MTD.Binary.IMtdBinaryConverter
+    Singleton factory PG.StarWarsGame.Files.MTD.Binary.MtdBinaryConverter
+PG.StarWarsGame.Files.MTD.Binary.IMtdFileReader
+    Singleton factory PG.StarWarsGame.Files.MTD.Binary.MdtFileReader
+PG.StarWarsGame.Files.MTD.Services.IMtdService
+    Singleton factory PG.StarWarsGame.Files.MTD.Services.MtdService
+PG.StarWarsGame.LSP.Core.Assets.IAnimationTrackIndex
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.AnimationTrackIndex
+PG.StarWarsGame.LSP.Core.Assets.IGameAssetResolver
+    Singleton PG.StarWarsGame.LSP.Server.Assets.GameAssetResolver
+PG.StarWarsGame.LSP.Core.Assets.IIconNameIndex
+    Singleton PG.StarWarsGame.LSP.Server.Icons.IconCatalogNameIndex
+PG.StarWarsGame.LSP.Core.Assets.IMegArchiveSet
+    Singleton PG.StarWarsGame.LSP.Server.Assets.MegArchiveSet
+PG.StarWarsGame.LSP.Core.Assets.IModelTextureIndex
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.ModelTextureIndex
+PG.StarWarsGame.LSP.Core.Caching.ICacheStatisticsSource
+    Singleton factory PG.StarWarsGame.LSP.Server.StoryModelService
+    Singleton factory PG.StarWarsGame.LSP.Server.Icons.IconCatalogProvider
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.ModelTextureIndex
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.AnimationTrackIndex
+    Singleton factory PG.StarWarsGame.LSP.Lua.Parsing.LuaParseCache
+    Singleton factory PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+    Singleton factory PG.StarWarsGame.LSP.Xml.Util.XmlParseCache
+    Singleton factory PG.StarWarsGame.LSP.Xml.Variants.WorkspaceVariantTagSource
+PG.StarWarsGame.LSP.Core.Caching.IModelBoneCatalogCache
+    Singleton PG.StarWarsGame.LSP.Server.Caching.ModelBoneCatalogCache
+PG.StarWarsGame.LSP.Core.Caching.IProjectIndexCache
+    Singleton PG.StarWarsGame.LSP.Server.Caching.ProjectIndexCache
+PG.StarWarsGame.LSP.Core.Configuration.ILspConfigurationProvider
+    Singleton PG.StarWarsGame.LSP.Server.LspConfigurationProvider
+PG.StarWarsGame.LSP.Core.Configuration.ServerOptions
+    Singleton instance PG.StarWarsGame.LSP.Core.Configuration.ServerOptions
+PG.StarWarsGame.LSP.Core.Diagnostics.IDiagnosticsRepublisher
+    Singleton factory PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsPublisher
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.ParticleFileDiagnosticsPublisher
+    Singleton factory PG.StarWarsGame.LSP.Lua.Diagnostics.LuaDiagnosticsPublisher
+    Singleton factory PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+PG.StarWarsGame.LSP.Core.Diagnostics.IDiagnosticsSink
+    Singleton PG.StarWarsGame.LSP.Core.Diagnostics.LanguageServerDiagnosticsSink
+PG.StarWarsGame.LSP.Core.Diagnostics.IIconRepackStatusProvider
+    Singleton factory PG.StarWarsGame.LSP.Server.Icons.IconCatalogProvider
+PG.StarWarsGame.LSP.Core.Diagnostics.IStoryChainProblemStore
+    Singleton factory PG.StarWarsGame.LSP.Server.LiveStoryChainProblemStore
+PG.StarWarsGame.LSP.Core.Diagnostics.IStoryGraphDiagnosticsSource
+    Singleton PG.StarWarsGame.LSP.Server.StoryGraphDiagnosticsService
+PG.StarWarsGame.LSP.Core.Diagnostics.Suppression.IGlobalSuppressionStore
+    Singleton PG.StarWarsGame.LSP.Server.Suppression.GlobalSuppressionStore
+PG.StarWarsGame.LSP.Core.Features.IHoverProvider
+    Singleton PG.StarWarsGame.LSP.Xml.XmlHoverHandler
+    Singleton PG.StarWarsGame.LSP.Lua.LuaHoverHandler
+PG.StarWarsGame.LSP.Core.Features.IRenameProvider
+    Singleton PG.StarWarsGame.LSP.Xml.XmlRenameHandler
+    Singleton PG.StarWarsGame.LSP.Lua.LuaRenameHandler
+PG.StarWarsGame.LSP.Core.Messages.IMessageCatalog
+    Singleton PG.StarWarsGame.LSP.Core.Messages.ConfiguredMessageCatalog
+PG.StarWarsGame.LSP.Core.Project.ITargetGameSource
+    Singleton factory PG.StarWarsGame.LSP.Server.Project.ProjectTargetGameSource
+PG.StarWarsGame.LSP.Core.Schema.ISchemaProvider
+    Singleton factory PG.StarWarsGame.LSP.Schema.SchemaProviderProxy
+PG.StarWarsGame.LSP.Core.Schema.IStorySideNamesSource
+    Singleton PG.StarWarsGame.LSP.Server.Story.GameConstantsStorySideNames
+PG.StarWarsGame.LSP.Core.Symbols.IFileTypeRegistry
+    Singleton PG.StarWarsGame.LSP.Core.Symbols.FileTypeRegistry
+PG.StarWarsGame.LSP.Core.Symbols.IGameDocumentParser
+    Singleton PG.StarWarsGame.LSP.Xml.Parsing.XmlGameDocumentParser
+    Singleton PG.StarWarsGame.LSP.Lua.Parsing.LuaGameDocumentParser
+PG.StarWarsGame.LSP.Core.Symbols.IGameIndexService
+    Singleton PG.StarWarsGame.LSP.Core.Symbols.GameIndexService
+PG.StarWarsGame.LSP.Core.Symbols.IObjectNameHash
+    Singleton factory PG.StarWarsGame.LSP.Core.Symbols.CachedObjectNameHash
+PG.StarWarsGame.LSP.Core.Symbols.IRegistryWalkStore
+    Singleton PG.StarWarsGame.LSP.Core.Symbols.RegistryWalkStore
+PG.StarWarsGame.LSP.Core.Symbols.IVariantTagSource
+    Singleton PG.StarWarsGame.LSP.Xml.Variants.WorkspaceVariantTagSource
+PG.StarWarsGame.LSP.Core.Util.ICrossProcessLock
+    Singleton PG.StarWarsGame.LSP.Server.Caching.NamedMutexLock
+PG.StarWarsGame.LSP.Core.Util.IFileHelper
+    Singleton PG.StarWarsGame.LSP.Core.Util.FileHelper
+PG.StarWarsGame.LSP.Core.Util.IHeapTrimmer
+    Singleton PG.StarWarsGame.LSP.Server.Startup.GcHeapTrimmer
+PG.StarWarsGame.LSP.Core.Workspace.EaWXmlContext
+    Singleton PG.StarWarsGame.LSP.Core.Workspace.EaWXmlContext
+PG.StarWarsGame.LSP.Core.Workspace.IDocumentTextSource
+    Singleton PG.StarWarsGame.LSP.Core.Workspace.DocumentTextSource
+PG.StarWarsGame.LSP.Core.Workspace.IEaWXmlContext
+    Singleton factory PG.StarWarsGame.LSP.Core.Workspace.EaWXmlContext
+PG.StarWarsGame.LSP.Core.Workspace.IGameWorkspaceHost
+    Singleton PG.StarWarsGame.LSP.Core.Workspace.GameWorkspaceHost
+PG.StarWarsGame.LSP.Core.Workspace.IProjectLayerMap
+    Singleton PG.StarWarsGame.LSP.Core.Workspace.ProjectLayerMap
+PG.StarWarsGame.LSP.Core.Workspace.IStartupGate
+    Singleton PG.StarWarsGame.LSP.Core.Workspace.StartupGate
+PG.StarWarsGame.LSP.Core.Workspace.IStoryDialogScope
+    Singleton PG.StarWarsGame.LSP.Server.StoryDialogScopeService
+PG.StarWarsGame.LSP.Localisation.ILocalisationEntryWriter
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationEntryWriter
+PG.StarWarsGame.LSP.Localisation.ILocalisationFileExporter
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationFileExporter
+PG.StarWarsGame.LSP.Localisation.ILocalisationFileImporter
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationFileImporter
+PG.StarWarsGame.LSP.Localisation.ILocalisationLayerRegistry
+    Singleton factory PG.StarWarsGame.LSP.Localisation.LocalisationLayerRegistry
+PG.StarWarsGame.LSP.Localisation.ILocalisationLoader
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationLoader
+PG.StarWarsGame.LSP.Localisation.ILocalisationProjectRegistry
+    Singleton factory PG.StarWarsGame.LSP.Localisation.LocalisationProjectRegistry
+PG.StarWarsGame.LSP.Localisation.ILocalisationSeedFileWriter
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationSeedFileWriter
+PG.StarWarsGame.LSP.Localisation.LocalisationLayerRegistry
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationLayerRegistry
+PG.StarWarsGame.LSP.Localisation.LocalisationProjectRegistry
+    Singleton PG.StarWarsGame.LSP.Localisation.LocalisationProjectRegistry
+PG.StarWarsGame.LSP.Localisation.Rows.ILocalisationDocumentEditor
+    Singleton PG.StarWarsGame.LSP.Localisation.Rows.LocalisationDocumentEditor
+PG.StarWarsGame.LSP.Localisation.Rows.ILocalisationRowReader
+    Singleton PG.StarWarsGame.LSP.Localisation.Rows.LocalisationRowReader
+PG.StarWarsGame.LSP.Lua.Analysis.Generated.ILuaAnnotationSource
+    Singleton PG.StarWarsGame.LSP.Lua.Analysis.Generated.StubOverrideAnnotations
+    Singleton PG.StarWarsGame.LSP.Lua.Analysis.Generated.StateHandlerAnnotations
+    Singleton PG.StarWarsGame.LSP.Lua.Analysis.Generated.TaskForceAnnotations
+PG.StarWarsGame.LSP.Lua.Analysis.Generated.LuaGeneratedTexts
+    Singleton PG.StarWarsGame.LSP.Lua.Analysis.Generated.LuaGeneratedTexts
+PG.StarWarsGame.LSP.Lua.Analysis.ILuaSandboxProvider
+    Singleton PG.StarWarsGame.LSP.Lua.Analysis.LuaSandboxProvider
+PG.StarWarsGame.LSP.Lua.Analysis.Instances.LuaAnalyzerInstances
+    Singleton factory PG.StarWarsGame.LSP.Lua.Analysis.Instances.LuaAnalyzerInstances
+PG.StarWarsGame.LSP.Lua.Analyzer.ILuaAnalyzerStarter
+    Singleton factory PG.StarWarsGame.LSP.Lua.Analyzer.LuaAnalyzerStarter
+PG.StarWarsGame.LSP.Lua.Analyzer.LuaAnalyzerHost
+    Singleton factory PG.StarWarsGame.LSP.Lua.Analyzer.LuaAnalyzerHost
+PG.StarWarsGame.LSP.Lua.Diagnostics.LuaDiagnosticsPublisher
+    Singleton PG.StarWarsGame.LSP.Lua.Diagnostics.LuaDiagnosticsPublisher
+PG.StarWarsGame.LSP.Lua.ILuaAnalyzer
+    Singleton factory PG.StarWarsGame.LSP.Lua.Analysis.Generated.GeneratedAnalyzerDocuments
+PG.StarWarsGame.LSP.Lua.LuaStubLocation
+    Singleton PG.StarWarsGame.LSP.Lua.LuaStubLocation
+PG.StarWarsGame.LSP.Lua.Parsing.ILuaParseCache
+    Singleton factory PG.StarWarsGame.LSP.Lua.Parsing.LuaParseCache
+PG.StarWarsGame.LSP.Lua.Schema.ILuaApiSchemaProvider
+    Singleton factory PG.StarWarsGame.LSP.Lua.Schema.LuaApiSchemaProxy
+PG.StarWarsGame.LSP.Lua.Schema.LuaApiSchemaProxy
+    Singleton PG.StarWarsGame.LSP.Lua.Schema.LuaApiSchemaProxy
+PG.StarWarsGame.LSP.Preview.PreviewSceneBuilder
+    Singleton PG.StarWarsGame.LSP.Preview.PreviewSceneBuilder
+PG.StarWarsGame.LSP.Schema.Cache.SchemaHttpCache
+    Singleton PG.StarWarsGame.LSP.Schema.Cache.SchemaHttpCache
+PG.StarWarsGame.LSP.Schema.Providers.SchemaLocationResolver
+    Singleton PG.StarWarsGame.LSP.Schema.Providers.SchemaLocationResolver
+PG.StarWarsGame.LSP.Schema.SchemaProviderProxy
+    Singleton PG.StarWarsGame.LSP.Schema.SchemaProviderProxy
+PG.StarWarsGame.LSP.Schema.Versioning.SchemaReleaseResolver
+    Singleton factory PG.StarWarsGame.LSP.Schema.Versioning.SchemaReleaseResolver
+PG.StarWarsGame.LSP.Server.Assets.AnimationTrackIndex
+    Singleton PG.StarWarsGame.LSP.Server.Assets.AnimationTrackIndex
+PG.StarWarsGame.LSP.Server.Assets.IAssetFileCache
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.ModelTextureIndex
+    Singleton factory PG.StarWarsGame.LSP.Server.Assets.AnimationTrackIndex
+PG.StarWarsGame.LSP.Server.Assets.IMegEntryReader
+    Singleton PG.StarWarsGame.LSP.Server.Assets.MegEntryReader
+PG.StarWarsGame.LSP.Server.Assets.MegArchiveLoadOrder
+    Singleton PG.StarWarsGame.LSP.Server.Assets.MegArchiveLoadOrder
+PG.StarWarsGame.LSP.Server.Assets.ModelTextureIndex
+    Singleton PG.StarWarsGame.LSP.Server.Assets.ModelTextureIndex
+PG.StarWarsGame.LSP.Server.Assets.ShaderSourceResolver
+    Singleton PG.StarWarsGame.LSP.Server.Assets.ShaderSourceResolver
+PG.StarWarsGame.LSP.Server.BaselineLoader
+    Singleton factory PG.StarWarsGame.LSP.Server.BaselineLoader
+PG.StarWarsGame.LSP.Server.BaselineLocationResolver
+    Singleton PG.StarWarsGame.LSP.Server.BaselineLocationResolver
+PG.StarWarsGame.LSP.Server.Editing.EditBatchComposers
+    Singleton PG.StarWarsGame.LSP.Server.Editing.EditBatchComposers
+PG.StarWarsGame.LSP.Server.Editing.EditBatchLayerGuard
+    Singleton PG.StarWarsGame.LSP.Server.Editing.EditBatchLayerGuard
+PG.StarWarsGame.LSP.Server.Editing.IEditBatchComposer
+    Singleton PG.StarWarsGame.LSP.Server.Story.StoryEditBatchComposer
+    Singleton PG.StarWarsGame.LSP.Server.Localisation.Rows.TranslationEditBatchComposer
+    Singleton PG.StarWarsGame.LSP.Server.Localisation.Rows.CreditsEditBatchComposer
+PG.StarWarsGame.LSP.Server.IGameInstallLocator
+    Singleton PG.StarWarsGame.LSP.Server.Startup.GameInstallLocator
+PG.StarWarsGame.LSP.Server.IStoryModelService
+    Singleton PG.StarWarsGame.LSP.Server.StoryModelService
+PG.StarWarsGame.LSP.Server.IUserStateStore
+    Singleton factory PG.StarWarsGame.LSP.Server.UserStateStore
+PG.StarWarsGame.LSP.Server.IViewStateStore
+    Singleton PG.StarWarsGame.LSP.Server.ViewStateStore
+PG.StarWarsGame.LSP.Server.IWorkspaceSettingsStore
+    Singleton PG.StarWarsGame.LSP.Server.WorkspaceSettingsStore
+PG.StarWarsGame.LSP.Server.Icons.IIconCatalogProvider
+    Singleton PG.StarWarsGame.LSP.Server.Icons.IconCatalogProvider
+PG.StarWarsGame.LSP.Server.Icons.IWorkspaceIconCatalog
+    Singleton PG.StarWarsGame.LSP.Server.Icons.WorkspaceIconCatalog
+PG.StarWarsGame.LSP.Server.Icons.IconPackLoader
+    Singleton factory PG.StarWarsGame.LSP.Server.Icons.IconPackLoader
+PG.StarWarsGame.LSP.Server.Indexing.AssetCatalogBuilder
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.AssetCatalogBuilder
+PG.StarWarsGame.LSP.Server.Indexing.DocumentIndexer
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.DocumentIndexer
+PG.StarWarsGame.LSP.Server.Indexing.DynamicEnumCatalogBuilder
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.DynamicEnumCatalogBuilder
+PG.StarWarsGame.LSP.Server.Indexing.IMegaTextureNames
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.MtdMegaTextureNames
+PG.StarWarsGame.LSP.Server.Indexing.IndexFingerprints
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.IndexFingerprints
+PG.StarWarsGame.LSP.Server.Indexing.MetafileRegistrar
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.MetafileRegistrar
+PG.StarWarsGame.LSP.Server.Indexing.ModelCatalogBuilder
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.ModelCatalogBuilder
+PG.StarWarsGame.LSP.Server.Indexing.ParseableFiles
+    Singleton PG.StarWarsGame.LSP.Server.Indexing.ParseableFiles
+PG.StarWarsGame.LSP.Server.Localisation.LocalisationIndexChangedNotifier
+    Singleton factory PG.StarWarsGame.LSP.Server.Localisation.LocalisationIndexChangedNotifier
+PG.StarWarsGame.LSP.Server.Localisation.Rows.LocalisationBatchDocuments
+    Singleton PG.StarWarsGame.LSP.Server.Localisation.Rows.LocalisationBatchDocuments
+PG.StarWarsGame.LSP.Server.ModBrowser.CampaignMapSource
+    Singleton PG.StarWarsGame.LSP.Server.ModBrowser.CampaignMapSource
+PG.StarWarsGame.LSP.Server.ModBrowser.DossierFilter
+    Singleton instance PG.StarWarsGame.LSP.Server.ModBrowser.DossierFilter
+PG.StarWarsGame.LSP.Server.ModBrowser.IRowFacts
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.CampaignMapSource
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+PG.StarWarsGame.LSP.Server.ModBrowser.IScriptLoaders
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+PG.StarWarsGame.LSP.Server.ModBrowser.ISymbolOutlineSource
+    Singleton PG.StarWarsGame.LSP.Server.ModBrowser.IndexOutlineSource
+    Singleton PG.StarWarsGame.LSP.Server.ModBrowser.LocalisationOutlineSource
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.CampaignMapSource
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserChangeNotifier
+    Singleton factory PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserChangeNotifier
+PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserOutlines
+    Singleton PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserOutlines
+PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+    Singleton PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+PG.StarWarsGame.LSP.Server.Preview.IModelGlbConverter
+    Singleton PG.StarWarsGame.LSP.Server.Preview.ModelGlbConverter
+PG.StarWarsGame.LSP.Server.Preview.IPreviewAssetFingerprints
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.PreviewAssetFingerprints
+PG.StarWarsGame.LSP.Server.Preview.IPreviewBuildProgress
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.NotifiedPreviewBuildProgress
+PG.StarWarsGame.LSP.Server.Preview.IPreviewCacheBuilder
+    Singleton PG.StarWarsGame.LSP.Server.Preview.PreviewCacheBuilder
+PG.StarWarsGame.LSP.Server.Preview.IPreviewCacheLocation
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.ProjectPreviewCacheLocation
+PG.StarWarsGame.LSP.Server.Preview.IPreviewModelCache
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.PreviewModelCache
+PG.StarWarsGame.LSP.Server.Preview.IPreviewTransferChannel
+    Singleton PG.StarWarsGame.LSP.Server.Preview.PreviewTransferPipe
+PG.StarWarsGame.LSP.Server.Preview.ParticleFileDiagnosticsPublisher
+    Singleton PG.StarWarsGame.LSP.Server.Preview.ParticleFileDiagnosticsPublisher
+PG.StarWarsGame.LSP.Server.Preview.PreviewSceneChangeNotifier
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.PreviewSceneChangeNotifier
+PG.StarWarsGame.LSP.Server.Project.IModProjectDetector
+    Singleton PG.StarWarsGame.LSP.Server.Project.ModProjectDetector
+PG.StarWarsGame.LSP.Server.Project.IModProjectFileWriter
+    Singleton PG.StarWarsGame.LSP.Server.Project.ModProjectFileWriter
+PG.StarWarsGame.LSP.Server.Project.IModProjectReloadService
+    Singleton PG.StarWarsGame.LSP.Server.Project.ModProjectReloadService
+PG.StarWarsGame.LSP.Server.Project.IPgprojMigrationOffer
+    Singleton factory PG.StarWarsGame.LSP.Server.Project.PgprojMigrationOffer
+PG.StarWarsGame.LSP.Server.Project.IPgprojMigrationPrompt
+    Singleton PG.StarWarsGame.LSP.Server.Project.WindowPgprojMigrationPrompt
+PG.StarWarsGame.LSP.Server.Project.IPgprojMigrationSink
+    Singleton factory PG.StarWarsGame.LSP.Server.Project.PgprojMigrationOffer
+PG.StarWarsGame.LSP.Server.Project.ModLayout
+    Singleton PG.StarWarsGame.LSP.Server.Project.ModLayout
+PG.StarWarsGame.LSP.Server.Project.ModProjectLoader
+    Singleton factory PG.StarWarsGame.LSP.Server.Project.ModProjectLoader
+PG.StarWarsGame.LSP.Server.Project.ModProjectResolver
+    Singleton PG.StarWarsGame.LSP.Server.Project.ModProjectResolver
+PG.StarWarsGame.LSP.Server.Project.PgprojMigrationOffer
+    Singleton PG.StarWarsGame.LSP.Server.Project.PgprojMigrationOffer
+PG.StarWarsGame.LSP.Server.Project.ProjectDependencyGraph
+    Singleton PG.StarWarsGame.LSP.Server.Project.ProjectDependencyGraph
+PG.StarWarsGame.LSP.Server.ShipNames.IShipNameCatalogProvider
+    Singleton PG.StarWarsGame.LSP.Server.ShipNames.ShipNameCatalogProvider
+PG.StarWarsGame.LSP.Server.Startup.IBaselineBootstrapper
+    Singleton PG.StarWarsGame.LSP.Server.Startup.BaselineBootstrapper
+PG.StarWarsGame.LSP.Server.Startup.IClientRefreshNotifier
+    Singleton PG.StarWarsGame.LSP.Server.Startup.ClientRefreshNotifier
+PG.StarWarsGame.LSP.Server.Startup.IProjectConfigurationResolver
+    Singleton PG.StarWarsGame.LSP.Server.Startup.ProjectConfigurationResolver
+PG.StarWarsGame.LSP.Server.Startup.ISchemaBootstrapper
+    Singleton PG.StarWarsGame.LSP.Server.Startup.SchemaBootstrapper
+PG.StarWarsGame.LSP.Server.Startup.IStartupNotifier
+    Singleton PG.StarWarsGame.LSP.Server.Startup.StartupNotifier
+PG.StarWarsGame.LSP.Server.Startup.IStartupProgress
+    Singleton PG.StarWarsGame.LSP.Server.Startup.StartupProgress
+PG.StarWarsGame.LSP.Server.Startup.ITargetGameProbe
+    Singleton PG.StarWarsGame.LSP.Server.Startup.TargetGameProbe
+PG.StarWarsGame.LSP.Server.Startup.IUserNotifier
+    Singleton PG.StarWarsGame.LSP.Server.Startup.WindowUserNotifier
+PG.StarWarsGame.LSP.Server.Startup.IWorkspaceIndexer
+    Singleton factory PG.StarWarsGame.LSP.Server.WorkspaceIndexer
+PG.StarWarsGame.LSP.Server.Startup.StartupPipeline
+    Singleton PG.StarWarsGame.LSP.Server.Startup.StartupPipeline
+PG.StarWarsGame.LSP.Server.Status.ServerStatusRecorder
+    Singleton PG.StarWarsGame.LSP.Server.Status.ServerStatusRecorder
+PG.StarWarsGame.LSP.Server.Story.IStoryLayoutStore
+    Singleton PG.StarWarsGame.LSP.Server.Story.StoryLayoutStore
+PG.StarWarsGame.LSP.Server.Story.IStorySimulationService
+    Singleton factory PG.StarWarsGame.LSP.Server.Story.StorySimulationService
+PG.StarWarsGame.LSP.Server.Story.IWorkspaceEditApplier
+    Singleton factory PG.StarWarsGame.LSP.Server.Story.FacadeWorkspaceEditApplier
+PG.StarWarsGame.LSP.Server.Story.StoryCommandExecutor
+    Singleton PG.StarWarsGame.LSP.Server.Story.StoryCommandExecutor
+PG.StarWarsGame.LSP.Server.Story.StoryGraphChangeNotifier
+    Singleton factory PG.StarWarsGame.LSP.Server.Story.StoryGraphChangeNotifier
+PG.StarWarsGame.LSP.Server.Symbols.IDefinitionLocator
+    Singleton PG.StarWarsGame.LSP.Server.Symbols.DefinitionLocator
+PG.StarWarsGame.LSP.Server.WorkspaceIndexer
+    Singleton PG.StarWarsGame.LSP.Server.WorkspaceIndexer
+PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsHandlerRegistry
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsHandlerRegistry
+PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsPublisher
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsPublisher
+PG.StarWarsGame.LSP.Story.Dialog.DialogFactProducer
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.DialogFactProducer
+PG.StarWarsGame.LSP.Story.Dialog.IDialogDiagnosticsHandler
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.Handlers.DialogArgValueHandler
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.Handlers.UntestedDialogCommandHandler
+    Singleton PG.StarWarsGame.LSP.Story.Dialog.Handlers.DialogArgReferenceHandler
+PG.StarWarsGame.LSP.Story.Dialog.IDialogDiagnosticsRevalidator
+    Singleton factory PG.StarWarsGame.LSP.Story.Dialog.DialogDiagnosticsPublisher
+PG.StarWarsGame.LSP.Story.Sim.IStoryWorldSymbols
+    Singleton PG.StarWarsGame.LSP.Server.Story.IndexWorldSymbols
+PG.StarWarsGame.LSP.Xml.CodeActions.IXmlCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.FixSuggestionCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.EngineRepairCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.CreateLocKeyCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.SquadronSyncCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.RemoveRedundantOverrideCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.RemoveEarlierDuplicatesCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.XmlStructureRepairCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.SuppressDiagnosticCodeActionProvider
+PG.StarWarsGame.LSP.Xml.CodeActions.IXmlCursorCodeActionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeActions.PreviewModelCodeActionProvider
+PG.StarWarsGame.LSP.Xml.CodeLens.IXmlCodeLensProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeLens.ReferencesCodeLensProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeLens.VariantCodeLensProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeLens.OverrideCodeLensProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeLens.EncyclopediaCodeLensProvider
+    Singleton PG.StarWarsGame.LSP.Xml.CodeLens.PreviewUnitCodeLensProvider
+PG.StarWarsGame.LSP.Xml.Commands.RevalidateDocumentCommandHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Commands.RevalidateDocumentCommandHandler
+PG.StarWarsGame.LSP.Xml.Commands.RevalidateWorkspaceCommandHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Commands.RevalidateWorkspaceCommandHandler
+PG.StarWarsGame.LSP.Xml.Completion.BoneNameCompletionHelper
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.BoneNameCompletionHelper
+PG.StarWarsGame.LSP.Xml.Completion.IXmlCompletionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.GameObjectReferenceCompletionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.EnumTokenCompletionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.LocalisationKeyCompletionProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.AssetFileCompletionProvider
+PG.StarWarsGame.LSP.Xml.Completion.IXmlTagNameCompletionStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.StoryEventTagNameStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.StandardTagNameStrategy
+PG.StarWarsGame.LSP.Xml.Completion.IXmlTagValueCompletionStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.StoryParamValueCompletionStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.BoneNameValueCompletionStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.StandardValueCompletionStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Strategies.TupleValueCompletionStrategy
+PG.StarWarsGame.LSP.Xml.Completion.IXmlValueProposalProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.BooleanValueProposalProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.DynamicEnumValueProposalProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.Providers.VictoryConditionProposalProvider
+PG.StarWarsGame.LSP.Xml.Completion.StoryParamValueProposalProvider
+    Singleton PG.StarWarsGame.LSP.Xml.Completion.StoryParamValueProposalProvider
+PG.StarWarsGame.LSP.Xml.HoverStrategies.IXmlHoverStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.HoverStrategies.ReferenceHoverStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.HoverStrategies.TupleSlotHoverStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.HoverStrategies.AssetHoverStrategy
+    Singleton PG.StarWarsGame.LSP.Xml.HoverStrategies.TagNameHoverStrategy
+PG.StarWarsGame.LSP.Xml.IXmlDiagnosticsCollector
+    Singleton factory PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+PG.StarWarsGame.LSP.Xml.IXmlDiagnosticsRevalidator
+    Singleton factory PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+PG.StarWarsGame.LSP.Xml.IXmlFixCache
+    Singleton factory PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+PG.StarWarsGame.LSP.Xml.InlayHints.IXmlInlayHintProvider
+    Singleton PG.StarWarsGame.LSP.Xml.InlayHints.VariantInlayHintProvider
+    Singleton PG.StarWarsGame.LSP.Xml.InlayHints.VariantOverrideInlayHintProvider
+    Singleton PG.StarWarsGame.LSP.Xml.InlayHints.LocalisationKeySingleValueInlayHintProvider
+    Singleton PG.StarWarsGame.LSP.Xml.InlayHints.LocalisationKeyMultiValueInlayHintProvider
+    Singleton PG.StarWarsGame.LSP.Xml.InlayHints.BoneModelInlayHintProvider
+PG.StarWarsGame.LSP.Xml.Util.IXmlParseCache
+    Singleton factory PG.StarWarsGame.LSP.Xml.Util.XmlParseCache
+PG.StarWarsGame.LSP.Xml.Validation.IXmlCrossTagRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.DamageAbsorbRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SquadronOffsetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.LandDamageTableRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.FiresForwardRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.AttackDistanceRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.HullFiringArcRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.DeathAnimationClipRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.AnimationOverrideRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.HardpointAttachmentBoneRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.CampaignStoryAttachmentRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.LeechShieldsRequiredTagsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.DemolitionBombTypeRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.ArcSweepAttackAnimationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.GenericAttackAnimationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.EatAttackAnimationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.BountyTargetFactionsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.GarrisonUpgradeUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.GrenadeTossAnimationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.RemoteBombTossAnimationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.WeaponHardpointFireConeRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.HeroAssassinTargetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.BaseDestructionTargetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.NeutralizeHeroTargetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.CombatBonusApplicableUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.ForceHealingApplicableUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.AbsorbBlasterApplicableUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.AttackAbilityApplicableUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.RedirectBlasterApplicableUnitsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.AutomaticAbilityDespawnRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.OwnerIncomeShareRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SplitFavorsOwnerIgnoredRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SplitFavorsOwnerVsFullAmountRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SystemSpyDurationRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.DamageRadiusWithinChaseRadiusRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.RespawnTimeOrderRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SeeFleetContentsNeedsNumFleetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SeeMostPowerfulShipNeedsNumFleetsRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SeeGroundCompanyContentsNeedsNumCompaniesRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SeeCreditIncomeBreakdownNeedsIncomeRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.SeePoliticalControlBreakdownNeedsControlRule
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules.CreditHaltNeedsDurationRule
+PG.StarWarsGame.LSP.Xml.Validation.IXmlDiagnosticsHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DeprecatedTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ContextNameListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DamageNonzeroHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NonNegativeValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PositiveValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.BonusPercentageHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AngleDegreesHalfTurnHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AngleDegreesFullTurnHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NegativeFractionHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FractionBelowOneHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.BelowOneHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.MissingRequiredTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ControlPointCurveHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TagComparisonHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.Audio3dProviderNameHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AudioParamIntHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AudioFileFormatHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.BooleanValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.MapFileFormatHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ModelFileFormatHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TextureFileFormatHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CableRenderModeHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DynamicEnumValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatVector2Handler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatVector3Handler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatVector3ListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatVector4Handler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UintHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IntListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IntValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NormalizedFloatHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PositionLabelHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PrerequisiteExpressionHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DisallowedOrOperatorHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ProjectileCategoryHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NameReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TypeReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FactionReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SFXEventReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SpeechEventReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.MusicEventReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SfxEventHudReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.WeatherSfxEventLoopHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.WeatherSfxEventIntermittentHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SfxEventPerWeatherMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AmbientSfxEventIntermittentHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AbilityDefinitionSubObjectListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.GuiActivatedAbilityDefinitionSubObjectListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NameReferenceListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TypeReferenceListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ConditionalSfxEventHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DeathCloneSpecHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardPointTypeToTextureMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.LocalisationToTextureMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AbilitySfxMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardPointSfxMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AbilityModMultiplierHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AbilityModFlagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.MovieFrameTriggerHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CommandBarPropertyHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PerFactionValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PerFactionPlanetHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PerFactionIntMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ForceDeploymentListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VictoryConditionListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnitSpawnTableHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnitSpawnProbabilityTableHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TupleListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TupleSlotEnumHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TupleSlotAssetHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ListMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ConditionalSpeechEventHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FloatTupleListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IntFloatTupleListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.InaccuracyMapHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.PlanetModeExclusionListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DamageToArmorModHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.RgbaValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ShaderVersionHexHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SfxCountHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SfxPercentageHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ShipClassTypeHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UvSlotIndexHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VendorIdHexHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.XmlStructureHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnregisteredXmlFileHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.XmlDuplicateTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.XmlEmptyRepeatedTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.XmlNotesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DuplicateDefinitionHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.NameCrcCollisionHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnnamedObjectHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnknownTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CaseSensitiveTagHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantBaseUnresolvedHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantChainTooDeepHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantTagNotSupportedHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AtLeastNegativeOneHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AtLeastOneSecondHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FireConeDegreesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.RespawnTimeListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.EngineTextLimitHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.BooleanGatedRequirementHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.EitherOrRequirementHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AutomaticDespawnHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.OwnerIncomeShareHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IncomeSplitConflictHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SystemSpyDurationHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.GrenadeProjectileHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AllowedValuesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ProjectileCategoryListHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.UnresolvedReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TypeMismatchHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.LocalisationKeyExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.LocalisationKeyListExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.TextureFileExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ModelTextureExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IconAwaitingRepackHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ModelFileExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.LuaScriptReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AudioFileExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.MapFileExistenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DeprecatedEventTypeHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.EventTypeNotesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamRequiredHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamNotesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamValueNotesHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamValueHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamEnumHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryParamUnknownSlotHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.StoryDialogReferenceHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DamageAbsorbsNothingHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SpecialWeaponBehaviorHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SpecialWeaponIndexHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VehicleThiefCloneHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.SquadronOffsetsMismatchHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CampaignStoryAttachmentHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointMissingAttachmentBoneHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointBoneNotOnModelHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointUnhittableHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointModelBonesUnavailableHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DamageStageNotOnModelHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointAbilityNotOnOwnerHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointModeRowWithoutAbilityHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HardpointNeverFiresHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CloakHidesNothingHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CloakShowsNoShellHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.ForceCloakKeepsAttachedModelHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.CloakKeepsPartsHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.IonEffectsNeverHiddenHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.LandDamageTableMismatchHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.FiresForwardHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AttackDistanceBeyondHardpointRangeHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.HullFiringArcHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DeathAnimationClipHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.AnimationOverrideHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.BuiltInDamageTypeMissingHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DefaultArmorTypeMissingHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.DamageListOverflowHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantCycleHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantIgnoredOverrideHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantRedundantOverrideHandler
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.Handlers.VariantAdditiveMergeHandler
+PG.StarWarsGame.LSP.Xml.Validation.IXmlDiagnosticsHandlerRegistry
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlDiagnosticsHandlerRegistry
+PG.StarWarsGame.LSP.Xml.Validation.IXmlFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlDocumentFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlIndexFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlVariantFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlHardpointFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlDamageStageFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlCloakFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlIonStunEffectFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.StoryFactProducer
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.DamageListFactProducer
+PG.StarWarsGame.LSP.Xml.Validation.IXmlStructuralValidator
+    Singleton PG.StarWarsGame.LSP.Xml.Validation.XmlStructuralValidator
+PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+    Singleton PG.StarWarsGame.LSP.Xml.XmlDiagnosticsPublisher
+PG.StarWarsGame.Localisation.Baseline.IBaselineTranslationProvider
+    Singleton factory PG.StarWarsGame.Localisation.Baseline.BaselineTranslationProvider
+PG.StarWarsGame.Localisation.Data.ITranslationDatabaseFactory
+    Singleton PG.StarWarsGame.Localisation.Data.TranslationDatabaseFactory
+PG.StarWarsGame.Localisation.IO.Csv.ICsvTranslationExporter
+    Transient PG.StarWarsGame.Localisation.IO.Csv.CsvTranslationExporter
+PG.StarWarsGame.Localisation.IO.Csv.ICsvTranslationImporter
+    Transient PG.StarWarsGame.Localisation.IO.Csv.CsvTranslationImporter
+PG.StarWarsGame.Localisation.IO.Dat.IDatTranslationExporter
+    Transient PG.StarWarsGame.Localisation.IO.Dat.DatTranslationExporter
+PG.StarWarsGame.Localisation.IO.Dat.IDatTranslationImporter
+    Transient PG.StarWarsGame.Localisation.IO.Dat.DatTranslationImporter
+PG.StarWarsGame.Localisation.IO.Properties.IPropertiesTranslationExporter
+    Transient PG.StarWarsGame.Localisation.IO.Properties.PropertiesTranslationExporter
+PG.StarWarsGame.Localisation.IO.Properties.IPropertiesTranslationImporter
+    Transient PG.StarWarsGame.Localisation.IO.Properties.PropertiesTranslationImporter
+PG.StarWarsGame.Localisation.IO.Xml.IXmlTranslationExporter
+    Transient PG.StarWarsGame.Localisation.IO.Xml.XmlTranslationExporter
+PG.StarWarsGame.Localisation.IO.Xml.IXmlTranslationImporter
+    Transient PG.StarWarsGame.Localisation.IO.Xml.XmlTranslationImporter
+PG.StarWarsGame.Localisation.Languages.IAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.EnglishAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.GermanAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.FrenchAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.SpanishAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.ItalianAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.ChineseAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.JapaneseAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.KoreanAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.PolishAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.RussianAlamoLanguageDefinition
+    Singleton instance PG.StarWarsGame.Localisation.Languages.ThaiAlamoLanguageDefinition
+PG.StarWarsGame.Localisation.Services.ILanguageService
+    Singleton factory PG.StarWarsGame.Localisation.Services.LanguageService
+System.Diagnostics.Metrics.IMeterFactory
+    Singleton Microsoft.Extensions.Diagnostics.Metrics.DefaultMeterFactory
+System.IO.Abstractions.IFileSystem
+    Singleton System.IO.Abstractions.FileSystem
+System.Net.Http.HttpClient
+    Transient factory System.Net.Http.HttpClient
+System.Net.Http.IHttpClientFactory
+    Singleton factory Microsoft.Extensions.Http.DefaultHttpClientFactory
+System.Net.Http.IHttpMessageHandlerFactory
+    Singleton factory Microsoft.Extensions.Http.DefaultHttpClientFactory

@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PG.Commons;
 using PG.StarWarsGame.Engine;
+using PG.StarWarsGame.Engine.GameObjects;
 using PG.StarWarsGame.Files.ALO;
 using PG.StarWarsGame.Files.ALO.Services;
 using PG.StarWarsGame.Files.MEG;
@@ -103,7 +104,74 @@ return await rootCommand.Parse(args).InvokeAsync();
 
 // ── Main logic ────────────────────────────────────────────────────────────────
 
+// The baseline of one game, step by step: read what the game ships, project it into symbols, add what
+// its archives and registries hold, and write the file and its icon sidecar.
 async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputFile, string? schemaPath)
+{
+    var sp = BuildServices(schemaPath);
+    var engine = await InitializeEngineAsync(sp, enginePath, eawLayerPath);
+
+    // Compute source manifest hash from StarWarsG.exe + PerceptionFunctionG.dll
+    var manifestHash = ComputeManifestHash(enginePath);
+    Console.WriteLine($"Manifest hash: {manifestHash}");
+
+    // Adapt engine entries to ProjectableEntry.
+    // TODO(variant-inheritance): populate the 4th arg (ProjectableEntry.Tags) with the object's child
+    // tags so the baseline carries each shipped object's tag tree. Each tag should be a
+    // BaselineTag(TagName, Value, Fragment, StartLine) where Value is the trimmed inner text, Fragment
+    // is the verbatim outer XML, and StartLine is the 0-based source line. This requires reading the
+    // engine GameObjectType's underlying XML element/children via the PetroglyphTools API. Until wired,
+    // ObjectTags is empty and variants whose base is a shipped object cannot be fully merged.
+    //
+    // BEHAVIOURS are read separately and already, in ReadGameObjects: they say what an object IS, so
+    // everything that matches objects by kind is blank for the whole base game without them, and
+    // waiting for the full tag tree would hold that hostage to a much larger question (every tag of
+    // every shipped object, carried verbatim, is a size worth measuring before committing to).
+    var gameObjectTypes = engine.GameObjectTypeManager.GameObjectTypes.ToList();
+    Console.WriteLine($"Game object types: {gameObjectTypes.Count}");
+
+    var sfxEvents = engine.SfxGameManager.Entries
+        .Select(s => new ProjectableEntry(s.Name, "SFXEVENT", s.Location))
+        .ToList();
+    Console.WriteLine($"SFX events: {sfxEvents.Count}");
+
+    // Read GameConstants.xml via the engine's virtual file system (handles MEG archives)
+    var gameConstantsXml = await ReadGameFileAsync(engine, "Data\\XML\\GameConstants.xml");
+    var musicEvents = await ReadMusicEventsAsync(engine);
+    var shadowBlobMaterials = await ReadShadowBlobMaterialsAsync(engine);
+    var factions = ReadFactions(engine);
+    var singletons = ReadSingletons(gameConstantsXml);
+
+    var schemaProvider = sp.GetService<ISchemaProvider>();
+    var gameObjects = ReadGameObjects(engine, gameObjectTypes, schemaProvider);
+
+    var projector = new GameSymbolProjector(schemaProvider ?? new NullSchemaProvider());
+    var baseline = projector.Project(
+        gameObjects, sfxEvents, manifestHash, musicEvents, shadowBlobMaterials, singletons, factions);
+    Console.WriteLine($"Projected {baseline.SymbolCount} symbol(s) under {baseline.Symbols.Count} id(s)");
+
+    var mtdFileService = sp.GetRequiredService<IMtdService>();
+    var (megEntries, openMegEntry) = ReadMegArchives(sp.GetRequiredService<IMegService>(), eawLayerPath, enginePath);
+    baseline = baseline with { DynamicEnumValues = ExtractDynamicEnums(engine, schemaProvider, gameConstantsXml) };
+    baseline = baseline with { GroupMemberships = ExtractGroupMemberships(engine, schemaProvider) };
+    baseline = await WithFileTypeRegistryAsync(baseline, engine, schemaProvider);
+    baseline = WithAssetCatalog(baseline, engine, megEntries, openMegEntry, sp);
+    await WriteBaselineAsync(baseline, outputFile);
+
+    // ── Icon sidecar ──────────────────────────────────────────────────────────
+    //
+    // Baking the base game's UI icons HERE, rather than reading them in the server, is the whole
+    // point: this is the only place holding the engine's MEG-aware GameRepository, so a fully
+    // MEG-packed install resolves for free and the running server never needs engine initialisation.
+    // Written as a sidecar so the ~3 MB payload is only paid for by sessions that open a preview.
+    await WriteIconSidecarAsync(engine, mtdFileService, outputFile, manifestHash);
+
+    return 0;
+}
+
+// ── Steps ─────────────────────────────────────────────────────────────────────
+
+static ServiceProvider BuildServices(string? schemaPath)
 {
     var services = new ServiceCollection();
     services.AddLogging(b => b.AddConsole().SetMinimumLevel(LogLevel.Information));
@@ -134,8 +202,12 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
             $"Schema directory not found ({schemaPath ?? "none"}) - type names will fall back to GameObjectType.");
     }
 
-    var sp = services.BuildServiceProvider();
+    return services.BuildServiceProvider();
+}
 
+static async Task<IStarWarsGameEngineHandle> InitializeEngineAsync(
+    IServiceProvider sp, string enginePath, string? eawLayerPath)
+{
     var engineService = sp.GetRequiredService<IPetroglyphStarWarsGameEngineService>();
 
     Console.WriteLine($"Initializing engine from: {enginePath}");
@@ -143,155 +215,133 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
     // fallback path first, then FoC MEGs on top. Without the EaW fallback, only FoC-specific
     // game objects are found and EaW-defined objects are absent from the symbol set.
     var locations = new GameLocations(enginePath, eawLayerPath ?? enginePath);
-    var engine = await engineService.InitializeAsync(GameEngineType.Foc, locations);
+    return await engineService.InitializeAsync(GameEngineType.Foc, locations);
+}
 
-    // Compute source manifest hash from StarWarsG.exe + PerceptionFunctionG.dll
-    var manifestHash = ComputeManifestHash(enginePath);
-    Console.WriteLine($"Manifest hash: {manifestHash}");
+// A file of the game's virtual file system as text, or null when the game has none.
+static async Task<string?> ReadGameFileAsync(IStarWarsGameEngineHandle engine, string path)
+{
+    using var stream = engine.GameRepository.TryOpenFile(path);
+    return stream is null ? null : await new StreamReader(stream).ReadToEndAsync();
+}
 
-    // Adapt engine entries to ProjectableEntry.
-    // TODO(variant-inheritance): populate the 4th arg (ProjectableEntry.Tags) with the object's child
-    // tags so the baseline carries each shipped object's tag tree. Each tag should be a
-    // BaselineTag(TagName, Value, Fragment, StartLine) where Value is the trimmed inner text, Fragment
-    // is the verbatim outer XML, and StartLine is the 0-based source line. This requires reading the
-    // engine GameObjectType's underlying XML element/children via the PetroglyphTools API. Until wired,
-    // ObjectTags is empty and variants whose base is a shipped object cannot be fully merged.
-    //
-    // BEHAVIOURS are read separately and already, just below: they say what an object IS, so
-    // everything that matches objects by kind is blank for the whole base game without them, and
-    // waiting for the full tag tree would hold that hostage to a much larger question (every tag of
-    // every shipped object, carried verbatim, is a size worth measuring before committing to).
-    var gameObjectTypes = engine.GameObjectTypeManager.GameObjectTypes.ToList();
-    Console.WriteLine($"Game object types: {gameObjectTypes.Count}");
-
-    var sfxEvents = engine.SfxGameManager.Entries
-        .Select(s => new ProjectableEntry(s.Name, "SFXEVENT", s.Location))
-        .ToList();
-    Console.WriteLine($"SFX events: {sfxEvents.Count}");
-
-    // Read GameConstants.xml via the engine's virtual file system (handles MEG archives)
-    string? gameConstantsXml = null;
-    using (var stream = engine.GameRepository.TryOpenFile("Data\\XML\\GameConstants.xml"))
-    {
-        if (stream is not null)
-            gameConstantsXml = await new StreamReader(stream).ReadToEndAsync();
-    }
-
-    // ── Music events ────────────────────────────────────────────────────────
-    //
-    // !!! STOPGAP - DO NOT TREAT AS THE PERMANENT SHAPE OF THIS FEATURE !!!
-    //
-    // PG.StarWarsGame.Engine has NO MusicEvent support at all today: no game manager, no entity
-    // type - unlike SFXEvent, which has a real ISfxEventGameManager (see engine.SfxGameManager
-    // above). This block reads and parses MusicEvents.xml directly against the engine's virtual
-    // file system, entirely bypassing the engine's game-manager abstraction, purely so the LSP
-    // baseline can carry MusicEvent symbols for go-to-definition/rename/find-references parity
-    // with SFXEvent. It intentionally does NOT replicate anything else ISfxEventGameManager does
-    // (locale-aware MEG loading, engine-level validation/error reporting) - those aren't needed
-    // for symbol-level baseline projection, and adding them here would be reimplementing engine
-    // internals in the wrong layer.
-    //
-    // MusicEvents.xml is a single direct-content file (schema/eaw/meta/metafiles.yaml declares it
-    // as `metaFileType: directContent`), not a MEG-packed file-list registry like SFXEventFiles.XML
-    // - so a flat `<MusicEvents><MusicEvent Name="...">...</MusicEvent></MusicEvents>` parse is
-    // sufficient; there is no per-language variation to resolve.
-    //
-    // TODO(music-events): delete this entire block and switch to `engine.MusicEventGameManager`
-    // (mirroring SfxEventGameManager exactly) once PG.StarWarsGame.Engine adds first-class
-    // MusicEvent support upstream.
+// ── Music events ──────────────────────────────────────────────────────────────
+//
+// !!! STOPGAP - DO NOT TREAT AS THE PERMANENT SHAPE OF THIS FEATURE !!!
+//
+// PG.StarWarsGame.Engine has NO MusicEvent support at all today: no game manager, no entity
+// type - unlike SFXEvent, which has a real ISfxEventGameManager (see engine.SfxGameManager
+// in RunAsync). This reads and parses MusicEvents.xml directly against the engine's virtual
+// file system, entirely bypassing the engine's game-manager abstraction, purely so the LSP
+// baseline can carry MusicEvent symbols for go-to-definition/rename/find-references parity
+// with SFXEvent. It intentionally does NOT replicate anything else ISfxEventGameManager does
+// (locale-aware MEG loading, engine-level validation/error reporting) - those aren't needed
+// for symbol-level baseline projection, and adding them here would be reimplementing engine
+// internals in the wrong layer.
+//
+// MusicEvents.xml is a single direct-content file (schema/eaw/meta/metafiles.yaml declares it
+// as `metaFileType: directContent`), not a MEG-packed file-list registry like SFXEventFiles.XML
+// - so a flat `<MusicEvents><MusicEvent Name="...">...</MusicEvent></MusicEvents>` parse is
+// sufficient; there is no per-language variation to resolve.
+//
+// TODO(music-events): delete this function and switch to `engine.MusicEventGameManager`
+// (mirroring SfxEventGameManager exactly) once PG.StarWarsGame.Engine adds first-class
+// MusicEvent support upstream.
+static async Task<List<ProjectableEntry>> ReadMusicEventsAsync(IStarWarsGameEngineHandle engine)
+{
     var musicEvents = new List<ProjectableEntry>();
-    using (var stream = engine.GameRepository.TryOpenFile("Data\\XML\\MusicEvents.xml"))
-    {
-        if (stream is not null)
+    if (await ReadGameFileAsync(engine, "Data\\XML\\MusicEvents.xml") is { } musicEventsXml)
+        try
         {
-            var musicEventsXml = await new StreamReader(stream).ReadToEndAsync();
-            try
+            var musicDoc = XDocument.Parse(musicEventsXml, LoadOptions.SetLineInfo);
+            foreach (var element in musicDoc.Root?.Elements("MusicEvent") ?? [])
             {
-                var musicDoc = XDocument.Parse(musicEventsXml, LoadOptions.SetLineInfo);
-                foreach (var element in musicDoc.Root?.Elements("MusicEvent") ?? [])
-                {
-                    var name = element.Attribute("Name")?.Value;
-                    if (string.IsNullOrEmpty(name)) continue;
-                    var line = element is IXmlLineInfo li && li.HasLineInfo() ? li.LineNumber : (int?)null;
-                    musicEvents.Add(new ProjectableEntry(name, "MUSIC_EVENT",
-                        new XmlLocationInfo("Data\\XML\\MusicEvents.xml", line)));
-                }
-            }
-            catch (XmlException ex)
-            {
-                Console.Error.WriteLine($"Warning: Failed to parse MusicEvents.xml: {ex.Message}");
+                var name = element.Attribute("Name")?.Value;
+                if (string.IsNullOrEmpty(name)) continue;
+                var line = element is IXmlLineInfo li && li.HasLineInfo() ? li.LineNumber : (int?)null;
+                musicEvents.Add(new ProjectableEntry(name, "MUSIC_EVENT",
+                    new XmlLocationInfo("Data\\XML\\MusicEvents.xml", line)));
             }
         }
-    }
+        catch (XmlException ex)
+        {
+            Console.Error.WriteLine($"Warning: Failed to parse MusicEvents.xml: {ex.Message}");
+        }
 
     Console.WriteLine($"Music events: {musicEvents.Count} (direct-parsed stopgap - see TODO(music-events))");
+    return musicEvents;
+}
 
-    // ── Shadow blob materials ───────────────────────────────────────────────
-    //
-    // Same stopgap as music events above (see that comment for the full rationale):
-    // PG.StarWarsGame.Engine has no shadow-blob-material support, and Shadowblobmaterials.xml is
-    // another single direct-content file - a flat <Shadow_Blob_Materials><Material name="...">
-    // list, so a direct parse is sufficient. Note the LOWERCASE `name` attribute (unlike every
-    // other object type's `Name`); matched case-insensitively for robustness.
-    //
-    // TODO(music-events): fold into the same engine-level solution when it lands.
+// ── Shadow blob materials ─────────────────────────────────────────────────────
+//
+// Same stopgap as music events above (see that comment for the full rationale):
+// PG.StarWarsGame.Engine has no shadow-blob-material support, and Shadowblobmaterials.xml is
+// another single direct-content file - a flat <Shadow_Blob_Materials><Material name="...">
+// list, so a direct parse is sufficient. Note the LOWERCASE `name` attribute (unlike every
+// other object type's `Name`); matched case-insensitively for robustness.
+//
+// TODO(music-events): fold into the same engine-level solution when it lands.
+static async Task<List<ProjectableEntry>> ReadShadowBlobMaterialsAsync(IStarWarsGameEngineHandle engine)
+{
     var shadowBlobMaterials = new List<ProjectableEntry>();
-    using (var stream = engine.GameRepository.TryOpenFile("Data\\XML\\ShadowBlobMaterials.xml"))
-    {
-        if (stream is not null)
+    if (await ReadGameFileAsync(engine, "Data\\XML\\ShadowBlobMaterials.xml") is { } shadowBlobXml)
+        try
         {
-            var shadowBlobXml = await new StreamReader(stream).ReadToEndAsync();
-            try
+            var blobDoc = XDocument.Parse(shadowBlobXml, LoadOptions.SetLineInfo);
+            foreach (var element in blobDoc.Root?.Elements() ?? [])
             {
-                var blobDoc = XDocument.Parse(shadowBlobXml, LoadOptions.SetLineInfo);
-                foreach (var element in blobDoc.Root?.Elements() ?? [])
-                {
-                    if (!element.Name.LocalName.Equals("Material", StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    var name = element.Attributes()
-                        .FirstOrDefault(a => a.Name.LocalName.Equals("name", StringComparison.OrdinalIgnoreCase))
-                        ?.Value;
-                    if (string.IsNullOrEmpty(name)) continue;
-                    var line = element is IXmlLineInfo li && li.HasLineInfo() ? li.LineNumber : (int?)null;
-                    shadowBlobMaterials.Add(new ProjectableEntry(name, "SHADOW_BLOB_MATERIAL",
-                        new XmlLocationInfo("Data\\XML\\ShadowBlobMaterials.xml", line)));
-                }
-            }
-            catch (XmlException ex)
-            {
-                Console.Error.WriteLine($"Warning: Failed to parse ShadowBlobMaterials.xml: {ex.Message}");
+                if (!element.Name.LocalName.Equals("Material", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var name = element.Attributes()
+                    .FirstOrDefault(a => a.Name.LocalName.Equals("name", StringComparison.OrdinalIgnoreCase))
+                    ?.Value;
+                if (string.IsNullOrEmpty(name)) continue;
+                var line = element is IXmlLineInfo li && li.HasLineInfo() ? li.LineNumber : (int?)null;
+                shadowBlobMaterials.Add(new ProjectableEntry(name, "SHADOW_BLOB_MATERIAL",
+                    new XmlLocationInfo("Data\\XML\\ShadowBlobMaterials.xml", line)));
             }
         }
-    }
+        catch (XmlException ex)
+        {
+            Console.Error.WriteLine($"Warning: Failed to parse ShadowBlobMaterials.xml: {ex.Message}");
+        }
 
     Console.WriteLine($"Shadow blob materials: {shadowBlobMaterials.Count} (direct-parsed stopgap)");
+    return shadowBlobMaterials;
+}
 
-    // ── Factions ────────────────────────────────────────────────────────────
-    //
-    // The engine keeps factions in a manager of their own that PG.StarWarsGame.Engine does not
-    // expose, so this is the same direct-parse stopgap as the two blocks above, over the files the
-    // FactionFiles registry lists. Without it no baseline carried a faction, and a project that
-    // ships no Factions.xml of its own - a library whose consumers supply it - had vanilla's Rebel
-    // and Empire reported as missing (2026-11-07).
+// ── Factions ──────────────────────────────────────────────────────────────────
+//
+// The engine keeps factions in a manager of their own that PG.StarWarsGame.Engine does not
+// expose, so this is the same direct-parse stopgap as the two above, over the files the
+// FactionFiles registry lists. Without it no baseline carried a faction, and a project that
+// ships no Factions.xml of its own - a library whose consumers supply it - had vanilla's Rebel
+// and Empire reported as missing (2026-11-07).
+static IReadOnlyList<ProjectableEntry> ReadFactions(IStarWarsGameEngineHandle engine)
+{
     var factions = FactionReader.Read("DATA\\XML\\FACTIONFILES.XML",
         path => engine.GameRepository.TryOpenFile(path),
         problem => Console.Error.WriteLine($"Warning: faction file unread - {problem}"));
     Console.WriteLine($"Factions: {factions.Count} (direct-parsed stopgap)");
+    return factions;
+}
 
-    // ── Singletons (GameConstants) ──────────────────────────────────────────
-    //
-    // A singleton type is declared in the schema with no `nameTag`: one instance, no Name
-    // attribute, so its TYPE NAME is its id. The engine exposes no manager for these either, so
-    // this is the same direct-parse stopgap as the two blocks above.
-    //
-    // The TAGS are the whole point. GameConstants holds everything the enum extractor does NOT
-    // reach - ShipNameTextFiles, the Encyclopedia_* header geometry, the Corruption_* block - and
-    // without them a mod that ships no GameConstants.xml of its own falls back to nothing.
-    //
-    // AudioConstants is declared a singleton too but no such file ships (the audio settings live
-    // in Audio.xml), so only the files actually present are read.
-    // Reuses the GameConstants.xml text already read above rather than opening it a second time.
-    // A second singleton would want the same treatment against its own file.
+// ── Singletons (GameConstants) ────────────────────────────────────────────────
+//
+// A singleton type is declared in the schema with no `nameTag`: one instance, no Name
+// attribute, so its TYPE NAME is its id. The engine exposes no manager for these either, so
+// this is the same direct-parse stopgap as the ones above.
+//
+// The TAGS are the whole point. GameConstants holds everything the enum extractor does NOT
+// reach - ShipNameTextFiles, the Encyclopedia_* header geometry, the Corruption_* block - and
+// without them a mod that ships no GameConstants.xml of its own falls back to nothing.
+//
+// AudioConstants is declared a singleton too but no such file ships (the audio settings live
+// in Audio.xml), so only the files actually present are read.
+// Reuses the GameConstants.xml text RunAsync already read rather than opening it a second time.
+// A second singleton would want the same treatment against its own file.
+static List<ProjectableEntry> ReadSingletons(string? gameConstantsXml)
+{
     var singletons = new List<ProjectableEntry>();
     if (gameConstantsXml is not null)
     {
@@ -324,16 +374,19 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
 
     Console.WriteLine($"Singletons: {singletons.Count} "
                       + $"({singletons.Sum(s => s.Tags?.Count ?? 0)} tag(s), direct-parsed stopgap)");
+    return singletons;
+}
 
-    var schemaProvider = sp.GetService<ISchemaProvider>();
-
-    // Kind facts, read here because the schema says which flags are worth carrying: exactly the
-    // ones some kind tests. Behaviours say what an object IS, so everything that matches objects
-    // by kind is blank for the whole base game without this - the engine's own object model
-    // carries neither behaviours nor the hero flags. The affiliation and the variant base ride
-    // along (#286): no tag tree is captured for game objects, and without the base a shipped
-    // variant could not show its base's faction or behaviours. So do the names each squadron and
-    // company lists (#347), which make a shipped fighter a Unit - names only, never the counts.
+// Kind facts, read here because the schema says which flags are worth carrying: exactly the
+// ones some kind tests. Behaviours say what an object IS, so everything that matches objects
+// by kind is blank for the whole base game without this - the engine's own object model
+// carries neither behaviours nor the hero flags. The affiliation and the variant base ride
+// along (#286): no tag tree is captured for game objects, and without the base a shipped
+// variant could not show its base's faction or behaviours. So do the names each squadron and
+// company lists (#347), which make a shipped fighter a Unit - names only, never the counts.
+static List<ProjectableEntry> ReadGameObjects(
+    IStarWarsGameEngineHandle engine, IReadOnlyList<GameObjectType> gameObjectTypes, ISchemaProvider? schemaProvider)
+{
     var facts = GameObjectFactsReader.Read(
         gameObjectTypes.Select(t => (t.Name, (string?)t.Location.XmlFile)),
         path => engine.GameRepository.TryOpenFile(path),
@@ -358,25 +411,19 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
                       + $"{facts.Values.Count(f => f.VariantBaseId is not null)} variant(s), "
                       + $"{facts.Values.Count(f => f.MemberLists.Count > 0)} with a unit list, "
                       + $"{facts.Count} of {gameObjectTypes.Count} read");
+    return gameObjects;
+}
 
-    var projector = new GameSymbolProjector(schemaProvider ?? new NullSchemaProvider());
-    var baseline = projector.Project(
-        gameObjects, sfxEvents, manifestHash, musicEvents, shadowBlobMaterials, singletons, factions);
-    Console.WriteLine($"Projected {baseline.SymbolCount} symbol(s) under {baseline.Symbols.Count} id(s)");
-
-    // ── MEG loading (EaW layer first, then engine layer) ──────────────────────
-    //
-    // MegLoadOrderResolver ensures non-patch MEGs come first (sorted), then
-    // patch.meg -> patch2.meg -> 64patch.meg.  SFX MEGs are filtered to
-    // non_localized + English.  The entry lookup is built with last-wins
-    // semantics: EaW entries are written first, engine (FoC) entries overwrite
-    // them for the same normalised path.
-
-    var megFileService = sp.GetRequiredService<IMegService>();
-    var aloFileService = sp.GetRequiredService<IAloFileService>();
-    var mtdFileService = sp.GetRequiredService<IMtdService>();
-    var assetLogger = sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(MegAssetCatalogBuilder));
-
+// ── MEG loading (EaW layer first, then engine layer) ──────────────────────────
+//
+// MegLoadOrderResolver ensures non-patch MEGs come first (sorted), then
+// patch.meg -> patch2.meg -> 64patch.meg.  SFX MEGs are filtered to
+// non_localized + English.  The entry lookup is built with last-wins
+// semantics: EaW entries are written first, engine (FoC) entries overwrite
+// them for the same normalised path.
+static (List<(string megName, IEnumerable<string> entryPaths)> MegEntries, Func<string, Stream?> OpenMegEntry)
+    ReadMegArchives(IMegService megFileService, string? eawLayerPath, string enginePath)
+{
     var entryLookup = new Dictionary<string, MegDataEntryLocationReference>(StringComparer.OrdinalIgnoreCase);
     var megEntries = new List<(string megName, IEnumerable<string> entryPaths)>();
 
@@ -416,9 +463,13 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
             return null;
         }
     };
+    return (megEntries, openMegEntry);
+}
 
-    // ── Dynamic enum extraction ───────────────────────────────────────────────
-
+// ── Dynamic enum extraction ───────────────────────────────────────────────────
+static ImmutableDictionary<string, ImmutableArray<string>> ExtractDynamicEnums(
+    IStarWarsGameEngineHandle engine, ISchemaProvider? schemaProvider, string? gameConstantsXml)
+{
     Func<string, string?> enumFileReader = path =>
     {
         if (path.Contains("gameconstants", StringComparison.OrdinalIgnoreCase))
@@ -430,12 +481,15 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
     };
 
     var dynEnums = DynamicEnumExtractor.Extract(schemaProvider ?? new NullSchemaProvider(), enumFileReader);
-    baseline = baseline with { DynamicEnumValues = dynEnums };
     Console.WriteLine(
         $"Dynamic enums: {dynEnums.Count} enum(s), {dynEnums.Sum(kv => kv.Value.Length)} value(s) total");
+    return dynEnums;
+}
 
-    // ── Group membership extraction ───────────────────────────────────────────
-
+// ── Group membership extraction ───────────────────────────────────────────────
+static ImmutableDictionary<string, ImmutableArray<GroupMembership>> ExtractGroupMemberships(
+    IStarWarsGameEngineHandle engine, ISchemaProvider? schemaProvider)
+{
     var sfxEntries = engine.SfxGameManager.Entries
         .Where(s => !string.IsNullOrEmpty(s.Location.XmlFile))
         .Select(s => (s.Name, s.Location.XmlFile));
@@ -448,11 +502,14 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
 
     var groupMemberships = GroupMembershipExtractor.Extract(
         sfxEntries, groupFileReader, schemaProvider ?? new NullSchemaProvider());
-    baseline = baseline with { GroupMemberships = groupMemberships };
     Console.WriteLine($"Group memberships: {groupMemberships.Count} group(s)");
+    return groupMemberships;
+}
 
-    // ── File type registry ────────────────────────────────────────────────────
-
+// ── File type registry ────────────────────────────────────────────────────────
+static async Task<BaselineIndex> WithFileTypeRegistryAsync(
+    BaselineIndex baseline, IStarWarsGameEngineHandle engine, ISchemaProvider? schemaProvider)
+{
     var fileTypeMapBuilder =
         ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>(StringComparer.OrdinalIgnoreCase);
     var registryListsBuilder =
@@ -509,9 +566,17 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
     };
     Console.WriteLine($"File type registry: {baseline.FileTypeMap.Count} file(s) registered");
     Console.WriteLine($"Registry lists: {baseline.RegistryLists.Count} in load order");
+    return baseline;
+}
 
-    // ── Asset catalog (MEG + loose) ───────────────────────────────────────────
-
+// ── Asset catalog (MEG + loose) ───────────────────────────────────────────────
+static BaselineIndex WithAssetCatalog(BaselineIndex baseline, IStarWarsGameEngineHandle engine,
+    List<(string megName, IEnumerable<string> entryPaths)> megEntries, Func<string, Stream?> openMegEntry,
+    IServiceProvider sp)
+{
+    var aloFileService = sp.GetRequiredService<IAloFileService>();
+    var mtdFileService = sp.GetRequiredService<IMtdService>();
+    var assetLogger = sp.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(MegAssetCatalogBuilder));
     var looseFileSystem = engine.GameRepository.PGFileSystem.UnderlyingFileSystem;
 
     // A bone reference resolves against the model's bones OR its mesh names (the engine synthesises a
@@ -569,9 +634,12 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
     Console.WriteLine($"Model bones: {baseline.ModelBones.Count} model(s) with bone data");
     Console.WriteLine($"Model textures: {baseline.ModelTextures.Count} model(s) scanned for textures");
     Console.WriteLine($"Model parts: {baseline.ModelParts.Count} model(s) with part data");
+    return baseline;
+}
 
-    // ── Serialize ─────────────────────────────────────────────────────────────
-
+// ── Serialize ─────────────────────────────────────────────────────────────────
+static async Task WriteBaselineAsync(BaselineIndex baseline, string outputFile)
+{
     // Over the file it replaces, so a rebuild that changes nothing leaves it - and its manifest hash -
     // byte for byte as it was.
     var previous = File.Exists(outputFile) ? await File.ReadAllBytesAsync(outputFile) : null;
@@ -597,17 +665,6 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
         // and the server resolves the newest tag inside its DTO major.
         $$"""{ "version": 2, "schemaVersion": {{SerializedBaseline.CurrentSchemaVersion}}, "hash": "{{Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant()}}" }""");
     Console.WriteLine($"Manifest: {manifestFile}");
-
-    // ── Icon sidecar ──────────────────────────────────────────────────────────
-    //
-    // Baking the base game's UI icons HERE, rather than reading them in the server, is the whole
-    // point: this is the only place holding the engine's MEG-aware GameRepository, so a fully
-    // MEG-packed install resolves for free and the running server never needs engine initialisation.
-    // Written as a sidecar so the ~3 MB payload is only paid for by sessions that open a preview.
-
-    await WriteIconSidecarAsync(engine, mtdFileService, outputFile, manifestHash);
-
-    return 0;
 }
 
 static async Task WriteIconSidecarAsync(
