@@ -203,13 +203,10 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
                 if (path is null) continue;
 
-                // No IGameDocumentParser understands an enum source file, so routing it through the generic
-                // path below is always a silent no-op.
+                // And it goes on to be indexed: gameconstants.xml is a document of its own, whose values the
+                // index serves.
                 if (enumSource)
-                {
                     dynamicEnumsChanged = true;
-                    continue;
-                }
 
                 // Opened documents are kept in sync by didOpen/didChange - skip them.
                 if (_workspaceHost.TryGet(uri, out _)) continue;

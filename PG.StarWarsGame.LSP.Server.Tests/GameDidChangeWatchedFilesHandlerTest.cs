@@ -671,8 +671,13 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
 
     // ── dynamic enum source file changes ─────────────────────────────────────────
 
+    /// <summary>
+    ///     A changed enum source file refreshes the enum catalog and is indexed again: <c>gameconstants.xml</c> is
+    ///     a document of its own, whose values - encyclopedia offsets, ship name files - the index serves. It was
+    ///     left out of the index, and kept the values it had before the change.
+    /// </summary>
     [Fact]
-    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalog_NotDocumentIndex()
+    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalogAndTheDocument()
     {
         const string xmlUri = "file:///c:/mods/mymod/data/xml/gameconstants.xml";
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
@@ -696,7 +701,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
 
         var applied = Assert.Single(spy.DynamicEnumApplications);
         Assert.Contains("ArmourG_Structure", applied["ArmorType"]);
-        Assert.Empty(spy.Updates);
+        Assert.Equal(xmlUri, Assert.Single(spy.Updates).Uri);
     }
 
     [Fact]
