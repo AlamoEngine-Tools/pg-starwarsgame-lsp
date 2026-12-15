@@ -65,7 +65,8 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         IRegistryWalkStore? walks = null,
         IPreviewAssetFingerprints? previewAssets = null,
         IPreviewCacheBuilder? previewCache = null,
-        IMegArchiveSet? archives = null)
+        IMegArchiveSet? archives = null,
+        IAssetFileCache? fileCache = null)
     {
         var fileSystem = fs ?? new MockFileSystem();
         var fileHelper = new FileHelper(fileSystem);
@@ -101,7 +102,50 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             previewAssets ?? new ForgottenAssets(),
             previewCache ?? new ToldBuilder(),
             archives ?? EmptyArchives.Instance,
+            fileCache is null ? [] : [fileCache],
             NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
+    }
+
+    /// <summary>A cache of what files hold, as a record of the files the handler said had changed.</summary>
+    private sealed class ToldFileCache : IAssetFileCache
+    {
+        public List<IReadOnlyCollection<string>> Calls { get; } = [];
+
+        public void Forget(IReadOnlyCollection<string> changedPaths)
+        {
+            Calls.Add(changedPaths);
+        }
+    }
+
+    /// <summary>
+    ///     A model written over on disk reaches the model catalog the checks read, and every cache of what a
+    ///     file holds is told. Before, the asset list was refreshed alone: bone, part and texture checks stayed
+    ///     wrong until the project was loaded again, and clip checks until a restart.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AModelWrittenOver_ReachesTheModelCatalogAndTheFileCaches()
+    {
+        const string model = @"c:\mod\data\art\models\my_frigate.alo";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [model] = new([0x00, 0x02, 0x00, 0x00])
+        });
+        var index = new FakeGameIndexService();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = WorkspaceConfiguration.Empty with { AssetRoots = [@"c:\mod\data\art"] }
+        };
+        var fileCache = new ToldFileCache();
+        var handler = BuildHandler(index, fs: fs, reload: reload, fileCache: fileCache);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+        Assert.Empty(index.Current.ParticleSystems);
+
+        fs.File.WriteAllBytes(model, [0x00, 0x09, 0x00, 0x00]);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+
+        Assert.Equal(["my_frigate.alo"], index.Current.ParticleSystems);
+        Assert.Equal(2, fileCache.Calls.Count);
+        Assert.Equal([model], fileCache.Calls[1]);
     }
 
     /// <summary>The background build as a record of the files the handler said had changed.</summary>

@@ -20,15 +20,21 @@ namespace PG.StarWarsGame.LSP.Server.Assets;
 ///     looked up fresh each time.
 /// </remarks>
 public sealed class AnimationTrackIndex(IGameAssetResolver assets, ILogger<AnimationTrackIndex> logger)
-    : IAnimationTrackIndex, ICacheStatisticsSource
+    : IAnimationTrackIndex, IAssetFileCache, ICacheStatisticsSource
 {
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>?> _cache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Clips parsed; never cleared in production.</summary>
+    /// <summary>Clips parsed; one changed on disk is forgotten.</summary>
     public CacheStatistics Snapshot()
     {
         return new CacheStatistics("animation-tracks", _cache.Count);
+    }
+
+    /// <inheritdoc />
+    public void Forget(IReadOnlyCollection<string> changedPaths)
+    {
+        IAssetFileCache.ForgetIn(_cache, changedPaths);
     }
 
     /// <inheritdoc />

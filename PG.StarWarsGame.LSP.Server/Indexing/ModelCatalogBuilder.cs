@@ -24,6 +24,13 @@ public sealed class ModelCatalogBuilder
     private readonly IGameIndexService _indexService;
     private readonly ILogger<ModelCatalogBuilder> _logger;
 
+    // Each layer's models as the last full pass found them, dependencies first, so a refresh changes one
+    // model and merges again without reading the others. Null before the first pass.
+    private List<(ProjectLayer Layer, Dictionary<string, ModelCatalogEntry> Models)>? _layers;
+
+    // The configuration the layers were read with; another one needs a full pass.
+    private WorkspaceConfiguration? _config;
+
     public ModelCatalogBuilder(IFileHelper fileHelper, IGameIndexService indexService, IModelBoneCatalogCache boneCache,
         ILogger<ModelCatalogBuilder> logger)
     {
@@ -42,6 +49,77 @@ public sealed class ModelCatalogBuilder
     ///     merged map on the GameIndex for boneName completion.
     /// </summary>
     public void Apply(WorkspaceConfiguration config)
+    {
+        // Rank ASCENDING - dependencies first, root project last - so a leaf's own model of the
+        // same filename overwrites the dependency's, matching every other layered lookup. The old
+        // flat config.AssetRoots union was already deps-first; this preserves that order while
+        // making each layer separately cacheable.
+        var layers = new List<(ProjectLayer Layer, Dictionary<string, ModelCatalogEntry> Models)>();
+        var reusedLayers = 0;
+        foreach (var layer in LayersForBones(config))
+        {
+            var (models, reused) = ModelsForLayer(layer);
+            if (reused) reusedLayers++;
+            layers.Add((layer, new Dictionary<string, ModelCatalogEntry>(models, StringComparer.OrdinalIgnoreCase)));
+        }
+
+        _layers = layers;
+        _config = config;
+        LastBoneCatalog = new BoneCatalogStats(reusedLayers, layers.Count);
+
+        var (workspaceCount, baselineCount, textureCount) = Publish(layers);
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation(
+                "Model catalog: {Workspace} workspace model(s) merged with {Baseline} baseline "
+                + "model(s); {Reused} layer(s) reused a snapshot; {Textures} model(s) with texture data",
+                workspaceCount, baselineCount, reusedLayers, textureCount);
+    }
+
+    /// <summary>
+    ///     Reads the changed model files again and merges the catalog anew, every other model as the last pass
+    ///     read it. A deleted model gives way to what the full pass would find; a model that cannot be read
+    ///     yet - empty, or still held by the program writing it - keeps its entry. Without a pass over this
+    ///     configuration, the full pass runs.
+    /// </summary>
+    public void Refresh(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+    {
+        if (_layers is null || !ReferenceEquals(config, _config))
+        {
+            Apply(config);
+            return;
+        }
+
+        var read = 0;
+        Func<string, IList<string>?>? boneLoader = null;
+        foreach (var path in changedPaths)
+        {
+            if (!IsModel(path)) continue;
+            var key = ModelBoneKey.From(path);
+            foreach (var (layer, models) in _layers)
+            {
+                if (!layer.AssetRoots.Any(root => GamePaths.Under(path, root))) continue;
+
+                if (!_fileHelper.FileSystem.File.Exists(path))
+                {
+                    if (models.Remove(key)) read++;
+                    continue;
+                }
+
+                boneLoader ??= BoneNameExtractor.BoneLoader(_fileHelper.FileSystem);
+                if (ReadModel(path, boneLoader) is not { } entry) continue;
+                models[key] = entry;
+                read++;
+            }
+        }
+
+        if (read == 0) return;
+        Publish(_layers);
+        _logger.LogInformation("Model catalog: {Count} changed model(s) read again", read);
+    }
+
+    /// <summary>Merges the layers' models over the baseline's and publishes them on the game index.</summary>
+    private (int Workspace, int Baseline, int Textures) Publish(
+        IEnumerable<(ProjectLayer Layer, Dictionary<string, ModelCatalogEntry> Models)> layers)
     {
         var baselineBones = _indexService.Current.Baseline.ModelBones;
         var baselineTextures = _indexService.Current.Baseline.ModelTextures;
@@ -65,19 +143,8 @@ public sealed class ModelCatalogBuilder
         var parts = _indexService.Current.Baseline.ModelParts.ToBuilder();
 
         var workspaceCount = 0;
-        var reusedLayers = 0;
-        var layerCount = 0;
-
-        // Rank ASCENDING - dependencies first, root project last - so a leaf's own model of the
-        // same filename overwrites the dependency's, matching every other layered lookup. The old
-        // flat config.AssetRoots union was already deps-first; this preserves that order while
-        // making each layer separately cacheable.
-        foreach (var layer in LayersForBones(config))
+        foreach (var (_, models) in layers)
         {
-            var (models, reused) = ModelsForLayer(layer);
-            layerCount++;
-            if (reused) reusedLayers++;
-
             foreach (var (path, entry) in models)
             {
                 mergedBones[path] = [.. entry.Bones];
@@ -93,18 +160,12 @@ public sealed class ModelCatalogBuilder
             }
         }
 
-        if (_logger.IsEnabled(LogLevel.Information))
-            _logger.LogInformation(
-                "Model catalog: {Workspace} workspace model(s) merged with {Baseline} baseline "
-                + "model(s); {Reused} layer(s) reused a snapshot; {Textures} model(s) with texture data",
-                workspaceCount, baselineBones.Count, reusedLayers, mergedTextures.Count);
-        LastBoneCatalog = new BoneCatalogStats(reusedLayers, layerCount);
-
         _indexService.ApplyModelBones(mergedBones.ToImmutable());
         _indexService.ApplyModelTextures(mergedTextures.ToImmutable());
         _indexService.ApplyParticleSystems(particleSystems.ToImmutable());
         _indexService.ApplyModelProxies(proxies.ToImmutable());
         _indexService.ApplyModelParts(parts.ToImmutable());
+        return (workspaceCount, baselineBones.Count, mergedTextures.Count);
     }
 
     /// <summary>
@@ -144,31 +205,71 @@ public sealed class ModelCatalogBuilder
     }
 
     /// <summary>
-    ///     Bones and textures for every model under <paramref name="roots" />. A model that yields
-    ///     no bones is still recorded when it yields textures, and vice versa - the two reads fail
-    ///     independently, and a model whose skeleton will not load still has readable textures.
+    ///     Bones and textures for every model under <paramref name="roots" />, each read as
+    ///     <see cref="ReadModel" /> reads it.
     /// </summary>
     private Dictionary<string, ModelCatalogEntry> ExtractModels(IReadOnlyList<string> roots)
     {
         var models = new Dictionary<string, ModelCatalogEntry>(StringComparer.OrdinalIgnoreCase);
+        var boneLoader = BoneNameExtractor.BoneLoader(_fileHelper.FileSystem);
 
         foreach (var root in roots)
         {
             if (!_fileHelper.FileSystem.Directory.Exists(root)) continue;
 
-            foreach (var (path, names) in BoneNameExtractor.Extract(_fileHelper.FileSystem, root))
-                models[path] = (models.GetValueOrDefault(path) ?? ModelCatalogEntry.Empty) with { Bones = names };
-
-            foreach (var (path, scan) in BoneNameExtractor.ExtractTextures(_fileHelper.FileSystem, root))
-                models[path] = (models.GetValueOrDefault(path) ?? ModelCatalogEntry.Empty) with
-                {
-                    Textures = [.. scan.Textures],
-                    ParticleSystem = scan.Kind == AloFileKind.Particle,
-                    Proxies = [.. scan.Proxies],
-                    Parts = scan.Parts is { } scanned ? [.. scanned] : null
-                };
+            foreach (var file in
+                     _fileHelper.FileSystem.Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                if (IsModel(file) && ReadModel(file, boneLoader) is { } entry)
+                    models[ModelBoneKey.From(file)] = entry;
         }
 
         return models;
+    }
+
+    /// <summary>
+    ///     One model file's entry, for the full pass and a refresh alike: its bones, and what the scan of its
+    ///     bytes finds. The two reads fail independently - a model whose skeleton will not load still has
+    ///     readable textures. Null for a file that cannot be read: empty, or not to be opened, as one still
+    ///     being written is.
+    /// </summary>
+    private ModelCatalogEntry? ReadModel(string path, Func<string, IList<string>?> boneLoader)
+    {
+        byte[] bytes;
+        try
+        {
+            bytes = _fileHelper.FileSystem.File.ReadAllBytes(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        if (bytes.Length == 0) return null;
+
+        IList<string>? bones;
+        try
+        {
+            bones = boneLoader(path);
+        }
+        catch
+        {
+            // Corrupt, unsupported, or not a model: no skeleton, and the scan below still runs.
+            bones = null;
+        }
+
+        var scan = ModelTextureNames.Scan(bytes);
+        return ModelCatalogEntry.Empty with
+        {
+            Bones = bones is { Count: > 0 } ? [.. bones] : ModelCatalogEntry.Empty.Bones,
+            Textures = [.. scan.Textures],
+            ParticleSystem = scan.Kind == AloFileKind.Particle,
+            Proxies = [.. scan.Proxies],
+            Parts = scan.Parts is { } scanned ? [.. scanned] : null
+        };
+    }
+
+    private static bool IsModel(string path)
+    {
+        return path.EndsWith(".alo", StringComparison.OrdinalIgnoreCase);
     }
 }

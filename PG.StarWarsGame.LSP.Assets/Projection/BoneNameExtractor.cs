@@ -127,6 +127,15 @@ public static class BoneNameExtractor
         return result;
     }
 
+    /// <summary>
+    ///     The bone names of one <c>.alo</c> file by its absolute path, read with the engine's ALO loader; it
+    ///     throws for a file that is no readable model. Built once for many files.
+    /// </summary>
+    public static Func<string, IList<string>?> BoneLoader(IFileSystem fileSystem)
+    {
+        return CreateDefaultBoneLoader(fileSystem);
+    }
+
     private static Func<string, IList<string>?> CreateDefaultBoneLoader(IFileSystem fileSystem)
     {
         var services = new ServiceCollection();
