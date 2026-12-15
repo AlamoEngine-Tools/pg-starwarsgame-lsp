@@ -4,16 +4,12 @@
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
@@ -88,18 +84,8 @@ internal static class LuaGlobalScopeAnalyzer
         IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var calls = new List<RequireCall>();
-
-        foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
-        {
-            if (call.Expression is not IdentifierNameSyntax { Name: "require" }) continue;
-
-            var arg = ExtractStringArg(call);
-            if (arg is null) continue;
-
-            var resolved = LuaRequireResolver.Resolve(arg, documents);
-            calls.Add(new RequireCall(arg, resolved, call));
-        }
-
+        foreach (var (call, module, _) in LuaRequireCalls.In(root))
+            calls.Add(new RequireCall(module, LuaRequireResolver.Resolve(module, documents), call));
         return calls;
     }
 
@@ -107,7 +93,9 @@ internal static class LuaGlobalScopeAnalyzer
 
     private static HashSet<string> CollectUsedIdentifiers(SyntaxNode root)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Lua keeps foo and Foo apart: every name of a script is compared with its case. The index files
+        // names for XML, where case does not count, so a name is read off each symbol, never off a key.
+        var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in root.DescendantNodes().OfType<IdentifierNameSyntax>())
             names.Add(id.Name);
         return names;
@@ -135,7 +123,7 @@ internal static class LuaGlobalScopeAnalyzer
         HashSet<string>? heldNames = null;
 
         // Track names already warned about to deduplicate across occurrences.
-        var warned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var warned = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var id in root.DescendantNodes().OfType<IdentifierNameSyntax>())
         {
@@ -153,32 +141,21 @@ internal static class LuaGlobalScopeAnalyzer
 
             if (!warned.Add(name)) continue;
 
-            var span = id.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
             var filename = Path.GetFileNameWithoutExtension(defUris[0]);
 
-            diagnostics.Add(new LspDiagnostic
-            {
-                Severity = DiagnosticIds.LuaGlobalNotRequired.DeclaredLevel.ToLsp(),
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaGlobalNotRequired.ToString()),
-                Message = messages.Format("LuaGlobalScope_DefinedInNotRequired", name, filename),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaGlobalNotRequired, id.GetLocation(),
+                messages.Format("LuaGlobalScope_DefinedInNotRequired", name, filename)));
         }
     }
 
     /// <summary>The Lua globals the given files define, whether shared or not.</summary>
     private static HashSet<string> NamesDefinedIn(GameIndex index, HashSet<string> files)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (id, symbols) in index.WorkspaceDefinitions)
-            if (symbols.Any(s => s.Kind == GameSymbolKind.LuaGlobal && s.Origin is FileOrigin fo &&
-                                 files.Contains(fo.Uri)))
-                names.Add(id);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var symbols in index.WorkspaceDefinitions.Values)
+        foreach (var s in symbols)
+            if (s.Kind == GameSymbolKind.LuaGlobal && s.Origin is FileOrigin fo && files.Contains(fo.Uri))
+                names.Add(s.Id);
         return names;
     }
 
@@ -230,8 +207,8 @@ internal static class LuaGlobalScopeAnalyzer
     private static Dictionary<string, List<string>> BuildLuaGlobalsMap(
         GameIndex index, string documentUri, IReadOnlySet<string> sharedUris)
     {
-        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (id, symbols) in index.WorkspaceDefinitions)
+        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var symbols in index.WorkspaceDefinitions.Values)
         foreach (var sym in symbols)
         {
             if (sym.Kind != GameSymbolKind.LuaGlobal) continue;
@@ -239,8 +216,8 @@ internal static class LuaGlobalScopeAnalyzer
             if (string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase)) continue;
             if (!sharedUris.Contains(fo.Uri)) continue;
 
-            if (!map.TryGetValue(id, out var uris))
-                map[id] = uris = new List<string>(1);
+            if (!map.TryGetValue(sym.Id, out var uris))
+                map[sym.Id] = uris = new List<string>(1);
             if (!uris.Contains(fo.Uri, StringComparer.OrdinalIgnoreCase))
                 uris.Add(fo.Uri);
         }
@@ -274,20 +251,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             if (hasUsedGlobal) continue;
 
-            var span = callNode.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
-
-            diagnostics.Add(new LspDiagnostic
-            {
-                Severity = DiagnosticIds.LuaUnusedRequire.DeclaredLevel.ToLsp(),
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
-                Message = messages.Format("LuaGlobalScope_UnusedRequire", arg),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaUnusedRequire, callNode.GetLocation(),
+                messages.Format("LuaGlobalScope_UnusedRequire", arg)));
         }
     }
 
@@ -311,20 +276,8 @@ internal static class LuaGlobalScopeAnalyzer
 
             if (!transitiveOfRequired.Contains(documentUri)) continue;
 
-            var span = callNode.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
-
-            diagnostics.Add(new LspDiagnostic
-            {
-                Severity = DiagnosticIds.LuaCyclicRequire.DeclaredLevel.ToLsp(),
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaCyclicRequire.ToString()),
-                Message = messages.Format("LuaGlobalScope_CyclicRequire", arg),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaCyclicRequire, callNode.GetLocation(),
+                messages.Format("LuaGlobalScope_CyclicRequire", arg)));
         }
     }
 
@@ -337,7 +290,7 @@ internal static class LuaGlobalScopeAnalyzer
         IReadOnlySet<string> sharedUris,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
-        var requiredGlobalNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var requiredGlobalNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var uri in transitiveRequiredUris)
         {
             if (!sharedUris.Contains(uri)) continue;
@@ -358,20 +311,8 @@ internal static class LuaGlobalScopeAnalyzer
                     .StartsWith("---@Override", StringComparison.OrdinalIgnoreCase));
             if (hasOverride) continue;
 
-            var nameSpan = simpleName.Name.GetLocation().GetLineSpan();
-            var start = nameSpan.StartLinePosition;
-            var end = nameSpan.EndLinePosition;
-
-            diagnostics.Add(new LspDiagnostic
-            {
-                Severity = DiagnosticIds.LuaRequiredGlobalOverridden.DeclaredLevel.ToLsp(),
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaRequiredGlobalOverridden.ToString()),
-                Message = messages.Format("LuaGlobalScope_OverridesRequired", name),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaRequiredGlobalOverridden,
+                simpleName.Name.GetLocation(), messages.Format("LuaGlobalScope_OverridesRequired", name)));
         }
     }
 
@@ -421,21 +362,8 @@ internal static class LuaGlobalScopeAnalyzer
                     return t.Contains(thisUri);
                 })!.Arg;
 
-            var span = callNode.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
-
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaRedundantRequire.ToString()),
-                Severity = DiagnosticIds.LuaRedundantRequire.DeclaredLevel.ToLsp(),
-                Message =
-                    messages.Format("LuaGlobalScope_RedundantRequire", arg, coveringArg),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaRedundantRequire, callNode.GetLocation(),
+                messages.Format("LuaGlobalScope_RedundantRequire", arg, coveringArg)));
         }
     }
 
@@ -460,20 +388,8 @@ internal static class LuaGlobalScopeAnalyzer
             }
 
             var firstLine = first.Node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-            var span = rc.Node.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
-
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaDuplicateRequire.ToString()),
-                Severity = DiagnosticIds.LuaDuplicateRequire.DeclaredLevel.ToLsp(),
-                Message = messages.Format("LuaGlobalScope_DuplicateRequire", rc.Arg, firstLine),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaDuplicateRequire, rc.Node.GetLocation(),
+                messages.Format("LuaGlobalScope_DuplicateRequire", rc.Arg, firstLine)));
         }
     }
 
@@ -493,18 +409,9 @@ internal static class LuaGlobalScopeAnalyzer
                 .Order(StringComparer.Ordinal).FirstOrDefault();
             if (other is null) continue;
 
-            var span = callNode.GetLocation().GetLineSpan();
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString()),
-                Severity = DiagnosticIds.LuaRequiredUnderTwoSpellings.DeclaredLevel.ToLsp(),
-                Message = messages.Format("LuaGlobalScope_RequiredUnderTwoSpellings", arg,
-                    Path.GetFileName(Uri.UnescapeDataString(resolvedUri)), other),
-                Range = new LspRange(
-                    new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
-                    new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character)),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaRequiredUnderTwoSpellings, callNode.GetLocation(),
+                messages.Format("LuaGlobalScope_RequiredUnderTwoSpellings", arg,
+                    Path.GetFileName(Uri.UnescapeDataString(resolvedUri)), other)));
         }
     }
 
@@ -537,33 +444,19 @@ internal static class LuaGlobalScopeAnalyzer
         }
     }
 
-    // ── utilities ─────────────────────────────────────────────────────────────
-
-    private static string? ExtractStringArg(FunctionCallExpressionSyntax call)
-    {
-        if (call.Argument is StringFunctionArgumentSyntax strArg)
-            return strArg.Expression.Token.ValueText;
-
-        if (call.Argument is ExpressionListFunctionArgumentSyntax exprList &&
-            exprList.Expressions.FirstOrDefault() is LiteralExpressionSyntax lit)
-            return lit.Token.ValueText;
-
-        return null;
-    }
-
     // ── locally bound names ───────────────────────────────────────────────────
 
     private static HashSet<string> CollectLocallyBoundNames(
         SyntaxNode root, GameIndex index, string documentUri)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.Ordinal);
 
         // 1. Globals declared in this file (from the workspace index).
-        foreach (var (id, syms) in index.WorkspaceDefinitions)
-            if (syms.Any(s => s.Kind == GameSymbolKind.LuaGlobal &&
-                              s.Origin is FileOrigin fo &&
-                              string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase)))
-                names.Add(id);
+        foreach (var syms in index.WorkspaceDefinitions.Values)
+        foreach (var s in syms)
+            if (s.Kind == GameSymbolKind.LuaGlobal && s.Origin is FileOrigin fo &&
+                string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase))
+                names.Add(s.Id);
 
         // 2. Local variable declarations: local x, y = ...
         foreach (var lv in root.DescendantNodes().OfType<LocalVariableDeclarationStatementSyntax>())

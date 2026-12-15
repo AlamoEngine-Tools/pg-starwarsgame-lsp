@@ -32,11 +32,12 @@ public static class LuaGlobalRenameBuilder
         // The files the rename edits, as the index spells them: each is searched for uses by value.
         var files = new HashSet<string>(StringComparer.Ordinal);
 
-        // Definition edits - find `function <id>(` in the definition file.
+        // Definition edits - find `function <id>(` in the definition file. The index files names for XML,
+        // where case does not count; Lua keeps foo and Foo apart, so each lookup keeps the exact name only.
         if (index.WorkspaceDefinitions.TryGetValue(id, out var defs))
             foreach (var sym in defs)
             {
-                if (sym.Kind != GameSymbolKind.LuaGlobal) continue;
+                if (sym.Kind != GameSymbolKind.LuaGlobal || !IsNamed(sym.Id, id)) continue;
                 if (sym.Origin is not FileOrigin fo || !inScope(fo.Uri)) continue;
                 var parsed = parseCache.GetOrParse(fo.Uri);
                 if (parsed is null) continue;
@@ -50,7 +51,8 @@ public static class LuaGlobalRenameBuilder
         if (index.WorkspaceReferences.TryGetValue(id, out var refs))
             foreach (var r in refs)
             {
-                if (r.ExpectedKind != GameSymbolKind.LuaGlobal || !inScope(r.DocumentUri)) continue;
+                if (r.ExpectedKind != GameSymbolKind.LuaGlobal || !IsNamed(r.TargetId, id) || !inScope(r.DocumentUri))
+                    continue;
                 AddEdit(changes, r.DocumentUri, new TextEdit
                 {
                     NewText = newName,
@@ -87,8 +89,14 @@ public static class LuaGlobalRenameBuilder
     public static bool IsLeafOwned(string id, GameIndex index, Func<string, bool> inScope)
     {
         if (!index.WorkspaceDefinitions.TryGetValue(id, out var defs)) return false;
-        var mine = defs.Where(s => s.Origin is not FileOrigin fo || inScope(fo.Uri)).ToList();
+        var mine = defs.Where(s => IsNamed(s.Id, id) && (s.Origin is not FileOrigin fo || inScope(fo.Uri))).ToList();
         return mine.Count > 0 && mine.All(s => s.Origin is FileOrigin && index.IsLeafSymbol(s));
+    }
+
+    /// <summary>Whether a name in a script is <paramref name="id" />: Lua compares names with their case.</summary>
+    private static bool IsNamed(string name, string id)
+    {
+        return string.Equals(name, id, StringComparison.Ordinal);
     }
 
     internal static LspRange? FindFunctionNameRange(SyntaxTree tree, string globalName)
@@ -98,7 +106,7 @@ public static class LuaGlobalRenameBuilder
         foreach (var funcDecl in root.DescendantNodes().OfType<FunctionDeclarationStatementSyntax>())
         {
             if (funcDecl.Name is not SimpleFunctionNameSyntax simpleName) continue;
-            if (!string.Equals(simpleName.Name.Text, globalName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsNamed(simpleName.Name.Text, globalName)) continue;
 
             var span = simpleName.Name.GetLocation().GetLineSpan();
             var start = span.StartLinePosition;
