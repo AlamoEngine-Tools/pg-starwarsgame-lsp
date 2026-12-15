@@ -100,8 +100,23 @@ public sealed class HardpointCollisionMeshTest
     [Fact]
     public void The_mesh_comparison_ignores_case()
     {
-        const string text = """<X><SpaceUnit Name="SHIP"><HardPoints>HP_A, HP_B</HardPoints>""" +
-                            """</SpaceUnit></X>""";
+        SharedMesh("HP_A, HP_B");
+    }
+
+    /// <summary>The finding underlines the name in the list, not the same name in a comment before it.</summary>
+    [Fact]
+    public void The_hardpoint_is_underlined_where_the_list_names_it()
+    {
+        const string list = "<!--HP_A, HP_B,--> HP_A, <!--HP_B,--> HP_B";
+        var (text, fact) = SharedMesh(list);
+
+        Assert.Equal((0, text.LastIndexOf("HP_B", StringComparison.Ordinal), "HP_B".Length),
+            (fact.Line, fact.Column, fact.Length));
+    }
+
+    private static (string Text, HardpointUnhittableFact Fact) SharedMesh(string list)
+    {
+        var text = $"""<X><SpaceUnit Name="SHIP"><HardPoints>{list}</HardPoints></SpaceUnit></X>""";
 
         var source = new HardpointTagSource()
             .With("HP_A", new VariantTag("Is_Destroyable", "Yes", "", 0),
@@ -109,7 +124,8 @@ public sealed class HardpointCollisionMeshTest
             .With("HP_B", new VariantTag("Is_Destroyable", "Yes", "", 0),
                 new VariantTag("Collision_Mesh", "SHARED_COLL", "", 0));
 
-        Assert.Single(Produce(text, source, Sym("SHIP", "GameObjectType")).OfType<HardpointUnhittableFact>());
+        return (text, Assert.Single(Produce(text, source, Sym("SHIP", "GameObjectType"))
+            .OfType<HardpointUnhittableFact>()));
     }
 
     /// <summary>

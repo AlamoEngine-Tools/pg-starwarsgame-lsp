@@ -9,6 +9,7 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Xml.Parsing;
 using PG.StarWarsGame.LSP.Xml.Tests.Fakes;
+using PG.StarWarsGame.LSP.Xml.Tests.Util;
 
 namespace PG.StarWarsGame.LSP.Xml.Tests.Parsing;
 
@@ -49,6 +50,23 @@ public sealed class XmlStorySymbolCollectionTest
 
         var flag = Assert.Single(index.Symbols, s => s.TypeName == "StoryFlag");
         Assert.Equal("REBEL_TRAP_SET", flag.Id);
+    }
+
+    /// <summary>A name in a comment is none the game reads, and the one beside it keeps its place.</summary>
+    [Fact]
+    public async Task AParamWithAComment_NamesWhatTheGameReads_WhereItIsWritten()
+    {
+        foreach (var written in CommentedValues.Of("Alpha"))
+        {
+            var xml = "<Story>\r\n<Event Name=\"E\">\r\n<Reward_Type>SPAWN_UNIT</Reward_Type>\r\n" +
+                      $"<Reward_Param1>{written}</Reward_Param1>\r\n</Event>\r\n</Story>";
+            var index = await ParseAsync(xml);
+
+            var reference = Assert.Single(index.References);
+            Assert.Equal("Alpha", reference.TargetId);
+            Assert.Equal("Alpha",
+                CommentedValues.TextAt(xml, reference.Line, reference.Column, reference.Length));
+        }
     }
 
     // TRIGGER_AI's first parameter names an AI story trigger, which the game keeps apart from the

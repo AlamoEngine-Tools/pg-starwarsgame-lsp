@@ -60,7 +60,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
             else
                 continue;
 
-            var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+            var (line, column) = fact.PositionOf(offset);
             yield return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = token.Length };
         }
     }

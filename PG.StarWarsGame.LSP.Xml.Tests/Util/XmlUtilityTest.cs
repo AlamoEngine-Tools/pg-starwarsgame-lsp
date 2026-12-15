@@ -259,6 +259,47 @@ public sealed class XmlUtilityTest
         Assert.Equal(viaOffset, whole);
     }
 
+    /// <summary>A comment before or after a value is no part of it, so the value's span leaves it out.</summary>
+    [Fact]
+    public void GetValuePosition_LeavesOutTheCommentsAroundTheValue()
+    {
+        foreach (var written in CommentedValues.Of("bar"))
+        {
+            var text = $"<Root>\r\n<Foo>{written}</Foo>\r\n</Root>";
+            XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+            var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+            Assert.Equal("bar", CommentedValues.TextAt(text, line, col, len));
+        }
+    }
+
+    /// <summary>The game joins the text around a comment, so the value runs from one side to the other.</summary>
+    [Fact]
+    public void GetValuePosition_ACommentInsideTheValue_IsSpanned()
+    {
+        const string text = "<Root>\n<Foo>1.<!-- joined -->5</Foo>\n</Root>";
+        XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+        var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+        Assert.Equal("1.<!-- joined -->5", CommentedValues.TextAt(text, line, col, len));
+    }
+
+    /// <summary>An element that says nothing has an empty span, where its content ends.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("<!-- nothing -->")]
+    public void GetValuePosition_NoValue_IsEmpty(string inner)
+    {
+        var text = $"<Root>\n<Foo>{inner}</Foo>\n</Root>";
+        XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+        var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+        Assert.Equal((1, "<Foo>".Length + inner.Length, 0), (line, col, len));
+    }
+
     // ── FindEnclosingElement ──────────────────────────────────────────────────
 
     [Fact]

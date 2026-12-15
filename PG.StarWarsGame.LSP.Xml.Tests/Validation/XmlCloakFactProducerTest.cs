@@ -126,6 +126,21 @@ public sealed class XmlCloakFactProducerTest
         Assert.Equal("turret.alo", fact.AttachedModel);
     }
 
+    /// <summary>The finding underlines the name in the list, not the same name in a comment before it.</summary>
+    [Fact]
+    public void ForceCloakWithAHardpointThatAttachesAModel_UnderlinesTheNameTheListReads()
+    {
+        const string text = "<X><GroundInfantry Name=\"UNIT\"><HardPoints><!--HP_TURRET,--> HP_TURRET</HardPoints>"
+                            + ForceCloak + "</GroundInfantry></X>";
+
+        var fact = Assert.Single(
+            Produce(ForceCloak, ["Root", "Unit_BaseMesh", "Stealth"], hardpointModel: "turret.alo", text: text)
+                .OfType<ForceCloakKeepsAttachedModelFact>());
+
+        Assert.Equal((0, text.LastIndexOf("HP_TURRET", StringComparison.Ordinal), "HP_TURRET".Length),
+            (fact.Line, fact.Column, fact.Length));
+    }
+
     [Fact]
     public void StealthWithAHardpointThatAttachesAModel_IsSilent()
     {
@@ -259,7 +274,8 @@ public sealed class XmlCloakFactProducerTest
         string? hardpointModel = "",
         bool withHardpoint = true,
         bool written = false,
-        IEnumerable<ModelPart>? parts = null)
+        IEnumerable<ModelPart>? parts = null,
+        string? text = null)
     {
         var unit = new GameSymbol("UNIT", GameSymbolKind.XmlObject, "GameObjectType",
             new FileOrigin(Uri, 0, 0), null);
@@ -308,7 +324,7 @@ public sealed class XmlCloakFactProducerTest
             ModelParts = partMap
         };
 
-        var text = written ? WrittenText : """<X><GroundInfantry Name="UNIT"></GroundInfantry></X>""";
+        text ??= written ? WrittenText : """<X><GroundInfantry Name="UNIT"></GroundInfantry></X>""";
 
         return new XmlCloakFactProducer(ModelSchema(), source)
             .Produce(Uri, ParsedXmlDocument.Parse(text), index);

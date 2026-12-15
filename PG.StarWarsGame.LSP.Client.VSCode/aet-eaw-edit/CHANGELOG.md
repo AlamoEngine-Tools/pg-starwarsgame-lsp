@@ -432,6 +432,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   project that extends another rewrote the members in the referenced project's files too. Only the members of
   the project itself are rewritten
   ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181))
+- **Rename writing into a comment** - a comment in a list of names, such as `<!--Old_Cruiser,-->`, moved the
+  place of every name after it. Rename changed the comment instead of the name, and Go to Definition, hover, and
+  the underline of a problem landed beside the name. A name is found where it is written
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

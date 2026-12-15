@@ -30,7 +30,7 @@ public abstract class CommaSeparatedPairHandlerBase : SingleValueTypeHandlerBase
         if (PairSlotSpan(fact.RawValue, slotIndex) is not { } span)
             return result;
 
-        var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, span.Offset);
+        var (line, column) = fact.PositionOf(span.Offset);
         return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = span.Length };
     }
 
@@ -42,7 +42,7 @@ public abstract class CommaSeparatedPairHandlerBase : SingleValueTypeHandlerBase
     protected static XmlDiagnosticResult AtToken(
         XmlDiagnosticResult result, XmlTagValueFact fact, int offset, int length)
     {
-        var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+        var (line, column) = fact.PositionOf(offset);
         return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = length };
     }
 

@@ -840,9 +840,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (trimmed.Length == 0) continue;
 
                 // Tag-value cursor position
-                var tokenOffset = innerText.IndexOf(trimmed, StringComparison.Ordinal);
-                var absPos = child.InnerStartIndex + tokenOffset;
-                var (tagLine, tagColumn) = lineIndex.GetPosition(absPos);
+                var (tagLine, tagColumn, tagLength) = XmlUtility.GetValuePosition(child, lineIndex);
 
                 // Parent-name navigation target
                 var memberTypeName = tagDef.ObjectType?.TypeName;
@@ -862,7 +860,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 memberships.Add(new DocumentGroupMembership(
                     new GroupMembership(trimmed, memberTypeName,
                         new FileOrigin(documentUri, memberLine, memberColumn)),
-                    tagLine, tagColumn, trimmed.Length));
+                    tagLine, tagColumn, tagLength));
             }
         }
 

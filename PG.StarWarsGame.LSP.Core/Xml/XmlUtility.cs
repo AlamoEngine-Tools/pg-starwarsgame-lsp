@@ -361,35 +361,104 @@ public static class XmlUtility
     }
 
     /// <summary>
-    ///     Position and length of an element's whole trimmed inner-text value - the "highlight the
-    ///     value, not the tag" anchor a diagnostic points at when a leaf value is wrong. The start skips
-    ///     whitespace inside the element and the length is the trimmed value's source span. Always
-    ///     compute value ranges through this (or <see cref="GetInnerOffsetValuePosition" /> for one item
-    ///     of a list value): both use the document <paramref name="lineIndex" /> and the element's
-    ///     native <c>InnerStartIndex</c>, not HAP's per-node line/column, which is unreliable for nested
-    ///     elements and yields invalid ranges the client silently drops. Returns a zero-length span at
-    ///     the end of the inner content when the element has no non-whitespace value.
+    ///     Where a part of an element's value is written, as offsets into the document. The value is the
+    ///     element's <c>InnerText</c>, which is what the game reads: every comment in it cut out and the
+    ///     text on both sides joined. So an offset into the value is no offset into the file once a
+    ///     comment stands before it, and nothing but this may turn one into the other.
+    /// </summary>
+    /// <param name="node">The element.</param>
+    /// <param name="offset">Where the part starts in the value, untrimmed.</param>
+    /// <param name="length">How long it is in the value. A part with a comment inside spans the comment too.</param>
+    public static (int Start, int End) GetValueSourceSpan(HtmlNode node, int offset, int length)
+    {
+        var start = GetValueSourceOffset(node, offset);
+        return (start, length > 0 ? GetValueSourceOffset(node, offset + length - 1) + 1 : start);
+    }
+
+    private static int GetValueSourceOffset(HtmlNode node, int offset)
+    {
+        // Nearly every value is one piece of text.
+        if (node.FirstChild is { NodeType: HtmlNodeType.Text, NextSibling: null })
+            return node.InnerStartIndex + offset;
+
+        var end = node.InnerStartIndex;
+        foreach (var text in node.Descendants().Where(n => n.NodeType == HtmlNodeType.Text))
+        {
+            var length = text.InnerText.Length;
+            if (offset < length) return text.StreamPosition + offset;
+            offset -= length;
+            end = text.StreamPosition + length;
+        }
+
+        return end + offset;
+    }
+
+    /// <summary>
+    ///     Where the trimmed value of an element goes on after each comment inside it, as the offset into
+    ///     the trimmed value and the position of that character (0-based). Empty for a value written in
+    ///     one piece. For an observation that outlives the parsed document and still has to place a part
+    ///     of the value.
+    /// </summary>
+    public static IReadOnlyList<(int Offset, int Line, int Column)> GetValueContinuations(
+        HtmlNode node, LineOffsetIndex lineIndex)
+    {
+        if (node.FirstChild is null or { NextSibling: null }) return [];
+
+        var value = node.InnerText;
+        var leading = value.Length - value.TrimStart().Length;
+        var trimmed = value.Trim().Length;
+        var continuations = new List<(int Offset, int Line, int Column)>();
+        var offset = -leading;
+        foreach (var text in node.Descendants().Where(n => n.NodeType == HtmlNodeType.Text))
+        {
+            if (offset > 0 && offset < trimmed)
+            {
+                var (line, column) = lineIndex.GetPosition(text.StreamPosition);
+                continuations.Add((offset, line, column));
+            }
+
+            offset += text.InnerText.Length;
+        }
+
+        return continuations;
+    }
+
+    /// <summary>
+    ///     Position and length of an element's whole trimmed value - the "highlight the value, not the
+    ///     tag" anchor a diagnostic points at when a leaf value is wrong. The whitespace and the comments
+    ///     before and after the value are left out. Always compute value ranges through this (or
+    ///     <see cref="GetInnerOffsetValuePosition" /> for one item of a list value): both use the document
+    ///     <paramref name="lineIndex" />, not HAP's per-node line/column, which is unreliable for nested
+    ///     elements and yields invalid ranges the client silently drops. Returns a zero-length span at the
+    ///     end of the inner content when the element has no non-whitespace value.
     /// </summary>
     public static (int Line, int Column, int Length) GetValuePosition(HtmlNode node, LineOffsetIndex lineIndex)
     {
-        var innerHtml = node.InnerHtml;
-        var leading = innerHtml.Length - innerHtml.TrimStart().Length;
-        return GetInnerOffsetValuePosition(node, leading, innerHtml.Trim().Length, lineIndex);
+        var value = node.InnerText;
+        var trimmed = value.Trim().Length;
+        if (trimmed == 0)
+        {
+            var (line, column) = lineIndex.GetPosition(node.InnerStartIndex + node.InnerHtml.Length);
+            return (line, column, 0);
+        }
+
+        return GetInnerOffsetValuePosition(node, value.Length - value.TrimStart().Length, trimmed, lineIndex);
     }
 
     /// <summary>
     ///     Position of a single value token at <paramref name="innerOffset" /> characters into an
-    ///     element's inner content, with the given <paramref name="length" />. The list-valued companion
+    ///     element's <c>InnerText</c>, with the given <paramref name="length" />. The list-valued companion
     ///     to <see cref="GetValuePosition" />: for a space/comma-separated tag, the offset and length of
     ///     each item come from <see cref="SplitListWithOffsets" />, so each item is highlighted
-    ///     individually rather than the whole tag. Shares the same <c>InnerStartIndex</c> +
-    ///     <paramref name="lineIndex" /> basis, so list-item and whole-value ranges can never drift apart.
+    ///     individually rather than the whole tag. Both go through <see cref="GetValueSourceSpan" />, so
+    ///     list-item and whole-value ranges can never drift apart.
     /// </summary>
     public static (int Line, int Column, int Length) GetInnerOffsetValuePosition(
         HtmlNode node, int innerOffset, int length, LineOffsetIndex lineIndex)
     {
-        var (line, column) = lineIndex.GetPosition(node.InnerStartIndex + innerOffset);
-        return (line, column, length);
+        var (start, end) = GetValueSourceSpan(node, innerOffset, length);
+        var (line, column) = lineIndex.GetPosition(start);
+        return (line, column, end - start);
     }
 
     /// <summary>
