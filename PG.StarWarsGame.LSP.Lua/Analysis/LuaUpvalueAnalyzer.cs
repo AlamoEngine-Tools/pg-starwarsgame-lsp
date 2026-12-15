@@ -6,13 +6,10 @@ using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using Location = OmniSharp.Extensions.LanguageServer.Protocol.Models.Location;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -57,7 +54,8 @@ internal static class LuaUpvalueAnalyzer
 
     private static Dictionary<string, LocalInfo> CollectFileLevelLocals(SyntaxNode root)
     {
-        var locals = new Dictionary<string, LocalInfo>(StringComparer.OrdinalIgnoreCase);
+        // Lua keeps foo and Foo apart: a name is compared with its case, here and below.
+        var locals = new Dictionary<string, LocalInfo>(StringComparer.Ordinal);
 
         foreach (var localDecl in root.DescendantNodes().OfType<LocalVariableDeclarationStatementSyntax>())
         {
@@ -113,7 +111,7 @@ internal static class LuaUpvalueAnalyzer
     // parameters + local declarations at any depth inside the function body.
     private static HashSet<string> CollectOwnLocals(FunctionDeclarationStatementSyntax funcDecl)
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.Ordinal);
 
         // Parameters
         CollectParameterNames(funcDecl.Parameters, names);
@@ -153,7 +151,7 @@ internal static class LuaUpvalueAnalyzer
         string? documentUri,
         IMessageCatalog messages)
     {
-        var warned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var warned = new HashSet<string>(StringComparer.Ordinal);
         var funcLine = funcDecl.GetLocation().GetLineSpan().StartLinePosition.Line;
 
         foreach (var id in funcDecl.DescendantNodes().OfType<IdentifierNameSyntax>())
@@ -163,10 +161,6 @@ internal static class LuaUpvalueAnalyzer
             if (!fileLevelLocals.TryGetValue(name, out var info)) continue;
             if (info.Suppressed) continue;
             if (!warned.Add(name)) continue;
-
-            var span = id.GetLocation().GetLineSpan();
-            var start = span.StartLinePosition;
-            var end = span.EndLinePosition;
 
             Container<DiagnosticRelatedInformation>? relatedInfo = null;
             if (documentUri is not null)
@@ -193,17 +187,9 @@ internal static class LuaUpvalueAnalyzer
                     });
             }
 
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaEngineUpvalue.ToString()),
-                Severity = DiagnosticIds.LuaEngineUpvalue.DeclaredLevel.ToLsp(),
-                Message = messages.Format("LuaUpvalue_Captured", name, functionName),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character),
-                    new LspPosition(end.Line, end.Character)),
-                RelatedInformation = relatedInfo,
-                Source = AppProperties.LspServerId
-            });
+            var captured = LuaDiagnostic.At(DiagnosticIds.LuaEngineUpvalue, id.GetLocation(),
+                messages.Format("LuaUpvalue_Captured", name, functionName));
+            diagnostics.Add(captured with { RelatedInformation = relatedInfo });
         }
     }
 

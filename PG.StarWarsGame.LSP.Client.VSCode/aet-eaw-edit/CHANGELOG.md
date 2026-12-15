@@ -463,6 +463,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **`gameconstants.xml` changed on disk** - a change made outside the editor, such as a checkout, reached
   the lists of values the file defines but not its other values, such as the encyclopedia offsets, until
   the project was loaded again
+- **Lua names in another case** - Lua keeps `foo` and `Foo` apart. Renaming one renamed the other too, a
+  local or global `foo` hid a missing `require` for `Foo`, and the captured-local check mixed the two. A
+  name in a script is now compared with its case
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

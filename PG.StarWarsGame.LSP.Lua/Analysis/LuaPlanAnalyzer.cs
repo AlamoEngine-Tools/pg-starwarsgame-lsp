@@ -3,12 +3,9 @@
 
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -53,17 +50,10 @@ internal static class LuaPlanAnalyzer
             // The range covers the name inside the quotes.
             var span = token.GetLocation().GetLineSpan();
             var start = span.StartLinePosition;
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaPlanThreadFunctionMissing.ToString()),
-                Severity = DiagnosticIds.LuaPlanThreadFunctionMissing.DeclaredLevel.ToLsp(),
-                Message =
-                    messages.Format("LuaPlan_NoThreadFunction", name, expected),
-                Range = new LspRange(
-                    new LspPosition(start.Line, start.Character + 1),
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaPlanThreadFunctionMissing,
+                new LspRange(new LspPosition(start.Line, start.Character + 1),
                     new LspPosition(start.Line, start.Character + 1 + name.Length)),
-                Source = AppProperties.LspServerId
-            });
+                messages.Format("LuaPlan_NoThreadFunction", name, expected)));
         }
 
         return diagnostics;
