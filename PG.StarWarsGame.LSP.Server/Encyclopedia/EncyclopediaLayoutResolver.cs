@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Server.Encyclopedia;
@@ -218,16 +218,12 @@ public sealed class EncyclopediaLayoutResolver
     private static bool? Boolean(IReadOnlyDictionary<string, string> tags, string tagName)
     {
         var raw = Text(tags, tagName);
-        return raw is null ? null : bool.TryParse(raw, out var parsed) ? parsed : null;
+        return EngineBoolean.IsValid(raw) ? EngineBoolean.IsTrue(raw) : null;
     }
 
     private static double? Number(IReadOnlyDictionary<string, string> tags, string tagName)
     {
-        var raw = Text(tags, tagName);
-        return raw is not null
-               && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : null;
+        return EngineNumber.ReadDouble(Text(tags, tagName));
     }
 
     /// <summary>Reads a two-number tag such as <c>Size</c> or <c>Offset</c>, falling back as a unit.</summary>
@@ -277,7 +273,7 @@ public sealed class EncyclopediaLayoutResolver
         var values = new double[tokens.Length];
         for (var i = 0; i < tokens.Length; i++)
         {
-            if (!double.TryParse(tokens[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (EngineNumber.ReadDouble(tokens[i]) is not { } parsed)
                 return null;
             values[i] = parsed;
         }

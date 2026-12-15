@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Schema;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
@@ -16,7 +15,7 @@ internal static class LenientIntParser
 {
     public static bool TryParse(string token, out int value, out bool wasFloat)
     {
-        if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+        if (EngineNumber.TryParseInt(token, out value))
         {
             wasFloat = false;
             return true;

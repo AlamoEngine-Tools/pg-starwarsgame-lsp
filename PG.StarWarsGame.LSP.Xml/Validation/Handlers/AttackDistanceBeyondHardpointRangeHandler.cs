@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
@@ -101,9 +102,9 @@ public sealed class AttackDistanceBeyondHardpointRangeHandler : XmlDiagnosticsHa
 
     private static bool TryNumber(string? text, out double value)
     {
-        value = 0;
-        return text is not null
-               && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        var read = EngineNumber.ReadDouble(text);
+        value = read ?? 0;
+        return read is not null;
     }
 
     private static string Format(double value)

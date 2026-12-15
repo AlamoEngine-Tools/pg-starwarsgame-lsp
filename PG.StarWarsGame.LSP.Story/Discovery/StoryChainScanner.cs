@@ -153,10 +153,10 @@ public sealed class StoryChainScanner
                 case "starting_forces" when parts.Length >= 3:
                     forces.Add(new StoryStartingForce(parts[0], parts[1], parts[2]));
                     break;
-                case "starting_tech_level" when parts.Length >= 2 && int.TryParse(parts[1], out var level):
+                case "starting_tech_level" when parts.Length >= 2 && EngineNumber.ReadInt(parts[1]) is { } level:
                     tech[parts[0]] = level;
                     break;
-                case "starting_credits" when parts.Length >= 2 && int.TryParse(parts[1], out var amount):
+                case "starting_credits" when parts.Length >= 2 && EngineNumber.ReadInt(parts[1]) is { } amount:
                     credits[parts[0]] = amount;
                     break;
                 case "home_location" when parts.Length >= 2:

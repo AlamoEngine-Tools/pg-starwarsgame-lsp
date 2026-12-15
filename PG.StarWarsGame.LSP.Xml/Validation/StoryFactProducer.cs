@@ -93,7 +93,7 @@ public sealed class StoryFactProducer(
         var chapterNode = FindChild(eventNode, "Story_Chapter");
         int? chapter = null;
         var (chapterLine, chapterColumn, chapterLength) = (-1, -1, 0);
-        if (chapterNode is not null && int.TryParse(chapterNode.InnerText.Trim(), out var parsed))
+        if (chapterNode is not null && EngineNumber.ReadInt(chapterNode.InnerText) is { } parsed)
         {
             chapter = parsed;
             (chapterLine, chapterColumn, chapterLength) = XmlUtility.GetValuePosition(chapterNode, lineIndex);

@@ -1,8 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
@@ -58,8 +58,8 @@ public sealed class SpecialWeaponIndexHandler : XmlDiagnosticsHandler<XmlTagValu
                     Id: DiagnosticIds.SpecialWeaponIndex)
             ];
 
-        // Not a number is the value validator's finding.
-        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index)) return [];
+        // Not a number is the value validator's finding; 3.0 is index 3 to the game.
+        if (EngineNumber.ReadInt(text) is not { } index) return [];
         if (index is >= 0 and < MaxSpecialWeapons) return [];
 
         return

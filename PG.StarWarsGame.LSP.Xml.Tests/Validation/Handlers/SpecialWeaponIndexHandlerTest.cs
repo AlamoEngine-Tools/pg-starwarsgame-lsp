@@ -85,6 +85,15 @@ public sealed class SpecialWeaponIndexHandlerTest
         Assert.Contains("0 to 2", d.Message);
     }
 
+    /// <summary>The game reads the index as a whole number, so <c>3.0</c> is index 3.</summary>
+    [Fact]
+    public void Index_written_as_a_float_is_read_as_the_game_reads_it()
+    {
+        var fact = XmlHandlerTestFixtures.MakeFact(WeaponTag(), "W");
+
+        Assert.Single(Sut.Handle(fact, CtxWith("W", ("Special_Weapon_Index", "3.0"))));
+    }
+
     // The engine builds B, but the command bar reads only A, so B never gets a button and cannot be
     // fired. The tag's deprecation already says so; a second warning about a weapon nobody can use is noise.
     [Fact]

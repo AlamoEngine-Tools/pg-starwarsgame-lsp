@@ -438,6 +438,16 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Rename leaving the definition behind** - an object whose definition writes `name=` in lower case, puts
   spaces around the `=` or inside the quotes, or puts the name on a line of its own kept its old name while
   every reference changed. A rename now changes every place or none, and says which line stopped it
+- **Numbers in the format of a Windows set to another language** - on a German Windows the preview read a
+  damage threshold of `0.66` as 66 and dropped the damage table, on a Swedish Windows a suggested fix wrote
+  its minus sign as a character the game cannot read, and on a Thai Windows the bug report dated the
+  baseline in the Buddhist era. Numbers are read and written in the game's format on every machine
+- **`2.0f` and `Yes` ignored** - a value such as `2.0f` passed the number check and was then skipped by the
+  preview, the encyclopedia card, five checks and the story simulator, and `Yes` or `No` in an
+  encyclopedia layout switch was ignored. Every reader takes a number and a switch as the game does
+- **Story simulator flag rewards** - a `SET_FLAG` or `INCREMENT_FLAG` amount written `5.0` wrote 1, and
+  the values offered for a battle read a list of flags as one flag. The run and the offered values read a
+  reward the same way
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

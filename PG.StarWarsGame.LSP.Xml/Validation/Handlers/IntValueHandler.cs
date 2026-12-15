@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 
@@ -16,12 +17,12 @@ public sealed class IntValueHandler : NumberValueHandlerBase
     protected override IEnumerable<XmlDiagnosticResult> HandlePrecise(
         XmlTagValueFact fact, string trimmed, double floatVal, DiagnosticsContext ctx)
     {
-        if (int.TryParse(trimmed, out _))
+        if (EngineNumber.TryParseInt(trimmed, out _))
             return [];
 
         if (floatVal is >= int.MinValue and <= int.MaxValue)
         {
-            var corrected = ((int)floatVal).ToString();
+            var corrected = ((int)floatVal).ToString(CultureInfo.InvariantCulture);
             return
             [
                 new XmlDiagnosticResult(

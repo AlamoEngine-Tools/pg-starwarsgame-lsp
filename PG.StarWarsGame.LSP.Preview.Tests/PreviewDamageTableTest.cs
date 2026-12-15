@@ -96,6 +96,21 @@ public sealed class PreviewDamageTableTest
         Assert.False(factors.ContainsKey("Damage_Default"));
     }
 
+    /// <summary>A factor with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void Factors_ReadAsTheGame()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var tags = new FakeVariantTagSource().With("GameConstants",
+            Tag("Damage_To_Armor_Mod", " Damage_Ion, Armor_Star_Destroyer, 2.5f "),
+            Tag("Damage_To_Armor_Mod", " Damage_Laser, Armor_Star_Destroyer, .5 "));
+
+        var factors = PreviewDamageTable.From(GameIndex.Empty, tags).FactorsFor("Armor_Star_Destroyer");
+
+        Assert.Equal(2.5f, factors["Damage_Ion"]);
+        Assert.Equal(0.5f, factors["Damage_Laser"]);
+    }
+
     [Fact]
     public void Factors_AreMatchedCaseInsensitively()
     {

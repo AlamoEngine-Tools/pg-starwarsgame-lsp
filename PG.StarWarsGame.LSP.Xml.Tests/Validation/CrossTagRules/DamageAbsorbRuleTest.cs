@@ -42,6 +42,16 @@ public sealed class DamageAbsorbRuleTest
         Assert.Single(facts.OfType<DamageAbsorbsNothingFact>());
     }
 
+    /// <summary>A number with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void Both_zero_with_a_suffix_emits_fact()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var facts = Run("<Damage_Absorb_Percentage>0.0f</Damage_Absorb_Percentage>" +
+                        "<Damage_Absorb_Amount>.0</Damage_Absorb_Amount>");
+        Assert.Single(facts.OfType<DamageAbsorbsNothingFact>());
+    }
+
     // Absent counts as zero - the formula reads a missing term as 0, so "percentage 0 and no
     // amount" absorbs exactly as much as "0 and 0", which is nothing.
     [Fact]

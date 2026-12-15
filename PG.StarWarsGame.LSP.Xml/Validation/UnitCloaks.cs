@@ -98,7 +98,7 @@ public static class UnitCloaks
 
         for (var i = 0; i < Math.Min(4, tokens.Length); i++)
         {
-            if (!int.TryParse(tokens[i], out var channel))
+            if (EngineNumber.ReadInt(tokens[i]) is not { } channel)
                 return true;
             if (channel < 255)
                 return false;

@@ -127,6 +127,21 @@ public sealed class PreviewReticleTest
         };
     }
 
+    /// <summary>A size with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void ScreenSizes_ReadAsTheGame()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var tags = new FakeVariantTagSource().With("GameConstants",
+            Tag("HardPoint_Target_Reticle_Enemy_Screen_Size", " 0.03f "),
+            Tag("HardPoint_Target_Reticle_Friendly_Screen_Size", " .04 "));
+
+        var map = PreviewReticleMap.From(GameIndex.Empty, tags);
+
+        Assert.Equal(0.03f, map.EnemyScreenSize);
+        Assert.Equal(0.04f, map.FriendlyScreenSize);
+    }
+
 
     /// <summary>Two of the thirteen types, with every state row the shipped file carries.</summary>
     private static PreviewReticleMap Build()

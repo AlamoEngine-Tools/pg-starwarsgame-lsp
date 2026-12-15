@@ -143,6 +143,15 @@ public sealed class GetServerStatusHandlerTest
         Assert.Equal("ab12", status.Baseline.ManifestHash);
     }
 
+    /// <summary>The bug report is read by the maintainers: a Thai Windows counts years in the Buddhist era.</summary>
+    [Fact]
+    public async Task ReportsTheBaselinesBuildInOneFormatOnAnyMachine()
+    {
+        using var culture = MachineCulture.Use("th-TH");
+
+        Assert.Equal("2026-09-16T10:00:00Z", (await Status(HealthyRecorder())).Baseline.BuiltAt);
+    }
+
     [Theory]
     [InlineData(BaselineSourceType.Http, null, true)]
     [InlineData(BaselineSourceType.Http, "https://example.org/my-baseline.aet", false)]

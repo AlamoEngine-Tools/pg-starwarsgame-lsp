@@ -153,6 +153,18 @@ public sealed class PreviewWeaponTest
         Assert.Equal([30f, 70f, 7f], weapon.Inaccuracy.Select(i => i.Distance));
     }
 
+    /// <summary>A distance with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void BuildForObject_ReadsAnInaccuracyAsTheGame()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var scene = Build(
+            ("Fire_Inaccuracy_Distance", "Fighter, 30.5f"),
+            ("Fire_Inaccuracy_Distance", "Capital, .5"));
+
+        Assert.Equal([30.5f, 0.5f], Assert.Single(scene.Weapons).Inaccuracy.Select(i => i.Distance));
+    }
+
     [Fact]
     public void BuildForObject_DropsAnInaccuracyRowItCannotRead()
     {

@@ -90,6 +90,17 @@ public sealed class StoryFactProducerTest
         Assert.True(f.ChapterLine >= 0);
     }
 
+    /// <summary>A chapter written <c>2.0</c> is chapter 2 to the game.</summary>
+    [Fact]
+    public void Event_with_a_chapter_written_as_a_float_reads_as_the_game()
+    {
+        var sut = new StoryFactProducer(new SchemaProviderBuilder().Build(), new FakeFileTypeRegistry(),
+            new FileHelper(new MockFileSystem()));
+        var xml = Xml("<Story_Dialog>Dialog_Mission_One</Story_Dialog><Story_Chapter>2.0</Story_Chapter>");
+
+        Assert.Equal(2, Assert.Single(sut.Produce(xml, "file:///test.xml").OfType<StoryDialogRefFact>()).Chapter);
+    }
+
     [Fact]
     public void Event_with_StoryDialog_without_chapter_emits_fact_with_null_chapter()
     {

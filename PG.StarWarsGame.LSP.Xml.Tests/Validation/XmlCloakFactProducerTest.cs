@@ -87,6 +87,17 @@ public sealed class XmlCloakFactProducerTest
         Assert.True(Assert.Single(Produce(uncoloured, ["Root"]).OfType<CloakHidesNothingFact>()).LookChangesNothing);
     }
 
+    /// <summary>A channel written <c>64.0</c> is 64 to the game and to the preview, so the cloak is tinted.</summary>
+    [Fact]
+    public void AChannelWrittenAsAFloat_ReadsAsTheGame()
+    {
+        const string tinted =
+            "<Abilities><Stealth_Ability Name=\"S\"><Stealth_Color>255, 64.0, 64, 120</Stealth_Color>"
+            + "<Stealth_Transition_Time>.6</Stealth_Transition_Time></Stealth_Ability></Abilities>";
+
+        Assert.False(Assert.Single(Produce(tinted, ["Root"]).OfType<CloakHidesNothingFact>()).LookChangesNothing);
+    }
+
     [Fact]
     public void TheCloakWrittenInThisDocument_IsTheAnchor()
     {

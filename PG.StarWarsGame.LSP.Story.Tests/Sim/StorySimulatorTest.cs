@@ -295,6 +295,49 @@ public sealed class StorySimulatorTest
             n.Kind == StoryNodeKind.Event && n.Event!.Name == eventName).Id;
     }
 
+    /// <summary>A simulator over one thread of the given text, every event of it in the galaxy.</summary>
+    private static (StorySimulator Sim, StoryCampaignModel Model) BuildFrom(string text)
+    {
+        var schema = SimSchemaProvider.Build();
+        var thread = StoryThreadParser.Parse(text, ThreadAUri);
+        var model = new StoryCampaignModel("GC", "Rebel", [thread],
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase), new StoryGraphBuilder(schema).Build([thread]));
+        return (new StorySimulator(model, schema, new AnyWorldSymbols(), TestCatalogues.English), model);
+    }
+
+    /// <summary>The flags are a list, and the amount <c>5.0</c> is 5 to the game, as it is to the battle's picks.</summary>
+    [Fact]
+    public void SetFlag_WritesEveryFlagOfItsList_WithTheAmountTheGameReads()
+    {
+        var (sim, model) = BuildFrom(
+            "<Story><Event Name=\"Writer\"><Event_Type>STORY_GENERIC</Event_Type><Reward_Type>SET_FLAG</Reward_Type>"
+            + "<Reward_Param1>FLAG_A, FLAG_B</Reward_Param1><Reward_Param2>5.0</Reward_Param2></Event></Story>");
+
+        var snapshot = sim.SatisfyTrigger(sim.Start(), NodeId(model, "Writer"));
+
+        Assert.Equal(5, snapshot.Runtime.Flags["FLAG_A"]);
+        Assert.Equal(5, snapshot.Runtime.Flags["FLAG_B"]);
+    }
+
+    /// <summary>A time and a flag target with a suffix are the numbers the game reads, on any machine.</summary>
+    [Fact]
+    public void ElapsedAndFlagTargets_ReadAsTheGame()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var (sim, model) = BuildFrom(
+            "<Story><Event Name=\"Later\"><Event_Type>STORY_ELAPSED</Event_Type><Event_Param1>10.5f</Event_Param1></Event>"
+            + "<Event Name=\"Watcher\"><Event_Type>STORY_FLAG</Event_Type><Event_Param1>FLAG_X</Event_Param1>"
+            + "<Event_Param2>2.0</Event_Param2></Event></Story>");
+        var snapshot = sim.SetFlag(sim.Start(), "FLAG_X", 2);
+
+        snapshot = sim.AdvanceClock(snapshot, 10);
+        Assert.Equal(StoryEventLifecycle.Armed, LifecycleOf(sim, snapshot, model, "Later"));
+        Assert.Equal(StoryEventLifecycle.Fired, LifecycleOf(sim, snapshot, model, "Watcher"));
+
+        snapshot = sim.AdvanceClock(snapshot, 1);
+        Assert.Equal(StoryEventLifecycle.Fired, LifecycleOf(sim, snapshot, model, "Later"));
+    }
+
     private static StoryEventLifecycle LifecycleOf(
         StorySimulator sim, StorySimSnapshot snapshot, StoryCampaignModel model, string eventName)
     {

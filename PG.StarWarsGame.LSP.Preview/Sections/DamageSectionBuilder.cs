@@ -145,7 +145,7 @@ public sealed class DamageSectionBuilder(
         var stages = new SortedSet<int>();
         foreach (var token in raw.Split(
                      ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            if (int.TryParse(token, out var stage) && stage >= 0)
+            if (EngineNumber.ReadInt(token) is >= 0 and var stage)
                 stages.Add(stage);
 
         return [.. stages];
@@ -171,8 +171,8 @@ public sealed class DamageSectionBuilder(
     /// </remarks>
     public static IReadOnlyList<PreviewDamageBand> DamageTable(EffectiveObject effective)
     {
-        var stages = PreviewTagReader.Numbers<int>(effective.ValueOf("Land_Damage_Alternates"), int.TryParse);
-        var thresholds = PreviewTagReader.Numbers<float>(effective.ValueOf("Land_Damage_Thresholds"), float.TryParse);
+        var stages = PreviewTagReader.Numbers(effective.ValueOf("Land_Damage_Alternates"), EngineNumber.ReadInt);
+        var thresholds = PreviewTagReader.Numbers(effective.ValueOf("Land_Damage_Thresholds"), EngineNumber.ReadFloat);
 
         if (stages.Count == 0 || stages.Count != thresholds.Count)
             return [];

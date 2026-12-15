@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Preview.Sections;
 using PG.StarWarsGame.LSP.Preview;
@@ -65,6 +66,8 @@ public sealed class PreviewTagReaderTest
     public void Vector3Tag_ReadsExactlyThreeNumbers()
     {
         Assert.Equal(new PreviewVector3(1f, -2.5f, 3f), PreviewTagReader.Vector3Tag(Object(("V", "1, -2.5, 3")), "V"));
+        Assert.Equal(new PreviewVector3(1f, -2.5f, 3f),
+            PreviewTagReader.Vector3Tag(Object(("V", "1.0f, -2.5, 3")), "V"));
         Assert.Null(PreviewTagReader.Vector3Tag(Object(("V", "1, 2")), "V"));
         Assert.Null(PreviewTagReader.Vector3Tag(Object(), "V"));
     }
@@ -72,8 +75,9 @@ public sealed class PreviewTagReaderTest
     [Fact]
     public void Numbers_KeepsTheTokensThatParse()
     {
-        Assert.Equal([1, 3], PreviewTagReader.Numbers<int>("1, x, 3", int.TryParse));
-        Assert.Empty(PreviewTagReader.Numbers<float>(null, float.TryParse));
+        Assert.Equal([1, 3], PreviewTagReader.Numbers("1, x, 3.0", EngineNumber.ReadInt));
+        Assert.Equal([0.5f, 2f], PreviewTagReader.Numbers(".5, x, 2.0f", EngineNumber.ReadFloat));
+        Assert.Empty(PreviewTagReader.Numbers(null, EngineNumber.ReadFloat));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
@@ -35,16 +36,16 @@ public sealed partial class IntListHandler : SingleValueTypeHandlerBase
             ];
 
         // All tokens are valid floats and also valid ints → OK
-        if (parts.All(p => int.TryParse(p, out _)))
+        if (parts.All(p => EngineNumber.TryParseInt(p, out _)))
             return [];
 
         // Some tokens are floats but not ints → warning with corrected list
         var corrected = string.Join(" ", parts.Select(p =>
         {
-            if (int.TryParse(p, out var iv))
-                return iv.ToString();
+            if (EngineNumber.TryParseInt(p, out var iv))
+                return iv.ToString(CultureInfo.InvariantCulture);
             EngineNumber.TryParseFloat(p, out var fv);
-            return ((int)fv).ToString();
+            return ((int)fv).ToString(CultureInfo.InvariantCulture);
         }));
 
         return
