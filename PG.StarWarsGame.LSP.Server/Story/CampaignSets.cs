@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Server.Story;
 
@@ -44,6 +45,6 @@ public static class CampaignSets
             string.Equals(m.Membership.GroupKey, set, StringComparison.OrdinalIgnoreCase)
             && string.Equals(m.Membership.MemberTypeName, "Campaign", StringComparison.OrdinalIgnoreCase)
             && m.Membership.MemberOrigin is FileOrigin member
-            && member.Uri == definition.Uri && member.Line == definition.Line);
+            && DocumentUris.Same(member.Uri, definition.Uri) && member.Line == definition.Line);
     }
 }

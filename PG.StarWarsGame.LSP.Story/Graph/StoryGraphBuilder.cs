@@ -201,7 +201,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
                 continue;
             var plot = PlotFileName(storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue);
             if (plot is null) continue;
-            var threadEvents = eventNodes.Where(pair => pair.Thread.DocumentUri == thread.DocumentUri)
+            var threadEvents = eventNodes.Where(pair => DocumentUris.Same(pair.Thread.DocumentUri, thread.DocumentUri))
                 .Select(pair => pair.Node).ToList();
             var links = threadEvents
                 .Where(n => string.Equals(n.Event!.RewardType, "LINK_TACTICAL", StringComparison.OrdinalIgnoreCase)
@@ -498,7 +498,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
             var elsewhere = everywhere
                 .Select(n => n.ThreadUri)
                 .OfType<string>()
-                .Distinct(StringComparer.Ordinal)
+                .Distinct(DocumentUris.Comparer)
                 .Select(FileNameOf)
                 .ToList();
             var message = everywhere.Count == 0
@@ -509,7 +509,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
         }
 
         var sameFileTwins = matches
-            .GroupBy(n => n.ThreadUri, StringComparer.Ordinal)
+            .GroupBy(n => n.ThreadUri, DocumentUris.Comparer)
             .Any(g => g.Count() > 1);
         if (sameFileTwins)
             state.Problems.Add(new StoryGraphProblem(StoryGraphProblemKind.AmbiguousTarget,

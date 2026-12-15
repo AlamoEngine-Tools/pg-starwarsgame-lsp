@@ -837,6 +837,26 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         Assert.Equal(0, reload.LocalisationReloadCount);
     }
 
+    /// <summary>A text root written in another spelling than the changed file's folder is the same folder.</summary>
+    [Fact]
+    public async Task Handle_CsvInATextRootWrittenInAnotherSpelling_IsRoutedToLocalisationReload()
+    {
+        const string csvUri = "file:///c:/mods/mymod/data/text/strings.csv";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\text\strings.csv"] = new("key,ENGLISH")
+        });
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration([], [], ["c:/Mods/MyMod/Data/Text"], [], "csv")
+        };
+
+        var handler = BuildHandler(new FakeGameIndexService(), fs: fs, reload: reload);
+        await handler.Handle(Changed(csvUri), CancellationToken.None);
+
+        Assert.Equal(1, reload.LocalisationReloadCount);
+    }
+
     /// <summary>
     ///     DAT is a localisation format a project can declare, and the engine's own files are DAT -
     ///     it went unwatched entirely, so the one format that is genuinely split per language never

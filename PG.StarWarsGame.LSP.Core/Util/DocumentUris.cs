@@ -31,8 +31,8 @@ public static class DocumentUris
     /// <summary>The comparer for normalized document URIs, and for dictionaries keyed by one.</summary>
     public static StringComparer Comparer => StringComparer.OrdinalIgnoreCase;
 
-    /// <summary>Whether two already-normalized URIs name the same document.</summary>
-    public static bool Same(string a, string b)
+    /// <summary>Whether two already-normalized URIs name the same document; two nulls do, one null does not.</summary>
+    public static bool Same(string? a, string? b)
     {
         return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }

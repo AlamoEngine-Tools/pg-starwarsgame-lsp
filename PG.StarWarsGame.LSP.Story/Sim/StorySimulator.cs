@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Story.Graph;
 using PG.StarWarsGame.LSP.Story.Model;
 
@@ -1087,7 +1088,7 @@ public sealed partial class StorySimulator
     private List<StoryNode> BranchMembers(StoryNode from, string branch)
     {
         return _eventNodes
-            .Where(n => string.Equals(n.ThreadUri, from.ThreadUri, StringComparison.Ordinal)
+            .Where(n => DocumentUris.Same(n.ThreadUri, from.ThreadUri)
                         && string.Equals(n.Event!.Branch, branch, StringComparison.Ordinal))
             .ToList();
     }
