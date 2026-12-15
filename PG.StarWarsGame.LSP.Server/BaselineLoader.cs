@@ -6,33 +6,30 @@ using PG.StarWarsGame.LSP.Assets.Serialization;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Server.Caching;
 using PG.StarWarsGame.LSP.Server.Status;
 
 namespace PG.StarWarsGame.LSP.Server;
 
 public sealed class BaselineLoader
 {
+    private readonly CachedDownload _download;
     private readonly IFileHelper _fileHelper;
-    private readonly HttpClient _httpClient;
     private readonly BaselineLocationResolver _locations;
-    private readonly ICrossProcessLock _lock;
     private readonly ILogger<BaselineLoader> _logger;
     private readonly ServerStatusRecorder _status;
 
     public BaselineLoader(HttpClient httpClient, BaselineLocationResolver locations, IFileHelper fileHelper,
         ILogger<BaselineLoader> logger, ServerStatusRecorder status, ICrossProcessLock processLock)
     {
-        _httpClient = httpClient;
+        _download = new CachedDownload(httpClient, fileHelper, processLock, logger);
         _locations = locations;
         _fileHelper = fileHelper;
         _logger = logger;
         _status = status;
-        _lock = processLock;
     }
 
-    private string CacheDir => _fileHelper.FileSystem.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".aetswg", "baselines");
+    private static string CacheDir => UserHome.SharedCache("baselines");
 
     public async Task<BaselineIndex> LoadAsync(BaselineSourceConfig config, CancellationToken ct)
     {
@@ -103,46 +100,8 @@ public sealed class BaselineLoader
         if (location.Tag is { } tag)
             _logger.LogInformation("Baseline release {Tag} of {Repository} resolved", tag, config.Repository);
 
-        var cacheFile = _fileHelper.FileSystem.Path.Combine(CacheDir, _fileHelper.FileSystem.Path.GetFileName(url));
-
-        try
-        {
-            var bytes = await _httpClient.GetByteArrayAsync(url, ct);
-            var baseline = BaselineSerializer.Deserialize(bytes);
-            if (baseline is not null)
-            {
-                // Only persist to cache once confirmed loadable - a stale/incompatible download must
-                // never overwrite a previously-good cached copy that the fallback below could still
-                // use. Atomic and under the lock: ~/.aetswg is shared by every server on the machine.
-                using (_lock.Acquire(CacheDir))
-                {
-                    AtomicFile.WriteAllBytes(_fileHelper.FileSystem, cacheFile, bytes);
-                }
-
-                return (baseline, StatusAssetSource.Network);
-            }
-
-            _logger.LogWarning("Downloaded baseline from '{Url}' is stale or incompatible; trying cache", url);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to download baseline from '{Url}'; trying cache", url);
-        }
-
-        if (_fileHelper.FileSystem.File.Exists(cacheFile))
-            try
-            {
-                var cached = await _fileHelper.FileSystem.File.ReadAllBytesAsync(cacheFile, ct);
-                var baseline = BaselineSerializer.Deserialize(cached);
-                if (baseline is not null)
-                    return (baseline, StatusAssetSource.Cache);
-                _logger.LogWarning("Cached baseline at '{Path}' is stale or incompatible", cacheFile);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to load cached baseline from '{Path}'", cacheFile);
-            }
-
-        return (BaselineIndex.Empty, StatusAssetSource.Empty);
+        return await _download.FetchAsync(url, CacheDir, BaselineSerializer.Deserialize, "baseline", LogLevel.Warning,
+                   ct)
+               ?? (BaselineIndex.Empty, StatusAssetSource.Empty);
     }
 }

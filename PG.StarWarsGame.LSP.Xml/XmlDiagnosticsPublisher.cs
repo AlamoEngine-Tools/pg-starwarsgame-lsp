@@ -396,7 +396,8 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
     private bool IsStoryParserDocument(string documentUri)
     {
-        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri)).Contains("StoryParser");
+        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri))
+            .Contains(StoryReferenceTypes.ThreadFileTypeName);
     }
 
     private static Diagnostic ToLspDiagnostic(StoryChainProblem problem, IMessageCatalog messages)

@@ -470,7 +470,7 @@ async Task<int> RunAsync(string enginePath, string? eawLayerPath, string outputF
                 foreach (var rel in chain.ManifestFiles)
                     fileTypeMapBuilder[NormalizeChainPath(rel)] = ["StoryPlotManifest"];
                 foreach (var rel in chain.ThreadFiles)
-                    fileTypeMapBuilder[NormalizeChainPath(rel)] = ["StoryParser"];
+                    fileTypeMapBuilder[NormalizeChainPath(rel)] = [StoryReferenceTypes.ThreadFileTypeName];
                 Console.WriteLine(
                     $"Story chain: {chain.ManifestFiles.Count} manifest(s), {chain.ThreadFiles.Count} thread file(s), " +
                     $"{chain.LuaScripts.Count} Lua script(s), {chain.Problems.Count} problem(s)");

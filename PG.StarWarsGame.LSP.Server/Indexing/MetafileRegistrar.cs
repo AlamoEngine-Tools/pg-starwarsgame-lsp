@@ -24,7 +24,7 @@ namespace PG.StarWarsGame.LSP.Server.Indexing;
 public sealed class MetafileRegistrar
 {
     private static readonly ImmutableArray<string> StoryPlotManifestTypes = ["StoryPlotManifest"];
-    private static readonly ImmutableArray<string> StoryParserTypes = ["StoryParser"];
+    private static readonly ImmutableArray<string> StoryParserTypes = [StoryReferenceTypes.ThreadFileTypeName];
 
     private readonly IEaWXmlContext _eaWXmlContext;
     private readonly IFileHelper _fileHelper;

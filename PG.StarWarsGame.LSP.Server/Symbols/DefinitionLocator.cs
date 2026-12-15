@@ -82,7 +82,8 @@ public sealed class DefinitionLocator(
             StoryReferenceTypes.EventName => StoryReferenceTypes.EventSymbol,
             StoryReferenceTypes.Notification => StoryReferenceTypes.NotificationSymbol,
             StoryReferenceTypes.Flag => StoryReferenceTypes.FlagSymbol,
-            _ when string.Equals(referenceType, "GameObjectType", StringComparison.OrdinalIgnoreCase) => null,
+            _ when string.Equals(referenceType, GameTypeNames.GameObjectType,
+                StringComparison.OrdinalIgnoreCase) => null,
             _ when schema.GetObjectType(referenceType) is not null => referenceType,
             _ => null
         };

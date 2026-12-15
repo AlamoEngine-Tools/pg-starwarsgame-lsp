@@ -23,7 +23,8 @@ public sealed class StoryFactProducer(
     /// <summary>Story plot files only: the ones the registry files under the story parser.</summary>
     public bool AppliesTo(string documentUri)
     {
-        return fileTypeRegistry.GetTypesForFile(fileHelper.NormalizeUri(documentUri)).Contains("StoryParser");
+        return fileTypeRegistry.GetTypesForFile(fileHelper.NormalizeUri(documentUri))
+            .Contains(StoryReferenceTypes.ThreadFileTypeName);
     }
 
     public IReadOnlyList<XmlFact> Produce(string documentUri, ParsedXmlDocument document, GameIndex index)

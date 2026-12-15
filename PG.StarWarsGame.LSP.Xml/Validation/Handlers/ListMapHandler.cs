@@ -144,7 +144,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 : null;
 
         var type = slot.ObjectType?.TypeName ?? slot.ReferenceTypeName;
-        if (type is null || type.Equals("GameObjectType", StringComparison.OrdinalIgnoreCase) ||
+        if (type is null || type.Equals(GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(resolved.TypeName, type, StringComparison.OrdinalIgnoreCase))
             return null;
 

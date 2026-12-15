@@ -155,7 +155,7 @@ public sealed class GameSymbolProjector(ISchemaProvider schema)
     private string ResolveTypeName(string classificationName)
     {
         var candidate = ClassificationToTypeName(classificationName);
-        return schema.GetObjectType(candidate) is not null ? candidate : "GameObjectType";
+        return schema.GetObjectType(candidate) is not null ? candidate : GameTypeNames.GameObjectType;
     }
 
     // "COMBAT_BONUS_ABILITY" → "CombatBonusAbility"

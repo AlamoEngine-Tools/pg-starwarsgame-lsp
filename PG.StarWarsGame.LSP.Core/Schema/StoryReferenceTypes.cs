@@ -34,6 +34,9 @@ public static class StoryReferenceTypes
     public const string AiTriggerSymbol = "StoryAiTrigger";
     public const string NotificationSymbol = "StoryNotification";
 
+    /// <summary>The longest flag name the game keeps; it cuts a longer one there.</summary>
+    public const int MaxFlagNameLength = 31;
+
     /// <summary>
     ///     The story thread file type from the metafile registry. The generic symbol pass indexes
     ///     every <c>&lt;Event&gt;</c> block as an object of this type.

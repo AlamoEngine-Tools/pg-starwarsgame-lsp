@@ -99,7 +99,7 @@ public static class ReferenceResolutionEvaluator
         if (expectedTypeName is null)
             return null;
 
-        if (string.Equals(expectedTypeName, "GameObjectType", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(expectedTypeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase))
             return null;
 
         if (string.Equals(resolved.TypeName, expectedTypeName, StringComparison.OrdinalIgnoreCase))
