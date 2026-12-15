@@ -287,6 +287,32 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         _lastPublishedUris = [];
     }
 
+    /// <summary>
+    ///     Whether this publisher also publishes for documents that are not open, as a workspace validation
+    ///     does. Its record of published documents then holds closed ones too, and a closed one the index no
+    ///     longer holds - a file deleted - is cleared by the next publish run.
+    /// </summary>
+    protected virtual bool PublishesClosedDocuments => false;
+
+    /// <summary>
+    ///     Clears every document problems were sent for that is not open and that <paramref name="keep" />
+    ///     does not keep. Taken from the record of what was sent, so a closed document is cleared as well.
+    /// </summary>
+    protected void ClearSentExcept(Func<string, bool> keep)
+    {
+        lock (_publishLock)
+        {
+            string[] sent;
+            lock (_sent)
+                sent = [.. _sent.Values.Select(p => p.Uri.ToUnencodedString())];
+
+            var open = new HashSet<string>(_workspaceHost.All.Select(d => d.Uri), DocumentUris.Comparer);
+            foreach (var uri in sent)
+                if (!open.Contains(uri) && !keep(uri))
+                    Publish(EmptyParams(uri));
+        }
+    }
+
     protected static PublishDiagnosticsParams EmptyParams(string uri)
     {
         return new PublishDiagnosticsParams
@@ -389,6 +415,9 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         foreach (var uri in _lastPublishedUris)
             if (!openUris.Contains(uri))
                 Publish(EmptyParams(uri));
+
+        if (PublishesClosedDocuments)
+            ClearSentExcept(index.Documents.ContainsKey);
 
         _lastPublishedUris = openUris;
         _lastRunIndex = index;

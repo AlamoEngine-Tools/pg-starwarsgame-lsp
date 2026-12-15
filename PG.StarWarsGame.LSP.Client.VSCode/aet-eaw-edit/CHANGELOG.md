@@ -452,6 +452,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   names `story_a.xml` showed no story problems, a story edit that reached one file under both spellings
   wrote it twice and lost one change, and a text folder set in another spelling missed changes to its
   files. A path names one file whatever the case of its letters, as in the game
+- **Problems of a deleted file** - a file deleted after a workspace validation kept its problems in the
+  Problems view until a restart. They go when the file leaves the project
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
