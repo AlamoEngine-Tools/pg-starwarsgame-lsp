@@ -71,4 +71,23 @@ public sealed class StoryEditBatchValidateTest
         Assert.Empty(result.Problems);
         Assert.Contains("Ghost", result.Error);
     }
+
+    /// <summary>
+    ///     Validating composes a batch as saving does: a plot attached to a side takes the side names the
+    ///     mod's GameConstants set, so a renamed side is checked under the tag it is saved under.
+    /// </summary>
+    [Fact]
+    public async Task StagedPlotAttachment_ReadsTheSideNamesSavingWrites()
+    {
+        var sides = new CountingSides();
+        var batch = Staged(Cmd("addPlotManifest", faction: "Empire", file: "story_plots_e.xml"));
+
+        var validated = await Composer(sides: sides).ValidateAsync(Subject, batch, CancellationToken.None);
+        var readsToValidate = sides.Reads;
+        var saved = await Composer(sides: sides).ComposeAsync(Subject, batch, CancellationToken.None);
+
+        Assert.Null(validated.Error);
+        Assert.True(saved.Success);
+        Assert.Equal(sides.Reads - readsToValidate, readsToValidate);
+    }
 }

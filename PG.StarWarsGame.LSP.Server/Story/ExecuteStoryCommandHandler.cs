@@ -5,9 +5,6 @@ using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
-using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Project;
 
@@ -23,13 +20,10 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 /// </summary>
 public sealed class ExecuteStoryCommandHandler(
     IStoryModelService modelService,
-    IGameIndexService indexService,
     IDocumentTextSource textSource,
-    ISchemaProvider schema,
-    IFileHelper fileHelper,
     IModProjectReloadService reloadService,
+    StoryCommandExecutor executor,
     IWorkspaceEditApplier applier,
-    IStorySideNamesSource sides,
     ILogger<ExecuteStoryCommandHandler> logger,
     IMessageCatalog messages)
     : IJsonRpcRequestHandler<ExecuteStoryCommandParams, ExecuteStoryCommandResult>
@@ -39,7 +33,7 @@ public sealed class ExecuteStoryCommandHandler(
         // A referenced project is read-only. The client hides the affordances; this refuses
         // anything that reaches the boundary another way, before any edit is staged - the point
         // being that the refusal arrives instead of the work, not after it.
-        if (DependencyOwnership.Rejection(reloadService.LastWorkspaceConfig, request.ThreadUri)
+        if (DependencyOwnership.Rejection(reloadService.LastWorkspaceConfig, request.Command.ThreadUri)
             is { } notOurs)
             return Task.FromResult(Error(messages.Format(notOurs)));
 
@@ -48,14 +42,12 @@ public sealed class ExecuteStoryCommandHandler(
             return Task.FromResult(Error(
                 messages.Format("StoryHandlers_CampaignWasNotFound", request.Campaign)));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService, logger,
-            messages, sides);
-        var (produced, error) = executor.Produce(request, model, new WorkingTextSet(textSource));
+        var (produced, error) = executor.Produce(request.Campaign, request.Command, model,
+            new WorkingTextSet(textSource));
         if (error is not null)
             return Task.FromResult(Error(error));
 
-        logger.LogDebug("Story command {Kind} -> applyEdit", request.Kind);
+        logger.LogDebug("Story command {Kind} -> applyEdit", request.Command.Kind);
         return Task.FromResult(ApplyDetached(
             StoryCommandExecutor.BuildWorkspaceEdit(produced!), produced!.Label));
     }

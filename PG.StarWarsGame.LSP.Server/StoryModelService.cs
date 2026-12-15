@@ -374,16 +374,10 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
 
     private (string Uri, string Text)? ReadXmlRelative(string xmlRelativePath)
     {
-        foreach (var root in XmlRootsHighestFirst())
-        {
-            var path = _fileHelper.FindInWorkspace([root], xmlRelativePath);
-            if (path is null) continue;
-            var uri = _fileHelper.NormalizeUri(path);
-            if (_textSource.GetText(uri) is { } text)
-                return (uri, text.Text);
-        }
-
-        return null;
+        return LayeredXml.Read(_fileHelper, _reloadService.LastWorkspaceConfig?.XmlDirectories ?? [], xmlRelativePath,
+            (_, address) => _textSource.GetText(address)?.Text) is var (_, uri, text)
+            ? (uri, text)
+            : null;
     }
 
     private bool VersionsMatch(IReadOnlyDictionary<string, int?> recorded)

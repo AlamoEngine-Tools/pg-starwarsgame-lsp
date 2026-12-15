@@ -409,7 +409,7 @@ export class StoryGraphSession {
             {
                 campaign: this._target.campaign,
                 faction: this._target.faction,
-                ...payload,
+                command: payload,
             },
             vscode.l10n.t("Story command failed"),
         );

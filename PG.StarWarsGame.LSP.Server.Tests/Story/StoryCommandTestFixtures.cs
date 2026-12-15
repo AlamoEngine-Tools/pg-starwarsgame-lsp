@@ -27,6 +27,21 @@ internal sealed class ShippedSides : IStorySideNamesSource
     public StorySideNames Current => StorySideNames.Shipped;
 }
 
+/// <summary>The shipped side names, counting how often they are read.</summary>
+internal sealed class CountingSides : IStorySideNamesSource
+{
+    public int Reads { get; private set; }
+
+    public StorySideNames Current
+    {
+        get
+        {
+            Reads++;
+            return StorySideNames.Shipped;
+        }
+    }
+}
+
 /// <summary>
 ///     Shared test doubles and sample story data for the story command executor and its batch/
 ///     validate handlers. The dependencies are wired against one <see cref="MockFileSystem" /> so the
@@ -140,22 +155,34 @@ internal static class StoryCommandTestFixtures
     /// <param name="index">The game index; the sample one when not given.</param>
     /// <param name="threadText">The project's own thread file; <see cref="ThreadText" /> when not given.</param>
     /// <param name="collector">What finds problems in a thread's text; nothing does when not given.</param>
+    /// <param name="sides">The sides GameConstants names; the shipped ones when not given.</param>
     public static StoryEditBatchComposer Composer(
         GameIndex? index = null, string? threadText = null,
-        IXmlDiagnosticsCollector? collector = null)
+        IXmlDiagnosticsCollector? collector = null, IStorySideNamesSource? sides = null)
     {
         var fileHelper = FileHelperFor(NewFileSystem(threadText));
+        var modelService = new StubModelService(threadText: threadText);
+        var indexService = new FakeGameIndexService(index ?? DefaultIndex());
         return new StoryEditBatchComposer(
-            new StubModelService(threadText: threadText),
-            new FakeGameIndexService(index ?? DefaultIndex()),
+            modelService,
+            indexService,
             TextSource(fileHelper),
-            new SchemaProviderBuilder().Build(),
             fileHelper,
             Reload(),
-            new ShippedSides(),
+            Executor(modelService, indexService, fileHelper, Reload(), sides),
             collector ?? new MarkerCollector("<a marker no thread holds>"),
             NullLogger<StoryEditBatchComposer>.Instance,
             TestCatalogues.English);
+    }
+
+    /// <summary>The story command executor over the given services and the empty schema.</summary>
+    /// <param name="sides">The sides GameConstants names; the shipped ones when not given.</param>
+    public static StoryCommandExecutor Executor(IStoryModelService modelService, IGameIndexService indexService,
+        FileHelper fileHelper, IModProjectReloadService reload, IStorySideNamesSource? sides = null)
+    {
+        return new StoryCommandExecutor(modelService, indexService, TextSource(fileHelper),
+            new SchemaProviderBuilder().Build(), fileHelper, reload, NullLogger<StoryCommandExecutor>.Instance,
+            TestCatalogues.English, sides ?? new ShippedSides());
     }
 
     // ── test doubles ─────────────────────────────────────────────────────────

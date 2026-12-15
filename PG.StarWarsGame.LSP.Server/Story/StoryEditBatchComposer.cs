@@ -2,10 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -33,10 +31,9 @@ public sealed class StoryEditBatchComposer(
     IStoryModelService modelService,
     IGameIndexService indexService,
     IDocumentTextSource textSource,
-    ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    IStorySideNamesSource sides,
+    StoryCommandExecutor executor,
     IXmlDiagnosticsCollector collector,
     ILogger<StoryEditBatchComposer> logger,
     IMessageCatalog messages) : IEditBatchComposer
@@ -61,13 +58,9 @@ public sealed class StoryEditBatchComposer(
             return Task.FromResult(new ValidateEditBatchResult([],
                 messages.Format("StoryHandlers_CampaignWasNotFound", campaign)));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService,
-            NullLogger.Instance, messages);
         var texts = new WorkingTextSet(textSource);
 
-        var (failedIndex, composeError) = executor.Compose(
-            model, staged.Select(c => c.ToParams(campaign, faction)).ToList(), texts);
+        var (failedIndex, composeError) = executor.Compose(model, campaign, staged, texts);
         if (composeError is not null)
             return Task.FromResult(new ValidateEditBatchResult([],
                 messages.Format("StoryHandlers_ChangeCanTBeStaged", (failedIndex ?? 0) + 1,
@@ -127,13 +120,9 @@ public sealed class StoryEditBatchComposer(
         if (staged.Count == 0)
             return Task.FromResult(new ApplyEditBatchResult(true));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService, logger,
-            messages, sides);
         var texts = new WorkingTextSet(textSource);
 
-        var (failedIndex, error) = executor.Compose(
-            model, staged.Select(c => c.ToParams(campaign, faction)).ToList(), texts);
+        var (failedIndex, error) = executor.Compose(model, campaign, staged, texts);
         if (error is not null)
             return Task.FromResult(new ApplyEditBatchResult(false, failedIndex, error));
 
