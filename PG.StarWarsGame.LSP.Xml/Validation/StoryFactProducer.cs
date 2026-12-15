@@ -44,54 +44,50 @@ public sealed class StoryFactProducer(
     // line and column are unreliable for nested elements): a type problem sits on the type's
     // value, a param problem on the param's value, a MISSING param on the whole type element that
     // demands it, a dialog problem on the dialog's value. Column 0 of a line is never an anchor.
+    // Only what the game keeps is checked (see StoryEventTags): an overwritten type or reward param
+    // is the duplicate check's to report.
     private void CollectForEvent(HtmlNode eventNode, LineOffsetIndex lineIndex, string documentUri,
         List<XmlFact> facts)
     {
-        var eventTypeNode = FindChild(eventNode, "Event_Type");
+        var tags = StoryEventTags.Read(eventNode);
+        var eventTypeNode = tags.Value("Event_Type");
         if (eventTypeNode is not null)
         {
             var eventType = eventTypeNode.InnerText.Trim();
-            if (eventType.Length > 0)
-            {
-                var def = schema.GetEnum("StoryEventType")?.Values
-                    .FirstOrDefault(v => string.Equals(v.Name, eventType, StringComparison.OrdinalIgnoreCase));
-                var (line, column, length) = XmlUtility.GetValuePosition(eventTypeNode, lineIndex);
-                facts.Add(new StoryEventFact(documentUri, line, column, length, eventType, false, def));
-                if (def is not null)
-                    CollectParamFacts(eventNode, eventTypeNode, lineIndex, eventType, false,
-                        "Event_Param", MaxEventParamSlots, def.Params, documentUri, facts);
-            }
+            var def = schema.GetEnum("StoryEventType")?.Values
+                .FirstOrDefault(v => string.Equals(v.Name, eventType, StringComparison.OrdinalIgnoreCase));
+            var (line, column, length) = XmlUtility.GetValuePosition(eventTypeNode, lineIndex);
+            facts.Add(new StoryEventFact(documentUri, line, column, length, eventType, false, def));
+            if (def is not null)
+                CollectParamFacts(tags, eventTypeNode, lineIndex, eventType, false,
+                    StoryEventTags.EventParamPrefix, MaxEventParamSlots, def.Params, documentUri, facts);
         }
 
-        var rewardTypeNode = FindChild(eventNode, "Reward_Type");
+        var rewardTypeNode = tags.Value("Reward_Type");
         if (rewardTypeNode is not null)
         {
             var rewardType = rewardTypeNode.InnerText.Trim();
-            if (rewardType.Length > 0)
-            {
-                var def = schema.GetEnum("StoryRewardType")?.Values
-                    .FirstOrDefault(v => string.Equals(v.Name, rewardType, StringComparison.OrdinalIgnoreCase));
-                var (line, column, length) = XmlUtility.GetValuePosition(rewardTypeNode, lineIndex);
-                facts.Add(new StoryEventFact(documentUri, line, column, length, rewardType, true, def));
-                if (def is not null)
-                    CollectParamFacts(eventNode, rewardTypeNode, lineIndex, rewardType, true,
-                        "Reward_Param", MaxRewardParamSlots, def.Params, documentUri, facts);
-            }
+            var def = schema.GetEnum("StoryRewardType")?.Values
+                .FirstOrDefault(v => string.Equals(v.Name, rewardType, StringComparison.OrdinalIgnoreCase));
+            var (line, column, length) = XmlUtility.GetValuePosition(rewardTypeNode, lineIndex);
+            facts.Add(new StoryEventFact(documentUri, line, column, length, rewardType, true, def));
+            if (def is not null)
+                CollectParamFacts(tags, rewardTypeNode, lineIndex, rewardType, true,
+                    StoryEventTags.RewardParamPrefix, MaxRewardParamSlots, def.Params, documentUri, facts);
         }
 
-        CollectDialogRefFact(eventNode, lineIndex, documentUri, facts);
+        CollectDialogRefFact(tags, lineIndex, documentUri, facts);
     }
 
-    private static void CollectDialogRefFact(HtmlNode eventNode, LineOffsetIndex lineIndex, string documentUri,
+    private static void CollectDialogRefFact(StoryEventTags tags, LineOffsetIndex lineIndex, string documentUri,
         List<XmlFact> facts)
     {
-        var dialogNode = FindChild(eventNode, "Story_Dialog");
-        var dialogName = dialogNode?.InnerText.Trim();
-        if (string.IsNullOrEmpty(dialogName)) return;
+        if (tags.Value("Story_Dialog") is not { } dialogNode) return;
+        var dialogName = dialogNode.InnerText.Trim();
 
         // A non-numeric Story_Chapter is already flagged by the Int tag validation; the
         // cross-check only cares about chapters it can actually look up.
-        var chapterNode = FindChild(eventNode, "Story_Chapter");
+        var chapterNode = tags.Value("Story_Chapter");
         int? chapter = null;
         var (chapterLine, chapterColumn, chapterLength) = (-1, -1, 0);
         if (chapterNode is not null && EngineNumber.ReadInt(chapterNode.InnerText) is { } parsed)
@@ -100,7 +96,7 @@ public sealed class StoryFactProducer(
             (chapterLine, chapterColumn, chapterLength) = XmlUtility.GetValuePosition(chapterNode, lineIndex);
         }
 
-        var (line, column, length) = XmlUtility.GetValuePosition(dialogNode!, lineIndex);
+        var (line, column, length) = XmlUtility.GetValuePosition(dialogNode, lineIndex);
         facts.Add(new StoryDialogRefFact(documentUri, line, column, length,
             dialogName, chapter, chapterLine, chapterColumn, chapterLength));
     }
@@ -120,7 +116,7 @@ public sealed class StoryFactProducer(
     }
 
     private static void CollectParamFacts(
-        HtmlNode eventNode,
+        StoryEventTags tags,
         HtmlNode typeNode,
         LineOffsetIndex lineIndex,
         string eventType,
@@ -137,44 +133,33 @@ public sealed class StoryFactProducer(
         var maxDefinedPos = paramDefs.Count > 0 ? paramDefs.Max(p => p.Position) : -1;
 
         for (var n = 1; n <= maxSlots; n++)
-        {
-            var child = FindChild(eventNode, $"{prefix}{n}");
-            if (child is null) continue;
-            var value = child.InnerText.Trim();
-            if (value.Length == 0) continue;
-
-            var schemaPos = n - 1;
-            var (line, column, length) = XmlUtility.GetValuePosition(child, lineIndex);
-
-            if (schemaPos > maxDefinedPos)
+            foreach (var child in tags.Of($"{prefix}{n}"))
             {
-                facts.Add(new StoryParamFact(documentUri, line, column, length,
-                    eventType, isReward, schemaPos, null, value));
+                var value = child.InnerText.Trim();
+                var schemaPos = n - 1;
+                var (line, column, length) = XmlUtility.GetValuePosition(child, lineIndex);
+
+                if (schemaPos > maxDefinedPos)
+                {
+                    facts.Add(new StoryParamFact(documentUri, line, column, length,
+                        eventType, isReward, schemaPos, null, value));
+                }
+                else
+                {
+                    var paramDef = paramDefs.FirstOrDefault(p => p.Position == schemaPos);
+                    if (paramDef is null) continue;
+                    facts.Add(new StoryParamFact(documentUri, line, column, length,
+                        eventType, isReward, schemaPos, paramDef, value));
+                }
             }
-            else
-            {
-                var paramDef = paramDefs.FirstOrDefault(p => p.Position == schemaPos);
-                if (paramDef is null) continue;
-                facts.Add(new StoryParamFact(documentUri, line, column, length,
-                    eventType, isReward, schemaPos, paramDef, value));
-            }
-        }
 
         // A missing param has no element of its own: the type that demands it is what to look at.
         var (typeLine, typeColumn, typeLength, typeEndLine, typeEndColumn) = ElementSpan(typeNode, lineIndex);
         foreach (var p in paramDefs.Where(pd => !pd.Optional))
         {
-            var child = FindChild(eventNode, $"{prefix}{p.Position + 1}");
-            if (child is not null && child.InnerText.Trim().Length > 0) continue;
+            if (tags.Of($"{prefix}{p.Position + 1}").Count > 0) continue;
             facts.Add(new StoryParamFact(documentUri, typeLine, typeColumn, typeLength,
                 eventType, isReward, p.Position, p, "") { EndLine = typeEndLine, EndColumn = typeEndColumn });
         }
-    }
-
-    private static HtmlNode? FindChild(HtmlNode parent, string tagName)
-    {
-        return parent.ChildNodes.FirstOrDefault(n =>
-            n.NodeType == HtmlNodeType.Element &&
-            string.Equals(n.Name, tagName, StringComparison.OrdinalIgnoreCase));
     }
 }

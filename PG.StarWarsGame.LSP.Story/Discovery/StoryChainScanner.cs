@@ -312,13 +312,15 @@ public sealed class StoryChainScanner
                      .Where(n => n.NodeType == HtmlNodeType.Element &&
                                  n.Name.Equals("Event", StringComparison.OrdinalIgnoreCase)))
         {
-            var eventType = FindChild(eventNode, "Event_Type")?.InnerText.Trim();
+            var tags = StoryEventTags.Read(eventNode);
+            var eventType = tags.Value("Event_Type")?.InnerText.Trim();
             if (eventType is not null && TacticalEventTypes.Contains(eventType))
-                AddTacticalReference(FindChild(eventNode, "Event_Param1"), source, state);
+                foreach (var plot in tags.Of("Event_Param1"))
+                    AddTacticalReference(plot, source, state);
 
-            var rewardType = FindChild(eventNode, "Reward_Type")?.InnerText.Trim();
+            var rewardType = tags.Value("Reward_Type")?.InnerText.Trim();
             if (string.Equals(rewardType, "LINK_TACTICAL", StringComparison.OrdinalIgnoreCase))
-                AddTacticalReference(FindChild(eventNode, "Reward_Param7"), source, state);
+                AddTacticalReference(tags.Value("Reward_Param7"), source, state);
         }
     }
 
@@ -358,13 +360,6 @@ public sealed class StoryChainScanner
     private static string ToXmlRelativePath(string reference)
     {
         return StoryReferenceTypes.NormalizeRelativePath(reference);
-    }
-
-    private static HtmlNode? FindChild(HtmlNode parent, string tagName)
-    {
-        return parent.ChildNodes.FirstOrDefault(n =>
-            n.NodeType == HtmlNodeType.Element &&
-            string.Equals(n.Name, tagName, StringComparison.OrdinalIgnoreCase));
     }
 
     private sealed class ScanState(IStoryChainFileResolver resolver)

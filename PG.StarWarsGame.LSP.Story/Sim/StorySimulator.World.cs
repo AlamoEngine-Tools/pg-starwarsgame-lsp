@@ -731,13 +731,13 @@ public sealed partial class StorySimulator
 
     private static IReadOnlyList<string> ListParam(StoryEvent storyEvent, int slot)
     {
-        var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == slot)?.RawValue;
+        var raw = storyEvent.EventParam(slot);
         return raw is null ? [] : StoryReferenceTypes.SplitList(raw).ToList();
     }
 
     private static string? StringParam(StoryEvent storyEvent, int slot)
     {
-        var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == slot)?.RawValue.Trim();
+        var raw = storyEvent.EventParam(slot)?.Trim();
         return string.IsNullOrEmpty(raw) ? null : raw;
     }
 

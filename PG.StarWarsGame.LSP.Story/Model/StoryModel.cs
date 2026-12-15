@@ -43,9 +43,13 @@ public sealed record StoryEvent
 
     public string? EventType { get; init; }
     public string? EventFilter { get; init; }
+
+    /// <summary>Every occurrence of an event param: the game adds each one's names to the list.</summary>
     public IReadOnlyList<StoryParamSlot> EventParams { get; init; } = [];
 
     public string? RewardType { get; init; }
+
+    /// <summary>One slot per reward param, the occurrence the game keeps.</summary>
     public IReadOnlyList<StoryParamSlot> RewardParams { get; init; } = [];
 
     /// <summary>OR of AND-lines: the event arms when any one group's events have all fired.</summary>
@@ -56,6 +60,17 @@ public sealed record StoryEvent
 
     public string? StoryDialog { get; init; }
     public int? StoryChapter { get; init; }
+
+    /// <summary>
+    ///     What an event param holds: the text of each occurrence in document order, joined by a
+    ///     space, or null when none is written. How an event reads a number from a list of more than
+    ///     one entry is not measured; read as a number, the joined text gives the first entry's.
+    /// </summary>
+    public string? EventParam(int position)
+    {
+        var values = EventParams.Where(p => p.Position == position).Select(p => p.RawValue).ToList();
+        return values.Count == 0 ? null : string.Join(' ', values);
+    }
 
     /// <summary>Every child element in document order (original casing, trimmed values).</summary>
     public IReadOnlyList<StoryEventTag> Tags { get; init; } = [];

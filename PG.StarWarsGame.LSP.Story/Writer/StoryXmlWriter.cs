@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Text;
+using PG.StarWarsGame.LSP.Core.Xml;
 using System.Text;
 using PG.StarWarsGame.LSP.Story.Model;
 
@@ -304,10 +305,13 @@ public static class StoryXmlWriter
         return (storyEvent.Range.StartLine, indent);
     }
 
+    // The slot of a param tag and 0 for any other: orders the slots of one rank among themselves.
     private static int ParamPosition(string tagName)
     {
-        var digits = tagName.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray();
-        return digits.Length > 0 && int.TryParse(digits, out var n) ? n : 0;
+        return StoryEventTags.TryParamPosition(tagName, StoryEventTags.EventParamPrefix, out var position) ||
+               StoryEventTags.TryParamPosition(tagName, StoryEventTags.RewardParamPrefix, out position)
+            ? position + 1
+            : 0;
     }
 
     private static IReadOnlyList<StoryTextEdit> MergeSamePointInserts(List<StoryTextEdit> edits)

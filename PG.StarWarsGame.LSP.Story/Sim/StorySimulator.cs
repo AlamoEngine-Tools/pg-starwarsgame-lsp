@@ -573,7 +573,7 @@ public sealed partial class StorySimulator
         {
             case "STORY_ELAPSED":
             {
-                var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue;
+                var raw = storyEvent.EventParam(0);
                 if (EngineNumber.ReadDouble(raw) is not { } at)
                     return null;
                 var elapsed = Math.Max(0, snapshot.GameplayClock - snapshot.Runtime.ArmedAt.GetValueOrDefault(node.Id));
@@ -583,7 +583,7 @@ public sealed partial class StorySimulator
             {
                 var flag = FlagsReadBy(storyEvent).FirstOrDefault();
                 if (flag is null) return null;
-                var rawTarget = storyEvent.EventParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
+                var rawTarget = storyEvent.EventParam(1);
                 var target = EngineNumber.ReadInt(rawTarget) ?? 0;
                 if (!snapshot.Runtime.Flags.TryGetValue(flag, out var value))
                     return new StorySimGate(_messages.Format("StorySim_Unset", flag), 0);
@@ -694,7 +694,7 @@ public sealed partial class StorySimulator
             case "STORY_ELAPSED":
             {
                 // Measured: elapsed accumulates from the first evaluation after arming.
-                var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue;
+                var raw = storyEvent.EventParam(0);
                 if (EngineNumber.ReadDouble(raw) is not { } at)
                     return false;
                 var armedAt = snapshot.Runtime.ArmedAt.GetValueOrDefault(node.Id);
@@ -709,10 +709,9 @@ public sealed partial class StorySimulator
                 // out-of-range default lands on that same branch, so neither path can trigger it.
                 var flags = FlagsReadBy(storyEvent).ToList();
                 if (flags.Count == 0) return false;
-                var rawTarget = storyEvent.EventParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
+                var rawTarget = storyEvent.EventParam(1);
                 var target = EngineNumber.ReadInt(rawTarget) ?? 0;
-                var op = storyEvent.EventParams.FirstOrDefault(p => p.Position == 2)?.RawValue.Trim()
-                    .ToUpperInvariant();
+                var op = storyEvent.EventParam(2)?.Trim().ToUpperInvariant();
                 return flags.Any(f =>
                 {
                     if (!snapshot.Runtime.Flags.TryGetValue(f, out var value)) return false;
@@ -1119,7 +1118,7 @@ public sealed partial class StorySimulator
     /// <summary>Slot-0 tokens of a string-matched event (speech, movie), upper-cased like the engine.</summary>
     private static IEnumerable<string> StringTokensOf(StoryEvent storyEvent)
     {
-        var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue;
+        var raw = storyEvent.EventParam(0);
         return raw is null ? [] : StoryReferenceTypes.SplitList(raw).Select(t => t.ToUpperInvariant());
     }
 

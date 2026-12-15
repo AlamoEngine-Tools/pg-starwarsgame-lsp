@@ -589,11 +589,7 @@ public sealed class XmlDocumentFactProducer(
     /// </summary>
     private static HtmlNode EffectiveOccurrence(List<HtmlNode> group)
     {
-        for (var i = group.Count - 1; i >= 0; i--)
-            if (!XmlUtility.WritesNoValue(group[i]))
-                return group[i];
-
-        return group[^1];
+        return XmlUtility.LastWritten(group) ?? group[^1];
     }
 
     /// <summary>The valued occurrence an empty one fails to clear, or null when nothing before it has a value.</summary>

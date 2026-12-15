@@ -447,8 +447,7 @@ public static class StoryGraphScoper
     {
         return node.Event is { } storyEvent
                && string.Equals(storyEvent.EventType, "STORY_GENERIC", StringComparison.OrdinalIgnoreCase)
-               && StoryGraphBuilder.NameTokens(storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue)
-                   .Contains(StorySimulator.BattleEndClosed);
+               && StoryGraphBuilder.NameTokens(storyEvent.EventParam(0)).Contains(StorySimulator.BattleEndClosed);
     }
 
     /// <summary>

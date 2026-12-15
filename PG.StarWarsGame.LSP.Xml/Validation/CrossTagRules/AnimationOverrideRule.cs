@@ -30,7 +30,7 @@ public sealed class AnimationOverrideRule : IXmlCrossTagRule
         {
             if (!childrenByName.TryGetValue(overrideTag, out var nodes)) continue;
 
-            var anchor = nodes.LastOrDefault(n => n.InnerText.Trim().Length > 0);
+            var anchor = XmlUtility.LastWritten(nodes);
             if (anchor is null) continue;
 
             var (line, column, length) = XmlUtility.GetValuePosition(anchor, lineIndex);

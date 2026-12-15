@@ -28,6 +28,67 @@ public sealed class XmlUtilityTest
         Assert.Single(title.ChildNodes, n => n.NodeType == HtmlNodeType.Element);
     }
 
+    // ── the occurrence the game keeps ────────────────────────────────────────
+
+    [Theory]
+    [InlineData("<T>A</T><T>B</T>", "B")]
+    [InlineData("<T>A</T><T>B</T><T></T>", "B")]
+    [InlineData("<T>A</T><T>B</T><T>TBD</T>", "B")]
+    [InlineData("<T>A</T><T> </T><T/>", "A")]
+    [InlineData("<T></T><T>TBD</T>", null)]
+    public void LastWritten_IsTheLastOccurrenceThatWritesAValue(string tags, string? kept)
+    {
+        var doc = XmlUtility.CreateHtmlDocument($"<Root>{tags}</Root>");
+        var occurrences = doc.DocumentNode.SelectNodes("//t")!.ToList();
+
+        Assert.Equal(kept, XmlUtility.LastWritten(occurrences)?.InnerText);
+    }
+
+    // ── a story event's tags ─────────────────────────────────────────────────
+
+    private static StoryEventTags EventTags(string tags)
+    {
+        var doc = XmlUtility.CreateHtmlDocument($"<Story><Event Name=\"E\">{tags}</Event></Story>");
+        return StoryEventTags.Read(doc.DocumentNode.SelectSingleNode("//event")!);
+    }
+
+    [Fact]
+    public void StoryEventTags_ASingleValue_IsTheLastWritten()
+    {
+        var tags = EventTags("<Event_Type>A</Event_Type><Reward_Type>R</Reward_Type><Event_Type>B</Event_Type>" +
+                             "<Event_Type>TBD</Event_Type><Event_Type></Event_Type>");
+
+        Assert.Equal("B", tags.Value("Event_Type")?.InnerText);
+        Assert.Equal(["B"], tags.Of("event_type").Select(n => n.InnerText));
+        Assert.Null(tags.Value("Branch"));
+    }
+
+    [Fact]
+    public void StoryEventTags_AList_KeepsEveryWrittenOccurrenceInDocumentOrder()
+    {
+        var tags = EventTags("<Prereq>P</Prereq><Event_Param1>X</Event_Param1><Reward_Param1>1</Reward_Param1>" +
+                             "<Event_Param1></Event_Param1><Reward_Param_List>L</Reward_Param_List>" +
+                             "<Event_Param1>Y</Event_Param1><Prereq>Q</Prereq><Reward_Param1>2</Reward_Param1>" +
+                             "<Reward_Param_List>M</Reward_Param_List>");
+
+        Assert.Equal(["X", "Y"], tags.Of("Event_Param1").Select(n => n.InnerText));
+        Assert.Equal(["L", "M"], tags.Of("Reward_Param_List").Select(n => n.InnerText));
+        Assert.Equal(["P", "Q"], tags.Of("Prereq").Select(n => n.InnerText));
+        Assert.Equal(["P", "X", "L", "Y", "Q", "2", "M"], tags.Counted.Select(n => n.InnerText));
+    }
+
+    [Theory]
+    [InlineData("Event_Param3", "Event_Param", 2)]
+    [InlineData("reward_param14", "Reward_Param", 13)]
+    [InlineData("Reward_Param_List", "Reward_Param", -1)]
+    [InlineData("Event_Param0", "Event_Param", -1)]
+    [InlineData("Event_Type", "Event_Param", -1)]
+    public void StoryEventTags_ParamPosition_IsTheSlotLessOne(string tagName, string prefix, int position)
+    {
+        Assert.Equal(position >= 0, StoryEventTags.TryParamPosition(tagName, prefix, out var read));
+        Assert.Equal(position, read);
+    }
+
     // ── SplitListWithOffsets ─────────────────────────────────────────────────
 
     [Fact]
