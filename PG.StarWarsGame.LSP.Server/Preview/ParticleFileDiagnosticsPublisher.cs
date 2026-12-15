@@ -59,7 +59,7 @@ public sealed class ParticleFileDiagnosticsPublisher : DiagnosticsPublisherBase
         IProjectLayerMap layerMap,
         ServerOptions options,
         ILogger<ParticleFileDiagnosticsPublisher> logger)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _assets = assets;
         _fileHelper = fileHelper;

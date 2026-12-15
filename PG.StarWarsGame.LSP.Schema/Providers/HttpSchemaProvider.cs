@@ -124,16 +124,11 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
     private bool PassesGate(SchemaManifest manifest)
     {
         LastVersionCheck = SchemaVersionGate.Check(manifest.SchemaVersion);
-        if (!LastVersionCheck.CanLoad)
-        {
-            _logger.LogError("Schema rejected: {Message}", LastVersionCheck.Message);
-            _readyTcs.TrySetResult();
-            return false;
-        }
+        LastVersionCheck.WriteTo(_logger);
+        if (LastVersionCheck.CanLoad) return true;
 
-        if (LastVersionCheck.Message.Length > 0)
-            _logger.LogWarning("{Message}", LastVersionCheck.Message);
-        return true;
+        _readyTcs.TrySetResult();
+        return false;
     }
 
     /// <summary>

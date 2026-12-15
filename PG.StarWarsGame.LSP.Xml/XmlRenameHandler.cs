@@ -86,7 +86,7 @@ public sealed class XmlRenameHandler : IRenameProvider
         string? typeName = null;
         if (StoryRenameGuard.IsStorySymbol(hit.Value.Id, index))
         {
-            if (StoryRenameGuard.Check(hit.Value.Id, request.NewName, index) is { } objection)
+            if (StoryRenameGuard.Check(hit.Value.Id, request.NewName, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
         }
         else
@@ -124,7 +124,7 @@ public sealed class XmlRenameHandler : IRenameProvider
 
         if (StoryRenameGuard.IsStorySymbol(hit.Value.Id, index))
         {
-            if (StoryRenameGuard.Check(hit.Value.Id, null, index) is { } objection)
+            if (StoryRenameGuard.Check(hit.Value.Id, null, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
         }
 

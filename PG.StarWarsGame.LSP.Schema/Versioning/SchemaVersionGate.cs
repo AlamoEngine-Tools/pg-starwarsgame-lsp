@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using JetBrains.Annotations;
+using Microsoft.Extensions.Logging;
 using Semver;
 
 namespace PG.StarWarsGame.LSP.Schema.Versioning;
@@ -19,9 +20,9 @@ public enum SchemaVersionCompatibility
     Unversioned,
 
     /// <summary>
-    ///     Outside the supported range but not a newer major - an older schema. Loads: the server
-    ///     knows more than the schema uses, so tags it expects are merely absent. Missing tags mean
-    ///     no validation for them, never wrong validation.
+    ///     The supported major, outside the range by minor or patch - an older schema. Loads: the
+    ///     server knows more than the schema uses, so tags it expects are merely absent. Missing tags
+    ///     mean no validation for them, never wrong validation.
     /// </summary>
     OutOfRange,
 
@@ -32,7 +33,18 @@ public enum SchemaVersionCompatibility
     Unsupported,
 
     /// <summary>Not parseable as semver - compatibility cannot be established, so refuses to load.</summary>
-    Malformed
+    Malformed,
+
+    /// <summary>
+    ///     An older major. Its files use a shape this server no longer reads, so loading it would fail
+    ///     in the middle of parsing. Refuses to load.
+    /// </summary>
+    Retired,
+
+    /// <summary>
+    ///     A manifest that is there and cannot be read, so no version can be checked. Refuses to load.
+    /// </summary>
+    ManifestUnreadable
 }
 
 /// <summary>
@@ -41,20 +53,32 @@ public enum SchemaVersionCompatibility
 /// <param name="Compatibility">What the version means for loading.</param>
 /// <param name="DeclaredVersion">Verbatim value from the manifest; null when absent.</param>
 /// <param name="SupportedRange">The range this server was checked against.</param>
-/// <param name="Message">
-///     User-facing explanation, empty when there is nothing to say. Written for a
-///     <c>window/showMessage</c> balloon, so it names the versions and the remedy.
-/// </param>
+/// <remarks>
+///     No text: the server writes what a reader is told from the verdict and the two versions, in the
+///     reader's language.
+/// </remarks>
 [PublicAPI]
 public sealed record SchemaVersionCheck(
     SchemaVersionCompatibility Compatibility,
     string? DeclaredVersion,
-    string SupportedRange,
-    string Message)
+    string SupportedRange)
 {
     /// <summary>False only where loading would produce results the server cannot stand behind.</summary>
     public bool CanLoad =>
-        Compatibility is not (SchemaVersionCompatibility.Unsupported or SchemaVersionCompatibility.Malformed);
+        Compatibility is not (SchemaVersionCompatibility.Unsupported or SchemaVersionCompatibility.Malformed
+            or SchemaVersionCompatibility.Retired or SchemaVersionCompatibility.ManifestUnreadable);
+
+    /// <summary>Writes the check to the log: a refusal as an error, an older schema as a warning.</summary>
+    public void WriteTo(ILogger logger)
+    {
+        if (!CanLoad)
+            logger.LogError("Schema rejected: {Compatibility}, version {Version}, supported {Range}",
+                Compatibility, DeclaredVersion ?? "-", SupportedRange);
+        else if (Compatibility == SchemaVersionCompatibility.OutOfRange)
+            logger.LogWarning(
+                "Schema version {Version} is older than the supported {Range}; tags added since have no validation or completion",
+                DeclaredVersion, SupportedRange);
+    }
 }
 
 /// <summary>
@@ -86,29 +110,19 @@ public static class SchemaVersionGate
     public static SchemaVersionCheck Check(string? declaredVersion, string supportedRange = SupportedRange)
     {
         if (string.IsNullOrWhiteSpace(declaredVersion))
-            return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Unversioned, null, supportedRange, string.Empty);
+            return new SchemaVersionCheck(SchemaVersionCompatibility.Unversioned, null, supportedRange);
 
         var raw = declaredVersion.Trim();
 
         if (!SemVersion.TryParse(raw, SemVersionStyles.Strict, out var version))
-            return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Malformed, raw, supportedRange,
-                $"The game schema declares an unreadable version '{raw}'. It must be a semantic " +
-                "version such as '1.0.0'. XML support is disabled because the schema cannot be " +
-                "checked for compatibility.");
+            return new SchemaVersionCheck(SchemaVersionCompatibility.Malformed, raw, supportedRange);
 
         var range = SemVersionRange.ParseNpm(supportedRange);
         if (range.Contains(version))
-            return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Supported, raw, supportedRange, string.Empty);
+            return new SchemaVersionCheck(SchemaVersionCompatibility.Supported, raw, supportedRange);
 
         if (version.Major > HighestSupportedMajor)
-            return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Unsupported, raw, supportedRange,
-                $"The game schema is version {raw}, which this version of aet-eaw-edit does not " +
-                $"support (it understands {supportedRange}). XML support is disabled until you " +
-                "update the extension - loading it anyway would report problems that are not real.");
+            return new SchemaVersionCheck(SchemaVersionCompatibility.Unsupported, raw, supportedRange);
 
         // An older MAJOR is refused too, and for the same reason as a newer one: MAJOR means the
         // file's shape changed, so the parser cannot read it - not that it holds fewer tags. This
@@ -116,19 +130,11 @@ public static class SchemaVersionGate
         // a schema that still uses it would load here and then fail in the middle of parsing, which
         // is precisely the outcome this gate exists to prevent.
         if (version.Major < HighestSupportedMajor)
-            return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Unsupported, raw, supportedRange,
-                $"The game schema is version {raw}, which this version of aet-eaw-edit can no " +
-                $"longer read (it understands {supportedRange}). XML support is disabled until the " +
-                "schema is updated - its files use a format that has since been replaced.");
+            return new SchemaVersionCheck(SchemaVersionCompatibility.Retired, raw, supportedRange);
 
         // Same major, outside the range only by minor or patch: the server knows more than the
         // schema uses, so tags it expects are merely absent. Missing tags mean no validation for
         // them, never wrong validation.
-        return new SchemaVersionCheck(
-            SchemaVersionCompatibility.OutOfRange, raw, supportedRange,
-            $"The game schema is version {raw}, older than this version of aet-eaw-edit expects " +
-            $"({supportedRange}). It will be used as-is; tags added since that schema was " +
-            "published will have no validation or completion.");
+        return new SchemaVersionCheck(SchemaVersionCompatibility.OutOfRange, raw, supportedRange);
     }
 }

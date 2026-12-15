@@ -98,7 +98,7 @@ public sealed class SchemaVersionWiringTest : IDisposable
         using var provider = CreateLocal("{ this is not json");
 
         Assert.Empty(provider.AllTags);
-        Assert.Equal(SchemaVersionCompatibility.Malformed, provider.LastVersionCheck?.Compatibility);
+        Assert.Equal(SchemaVersionCompatibility.ManifestUnreadable, provider.LastVersionCheck?.Compatibility);
     }
 
     // ── http provider ────────────────────────────────────────────────────────

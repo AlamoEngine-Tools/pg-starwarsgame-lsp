@@ -166,6 +166,7 @@ internal static class LuaUpvalueAnalyzer
             if (documentUri is not null)
             {
                 var docUri = DocumentUri.From(documentUri);
+                // In this order: LuaCodeActionHandler takes the local first and the function second.
                 relatedInfo = new Container<DiagnosticRelatedInformation>(
                     new DiagnosticRelatedInformation
                     {

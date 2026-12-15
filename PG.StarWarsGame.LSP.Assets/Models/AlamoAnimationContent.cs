@@ -154,9 +154,11 @@ public sealed record AlamoAnimationContent(
             var name = Bones[track].Name;
 
             if (bone >= modelBoneNames.Count)
+                // l10n-exempt: the preview writes this to the log only
                 return $"it drives bone {bone} ('{name}') and the model has {modelBoneNames.Count}";
 
             if (!string.Equals(modelBoneNames[bone], name, StringComparison.OrdinalIgnoreCase))
+                // l10n-exempt: the preview writes this to the log only
                 return $"bone {bone} is '{name}' here and '{modelBoneNames[bone]}' on the model";
         }
 

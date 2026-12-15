@@ -127,7 +127,7 @@ public sealed class LuaRenameHandler : IRenameProvider
         if (xmlObjectId is not null)
         {
             if (StoryRenameGuard.IsStorySymbol(xmlObjectId, index) &&
-                StoryRenameGuard.Check(xmlObjectId, request.NewName, index) is { } objection)
+                StoryRenameGuard.Check(xmlObjectId, request.NewName, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
             // A script names an object by a bare string: it means the type the id resolves to.
             var typeName = StoryRenameGuard.IsStorySymbol(xmlObjectId, index)

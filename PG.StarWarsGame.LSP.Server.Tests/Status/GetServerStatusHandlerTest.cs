@@ -38,7 +38,7 @@ public sealed class GetServerStatusHandlerTest
     {
         var recorder = new ServerStatusRecorder();
         recorder.RecordSchema(StatusSchemaSource.Release,
-            new SchemaVersionCheck(SchemaVersionCompatibility.Supported, "2.3.0", ">=2.0.0 <3.0.0", ""));
+            new SchemaVersionCheck(SchemaVersionCompatibility.Supported, "2.3.0", ">=2.0.0 <3.0.0"));
         recorder.RecordBaseline(StatusAssetSource.Cache);
         recorder.RecordIconPack(StatusAssetSource.Network);
         recorder.RecordProject(true, ProjectProblem.None);
@@ -224,7 +224,7 @@ public sealed class GetServerStatusHandlerTest
     {
         var recorder = HealthyRecorder();
         recorder.RecordSchema(StatusSchemaSource.Release,
-            new SchemaVersionCheck(SchemaVersionCompatibility.Unsupported, "3.0.0", ">=2.0.0 <3.0.0", "x"));
+            new SchemaVersionCheck(SchemaVersionCompatibility.Unsupported, "3.0.0", ">=2.0.0 <3.0.0"));
 
         Assert.Contains("Schema: Unsupported", (await Status(recorder)).Warnings);
     }

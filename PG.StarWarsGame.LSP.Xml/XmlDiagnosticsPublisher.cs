@@ -106,7 +106,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         IMessageCatalog messages,
         IAnimationTrackIndex animationTracks,
         ITargetGameSource game)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _iconRepack = iconRepack;
         _modelTextures = modelTextures;
