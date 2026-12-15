@@ -58,6 +58,22 @@ public sealed class GetLocalisationRowsHandlerTest
         Assert.Equal(LocalisationContentHash.Compute(fs.File.ReadAllText(CsvPath)), result.ContentHash);
     }
 
+    // The hash is what the next save is checked against. Rows and hash read apart let a write landing
+    // between the two reads pass that check with rows the editor never showed.
+    [Fact]
+    public async Task Handle_RowsAndContentHashComeFromOneRead()
+    {
+        var fs = Files();
+        var original = fs.File.ReadAllText(CsvPath);
+        var handler = BuildHandler(fs,
+            rowReader: reader => new WritesBetweenReads(reader, fs, CsvPath, "key,ENGLISH\nTEXT_B,Beta\n"));
+
+        var result = await handler.Handle(new GetLocalisationRowsParams(CsvPath), CancellationToken.None);
+
+        Assert.Equal("TEXT_A", Assert.Single(result.Rows).Key);
+        Assert.Equal(LocalisationContentHash.Compute(original), result.ContentHash);
+    }
+
     // Source and Leading serve the save path only. Shipping them would multiply the payload of a
     // 19,000-row file for data the client never reads.
     [Fact]
@@ -232,7 +248,8 @@ public sealed class GetLocalisationRowsHandlerTest
     private static GetLocalisationRowsHandler BuildHandler(
         MockFileSystem fs,
         ILspConfigurationProvider? config = null,
-        LocalisationProjectRegistry? registry = null)
+        LocalisationProjectRegistry? registry = null,
+        Func<ILocalisationRowReader, ILocalisationRowReader>? rowReader = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IFileSystem>(fs);
@@ -242,12 +259,32 @@ public sealed class GetLocalisationRowsHandlerTest
         services.TryAddSingleton<ILspConfigurationProvider>(new FakeLspConfigurationProvider());
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
         var sp = services.BuildServiceProvider();
+        var reader = sp.GetRequiredService<ILocalisationRowReader>();
 
         return new GetLocalisationRowsHandler(
-            sp.GetRequiredService<ILocalisationRowReader>(),
+            rowReader?.Invoke(reader) ?? reader,
             registry ?? new LocalisationProjectRegistry(),
             new FileHelper(fs),
             NullLogger<GetLocalisationRowsHandler>.Instance,
             TestCatalogues.English);
+    }
+
+    /// <summary>Writes the file over when the reader is asked to read it from disk.</summary>
+    private sealed class WritesBetweenReads(
+        ILocalisationRowReader inner,
+        MockFileSystem fs,
+        string path,
+        string laterText) : ILocalisationRowReader
+    {
+        public LocDocument Read(string text, string extension, string? fileName = null)
+        {
+            return inner.Read(text, extension, fileName);
+        }
+
+        public LocDocument ReadFile(string filePath)
+        {
+            fs.File.WriteAllText(path, laterText);
+            return inner.ReadFile(filePath);
+        }
     }
 }

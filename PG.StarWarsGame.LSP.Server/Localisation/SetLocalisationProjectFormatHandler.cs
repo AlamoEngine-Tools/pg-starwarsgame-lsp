@@ -57,8 +57,7 @@ public sealed class SetLocalisationProjectFormatHandler
     public async Task<SetLocalisationProjectFormatResult> Handle(
         SetLocalisationProjectFormatParams request, CancellationToken ct)
     {
-        var extension = LocalisationFormatUtility.ToExtension(request.Format);
-        if (extension is null)
+        if (LocalisationFormat.FromId(request.Format) is not { } known)
             return Fail(_messages.Format("LocSetFormat_NotLocalisationFormatUseCSV",
                 request.Format));
 
@@ -73,7 +72,7 @@ public sealed class SetLocalisationProjectFormatHandler
 
         var format = request.Format.ToUpperInvariant();
         if (string.Equals(previous, format, StringComparison.OrdinalIgnoreCase))
-            return new SetLocalisationProjectFormatResult(false, previous, format, CountInFormat(extension));
+            return new SetLocalisationProjectFormatResult(false, previous, format, CountInFormat(known));
 
         var fs = _fileHelper.FileSystem;
         var relative = fs.Path.GetRelativePath(fs.Path.GetDirectoryName(pgprojPath)!, rootLayer.TextRoots[0]);
@@ -86,7 +85,7 @@ public sealed class SetLocalisationProjectFormatHandler
             pgprojPath, format, GamePaths.Key(relative), ct);
         await _reloadService.ReloadAsync(ct);
 
-        var count = CountInFormat(extension);
+        var count = CountInFormat(known);
         _logger.LogInformation(
             "aet/setLocalisationProjectFormat: '{Project}' now loads {Format} (was {Previous}); {Count} file(s).",
             pgprojPath, format, previous, count);
@@ -94,11 +93,9 @@ public sealed class SetLocalisationProjectFormatHandler
         return new SetLocalisationProjectFormatResult(true, previous, format, count);
     }
 
-    private int CountInFormat(string extension)
+    private int CountInFormat(LocalisationFormat format)
     {
-        return _projectRegistry.Projects.Count(p =>
-            string.Equals(LocalisationFormatUtility.ToExtension(p.ResourceType), extension,
-                StringComparison.OrdinalIgnoreCase));
+        return _projectRegistry.Projects.Count(p => LocalisationFormat.FromId(p.ResourceType) == format);
     }
 
     private SetLocalisationProjectFormatResult Fail(string message)

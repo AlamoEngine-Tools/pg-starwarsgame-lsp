@@ -31,7 +31,7 @@ public sealed class CreateLocalisationLanguageFileHandler
     : IJsonRpcRequestHandler<CreateLocalisationLanguageFileParams, CreateLocalisationLanguageFileResult>
 {
     private readonly IMessageCatalog _messages;
-    private readonly ILocalisationFormatConverter _converter;
+    private readonly ILocalisationFileExporter _exporter;
     private readonly IDatTranslationExporter _datExporter;
     private readonly IDatService _datFileService;
     private readonly ITranslationDatabaseFactory _factory;
@@ -45,7 +45,7 @@ public sealed class CreateLocalisationLanguageFileHandler
 
     public CreateLocalisationLanguageFileHandler(
         ILocalisationRowReader rowReader,
-        ILocalisationFormatConverter converter,
+        ILocalisationFileExporter exporter,
         ITranslationDatabaseFactory factory,
         IDatTranslationExporter datExporter,
         IDatService datFileService,
@@ -58,7 +58,7 @@ public sealed class CreateLocalisationLanguageFileHandler
         IProjectLayerMap layers)
     {
         _rowReader = rowReader;
-        _converter = converter;
+        _exporter = exporter;
         _factory = factory;
         _datExporter = datExporter;
         _datFileService = datFileService;
@@ -169,7 +169,7 @@ public sealed class CreateLocalisationLanguageFileHandler
         IAlamoLanguageDefinition language, CancellationToken ct)
     {
         if (extension != ".dat")
-            return await _converter.WriteAsync(db, "nls", targetPath, ct);
+            return await _exporter.WriteAsync(db, LocalisationFormat.Nls, targetPath, ct);
 
         // DAT is binary, so it goes out through the DAT services rather than the text converter.
         try

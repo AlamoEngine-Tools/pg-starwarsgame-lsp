@@ -11,15 +11,11 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Commands;
-using PG.StarWarsGame.LSP.Server.Localisation;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Commands;
@@ -410,9 +406,8 @@ public sealed class InitLocalisationProjectCommandHandlerTest
         var reload = new SpyReloadService { LastWorkspaceConfig = config };
         var writer = new SpyFileWriter();
         var seedWriter = new LocalisationSeedFileWriter(
-            sp.GetRequiredService<ICsvTranslationExporter>(),
-            sp.GetRequiredService<IXmlTranslationExporter>(),
-            sp.GetRequiredService<IPropertiesTranslationExporter>(),
+            ActivatorUtilities.CreateInstance<LocalisationFileExporter>(sp, new FileHelper(mockFs),
+                new FakeLspConfigurationProvider()),
             sp.GetRequiredService<ILanguageService>(),
             new FileHelper(mockFs),
             new FakeLspConfigurationProvider());

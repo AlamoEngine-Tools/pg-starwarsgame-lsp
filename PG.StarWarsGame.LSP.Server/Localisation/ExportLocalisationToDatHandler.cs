@@ -1,7 +1,6 @@
 ﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.Files.DAT.Data;
@@ -10,14 +9,10 @@ using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
 using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.LSP.Server.Project;
 using PG.StarWarsGame.Localisation.Services;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -28,26 +23,21 @@ public sealed class ExportLocalisationToDatHandler
     : IJsonRpcRequestHandler<ExportLocalisationToDatParams, ExportLocalisationToDatResult>
 {
     private readonly IBaselineTranslationProvider _baselineProvider;
-    private readonly ILspConfigurationProvider _config;
     private readonly IMessageCatalog _messages;
-    private readonly ICsvTranslationImporter _csvImporter;
     private readonly IDatTranslationExporter _datExporter;
     private readonly IDatService _datFileService;
     private readonly ITranslationDatabaseFactory _factory;
     private readonly IFileHelper _fileHelper;
+    private readonly ILocalisationFileImporter _importer;
     private readonly ILanguageService _langService;
     private readonly ILocalisationLayerRegistry _layerRegistry;
     private readonly IProjectLayerMap _layers;
     private readonly ILogger<ExportLocalisationToDatHandler> _logger;
-    private readonly IPropertiesTranslationImporter _nlsImporter;
     private readonly ILocalisationProjectRegistry _projectRegistry;
-    private readonly IXmlTranslationImporter _xmlImporter;
     private readonly IModProjectReloadService _project;
 
     public ExportLocalisationToDatHandler(
-        ICsvTranslationImporter csvImporter,
-        IXmlTranslationImporter xmlImporter,
-        IPropertiesTranslationImporter nlsImporter,
+        ILocalisationFileImporter importer,
         IBaselineTranslationProvider baselineProvider,
         ITranslationDatabaseFactory factory,
         ILanguageService langService,
@@ -57,15 +47,12 @@ public sealed class ExportLocalisationToDatHandler
         ILocalisationProjectRegistry projectRegistry,
         ILocalisationLayerRegistry layerRegistry,
         ILogger<ExportLocalisationToDatHandler> logger,
-        ILspConfigurationProvider config,
         IProjectLayerMap layers,
         IMessageCatalog messages,
         IModProjectReloadService project)
     {
         _project = project;
-        _csvImporter = csvImporter;
-        _xmlImporter = xmlImporter;
-        _nlsImporter = nlsImporter;
+        _importer = importer;
         _baselineProvider = baselineProvider;
         _factory = factory;
         _langService = langService;
@@ -75,28 +62,33 @@ public sealed class ExportLocalisationToDatHandler
         _projectRegistry = projectRegistry;
         _layerRegistry = layerRegistry;
         _logger = logger;
-        _config = config;
         _messages = messages;
         _layers = layers;
     }
 
-    public Task<ExportLocalisationToDatResult> Handle(
+    public async Task<ExportLocalisationToDatResult> Handle(
         ExportLocalisationToDatParams request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.ProjectFilePath))
-            return Task.FromResult(new ExportLocalisationToDatResult([],
-                _messages.Format("LocExportDat_NoProjectFilePathProvided")));
+            return new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_NoProjectFilePathProvided"));
 
         var fs = _fileHelper.FileSystem;
         if (!fs.File.Exists(request.ProjectFilePath))
-            return Task.FromResult(new ExportLocalisationToDatResult([],
-                _messages.Format("LocExportDat_FileNotFound", request.ProjectFilePath)));
+            return new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_FileNotFound", request.ProjectFilePath));
 
         // The DAT files are written beside the source - into the dependency's own directory when
         // the source is its file (#276).
         if (LocalisationLayerGuard.ReadOnlyObjection(
                 _layers, _fileHelper, request.ProjectFilePath, _messages) is { } readOnly)
-            return Task.FromResult(new ExportLocalisationToDatResult([], readOnly));
+            return new ExportLocalisationToDatResult([], readOnly);
+
+        // A DAT is what this builds, never its source.
+        var ext = fs.Path.GetExtension(request.ProjectFilePath).ToLowerInvariant();
+        if (LocalisationFormat.FromExtension(ext) is not { IsText: true } format)
+            return new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_UnsupportedFormat", ext));
 
         var languages = _langService.OfficiallySupported();
         var isCredits = LocalisationCategoryResolver.Resolve(
@@ -129,44 +121,15 @@ public sealed class ExportLocalisationToDatHandler
             merged = keyed;
         }
 
-        var ext = fs.Path.GetExtension(request.ProjectFilePath).ToLowerInvariant();
         try
         {
-            using var fileStream = fs.File.OpenRead(request.ProjectFilePath);
-            switch (ext)
-            {
-                case ".csv":
-                    using (var reader = new StreamReader(fileStream))
-                    {
-                        _csvImporter.Import(reader, merged);
-                    }
-
-                    break;
-                case ".xml":
-                    using (var reader = new StreamReader(fileStream))
-                    {
-                        var xdoc = XDocument.Load(reader);
-                        _xmlImporter.Import(xdoc, merged);
-                    }
-
-                    break;
-                case ".properties":
-                    using (var reader = new StreamReader(fileStream))
-                    {
-                        _nlsImporter.Import(reader, NlsLanguageOf(request.ProjectFilePath), merged);
-                    }
-
-                    break;
-                default:
-                    return Task.FromResult(new ExportLocalisationToDatResult([],
-                        _messages.Format("LocExportDat_UnsupportedFormat", ext)));
-            }
+            await _importer.ImportAsync(request.ProjectFilePath, format, merged, ct);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load workspace file '{Path}'", request.ProjectFilePath);
-            return Task.FromResult(new ExportLocalisationToDatResult([],
-                _messages.Format("LocExportDat_FailedLoadFile", ex.Message)));
+            return new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_FailedLoadFile", ex.Message));
         }
 
         var dir = fs.Path.GetDirectoryName(request.ProjectFilePath)!;
@@ -185,8 +148,8 @@ public sealed class ExportLocalisationToDatHandler
         catch (InvalidOperationException ex)
         {
             _logger.LogError(ex, "Failed to export '{Path}' to DAT", request.ProjectFilePath);
-            return Task.FromResult(new ExportLocalisationToDatResult([],
-                _messages.Format("LocExportDat_FailedExport", ex.Message)));
+            return new ExportLocalisationToDatResult([],
+                _messages.Format("LocExportDat_FailedExport", ex.Message));
         }
 
         var written = new List<string>();
@@ -204,7 +167,7 @@ public sealed class ExportLocalisationToDatHandler
         }
 
         _logger.LogInformation("Exported {Count} DAT files from '{Path}'", written.Count, request.ProjectFilePath);
-        return Task.FromResult(new ExportLocalisationToDatResult(written, null));
+        return new ExportLocalisationToDatResult(written, null);
     }
 
     // The rank of the layer that owns projectFilePath - everything strictly below it (dependency
@@ -215,18 +178,5 @@ public sealed class ExportLocalisationToDatHandler
         var project = _projectRegistry.Projects.FirstOrDefault(p =>
             string.Equals(p.FilePath, projectFilePath, StringComparison.OrdinalIgnoreCase));
         return project?.Rank;
-    }
-
-    /// <summary>
-    ///     The language a <c>.properties</c> source holds. NLS names its language in the file name and
-    ///     nowhere else, so a file that does not name one falls back to the workspace's configured game
-    ///     language rather than being assumed to be the service default.
-    /// </summary>
-    private IAlamoLanguageDefinition NlsLanguageOf(string path)
-    {
-        return LocalisationFileNameLanguageResolver.Resolve(
-            path, _langService,
-            LocalisationFileNameLanguageResolver.Configured(_langService, _config.Current.Localisation),
-            out _);
     }
 }

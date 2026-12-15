@@ -449,7 +449,8 @@ public static class ServerConfigurator
                 services.AddSingleton<IHeapTrimmer, GcHeapTrimmer>();
                 services.AddSingleton<IModProjectFileWriter, ModProjectFileWriter>();
                 services.AddSingleton<ILocalisationSeedFileWriter, LocalisationSeedFileWriter>();
-                services.AddSingleton<ILocalisationFormatConverter, LocalisationFormatConverter>();
+                services.AddSingleton<ILocalisationFileImporter, LocalisationFileImporter>();
+                services.AddSingleton<ILocalisationFileExporter, LocalisationFileExporter>();
                 services.AddSingleton<ILocalisationEntryWriter, LocalisationEntryWriter>();
 
                 // Linear startup pipeline and its stage collaborators.

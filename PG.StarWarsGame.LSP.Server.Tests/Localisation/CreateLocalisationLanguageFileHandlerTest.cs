@@ -165,7 +165,7 @@ public sealed class CreateLocalisationLanguageFileHandlerTest
         services.AddSingleton<IFileHelper>(sp => new FileHelper(sp.GetRequiredService<IFileSystem>()));
         services.TryAddSingleton<ILspConfigurationProvider>(new FakeLspConfigurationProvider());
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
-        services.AddSingleton<ILocalisationFormatConverter, LocalisationFormatConverter>();
+        services.AddSingleton<ILocalisationFileExporter, LocalisationFileExporter>();
         var sp2 = services.BuildServiceProvider();
 
         var registry = new LocalisationProjectRegistry();
@@ -176,7 +176,7 @@ public sealed class CreateLocalisationLanguageFileHandlerTest
 
         var handler = new CreateLocalisationLanguageFileHandler(
             sp2.GetRequiredService<ILocalisationRowReader>(),
-            sp2.GetRequiredService<ILocalisationFormatConverter>(),
+            sp2.GetRequiredService<ILocalisationFileExporter>(),
             sp2.GetRequiredService<ITranslationDatabaseFactory>(),
             sp2.GetRequiredService<IDatTranslationExporter>(),
             sp2.GetRequiredService<IDatService>(),
