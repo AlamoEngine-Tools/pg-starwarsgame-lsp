@@ -188,20 +188,24 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
                         continue;
                 }
 
+                // A dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml) re-scans the
+                // enum catalog so referencing tags re-validate against the new value set, a deleted one too:
+                // its values go with it.
+                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
+                var enumSource = path is not null && enumSourceFileNames.Contains(GamePaths.FileName(path));
+
                 if (change.Type == FileChangeType.Deleted)
                 {
                     _indexService.RemoveDocument(uri);
+                    if (enumSource) dynamicEnumsChanged = true;
                     continue;
                 }
 
                 if (path is null) continue;
 
-                // A changed dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml)
-                // re-scans the enum catalog so referencing tags re-validate against the new value set —
-                // no IGameDocumentParser understands these files, so routing them through the generic
+                // No IGameDocumentParser understands an enum source file, so routing it through the generic
                 // path below is always a silent no-op.
-                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
-                if (enumSourceFileNames.Contains(_fileHelper.FileSystem.Path.GetFileName(path)))
+                if (enumSource)
                 {
                     dynamicEnumsChanged = true;
                     continue;
@@ -288,10 +292,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-            var filePath = anchorIdx >= 0 ? sourceFile[..anchorIdx] : sourceFile;
-            names.Add(_fileHelper.FileSystem.Path.GetFileName(filePath.Replace('/', '\\')));
+            names.Add(enumDef.SourceFileName!);
         }
 
         return names;

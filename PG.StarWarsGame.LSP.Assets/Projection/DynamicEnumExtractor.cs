@@ -34,18 +34,12 @@ public static class DynamicEnumExtractor
 
         foreach (var enumDef in schema.AllEnums)
         {
-            if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
+            if (enumDef.Kind != EnumKind.DynamicXml || enumDef.SourcePath is not { Length: > 0 } filePath)
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-
-            if (anchorIdx >= 0)
+            if (enumDef.SourceAnchor is { } elementName)
             {
                 // path$Element format: text-list inside a named element of an XML file.
-                var filePath = sourceFile[..anchorIdx];
-                var elementName = sourceFile[(anchorIdx + 1)..];
-
                 if (!docCache.TryGetValue(filePath, out var doc))
                 {
                     doc = TryParse(fileReader(filePath));
@@ -60,7 +54,7 @@ public static class DynamicEnumExtractor
             else
             {
                 // Plain-path format: <EnumDefinition> file where child element names are values.
-                var content = fileReader(sourceFile);
+                var content = fileReader(filePath);
                 var values = ParseEnumDefinitionFile(content);
                 if (values.Length > 0) found[enumDef.Name] = values;
             }
