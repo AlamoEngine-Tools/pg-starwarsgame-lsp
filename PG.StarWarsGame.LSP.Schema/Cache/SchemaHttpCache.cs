@@ -4,7 +4,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Yaml;
 
@@ -79,7 +78,10 @@ public sealed class SchemaHttpCache
     ///     the manifest's <see cref="SchemaManifest.BaselineHash" /> (fast path) or the
     ///     SHA-256 of every file listed in the manifest (slow path).
     /// </summary>
-    public bool TryLoad(string indexJson, SchemaManifest manifest, out SchemaIndex index)
+    /// <param name="manifest">The manifest the cached files must match.</param>
+    /// <param name="logger">Where a problem in a cached file is reported.</param>
+    /// <param name="index">The schema built from the cached files.</param>
+    public bool TryLoad(SchemaManifest manifest, ILogger logger, out SchemaIndex index)
     {
         index = SchemaIndex.Empty;
         try
@@ -88,17 +90,10 @@ public sealed class SchemaHttpCache
                 return false;
 
             var stored = _fileHelper.FileSystem.File.ReadAllText(ChecksumPath).Trim();
-
-            var allRels = manifest.Tags
-                .Concat(manifest.Types)
-                .Concat(manifest.Kinds)
-                .Concat(manifest.Enums)
-                .Concat(manifest.Meta)
-                .Concat(manifest.References)
-                .ToList();
+            var allRels = manifest.ListedFiles();
 
             foreach (var rel in allRels)
-                if (!_fileHelper.FileSystem.File.Exists(_fileHelper.FileSystem.Path.Combine(_dir, rel)))
+                if (!_fileHelper.FileSystem.File.Exists(PathOf(rel)))
                     return false;
 
             if (manifest.BaselineHash is not null)
@@ -110,53 +105,13 @@ public sealed class SchemaHttpCache
             else
             {
                 // Slow path: re-hash every file from disk.
-                var contents = allRels
-                    .Select(rel =>
-                        _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel)))
-                    .ToList();
+                var contents = allRels.Select(rel => _fileHelper.FileSystem.File.ReadAllText(PathOf(rel))).ToList();
                 if (!string.Equals(stored, ComputeYamlHash(contents), StringComparison.OrdinalIgnoreCase))
                     return false;
             }
 
-            // Parse every category from disk.
-            var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
-            var types = new List<GameObjectTypeDefinition>();
-            var enums = new List<RawEnumDefinition>();
-            var metafiles = new List<MetafileDefinition>();
-            var kinds = new List<ObjectKindDefinition>();
-
-            foreach (var rel in manifest.Tags)
-            {
-                var typeName = _fileHelper.FileSystem.Path.GetFileNameWithoutExtension(rel);
-                var content = _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel));
-                tagsByType.Add((typeName, YamlSchemaParser.ParseTagFile(content)));
-            }
-
-            foreach (var rel in manifest.Types)
-                types.AddRange(YamlSchemaParser.ParseTypeFile(
-                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel))));
-            foreach (var rel in manifest.Kinds)
-                kinds.AddRange(YamlSchemaParser.ParseKindFile(
-                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel))));
-            foreach (var rel in manifest.Enums)
-                enums.Add(YamlSchemaParser.ParseEnumFile(
-                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel))));
-            var scannedDirectories = new List<ScannedDirectoryDefinition>();
-            foreach (var rel in manifest.Meta)
-            {
-                var metaYaml =
-                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel));
-                metafiles.AddRange(YamlSchemaParser.ParseMetafileFile(metaYaml));
-                scannedDirectories.AddRange(YamlSchemaParser.ParseScannedDirectories(metaYaml));
-            }
-
-            var referenceTypes = new List<ReferenceTypeDefinition>();
-            foreach (var rel in manifest.References)
-                referenceTypes.AddRange(YamlSchemaParser.ParseReferenceTypeFile(
-                    _fileHelper.FileSystem.File.ReadAllText(_fileHelper.FileSystem.Path.Combine(_dir, rel))));
-
-            index = new SchemaIndex(tagsByType, types, enums, metafiles, kinds, scannedDirectories,
-                referenceTypes);
+            index = SchemaBuilder.Build(manifest, rel => _fileHelper.FileSystem.File.ReadAllText(PathOf(rel)),
+                logger);
             return true;
         }
         catch (Exception ex)
