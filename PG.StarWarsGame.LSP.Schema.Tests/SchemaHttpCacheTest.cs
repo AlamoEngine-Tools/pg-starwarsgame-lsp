@@ -94,7 +94,7 @@ public sealed class SchemaHttpCacheTest
         var cache = BuildCache(fs);
         fs.AddFile(Path.Combine(CacheDir, "tags/Unit.yaml"), new MockFileData(TagYaml));
 
-        var result = cache.TryLoad("{}", new SchemaManifest { Tags = ["tags/Unit.yaml"] }, out _);
+        var result = cache.TryLoad(new SchemaManifest { Tags = ["tags/Unit.yaml"] }, NullLogger.Instance, out _);
 
         Assert.False(result);
     }
@@ -108,7 +108,7 @@ public sealed class SchemaHttpCacheTest
         fs.AddFile(Path.Combine(CacheDir, "_index.sha256"), new MockFileData("wronghash"));
         fs.AddFile(Path.Combine(CacheDir, "tags/Unit.yaml"), new MockFileData(TagYaml));
 
-        var result = cache.TryLoad("{}", manifest, out _);
+        var result = cache.TryLoad(manifest, NullLogger.Instance, out _);
 
         Assert.False(result);
     }
@@ -128,7 +128,7 @@ public sealed class SchemaHttpCacheTest
         fs.AddFile(Path.Combine(CacheDir, "tags/Unit.yaml"), new MockFileData(TagYaml));
         // enums/TestModule.yaml intentionally absent
 
-        var result = cache.TryLoad("{}", manifest, out _);
+        var result = cache.TryLoad(manifest, NullLogger.Instance, out _);
 
         Assert.False(result);
     }
@@ -151,7 +151,7 @@ public sealed class SchemaHttpCacheTest
         fs.AddFile(Path.Combine(CacheDir, "enums/TestModule.yaml"), new MockFileData(EnumYaml));
         fs.AddFile(Path.Combine(CacheDir, "meta/test.yaml"), new MockFileData(MetaYaml));
 
-        var result = cache.TryLoad("{}", manifest, out var index);
+        var result = cache.TryLoad(manifest, NullLogger.Instance, out var index);
 
         Assert.True(result);
         Assert.NotEmpty(index.AllEnums);
@@ -209,7 +209,7 @@ public sealed class SchemaHttpCacheTest
             ("meta/test.yaml", MetaYaml)
         ], baselineHash);
 
-        var result = cache.TryLoad("{}", manifest, out var index);
+        var result = cache.TryLoad(manifest, NullLogger.Instance, out var index);
 
         Assert.True(result);
         Assert.NotEmpty(index.AllEnums);
@@ -235,7 +235,7 @@ public sealed class SchemaHttpCacheTest
             ("meta/test.yaml", MetaYaml)
         ]);
 
-        var result = cache.TryLoad("{}", manifest, out var index);
+        var result = cache.TryLoad(manifest, NullLogger.Instance, out var index);
 
         Assert.True(result);
         Assert.NotEmpty(index.AllEnums);
@@ -265,7 +265,7 @@ public sealed class SchemaHttpCacheTest
         cache.Update("{}", [("tags/Unit.yaml", TagYaml), ("references.yaml", referencesYaml)],
             manifest.BaselineHash);
 
-        Assert.True(cache.TryLoad("{}", manifest, out var index));
+        Assert.True(cache.TryLoad(manifest, NullLogger.Instance, out var index));
         Assert.Equal("StoryFlag", Assert.Single(index.AllReferenceTypes).Name);
     }
 

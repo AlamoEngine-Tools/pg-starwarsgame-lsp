@@ -3,7 +3,6 @@
 
 using System.IO.Abstractions.TestingHelpers;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,32 +22,18 @@ public sealed class HttpSchemaProviderTest
 
     private const string MassYaml = "tags:\n  - tag: Mass\n    type: Float\n";
 
-    private static HttpResponseMessage JsonResponse(object payload, string? etag = null)
+    private static HttpResponseMessage JsonResponse(object payload)
     {
-        var msg = new HttpResponseMessage(HttpStatusCode.OK)
+        return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent(JsonSerializer.Serialize(payload),
                 Encoding.UTF8, "application/json")
         };
-        if (etag is not null)
-            msg.Headers.ETag = new EntityTagHeaderValue($"\"{etag}\"");
-        return msg;
     }
 
-    private static HttpResponseMessage YamlResponse(string yaml, string? etag = null)
+    private static HttpResponseMessage YamlResponse(string yaml)
     {
-        var msg = new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(yaml)
-        };
-        if (etag is not null)
-            msg.Headers.ETag = new EntityTagHeaderValue($"\"{etag}\"");
-        return msg;
-    }
-
-    private static HttpResponseMessage NotModified()
-    {
-        return new HttpResponseMessage(HttpStatusCode.NotModified);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(yaml) };
     }
 
     private static SchemaHttpCache NoOpCache()
@@ -175,28 +160,6 @@ public sealed class HttpSchemaProviderTest
     }
 
     [Fact]
-    public async Task LoadAsync_304OnKinds_RetainsThem()
-    {
-        var manifest = new
-        {
-            tags = Array.Empty<string>(), types = Array.Empty<string>(), kinds = new[] { "kinds.yaml" }
-        };
-        const string kindsYaml = "kinds:\n  - kind: Planet\n    behaviors: [PLANET]\n";
-
-        var callCount = 0;
-        var (provider, _) = Build(req =>
-        {
-            if (req.RequestUri!.AbsolutePath.EndsWith("_index.json")) return JsonResponse(manifest);
-            return callCount++ == 0 ? YamlResponse(kindsYaml, "v1") : NotModified();
-        });
-
-        await provider.LoadAsync(TestContext.Current.CancellationToken);
-        await provider.LoadAsync(TestContext.Current.CancellationToken);
-
-        Assert.NotNull(provider.GetKind("Planet"));
-    }
-
-    [Fact]
     public async Task LoadAsync_SecondLoad_SameManifest_OnlyFetchesIndex()
     {
         // When _index.json content hasn't changed the cache checksum matches,
@@ -220,10 +183,10 @@ public sealed class HttpSchemaProviderTest
         {
             var path = req.RequestUri!.AbsolutePath;
             if (path.EndsWith("_index.json")) return JsonResponse(manifest);
-            if (path.EndsWith("kinds.yaml")) return YamlResponse(kindsYaml, "v1");
-            if (path.Contains("hardcoded")) return YamlResponse(hardcodedYaml, "v1");
-            if (path.Contains("meta")) return YamlResponse(metaYaml, "v1");
-            return YamlResponse(tagYaml, "v1");
+            if (path.EndsWith("kinds.yaml")) return YamlResponse(kindsYaml);
+            if (path.Contains("hardcoded")) return YamlResponse(hardcodedYaml);
+            if (path.Contains("meta")) return YamlResponse(metaYaml);
+            return YamlResponse(tagYaml);
         });
 
         await provider.LoadAsync(TestContext.Current.CancellationToken); // first load - downloads + populates cache
@@ -238,29 +201,6 @@ public sealed class HttpSchemaProviderTest
         Assert.Single(fake.Requests);
         Assert.EndsWith("_index.json", fake.Requests[0].RequestUri!.ToString());
         Assert.True(provider.LastLoadFromCache);
-    }
-
-    [Fact]
-    public async Task LoadAsync_304_IndexRetainsOldTags()
-    {
-        var manifest = new { tags = new[] { "tags/Unit.yaml" }, types = Array.Empty<string>() };
-        const string yaml = "tags:\n  - tag: Tactical_Health\n    type: Float\n";
-
-        var callCount = 0;
-        var (provider, _) = Build(req =>
-        {
-            if (req.RequestUri!.AbsolutePath.EndsWith("_index.json"))
-                return JsonResponse(manifest);
-
-            return callCount++ == 0
-                ? YamlResponse(yaml, "v1")
-                : NotModified();
-        });
-
-        await provider.LoadAsync(TestContext.Current.CancellationToken); // first load - populates index
-        await provider.LoadAsync(TestContext.Current.CancellationToken); // second load - 304, should keep existing
-
-        Assert.NotNull(provider.GetTag("Tactical_Health"));
     }
 
     [Fact]
