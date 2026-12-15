@@ -25,9 +25,7 @@ public sealed class SchemaHttpCache
         // under the lock, and each file is written atomically.
         _lock = processLock;
         _logger = logger;
-        _dir = _fileHelper.FileSystem.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".aetswg", "schema");
+        _dir = UserHome.SharedCache("schema");
     }
 
     private string ChecksumPath => _fileHelper.FileSystem.Path.Combine(_dir, "_index.sha256");

@@ -292,6 +292,35 @@ public sealed class ProjectIndexCacheTest
     }
 
     /// <summary>
+    ///     A cache the team shares through version control has its line commented out, as the header says, and
+    ///     stays shared: the line is not written again. The header said to remove the line, and the next save
+    ///     wrote it back.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_ALineCommentedOut_StaysCommentedOut()
+    {
+        var existing = "# custom\nindices/\n# bones/\n#preview/\nlocal/\n";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+            { [AetswgDir + "/.gitignore"] = new(existing) });
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.Equal(existing, fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>The header of a new file says how to share a cache, and that is what a later save honours.</summary>
+    [Fact]
+    public void EnsureGitHygiene_ANewGitignore_SaysToCommentALineOut()
+    {
+        var fs = new MockFileSystem();
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.StartsWith("# Put # in front of a line to share that cache through version control\n",
+            fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>
     ///     Write-if-absent was enough while <c>indices/</c> was the only generated directory, but
     ///     it silently skips every project set up before a new cache was added - so the bone
     ///     snapshots would have been committed by everyone who had already opened the project. The

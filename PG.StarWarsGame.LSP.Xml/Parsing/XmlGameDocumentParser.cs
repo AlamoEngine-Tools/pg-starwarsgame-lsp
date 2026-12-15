@@ -34,9 +34,11 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     // Fixed-meaning slot types per Campaign tuple ValueType, indexed by comma slot. A null entry
     // marks a slot that is not an object reference (the per-faction numeric value) and is left to
     // the shape handler; an absent index (slot beyond the array) is likewise not emitted.
-    private static readonly string?[] PerFactionPlanetSlotTypes = ["Faction", "GameObjectType"];
-    private static readonly string?[] PerFactionValueSlotTypes = ["Faction"];
-    private static readonly string?[] ForceDeploymentSlotTypes = ["Faction", "GameObjectType", "GameObjectType"];
+    private static readonly string?[] PerFactionPlanetSlotTypes = [GameTypeNames.Faction, GameTypeNames.GameObjectType];
+    private static readonly string?[] PerFactionValueSlotTypes = [GameTypeNames.Faction];
+
+    private static readonly string?[] ForceDeploymentSlotTypes =
+        [GameTypeNames.Faction, GameTypeNames.GameObjectType, GameTypeNames.GameObjectType];
 
     private static readonly string?[] FactionOnlySlotTypes = [FactionTypeName];
 

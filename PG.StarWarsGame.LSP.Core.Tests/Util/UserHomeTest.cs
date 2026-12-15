@@ -1,7 +1,9 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-namespace PG.StarWarsGame.LSP.Server.Tests;
+using PG.StarWarsGame.LSP.Core.Util;
+
+namespace PG.StarWarsGame.LSP.Core.Tests.Util;
 
 /// <summary>
 ///     Where the user state lives: the person's home, unless a test run names another one (#505). The UI
@@ -32,5 +34,13 @@ public sealed class UserHomeTest
     public void BlankOverride_IsNoOverride(string blank)
     {
         Assert.Equal("C:/Users/someone", UserHome.Directory(_ => blank, () => "C:/Users/someone"));
+    }
+
+    /// <summary>A cache every server shares is kept in the person's home, under <c>.aetswg</c>.</summary>
+    [Fact]
+    public void ASharedCache_IsInThePersonsHome()
+    {
+        Assert.Equal(Path.Combine("C:/Users/someone", ".aetswg", "baselines"),
+            UserHome.SharedCache("baselines", () => "C:/Users/someone"));
     }
 }

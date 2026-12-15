@@ -14,7 +14,7 @@ namespace PG.StarWarsGame.LSP.Core.Rename;
 /// </summary>
 public static class StoryRenameGuard
 {
-    private const int MaxFlagNameLength = 31;
+    private const int MaxFlagNameLength = StoryReferenceTypes.MaxFlagNameLength;
 
     /// <summary>Whether the id names at least one story symbol (event, flag, notification).</summary>
     public static bool IsStorySymbol(string id, GameIndex index)

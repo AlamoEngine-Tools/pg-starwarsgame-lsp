@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Story.Graph;
 /// </summary>
 public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessageCatalog messages)
 {
-    private const int MaxFlagNameLength = 31;
+    private const int MaxFlagNameLength = StoryReferenceTypes.MaxFlagNameLength;
     private readonly IMessageCatalog _messages = messages;
 
     public IReadOnlyList<StoryGraphDiagnostic> Produce(StoryCampaignModel model, string documentUri)

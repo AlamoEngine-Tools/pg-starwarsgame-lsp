@@ -81,7 +81,7 @@ public sealed class StoryParamValueProposalProvider
         // as its literal TypeName (mirrors GameObjectReferenceCompletionProvider's wildcard).
         // Story symbols and thread-file objects are excluded: an event name is never a valid
         // object reference even though it lives in the same index.
-        var isWildcard = string.Equals(typeName, "GameObjectType", StringComparison.OrdinalIgnoreCase);
+        var isWildcard = string.Equals(typeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase);
 
         return Narrow(
             workspace.Concat(baseline)

@@ -196,7 +196,8 @@ public sealed class XmlCompletionHandler : CompletionHandlerBase
 
     private bool IsStoryParserDocument(string documentUri)
     {
-        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri)).Contains("StoryParser");
+        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri))
+            .Contains(StoryReferenceTypes.ThreadFileTypeName);
     }
 
     private bool IsMultiInstanceFile(string documentUri)
