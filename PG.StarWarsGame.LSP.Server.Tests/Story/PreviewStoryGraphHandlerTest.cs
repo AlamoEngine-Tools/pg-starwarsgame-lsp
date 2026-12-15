@@ -12,14 +12,15 @@ public sealed class PreviewStoryGraphHandlerTest
     {
         var fs = NewFileSystem();
         var fileHelper = FileHelperFor(fs);
+        var modelService = new StubModelService();
         return new PreviewStoryGraphHandler(
-            new StubModelService(),
-            new FakeGameIndexService(DefaultIndex()),
+            modelService,
             TextSource(fileHelper),
             new SchemaProviderBuilder().Build(),
             fileHelper,
             Reload(),
-            new ShippedSides(), TestCatalogues.English);
+            Executor(modelService, new FakeGameIndexService(DefaultIndex()), fileHelper, Reload()),
+            TestCatalogues.English);
     }
 
     private static PreviewStoryGraphParams Preview(params StoryCommandDto[] commands)

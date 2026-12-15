@@ -176,6 +176,14 @@ public sealed record StorySimStepDto(
 
 public sealed record StorySimStateResult(StorySimStateDto? State, string? Error = null);
 
+/// <summary>A request to the simulator, about the session of one campaign, faction and scope.</summary>
+public interface IStorySimRequest : IRequest<StorySimStateResult>
+{
+    string Campaign { get; }
+    string Faction { get; }
+    string? Scope { get; }
+}
+
 // Every request names its session: the campaign faction and, for a battle panel, the battle's
 // scope (the plots feed's key; null or empty is the galactic level). The scope is the last field
 // on each record so a caller written before battles existed still lines up.
@@ -188,15 +196,15 @@ public sealed record StorySimStartParams(
     // See StorySimStateDto.AssumeMediaCompletes; what the session starts under. Nullable because a
     // missing field deserializes as false, never as the record's default; absent is on.
     bool? AssumeMediaCompletes = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimStop", Direction.ClientToServer)]
 public sealed record StorySimStopParams(string Campaign, string Faction, string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimGetState", Direction.ClientToServer)]
 public sealed record StorySimGetStateParams(string Campaign, string Faction, int SinceSeq = 0, string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimSatisfyTrigger", Direction.ClientToServer)]
 public sealed record StorySimSatisfyTriggerParams(
@@ -205,7 +213,7 @@ public sealed record StorySimSatisfyTriggerParams(
     string NodeId,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimSetFlag", Direction.ClientToServer)]
 public sealed record StorySimSetFlagParams(
@@ -215,7 +223,7 @@ public sealed record StorySimSetFlagParams(
     int Value,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 /// <summary>Kept for callers that think in seconds; one second is one tick.</summary>
 [Method("aet/storySimAdvanceClock", Direction.ClientToServer)]
@@ -225,7 +233,7 @@ public sealed record StorySimAdvanceClockParams(
     double Seconds,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 /// <summary>
 ///     The author's call that an armed listener will not fire in this run (RuledOut true), or may
@@ -239,7 +247,7 @@ public sealed record StorySimRuleOutParams(
     bool RuledOut,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimLuaNotify", Direction.ClientToServer)]
 public sealed record StorySimLuaNotifyParams(
@@ -248,7 +256,7 @@ public sealed record StorySimLuaNotifyParams(
     string Id,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimTick", Direction.ClientToServer)]
 public sealed record StorySimTickParams(
@@ -257,7 +265,7 @@ public sealed record StorySimTickParams(
     int Count,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimRunToDecision", Direction.ClientToServer)]
 public sealed record StorySimRunToDecisionParams(
@@ -265,12 +273,12 @@ public sealed record StorySimRunToDecisionParams(
     string Faction,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 /// <summary>Replays the session to the state just after the given tick and drops everything after it.</summary>
 [Method("aet/storySimSeek", Direction.ClientToServer)]
 public sealed record StorySimSeekParams(string Campaign, string Faction, int Tick, string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimWorld", Direction.ClientToServer)]
 public sealed record StorySimWorldParams(
@@ -279,7 +287,7 @@ public sealed record StorySimWorldParams(
     StorySimWorldChangeDto Change,
     int SinceSeq = 0,
     string? Scope = null)
-    : IRequest<StorySimStateResult>;
+    : IStorySimRequest;
 
 [Method("aet/storySimBreakpoints", Direction.ClientToServer)]
 public sealed record StorySimBreakpointsParams(
@@ -287,7 +295,7 @@ public sealed record StorySimBreakpointsParams(
     string Faction,
     IReadOnlyList<string> NodeIds,
     bool OnConditionalGates,
-    string? Scope = null) : IRequest<StorySimStateResult>;
+    string? Scope = null) : IStorySimRequest;
 
 /// <summary>The running session's options, changed from the next tick on. See StorySimStateDto.AssumeMediaCompletes.</summary>
 [Method("aet/storySimOptions", Direction.ClientToServer)]
@@ -295,7 +303,7 @@ public sealed record StorySimOptionsParams(
     string Campaign,
     string Faction,
     bool AssumeMediaCompletes,
-    string? Scope = null) : IRequest<StorySimStateResult>;
+    string? Scope = null) : IStorySimRequest;
 
 /// <summary>
 ///     Resolves a battle: won or lost. <c>Battle</c> is the battle's key; <c>Scope</c> is the
@@ -311,7 +319,7 @@ public sealed record StorySimResolveBattleParams(
     int SinceSeq = 0,
     string? Scope = null,
     // The author's picks among the battle's possible flag writes; they cross with the outcome.
-    IReadOnlyList<StorySimFlagDto>? Flags = null) : IRequest<StorySimStateResult>;
+    IReadOnlyList<StorySimFlagDto>? Flags = null) : IStorySimRequest;
 
 /// <summary>
 ///     Retries a battle: the galaxy back to just before its resolution, as the game's retry reloads
@@ -322,7 +330,7 @@ public sealed record StorySimRetryBattleParams(
     string Campaign,
     string Faction,
     string Battle,
-    string? Scope = null) : IRequest<StorySimStateResult>;
+    string? Scope = null) : IStorySimRequest;
 
 /// <summary>
 ///     Server -> client push after any simulation state change; the client whose panel shows that

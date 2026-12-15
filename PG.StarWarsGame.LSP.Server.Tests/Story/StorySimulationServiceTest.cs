@@ -307,7 +307,7 @@ public sealed class StorySimulationServiceTest
         var (service, _) = BuildService();
         var config = FakeLspConfigurationProvider.WithFeatures(new FeatureFlags { StorySimulator = false });
 
-        var result = await new StorySimStartHandler(service, config, TestCatalogues.English)
+        var result = await new StorySimHandler<StorySimStartParams>(service, config, TestCatalogues.English)
             .Handle(new StorySimStartParams("GC", "Rebel"), CancellationToken.None);
 
         Assert.Equal(ResxMessageCatalog.Server("en").Format(StorySimFeature.DisabledKey), result.Error);
@@ -322,7 +322,7 @@ public sealed class StorySimulationServiceTest
         var (service, _) = BuildService();
         var config = FakeLspConfigurationProvider.WithFeatures(new FeatureFlags());
 
-        var started = await new StorySimStartHandler(service, config, TestCatalogues.English)
+        var started = await new StorySimHandler<StorySimStartParams>(service, config, TestCatalogues.English)
             .Handle(new StorySimStartParams("GC", "Rebel") { AssumeMediaCompletes = null }, CancellationToken.None);
 
         Assert.True(started.State!.AssumeMediaCompletes);
@@ -334,11 +334,11 @@ public sealed class StorySimulationServiceTest
         var (service, _) = BuildService();
         var config = FakeLspConfigurationProvider.WithFeatures(new FeatureFlags());
 
-        var started = await new StorySimStartHandler(service, config, TestCatalogues.English)
+        var started = await new StorySimHandler<StorySimStartParams>(service, config, TestCatalogues.English)
             .Handle(new StorySimStartParams("GC", "Rebel"), CancellationToken.None);
-        var advanced = await new StorySimAdvanceClockHandler(service, config, TestCatalogues.English)
+        var advanced = await new StorySimHandler<StorySimAdvanceClockParams>(service, config, TestCatalogues.English)
             .Handle(new StorySimAdvanceClockParams("GC", "Rebel", 5), CancellationToken.None);
-        var ticked = await new StorySimTickHandler(service, config, TestCatalogues.English)
+        var ticked = await new StorySimHandler<StorySimTickParams>(service, config, TestCatalogues.English)
             .Handle(new StorySimTickParams("GC", "Rebel", 1, advanced.State!.TotalSteps), CancellationToken.None);
 
         Assert.Null(started.Error);

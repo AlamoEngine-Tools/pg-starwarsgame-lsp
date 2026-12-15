@@ -73,18 +73,18 @@ public sealed class ExecuteStoryCommandHandlerTest
             [Path.Combine(XmlDir, "campaigns_test.xml")] = new(CampaignSetText)
         });
         var fileHelper = new FileHelper(fs);
+        var models = modelService ?? new StubModelService();
+        var reload = new StubReloadService(WorkspaceConfiguration.Empty with
+        {
+            XmlDirectories = [DepXmlDir, XmlDir]
+        });
         return new ExecuteStoryCommandHandler(
-            modelService ?? new StubModelService(),
-            new FakeGameIndexService(index ?? DefaultIndex()),
+            models,
             new DocumentTextSource(new FakeGameWorkspaceHost(), fileHelper, NullLogger<DocumentTextSource>.Instance),
-            new SchemaProviderBuilder().Build(),
-            fileHelper,
-            new StubReloadService(WorkspaceConfiguration.Empty with
-            {
-                XmlDirectories = [DepXmlDir, XmlDir]
-            }),
+            reload,
+            StoryCommandTestFixtures.Executor(models, new FakeGameIndexService(index ?? DefaultIndex()), fileHelper,
+                reload),
             applier,
-            new ShippedSides(),
             NullLogger<ExecuteStoryCommandHandler>.Instance, TestCatalogues.English);
     }
 
@@ -101,9 +101,9 @@ public sealed class ExecuteStoryCommandHandlerTest
         int? groupIndex = null, string? token = null, string campaign = "GC", string? file = null,
         string? faction = null, IReadOnlyList<string>? tokens = null)
     {
-        return new ExecuteStoryCommandParams(campaign, "Rebel", kind, threadUri ?? ThreadUri, eventName, newName,
-            Value: value, Flag: flag, GroupIndex: groupIndex, Token: token, Tokens: tokens,
-            File: file, TargetFaction: faction);
+        return new ExecuteStoryCommandParams(campaign, "Rebel", new StoryCommandDto(kind, threadUri ?? ThreadUri,
+            eventName, newName, Value: value, Flag: flag, GroupIndex: groupIndex, Token: token, Tokens: tokens,
+            File: file, TargetFaction: faction));
     }
 
     private static TextDocumentEdit SingleDocEdit(CapturingApplier applier)
@@ -228,9 +228,10 @@ public sealed class ExecuteStoryCommandHandlerTest
     public async Task CreateEvent_AppliesInsertAndLabelsTheEdit()
     {
         var applier = new CapturingApplier();
+        var create = Command("createEvent", newName: "Fresh");
 
         var result = await Handler(applier)
-            .Handle(Command("createEvent", newName: "Fresh") with { EventType = "STORY_TRIGGER" },
+            .Handle(create with { Command = create.Command with { EventType = "STORY_TRIGGER" } },
                 CancellationToken.None);
 
         Assert.True(result.Success);
@@ -242,14 +243,18 @@ public sealed class ExecuteStoryCommandHandlerTest
     public async Task CreateEvent_WithInitialParams_WritesEventAndRewardParamTags()
     {
         var applier = new CapturingApplier();
+        var create = Command("createEvent", newName: "Fresh");
 
         var result = await Handler(applier)
-            .Handle(Command("createEvent", newName: "Fresh") with
+            .Handle(create with
             {
-                EventType = "STORY_FLAG",
-                RewardType = "SET_FLAG",
-                EventParams = [new StoryParamValueEditDto(0, "MyFlag")],
-                RewardParams = [new StoryParamValueEditDto(0, "OtherFlag")]
+                Command = create.Command with
+                {
+                    EventType = "STORY_FLAG",
+                    RewardType = "SET_FLAG",
+                    EventParams = [new StoryParamValueEditDto(0, "MyFlag")],
+                    RewardParams = [new StoryParamValueEditDto(0, "OtherFlag")]
+                }
             }, CancellationToken.None);
 
         Assert.True(result.Success);

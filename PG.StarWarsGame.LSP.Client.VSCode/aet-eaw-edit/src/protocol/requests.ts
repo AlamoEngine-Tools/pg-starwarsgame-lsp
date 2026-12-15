@@ -294,9 +294,9 @@ interface NamedRequests {
         },
         unknown
     >;
-    /** The command's own fields travel beside the chain; its `kind` says which they are. */
+    /** One command beside the chain; its `kind` says which fields it carries. */
     "aet/executeStoryCommand": Request<
-        StoryChainParams & Record<string, unknown>,
+        StoryChainParams & { command: Record<string, unknown> },
         ExecuteStoryCommandResult
     >;
 

@@ -226,22 +226,22 @@ public static class ServerConfigurator
             .WithHandler<SetUserEntryHandler>()
             .WithHandler<GetStoryLayoutHandler>()
             .WithHandler<SetStoryLayoutHandler>()
-            .WithHandler<StorySimStartHandler>()
-            .WithHandler<StorySimStopHandler>()
-            .WithHandler<StorySimGetStateHandler>()
-            .WithHandler<StorySimSatisfyTriggerHandler>()
-            .WithHandler<StorySimSetFlagHandler>()
-            .WithHandler<StorySimAdvanceClockHandler>()
-            .WithHandler<StorySimLuaNotifyHandler>()
-            .WithHandler<StorySimRuleOutHandler>()
-            .WithHandler<StorySimTickHandler>()
-            .WithHandler<StorySimRunToDecisionHandler>()
-            .WithHandler<StorySimSeekHandler>()
-            .WithHandler<StorySimBreakpointsHandler>()
-            .WithHandler<StorySimOptionsHandler>()
-            .WithHandler<StorySimWorldHandler>()
-            .WithHandler<StorySimResolveBattleHandler>()
-            .WithHandler<StorySimRetryBattleHandler>()
+            .WithHandler<StorySimHandler<StorySimStartParams>>()
+            .WithHandler<StorySimHandler<StorySimStopParams>>()
+            .WithHandler<StorySimHandler<StorySimGetStateParams>>()
+            .WithHandler<StorySimHandler<StorySimSatisfyTriggerParams>>()
+            .WithHandler<StorySimHandler<StorySimSetFlagParams>>()
+            .WithHandler<StorySimHandler<StorySimAdvanceClockParams>>()
+            .WithHandler<StorySimHandler<StorySimLuaNotifyParams>>()
+            .WithHandler<StorySimHandler<StorySimRuleOutParams>>()
+            .WithHandler<StorySimHandler<StorySimTickParams>>()
+            .WithHandler<StorySimHandler<StorySimRunToDecisionParams>>()
+            .WithHandler<StorySimHandler<StorySimSeekParams>>()
+            .WithHandler<StorySimHandler<StorySimBreakpointsParams>>()
+            .WithHandler<StorySimHandler<StorySimOptionsParams>>()
+            .WithHandler<StorySimHandler<StorySimWorldParams>>()
+            .WithHandler<StorySimHandler<StorySimResolveBattleParams>>()
+            .WithHandler<StorySimHandler<StorySimRetryBattleParams>>()
             .WithServices(services =>
             {
                 services.AddSingleton(serverOptions ?? CoreServerOptions.Default);
@@ -289,6 +289,9 @@ public static class ServerConfigurator
                 // The sides the project's GameConstants names, which the dedicated story tags attach
                 // their plots to: read by the chain scan, the attachment check and the manifest writer (#192).
                 services.AddSingleton<IStorySideNamesSource, GameConstantsStorySideNames>();
+                // Turns story commands into edits: one instance for a single command, the preview and both
+                // halves of a batch, so a batch is validated as it is saved.
+                services.AddSingleton<StoryCommandExecutor>();
                 // The visual editors' one way to write: a composer per editor behind one pair.
                 services.AddSingleton<IEditBatchComposer, StoryEditBatchComposer>();
                 services.AddSingleton<LocalisationBatchDocuments>();

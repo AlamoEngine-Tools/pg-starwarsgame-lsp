@@ -25,8 +25,8 @@ import { type MessageText } from "../../shared/messageText";
 export type StoryEditorMode = "view" | "edit" | "simulate";
 
 /**
- * A story command as the webview builds it: its `kind` and its fields, spread into the server's
- * request beside the campaign and faction the panel adds.
+ * A story command as the webview builds it: its `kind` and its fields. A single command travels as
+ * the server request's `command`, beside the campaign and faction the panel adds.
  */
 export type StoryCommandPayload = Record<string, unknown>;
 
