@@ -435,6 +435,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Rename writing into a comment** - a comment in a list of names, such as `<!--Old_Cruiser,-->`, moved the
   place of every name after it. Rename changed the comment instead of the name, and Go to Definition, hover, and
   the underline of a problem landed beside the name. A name is found where it is written
+- **Rename leaving the definition behind** - an object whose definition writes `name=` in lower case, puts
+  spaces around the `=` or inside the quotes, or puts the name on a line of its own kept its old name while
+  every reference changed. A rename now changes every place or none, and says which line stopped it
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

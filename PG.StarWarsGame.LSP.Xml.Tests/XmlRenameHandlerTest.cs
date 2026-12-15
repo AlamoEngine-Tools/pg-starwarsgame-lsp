@@ -86,7 +86,7 @@ public sealed class XmlRenameHandlerTest
             schema ?? new SchemaProviderBuilder().Build(),
             NullLogger<XmlRenameHandler>.Instance,
             fileHelper ?? new FileHelper(new MockFileSystem()),
-            new FakeGameIndexService());
+            new FakeGameIndexService(), TestCatalogues.English);
     }
 
     // ── HandleRename ──────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ public sealed class XmlRenameHandlerTest
     [Fact]
     public void HandleRename_CursorOnReference_ProducesReferenceEdit()
     {
-        var r = XmlRef("UNIT_A", XmlUri, 0, 10, 6);
+        var r = XmlRef("UNIT_A", XmlUri, 0, "<Spawn_Unit>".Length, 6);
         var sym = XmlSymbolAt("UNIT_A", XmlUri, 1);
         var doc = XmlDoc(XmlUri, r: r);
 
@@ -146,8 +146,8 @@ public sealed class XmlRenameHandlerTest
         Assert.NotNull(result);
         var edits = result.Changes![DocumentUri.From(XmlUri)].ToList();
         var refEdit = edits.First(e => e.Range.Start.Line == 0);
-        Assert.Equal(10, refEdit.Range.Start.Character);
-        Assert.Equal(16, refEdit.Range.End.Character);
+        Assert.Equal(12, refEdit.Range.Start.Character);
+        Assert.Equal(18, refEdit.Range.End.Character);
         Assert.Equal("UNIT_B", refEdit.NewText);
     }
 
@@ -182,7 +182,7 @@ public sealed class XmlRenameHandlerTest
     [Fact]
     public void HandleRename_CursorOnReference_AlsoRenamesLuaStringLiterals()
     {
-        var xmlRef = XmlRef("UNIT_A", XmlUri, 0, 4, 6);
+        var xmlRef = XmlRef("UNIT_A", XmlUri, 0, "<Ref>".Length, 6);
         var luaRef = LuaRef("UNIT_A", LuaUri, 0, 7, 6);
         var sym = XmlSymbolAt("UNIT_A", OtherXmlUri, 1);
         var xmlDoc = XmlDoc(XmlUri, r: xmlRef);
@@ -211,7 +211,7 @@ public sealed class XmlRenameHandlerTest
     [Fact]
     public void HandleRename_LuaRefIndexed_ProducesEditFromIndex()
     {
-        var xmlRef = XmlRef("UNIT_A", XmlUri, 0, 4, 6);
+        var xmlRef = XmlRef("UNIT_A", XmlUri, 0, "<Ref>".Length, 6);
         var luaRef = LuaRef("UNIT_A", LuaUri, 0, 7, 6);
         var sym = XmlSymbolAt("UNIT_A", OtherXmlUri, 0);
         var xmlDoc = XmlDoc(XmlUri, r: xmlRef);
@@ -243,8 +243,8 @@ public sealed class XmlRenameHandlerTest
     [Fact]
     public void HandleRename_CrossFileRename_UpdatesAllXmlDocuments()
     {
-        var refInTest = XmlRef("UNIT_A", XmlUri, 0, 4, 6);
-        var refInOther = XmlRef("UNIT_A", OtherXmlUri, 1, 5, 6);
+        var refInTest = XmlRef("UNIT_A", XmlUri, 0, "<Spawn>".Length, 6);
+        var refInOther = XmlRef("UNIT_A", OtherXmlUri, 1, "<Child>".Length, 6);
         var sym = XmlSymbolAt("UNIT_A", OtherXmlUri, 0);
         var testDoc = XmlDoc(XmlUri, r: refInTest);
 
@@ -260,7 +260,7 @@ public sealed class XmlRenameHandlerTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add("UNIT_A", [sym]),
             ImmutableDictionary<string, ImmutableArray<GameReference>>.Empty.Add("UNIT_A", [refInTest, refInOther]));
 
-        var result = MakeHandler(host, schema).HandleRename(XmlUri, RenameAt(0, 5, "UNIT_Z"), index);
+        var result = MakeHandler(host, schema).HandleRename(XmlUri, RenameAt(0, 8, "UNIT_Z"), index);
 
         Assert.NotNull(result);
         Assert.True(result.Changes!.ContainsKey(DocumentUri.From(XmlUri)));
@@ -273,7 +273,8 @@ public sealed class XmlRenameHandlerTest
     public void HandleRename_CursorOnEnumValueReference_RoutesToDynamicEnumValueRenameBuilder()
     {
         const string defUri = "file:///gameconstants.xml";
-        var enumRef = new GameReference("enum:ArmorType/Armor_Structure", null, null, XmlUri, 0, 10, 15);
+        var enumRef = new GameReference("enum:ArmorType/Armor_Structure", null, null, XmlUri, 0,
+            "<Armor_Type>".Length, 15);
         var doc = XmlDoc(XmlUri, r: enumRef);
 
         var host = new FakeGameWorkspaceHost();
@@ -282,7 +283,7 @@ public sealed class XmlRenameHandlerTest
 
         var defs = ImmutableDictionary<string, ImmutableDictionary<string, FileOrigin>>.Empty
             .Add("ArmorType", ImmutableDictionary<string, FileOrigin>.Empty
-                .Add("Armor_Structure", new FileOrigin(defUri, 0, 29)));
+                .Add("Armor_Structure", new FileOrigin(defUri, 0, "<GameConstants><Armor_Types>".Length)));
         var index = BuildIndex(
                 ImmutableDictionary<string, DocumentIndex>.Empty.Add(XmlUri, doc),
                 refs: ImmutableDictionary<string, ImmutableArray<GameReference>>.Empty

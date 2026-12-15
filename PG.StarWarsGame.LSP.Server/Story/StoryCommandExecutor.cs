@@ -462,8 +462,17 @@ internal sealed class StoryCommandExecutor(
             return (null, objection);
 
         // A story event is one element indexed under two types: renamed in both.
-        var edit = XmlObjectRenameBuilder.Build(
-            request.EventName!, null, request.NewName!, index, schema, textSource, logger);
+        WorkspaceEdit? edit;
+        try
+        {
+            edit = XmlObjectRenameBuilder.Build(
+                request.EventName!, null, request.NewName!, index, schema, textSource, messages, logger);
+        }
+        catch (RenameRefusedException refused)
+        {
+            return (null, refused.Message);
+        }
+
         if (edit is null)
             return (null, messages.Format("StoryCommand_CannotBeRenamedNotOwned", request.EventName));
 

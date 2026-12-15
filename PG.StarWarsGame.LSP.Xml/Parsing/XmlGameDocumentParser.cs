@@ -280,12 +280,16 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
             .ToArray();
     }
 
+    /// <summary>
+    ///     The column of the name on the element's own line, which is the line a definition is recorded at;
+    ///     null for a name written on another one.
+    /// </summary>
     private static int? FindNameAttributeValueColumn(HtmlNode node, string nameTag, LineOffsetIndex lineIndex)
     {
-        var attr = node.Attributes.FirstOrDefault(a =>
-            a.Name.Equals(nameTag, StringComparison.OrdinalIgnoreCase));
-        if (attr is null) return null;
-        return lineIndex.GetPosition(attr.ValueStartIndex).Col;
+        return XmlUtility.FindAttributeValue(node, nameTag, lineIndex) is { } value &&
+               value.Line == XmlUtility.GetLine(node)
+            ? value.Column
+            : null;
     }
 
     private List<GameReference> CollectReferences(HtmlDocument doc, string documentUri, LineOffsetIndex lineIndex,

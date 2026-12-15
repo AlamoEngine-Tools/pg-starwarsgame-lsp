@@ -50,13 +50,12 @@ internal static class StoryDocumentSymbolCollector
     private static void CollectEventNameSymbol(ParsedXmlDocument parsed, string documentUri,
         HtmlNode eventNode, List<GameSymbol> symbols)
     {
-        var nameAttribute = eventNode.Attributes["Name"];
-        var name = nameAttribute?.Value?.Trim();
-        if (string.IsNullOrEmpty(name)) return;
+        if (XmlUtility.GetNameAttributeValue(eventNode) is not { } name ||
+            XmlUtility.FindAttributeValue(eventNode, "Name", parsed.LineIndex) is not { } at)
+            return;
 
-        var (line, column) = parsed.LineIndex.GetPosition(nameAttribute!.ValueStartIndex);
         symbols.Add(new GameSymbol(name, GameSymbolKind.XmlObject, StoryReferenceTypes.EventSymbol,
-            new FileOrigin(documentUri, line, column), null));
+            new FileOrigin(documentUri, at.Line, at.Column), null));
     }
 
     private static void CollectParam(ParsedXmlDocument parsed, string documentUri, HtmlNode paramNode,

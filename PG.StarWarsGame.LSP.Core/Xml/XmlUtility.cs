@@ -90,6 +90,24 @@ public static class XmlUtility
     }
 
     /// <summary>
+    ///     Where an attribute's trimmed value is written (0-based), whatever the case of the attribute's name,
+    ///     its quotes, the spaces around its equals sign and the line it is on; null when the attribute is
+    ///     absent or blank.
+    /// </summary>
+    public static (int Line, int Column, int Length)? FindAttributeValue(
+        HtmlNode node, string attributeName, LineOffsetIndex lineIndex)
+    {
+        var attribute = node.Attributes.FirstOrDefault(a =>
+            a.Name.Equals(attributeName, StringComparison.OrdinalIgnoreCase));
+        var value = attribute?.Value;
+        if (string.IsNullOrWhiteSpace(value)) return null;
+
+        var leading = value.Length - value.TrimStart().Length;
+        var (line, column) = lineIndex.GetPosition(attribute!.ValueStartIndex + leading);
+        return (line, column, value.Trim().Length);
+    }
+
+    /// <summary>
     ///     Recovers the original (case-preserving) tag name for <paramref name="node" /> from the
     ///     source <paramref name="text" />. HtmlAgilityPack lowercases <see cref="HtmlNode.Name" />,
     ///     which is wrong for user-facing messages on the case-sensitive EaW/FoC XML format.

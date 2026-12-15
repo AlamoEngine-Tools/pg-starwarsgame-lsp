@@ -134,7 +134,7 @@ public sealed class LuaRenameHandler : IRenameProvider
                 ? null
                 : index.TypeMeant(xmlObjectId, null);
             return XmlObjectRenameBuilder.Build(xmlObjectId, typeName, request.NewName, index, _schema, _textSource,
-                _logger);
+                _messages, _logger);
         }
 
         // A state name: the library looks states up by the string, so every literal of it moves (#252).

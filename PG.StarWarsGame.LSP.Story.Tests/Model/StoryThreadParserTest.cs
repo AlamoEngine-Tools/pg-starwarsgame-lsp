@@ -155,6 +155,18 @@ public sealed class StoryThreadParserTest
         Assert.Equal("<Event Name=\"My_Event".Length, e.NameRange.EndColumn);
     }
 
+    /// <summary>The range holds the name alone, so a rename keeps the spaces around it.</summary>
+    [Fact]
+    public void Parse_EventName_PaddedInItsQuotes_RangeHoldsTheNameAlone()
+    {
+        var thread = Parse("<Story>\n<Event name = ' My_Event '>\n</Event>\n</Story>");
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal(1, e.NameRange.StartLine);
+        Assert.Equal("<Event name = ' ".Length, e.NameRange.StartColumn);
+        Assert.Equal("<Event name = ' My_Event".Length, e.NameRange.EndColumn);
+    }
+
     [Fact]
     public void Parse_Tags_PreserveDocumentOrderAndOriginalCasing()
     {
