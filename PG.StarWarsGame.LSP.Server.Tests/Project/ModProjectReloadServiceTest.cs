@@ -579,6 +579,10 @@ public sealed class ModProjectReloadServiceTest
         {
             BonesApplied = true;
         }
+
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+        }
     }
 
     private sealed class NullLocalisationLoader : ILocalisationLoader

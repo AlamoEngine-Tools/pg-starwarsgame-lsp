@@ -8,6 +8,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -58,6 +59,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
     private readonly IFileHelper _fileHelper;
     private readonly IMegArchiveSet _archives;
+    private readonly IReadOnlyList<IAssetFileCache> _fileCaches;
     private readonly IGameIndexService _indexService;
     private readonly IWorkspaceIndexer _indexer;
     private readonly ILogger<GameDidChangeWatchedFilesHandler> _logger;
@@ -81,12 +83,14 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         IPreviewAssetFingerprints previewAssets,
         IPreviewCacheBuilder previewCache,
         IMegArchiveSet archives,
+        IEnumerable<IAssetFileCache> fileCaches,
         ILogger<GameDidChangeWatchedFilesHandler> logger)
     {
         _startupGate = startupGate;
         _previewAssets = previewAssets;
         _previewCache = previewCache;
         _archives = archives;
+        _fileCaches = [.. fileCaches];
         _walks = walks;
         _indexService = indexService;
         _workspaceHost = workspaceHost;
@@ -226,7 +230,12 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (archivesChanged)
             _archives.Invalidate();
         if (changedAssets is not null)
+        {
             _previewAssets.Forget(changedAssets);
+            // What the checks read of a model or clip - its textures, a clip's bones - is cached by name.
+            foreach (var cache in _fileCaches)
+                cache.Forget(changedAssets);
+        }
 
         // Run after the bulk scope has closed so the reload's own indexing (and its project-cache
         // snapshots, which read Current after their inner scope) see the merged index rather than
@@ -241,8 +250,14 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             return;
         }
 
+        var config = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
         if (assetsChanged)
-            _indexer.ApplyAssetCatalog(_reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty);
+            _indexer.ApplyAssetCatalog(config);
+
+        // The bones, parts, proxies and textures the checks read come from the model catalog, which only a
+        // full reload rebuilt: a changed model is read again on its own.
+        if (changedAssets is not null)
+            _indexer.RefreshModels(changedAssets, config);
 
         if (dynamicEnumsChanged)
             _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);

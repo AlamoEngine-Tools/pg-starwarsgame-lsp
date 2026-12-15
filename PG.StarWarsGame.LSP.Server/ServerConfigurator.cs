@@ -598,12 +598,14 @@ public static class ServerConfigurator
                 services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<ModelTextureIndex>());
                 services.AddSingleton<IModelTextureIndex>(sp =>
                     sp.GetRequiredService<ModelTextureIndex>());
+                services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<ModelTextureIndex>());
 
                 // The bone names an animation clip carries, for the animation override check; behind the
                 // Core-side contract for the same reason.
                 services.AddSingleton<AnimationTrackIndex>();
                 services.AddSingleton<ICacheStatisticsSource>(sp => sp.GetRequiredService<AnimationTrackIndex>());
                 services.AddSingleton<IAnimationTrackIndex>(sp => sp.GetRequiredService<AnimationTrackIndex>());
+                services.AddSingleton<IAssetFileCache>(sp => sp.GetRequiredService<AnimationTrackIndex>());
 
                 // The game the loaded project targets, for the rules the two executables answer
                 // differently. Read through the reload service on each use and resolved lazily: the

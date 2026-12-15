@@ -52,6 +52,11 @@ public sealed class WorkspaceIndexer(
         models.Apply(config);
     }
 
+    public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+    {
+        models.Refresh(changedPaths, config);
+    }
+
     public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
     {
         dynamicEnums.Apply(xmlRoots);

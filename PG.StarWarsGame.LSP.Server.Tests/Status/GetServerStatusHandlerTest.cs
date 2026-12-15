@@ -500,6 +500,10 @@ public sealed class GetServerStatusHandlerTest
         {
         }
 
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+        }
+
         public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
         {
         }
