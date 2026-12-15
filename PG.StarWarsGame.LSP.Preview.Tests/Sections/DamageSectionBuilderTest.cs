@@ -65,6 +65,24 @@ public sealed class DamageSectionBuilderTest
         Assert.Empty(DamageSectionBuilder.DamageTable(resolver.Resolve("Odd")));
     }
 
+    /// <summary>
+    ///     The table reads as the game does on any machine. On a German Windows <c>0.66</c> read as 66 and
+    ///     <c>.5</c> as no number, so about 300 shipped objects lost their table; a suffix such as
+    ///     <c>2.0</c> or <c>.5f</c> is read the way the game reads it.
+    /// </summary>
+    [Fact]
+    public void DamageTable_ReadsTheNumbersAsTheGame_OnAMachineInAnotherLanguage()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var tags = new FakeVariantTagSource()
+            .With("Unit", Tag("Land_Damage_Alternates", "1, 2.0"), Tag("Land_Damage_Thresholds", "0.66, .5f"));
+        var (_, resolver) = Setup(tags, Sym("Unit", "GameObjectType"));
+
+        Assert.Equal([new PreviewDamageBand(0.66f, 1), new PreviewDamageBand(0.5f, 2)],
+            DamageSectionBuilder.DamageTable(resolver.Resolve("Unit")));
+        Assert.Equal([1, 2], DamageSectionBuilder.DamageStages(resolver.Resolve("Unit")));
+    }
+
     [Fact]
     public void DiesWithHardpoints_IsOn_UnlessTheObjectDeniesIt()
     {

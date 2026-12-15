@@ -452,19 +452,10 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
                 return true;
             case "DISABLE_STORY_EVENT":
                 var third = slots.FirstOrDefault(s => s.Position == 2)?.RawValue.Trim();
-                return third is not null && LeadingInt(third) != 0;
+                return (EngineNumber.ReadInt(third) ?? 0) != 0;
             default:
                 return false;
         }
-    }
-
-    /// <summary>atoi: the leading integer of the text, or 0.</summary>
-    private static int LeadingInt(string text)
-    {
-        var end = 0;
-        if (end < text.Length && (text[end] == '-' || text[end] == '+')) end++;
-        while (end < text.Length && char.IsAsciiDigit(text[end])) end++;
-        return int.TryParse(text[..end], out var value) ? value : 0;
     }
 
     private static void AddControlEdges(BuildState state, StoryThread thread, StoryNode node,

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -205,8 +206,7 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             // than a zero - dropping it leaves the weapon with one fewer category, which is what the
             // engine would do with a value it cannot read.
             if (row[0].Length == 0
-                || !float.TryParse(row[1], NumberStyles.Float, CultureInfo.InvariantCulture,
-                    out var distance))
+                || EngineNumber.ReadFloat(row[1]) is not { } distance)
                 continue;
 
             rows.Add(new PreviewInaccuracy(row[0], distance));

@@ -83,7 +83,7 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
         var declared = new List<int>();
 
         foreach (var (token, _) in XmlUtility.SplitListWithOffsets(raw))
-            if (int.TryParse(token, out var stage))
+            if (EngineNumber.ReadInt(token) is { } stage)
                 declared.Add(stage);
 
         var missing = ModelLevelTag.StagesNotTagged(declared, tagged);
@@ -94,7 +94,7 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
         // is positional and sits beside two others, so underlining all of it says the table is wrong
         // when one entry is.
         var anchor = XmlUtility.SplitListWithOffsets(raw)
-            .FirstOrDefault(t => int.TryParse(t.Token, out var stage) && stage == missing[0]);
+            .FirstOrDefault(t => EngineNumber.ReadInt(t.Token) == missing[0]);
 
         var (line, column, length) = anchor.Token is null
             ? XmlUtility.GetValuePosition(alternates, document.LineIndex)

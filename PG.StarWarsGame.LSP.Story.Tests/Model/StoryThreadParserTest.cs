@@ -155,6 +155,15 @@ public sealed class StoryThreadParserTest
         Assert.Equal("<Event Name=\"My_Event".Length, e.NameRange.EndColumn);
     }
 
+    /// <summary>A chapter written <c>2.0</c> is chapter 2 to the game.</summary>
+    [Fact]
+    public void Parse_ChapterWrittenAsAFloat_ReadsAsTheGame()
+    {
+        var thread = Parse("<Story><Event Name=\"E\"><Story_Chapter>2.0</Story_Chapter></Event></Story>");
+
+        Assert.Equal(2, Assert.Single(thread.Events).StoryChapter);
+    }
+
     /// <summary>The range holds the name alone, so a rename keeps the spaces around it.</summary>
     [Fact]
     public void Parse_EventName_PaddedInItsQuotes_RangeHoldsTheNameAlone()

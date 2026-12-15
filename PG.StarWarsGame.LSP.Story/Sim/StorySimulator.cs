@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Story.Graph;
@@ -252,13 +251,9 @@ public sealed partial class StorySimulator
             var storyEvent = node.Event!;
             var reward = storyEvent.RewardType?.ToUpperInvariant();
             if (reward is null) continue;
-            var rawAmount = storyEvent.RewardParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
-            var amount = int.TryParse(rawAmount, out var parsed) ? parsed : 1;
             var byOutcome = storyEvent.EventType is { } type && OutcomeEventTypes.Contains(type.Trim());
-            foreach (var slot in storyEvent.RewardParams)
+            foreach (var (flag, amount) in FlagWrites(storyEvent, reward, rewardParamTypes))
             {
-                if (rewardParamTypes.GetValueOrDefault((reward, slot.Position)) != StoryReferenceTypes.Flag) continue;
-                var flag = slot.RawValue.Trim();
                 writes.TryAdd(flag, amount);
                 if (byOutcome) outcomeWritten.Add(flag);
             }
@@ -578,7 +573,7 @@ public sealed partial class StorySimulator
             case "STORY_ELAPSED":
             {
                 var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue;
-                if (raw is null || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var at))
+                if (EngineNumber.ReadDouble(raw) is not { } at)
                     return null;
                 var elapsed = Math.Max(0, snapshot.GameplayClock - snapshot.Runtime.ArmedAt.GetValueOrDefault(node.Id));
                 return new StorySimGate($"{elapsed:0}/{at:0} s", at <= 0 ? 1 : Math.Min(1, elapsed / at));
@@ -588,7 +583,7 @@ public sealed partial class StorySimulator
                 var flag = FlagsReadBy(storyEvent).FirstOrDefault();
                 if (flag is null) return null;
                 var rawTarget = storyEvent.EventParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
-                var target = int.TryParse(rawTarget, out var parsed) ? parsed : 0;
+                var target = EngineNumber.ReadInt(rawTarget) ?? 0;
                 if (!snapshot.Runtime.Flags.TryGetValue(flag, out var value))
                     return new StorySimGate(_messages.Format("StorySim_Unset", flag), 0);
                 var progress = target <= 0 ? value == target ? 1 : 0 : Math.Clamp((double)value / target, 0, 1);
@@ -699,8 +694,7 @@ public sealed partial class StorySimulator
             {
                 // Measured: elapsed accumulates from the first evaluation after arming.
                 var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue;
-                if (raw is null ||
-                    !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var at))
+                if (EngineNumber.ReadDouble(raw) is not { } at)
                     return false;
                 var armedAt = snapshot.Runtime.ArmedAt.GetValueOrDefault(node.Id);
                 return snapshot.GameplayClock - armedAt >= at;
@@ -715,7 +709,7 @@ public sealed partial class StorySimulator
                 var flags = FlagsReadBy(storyEvent).ToList();
                 if (flags.Count == 0) return false;
                 var rawTarget = storyEvent.EventParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
-                var target = int.TryParse(rawTarget, out var parsed) ? parsed : 0;
+                var target = EngineNumber.ReadInt(rawTarget) ?? 0;
                 var op = storyEvent.EventParams.FirstOrDefault(p => p.Position == 2)?.RawValue.Trim()
                     .ToUpperInvariant();
                 return flags.Any(f =>
@@ -823,30 +817,38 @@ public sealed partial class StorySimulator
 
     private StorySimSnapshot ApplyFlagRewards(StorySimSnapshot snapshot, StoryNode node, string upperReward)
     {
-        // Flag-writing rewards (schema StoryFlag params on the reward side). SET_FLAG writes
-        // param 1 (default 1), INCREMENT_FLAG adds param 1 (default 1, may be negative), other
-        // flag-writing rewards conservatively set 1.
-        var storyEvent = node.Event!;
-        var rawAmount = storyEvent.RewardParams.FirstOrDefault(p => p.Position == 1)?.RawValue;
-        var amount = int.TryParse(rawAmount, out var parsedAmount) ? parsedAmount : 1;
-        foreach (var slot in storyEvent.RewardParams)
+        foreach (var (flag, amount) in FlagWrites(node.Event!, upperReward, _rewardParamTypes))
         {
-            if (_rewardParamTypes.GetValueOrDefault((upperReward, slot.Position)) != StoryReferenceTypes.Flag)
-                continue;
-            foreach (var flag in StoryReferenceTypes.SplitList(slot.RawValue))
-            {
-                var value = upperReward switch
-                {
-                    "INCREMENT_FLAG" => snapshot.Runtime.Flags.GetValueOrDefault(flag) + amount,
-                    "SET_FLAG" => amount,
-                    _ => 1
-                };
-                snapshot = Note(snapshot with { Runtime = snapshot.Runtime.WithFlag(flag, value) },
-                    node.Id, null, StorySimCause.Flag, "  -> " + _messages.Format("StorySim_Flag2", flag, value));
-            }
+            var value = upperReward == "INCREMENT_FLAG"
+                ? snapshot.Runtime.Flags.GetValueOrDefault(flag) + amount
+                : amount;
+            snapshot = Note(snapshot with { Runtime = snapshot.Runtime.WithFlag(flag, value) },
+                node.Id, null, StorySimCause.Flag, "  -> " + _messages.Format("StorySim_Flag2", flag, value));
         }
 
         return snapshot;
+    }
+
+    /// <summary>
+    ///     The flags a reward writes, each with the amount it writes - the one reading of a flag reward, for the
+    ///     run and for the picks a battle offers. Every flag of every StoryFlag slot (schema params on the
+    ///     reward side) is written. SET_FLAG sets its param 1 and INCREMENT_FLAG adds it (may be negative), read
+    ///     as the game reads a number, and 1 when it is absent or no number; other flag-writing rewards
+    ///     conservatively write 1.
+    /// </summary>
+    private static IEnumerable<(string Flag, int Amount)> FlagWrites(StoryEvent storyEvent, string upperReward,
+        Dictionary<(string Type, int Position), string> rewardParamTypes)
+    {
+        var amount = upperReward is "SET_FLAG" or "INCREMENT_FLAG"
+            ? EngineNumber.ReadInt(storyEvent.RewardParams.FirstOrDefault(p => p.Position == 1)?.RawValue) ?? 1
+            : 1;
+        foreach (var slot in storyEvent.RewardParams)
+        {
+            if (rewardParamTypes.GetValueOrDefault((upperReward, slot.Position)) != StoryReferenceTypes.Flag)
+                continue;
+            foreach (var flag in StoryReferenceTypes.SplitList(slot.RawValue))
+                yield return (flag, amount);
+        }
     }
 
     // STORY_ELEMENT activates a suspended thread (param = thread name sans .xml).
@@ -949,8 +951,8 @@ public sealed partial class StorySimulator
             return Note(snapshot, node.Id, null, StorySimCause.Ignored,
                 "  -> " + _messages.Format("StorySim_DISABLESTORYEVENTIgnoredMissing"));
 
-        var disable = ParseInt(flag) != 0;
-        var everywhere = ParseInt(Param(storyEvent, 2)) != 0;
+        var disable = (EngineNumber.ReadInt(flag) ?? 0) != 0;
+        var everywhere = (EngineNumber.ReadInt(Param(storyEvent, 2)) ?? 0) != 0;
         var targets = everywhere
             ? _eventsByName.GetValueOrDefault(name) ?? []
             : SameThreadEvent(node, name) is { } single
@@ -974,7 +976,7 @@ public sealed partial class StorySimulator
             return Note(snapshot, node.Id, null, StorySimCause.Ignored,
                 "  -> " + _messages.Format("StorySim_DISABLEBRANCHIgnoredMissingParameter"));
 
-        var disable = ParseInt(flag) != 0;
+        var disable = (EngineNumber.ReadInt(flag) ?? 0) != 0;
         foreach (var member in BranchMembers(node, branch)) snapshot = SetDisabled(snapshot, member, node.Id, disable);
         return snapshot;
     }
@@ -1111,19 +1113,6 @@ public sealed partial class StorySimulator
     {
         var raw = storyEvent.RewardParams.FirstOrDefault(p => p.Position == position)?.RawValue.Trim();
         return string.IsNullOrEmpty(raw) ? null : raw;
-    }
-
-    private static int ParseInt(string? raw)
-    {
-        // atoi: leading integer or 0.
-        if (raw is null) return 0;
-        var end = 0;
-        var trimmed = raw.TrimStart();
-        if (end < trimmed.Length && trimmed[end] is '-' or '+') end++;
-        while (end < trimmed.Length && char.IsAsciiDigit(trimmed[end])) end++;
-        return int.TryParse(trimmed[..end], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-            ? value
-            : 0;
     }
 
     /// <summary>Slot-0 tokens of a string-matched event (speech, movie), upper-cased like the engine.</summary>

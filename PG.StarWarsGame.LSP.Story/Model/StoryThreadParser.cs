@@ -3,6 +3,7 @@
 
 using HtmlAgilityPack;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Story.Model;
@@ -78,14 +79,12 @@ public static class StoryThreadParser
                     branch = value;
                     break;
                 case "PERPETUAL":
-                    perpetual = value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                                value.Equals("yes", StringComparison.OrdinalIgnoreCase) ||
-                                value == "1";
+                    perpetual = EngineBoolean.IsTrue(value);
                     break;
                 case "STORY_DIALOG":
                     storyDialog = value;
                     break;
-                case "STORY_CHAPTER" when int.TryParse(value, out var chapter):
+                case "STORY_CHAPTER" when EngineNumber.ReadInt(value) is { } chapter:
                     storyChapter = chapter;
                     break;
                 case "PREREQ":

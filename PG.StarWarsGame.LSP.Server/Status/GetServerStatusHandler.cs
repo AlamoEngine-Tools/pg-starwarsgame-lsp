@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Globalization;
 using JetBrains.Annotations;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -189,7 +190,7 @@ public sealed class GetServerStatusHandler(
         var baseline = new ServerStatusBaselineDto(
             recorder.BaselineSource.ToString(),
             official,
-            hasBuild ? loaded.BuiltAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ") : null,
+            hasBuild ? loaded.BuiltAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture) : null,
             string.IsNullOrEmpty(loaded.SourceManifestHash) ? null : loaded.SourceManifestHash);
 
         var problem = recorder.ProjectProblem;

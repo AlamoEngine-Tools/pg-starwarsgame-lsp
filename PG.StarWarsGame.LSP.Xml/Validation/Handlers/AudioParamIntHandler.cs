@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 
@@ -16,10 +17,10 @@ public sealed class AudioParamIntHandler : NumberValueHandlerBase
     protected override IEnumerable<XmlDiagnosticResult> HandlePrecise(
         XmlTagValueFact fact, string trimmed, double floatVal, DiagnosticsContext ctx)
     {
-        if (int.TryParse(trimmed, out _))
+        if (EngineNumber.TryParseInt(trimmed, out _))
             return [];
 
-        var corrected = ((int)Math.Truncate(floatVal)).ToString();
+        var corrected = ((int)Math.Truncate(floatVal)).ToString(CultureInfo.InvariantCulture);
         return
         [
             new XmlDiagnosticResult(

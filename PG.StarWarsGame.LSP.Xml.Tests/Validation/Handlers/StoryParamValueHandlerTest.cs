@@ -38,6 +38,7 @@ public sealed class StoryParamValueHandlerTest
     [Theory]
     [InlineData("3.14")]
     [InlineData("1.0")]
+    [InlineData("2.0f")]
     public void Valid_float_emits_no_diagnostics(string value)
     {
         Assert.Empty(Sut.Handle(MakeFact(XmlValueType.Float, value), XmlHandlerTestFixtures.EmptyCtx));
@@ -71,6 +72,7 @@ public sealed class StoryParamValueHandlerTest
     public void Valid_float_vector3_emits_no_diagnostics()
     {
         Assert.Empty(Sut.Handle(MakeFact(XmlValueType.FloatVector3, "1.0 2.0 3.0"), XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Empty(Sut.Handle(MakeFact(XmlValueType.FloatVector3, "1.0f 2 3"), XmlHandlerTestFixtures.EmptyCtx));
     }
 
     [Fact]

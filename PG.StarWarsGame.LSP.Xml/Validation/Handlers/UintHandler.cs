@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 
@@ -26,11 +27,11 @@ public sealed class UintHandler : XmlDiagnosticsHandler<XmlTagValueFact>
                     ctx.Messages.Format("Uint_IsNotAValidNumber", trimmed, fact.Tag.Tag))
             ];
 
-        if (uint.TryParse(trimmed, out _))
+        if (EngineNumber.TryParseUInt(trimmed, out _))
             return [];
 
         var clamped = Math.Clamp(Math.Truncate(floatVal), 0.0, uint.MaxValue);
-        var corrected = ((uint)clamped).ToString();
+        var corrected = ((uint)clamped).ToString(CultureInfo.InvariantCulture);
         return
         [
             new XmlDiagnosticResult(

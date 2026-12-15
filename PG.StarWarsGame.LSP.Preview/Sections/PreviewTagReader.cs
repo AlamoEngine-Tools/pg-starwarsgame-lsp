@@ -1,10 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -102,7 +100,7 @@ public static class PreviewTagReader
 
         for (var i = 0; i < Math.Min(4, tokens.Length); i++)
         {
-            if (!int.TryParse(tokens[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out var v))
+            if (EngineNumber.ReadInt(tokens[i]) is not { } v)
                 return null;
             channels[i] = Math.Clamp(v, 0, 255);
         }
@@ -121,23 +119,26 @@ public static class PreviewTagReader
         if (parts.Length != 3)
             return null;
 
-        return float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) &&
-               float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) &&
-               float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var z)
+        return EngineNumber.ReadFloat(parts[0]) is { } x &&
+               EngineNumber.ReadFloat(parts[1]) is { } y &&
+               EngineNumber.ReadFloat(parts[2]) is { } z
             ? new PreviewVector3(x, y, z)
             : null;
     }
 
     /// <summary>
-    ///     Every entry of a comma-separated list that parses, in written order.
+    ///     Every entry of a comma-separated list that <paramref name="read" /> reads a number from, in
+    ///     written order.
     /// </summary>
+    /// <param name="raw">The tag's written value; blank reads as no entries.</param>
+    /// <param name="read">An <see cref="EngineNumber" /> reader, so an entry reads as the game reads it.</param>
     /// <remarks>
     ///     A non-numeric entry is DROPPED rather than skipped-with-a-hole, which is the same rule
-    ///     <see cref="DamageStages" /> uses. It also means a table carrying one is caught by the
-    ///     length check above and discarded whole, which is the safe direction for a positional
-    ///     pairing.
+    ///     <see cref="DamageSectionBuilder.DamageStages" /> uses. It also means a table carrying one is
+    ///     caught by the length check above and discarded whole, which is the safe direction for a
+    ///     positional pairing.
     /// </remarks>
-    public static List<T> Numbers<T>(string? raw, ParseNumber<T> parse)
+    public static List<T> Numbers<T>(string? raw, Func<string, T?> read) where T : struct
     {
         var found = new List<T>();
         if (string.IsNullOrWhiteSpace(raw))
@@ -145,13 +146,11 @@ public static class PreviewTagReader
 
         foreach (var token in raw.Split(
                      ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            if (parse(token, out var value))
+            if (read(token) is { } value)
                 found.Add(value);
 
         return found;
     }
-
-    public delegate bool ParseNumber<T>(string written, out T value);
 
     public static string? Blank(string value)
     {
