@@ -30,9 +30,7 @@ public sealed partial class NumberReadingSourceTest
         ["Program.cs"] = (1, "the port on the command line"),
         ["DialogArgValueHandler.cs"] = (1,
             "whether a dialog argument is written as a plain number; the dialog reads it with its own atoi"),
-        ["StoryThreadParser.cs"] = (1, "the slot number in a tag name such as Event_Param3"),
-        ["StoryDocumentSymbolCollector.cs"] = (1, "the slot number in a tag name such as Event_Param3"),
-        ["StoryXmlWriter.cs"] = (1, "the slot number in a tag name such as Event_Param3"),
+        ["StoryEventTags.cs"] = (1, "the slot number in a tag name such as Event_Param3"),
         ["XmlCompletionHandler.cs"] = (1, "the slot number in the tag name being typed")
     };
 

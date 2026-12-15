@@ -55,13 +55,14 @@ public static class StoryThreadParser
         string? eventType = null, eventFilter = null, rewardType = null, branch = null, storyDialog = null;
         var perpetual = false;
         int? storyChapter = null;
+        var counted = new HashSet<HtmlNode>(StoryEventTags.Read(node).Counted, ReferenceEqualityComparer.Instance);
 
         foreach (var child in node.ChildNodes.Where(c => c.NodeType == HtmlNodeType.Element))
         {
             var tagName = XmlUtility.GetOriginalTagName(child, document.Text);
             var (value, valueRange) = InnerValue(document, child);
             tags.Add(new StoryEventTag(tagName, value, valueRange));
-            if (value.Length == 0 && !tagName.Equals("Prereq", StringComparison.OrdinalIgnoreCase))
+            if (!counted.Contains(child))
                 continue;
 
             switch (tagName.ToUpperInvariant())
@@ -91,9 +92,10 @@ public static class StoryThreadParser
                     prereqGroups.Add(ParsePrereqGroup(document, child, valueRange));
                     break;
                 default:
-                    if (TryParamPosition(tagName, "Event_Param", out var eventPos))
+                    if (StoryEventTags.TryParamPosition(tagName, StoryEventTags.EventParamPrefix, out var eventPos))
                         eventParams.Add(new StoryParamSlot(eventPos, value, valueRange));
-                    else if (TryParamPosition(tagName, "Reward_Param", out var rewardPos))
+                    else if (StoryEventTags.TryParamPosition(tagName, StoryEventTags.RewardParamPrefix,
+                                 out var rewardPos))
                         rewardParams.Add(new StoryParamSlot(rewardPos, value, valueRange));
                     break;
             }
@@ -116,17 +118,6 @@ public static class StoryThreadParser
             StoryChapter = storyChapter,
             Tags = tags
         };
-    }
-
-    // "Event_Param3" → position 2. "Reward_Param_List" deliberately fails the numeric parse and
-    // stays a plain tag - it is not a positional slot.
-    private static bool TryParamPosition(string tagName, string prefix, out int position)
-    {
-        position = -1;
-        if (!tagName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
-        if (!int.TryParse(tagName.AsSpan(prefix.Length), out var slot) || slot < 1) return false;
-        position = slot - 1;
-        return true;
     }
 
     // Measured: the engine reads Prereq with its list field type (code 0x1b in the XML field

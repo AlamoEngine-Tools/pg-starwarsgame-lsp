@@ -466,6 +466,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Lua names in another case** - Lua keeps `foo` and `Foo` apart. Renaming one renamed the other too, a
   local or global `foo` hid a missing `require` for `Foo`, and the captured-local check mixed the two. A
   name in a script is now compared with its case
+- **A story event that writes a tag twice** - the checks took the first `Event_Type` and every reader the
+  first reward param, where the game keeps the last, and an event param written twice kept only its first
+  names, where the game adds both. Every reader now takes what the game keeps, and an empty or `TBD`
+  value, an empty `Prereq` included, changes nothing
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

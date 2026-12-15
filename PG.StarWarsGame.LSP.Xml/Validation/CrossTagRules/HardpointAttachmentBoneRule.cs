@@ -99,8 +99,6 @@ public sealed class HardpointAttachmentBoneRule : IXmlCrossTagRule
         if (!childrenByName.TryGetValue(IsDestroyableTag, out var nodes))
             return false;
 
-        // Last occurrence wins, matching how the engine reads duplicated tags.
-        return EngineBoolean.IsTrue(
-            nodes.LastOrDefault(n => n.InnerText.Trim().Length > 0)?.InnerText);
+        return EngineBoolean.IsTrue(XmlUtility.LastWritten(nodes)?.InnerText);
     }
 }

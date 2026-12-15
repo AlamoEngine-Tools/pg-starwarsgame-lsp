@@ -141,6 +141,42 @@ public sealed class XmlStorySymbolCollectionTest
         Assert.Equal(["Ping_A", "Ping_B"], refs.Select(r => r.TargetId));
     }
 
+    /// <summary>The shape of a shipped event with two types: the game keeps the last.</summary>
+    [Fact]
+    public async Task AnEventWithTwoTypes_ReadsItsParamsAsTheLast()
+    {
+        var index = await ParseAsync(
+            "<Story><Event Name=\"Empire_A02M06_Encourage_Pod_Walker_Highlight\">" +
+            "<Event_Type>STORY_TRIGGER</Event_Type><Event_Type>STORY_AI_NOTIFICATION</Event_Type>" +
+            "<Event_Param2>A02M06_ENCOURAGE_POD_WALKER</Event_Param2></Event></Story>");
+
+        var reference = Assert.Single(index.References, r => r.ExpectedTypeName == "StoryNotification");
+        Assert.Equal("A02M06_ENCOURAGE_POD_WALKER", reference.TargetId);
+    }
+
+    [Fact]
+    public async Task ARewardWithTwoTypes_ReadsItsParamsAsTheLast()
+    {
+        var index = await ParseAsync(
+            "<Story><Event Name=\"E\"><Reward_Type>SET_FLAG</Reward_Type><Reward_Type>TBD</Reward_Type>" +
+            "<Reward_Type>TRIGGER_EVENT</Reward_Type><Reward_Param1>Target</Reward_Param1></Event></Story>");
+
+        Assert.DoesNotContain(index.Symbols, s => s.TypeName == "StoryFlag");
+        Assert.Equal("Target", Assert.Single(index.References, r => r.ExpectedTypeName == "StoryEvent").TargetId);
+    }
+
+    /// <summary>The flag the game sets is the one it keeps; the overwritten name still renames where it is written.</summary>
+    [Fact]
+    public async Task ASetFlagParamWrittenTwice_DefinesTheLast()
+    {
+        var index = await ParseAsync(
+            "<Story><Event Name=\"E\"><Reward_Type>SET_FLAG</Reward_Type>" +
+            "<Reward_Param1>OLD_FLAG</Reward_Param1><Reward_Param1>NEW_FLAG</Reward_Param1></Event></Story>");
+
+        Assert.Equal("NEW_FLAG", Assert.Single(index.Symbols, s => s.TypeName == "StoryFlag").Id);
+        Assert.Equal("OLD_FLAG", Assert.Single(index.References, r => r.ExpectedTypeName == "StoryFlag").TargetId);
+    }
+
     [Fact]
     public async Task ObjectTypedParam_KnownObjectType_EmitsTypedReference()
     {

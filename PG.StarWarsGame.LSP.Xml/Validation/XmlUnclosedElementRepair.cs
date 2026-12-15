@@ -1,6 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Xml;
+
 namespace PG.StarWarsGame.LSP.Xml.Validation;
 
 /// <summary>
@@ -40,7 +42,7 @@ internal static class XmlUnclosedElementRepair
         for (var u = unclosed.Count - 1; u >= 0; u--)
         {
             var (name, start) = unclosed[u];
-            var contentStart = TagEnd(s, start);
+            var contentStart = XmlElementSpans.TagEnd(s, start);
             // A value makes the element a leaf: it closes right after the value.
             if (ValueEnd(s, contentStart, endTagStart) is { } valueEnd)
             {
@@ -179,7 +181,7 @@ internal static class XmlUnclosedElementRepair
                 continue;
             }
 
-            var end = TagEnd(s, i);
+            var end = XmlElementSpans.TagEnd(s, i);
             if (end < 2 || s[end - 2] != '/') depth++;
             i = end - 1;
         }
@@ -197,7 +199,7 @@ internal static class XmlUnclosedElementRepair
         {
             var after = i + open.Length;
             if (i == except || after >= s.Length || !(char.IsWhiteSpace(s[after]) || s[after] is '>' or '/')) continue;
-            var end = TagEnd(s, i);
+            var end = XmlElementSpans.TagEnd(s, i);
             if (s[end - 2] == '/')
             {
                 leaves++;
@@ -219,30 +221,6 @@ internal static class XmlUnclosedElementRepair
         var i = at + 1;
         while (i < s.Length && !char.IsWhiteSpace(s[i]) && s[i] is not ('>' or '/' or '<' or '!')) i++;
         return s[(at + 1)..i];
-    }
-
-    // Offset just past the '>' of the tag at 'at', honouring quoted attribute values.
-    private static int TagEnd(string s, int at)
-    {
-        var quote = '\0';
-        for (var i = at + 1; i < s.Length; i++)
-        {
-            var c = s[i];
-            if (quote != '\0')
-            {
-                if (c == quote) quote = '\0';
-            }
-            else if (c is '"' or '\'')
-            {
-                quote = c;
-            }
-            else if (c == '>')
-            {
-                return i + 1;
-            }
-        }
-
-        return s.Length;
     }
 
     private static int LineStart(string s, int at)

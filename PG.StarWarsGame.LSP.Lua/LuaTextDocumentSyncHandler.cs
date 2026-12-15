@@ -80,26 +80,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         {
             _workspaceHost.Remove(uri);
             _analyzer.DidClose(uri);
-
-            var localPath = _fileHelper.FileUriToPath(_fileHelper.NormalizeUri(uri));
-            if (localPath is not null && _fileHelper.FileSystem.File.Exists(localPath))
-            {
-                // File still on disk - restore the saved state in the INDEX so workspace-wide
-                // references keep working after close; the host tracks only open documents.
-                // Never remove-then-re-add here: the removal is applied by the bulk merge while
-                // the re-add's parse runs asynchronously, and whichever lands last wins - a
-                // removal landing last silently deleted the document's symbols from the index.
-                // UpdateDocumentAsync alone skips the re-parse when the buffer already matched
-                // disk. Pass the current version so an unsaved-edit revert is not dropped as stale.
-                var version = _indexService.Current.Documents.GetValueOrDefault(uri)?.Version ?? 0;
-                var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(localPath, token);
-                await _indexService.UpdateDocumentAsync(uri, text, version, token);
-            }
-            else
-            {
-                // File was deleted from disk - remove it entirely from the index.
-                _indexService.RemoveDocument(uri);
-            }
+            await _indexService.RestoreFromDiskAsync(_fileHelper, uri, token);
         }, ct);
 
         return Unit.Value;

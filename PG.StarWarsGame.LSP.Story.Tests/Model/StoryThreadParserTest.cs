@@ -216,6 +216,70 @@ public sealed class StoryThreadParserTest
         Assert.Equal([true, true, false, false], thread.Events.Select(e => e.Perpetual));
     }
 
+    // ── A repeated tag, read as the game reads it ────────────────────────────
+
+    /// <summary>The shape of a shipped tutorial event: two types, and a list param written twice.</summary>
+    [Fact]
+    public void Parse_AnEventWithTwoTypes_IsTheLastAndKeepsEveryParamName()
+    {
+        var thread = Parse("""
+                           <Story>
+                             <Event Name="Tutorial_M07_Mining_Facility_06">
+                               <Event_Type>STORY_ELAPSED</Event_Type>
+                               <Event_Param1>8</Event_Param1>
+                               <Event_Type>STORY_SPEECH_DONE</Event_Type>
+                               <Event_Param1>TUTORIAL_MP_ACT07_14</Event_Param1>
+                             </Event>
+                           </Story>
+                           """);
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal("STORY_SPEECH_DONE", e.EventType);
+        Assert.Equal([(0, "8"), (0, "TUTORIAL_MP_ACT07_14")], e.EventParams.Select(p => (p.Position, p.RawValue)));
+        Assert.Equal("8 TUTORIAL_MP_ACT07_14", e.EventParam(0));
+        Assert.Null(e.EventParam(1));
+    }
+
+    /// <summary>The shape of a shipped event that writes its first reward param twice.</summary>
+    [Fact]
+    public void Parse_ARewardParamWrittenTwice_IsTheLast()
+    {
+        var thread = Parse("""
+                           <Story>
+                             <Event Name="Rebel_A3_M07_Pirate_Escaped_01">
+                               <Event_Type>STORY_ELAPSED</Event_Type>
+                               <Reward_Param1>3</Reward_Param1>
+                               <Reward_Type>VICTORY</Reward_Type>
+                               <Reward_Param1>Empire</Reward_Param1>
+                             </Event>
+                           </Story>
+                           """);
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal([(0, "Empire")], e.RewardParams.Select(p => (p.Position, p.RawValue)));
+        Assert.Equal(["Event_Type", "Reward_Param1", "Reward_Type", "Reward_Param1"], e.Tags.Select(t => t.Name));
+    }
+
+    [Theory]
+    [InlineData("<Event_Type></Event_Type>")]
+    [InlineData("<Event_Type>TBD</Event_Type>")]
+    [InlineData("<Event_Type> TBD </Event_Type>")]
+    public void Parse_ATypeTheGameMapsNothingFrom_LeavesTheEarlierOne(string later)
+    {
+        var thread = Parse($"<Story><Event Name=\"E\"><Event_Type>STORY_FLAG</Event_Type>{later}</Event></Story>");
+
+        Assert.Equal("STORY_FLAG", Assert.Single(thread.Events).EventType);
+    }
+
+    [Fact]
+    public void Parse_AnEmptyPrereq_IsNoGroup()
+    {
+        var thread = Parse("<Story><Event Name=\"E\"><Prereq></Prereq><Prereq>A</Prereq><Prereq/></Event></Story>");
+
+        var group = Assert.Single(Assert.Single(thread.Events).PrereqGroups);
+        Assert.Equal(["A"], group.Tokens.Select(t => t.Text));
+    }
+
     // ── Problems ─────────────────────────────────────────────────────────────
 
     [Fact]

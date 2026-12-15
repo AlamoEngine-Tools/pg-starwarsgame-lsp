@@ -32,9 +32,7 @@ public sealed class HullFiringArcRule : IXmlCrossTagRule
         LineOffsetIndex lineIndex)
     {
         var anchor = ExtentTags
-            .Select(tag => childrenByName.TryGetValue(tag, out var nodes)
-                ? nodes.LastOrDefault(n => n.InnerText.Trim().Length > 0)
-                : null)
+            .Select(tag => childrenByName.TryGetValue(tag, out var nodes) ? XmlUtility.LastWritten(nodes) : null)
             .FirstOrDefault(node => node is not null);
         if (anchor is null) return [];
 
