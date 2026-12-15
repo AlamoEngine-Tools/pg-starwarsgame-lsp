@@ -35,8 +35,9 @@ internal sealed class TupleSlotHoverStrategy : IXmlHoverStrategy
         var isKey = tagDef.ValueType == XmlValueType.ListMap ? ListMapKeys.FromIndex(tagDef, ctx.Index) : null;
         foreach (var item in TupleItems.Read(tagDef, ctx.Node.InnerText, isKey))
         {
-            var (line, column) = lineIndex.GetPosition(ctx.Node.InnerStartIndex + item.Offset);
-            if (line != ctx.Line || ctx.Character < column || ctx.Character >= column + item.Text.Length)
+            var (line, column, length) =
+                XmlUtility.GetInnerOffsetValuePosition(ctx.Node, item.Offset, item.Text.Length, lineIndex);
+            if (line != ctx.Line || ctx.Character < column || ctx.Character >= column + length)
                 continue;
 
             return item.Slot?.ReferenceKind switch

@@ -25,8 +25,7 @@ public sealed class LocalisationKeyListExistenceHandler : LocalisationKeyHandler
         // PrepareValueForSplit's whitespace-collapsing), so a missing key inside a multi-line list
         // is highlighted at its own line, not the whole list value's start.
         return XmlUtility.SplitListWithOffsets(fact.RawValue)
-            .Select(t => CheckKey(t.Token, ctx,
-                XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, t.Offset)))
+            .Select(t => CheckKey(t.Token, ctx, fact.PositionOf(t.Offset)))
             .OfType<XmlDiagnosticResult>();
     }
 }

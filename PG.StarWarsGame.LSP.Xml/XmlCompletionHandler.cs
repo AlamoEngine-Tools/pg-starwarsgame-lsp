@@ -243,21 +243,16 @@ public sealed class XmlCompletionHandler : CompletionHandlerBase
     }
 
     /// <summary>
-    ///     Counts commas between the enclosing element's content start and the cursor - the 0-based
-    ///     index of the item the cursor sits in. See <see cref="TupleValueTypes" />.
+    ///     Counts the commas of the enclosing element's value before the cursor - the 0-based index of the
+    ///     item the cursor sits in. A comma in a comment is none of the value's. See
+    ///     <see cref="TupleValueTypes" />.
     /// </summary>
     private static int ComputeTupleSlotIndex(string text, HtmlNode enclosingNode, int lineIndex, int character)
     {
-        var innerStart = enclosingNode.InnerStartIndex;
         var cursorOffset = XmlUtility.PositionToOffset(text, lineIndex, character);
-        if (innerStart < 0 || cursorOffset <= innerStart) return 0;
-
-        var span = text[innerStart..Math.Min(cursorOffset, text.Length)];
-        var commaCount = 0;
-        foreach (var c in span)
-            if (c == ',')
-                commaCount++;
-        return commaCount;
+        return enclosingNode.Descendants()
+            .Where(n => n.NodeType == HtmlNodeType.Text && n.StreamPosition < cursorOffset)
+            .Sum(n => n.InnerText.Take(cursorOffset - n.StreamPosition).Count(c => c == ','));
     }
 
     /// <summary>

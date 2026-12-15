@@ -73,8 +73,20 @@ public sealed class TupleSlotHoverStrategyTest
     [Fact]
     public void OnAListMapKey_MidList_IsTheKeyHover()
     {
+        OnIdle("Attention, A, Idle, B");
+    }
+
+    /// <summary>The item is found where it is written, not on the same word in a comment before it.</summary>
+    [Fact]
+    public void OnAnItemAfterAComment_IsTheItemsHover()
+    {
+        OnIdle("Attention, <!--Idle, A,--> A, Idle, B");
+    }
+
+    private static void OnIdle(string value)
+    {
         // The engine reads "Idle" as a key wherever it sits, so the hover must too.
-        const string xml = "<Root>\n<Map>Attention, A, Idle, B</Map>\n</Root>";
+        var xml = $"<Root>\n<Map>{value}</Map>\n</Root>";
         var schema = new SchemaProviderBuilder().WithTag(new XmlTagDefinition
         {
             Tag = "Map", ValueType = XmlValueType.ListMap,
@@ -96,7 +108,7 @@ public sealed class TupleSlotHoverStrategyTest
             ]
         }).Build();
 
-        var hover = HoverAt(xml, schema, xml.Split('\n')[1].IndexOf("Idle", StringComparison.Ordinal) + 1);
+        var hover = HoverAt(xml, schema, xml.Split('\n')[1].LastIndexOf("Idle", StringComparison.Ordinal) + 1);
 
         Assert.NotNull(hover);
         Assert.Contains("**Animation** - `AnimationType`", hover);

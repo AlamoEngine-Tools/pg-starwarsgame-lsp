@@ -15,12 +15,6 @@ namespace PG.StarWarsGame.LSP.Story.Model;
 /// </summary>
 public static class StoryThreadParser
 {
-    // Measured: the engine reads Prereq with its list field type (code 0x1b in the XML field
-    // table), the reader Affiliation shares, and vanilla writes Affiliation comma-separated and
-    // Prereq whitespace-separated - seven Underworld lines even one name per line with a trailing
-    // comma. So a comma is a delimiter exactly like whitespace, never part of a name.
-    private static readonly char[] ListDelimiters = [' ', '\t', '\r', '\n', ','];
-
     public static StoryThread Parse(string text, string documentUri)
     {
         return Parse(ParsedXmlDocument.Parse(text), documentUri);
@@ -136,6 +130,10 @@ public static class StoryThreadParser
         return true;
     }
 
+    // Measured: the engine reads Prereq with its list field type (code 0x1b in the XML field
+    // table), the reader Affiliation shares, and vanilla writes Affiliation comma-separated and
+    // Prereq whitespace-separated - seven Underworld lines even one name per line with a trailing
+    // comma. So a comma is a delimiter exactly like whitespace, never part of a name.
     private static bool IsListDelimiter(char c)
     {
         return c == ',' || char.IsWhiteSpace(c);
@@ -145,31 +143,19 @@ public static class StoryThreadParser
         ParsedXmlDocument document, HtmlNode child, StorySourceRange groupRange)
     {
         var tokens = new List<StoryToken>();
-
-        // Token spans are only exact when the inner content is plain text; mixed content
-        // (comments inside a Prereq line - unseen in vanilla) degrades to the group range.
-        if (child.ChildNodes.All(c => c.NodeType == HtmlNodeType.Text))
+        var value = child.InnerText;
+        var i = 0;
+        while (i < value.Length)
         {
-            var innerStart = child.InnerStartIndex;
-            var raw = document.Text.Substring(innerStart, child.InnerLength);
-            var i = 0;
-            while (i < raw.Length)
+            if (IsListDelimiter(value[i]))
             {
-                if (IsListDelimiter(raw[i]))
-                {
-                    i++;
-                    continue;
-                }
-
-                var start = i;
-                while (i < raw.Length && !IsListDelimiter(raw[i])) i++;
-                tokens.Add(new StoryToken(raw[start..i], RangeAt(document, innerStart + start, i - start)));
+                i++;
+                continue;
             }
-        }
-        else
-        {
-            foreach (var token in child.InnerText.Split(ListDelimiters, StringSplitOptions.RemoveEmptyEntries))
-                tokens.Add(new StoryToken(token, groupRange));
+
+            var start = i;
+            while (i < value.Length && !IsListDelimiter(value[i])) i++;
+            tokens.Add(new StoryToken(value[start..i], RangeOf(document, child, start, i - start)));
         }
 
         return new StoryPrereqGroup(tokens, groupRange);
@@ -177,15 +163,18 @@ public static class StoryThreadParser
 
     private static (string Value, StorySourceRange Range) InnerValue(ParsedXmlDocument document, HtmlNode child)
     {
-        var trimmed = child.InnerText.Trim();
+        var value = child.InnerText;
+        var trimmed = value.Trim();
         if (child.InnerLength <= 0 || trimmed.Length == 0)
             return (trimmed, RangeAt(document, Math.Max(child.InnerStartIndex, 0), 0));
 
-        var raw = document.Text.Substring(child.InnerStartIndex, child.InnerLength);
-        var idx = raw.IndexOf(trimmed, StringComparison.Ordinal);
-        return idx >= 0
-            ? (trimmed, RangeAt(document, child.InnerStartIndex + idx, trimmed.Length))
-            : (trimmed, RangeAt(document, child.InnerStartIndex, child.InnerLength));
+        return (trimmed, RangeOf(document, child, value.Length - value.TrimStart().Length, trimmed.Length));
+    }
+
+    private static StorySourceRange RangeOf(ParsedXmlDocument document, HtmlNode node, int offset, int length)
+    {
+        var (start, end) = XmlUtility.GetValueSourceSpan(node, offset, length);
+        return RangeAt(document, start, end - start);
     }
 
     private static StorySourceRange RangeAt(ParsedXmlDocument document, int offset, int length)

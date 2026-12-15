@@ -35,9 +35,9 @@ internal static class StoryDocumentSymbolCollector
 
             foreach (var child in eventNode.ChildNodes.Where(c => c.NodeType == HtmlNodeType.Element))
                 if (child.Name.Equals("Prereq", StringComparison.OrdinalIgnoreCase))
-                    foreach (var (token, line, column) in Tokens(parsed, child))
+                    foreach (var (token, line, column, length) in Tokens(parsed, child))
                         references.Add(new GameReference(token, GameSymbolKind.XmlObject,
-                            StoryReferenceTypes.EventSymbol, documentUri, line, column, token.Length));
+                            StoryReferenceTypes.EventSymbol, documentUri, line, column, length));
                 else if (TryParamPosition(child.Name, "Event_Param", out var eventPos) && eventType is not null)
                     CollectParam(parsed, documentUri, child, eventType, eventPos, eventParamTypes,
                         false, schema, symbols, references);
@@ -81,12 +81,12 @@ internal static class StoryDocumentSymbolCollector
             // storyplotmanifest: file-symbol. Existence stays owned by the campaign story chain.
             if (string.Equals(refType, StoryReferenceTypes.PlotFile, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var (token, line, column) in Tokens(parsed, paramNode))
+                foreach (var (token, line, column, length) in Tokens(parsed, paramNode))
                     references.Add(new GameReference(
                         WorkspaceFileKey.Create(StoryReferenceTypes.PlotManifestFileTypeName, token),
                         GameSymbolKind.WorkspaceFile,
                         StoryReferenceTypes.PlotManifestFileTypeName,
-                        documentUri, line, column, token.Length));
+                        documentUri, line, column, length));
                 return;
             }
 
@@ -98,9 +98,9 @@ internal static class StoryDocumentSymbolCollector
             // (type-mismatch checks apply), untyped for umbrella names like GameObjectType where
             // any concrete unit/structure type is a valid target.
             var expectedTypeName = schema.GetObjectType(refType) is not null ? refType : null;
-            foreach (var (token, line, column) in Tokens(parsed, paramNode))
+            foreach (var (token, line, column, length) in Tokens(parsed, paramNode))
                 references.Add(new GameReference(token, GameSymbolKind.XmlObject, expectedTypeName,
-                    documentUri, line, column, token.Length));
+                    documentUri, line, column, length));
             return;
         }
 
@@ -108,13 +108,13 @@ internal static class StoryDocumentSymbolCollector
         // param is the definition; every other flag or trigger param reads.
         var defines = isReward && position == 0 && typeUpper is "SET_FLAG" or "TRIGGER_AI";
 
-        foreach (var (token, line, column) in Tokens(parsed, paramNode))
+        foreach (var (token, line, column, length) in Tokens(parsed, paramNode))
             if (defines)
                 symbols.Add(new GameSymbol(token, GameSymbolKind.XmlObject, symbolType,
                     new FileOrigin(documentUri, line, column), null));
             else
                 references.Add(new GameReference(token, GameSymbolKind.XmlObject, symbolType,
-                    documentUri, line, column, token.Length));
+                    documentUri, line, column, length));
     }
 
     // "Event_Param3" → position 2; "Reward_Param_List" fails the numeric parse by design.
@@ -127,26 +127,24 @@ internal static class StoryDocumentSymbolCollector
         return true;
     }
 
-    private static IEnumerable<(string Token, int Line, int Column)> Tokens(
+    private static IEnumerable<(string Token, int Line, int Column, int Length)> Tokens(
         ParsedXmlDocument parsed, HtmlNode element)
     {
-        if (element.InnerLength <= 0) yield break;
-        var innerStart = element.InnerStartIndex;
-        var raw = parsed.Text.Substring(innerStart, element.InnerLength);
-
+        var value = element.InnerText;
         var i = 0;
-        while (i < raw.Length)
+        while (i < value.Length)
         {
-            if (char.IsWhiteSpace(raw[i]) || raw[i] == ',')
+            if (char.IsWhiteSpace(value[i]) || value[i] == ',')
             {
                 i++;
                 continue;
             }
 
             var start = i;
-            while (i < raw.Length && !char.IsWhiteSpace(raw[i]) && raw[i] != ',') i++;
-            var (line, column) = parsed.LineIndex.GetPosition(innerStart + start);
-            yield return (raw[start..i], line, column);
+            while (i < value.Length && !char.IsWhiteSpace(value[i]) && value[i] != ',') i++;
+            var (line, column, length) =
+                XmlUtility.GetInnerOffsetValuePosition(element, start, i - start, parsed.LineIndex);
+            yield return (value[start..i], line, column, length);
         }
     }
 

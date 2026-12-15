@@ -98,7 +98,7 @@ internal static class AssetValueNames
         if (!IsListValued(fact.Tag.ValueType))
             return result;
 
-        var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+        var (line, column) = fact.PositionOf(offset);
         return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = length };
     }
 }

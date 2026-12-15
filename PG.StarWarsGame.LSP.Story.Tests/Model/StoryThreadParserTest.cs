@@ -103,14 +103,45 @@ public sealed class StoryThreadParserTest
     [Fact]
     public void Parse_PrereqTokens_CarryColumnAccurateRanges()
     {
-        var thread = Parse("<Story>\n<Event Name=\"E\">\n<Prereq>Alpha Beta</Prereq>\n</Event>\n</Story>");
+        Beta("Alpha Beta");
+    }
+
+    /// <summary>A comment is no token, and the tokens beside it keep their place.</summary>
+    [Theory]
+    [InlineData("Alpha <!--Gamma Beta--> Beta")]
+    [InlineData("<!-- Alpha Beta -->Alpha Beta")]
+    public void Parse_PrereqTokens_BesideAComment_CarryColumnAccurateRanges(string prereq)
+    {
+        Beta(prereq);
+    }
+
+    /// <summary>A value is where the game reads it, not at the same word in a comment before it.</summary>
+    [Fact]
+    public void Parse_AValueAfterAComment_HasItsOwnRange()
+    {
+        const string line = "<Event_Param1><!-- Kuat -->Kuat</Event_Param1>";
+        var thread =
+            Parse($"<Story>\n<Event Name=\"E\">\n<Event_Type>STORY_DEPLOY</Event_Type>\n{line}\n</Event>\n</Story>");
+
+        var param = Assert.Single(Assert.Single(thread.Events).EventParams);
+        Assert.Equal("Kuat", param.RawValue);
+        Assert.Equal((3, line.LastIndexOf("Kuat", StringComparison.Ordinal)),
+            (param.Range.StartLine, param.Range.StartColumn));
+        Assert.Equal("Kuat".Length, param.Range.EndColumn - param.Range.StartColumn);
+    }
+
+    private static void Beta(string prereq)
+    {
+        var thread = Parse($"<Story>\n<Event Name=\"E\">\n<Prereq>{prereq}</Prereq>\n</Event>\n</Story>");
 
         var group = Assert.Single(Assert.Single(thread.Events).PrereqGroups);
         var beta = group.Tokens[1];
         Assert.Equal("Beta", beta.Text);
         Assert.Equal(2, beta.Range.StartLine);
-        Assert.Equal("<Prereq>Alpha ".Length, beta.Range.StartColumn);
-        Assert.Equal("<Prereq>Alpha Beta".Length, beta.Range.EndColumn);
+        Assert.Equal(2, beta.Range.EndLine);
+        // The last one: a comment before it may hold the same word.
+        Assert.Equal($"<Prereq>{prereq}".Length - "Beta".Length, beta.Range.StartColumn);
+        Assert.Equal($"<Prereq>{prereq}".Length, beta.Range.EndColumn);
     }
 
     [Fact]
