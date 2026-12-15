@@ -50,7 +50,7 @@ public sealed class StoryRenameTest
     {
         return new XmlRenameHandler(new AllowAllEaWContext(),
             new NullTextSource(), new SchemaProviderBuilder().Build(), NullLogger<XmlRenameHandler>.Instance,
-            new FileHelper(new MockFileSystem()), new FakeGameIndexService());
+            new FileHelper(new MockFileSystem()), new FakeGameIndexService(), TestCatalogues.English);
     }
 
     private static RenameParams Rename(string newName)

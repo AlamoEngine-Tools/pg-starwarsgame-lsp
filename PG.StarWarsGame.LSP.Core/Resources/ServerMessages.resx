@@ -2338,6 +2338,9 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryDialog_ChapterNumberRead" xml:space="preserve">
     <value>'{0}' reads as chapter {1}.</value>
   </data>
+  <data name="Rename_NameNotOnLine" xml:space="preserve">
+    <value>'{0}' was not renamed: Line {1} of {2} does not hold this name.</value>
+  </data>
   <data name="StoryDialog_ChapterNeverPlayed" xml:space="preserve">
     <value>Chapter {0} is never played: The game plays its definition on line {1}.</value>
   </data>

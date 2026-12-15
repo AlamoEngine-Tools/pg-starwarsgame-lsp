@@ -16,7 +16,8 @@ public sealed class XmlRenameFixture : ProtocolWorkspaceFixture
 
 /// <summary>
 ///     A rename leaves the file as an author renaming by hand would: every live name changed, every comment
-///     as it was.
+///     as it was, the definition included - however its name is written and whatever case the rename
+///     starts from.
 /// </summary>
 [Trait("Category", "E2E")]
 public sealed class XmlRenameProtocolTest(XmlRenameFixture fixture) : IClassFixture<XmlRenameFixture>
@@ -24,6 +25,8 @@ public sealed class XmlRenameProtocolTest(XmlRenameFixture fixture) : IClassFixt
     /// <param name="line">Text that is on the line of the reference the rename starts from, and on no other.</param>
     [Theory]
     [InlineData("\t\t\tProbe_Cruiser", "Probe_Cruiser", "Heavy_Cruiser")]
+    [InlineData("probe_cruiser", "probe_cruiser", "Heavy_Cruiser")]
+    [InlineData("probe_cruiser", "Probe_Frigate", "Heavy_Frigate")]
     public async Task XML_37_ARename_ChangesTheNamesAndNoComment(string line, string from, string to)
     {
         var document = await ProtocolDocument.OpenAsync(fixture,

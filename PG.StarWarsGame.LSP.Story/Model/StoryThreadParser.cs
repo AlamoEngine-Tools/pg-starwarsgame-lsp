@@ -29,23 +29,23 @@ public static class StoryThreadParser
                      .Where(n => n.NodeType == HtmlNodeType.Element &&
                                  n.Name.Equals("Event", StringComparison.OrdinalIgnoreCase)))
         {
-            var nameAttribute = node.Attributes["Name"];
-            var name = nameAttribute?.Value?.Trim();
-            if (string.IsNullOrEmpty(name))
+            if (XmlUtility.GetNameAttributeValue(node) is not { } name ||
+                XmlUtility.FindAttributeValue(node, "Name", document.LineIndex) is not { } at)
             {
                 problems.Add(new StoryParseProblem(RangeAt(document, node.StreamPosition, "<Event".Length),
                     new CatalogueText("StoryThread_EventWithoutName")));
                 continue;
             }
 
-            events.Add(ParseEvent(document, node, name, nameAttribute!));
+            events.Add(ParseEvent(document, node, name,
+                new StorySourceRange(at.Line, at.Column, at.Line, at.Column + at.Length)));
         }
 
         return new StoryThread(documentUri, events, problems);
     }
 
     private static StoryEvent ParseEvent(
-        ParsedXmlDocument document, HtmlNode node, string name, HtmlAttribute nameAttribute)
+        ParsedXmlDocument document, HtmlNode node, string name, StorySourceRange nameRange)
     {
         var tags = new List<StoryEventTag>();
         var eventParams = new List<StoryParamSlot>();
@@ -103,7 +103,7 @@ public static class StoryThreadParser
         return new StoryEvent
         {
             Name = name,
-            NameRange = RangeAt(document, nameAttribute.ValueStartIndex, nameAttribute.Value!.Length),
+            NameRange = nameRange,
             Range = RangeAt(document, node.StreamPosition, node.OuterHtml.Length),
             EventType = eventType,
             EventFilter = eventFilter,
