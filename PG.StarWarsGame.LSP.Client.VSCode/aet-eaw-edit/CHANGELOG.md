@@ -456,6 +456,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   Problems view until a restart. They go when the file leaves the project
 - **Model checks after a model changed on disk** - bone, part and texture checks kept answering for the
   old file until the project was loaded again. A changed model is read again on its own
+- **A deleted enum source file** - deleting a file a list of values comes from, such as a mod's
+  `gameconstants.xml`, kept its values until the project was loaded again
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

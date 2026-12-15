@@ -720,6 +720,64 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         Assert.Null(ex);
     }
 
+    /// <summary>The schema may write the source with either slash; the changed file is found either way.</summary>
+    [Theory]
+    [InlineData("data/xml/gameconstants.xml$Armor_Types")]
+    [InlineData(@"data\xml\gameconstants.xml$Armor_Types")]
+    public async Task Handle_DynamicEnumSourceWrittenWithEitherSlash_RefreshesEnumCatalog(string sourceFile)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\xml\gameconstants.xml"] =
+                new("<GameConstants><Armor_Types>Armor_Structure</Armor_Types></GameConstants>")
+        });
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml, SourceFile = sourceFile, Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: fs, reload: reload, schema: schema)
+            .Handle(Changed("file:///c:/mods/mymod/data/xml/gameconstants.xml"), CancellationToken.None);
+
+        Assert.Contains("Armor_Structure", Assert.Single(spy.DynamicEnumApplications)["ArmorType"]);
+    }
+
+    /// <summary>
+    ///     A deleted source file takes its values with it. The delete returned before the enum check, so the
+    ///     values stayed until the project was loaded again.
+    /// </summary>
+    [Fact]
+    public async Task Handle_DynamicEnumSourceFileDeleted_RefreshesEnumCatalog()
+    {
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml,
+            SourceFile = "data/xml/gameconstants.xml$Armor_Types", Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: new MockFileSystem(), reload: reload, schema: schema).Handle(
+            new DidChangeWatchedFilesParams
+            {
+                Changes = new Container<FileEvent>(new FileEvent
+                {
+                    Uri = DocumentUri.From("file:///c:/mods/mymod/data/xml/gameconstants.xml"),
+                    Type = FileChangeType.Deleted
+                })
+            }, CancellationToken.None);
+
+        Assert.False(Assert.Single(spy.DynamicEnumApplications).ContainsKey("ArmorType"));
+    }
+
     // ── localisation text-root changes ───────────────────────────────────────────
 
     [Fact]
