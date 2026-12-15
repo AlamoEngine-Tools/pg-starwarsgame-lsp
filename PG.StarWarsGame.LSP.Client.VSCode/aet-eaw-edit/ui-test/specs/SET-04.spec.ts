@@ -8,12 +8,18 @@ import { inNewestWebview, SIMULATION_OFF, storyModes } from "./storyGraph.js";
 describe("SET-04", () => {
     // With no setting, the baseline comes from the newest release; before the 0.5.0 baseline release
     // that is the default branch, which an EaW project refuses (SET-12 records which one was seen).
-    // The schema comes from the newest release as well: one of an older major than this server reads
-    // is refused, and until the matching schema release nothing below has a schema to answer from.
+    // The schema comes from the newest release in the range this server reads, else from the default
+    // branch; a schema it refuses - a newer major (Unsupported) or an older one (Retired) - leaves
+    // nothing below a schema to answer from.
     before(async function () {
         await serverReady();
         const report = await copyBugReport();
-        if (report.includes("- Project: BaselineRefused") || report.includes("- Schema: Unsupported")) this.skip();
+        if (
+            report.includes("- Project: BaselineRefused") ||
+            report.includes("- Schema: Unsupported") ||
+            report.includes("- Schema: Retired")
+        )
+            this.skip();
     });
 
     it("answers the Lua hover", async () => {

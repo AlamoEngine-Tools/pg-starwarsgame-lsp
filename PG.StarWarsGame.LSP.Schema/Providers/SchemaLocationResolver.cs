@@ -16,7 +16,10 @@ public enum SchemaOrigin
     /// <summary>The newest release in range, resolved at this start.</summary>
     Release,
 
-    /// <summary>Releases could not be listed; the release cached by an earlier start.</summary>
+    /// <summary>
+    ///     No release in range could be listed; the release cached by an earlier start, if this server
+    ///     reads it.
+    /// </summary>
     CachedRelease,
 
     /// <summary>No release resolvable and none cached; the repository's default branch.</summary>
@@ -31,8 +34,9 @@ public sealed record SchemaLocation(string BaseUrl, string? Tag, SchemaOrigin Or
 
 /// <summary>
 ///     Decides where the schema comes from, in order: an explicit URL; the newest release inside
-///     the supported range; the release cached by an earlier start; the default branch. The last
-///     step keeps a server working before the first release exists and on an offline first start.
+///     the supported range; the release cached by an earlier start, if it is inside the range too;
+///     the default branch. The last step keeps a server working before the first release of its range
+///     exists and on an offline first start.
 /// </summary>
 public sealed class SchemaLocationResolver
 {
@@ -69,14 +73,17 @@ public sealed class SchemaLocationResolver
         if (await _releases.ResolveAsync(repository, ct: ct) is { } release)
             return new SchemaLocation(TagUrl(repository, release.Tag), release.Tag, SchemaOrigin.Release);
 
-        if (_cache.CachedTag is { } cached)
+        // A cached release outside the range was left by a server of another range. This one would
+        // refuse it, where the default branch can be read.
+        if (_cache.CachedTag is { } cached && SchemaReleaseResolver.InRange(cached))
         {
             _logger.LogWarning("Schema releases unavailable; using cached release {Tag}", cached);
             return new SchemaLocation(TagUrl(repository, cached), cached, SchemaOrigin.CachedRelease);
         }
 
-        _logger.LogWarning("No schema release available or cached; using the default branch of {Repository}",
-            repository);
+        _logger.LogWarning(
+            "No schema release inside {Range} available or cached (cached: {Cached}); using the default branch of {Repository}",
+            SchemaVersionGate.SupportedRange, _cache.CachedTag ?? "none", repository);
         return new SchemaLocation(BranchUrl(repository), null, SchemaOrigin.Branch);
     }
 }

@@ -95,6 +95,27 @@ public sealed class SchemaLocationResolverTest
             null, SchemaOrigin.Branch), location);
     }
 
+    // A release cached by a server of an older range is one this server refuses to load. Taken as the
+    // fallback, it turned XML support off where the default branch would have worked: measured with a
+    // v2.3.1 cache while no 3.x release was published, whether the releases were listed or not.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACachedTagOutsideTheRange_FallsBackToTheDefaultBranch(bool releasesListed)
+    {
+        var (resolver, _) = Build(
+            _ => releasesListed
+                ? ReleasesResponse("v2.3.0", "v2.3.1")
+                : new HttpResponseMessage(HttpStatusCode.Forbidden),
+            CacheWithTag("v2.3.1"));
+
+        var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SchemaLocation(
+            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/heads/main/eaw/",
+            null, SchemaOrigin.Branch), location);
+    }
+
     [Fact]
     public async Task ABlankExplicitUrl_CountsAsNone()
     {
