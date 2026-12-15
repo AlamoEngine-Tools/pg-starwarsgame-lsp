@@ -477,6 +477,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A localisation file written while it opens** - the editor took its rows and the check its next save is
   held to from two reads of the file, so a write between the two let a save pass over text the editor
   never showed. Both now come from one read
+- **A schema release cached by an older version** - when no schema release this version reads could be
+  found, the server took the release cached by an earlier one, refused it and turned XML support off. It
+  reads the schema's default branch instead
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
