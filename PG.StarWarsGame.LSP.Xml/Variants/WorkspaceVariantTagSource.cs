@@ -4,6 +4,7 @@
 using HtmlAgilityPack;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.Util;
 
@@ -24,7 +25,7 @@ namespace PG.StarWarsGame.LSP.Xml.Variants;
 public sealed class WorkspaceVariantTagSource : IVariantTagSource, ICacheStatisticsSource
 {
     // Per-document tag maps keyed by canonical URI. Guarded by _gate.
-    private readonly Dictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CacheEntry> _cache = new(DocumentUris.Comparer);
     private readonly object _gate = new();
     private readonly IGameIndexService _indexService;
     private readonly IXmlParseCache _parseCache;

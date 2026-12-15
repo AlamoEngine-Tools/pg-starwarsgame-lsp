@@ -294,8 +294,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (string.IsNullOrEmpty(directory)) return false;
 
         var directoryUri = _fileHelper.PathToFileUri(directory).TrimEnd('/');
-        return textRoots.Any(root => string.Equals(
-            _fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri, StringComparison.Ordinal));
+        return textRoots.Any(root => DocumentUris.Same(_fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri));
     }
 
     // Whether a change moves which files the game loads or which copy it opens: an edited registry

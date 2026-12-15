@@ -43,7 +43,8 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     private readonly IFileHelper _fileHelper;
     private readonly IFileTypeRegistry _fileTypeRegistry;
 
-    private readonly ConcurrentDictionary<string, Dictionary<(int Line, int Char), string>> _fixCache = new();
+    private readonly ConcurrentDictionary<string, Dictionary<(int Line, int Char), string>> _fixCache =
+        new(DocumentUris.Comparer);
 
     private readonly IXmlDiagnosticsHandlerRegistry _handlerRegistry;
     private readonly IGameAssetResolver _assets;

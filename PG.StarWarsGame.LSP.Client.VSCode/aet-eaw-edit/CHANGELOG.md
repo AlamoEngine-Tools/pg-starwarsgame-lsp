@@ -448,6 +448,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Story simulator flag rewards** - a `SET_FLAG` or `INCREMENT_FLAG` amount written `5.0` wrote 1, and
   the values offered for a battle read a list of flags as one flag. The run and the offered values read a
   reward the same way
+- **A file under another spelling of its path** - a story file opened as `Story_A.xml` while its plot list
+  names `story_a.xml` showed no story problems, a story edit that reached one file under both spellings
+  wrote it twice and lost one change, and a text folder set in another spelling missed changes to its
+  files. A path names one file whatever the case of its letters, as in the game
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

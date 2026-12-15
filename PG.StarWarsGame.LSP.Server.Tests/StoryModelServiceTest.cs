@@ -324,6 +324,16 @@ public sealed class StoryModelServiceTest
         Assert.Empty(service.GetModelsContaining("file:///elsewhere.xml"));
     }
 
+    /// <summary>A thread opened under another spelling of its path belongs to the same campaigns.</summary>
+    [Fact]
+    public void GetModelsContaining_AThreadUnderAnotherSpelling_FindsItsCampaigns()
+    {
+        var (service, _, _, _, fh, _) = Build();
+        var threadUri = fh.NormalizeUri(Path.Combine(XmlDir, "STORY_ACT_I.XML"));
+
+        Assert.Equal(["GC_One"], service.GetModelsContaining(threadUri).Select(m => m.CampaignName));
+    }
+
     /// <summary>
     ///     A suspended thread still belongs to its campaign - the chain narrowing must consult
     ///     both plot lists, or editing a suspended thread silently loses its diagnostics.
