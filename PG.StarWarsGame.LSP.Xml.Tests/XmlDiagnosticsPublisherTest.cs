@@ -734,7 +734,7 @@ public sealed class XmlDiagnosticsPublisherTest
     private static (XmlDiagnosticsPublisher publisher,
         List<PublishDiagnosticsParams> published,
         FakeGameIndexService indexService,
-        FakeGameWorkspaceHost workspaceHost) BuildSubscribedWithFs(MockFileSystem fs)
+        FakeGameWorkspaceHost workspaceHost) BuildSubscribedWithFs(MockFileSystem fs, bool withStructure = false)
     {
         var published = new List<PublishDiagnosticsParams>();
         var indexService = new FakeGameIndexService();
@@ -743,7 +743,8 @@ public sealed class XmlDiagnosticsPublisherTest
         var registry = new FakeFileTypeRegistry();
         var fileHelper = new FileHelper(fs);
 
-        IXmlDiagnosticsHandler[] handlers = [];
+        // The structure handler reports a file without an XML declaration, which gives a fixture a problem.
+        IXmlDiagnosticsHandler[] handlers = withStructure ? [new XmlStructureHandler()] : [];
         var publisher = XmlPublisherFixture.Create(
             new RecordingDiagnosticsSink(published),
             indexService,
@@ -814,6 +815,63 @@ public sealed class XmlDiagnosticsPublisherTest
         Assert.Equal(2, published.Count);
         Assert.Contains(published, p => p.Uri.ToString() == uri1);
         Assert.Contains(published, p => p.Uri.ToString() == uri2);
+    }
+
+    /// <summary>The index with <c>a.xml</c> and, when <paramref name="withB" />, <c>b.xml</c>.</summary>
+    private static GameIndex TwoDocuments(bool withB)
+    {
+        var documents = ImmutableDictionary<string, DocumentIndex>.Empty
+            .Add("file:///a.xml", new DocumentIndex("file:///a.xml", 1, [], []));
+        if (withB) documents = documents.Add("file:///b.xml", new DocumentIndex("file:///b.xml", 1, [], []));
+        return new GameIndex(BaselineIndex.Empty, documents,
+            ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty,
+            ImmutableDictionary<string, ImmutableArray<GameReference>>.Empty);
+    }
+
+    private static MockFileSystem TwoFiles()
+    {
+        return new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/a.xml"] = new("<Root/>"),
+            ["/b.xml"] = new("<Root/>")
+        });
+    }
+
+    /// <summary>
+    ///     A closed file the workspace validation found problems in, and that was deleted since: the next
+    ///     validation clears its problems. They stayed until a restart, because only open documents were
+    ///     remembered as published.
+    /// </summary>
+    [Fact]
+    public async Task RevalidateWorkspace_ClearsAFileTheIndexNoLongerHolds()
+    {
+        var (publisher, published, indexService, _) = BuildSubscribedWithFs(TwoFiles(), withStructure: true);
+        indexService.Current = TwoDocuments(withB: true);
+        await publisher.RevalidateWorkspaceAsync(CancellationToken.None);
+        Assert.NotEmpty(published.Last(p => p.Uri.ToString() == "file:///b.xml").Diagnostics);
+        published.Clear();
+
+        indexService.Current = TwoDocuments(withB: false);
+        await publisher.RevalidateWorkspaceAsync(CancellationToken.None);
+
+        Assert.Contains(published, p => p.Uri.ToString() == "file:///b.xml" && !p.Diagnostics.Any());
+    }
+
+    /// <summary>The same file deleted with no second validation: the index change clears it.</summary>
+    [Fact]
+    public async Task AClosedFileThatLeavesTheIndex_HasItsProblemsCleared()
+    {
+        var (publisher, published, indexService, _) = BuildSubscribedWithFs(TwoFiles(), withStructure: true);
+        indexService.Current = TwoDocuments(withB: true);
+        await publisher.RevalidateWorkspaceAsync(CancellationToken.None);
+        Assert.NotEmpty(published.Last(p => p.Uri.ToString() == "file:///b.xml").Diagnostics);
+        published.Clear();
+
+        indexService.Raise(TwoDocuments(withB: false));
+
+        var clear = Assert.Single(published);
+        Assert.Equal("file:///b.xml", clear.Uri.ToString());
+        Assert.Empty(clear.Diagnostics);
     }
 
     /// <summary>
