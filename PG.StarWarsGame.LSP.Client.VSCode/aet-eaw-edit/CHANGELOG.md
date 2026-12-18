@@ -480,6 +480,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A schema release cached by an older version** - when no schema release this version reads could be
   found, the server took the release cached by an earlier one, refused it and turned XML support off. It
   reads the schema's default branch instead
+- **The localisation grid's Columns flyout** - it stayed where it was while the table's rows scrolled
+  away under it. Scrolling the rows now closes it, as a press outside it or Escape does
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

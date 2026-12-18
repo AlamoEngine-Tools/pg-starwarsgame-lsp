@@ -1,12 +1,13 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// Places a details flyout beside the dock, at the pill that opened it, and keeps it there.
+// Places a details flyout beside the dock, at the pill that opened it, and keeps it there. Every
+// flyout that hangs beside the dock goes through here.
 //
 // The pill lives inside the dock's scroller and the flyout outside it, so nothing but geometry
 // joins the two: both are read at the moment of placing, and read again whenever the window is
-// resized or anything scrolls, so the flyout follows its pill rather than pointing at where the
-// pill used to be. The arithmetic is `anchorFlyout`.
+// resized, anything scrolls or the flyout's own box changes size, so the flyout follows its pill
+// rather than pointing at where the pill used to be. The arithmetic is `anchorFlyout`.
 
 import {
     type RefObject,
@@ -31,8 +32,9 @@ function same(a: AnchorPlacement | null, b: AnchorPlacement | null): boolean {
 
 /**
  * Where the flyout in `box` goes, for the pill `anchor` selects - or null while there is no such
- * pill in a dock, or the box is not drawn yet. Null hides the flyout: a pill that a filter took
- * away has nothing left to point at.
+ * pill, no dock, or the box is not drawn yet. Null hides the flyout: a pill that a filter took
+ * away has nothing left to point at. A pill outside the dock - a row of a stage flyout beside it -
+ * places the flyout beside the page's dock all the same.
  */
 export function useFlyoutBesideDock(
     anchor: string | null,
@@ -42,7 +44,11 @@ export function useFlyoutBesideDock(
 
     const place = useCallback((): void => {
         const pill = anchor === null ? null : document.querySelector(anchor);
-        const dock = pill?.closest(".right-dock") ?? null;
+        const dock =
+            pill === null
+                ? null
+                : (pill.closest(".right-dock") ??
+                  document.querySelector(".right-dock"));
         const flyout = box.current;
 
         if (pill === null || dock === null || flyout === null) {
@@ -77,11 +83,21 @@ export function useFlyoutBesideDock(
         window.addEventListener("resize", place);
         window.addEventListener("scroll", place, true);
 
+        // What it lists can arrive after it opened, from a render this hook's owner never sees.
+        const sized =
+            box.current === null || typeof ResizeObserver === "undefined"
+                ? null
+                : new ResizeObserver(place);
+        if (box.current !== null) {
+            sized?.observe(box.current);
+        }
+
         return () => {
+            sized?.disconnect();
             window.removeEventListener("resize", place);
             window.removeEventListener("scroll", place, true);
         };
-    }, [anchor, place]);
+    }, [anchor, box, place]);
 
     return at;
 }

@@ -18,6 +18,7 @@ import { Icon } from "./Icon";
 import { rowStep } from "./rovingFocus";
 import type { ColumnLayout } from "./tableColumns";
 import { nextSort, SortState } from "./tableSort";
+import { matching, useMenuDismiss } from "./useMenuDismiss";
 
 export interface DataColumn<R> {
     key: string;
@@ -721,29 +722,13 @@ function FilterFlyout({
     children: ReactNode;
 }): React.JSX.Element {
     const frame = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const away = (e: PointerEvent): void => {
-            // A header's filter button toggles it itself.
-            const target = e.target as Element;
-            if (
-                !frame.current?.contains(target) &&
-                target.closest(".th-filter") === null
-            ) {
-                onClose();
-            }
-        };
-        const escape = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                onClose();
-            }
-        };
-        window.addEventListener("pointerdown", away);
-        window.addEventListener("keydown", escape);
-        return () => {
-            window.removeEventListener("pointerdown", away);
-            window.removeEventListener("keydown", escape);
-        };
-    }, [onClose]);
+    // A header's filter button toggles it itself.
+    useMenuDismiss(
+        true,
+        () => [frame.current, matching(".th-filter")],
+        onClose,
+        { press: true },
+    );
     return (
         <div
             ref={frame}

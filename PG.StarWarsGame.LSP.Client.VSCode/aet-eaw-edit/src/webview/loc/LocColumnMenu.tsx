@@ -2,8 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { IconButton } from "../shared/Button";
+import { useMenuDismiss } from "../shared/useMenuDismiss";
 
 export interface LocColumnMenuProps {
     languages: string[];
@@ -43,41 +44,21 @@ export function LocColumnMenu(props: LocColumnMenuProps): React.JSX.Element {
         }
     };
 
-    // Any click that is not inside the flyout closes it, which is what makes it feel like a menu
-    // rather than a panel you have to put away.
-    useEffect(() => {
-        if (!open) {
-            return;
-        }
-
-        const onDown = (e: MouseEvent): void => {
-            if (!ref.current?.contains(e.target as Node)) {
-                setAt(null);
-            }
-        };
-        const onKey = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                setAt(null);
-            }
-        };
-        // Pinned to the viewport, so it would otherwise sit still while the table moved under it.
-        const onScrollOrResize = (): void => setAt(null);
-
-        window.addEventListener("mousedown", onDown);
-        window.addEventListener("keydown", onKey);
-        window.addEventListener("resize", onScrollOrResize);
-        document
-            .querySelector(".grid-area")
-            ?.addEventListener("scroll", onScrollOrResize);
-        return () => {
-            window.removeEventListener("mousedown", onDown);
-            window.removeEventListener("keydown", onKey);
-            window.removeEventListener("resize", onScrollOrResize);
-            document
-                .querySelector(".grid-area")
-                ?.removeEventListener("scroll", onScrollOrResize);
-        };
-    }, [open]);
+    // Any press that is not inside the flyout closes it, which is what makes it feel like a menu
+    // rather than a panel to put away. It is pinned to the window, so it would otherwise sit still
+    // while the rows moved under it - and the rows are what is watched, not the gear: the header is
+    // sticky, so the gear stays where it is when they scroll.
+    useMenuDismiss(
+        open,
+        () => [ref.current],
+        () => setAt(null),
+        {
+            press: true,
+            resize: true,
+            scroll: () =>
+                ref.current?.closest(".data-table-scroll")?.scrollTop ?? null,
+        },
+    );
 
     const shown = props.languages.filter((l) => !props.hidden.has(l));
 
