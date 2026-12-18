@@ -18,7 +18,12 @@ import {
     CREDITS_DIRECTIVES,
     isSpacerRow,
 } from "./creditsCrawlModel";
-import { applyStaged, coalesce, LocCommand } from "./creditsStaging";
+import {
+    applyCreditsCommand,
+    cellValue,
+    coalesceCreditsCommands,
+    type CreditsCommand,
+} from "./loc/gridStaging";
 import {
     CREDITS_STEPS,
     CreditsStep,
@@ -37,37 +42,25 @@ import { LocGridMessage, LocGridShell } from "./loc/LocGridShell";
 import { EditMenuItem, useReadOnly } from "./loc/readOnly";
 import { LocColumnMenu } from "./loc/LocColumnMenu";
 import { LocPageToolbar } from "./loc/LocPageToolbar";
-import { useLocColumns } from "./loc/useLocColumns";
 import { creditsBaselineValues } from "./loc/creditsBaselineFill";
 import {
     creditsBaselineSeed,
     creditsFileSeed,
     CreditsSeedRow,
 } from "./loc/creditsSeed";
-import { BaselineRow, toBaselineRows } from "./translationInherited";
 import { emptyCellCount, languageCopyValues } from "./loc/languageCopy";
 import { LocTile, LocTileGrid } from "./loc/LocTile";
-import {
-    ALL_FIELDS,
-    CREDITS_SEARCH_IN_PIN,
-    LocSearchPlate,
-} from "./loc/LocSearchPlate";
-import { usePinnedPick } from "./shared/viewPins";
+import { CREDITS_SEARCH_IN_PIN, LocSearchPlate } from "./loc/LocSearchPlate";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
-import {
-    type CellFinding,
-    findingsByCell,
-    severityByRow,
-} from "./loc/rowSeverity";
+import { type CellFinding } from "./loc/rowSeverity";
 import { levelTip } from "./shared/problemList";
 import { problemLook } from "./shared/problemLook";
-import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
 import { useLocChannel } from "./loc/locChannel";
 import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
 import type { LocalisationSeedSource } from "../protocol/panels/localisationEditor";
 import { DockSection } from "./shared/DockSection";
-import { buildRowFilter, FilterMode } from "./locFilter";
+import { FilterMode } from "./locFilter";
 import type { DataColumn } from "./shared/DataTable";
 
 /**
@@ -96,10 +89,6 @@ const rowIndexKey = (row: LocRow): string => String(row.index);
 /** The credits editor: a credits file as an ordered list addressed by position (#384). */
 export function CreditsEditor(): React.JSX.Element {
     const { post } = useLocChannel();
-    const [filter, setFilter] = useState("");
-    // What the box shows is immediate; what the grid applies waits for typing to settle.
-    const appliedFilter = useDebounced(filter, FILTER_DEBOUNCE_MS);
-    const [mode, setMode] = useState<FilterMode>("text");
     // Set when the crawl is playing over the editor itself, which is what the full-screen button
     // does; the plain preview button opens a panel beside instead.
     const [previewing, setPreviewing] = useState(false);
@@ -112,11 +101,6 @@ export function CreditsEditor(): React.JSX.Element {
     // Driven from the editor title bar, where a preview button belongs and where Markdown and
     // LaTeX editors already put theirs.
     const onMessage = useCallback((msg: LocPanelMessage) => {
-        if (msg.type === "baselineRows") {
-            setBaseline(toBaselineRows(msg.entries ?? []));
-            return;
-        }
-
         if (msg.type === "seedSources") {
             setSeedSources(msg.sources ?? []);
             return;
@@ -128,24 +112,12 @@ export function CreditsEditor(): React.JSX.Element {
         setPendingCrawl(msg.fullScreen ? "fullScreen" : "beside");
     }, []);
 
-    // The game's own credits, for filling a language from what it already ships. Requested per
-    // file: the server answers with the credits baseline for a credits file and the MasterText one
-    // for a text file, so which arrives depends on what is open.
-    const [baseline, setBaseline] = useState<BaselineRow[]>([]);
-    // Null means "the user has not chosen", in which case the languages this file says nothing in
-    // are hidden - see the translation editor for the same rule.
-    const [hiddenLanguages, setHiddenLanguages] = useState<Set<string> | null>(
-        null,
-    );
     // Only ever non-empty for a file with nothing in it; the panel decides and sends them unasked.
     const [seedSources, setSeedSources] = useState<SeedSource[]>([]);
+    // A different file has different siblings, and the panel re-sends them if they apply.
     const onFileLoaded = useCallback(() => {
-        setBaseline([]);
-        setHiddenLanguages(null);
-        // A different file has different siblings, and the panel re-sends them if they apply.
         setSeedSources([]);
-        post({ type: "requestBaseline" });
-    }, [post]);
+    }, []);
     // The row the caret last sat in. "Insert above/below" is meaningless without it: here position
     // is the content, so the user has to be able to say where.
     const [selected, setSelected] = useState<number | null>(null);
@@ -158,13 +130,16 @@ export function CreditsEditor(): React.JSX.Element {
         y: number;
         index: number;
     } | null>(null);
-    const [problemsOpen, setProblemsOpen] = useState(false);
 
-    const panel = useLocPanel<LocCommand>({
-        applyStaged,
-        coalesce,
+    const panel = useLocPanel<CreditsCommand>({
+        applyStaged: applyCreditsCommand,
+        coalesce: coalesceCreditsCommands,
         onFileLoaded,
         onMessage,
+        searchPin: CREDITS_SEARCH_IN_PIN,
+        // A credits set is never opened one language at a time, since credits stay one file per
+        // tab: their rows are addressed by position, so merging them by key is not defined.
+        showsFocusLanguage: false,
     });
     const {
         rows,
@@ -178,22 +153,27 @@ export function CreditsEditor(): React.JSX.Element {
         queue,
         problems,
         validation,
-        checkFailure,
         stage,
         save,
         discard,
         validate,
+        filter,
+        setFilter,
+        mode,
+        setMode,
+        scope: scopePick,
+        rowFilter,
+        // The game's own credits, for filling a language from what it already ships: the server
+        // answers with the credits baseline for a credits file.
+        baseline,
+        columns: { hidden, shownLanguages, toggleLanguage, materialise },
+        problemsOpen,
+        setProblemsOpen,
+        problemsFailure,
+        rowSeverities,
+        cellFindings,
     } = panel;
-
-    // Which column the search reads: where the project's pin says, where this file has that column.
-    const scopePick = usePinnedPick(
-        CREDITS_SEARCH_IN_PIN,
-        l10n.t("Search in"),
-        ALL_FIELDS,
-        (value) => value === "key" || languages.includes(value),
-    );
     const scope = scopePick.value;
-    const pickScope = scopePick.pick;
 
     /**
      * Inserts a row and takes the user to it.
@@ -226,7 +206,7 @@ export function CreditsEditor(): React.JSX.Element {
             setSelected(at);
             setPendingFocus(at);
         },
-        [rows.length, selected, languages, stage],
+        [rows.length, selected, languages, stage, setFilter],
     );
 
     /**
@@ -252,7 +232,7 @@ export function CreditsEditor(): React.JSX.Element {
             setSelected(at);
             setPendingFocus(at);
         },
-        [languages, stage],
+        [languages, stage, setFilter],
     );
 
     const deleteRow = useCallback(
@@ -276,12 +256,6 @@ export function CreditsEditor(): React.JSX.Element {
             setPendingFocus(to);
         },
         [stage],
-    );
-
-    // Compiled once per filter change rather than once per row - see buildRowFilter.
-    const rowFilter = useMemo(
-        () => buildRowFilter(appliedFilter, mode, scope),
-        [appliedFilter, mode, scope],
     );
 
     const visible = useMemo(
@@ -331,14 +305,6 @@ export function CreditsEditor(): React.JSX.Element {
         });
     }, [previewOpen, rows, languages, crawlLanguage, post]);
 
-    // A fresh validation result reopens the bar; closing it is a decision about that result, not a
-    // standing preference to never see the next one. A check that failed says so there.
-    useEffect(() => {
-        if (problems.length > 0 || checkFailure !== null) {
-            setProblemsOpen(true);
-        }
-    }, [problems, checkFailure]);
-
     /** Takes the user to the row a problem names, lifting any filter concealing it. */
     const jumpToProblem = useCallback(
         (problem: LocProblem) => {
@@ -357,7 +323,7 @@ export function CreditsEditor(): React.JSX.Element {
                 setPendingFocus(index);
             };
         },
-        [rows],
+        [rows, setFilter],
     );
 
     // Where a dragged step would land, and the line marking it. Null when nothing is over the grid.
@@ -412,22 +378,6 @@ export function CreditsEditor(): React.JSX.Element {
         [rows.length, insertStep],
     );
 
-    // See the translation editor: keyed by row index so the grid can tint per row.
-    const rowSeverities = useMemo(
-        () => severityByRow(problems, rows),
-        [problems, rows],
-    );
-    // What each cell is squiggled with: the worst finding against it, by row and language.
-    const cellFindings = useMemo(
-        () =>
-            findingsByCell(
-                problems,
-                rows,
-                (row, language) => valueOf(row, language) === "",
-            ),
-        [problems, rows],
-    );
-
     const problemRows = useMemo(() => {
         const byIndex = new Map<number, LocProblem>();
         for (const problem of problems) {
@@ -437,29 +387,6 @@ export function CreditsEditor(): React.JSX.Element {
         }
         return byIndex;
     }, [problems]);
-
-    // See the translation editor: hiding the column the search is scoped to would leave the grid
-    // filtered by something the user can no longer see.
-    const onColumnHidden = useCallback(
-        (language: string) => {
-            if (scope === language) {
-                pickScope(ALL_FIELDS);
-            }
-        },
-        [scope, pickScope],
-    );
-
-    // No focusLanguage: a credits set is never opened one language at a time, since credits stay
-    // one file per tab - their rows are addressed by position, so merging them by key is not
-    // defined. The default here is therefore always "hide the empty columns".
-    const { hidden, shownLanguages, toggleLanguage, materialise } =
-        useLocColumns({
-            rows,
-            languages,
-            hiddenLanguages,
-            setHiddenLanguages,
-            onHidden: onColumnHidden,
-        });
 
     // Nothing on screen is what "empty" means to whoever is looking at it, whatever the file
     // happens to hold. It is also the one state in which seeding cannot overwrite anything.
@@ -559,7 +486,7 @@ export function CreditsEditor(): React.JSX.Element {
             minWidth: 160,
             cell: (row) => (
                 <CellInput
-                    value={valueOf(row, language)}
+                    value={cellValue(row, language)}
                     finding={cellFindings.get(row.index)?.get(language)}
                     onCommit={(next) =>
                         stage({
@@ -816,7 +743,7 @@ export function CreditsEditor(): React.JSX.Element {
             onFocused={() => setPendingFocus(null)}
             overlays={overlays}
             problemsBar={
-                (problems.length > 0 || checkFailure !== null) &&
+                (problems.length > 0 || problemsFailure !== null) &&
                 problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
@@ -828,11 +755,7 @@ export function CreditsEditor(): React.JSX.Element {
                         }
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
-                        failure={
-                            checkFailure === null
-                                ? null
-                                : { reason: checkFailure, onRetry: validate }
-                        }
+                        failure={problemsFailure}
                     />
                 ) : undefined
             }
@@ -1000,10 +923,6 @@ function DirectiveSelect(props: {
             ))}
         </select>
     );
-}
-
-function valueOf(row: LocRow, language: string): string {
-    return row.values.find((v) => v.language === language)?.value ?? "";
 }
 
 /**
