@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { languageCopyValues } from "./languageCopy";
+import { emptyCellCount, languageCopyValues } from "./languageCopy";
 
 const rows = [
     {
@@ -127,5 +127,27 @@ describe("languageCopyValues", () => {
             ),
             ["Bob"],
         );
+    });
+});
+
+describe("emptyCellCount", () => {
+    // What a fill could fill at most: a cell with nothing in it, nothing but blanks, or no cell at all.
+    it("counts the empty, the blank and the missing cells of a language", () => {
+        const cells = [
+            {
+                index: 0,
+                key: "A",
+                values: [{ language: "GERMAN", value: "Text" }],
+            },
+            { index: 1, key: "B", values: [{ language: "GERMAN", value: "" }] },
+            {
+                index: 2,
+                key: "C",
+                values: [{ language: "german", value: "  " }],
+            },
+            { index: 3, key: "D", values: [] },
+        ];
+
+        assert.equal(emptyCellCount("GERMAN", cells), 3);
     });
 });

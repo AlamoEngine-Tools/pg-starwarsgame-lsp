@@ -45,7 +45,7 @@ import {
     CreditsSeedRow,
 } from "./loc/creditsSeed";
 import { BaselineRow, toBaselineRows } from "./translationInherited";
-import { languageCopyValues } from "./loc/languageCopy";
+import { emptyCellCount, languageCopyValues } from "./loc/languageCopy";
 import { LocTile, LocTileGrid } from "./loc/LocTile";
 import {
     ALL_FIELDS,
@@ -178,6 +178,7 @@ export function CreditsEditor(): React.JSX.Element {
         queue,
         problems,
         validation,
+        checkFailure,
         stage,
         save,
         discard,
@@ -331,12 +332,12 @@ export function CreditsEditor(): React.JSX.Element {
     }, [previewOpen, rows, languages, crawlLanguage, post]);
 
     // A fresh validation result reopens the bar; closing it is a decision about that result, not a
-    // standing preference to never see the next one.
+    // standing preference to never see the next one. A check that failed says so there.
     useEffect(() => {
-        if (problems.length > 0) {
+        if (problems.length > 0 || checkFailure !== null) {
             setProblemsOpen(true);
         }
-    }, [problems]);
+    }, [problems, checkFailure]);
 
     /** Takes the user to the row a problem names, lifting any filter concealing it. */
     const jumpToProblem = useCallback(
@@ -629,6 +630,7 @@ export function CreditsEditor(): React.JSX.Element {
                 copyLanguageCount={(from, to) =>
                     languageCopyValues(from, to, rows).length
                 }
+                emptyCellCount={(language) => emptyCellCount(language, rows)}
                 onCopyLanguage={(from, to) => {
                     // Positional here: a credits row is addressed by where it sits, and its key is
                     // a formatting directive that several rows share.
@@ -814,7 +816,8 @@ export function CreditsEditor(): React.JSX.Element {
             onFocused={() => setPendingFocus(null)}
             overlays={overlays}
             problemsBar={
-                problems.length > 0 && problemsOpen ? (
+                (problems.length > 0 || checkFailure !== null) &&
+                problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
                         labelOf={(problem) =>
@@ -825,6 +828,11 @@ export function CreditsEditor(): React.JSX.Element {
                         }
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
+                        failure={
+                            checkFailure === null
+                                ? null
+                                : { reason: checkFailure, onRetry: validate }
+                        }
                     />
                 ) : undefined
             }

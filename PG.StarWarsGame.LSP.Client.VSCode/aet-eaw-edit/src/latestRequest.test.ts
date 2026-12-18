@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LatestRequest } from "./latestRequest";
+import { LatestRequest, LatestRequests } from "./latestRequest";
 
 /** An answer the test lets arrive when it chooses. */
 function later<T>(): { promise: Promise<T>; arrive: (value: T) => void } {
@@ -46,5 +46,43 @@ describe("the latest of a run of requests", () => {
         const current = latest.begin();
         await Promise.resolve();
         assert.equal(current(), true);
+    });
+});
+
+/**
+ * A localisation page of the Mod Browser opens its grid after a wait. Closed during the wait, the
+ * grid was made anyway and never let go; opened again during it, the first grid was never let go.
+ */
+describe("the latest open of each page", () => {
+    it("drops an open whose page was closed while it waited", () => {
+        const opens = new LatestRequests();
+        const current = opens.begin("text");
+        opens.cancel("text");
+        assert.equal(current(), false);
+    });
+
+    it("drops the first open of a page opened again while it waited", () => {
+        const opens = new LatestRequests();
+        const first = opens.begin("text");
+        const second = opens.begin("text");
+        assert.equal(first(), false);
+        assert.equal(second(), true);
+    });
+
+    it("keeps another page's open when one page closes", () => {
+        const opens = new LatestRequests();
+        const text = opens.begin("text");
+        opens.cancel("credits");
+        assert.equal(text(), true);
+    });
+
+    // The panel closes with every page in it.
+    it("drops every open when all are cancelled, and takes the next", () => {
+        const opens = new LatestRequests();
+        const text = opens.begin("text");
+        const credits = opens.begin("credits");
+        opens.cancelAll();
+        assert.deepEqual([text(), credits()], [false, false]);
+        assert.equal(opens.begin("text")(), true);
     });
 });

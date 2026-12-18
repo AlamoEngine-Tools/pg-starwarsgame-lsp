@@ -260,6 +260,8 @@ export interface StoryGraphCenterNode {
 export interface StoryGraphDiagnostics {
     type: "diagnostics";
     diagnostics: StoryDiagnosticDto[];
+    /** Why the run could not check the story; the list is empty then, and says nothing about it. */
+    error?: string | null;
 }
 
 /** The campaign changed on the server; the webview re-fetches under its own filters. */

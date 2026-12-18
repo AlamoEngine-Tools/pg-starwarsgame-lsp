@@ -24,6 +24,7 @@ import {
 import { StoryGraphPanel } from "./storyGraphPanel";
 import { fetchSound } from "./soundFetch";
 import { fetchTexture } from "./textureFetch";
+import { LatestRequests } from "./latestRequest";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { logicalFiles } from "./shared/localisationSiblings";
 import {
@@ -95,6 +96,12 @@ export class ModBrowserPanel extends WebviewPanelHost<
      */
     private readonly _aim = new Map<string, string | undefined>();
 
+    /**
+     * The open each localisation page asked for last. A page's grid is made after a wait; one
+     * closed during it, or opened again, is not made, or its grid would never be let go.
+     */
+    private readonly _opens = new LatestRequests();
+
     /** The open localisation page that is a credits file's, which the crawl commands apply to. */
     private _creditsPage: string | null = null;
 
@@ -128,6 +135,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
         // staged queue as it changed, offers to save what is left - one after the other.
         this.onDidDispose(() => {
             creditsCrawl.closed(this);
+            this._opens.cancelAll();
             void this._closeEveryLocalisation();
         });
 
@@ -213,6 +221,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
         }
         if (msg.type === "closeLocalisation" && typeof msg.page === "string") {
             this._aim.delete(msg.page);
+            this._opens.cancel(msg.page);
             await this._closeLocalisation(msg.page);
         }
         if (msg.type === "focusLocalisation" && typeof msg.page === "string") {
@@ -361,6 +370,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
             return;
         }
         const page = msg.page;
+        const wanted = this._opens.begin(page);
         this._aim.set(
             page,
             typeof msg.language === "string" ? msg.language : undefined,
@@ -377,6 +387,9 @@ export class ModBrowserPanel extends WebviewPanelHost<
             {},
             { projects: [] },
         );
+        if (!wanted()) {
+            return;
+        }
         const known = listed.projects ?? [];
         const first = known.find((p) => samePath(p.filePath, files[0] ?? ""));
         if (

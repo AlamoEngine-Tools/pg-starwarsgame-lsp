@@ -17,7 +17,7 @@ import { menuAction, RowMenuFrame } from "./shared/RowMenu";
 import { gridFooterLabel } from "./loc/gridFooter";
 import type { ConvertibleFormat } from "../shared/localisationFormats";
 import { LocFileActions } from "./loc/LocFileActions";
-import { languageCopyValues } from "./loc/languageCopy";
+import { emptyCellCount, languageCopyValues } from "./loc/languageCopy";
 import { languageFillValues } from "./loc/languageFill";
 import { LocColumnMenu } from "./loc/LocColumnMenu";
 import { LocPageToolbar } from "./loc/LocPageToolbar";
@@ -158,6 +158,7 @@ export function TranslationEditor(): React.JSX.Element {
         queue,
         problems,
         validation,
+        checkFailure,
         stage,
         save,
         discard,
@@ -294,12 +295,12 @@ export function TranslationEditor(): React.JSX.Element {
     }, [problems]);
 
     // A fresh validation result reopens the bar; closing it is a decision about that result, not a
-    // standing preference to never see the next one.
+    // standing preference to never see the next one. A check that failed says so there.
     useEffect(() => {
-        if (problems.length > 0) {
+        if (problems.length > 0 || checkFailure !== null) {
             setProblemsOpen(true);
         }
-    }, [problems]);
+    }, [problems, checkFailure]);
 
     /**
      * Takes the user to the entry a problem names.
@@ -452,6 +453,7 @@ export function TranslationEditor(): React.JSX.Element {
                 baselineFillCount={(language) =>
                     languageFillValues(language, rows, baseline).length
                 }
+                emptyCellCount={(language) => emptyCellCount(language, rows)}
                 onAddLanguage={(language, fillFromBaseline) => {
                     // A single-language format cannot take a column - the language goes in a new
                     // file beside this one, which the host has to create because it is not an edit
@@ -638,12 +640,18 @@ export function TranslationEditor(): React.JSX.Element {
             onFocused={() => setPendingFocus(null)}
             overlays={overlays}
             problemsBar={
-                problems.length > 0 && problemsOpen ? (
+                (problems.length > 0 || checkFailure !== null) &&
+                problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
                         labelOf={(problem) => problem.key ?? null}
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
+                        failure={
+                            checkFailure === null
+                                ? null
+                                : { reason: checkFailure, onRetry: validate }
+                        }
                     />
                 ) : undefined
             }

@@ -1279,6 +1279,23 @@ export const dockHeaderCss = `
     .validate-btn.sev-error {
         background: color-mix(in srgb, var(--colour-critical) 16%, transparent);
     }
+    /* A check that failed is no verdict: the unchecked tag, with a dot in the red of the failed
+       mark that says to ask again. */
+    .validate-btn.sev-failed {
+        position: relative;
+        color: var(--colour-ink);
+        background: color-mix(in srgb, var(--colour-ink) 15%, transparent);
+    }
+    .validate-btn .failed-dot {
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--colour-error);
+        box-shadow: 0 0 0 1px var(--colour-panel);
+    }
     /* The tint says the severity and the glyph says it again by its shape. The count and the glyph
        are the reading colour: the severity's colour on a tint of itself reached 2.82:1 (#488). */
     .validate-btn.sev-ok,
@@ -1412,6 +1429,21 @@ export const problemsPanelCss = `
     /* The frame is a column whose row list is the one scroller; the handle and the bar stay put. */
     .panel-frame { display: flex; flex-direction: column; }
     .problem-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-2); outline: none; }
+
+    /* A check that could not run, first in the list: a strip in the red of the failed mark, with a
+       way to run it again. It is no row - there is no problem to list. */
+    .check-failed {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--space-8);
+        padding: var(--space-4) var(--space-8);
+        border-bottom: 1px solid color-mix(in srgb, var(--colour-error) 45%, transparent);
+        background: color-mix(in srgb, var(--colour-error) 14%, transparent);
+        font-size: var(--font-size-body);
+    }
+    .check-failed-mark { color: var(--colour-error); }
+    .check-failed-reason { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
     /* A row as the Problems view draws one, one line: the mark, the message, then source(code) and
        the place, dim; the whole message is the tooltip. A file row groups the problems in it. */

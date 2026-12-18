@@ -10,8 +10,8 @@ import * as l10n from "@vscode/l10n";
 import { type ReactNode, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { IconButton } from "./Button";
-import { Icon, type Severity } from "./Icon";
+import { Button, IconButton } from "./Button";
+import { Icon, type Severity, SeverityMark } from "./Icon";
 import { PartBoundary } from "./PartBoundary";
 import { PortalMenuStyles } from "./PortalMenu";
 import { type ProblemMenuItem, ProblemRows } from "./ProblemRows";
@@ -47,6 +47,11 @@ export interface ProblemsBandProps {
     viewFilter?: ViewFilterItem;
     actions?: (problem: ListedProblem) => ReactNode;
     menu?: (problem: ListedProblem) => ProblemMenuItem[];
+    /**
+     * Why the last check could not run, and how to run it again. Drawn first, as a strip in the red
+     * of the failed mark: a failed check is no list of problems, and an empty list would read as none.
+     */
+    failure?: { reason: string; onRetry: () => void } | null;
 }
 
 const LEVELS: { level: Severity; label: () => string }[] = [
@@ -155,6 +160,20 @@ export function ProblemsBand(props: ProblemsBandProps): React.JSX.Element {
             onClose={props.onClose}
         >
             <PortalMenuStyles />
+            {props.failure && (
+                <div className="check-failed" role="alert">
+                    <SeverityMark
+                        severity="error"
+                        className="check-failed-mark"
+                    />
+                    <span className="check-failed-reason">
+                        {l10n.t("The check failed: {0}", props.failure.reason)}
+                    </span>
+                    <Button compact onClick={props.failure.onRetry}>
+                        {l10n.t("Try again")}
+                    </Button>
+                </div>
+            )}
             <PartBoundary part="Problems">
                 <ProblemRows
                     problems={shown}

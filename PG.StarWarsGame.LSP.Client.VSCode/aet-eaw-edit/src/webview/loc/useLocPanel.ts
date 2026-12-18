@@ -19,7 +19,7 @@ import { loadDialogGeometry } from "../shared/dialogGeometryStore";
 import { LocRow } from "../loc/locRow";
 import { useDebounced, VALIDATE_DEBOUNCE_MS } from "../shared/useDebounced";
 import { useLocChannel } from "./locChannel";
-import { worstSeverity } from "./validateState";
+import { checkVerdict } from "./validateState";
 
 import { initPanelLayout } from "../shared/panelLayoutBridge";
 import { transport, vscodeApi } from "../shared/vscodeApi";
@@ -40,7 +40,7 @@ initPanelLayout(vscodeApi);
 export type LocProblem = LocProblemDto;
 
 export type ValidationState =
-    "unvalidated" | "ok" | "info" | "warning" | "error";
+    "unvalidated" | "failed" | "ok" | "info" | "warning" | "error";
 
 /** What the panel sends this webview; an editor sees the messages the shared hook leaves to it. */
 export type LocPanelMessage = LocalisationEditorToWebview;
@@ -76,6 +76,8 @@ export interface LocPanel<C> {
     queue: C[];
     problems: LocProblem[];
     validation: ValidationState;
+    /** Why the last check could not run, while that is the verdict; null otherwise. */
+    checkFailure: string | null;
 
     /** Applies a command locally and adds it to the queue. Nothing reaches disk before Save. */
     stage: (command: C) => void;
@@ -120,6 +122,7 @@ export function useLocPanel<C>(options: {
     const [problems, setProblems] = useState<LocProblem[]>([]);
     const [validation, setValidation] =
         useState<ValidationState>("unvalidated");
+    const [checkFailure, setCheckFailure] = useState<string | null>(null);
 
     const { onFileLoaded, onFocusLanguageChanged, onMessage } = options;
 
@@ -143,6 +146,7 @@ export function useLocPanel<C>(options: {
                 setQueue([]);
                 setProblems([]);
                 setValidation("unvalidated");
+                setCheckFailure(null);
                 setError(null);
                 setLoaded(true);
                 onFileLoaded?.();
@@ -154,18 +158,23 @@ export function useLocPanel<C>(options: {
                 post({ type: "validateBatch", commands: [] });
                 break;
 
-            case "problems":
+            case "problems": {
+                // The tag reads out the highest level reported - see worstSeverity, which is the
+                // rule the story graph editor's Validate button uses too - or that the check
+                // failed, which is no verdict on the file.
+                const verdict = checkVerdict(msg.problems ?? [], msg.error);
                 setProblems(msg.problems ?? []);
-                // The tag reads out the highest level reported - see worstSeverity, which is
-                // the rule the story graph editor's Validate button uses too.
-                setValidation(worstSeverity(msg.problems ?? []));
+                setValidation(verdict.validation);
+                setCheckFailure(verdict.failure);
                 break;
+            }
 
             case "saveResult":
                 if (msg.success) {
                     setQueue([]);
                     setProblems([]);
                     setValidation("unvalidated");
+                    setCheckFailure(null);
                     post({ type: "fetch" });
                 }
                 break;
@@ -237,6 +246,7 @@ export function useLocPanel<C>(options: {
             setQueue((current) => [...current, command]);
             // Any edit invalidates the last Validate result - it described a different document.
             setValidation("unvalidated");
+            setCheckFailure(null);
             setProblems([]);
         },
         [applyStaged, readOnlyReason],
@@ -280,6 +290,7 @@ export function useLocPanel<C>(options: {
         queue,
         problems,
         validation,
+        checkFailure,
         stage,
         save,
         discard,
