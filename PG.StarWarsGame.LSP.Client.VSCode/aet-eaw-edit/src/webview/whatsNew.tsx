@@ -15,6 +15,7 @@ import DOMPurify from "dompurify";
 import MarkdownIt from "markdown-it";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 
 import { tokensCss } from "./shared/tokens";
@@ -369,4 +370,8 @@ function App(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <App />
+    </PartBoundary>,
+);

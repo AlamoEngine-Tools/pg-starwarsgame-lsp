@@ -20,6 +20,7 @@ import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 import { inactiveSelectedGround } from "./shared/grounds";
 
@@ -548,4 +549,8 @@ function App(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <App />
+    </PartBoundary>,
+);

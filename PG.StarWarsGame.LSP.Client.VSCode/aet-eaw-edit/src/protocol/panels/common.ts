@@ -44,5 +44,15 @@ export interface DiscardAnswer {
     confirmed: boolean;
 }
 
+/** A part of the page failed to draw; the host writes what and why to the extension's log. */
+export interface PartFailed {
+    type: "partFailed";
+    /** What the part is: a tile's or a section's title, `page` for a whole page. */
+    part: string;
+    message: string;
+    stack?: string | null;
+}
+
 /** What every webview may send its host besides its own vocabulary. */
-export type CommonToHost = HostRequest | SetPanelLayout | ConfirmDiscard;
+export type CommonToHost =
+    HostRequest | SetPanelLayout | ConfirmDiscard | PartFailed;

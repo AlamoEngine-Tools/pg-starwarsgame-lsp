@@ -56,6 +56,7 @@ import {
 import { RotaryModeSwitch } from "./shared/RotaryModeSwitch";
 import { RightDock } from "./shared/RightDock";
 import { ProblemsBand, type ViewFilterItem } from "./shared/ProblemsBand";
+import { PartBoundary } from "./shared/PartBoundary";
 import {
     fileOf,
     levelTip,
@@ -1774,26 +1775,29 @@ function EventNodeView(props: {
             // gets one of these without changing how the node looks.
             title={badge?.title}
         >
-            <EventForm
-                dto={dto}
-                readOnly={readOnly}
-                rewardDot={
-                    rewardOutput && dot !== "none" ? (
-                        <RefSocket
-                            name={
-                                dot === "hollow"
-                                    ? "reward-socket hollow"
-                                    : "reward-socket"
-                            }
-                            side="output"
-                            socketKey="reward"
-                            nodeId={props.data.id}
-                            emit={props.emit}
-                            payload={rewardOutput.socket}
-                        />
-                    ) : null
-                }
-            />
+            {/* A node whose card fails says so in its card; the graph and the other nodes stay. */}
+            <PartBoundary part={`Story node ${dto.id}`}>
+                <EventForm
+                    dto={dto}
+                    readOnly={readOnly}
+                    rewardDot={
+                        rewardOutput && dot !== "none" ? (
+                            <RefSocket
+                                name={
+                                    dot === "hollow"
+                                        ? "reward-socket hollow"
+                                        : "reward-socket"
+                                }
+                                side="output"
+                                socketKey="reward"
+                                nodeId={props.data.id}
+                                emit={props.emit}
+                                payload={rewardOutput.socket}
+                            />
+                        ) : null
+                    }
+                />
+            </PartBoundary>
             {props.data.simFireCount > 0 ? (
                 <span
                     className="fire-badge"
