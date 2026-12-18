@@ -27,6 +27,7 @@ import { revealDefinition } from "./revealDefinition";
 import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
 import { panelKey, PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { LatestRequest } from "./latestRequest";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { sentence } from "./shared/messageText";
 
@@ -107,6 +108,8 @@ export class ModelPreviewPanel extends WebviewPanelHost<
      * by asking for every part's geometry again.
      */
     private lastScene: string | null = null;
+    /** The scene asked for last: a refresh answered after a newer one must not replace it. */
+    private readonly scenes = new LatestRequest();
     /** The clips this subject's model has, as the scene reported them. */
     private sceneAnimations: string[] = [];
     /** The file the subject's name resolved to, as the scene reported it - what a hand-off opens. */
@@ -515,10 +518,14 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         refresh = false,
         assetsChanged = false,
     ): Promise<void> {
+        const current = this.scenes.begin();
         const result = await this.project.gateway.request(
             "aet/getPreviewScene",
             requestFor(this.subject, this.environment, this.animationSet),
         );
+        if (!current()) {
+            return;
+        }
 
         if (!result.ok) {
             // Said out loud on an open, because the panel would otherwise sit empty with no reason

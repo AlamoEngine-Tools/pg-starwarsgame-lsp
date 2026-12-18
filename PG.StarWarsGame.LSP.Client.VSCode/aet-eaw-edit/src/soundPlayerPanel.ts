@@ -12,6 +12,7 @@ import type {
     SoundRole,
 } from "./protocol/panels/soundPlayer";
 import { fetchSound } from "./soundFetch";
+import { LatestRequest } from "./latestRequest";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
 /** The Mod Browser's list of sounds, which names each sound's entry. */
@@ -43,8 +44,8 @@ export class SoundPlayerPanel extends WebviewPanelHost<
     /** The sound shown, and its file for Reveal. */
     private _name = "";
     private _file: string | null = null;
-    /** Counts the sounds asked for, so an answer for one shown before is dropped. */
-    private _asked = 0;
+    /** The sound asked for last, so an answer for one shown before is dropped. */
+    private readonly _loads = new LatestRequest();
 
     private constructor(extensionUri: vscode.Uri, project: PanelProject) {
         super(extensionUri, {
@@ -115,7 +116,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
 
     /** The sound's entry - where it comes from and its file - and its bytes, sent together. */
     private async _load(path: string): Promise<void> {
-        const asked = ++this._asked;
+        const current = this._loads.begin();
         this._file = null;
         const gateway = this.project.gateway;
 
@@ -131,7 +132,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             outline: ASSETS_OUTLINE,
         });
         const sound = await fetchSound(gateway, soundPath);
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 
@@ -167,7 +168,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
      * lists repeat it.
      */
     private async _loadEvent(name: string): Promise<void> {
-        const asked = ++this._asked;
+        const current = this._loads.begin();
         this._file = null;
         const gateway = this.project.gateway;
 
@@ -230,7 +231,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             ),
             ...(played?.postSamples ?? []).map((s) => soundOf(s, "post")),
         ]);
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 

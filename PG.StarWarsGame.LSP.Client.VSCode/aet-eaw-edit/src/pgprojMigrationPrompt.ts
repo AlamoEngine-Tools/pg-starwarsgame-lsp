@@ -71,6 +71,25 @@ export function outcomeOf(answer: string | undefined): ProposalOutcome {
     return answer === acceptLabel() ? "accept" : "decline";
 }
 
+/**
+ * The answer to the server, and on a decline the stop of the project's server.
+ *
+ * The stop is the project's own: a decline used to stop the client directly, with no catch and no
+ * kill, and left the project's watchers and channels behind. The reader is told once the stop is
+ * over, whether or not it went cleanly. The answer goes back at once; the server is waiting for it.
+ */
+export function settleProposal(
+    outcome: ProposalOutcome,
+    stop: () => Promise<void>,
+    warn: () => void,
+): { accepted: boolean } {
+    if (outcome === "accept") {
+        return { accepted: true };
+    }
+    void stop().then(warn, warn);
+    return { accepted: false };
+}
+
 /** What the user is told once the server has stopped, so the state is not a mystery. */
 export function declinedMessage(fileName: string): MessageText {
     return sentence(
