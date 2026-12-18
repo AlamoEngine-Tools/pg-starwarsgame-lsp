@@ -10,6 +10,7 @@ import type {
     TextureViewerToWebview,
 } from "./protocol/panels/textureViewer";
 import { fetchTexture } from "./textureFetch";
+import { LatestRequest } from "./latestRequest";
 import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 
 /** The Mod Browser's list of textures, which names each texture's entry. */
@@ -37,8 +38,8 @@ export class TextureViewerPanel extends WebviewPanelHost<
     /** The texture shown, and its file for Reveal. */
     private _name = "";
     private _file: string | null = null;
-    /** Counts the textures asked for, so an answer for one shown before is dropped. */
-    private _asked = 0;
+    /** The texture asked for last, so an answer for one shown before is dropped. */
+    private readonly _loads = new LatestRequest();
 
     private constructor(extensionUri: vscode.Uri, project: PanelProject) {
         super(extensionUri, {
@@ -106,7 +107,7 @@ export class TextureViewerPanel extends WebviewPanelHost<
      * is the Mod Browser's own, found by its name in the list of textures.
      */
     private async _load(name: string): Promise<void> {
-        const asked = ++this._asked;
+        const current = this._loads.begin();
         this._name = name;
         this._file = null;
         const gateway = this.project.gateway;
@@ -136,7 +137,7 @@ export class TextureViewerPanel extends WebviewPanelHost<
         const texture = await fetchTexture(gateway, name, {
             megaTexture: true,
         });
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 

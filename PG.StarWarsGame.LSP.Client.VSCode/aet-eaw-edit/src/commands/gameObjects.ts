@@ -13,6 +13,7 @@ import { EFFECTIVE_SCHEME } from "../effectiveObjectUri";
 import { EncyclopediaPanel } from "../encyclopediaPanel";
 import { GET_ENCYCLOPEDIA_ENTRY } from "../protocol";
 import { encyclopediaScreenParams } from "../stores";
+import { LatestRequest } from "../latestRequest";
 
 import type { HostDeps } from "./host";
 import { sentence } from "../shared/messageText";
@@ -33,6 +34,19 @@ export function register(
 
     // Opens the encyclopedia popup preview for a GameObject. Triggered by the "preview encyclopedia"
     // code lens (objectId passed as the first argument), or from the command palette (prompts).
+
+    // The entry asked for last, per project's panel: an open and an SP/MP toggle answered out of
+    // order must not show the older entry.
+    const encyclopediaLoads = new Map<string, LatestRequest>();
+    const encyclopediaLoad = (projectKey: string): LatestRequest => {
+        const held = encyclopediaLoads.get(projectKey);
+        if (held !== undefined) {
+            return held;
+        }
+        const latest = new LatestRequest();
+        encyclopediaLoads.set(projectKey, latest);
+        return latest;
+    };
 
     context.subscriptions.push(
         vscode.commands.registerCommand(
@@ -73,6 +87,9 @@ export function register(
                     multiplayer: boolean,
                     retarget: boolean,
                 ): Promise<void> => {
+                    const current = encyclopediaLoad(
+                        resolveProjectKey(projectKey),
+                    ).begin();
                     const entry = await lsp.requestOrReport(
                         GET_ENCYCLOPEDIA_ENTRY,
                         {
@@ -82,7 +99,7 @@ export function register(
                         },
                         vscode.l10n.t("Could not load the encyclopedia entry"),
                     );
-                    if (entry === undefined) {
+                    if (entry === undefined || !current()) {
                         return;
                     }
 

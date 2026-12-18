@@ -491,6 +491,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A part of a page that fails** - one failure anywhere took the whole page down: a tile that could not
   be drawn left a blank tab. A tile, a dock section, a story node or a list of problems that fails now
   shows the error in its own place, with Reload, and the page around it stays; the error goes to the log
+- **Restarts, stops and late answers** - every server restart left sixteen file watchers running, a declined
+  project migration stopped the server without the kill that ends one that will not stop, and a stop
+  during the loading after the workspace scan was overwritten. The model preview, the story graph and the
+  encyclopedia also showed an older answer that arrived after a newer one; they now show the latest
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

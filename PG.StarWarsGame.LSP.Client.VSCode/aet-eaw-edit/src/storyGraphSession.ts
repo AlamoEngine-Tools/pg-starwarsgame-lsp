@@ -36,6 +36,7 @@ import {
     type StoryTypeSchemaDto,
 } from "./protocol";
 import { notifyError, notifyWarning } from "./notify";
+import { LatestRequest } from "./latestRequest";
 import {
     type MessageText,
     sentence,
@@ -85,6 +86,8 @@ export class StoryGraphSession {
     // A node to centre on once the first graph has been posted - a portal's landing spot on a graph
     // that did not exist yet.
     private _pendingCenter: string | undefined;
+    /** The graph asked for last, plain or previewed: an answer for an older one is dropped. */
+    private readonly _graphs = new LatestRequest();
     // Whether to enter Simulation once the first graph is up - a battle entered from the galactic
     // simulation opens straight into its own session.
     private _pendingSimulate = false;
@@ -657,6 +660,7 @@ export class StoryGraphSession {
         commands: StoryCommandPayload[],
         filters: GraphFilters,
     ): Promise<void> {
+        const current = this._graphs.begin();
         const result = await this._owner.project.gateway.requestOrReport(
             "aet/previewStoryGraph",
             {
@@ -668,7 +672,7 @@ export class StoryGraphSession {
             },
             vscode.l10n.t("Preview failed"),
         );
-        if (result === undefined) {
+        if (result === undefined || !current()) {
             return;
         }
 
@@ -799,6 +803,7 @@ export class StoryGraphSession {
     }
 
     private async _sendGraph(filters: GraphFilters): Promise<void> {
+        const current = this._graphs.begin();
         // Reported into the webview rather than as a notification: this is the graph's whole
         // content, so the message belongs where the graph would have been.
         const outcome = await this._owner.project.gateway.request(
@@ -810,6 +815,9 @@ export class StoryGraphSession {
                 ...filterFields(filters),
             },
         );
+        if (!current()) {
+            return;
+        }
 
         if (!outcome.ok) {
             this._owner.post({
