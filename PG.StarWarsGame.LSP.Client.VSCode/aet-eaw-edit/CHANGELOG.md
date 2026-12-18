@@ -482,6 +482,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   reads the schema's default branch instead
 - **The localisation grid's Columns flyout** - it stayed where it was while the table's rows scrolled
   away under it. Scrolling the rows now closes it, as a press outside it or Escape does
+- **A picture or a sound that never arrives** - a Mod Browser tile whose texture or sound the host did
+  not send waited for ever. It now shows `No answer in time` once the wait is over
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
