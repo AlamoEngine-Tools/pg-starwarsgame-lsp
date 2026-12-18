@@ -12,6 +12,7 @@ import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 
 import { CreditsCrawl } from "./creditsCrawl";
 import { LocRow } from "./loc/locRow";
@@ -65,4 +66,8 @@ function App(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <App />
+    </PartBoundary>,
+);

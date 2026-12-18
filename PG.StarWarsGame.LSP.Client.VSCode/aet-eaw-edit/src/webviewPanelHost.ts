@@ -20,7 +20,7 @@
 import * as vscode from "vscode";
 
 import { confirmDiscard } from "./confirmDiscard";
-
+import { logLine } from "./log";
 import { PanelProject, projectSubjectKey, projectTitle } from "./panelProject";
 import { pathKey } from "./pathKey";
 import { savePanelSize } from "./stores";
@@ -30,6 +30,7 @@ import type {
     HostResponse,
     ConfirmDiscard,
     DiscardAnswer,
+    PartFailed,
 } from "./protocol/panels/common";
 import type { RequestMethod } from "./protocol/requests";
 
@@ -219,6 +220,15 @@ export abstract class WebviewPanelHost<
             }
             if (msg.type === "request") {
                 void this._relay(msg as HostRequest);
+                return;
+            }
+            // A part of the page failed to draw. The page says so in the part's place; what and
+            // why is written here, for the bug report.
+            if (msg.type === "partFailed") {
+                const { part, message, stack } = msg as PartFailed;
+                logLine(
+                    `Webview part '${String(part)}' failed: ${String(message)}${stack ? `\n${String(stack)}` : ""}`,
+                );
                 return;
             }
             // One question for every editor that stages changes, so it is asked the same way in

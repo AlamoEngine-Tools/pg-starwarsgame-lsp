@@ -14,6 +14,7 @@ import { createGlobalStyle } from "styled-components";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { tokensRootCss } from "./shared/tokens";
 import { transport, vscodeApi } from "./shared/vscodeApi";
+import { PartBoundary } from "./shared/PartBoundary";
 import { directChannel } from "./storyGraph/channel";
 import { StoryGraph } from "./storyGraphView";
 
@@ -57,9 +58,9 @@ const channel = directChannel(transport);
 const rootElement = document.getElementById("root");
 if (rootElement) {
     createRoot(rootElement).render(
-        <>
+        <PartBoundary part="page">
             <PageStyle />
             <StoryGraph channel={channel} />
-        </>,
+        </PartBoundary>,
     );
 }

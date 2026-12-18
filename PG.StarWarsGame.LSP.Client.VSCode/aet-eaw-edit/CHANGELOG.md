@@ -488,6 +488,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   node and at its parameter. Every list of problems now reads as the Problems view does - the level's mark,
   the message, then `source(code)` and the place, under its file, with its filter and its row menu - and
   the cell, field, node or hardpoint a finding is about is squiggled in its level's colour
+- **A part of a page that fails** - one failure anywhere took the whole page down: a tile that could not
+  be drawn left a blank tab. A tile, a dock section, a story node or a list of problems that fails now
+  shows the error in its own place, with Reload, and the page around it stays; the error goes to the log
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

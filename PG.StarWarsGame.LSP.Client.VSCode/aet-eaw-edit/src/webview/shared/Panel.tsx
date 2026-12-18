@@ -7,6 +7,8 @@
 
 import { createContext, ReactNode, useContext } from "react";
 
+import { PartBoundary } from "./PartBoundary";
+
 /**
  * Controls given to a panel from around it (#347): the arrange mode puts a grip before a tile's name,
  * its size and hide controls after its count, and a resize corner over its body. Given rather than
@@ -68,7 +70,8 @@ export function Panel({
             </div>
             <PanelChrome.Provider value={null}>
                 <div className={flush ? "panel-body flush" : "panel-body"}>
-                    {children}
+                    {/* A tile that fails says so in its body; the page and the other tiles stay. */}
+                    <PartBoundary part={title}>{children}</PartBoundary>
                 </div>
             </PanelChrome.Provider>
             {foot !== undefined && <div className="panel-foot">{foot}</div>}

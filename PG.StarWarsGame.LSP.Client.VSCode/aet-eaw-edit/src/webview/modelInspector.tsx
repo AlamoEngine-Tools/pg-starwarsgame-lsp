@@ -16,6 +16,7 @@
 import "./shared/l10nSetup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 
 import { InspectorBody } from "./inspector/InspectorBody";
@@ -245,4 +246,8 @@ function ModelInspector(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<ModelInspector />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <ModelInspector />
+    </PartBoundary>,
+);

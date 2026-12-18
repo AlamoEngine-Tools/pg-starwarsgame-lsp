@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 
 import { IconButton } from "./Button";
 import { Icon, type Severity } from "./Icon";
+import { PartBoundary } from "./PartBoundary";
 import { PortalMenuStyles } from "./PortalMenu";
 import { type ProblemMenuItem, ProblemRows } from "./ProblemRows";
 import {
@@ -154,23 +155,25 @@ export function ProblemsBand(props: ProblemsBandProps): React.JSX.Element {
             onClose={props.onClose}
         >
             <PortalMenuStyles />
-            <ProblemRows
-                problems={shown}
-                collapsed={collapsed}
-                onToggleFile={(key) =>
-                    setCollapsed((was) => {
-                        const next = new Set(was);
-                        if (next.has(key)) {
-                            next.delete(key);
-                        } else {
-                            next.add(key);
-                        }
-                        return next;
-                    })
-                }
-                actions={props.actions}
-                menu={props.menu}
-            />
+            <PartBoundary part="Problems">
+                <ProblemRows
+                    problems={shown}
+                    collapsed={collapsed}
+                    onToggleFile={(key) =>
+                        setCollapsed((was) => {
+                            const next = new Set(was);
+                            if (next.has(key)) {
+                                next.delete(key);
+                            } else {
+                                next.add(key);
+                            }
+                            return next;
+                        })
+                    }
+                    actions={props.actions}
+                    menu={props.menu}
+                />
+            </PartBoundary>
             {menuAt !== null &&
                 createPortal(
                     <div

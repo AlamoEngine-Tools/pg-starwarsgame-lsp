@@ -21,6 +21,7 @@
 import "./shared/l10nSetup";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 // Static, not dynamic: the webview is bundled as an IIFE, which cannot be code-split, so an
 // `await import()` here would not build.
 
@@ -1836,4 +1837,8 @@ function ModelPreview(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<ModelPreview />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <ModelPreview />
+    </PartBoundary>,
+);
