@@ -1,6 +1,7 @@
 // SET-44: Fill in a language from the game keeps the text a cell already has. Of three German cells - one
 // filled, one empty, one of blanks - the fill changes the last two, with the game's own German for the
-// three unit names.
+// three unit names. A fourth key is the mod's Core dependency's: its German, which the text the file
+// inherits lost while a dependency's layer was read in English alone, fills that cell too.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
@@ -16,15 +17,16 @@ describe("SET-44", () => {
     it("fills the empty and the blank cell and keeps the filled one", async () => {
         await openTextPage(FILE, undefined, "Fill Mod");
         await inNewestWebview(async () => {
-            await browser.waitUntil(async () => (await rowTexts()).length === 3, {
+            await browser.waitUntil(async () => (await rowTexts()).length === 4, {
                 timeout: 60_000,
-                timeoutMsg: `No three rows in ${FILE}: ${(await rowTexts()).join("; ")}`,
+                timeoutMsg: `No four rows in ${FILE}: ${(await rowTexts()).join("; ")}`,
             });
             // A cell is read trimmed: the empty one and the one of blanks both read as nothing.
             expect(await rowTexts()).toEqual([
                 "TEXT_UNIT_TIE_FIGHTER | TIE fighter | Mine",
                 "TEXT_UNIT_ACCLAMATOR | Acclamator-class Cruiser | ",
                 "TEXT_UNIT_CORELLIAN_CORVETTE | Corellian Corvette | ",
+                "TEXT_FILL_FROM_CORE | From the core | ",
             ]);
 
             await pressAction("Fill language");
@@ -42,7 +44,7 @@ describe("SET-44", () => {
                 timeout: 60_000,
                 timeoutMsg: `The fill counts nothing: ${await note()}`,
             });
-            expect(await note()).toBe("Fills 2 empty cell(s). Existing GERMAN text is kept.");
+            expect(await note()).toBe("Fills 3 empty cell(s). Existing GERMAN text is kept.");
             await confirmDialog("Fill");
 
             await browser.waitUntil(
@@ -53,6 +55,7 @@ describe("SET-44", () => {
                 "TEXT_UNIT_TIE_FIGHTER | TIE fighter | Mine",
                 "TEXT_UNIT_ACCLAMATOR | Acclamator-class Cruiser | Acclamator-Kreuzer",
                 "TEXT_UNIT_CORELLIAN_CORVETTE | Corellian Corvette | Corellianische Korvette",
+                "TEXT_FILL_FROM_CORE | From the core | Aus dem Kern",
             ]);
         });
     });

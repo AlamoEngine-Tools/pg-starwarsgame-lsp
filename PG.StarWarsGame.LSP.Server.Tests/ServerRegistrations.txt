@@ -238,6 +238,8 @@ PG.StarWarsGame.LSP.Server.Indexing.ModelCatalogBuilder
     Singleton PG.StarWarsGame.LSP.Server.Indexing.ModelCatalogBuilder
 PG.StarWarsGame.LSP.Server.Indexing.ParseableFiles
     Singleton PG.StarWarsGame.LSP.Server.Indexing.ParseableFiles
+PG.StarWarsGame.LSP.Server.Localisation.IInheritedLocalisationText
+    Singleton PG.StarWarsGame.LSP.Server.Localisation.InheritedLocalisationText
 PG.StarWarsGame.LSP.Server.Localisation.LocalisationIndexChangedNotifier
     Singleton factory PG.StarWarsGame.LSP.Server.Localisation.LocalisationIndexChangedNotifier
 PG.StarWarsGame.LSP.Server.Localisation.Rows.LocalisationBatchDocuments
