@@ -495,6 +495,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   project migration stopped the server without the kill that ends one that will not stop, and a stop
   during the loading after the workspace scan was overwritten. The model preview, the story graph and the
   encyclopedia also showed an older answer that arrived after a newer one; they now show the latest
+- **Localisation formats and error messages** - the lists that offer a localisation format described the
+  formats in two ways, and seven error messages read `EaWEdit: could not ...`. Every list describes a
+  format alike, and the messages start with a capital
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

@@ -5,6 +5,7 @@
 
 import * as vscode from "vscode";
 
+import { askObjectName } from "../commandSteps";
 import {
     effectiveObjectPath,
     effectiveObjectQuery,
@@ -16,7 +17,6 @@ import { encyclopediaScreenParams } from "../stores";
 import { LatestRequest } from "../latestRequest";
 
 import type { HostDeps } from "./host";
-import { sentence } from "../shared/messageText";
 
 export function register(
     context: vscode.ExtensionContext,
@@ -26,9 +26,9 @@ export function register(
         clients,
         commandProjectKey,
         effectiveObjectProvider,
-        gatewayFor,
         panelProject,
         resolveProjectKey,
+        runningProject,
         stores,
     } = deps;
 
@@ -52,34 +52,25 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.showEncyclopedia",
             async (objectIdArg?: string, projectKeyArg?: string) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
+                const project = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
-                let objectId = objectIdArg;
-                if (!objectId) {
-                    objectId = await vscode.window.showInputBox({
-                        title: vscode.l10n.t("Preview Encyclopedia Popup"),
-                        prompt: vscode.l10n.t(
-                            "Name of the GameObject whose popup to preview",
-                        ),
-                        validateInput: (v) =>
-                            v?.trim()
-                                ? null
-                                : sentence(
-                                      vscode.l10n.t("Object name is required."),
-                                  ),
-                    });
-                }
-                if (!objectId?.trim()) {
+                const id = await askObjectName(
+                    objectIdArg,
+                    (options) => vscode.window.showInputBox(options),
+                    vscode.l10n.t("Preview Encyclopedia Popup"),
+                    vscode.l10n.t(
+                        "Name of the GameObject whose popup to preview",
+                    ),
+                );
+                if (id === null) {
                     return;
                 }
-                const id = objectId.trim();
 
                 // Both the first open and the SP/MP toggle go through here, so the panel never has to
                 // know how to reach the server - it asks, this fetches.
@@ -140,34 +131,23 @@ export function register(
                 projectKeyArg?: string | null,
                 typeNameArg?: string | null,
             ) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
+                const running = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!running) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey } = running;
 
-                let objectId = objectIdArg;
-                if (!objectId) {
-                    objectId = await vscode.window.showInputBox({
-                        title: vscode.l10n.t("Show Effective Object"),
-                        prompt: vscode.l10n.t(
-                            "Name of the variant GameObject to resolve",
-                        ),
-                        validateInput: (v) =>
-                            v?.trim()
-                                ? null
-                                : sentence(
-                                      vscode.l10n.t("Object name is required."),
-                                  ),
-                    });
-                }
-                if (!objectId?.trim()) {
+                const objectId = await askObjectName(
+                    objectIdArg,
+                    (options) => vscode.window.showInputBox(options),
+                    vscode.l10n.t("Show Effective Object"),
+                    vscode.l10n.t("Name of the variant GameObject to resolve"),
+                );
+                if (objectId === null) {
                     return;
                 }
-                objectId = objectId.trim();
 
                 // The tab label is derived from the URI's path basename, so bake the intent into it: this is a
                 // generated, read-only preview of the fully-merged object, not an editable source file. The real

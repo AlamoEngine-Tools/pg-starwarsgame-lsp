@@ -13,6 +13,11 @@
 import * as l10n from "@vscode/l10n";
 import { useState } from "react";
 
+import {
+    CONVERTIBLE_FORMATS,
+    type ConvertibleFormat,
+    formatItems,
+} from "../../shared/localisationFormats";
 import { IconButton } from "../shared/Button";
 import { DIALOG_IDS } from "../shared/dialogGeometryStore";
 import {
@@ -25,16 +30,6 @@ import {
 import { Modal } from "../shared/Modal";
 import { Field } from "../shared/Field";
 import { useReadOnly } from "./readOnly";
-
-/** The text formats a file can be rewritten as. DAT is not one - it is what Export produces. */
-export const CONVERTIBLE_FORMATS = ["CSV", "XML", "NLS"] as const;
-export type ConvertibleFormat = (typeof CONVERTIBLE_FORMATS)[number];
-
-const FORMAT_DESCRIPTIONS: Record<ConvertibleFormat, string> = {
-    CSV: l10n.t("Comma-separated values (.csv)"),
-    XML: l10n.t("eaw-translation v1 XML (.xml)"),
-    NLS: l10n.t("Java-style properties (.properties)"),
-};
 
 export interface LocFileActionsProps {
     languages: string[];
@@ -526,20 +521,20 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     }}
                 >
                     <div className="choice-list">
-                        {CONVERTIBLE_FORMATS.map((f) => (
+                        {formatItems(CONVERTIBLE_FORMATS).map((f) => (
                             <label
-                                key={f}
-                                className={`choice${format === f ? " selected" : ""}`}
+                                key={f.id}
+                                className={`choice${format === f.id ? " selected" : ""}`}
                             >
                                 <input
                                     type="radio"
                                     name="convert-format"
-                                    checked={format === f}
-                                    onChange={() => setFormat(f)}
+                                    checked={format === f.id}
+                                    onChange={() => setFormat(f.id)}
                                 />
-                                <span className="choice-label">{f}</span>
+                                <span className="choice-label">{f.label}</span>
                                 <span className="choice-detail">
-                                    {FORMAT_DESCRIPTIONS[f]}
+                                    {f.description}
                                 </span>
                             </label>
                         ))}

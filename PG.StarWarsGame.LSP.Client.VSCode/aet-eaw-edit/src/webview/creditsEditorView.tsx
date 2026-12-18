@@ -31,7 +31,8 @@ import {
 import { CellInput } from "./loc/LocCells";
 import { menuAction, RowMenuFrame } from "./shared/RowMenu";
 import { gridFooterLabel } from "./loc/gridFooter";
-import { ConvertibleFormat, LocFileActions } from "./loc/LocFileActions";
+import type { ConvertibleFormat } from "../shared/localisationFormats";
+import { LocFileActions } from "./loc/LocFileActions";
 import { LocGridMessage, LocGridShell } from "./loc/LocGridShell";
 import { EditMenuItem, useReadOnly } from "./loc/readOnly";
 import { LocColumnMenu } from "./loc/LocColumnMenu";

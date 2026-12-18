@@ -44,6 +44,14 @@ export interface HostDeps {
     commandProjectKey(): Promise<string | null>;
     /** The same for a localisation command: the asking panel's, else the command's usual choice. */
     locCommandProjectKey(arg: unknown): Promise<string | null>;
+    /**
+     * The project a command acts on with its gateway, from the key `commandProjectKey` or
+     * `locCommandProjectKey` gave. Null when none was picked, and when its server is not running -
+     * which the gateway has said.
+     */
+    runningProject(
+        projectKey: string | null,
+    ): { projectKey: string; lsp: LspGateway } | null;
     /** The project whose server owns a file, when one does. */
     ownerOf(fsPath: string): ProjectClient | undefined;
     /** The project a workspace folder stands for. */

@@ -13,6 +13,10 @@
 
 import type { LaunchLayersResult } from "../luaDebug/launchLayers";
 import type {
+    ConvertibleFormat,
+    LocFormat,
+} from "../shared/localisationFormats";
+import type {
     ApplyEditBatchResult,
     EditBatchParams,
     ValidateEditBatchResult,
@@ -194,11 +198,11 @@ interface NamedRequests {
         GetRootLocalisationConfigResult
     >;
     "aet/convertLocalisationFormat": Request<
-        { projectFilePath: string; targetFormat: string },
+        { projectFilePath: string; targetFormat: ConvertibleFormat },
         ConvertLocalisationFormatResult
     >;
     "aet/setLocalisationProjectFormat": Request<
-        { format: string },
+        { format: LocFormat },
         SetLocalisationProjectFormatResult
     >;
     "aet/exportLocalisationToDat": Request<
