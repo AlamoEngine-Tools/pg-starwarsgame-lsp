@@ -42,6 +42,42 @@ export interface DataColumn<R> {
 
 export type RowSeverity = "error" | "warning" | "info";
 
+/** How finely the ticks beside the scrollbar place the rows: each tick stands for a share of them. */
+const RULER_STEPS = 200;
+
+const RULER_RANK: Record<RowSeverity, number> = {
+    error: 3,
+    warning: 2,
+    info: 1,
+};
+
+/**
+ * One tick per share of the rows that holds a finding, at that share's place along the scrollbar,
+ * in its worst finding's level: where the code editor's overview ruler marks its problems. A file
+ * of 19,000 rows shows where its findings are without scrolling through it.
+ */
+export function rulerTicks<R>(
+    rows: readonly R[],
+    severity: (row: R) => RowSeverity | undefined,
+): { at: number; level: RowSeverity }[] {
+    const worst = new Map<number, RowSeverity>();
+    rows.forEach((row, index) => {
+        const level = severity(row);
+        if (level === undefined) {
+            return;
+        }
+        const step = Math.floor((index / rows.length) * RULER_STEPS);
+        const held = worst.get(step);
+        if (held === undefined || RULER_RANK[level] > RULER_RANK[held]) {
+            worst.set(step, level);
+        }
+    });
+    return [...worst].map(([step, level]) => ({
+        at: (step / RULER_STEPS) * 100,
+        level,
+    }));
+}
+
 /** How a row came to be selected: clicked, or reached with the keys. */
 export type SelectedVia = "click" | "keys";
 
@@ -355,6 +391,8 @@ export function DataTable<R>({
         }
     };
 
+    const ticks = severity === undefined ? [] : rulerTicks(rows, severity);
+
     return (
         <div className="data-table-frame">
             <div
@@ -554,6 +592,17 @@ export function DataTable<R>({
                     <p className="data-table-empty">{empty}</p>
                 )}
             </div>
+            {ticks.length > 0 && (
+                <div className="data-table-ruler" aria-hidden="true">
+                    {ticks.map((tick) => (
+                        <span
+                            key={tick.at}
+                            className={`tick sev-${tick.level}`}
+                            style={{ top: `${tick.at}%` }}
+                        />
+                    ))}
+                </div>
+            )}
             {/* Pinned to the viewport: the boundary it marks is given in viewport coordinates, and
                 the rows under it scroll. */}
             {drop !== undefined && drop.lineY !== null && (

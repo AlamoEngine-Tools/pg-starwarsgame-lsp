@@ -54,7 +54,13 @@ import {
 import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
-import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
+import {
+    type CellFinding,
+    findingsByCell,
+    severityByRow,
+} from "./loc/rowSeverity";
+import { levelTip } from "./shared/problemList";
+import { problemLook } from "./shared/problemLook";
 import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
 import { useLocChannel } from "./loc/locChannel";
 import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
@@ -409,6 +415,16 @@ export function CreditsEditor(): React.JSX.Element {
         () => severityByRow(problems, rows),
         [problems, rows],
     );
+    // What each cell is squiggled with: the worst finding against it, by row and language.
+    const cellFindings = useMemo(
+        () =>
+            findingsByCell(
+                problems,
+                rows,
+                (row, language) => valueOf(row, language) === "",
+            ),
+        [problems, rows],
+    );
 
     const problemRows = useMemo(() => {
         const byIndex = new Map<number, LocProblem>();
@@ -524,6 +540,7 @@ export function CreditsEditor(): React.JSX.Element {
             cell: (row) => (
                 <DirectiveSelect
                     value={row.key}
+                    finding={cellFindings.get(row.index)?.get(null)}
                     onCommit={(next) =>
                         stage({
                             kind: "setKey",
@@ -541,6 +558,7 @@ export function CreditsEditor(): React.JSX.Element {
             cell: (row) => (
                 <CellInput
                     value={valueOf(row, language)}
+                    finding={cellFindings.get(row.index)?.get(language)}
                     onCommit={(next) =>
                         stage({
                             kind: "setCell",
@@ -771,10 +789,21 @@ export function CreditsEditor(): React.JSX.Element {
                 />
             }
             spanning={spanning}
-            rowClassName={(row) =>
-                rowSeverityClass(rowSeverities.get(row.index)) ?? ""
-            }
-            rowTitle={(row) => problemRows.get(row.index)?.message}
+            rowSeverity={(row) => {
+                const severity = rowSeverities.get(row.index);
+                return severity === undefined
+                    ? undefined
+                    : problemLook(severity).tone;
+            }}
+            rowTitle={(row) => {
+                const problem = problemRows.get(row.index);
+                return problem
+                    ? levelTip(
+                          problemLook(problem.severity).tone,
+                          problem.message,
+                      )
+                    : undefined;
+            }}
             onRowFocus={(row) => setSelected(row.index)}
             onRowMenu={(row, x, y) => {
                 setSelected(row.index);
@@ -790,7 +819,7 @@ export function CreditsEditor(): React.JSX.Element {
                         labelOf={(problem) =>
                             problem.index === null ||
                             problem.index === undefined
-                                ? l10n.t("This file")
+                                ? null
                                 : l10n.t("Row {0}", problem.index + 1)
                         }
                         jumpTo={jumpToProblem}
@@ -931,6 +960,8 @@ function CreditsRowMenu(props: {
 function DirectiveSelect(props: {
     value: string;
     onCommit: (next: string) => void;
+    /** The worst finding against the row's own cell: squiggled under its text, named in its tooltip. */
+    finding?: CellFinding;
 }): React.JSX.Element {
     const readOnly = useReadOnly();
     const known = CREDITS_DIRECTIVES as readonly string[];
@@ -939,9 +970,17 @@ function DirectiveSelect(props: {
 
     return (
         <select
-            className="directive"
+            className={
+                "directive" +
+                (props.finding ? ` squiggle-${props.finding.level}` : "")
+            }
             disabled={readOnly !== null}
-            title={readOnly ?? undefined}
+            title={
+                readOnly ??
+                (props.finding
+                    ? levelTip(props.finding.level, props.finding.message)
+                    : undefined)
+            }
             value={recognised ? props.value.trim().toUpperCase() : props.value}
             onChange={(e) => props.onCommit(e.target.value)}
         >

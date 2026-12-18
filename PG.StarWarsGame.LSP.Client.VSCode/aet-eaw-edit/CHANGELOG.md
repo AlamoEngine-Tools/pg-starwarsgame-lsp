@@ -484,6 +484,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   away under it. Scrolling the rows now closes it, as a press outside it or Escape does
 - **A picture or a sound that never arrives** - a Mod Browser tile whose texture or sound the host did
   not send waited for ever. It now shows `No answer in time` once the wait is over
+- **Lists of problems** - the story graph drew an information finding as a warning, in its list, on its
+  node and at its parameter. Every list of problems now reads as the Problems view does - the level's mark,
+  the message, then `source(code)` and the place, under its file, with its filter and its row menu - and
+  the cell, field, node or hardpoint a finding is about is squiggled in its level's colour
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

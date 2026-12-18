@@ -56,9 +56,16 @@ import {
     visibleTreeRows,
 } from "./preview/previewTree";
 import { DockTile, DockTileGrid } from "./shared/DockTile";
-import { Icon, IconName, SeverityMark } from "./shared/Icon";
+import { Icon, IconName } from "./shared/Icon";
 import { Panel, PanelChrome } from "./shared/Panel";
-import { problemLook, problemTag } from "./shared/problemLook";
+import { problemLook } from "./shared/problemLook";
+import {
+    fileOf,
+    lineAndColumn,
+    type ListedProblem,
+    SERVER_SOURCE,
+} from "./shared/problemList";
+import { ProblemRows } from "./shared/ProblemRows";
 import { TreeRow } from "./shared/TreeRow";
 import { SoundCanvas } from "./sound/SoundCanvas";
 import { channelsLabel, durationLabel, rateLabel } from "./sound/soundModel";
@@ -669,8 +676,8 @@ function EntryHead({
 }
 
 /**
- * The problems inside the definition, drawn as the problems band draws them: the severity's mark,
- * the message as prose, the diagnostic id last and dim. A click goes to the line.
+ * The problems inside the definition, drawn as the Problems view draws them: under their file, the
+ * mark, the message, then source(code) and the line, dim. A click goes to the line.
  */
 function Problems({
     entries,
@@ -679,34 +686,39 @@ function Problems({
     entries: PreviewEntry[];
     onOpen: (location: SymbolLocation) => void;
 }): React.JSX.Element {
+    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    const listed: ListedProblem[] = entries.map((e, i) => {
+        const location = e.location ?? null;
+        // A problem the server found in an asset is no diagnostic: it has no id to show.
+        const diagnostic = !e.reason && !!e.detail;
+        return {
+            key: `${e.name}-${i}`,
+            level: problemLook(e.severity ?? "warning").tone,
+            message: problemMessage(e),
+            source: diagnostic ? SERVER_SOURCE : null,
+            code: diagnostic ? (e.detail ?? null) : null,
+            place: location ? lineAndColumn(location.line, 0) : null,
+            file: location ? fileOf(location.uri) : null,
+            open: location ? () => onOpen(location) : null,
+        };
+    });
+
     return (
-        <div className="problem-list">
-            {entries.map((e, i) => {
-                const look = problemLook(e.severity ?? "warning");
-                // A problem the server found in an asset has no diagnostic id to show.
-                const tag = e.reason ? null : problemTag(e.detail);
-                return (
-                    <button
-                        key={`${e.name}-${i}`}
-                        type="button"
-                        className="problem-row"
-                        disabled={!e.location}
-                        onClick={() => e.location && onOpen(e.location)}
-                    >
-                        <SeverityMark
-                            severity={look.tone}
-                            className={`sev-${look.tone}`}
-                        />
-                        <span className="problem-msg">{problemMessage(e)}</span>
-                        {tag && (
-                            <span className="problem-id" title={tag.title}>
-                                {tag.text}
-                            </span>
-                        )}
-                    </button>
-                );
-            })}
-        </div>
+        <ProblemRows
+            problems={listed}
+            collapsed={collapsed}
+            onToggleFile={(key) =>
+                setCollapsed((was) => {
+                    const next = new Set(was);
+                    if (next.has(key)) {
+                        next.delete(key);
+                    } else {
+                        next.add(key);
+                    }
+                    return next;
+                })
+            }
+        />
     );
 }
 

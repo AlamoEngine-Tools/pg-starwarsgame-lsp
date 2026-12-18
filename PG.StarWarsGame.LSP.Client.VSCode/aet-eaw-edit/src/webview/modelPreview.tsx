@@ -122,6 +122,7 @@ import { type DialAction } from "./shared/RotaryModeSwitch";
 import { resetScene } from "./preview/sceneReset";
 import { PageToolbar } from "./shared/PageToolbar";
 import { SeverityTag } from "./shared/SeverityTag";
+import { worstFindings } from "./shared/problemList";
 import { type MessageText } from "../shared/messageText";
 import { useClipPlayback } from "./preview/useClipPlayback";
 
@@ -1363,6 +1364,11 @@ function ModelPreview(): React.JSX.Element {
         translatedOn,
     });
     const { notices, severity, problemsTitle } = noticeState;
+    // What each hardpoint's name in the dock is squiggled with.
+    const hardpointFindings = useMemo(
+        () => worstFindings(notices, (notice) => notice.hardpointId),
+        [notices],
+    );
     const handoff =
         scene === null ? null : handoffFor(scene.kind, scene.sourceFile);
 
@@ -1736,6 +1742,7 @@ function ModelPreview(): React.JSX.Element {
                             emitters={emitters}
                             flyouts={flyouts}
                             groups={groups}
+                            hardpointFindings={hardpointFindings}
                             hardpointList={hardpointList}
                             hiddenEmitters={hiddenEmitters}
                             inspection={inspection}
