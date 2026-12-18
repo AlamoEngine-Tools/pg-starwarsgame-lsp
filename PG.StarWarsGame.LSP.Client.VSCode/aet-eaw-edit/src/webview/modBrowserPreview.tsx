@@ -711,20 +711,18 @@ function Problems({
 }
 
 /**
- * A model's bones, meshes and effects as the model preview's tree draws them - the same rows, the
- * same nesting and the same subtrees folded at first - read from the model by its project's server.
- * To look, not to act: the eyes and the inspector are the model preview's, a click away.
+ * A picture's or a sound's reading, asked for when its tile opens; undefined until it arrives. The
+ * loader keeps the reading, so the second tile of the same file asks nothing.
  */
-/** A texture's reading, asked for when its tile opens; undefined until it arrives. */
-function useTextureReading(
-    name: string,
-    load: (name: string) => Promise<TextureReading>,
-): TextureReading | undefined {
-    const [reading, setReading] = useState<TextureReading | undefined>();
+function useReading<R>(
+    key: string,
+    load: (key: string) => Promise<R>,
+): R | undefined {
+    const [reading, setReading] = useState<R | undefined>();
     useEffect(() => {
         let live = true;
         setReading(undefined);
-        void load(name).then((result) => {
+        void load(key).then((result) => {
             if (live) {
                 setReading(result);
             }
@@ -732,7 +730,7 @@ function useTextureReading(
         return () => {
             live = false;
         };
-    }, [name, load]);
+    }, [key, load]);
     return reading;
 }
 
@@ -746,7 +744,7 @@ function PicturePanel({
     place: React.CSSProperties;
     load: (name: string) => Promise<TextureReading>;
 }): React.JSX.Element {
-    const reading = useTextureReading(name, load);
+    const reading = useReading(name, load);
     return (
         <Panel title={tileLabel("picture")} flush style={place}>
             <TextureCanvas reading={reading} />
@@ -764,7 +762,7 @@ function TextureFactsPanel({
     place: React.CSSProperties;
     load: (name: string) => Promise<TextureReading>;
 }): React.JSX.Element {
-    const reading = useTextureReading(name, load);
+    const reading = useReading(name, load);
     const facts = reading?.facts ?? null;
     return (
         <Panel title={tileLabel("texture")} style={place}>
@@ -794,27 +792,6 @@ function TextureFactsPanel({
     );
 }
 
-/** A sound's reading, asked for when its tile opens; undefined until it arrives. */
-function useSoundReading(
-    path: string,
-    load: (path: string) => Promise<SoundReading>,
-): SoundReading | undefined {
-    const [reading, setReading] = useState<SoundReading | undefined>();
-    useEffect(() => {
-        let live = true;
-        setReading(undefined);
-        void load(path).then((result) => {
-            if (live) {
-                setReading(result);
-            }
-        });
-        return () => {
-            live = false;
-        };
-    }, [path, load]);
-    return reading;
-}
-
 /** A sound's waveform across the page (#499). It plays nothing: the sound player does. */
 function WaveformPanel({
     path,
@@ -825,7 +802,7 @@ function WaveformPanel({
     place: React.CSSProperties;
     load: (path: string) => Promise<SoundReading>;
 }): React.JSX.Element {
-    const reading = useSoundReading(path, load);
+    const reading = useReading(path, load);
     return (
         <Panel title={tileLabel("waveform")} flush style={place}>
             <SoundCanvas reading={reading} />
@@ -843,7 +820,7 @@ function SoundFactsPanel({
     place: React.CSSProperties;
     load: (path: string) => Promise<SoundReading>;
 }): React.JSX.Element {
-    const reading = useSoundReading(path, load);
+    const reading = useReading(path, load);
     const facts = reading?.facts ?? null;
     return (
         <Panel title={tileLabel("sound")} style={place}>
@@ -871,6 +848,11 @@ function SoundFactsPanel({
     );
 }
 
+/**
+ * A model's bones, meshes and effects as the model preview's tree draws them - the same rows, the
+ * same nesting and the same subtrees folded at first - read from the model by its project's server.
+ * To look, not to act: the eyes and the inspector are the model preview's, a click away.
+ */
 function ModelTreePanel({
     model,
     place,

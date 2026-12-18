@@ -176,14 +176,12 @@ import { useEdgeResize } from "./shared/useEdgeResize";
 import { createRequester } from "./shared/hostRequest";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
 import {
-    hostAnswer,
     poster,
     transport,
     useHostMessages,
     vscodeApi,
 } from "./shared/vscodeApi";
-import { readTexture, type TextureReading } from "./texture/textureReading";
-import { readSound, type SoundReading } from "./sound/soundReading";
+import { createReadings } from "./modBrowserReadings";
 import { textureCanvasCss } from "./texture/textureCanvasCss";
 import { soundCanvasCss } from "./sound/soundCanvasCss";
 import type {
@@ -193,7 +191,6 @@ import type {
     ModBrowserPath,
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
-import { pathKey } from "../pathKey";
 const post = poster<ModBrowserToHost>();
 initPanelLayout(vscodeApi);
 
@@ -218,78 +215,11 @@ function loadModelDetail(model: string): Promise<GetModelDetailResult | null> {
     });
 }
 
-/** How many texture readings are kept: a texture's two tiles share one, and a few tabs' stay at hand. */
-const TEXTURE_READINGS_KEPT = 8;
-const textureReadings = new Map<string, Promise<TextureReading>>();
-let textureRequests = 0;
-
 /**
- * A texture's reading for its Picture and Texture tiles (#498): its bytes from the host, decoded once
- * for both. The newest few are kept, so a tab opened again does not ask again; a refresh lets them go.
+ * The entries' pictures and sounds for their tiles: a texture's Picture and Texture tiles share one
+ * reading, a sound's Waveform and Sound tiles another, and a refresh lets them all go.
  */
-function loadTexture(name: string): Promise<TextureReading> {
-    const key = name.toLowerCase();
-    const held = textureReadings.get(key);
-    if (held !== undefined) {
-        return held;
-    }
-
-    const request = ++textureRequests;
-    const reading = hostAnswer<ModBrowserToWebview, TextureReading>((msg) =>
-        msg.type !== "texture" || msg.request !== request
-            ? undefined
-            : msg.data
-              ? readTexture(msg.data)
-              : {
-                    texture: null,
-                    facts: null,
-                    reason: msg.error ?? l10n.t("No file found"),
-                },
-    );
-    post({ type: "requestTexture", name, request });
-
-    textureReadings.set(key, reading);
-    while (textureReadings.size > TEXTURE_READINGS_KEPT) {
-        textureReadings.delete(textureReadings.keys().next().value!);
-    }
-    return reading;
-}
-
-const SOUND_READINGS_KEPT = 8;
-const soundReadings = new Map<string, Promise<SoundReading>>();
-let soundRequests = 0;
-
-/**
- * A sound's reading for its Waveform and Sound tiles (#499): its bytes from the host, decoded once for
- * both. The newest few are kept, as textures' are.
- */
-function loadSound(path: string): Promise<SoundReading> {
-    const key = pathKey(path);
-    const held = soundReadings.get(key);
-    if (held !== undefined) {
-        return held;
-    }
-
-    const request = ++soundRequests;
-    const reading = hostAnswer<ModBrowserToWebview, SoundReading>((msg) =>
-        msg.type !== "sound" || msg.request !== request
-            ? undefined
-            : msg.data
-              ? readSound(msg.data)
-              : {
-                    audio: null,
-                    facts: null,
-                    reason: msg.error ?? l10n.t("No file found"),
-                },
-    );
-    post({ type: "requestSound", path, request });
-
-    soundReadings.set(key, reading);
-    while (soundReadings.size > SOUND_READINGS_KEPT) {
-        soundReadings.delete(soundReadings.keys().next().value!);
-    }
-    return reading;
-}
+const readings = createReadings(transport);
 
 // ── the tree ───────────────────────────────────────────────────────────────
 
@@ -761,8 +691,7 @@ function App(): React.JSX.Element {
         }
         // The index changed: what was loaded may be stale, so it is asked again.
         if (msg.type === "refresh") {
-            textureReadings.clear();
-            soundReadings.clear();
+            readings.forget();
             setRefreshed((n) => n + 1);
         }
         // The setting changed: what was loaded is asked for again by its new number. The first
@@ -3021,8 +2950,8 @@ function TabContent({
                     <CardSection objectId={objectId} fitWidth={width} />
                 ),
                 modelDetail: loadModelDetail,
-                texture: loadTexture,
-                sound: loadSound,
+                texture: readings.texture,
+                sound: readings.sound,
                 onRemoveTile: (id) => onRemoveTile(preview, id),
             }}
             arranging={arranging}
