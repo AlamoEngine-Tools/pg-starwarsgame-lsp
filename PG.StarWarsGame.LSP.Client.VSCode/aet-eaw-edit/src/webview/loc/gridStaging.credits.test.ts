@@ -4,13 +4,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+// The credits grid's commands, addressed by position. Read under the names the grid's staging
+// takes them by.
 import {
-    applyStaged,
-    coalesce,
-    LocCommand,
-    STAGED_KINDS,
-} from "./creditsStaging";
-import { LocRow } from "./loc/locRow";
+    applyCreditsCommand as applyStaged,
+    coalesceCreditsCommands as coalesce,
+    type CreditsCommand as LocCommand,
+    CREDITS_KINDS as STAGED_KINDS,
+} from "./gridStaging";
+import { LocRow } from "./locRow";
 
 function rows(): LocRow[] {
     return [

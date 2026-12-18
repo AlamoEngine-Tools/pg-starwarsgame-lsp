@@ -4,12 +4,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LocRow } from "./loc/locRow";
+// The translation grid's commands, addressed by key. Read under the names the grid's staging
+// takes them by.
 import {
-    applyStaged,
-    coalesce,
-    TranslationCommand,
-} from "./translationStaging";
+    applyTranslationCommand as applyStaged,
+    coalesceTranslationCommands as coalesce,
+    type TranslationCommand,
+} from "./gridStaging";
+import { LocRow } from "./locRow";
 
 function rows(): LocRow[] {
     return [

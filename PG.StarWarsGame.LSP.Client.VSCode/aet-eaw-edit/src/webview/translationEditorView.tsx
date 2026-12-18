@@ -9,7 +9,7 @@
 
 import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { BaselineSuggestion, suggestBaselineKeys } from "./baselineSuggestions";
 import { CellInput } from "./loc/LocCells";
@@ -21,33 +21,27 @@ import { emptyCellCount, languageCopyValues } from "./loc/languageCopy";
 import { languageFillValues } from "./loc/languageFill";
 import { LocColumnMenu } from "./loc/LocColumnMenu";
 import { LocPageToolbar } from "./loc/LocPageToolbar";
-import { useLocColumns } from "./loc/useLocColumns";
 import { LocGridMessage, LocGridShell } from "./loc/LocGridShell";
 import { EditMenuItem } from "./loc/readOnly";
 import {
-    ALL_FIELDS,
     LocSearchPlate,
     TRANSLATIONS_SEARCH_IN_PIN,
 } from "./loc/LocSearchPlate";
-import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
-import { findingsByCell, severityByRow } from "./loc/rowSeverity";
 import { levelTip } from "./shared/problemList";
 import { problemLook } from "./shared/problemLook";
-import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
 import { useLocChannel } from "./loc/locChannel";
-import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
+import { LocProblem, useLocPanel } from "./loc/useLocPanel";
 import { DIALOG_IDS } from "./shared/dialogGeometryStore";
 import { ResizeHandles } from "./shared/ResizeHandles";
 import { useMovableDialog } from "./shared/useMovableDialog";
-import { buildRowFilter, FilterMode } from "./locFilter";
+import { FilterMode } from "./locFilter";
 import {
     BaselineRow,
     baselineValuesFor,
     findInheritedKeys,
     hideInherited,
-    toBaselineRows,
 } from "./translationInherited";
 import {
     blankDraft,
@@ -57,10 +51,11 @@ import {
     validateNewKey,
 } from "./translationNewRow";
 import {
-    applyStaged,
-    coalesce,
-    TranslationCommand,
-} from "./translationStaging";
+    applyTranslationCommand,
+    cellValue,
+    coalesceTranslationCommands,
+    type TranslationCommand,
+} from "./loc/gridStaging";
 import { sortRows } from "./translationView";
 import type { DataColumn } from "./shared/DataTable";
 import { SortState } from "./shared/tableSort";
@@ -80,25 +75,11 @@ const rowIndexKey = (row: LocRow): string => String(row.index);
  */
 export function TranslationEditor(): React.JSX.Element {
     const { post } = useLocChannel();
-    const [filter, setFilter] = useState("");
-    // What the box shows is immediate; what the grid applies waits for typing to settle.
-    const appliedFilter = useDebounced(filter, FILTER_DEBOUNCE_MS);
-    const [mode, setMode] = useState<FilterMode>("text");
     // View order only. Null is the order the file has on disk.
     const [sort, setSort] = useState<SortState | null>(null);
-    // What the layers below this file already say. Entries merely repeating it are hidden by
-    // default: a mod's text file is largely a copy of the game's, and the point is what it changes.
-    const [baseline, setBaseline] = useState<BaselineRow[]>([]);
+    // Entries merely repeating what the layers below say are hidden by default: a mod's text file
+    // is largely a copy of the game's, and the point is what it changes.
     const [showInherited, setShowInherited] = useState(false);
-    // View only. A hidden column is still edited by every command and still written on save - a
-    // wide file is simply easier to read a few languages at a time.
-    //
-    // Null means "the user has not chosen", in which case the languages the file says nothing in
-    // are hidden. Once they touch the picker their choice is explicit and stands, including for a
-    // language they have just added and not yet written anything in.
-    const [hiddenLanguages, setHiddenLanguages] = useState<Set<string> | null>(
-        null,
-    );
     // Open when adding an entry. The key is validated before the row exists, so there is never a
     // blank half-row in the grid waiting to be filled in.
     const [adding, setAdding] = useState(false);
@@ -111,38 +92,20 @@ export function TranslationEditor(): React.JSX.Element {
         key: string;
         index: number;
     } | null>(null);
-    const [problemsOpen, setProblemsOpen] = useState(false);
 
-    // A different file has a different baseline and a different order, so neither may linger and
-    // decide what this one hides or how it is sorted.
+    // A different file has a different order, so it may not linger and decide how this one is sorted.
     const onFileLoaded = useCallback(() => {
         setSort(null);
-        setHiddenLanguages(null);
-        setBaseline([]);
         setShowInherited(false);
         setSelected(null);
-        post({ type: "requestBaseline" });
-    }, [post]);
-
-    const onMessage = useCallback((msg: LocPanelMessage) => {
-        if (msg.type === "baselineRows") {
-            setBaseline(toBaselineRows(msg.entries ?? []));
-        }
     }, []);
 
-    // Re-aiming the tab at another language of its set drops any by-hand column choices, so the new
-    // focus decides what is shown rather than a choice made about a different view of the set.
-    const onFocusLanguageChanged = useCallback(
-        () => setHiddenLanguages(null),
-        [],
-    );
-
     const panel = useLocPanel<TranslationCommand>({
-        applyStaged,
-        coalesce,
+        applyStaged: applyTranslationCommand,
+        coalesce: coalesceTranslationCommands,
         onFileLoaded,
-        onFocusLanguageChanged,
-        onMessage,
+        searchPin: TRANSLATIONS_SEARCH_IN_PIN,
+        showsFocusLanguage: true,
     });
 
     const {
@@ -151,29 +114,31 @@ export function TranslationEditor(): React.JSX.Element {
         setLanguages,
         canAddLanguage,
         addLanguageCreatesFile,
-        focusLanguage,
         supportedLanguages,
         error,
         loaded,
         queue,
         problems,
         validation,
-        checkFailure,
         stage,
         save,
         discard,
         validate,
+        filter,
+        setFilter,
+        mode,
+        setMode,
+        scope: scopePick,
+        rowFilter,
+        baseline,
+        columns: { hidden, shownLanguages, toggleLanguage, materialise },
+        problemsOpen,
+        setProblemsOpen,
+        problemsFailure,
+        rowSeverities,
+        cellFindings,
     } = panel;
-
-    // Which column the search reads: where the project's pin says, where this file has that column.
-    const scopePick = usePinnedPick(
-        TRANSLATIONS_SEARCH_IN_PIN,
-        l10n.t("Search in"),
-        ALL_FIELDS,
-        (value) => value === "key" || languages.includes(value),
-    );
     const scope = scopePick.value;
-    const pickScope = scopePick.pick;
 
     /** Adds a fully formed entry from the dialog. Position is never asked for. */
     const addEntry = useCallback(
@@ -193,7 +158,7 @@ export function TranslationEditor(): React.JSX.Element {
             setPendingFocus(rows.length);
             setAdding(false);
         },
-        [rows.length, stage],
+        [rows.length, stage, setFilter],
     );
 
     const deleteEntry = useCallback(
@@ -238,13 +203,6 @@ export function TranslationEditor(): React.JSX.Element {
         [rows, baseline, languages],
     );
 
-    // Compiled once per filter change rather than once per row: this is the same pattern for every
-    // row, and rebuilding it 19,000 times a keystroke is what made typing here stall.
-    const rowFilter = useMemo(
-        () => buildRowFilter(appliedFilter, mode, scope),
-        [appliedFilter, mode, scope],
-    );
-
     // Hide inherited, then filter, then order. All three are projections over the staged rows;
     // edits address entries by key, so none of them can move an edit onto the wrong entry.
     const visible = useMemo(
@@ -267,23 +225,6 @@ export function TranslationEditor(): React.JSX.Element {
         return row === undefined ? null : rowIndexKey(row);
     }, [selected, visible]);
 
-    // Built from the whole row set, not the visible slice: a row scrolled out of view is still the
-    // row a finding is about, and the map is keyed by index so the grid can look it up per row.
-    const rowSeverities = useMemo(
-        () => severityByRow(problems, rows),
-        [problems, rows],
-    );
-    // What each cell is squiggled with: the worst finding against it, by row and language.
-    const cellFindings = useMemo(
-        () =>
-            findingsByCell(
-                problems,
-                rows,
-                (row, language) => valueOf(row, language) === "",
-            ),
-        [problems, rows],
-    );
-
     const problemKeys = useMemo(() => {
         const byKey = new Map<string, LocProblem>();
         for (const problem of problems) {
@@ -293,14 +234,6 @@ export function TranslationEditor(): React.JSX.Element {
         }
         return byKey;
     }, [problems]);
-
-    // A fresh validation result reopens the bar; closing it is a decision about that result, not a
-    // standing preference to never see the next one. A check that failed says so there.
-    useEffect(() => {
-        if (problems.length > 0 || checkFailure !== null) {
-            setProblemsOpen(true);
-        }
-    }, [problems, checkFailure]);
 
     /**
      * Takes the user to the entry a problem names.
@@ -328,30 +261,8 @@ export function TranslationEditor(): React.JSX.Element {
                 setPendingFocus(target.index);
             };
         },
-        [rows, inherited],
+        [rows, inherited, setFilter],
     );
-
-    // Hiding the column the search is scoped to would leave the grid filtered by something the
-    // user can no longer see - the results would look arbitrary - so the scope goes back to
-    // everything.
-    const onColumnHidden = useCallback(
-        (language: string) => {
-            if (scope === language) {
-                pickScope(ALL_FIELDS);
-            }
-        },
-        [scope, pickScope],
-    );
-
-    const { hidden, shownLanguages, toggleLanguage, materialise } =
-        useLocColumns({
-            rows,
-            languages,
-            hiddenLanguages,
-            setHiddenLanguages,
-            focusLanguage,
-            onHidden: onColumnHidden,
-        });
 
     if (error) {
         return <LocGridMessage>{error}</LocGridMessage>;
@@ -425,7 +336,7 @@ export function TranslationEditor(): React.JSX.Element {
             minWidth: 160,
             cell: (row) => (
                 <CellInput
-                    value={valueOf(row, language)}
+                    value={cellValue(row, language)}
                     finding={cellFindings.get(row.index)?.get(language)}
                     onCommit={(next) =>
                         stage({
@@ -640,18 +551,14 @@ export function TranslationEditor(): React.JSX.Element {
             onFocused={() => setPendingFocus(null)}
             overlays={overlays}
             problemsBar={
-                (problems.length > 0 || checkFailure !== null) &&
+                (problems.length > 0 || problemsFailure !== null) &&
                 problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
                         labelOf={(problem) => problem.key ?? null}
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
-                        failure={
-                            checkFailure === null
-                                ? null
-                                : { reason: checkFailure, onRetry: validate }
-                        }
+                        failure={problemsFailure}
                     />
                 ) : undefined
             }
@@ -921,10 +828,6 @@ function AddTranslationDialog(props: {
             </form>
         </div>
     );
-}
-
-function valueOf(row: LocRow, language: string): string {
-    return row.values.find((v) => v.language === language)?.value ?? "";
 }
 
 // Examples from this file's own vocabulary.
