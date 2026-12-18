@@ -8,7 +8,7 @@
 import * as vscode from "vscode";
 
 import { logLine } from "./log";
-import { reportSave, reportUnreached } from "./editBatchReport";
+import { reportSave } from "./editBatchReport";
 import { EditBatchClient } from "./lsp/editBatchClient";
 import { resolveFeatureFlags, SIMULATOR_SETTING } from "./hostSettings";
 import { refusedClosingSave, refusedSave } from "./saveRefusal";
@@ -697,7 +697,11 @@ export class StoryGraphSession {
         });
     }
 
-    /** Dry-runs the staged batch on the server and posts the resulting diagnostics for the pending state. */
+    /**
+     * Dry-runs the staged batch on the server and posts the resulting diagnostics for the pending
+     * state. A run that could not check the story says why instead, in the list, where its result
+     * would have been: an empty list alone reads as a clean story.
+     */
     private async _validateBatch(
         commands: StoryCommandPayload[],
     ): Promise<void> {
@@ -706,23 +710,17 @@ export class StoryGraphSession {
             this._subject,
             commands,
         );
-        if (!outcome.ok) {
-            reportUnreached(outcome, vscode.l10n.t("Validation failed"));
-            return;
-        }
-
-        const result = outcome.value;
-        if (result.error) {
-            void notifyWarning(
-                sentence(vscode.l10n.t("EaWEdit: {0}", result.error)),
-            );
-        }
+        const error = outcome.ok
+            ? (outcome.value.error ?? null)
+            : outcome.message;
         // The story composer places every problem in a file, so each carries where it is.
         this._owner.post({
             type: "diagnostics",
-            diagnostics: result.error
-                ? []
-                : ((result.problems ?? []) as StoryDiagnosticDto[]),
+            diagnostics:
+                outcome.ok && !error
+                    ? ((outcome.value.problems ?? []) as StoryDiagnosticDto[])
+                    : [],
+            error,
         });
     }
 

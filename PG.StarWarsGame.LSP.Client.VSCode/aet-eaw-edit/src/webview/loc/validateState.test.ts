@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { validateTitle, worstSeverity } from "./validateState";
+import { checkVerdict, validateTitle, worstSeverity } from "./validateState";
 
 describe("worstSeverity", () => {
     // The tag reads out the highest level reported, the same rule the story graph editor's does:
@@ -99,5 +99,34 @@ describe("validateTitle", () => {
 
     it("never claims a verdict it does not have", () => {
         assert.doesNotMatch(validateTitle("unvalidated", 0, 0), /no problems/i);
+    });
+});
+
+// A check that failed came back as no problems with an error beside them, and the tag turned
+// green: a failed check read as a clean file.
+describe("checkVerdict", () => {
+    it("is a verdict of its own when the check failed, with the reason", () => {
+        assert.deepEqual(checkVerdict([], "The server did not answer"), {
+            validation: "failed",
+            failure: "The server did not answer",
+        });
+    });
+
+    it("is the worst level reported when the check ran", () => {
+        assert.deepEqual(checkVerdict([{ severity: "warning" }], null), {
+            validation: "warning",
+            failure: null,
+        });
+        assert.deepEqual(checkVerdict([], undefined), {
+            validation: "ok",
+            failure: null,
+        });
+    });
+
+    it("asks for the check again on the tag", () => {
+        assert.equal(
+            validateTitle("failed", 0, 0),
+            "Validate - not checked, the last check failed. Press to try again.",
+        );
     });
 });

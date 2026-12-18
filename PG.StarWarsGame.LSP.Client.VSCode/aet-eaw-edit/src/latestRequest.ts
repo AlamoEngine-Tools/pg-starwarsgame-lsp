@@ -15,3 +15,31 @@ export class LatestRequest {
         return () => mine === this.latest;
     }
 }
+
+/**
+ * A {@link LatestRequest} for each of several keys - the pages of one panel - that a close can also
+ * end: what was asked for a page closed since, or asked for again, is dropped when it arrives.
+ */
+export class LatestRequests {
+    private readonly latest = new Map<string, number>();
+    private generation = 0;
+
+    /** Starts a request for `key`: what it returns says whether it is still the one wanted. */
+    begin(key: string): () => boolean {
+        const mine = (this.latest.get(key) ?? 0) + 1;
+        this.latest.set(key, mine);
+        const generation = this.generation;
+        return () =>
+            generation === this.generation && mine === this.latest.get(key);
+    }
+
+    /** Ends what was asked for `key`. */
+    cancel(key: string): void {
+        this.latest.set(key, (this.latest.get(key) ?? 0) + 1);
+    }
+
+    /** Ends what was asked for every key. */
+    cancelAll(): void {
+        this.generation++;
+    }
+}

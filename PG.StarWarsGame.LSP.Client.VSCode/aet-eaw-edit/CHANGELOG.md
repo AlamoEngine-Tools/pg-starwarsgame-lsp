@@ -498,6 +498,13 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Localisation formats and error messages** - the lists that offer a localisation format described the
   formats in two ways, and seven error messages read `EaWEdit: could not ...`. Every list describes a
   format alike, and the messages start with a capital
+- **Fill in a language from the game wrote over translations** - the fill took the game's text for every
+  key of the file, though its dialog said the language's existing text was kept, and a Save wrote the
+  loss. It fills only empty cells, and a fill that fills nothing says whether the language has no empty
+  cells or the source has no text for them
+- **A check that failed read as no problems** - when the check of the localisation editor or the story
+  graph could not run, its tag turned green over an empty list. The tag stays unchecked and marked, and
+  the list says why the check failed, with Try again
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

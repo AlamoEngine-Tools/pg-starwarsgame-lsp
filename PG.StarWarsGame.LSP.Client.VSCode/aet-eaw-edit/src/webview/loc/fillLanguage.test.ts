@@ -8,6 +8,7 @@ import {
     canCopyBetweenLanguages,
     copyFromOptions,
     FillSource,
+    fillNote,
     nextCopyFrom,
     resolveFillSource,
 } from "./fillLanguage";
@@ -147,5 +148,67 @@ describe("nextCopyFrom", () => {
 
     it("gives up on a file with nothing to copy from", () => {
         assert.equal(nextCopyFrom(["GERMAN"], "GERMAN", "GERMAN"), "");
+    });
+});
+
+describe("fillNote", () => {
+    const note = (over: Partial<Parameters<typeof fillNote>[0]>) =>
+        fillNote({
+            source: "baseline",
+            target: "GERMAN",
+            from: "ENGLISH",
+            count: 2,
+            empty: 3,
+            addsLines: false,
+            ...over,
+        });
+
+    it("says how many empty cells a fill fills", () => {
+        assert.equal(
+            note({}),
+            "Fills 2 empty cell(s). Existing GERMAN text is kept.",
+        );
+    });
+
+    // Nothing to fill and nothing known used to be one message, "has no empty cells", which was
+    // wrong whenever the cells were empty and the source had nothing for them.
+    it("says so when the language has no empty cells", () => {
+        assert.equal(
+            note({ count: 0, empty: 0 }),
+            "GERMAN has no empty cells.",
+        );
+    });
+
+    it("says so when the game has no text for the empty cells", () => {
+        assert.equal(
+            note({ count: 0 }),
+            "The game has no GERMAN text for the 3 empty cell(s).",
+        );
+    });
+
+    it("says so when the other language has no text for the empty cells", () => {
+        assert.equal(
+            note({ source: "language", count: 0 }),
+            "ENGLISH has no text for the 3 empty cell(s).",
+        );
+    });
+
+    // An empty credits file takes the game's lines in its order; it has no cells to count.
+    it("counts the lines an empty file would gain, and says so when there are none", () => {
+        assert.equal(
+            note({ addsLines: true, empty: 0, count: 5 }),
+            "5 line(s) would be added, in the order the game plays them. Unwanted lines can be edited or deleted afterwards.",
+        );
+        assert.equal(
+            note({ addsLines: true, empty: 0, count: 0 }),
+            "The game has no GERMAN credits to add.",
+        );
+    });
+
+    it("counts the lines another file adds", () => {
+        assert.equal(
+            note({ source: "file", count: 4, empty: 0 }),
+            "Adds 4 line(s) as GERMAN, in that file's order.",
+        );
     });
 });

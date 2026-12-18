@@ -139,7 +139,7 @@ import {
     readOnlyMessage,
 } from "./storyGraph/dependencyEdit";
 import { GRAPH_FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
-import { worstSeverity } from "./loc/validateState";
+import { validateTitle, worstSeverity } from "./loc/validateState";
 import { Drag, Presets, RenderEmit } from "rete-react-plugin";
 import styled, { createGlobalStyle } from "styled-components";
 
@@ -3822,6 +3822,7 @@ export function StoryGraph(props: {
         pendingChanged: () => {
             setPendingCount(session.pendingCommands.length);
             setValidated(false); // the staged set changed -> the last validation is stale
+            setCheckFailure(null);
             // Mirror the queue to the extension so it can offer to save if the tab is closed while
             // dirty (a disposed webview can't prompt - the panel owns that).
             post({
@@ -4069,6 +4070,8 @@ export function StoryGraph(props: {
     );
     // Whether the current (possibly staged) state has been validated since it last changed.
     const [validated, setValidated] = useState(false);
+    // Why the last validation could not check the story, while that is the verdict.
+    const [checkFailure, setCheckFailure] = useState<string | null>(null);
     // Swimlane overlays, toggled independently (persisted per-workspace via WorkspaceSettings).
     const [showThreadLanes, setShowThreadLanes] = useState(false);
     const [showChapterLanes, setShowChapterLanes] = useState(false);
@@ -4991,9 +4994,11 @@ export function StoryGraph(props: {
                 }
                 setProblems(diags);
                 setValidated(true); // a validation run just completed
+                setCheckFailure(msg.error ?? null);
                 // Validate is the only source of diagnostics now - auto-open the bottom panel
-                // when there's something to show (clean run just greens the Validate button).
-                setShowProblems(diags.length > 0);
+                // when there's something to show (clean run just greens the Validate button). A
+                // run that failed says so there, and the button asks again.
+                setShowProblems(diags.length > 0 || !!msg.error);
                 editorRef.current?.repaintNodes(affected);
                 break;
             }
@@ -5202,9 +5207,12 @@ export function StoryGraph(props: {
 
     // The badge follows what is ON SCREEN, so it agrees with the table under it. What stops that
     // reading as all-clear over a hidden error is the panel's own "n of m" and its filter chip.
-    const severity = !validated
-        ? "unvalidated"
-        : worstSeverity(problemView.shown);
+    const severity =
+        checkFailure !== null
+            ? "failed"
+            : !validated
+              ? "unvalidated"
+              : worstSeverity(problemView.shown);
     const [modalLayer, setModalLayer] = useState<HTMLElement | null>(null);
 
     const page = (
@@ -5351,9 +5359,13 @@ export function StoryGraph(props: {
                         <SeverityTag
                             severity={severity}
                             count={problems.length}
-                            title={l10n.t(
-                                "Validate - check the story for problems (opens the panel below)",
-                            )}
+                            title={
+                                severity === "failed"
+                                    ? validateTitle("failed", 0, 0)
+                                    : l10n.t(
+                                          "Validate - check the story for problems (opens the panel below)",
+                                      )
+                            }
                             onClick={() => {
                                 validateEdits();
                             }}
@@ -5481,10 +5493,19 @@ export function StoryGraph(props: {
                             ) : null}
                         </div>
                         <div className="bottom-panels">
-                            {showProblems && problems.length ? (
+                            {showProblems &&
+                            (problems.length || checkFailure !== null) ? (
                                 <ProblemsBar
                                     problems={problemView.shown}
                                     total={problems.length}
+                                    failure={
+                                        checkFailure === null
+                                            ? null
+                                            : {
+                                                  reason: checkFailure,
+                                                  onRetry: validateEdits,
+                                              }
+                                    }
                                     viewFilter={{
                                         label: l10n.t(
                                             "Show Only Problems in View",
@@ -5789,6 +5810,8 @@ function ProblemsBar(props: {
     viewFilter: ViewFilterItem;
     onJump: (nodeId: string) => void;
     onClose: () => void;
+    /** Why the last validation could not check the story, and how to run it again. */
+    failure: { reason: string; onRetry: () => void } | null;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
     const listed: ListedProblem[] = props.problems.map((problem, i) => ({
@@ -5820,6 +5843,7 @@ function ProblemsBar(props: {
             total={props.total}
             viewFilter={props.viewFilter}
             onClose={props.onClose}
+            failure={props.failure}
             actions={(row) => (
                 <IconButton
                     icon="definition"

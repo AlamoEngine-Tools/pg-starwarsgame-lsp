@@ -39,6 +39,19 @@ export function worstSeverity(
 }
 
 /**
+ * What a check came to: the worst level it reported, or `failed` with the reason when it could not
+ * run. A failed check is no verdict on the file - read as an empty list, it turned the tag green.
+ */
+export function checkVerdict(
+    problems: readonly { severity: string }[],
+    error: string | null | undefined,
+): { validation: ValidationState; failure: string | null } {
+    return error
+        ? { validation: "failed", failure: error }
+        : { validation: worstSeverity(problems), failure: null };
+}
+
+/**
  * What the control says on hover: the verdict when there is one, and what pressing it will do.
  *
  * Never states a verdict while edits are staged - the last result described a document that no
@@ -52,6 +65,12 @@ export function validateTitle(
     if (pendingCount > 0 || validation === "unvalidated") {
         return l10n.t(
             "Validate - check the file and everything staged, without writing.",
+        );
+    }
+
+    if (validation === "failed") {
+        return l10n.t(
+            "Validate - not checked, the last check failed. Press to try again.",
         );
     }
 

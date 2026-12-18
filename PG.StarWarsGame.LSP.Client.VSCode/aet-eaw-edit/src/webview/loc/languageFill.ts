@@ -7,6 +7,7 @@
 // most of the keys in it are the game's, and the game already ships them in that language. The
 // values come from the baseline the editor has already fetched for the Inherited toggle.
 
+import { isFilled } from "./languageCopy";
 import { LocRow } from "./locRow";
 import { BaselineRow } from "../translationInherited";
 
@@ -22,6 +23,9 @@ export interface LanguageFillValue {
  * entries - and filling from it wholesale would turn "add a language" into "import all of Empire at
  * War into my mod". Keys the game does not define are left empty, which is the honest result: there
  * is nothing to copy, and inventing something would be worse than a visible gap.
+ *
+ * Only cells with nothing in them, as the other fills: what the language already says is a
+ * translation someone wrote, and the dialog promises to keep it.
  */
 export function languageFillValues(
     language: string,
@@ -47,6 +51,9 @@ export function languageFillValues(
             continue;
         }
         seen.add(row.key);
+        if (isFilled(row, wanted)) {
+            continue;
+        }
 
         const value = fromBaseline.get(row.key);
         if (value !== undefined) {

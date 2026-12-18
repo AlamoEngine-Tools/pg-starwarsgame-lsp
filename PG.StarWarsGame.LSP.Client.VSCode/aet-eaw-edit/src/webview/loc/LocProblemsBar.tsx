@@ -24,6 +24,8 @@ export function LocProblemsBar(props: {
     /** Null when the problem names nothing that can be shown, such as a whole-batch failure. */
     jumpTo: (problem: LocProblem) => (() => void) | null;
     onClose: () => void;
+    /** Why the last check could not run, and how to run it again; see ProblemsBand. */
+    failure?: { reason: string; onRetry: () => void } | null;
 }): React.JSX.Element {
     const listed: ListedProblem[] = props.problems.map((problem, i) => ({
         key: String(i),
@@ -48,6 +50,7 @@ export function LocProblemsBar(props: {
             defaultHeight={120}
             problems={listed}
             onClose={props.onClose}
+            failure={props.failure}
         />
     );
 }

@@ -24,6 +24,7 @@ import {
     canCopyBetweenLanguages,
     copyFromOptions,
     FillSource,
+    fillNote,
     nextCopyFrom,
     resolveFillSource,
 } from "./fillLanguage";
@@ -58,6 +59,8 @@ export interface LocFileActionsProps {
      * fills an existing one - because it is the same question either way.
      */
     baselineFillCount?: (language: string) => number;
+    /** The cells of a language with nothing in them: what a fill could fill at most. */
+    emptyCellCount: (language: string) => number;
     /**
      * Copies one language into the cells another has left empty. Absent where the file has fewer
      * than two languages, since there is nothing to copy between.
@@ -477,24 +480,18 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     )}
 
                     <p className="modal-note">
-                        {fromFile
-                            ? l10n.t(
-                                  "Adds {0} line(s) as {1}, in that file's order.",
-                                  copyCount,
-                                  copyTo,
-                              )
-                            : copyCount === 0
-                              ? l10n.t("{0} has no empty cells.", copyTo)
-                              : props.fillsByAdding && fromGame
-                                ? l10n.t(
-                                      "{0} line(s) would be added, in the order the game plays them. Unwanted lines can be edited or deleted afterwards.",
-                                      copyCount,
-                                  )
-                                : l10n.t(
-                                      "Fills {0} empty cell(s). Existing {1} text is kept.",
-                                      copyCount,
-                                      copyTo,
-                                  )}
+                        {fillNote({
+                            source: fromFile
+                                ? "file"
+                                : fromGame
+                                  ? "baseline"
+                                  : "language",
+                            target: copyTo,
+                            from: copyFrom,
+                            count: copyCount,
+                            empty: props.emptyCellCount(copyTo),
+                            addsLines: props.fillsByAdding === true,
+                        })}
                     </p>
                     {fromLanguage && (
                         <p className="modal-note">

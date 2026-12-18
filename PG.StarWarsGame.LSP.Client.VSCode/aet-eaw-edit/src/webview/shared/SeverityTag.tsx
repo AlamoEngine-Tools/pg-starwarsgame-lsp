@@ -27,7 +27,7 @@ import { Enablement } from "./Button";
 
 /** The codicon that stands for a verdict. */
 export function severityIcon(severity: ValidationState): string {
-    return severity === "unvalidated"
+    return severity === "unvalidated" || severity === "failed"
         ? "question"
         : severity === "error"
           ? "error"
@@ -75,6 +75,8 @@ export function SeverityTag({
             {/* Nothing rather than a bare "0": a zero here reads as a value someone should look at,
                 where what is meant is that there is nothing to look at. */}
             {count > 0 ? ` ${count}` : ""}
+            {/* A check that failed is no verdict: the tag stays unchecked, marked so it is asked again. */}
+            {severity === "failed" && <span className="failed-dot" />}
         </button>
     );
 }
