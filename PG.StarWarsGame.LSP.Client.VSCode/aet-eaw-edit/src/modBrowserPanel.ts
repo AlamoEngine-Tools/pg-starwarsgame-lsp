@@ -26,7 +26,11 @@ import { fetchSound } from "./soundFetch";
 import { fetchTexture } from "./textureFetch";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { logicalFiles } from "./shared/localisationSiblings";
-import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import {
+    FILLING_BODY_STYLE,
+    PanelRegistry,
+    WebviewPanelHost,
+} from "./webviewPanelHost";
 
 /**
  * The commands an entry's actions run, each with the entry's id - a model preview with its name -
@@ -105,9 +109,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
             title: vscode.l10n.t("Mod Browser"),
             column: vscode.ViewColumn.Active,
             script: "modBrowser.js",
-            bodyStyle:
-                "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
-                "  #root { height: 100%; }",
+            bodyStyle: FILLING_BODY_STYLE,
         });
         this._outline = outline;
 

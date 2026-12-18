@@ -9,7 +9,11 @@ import type {
     EncyclopediaToHost,
     EncyclopediaToWebview,
 } from "./protocol/panels/encyclopedia";
-import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import {
+    FILLING_BODY_STYLE,
+    PanelRegistry,
+    WebviewPanelHost,
+} from "./webviewPanelHost";
 import { pickShipName } from "./shipNamePick";
 
 /**
@@ -31,8 +35,6 @@ export class EncyclopediaPanel extends WebviewPanelHost<
     /** The open panels, at most one per project - filed under the empty subject. */
     private static readonly _panels = new PanelRegistry<EncyclopediaPanel>();
 
-    private _ready = false;
-    private _pending: EncyclopediaToWebview | null = null;
     /** Re-fetches the current object, for when the webview toggles between the SP and MP body. */
     private _reload: ((multiplayer: boolean) => void) | undefined;
     /**
@@ -59,9 +61,7 @@ export class EncyclopediaPanel extends WebviewPanelHost<
             title: vscode.l10n.t("Encyclopedia"),
             column: vscode.ViewColumn.Beside,
             script: "encyclopediaPreview.js",
-            bodyStyle:
-                "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
-                "  #root { height: 100%; }",
+            bodyStyle: FILLING_BODY_STYLE,
         });
     }
 
@@ -129,15 +129,6 @@ export class EncyclopediaPanel extends WebviewPanelHost<
     }
 
     protected onMessage(msg: EncyclopediaToHost): void {
-        if (msg.type === "ready") {
-            // The entry may have been pushed before the bundle finished loading; hold it until the
-            // webview says it is listening, or the first preview opens blank.
-            this._ready = true;
-            if (this._pending !== null) {
-                this.post(this._pending);
-                this._pending = null;
-            }
-        }
         if (msg.type === "setMultiplayer") {
             this._multiplayer = msg.multiplayer === true;
             this._reload?.(this._multiplayer);
@@ -159,7 +150,9 @@ export class EncyclopediaPanel extends WebviewPanelHost<
      * multiplayer body.
      */
     private _sendEntry(entry: GetEncyclopediaEntryResult): void {
-        this._send({
+        // The entry may be pushed before the bundle finished loading; it waits until the webview
+        // listens, or the first preview opens blank.
+        this.sendWhenReady({
             type: "entry",
             entry,
             multiplayer: this._multiplayer,
@@ -192,13 +185,5 @@ export class EncyclopediaPanel extends WebviewPanelHost<
             this._shipNames.set(entry.objectId, drawn);
         }
         return drawn;
-    }
-
-    private _send(payload: EncyclopediaToWebview): void {
-        if (this._ready) {
-            this.post(payload);
-        } else {
-            this._pending = payload;
-        }
     }
 }

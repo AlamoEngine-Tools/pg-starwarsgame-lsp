@@ -24,9 +24,6 @@ export class CreditsPreviewPanel extends WebviewPanelHost<
 > {
     private static readonly _panels = new PanelRegistry<CreditsPreviewPanel>();
 
-    private _ready = false;
-    private _pending: CreditsCrawl | null = null;
-
     private constructor(
         label: string,
         extensionUri: vscode.Uri,
@@ -69,7 +66,9 @@ export class CreditsPreviewPanel extends WebviewPanelHost<
             panel.reveal(true);
         }
 
-        panel._send(payload);
+        // Rows may arrive before the webview finished loading; they wait until it listens, or the
+        // first preview opens empty.
+        panel.sendWhenReady(payload);
     }
 
     /** Pushes new rows to an open preview, and does nothing when there is none. */
@@ -80,7 +79,7 @@ export class CreditsPreviewPanel extends WebviewPanelHost<
     ): void {
         CreditsPreviewPanel._panels
             .get(project.key, panelKey(filePath))
-            ?._send(payload);
+            ?.sendWhenReady(payload);
     }
 
     static disposeAll(): void {
@@ -88,25 +87,8 @@ export class CreditsPreviewPanel extends WebviewPanelHost<
     }
 
     protected onMessage(msg: CreditsPreviewToHost): void {
-        if (msg.type === "ready") {
-            // Rows may have arrived before the webview finished loading; hold them until it
-            // says it is listening, or the first preview opens empty.
-            this._ready = true;
-            if (this._pending !== null) {
-                this.post(this._pending);
-                this._pending = null;
-            }
-        }
         if (msg.type === "close") {
             this.dispose();
-        }
-    }
-
-    private _send(payload: CreditsCrawl): void {
-        if (this._ready) {
-            this.post(payload);
-        } else {
-            this._pending = payload;
         }
     }
 }

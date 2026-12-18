@@ -17,6 +17,7 @@ import path from "node:path";
 import * as vscode from "vscode";
 
 import type { PanelLayout } from "./shared/panelLayout";
+import { ReadyGate } from "./readyGate";
 import type {
     WhatsNewPayload,
     WhatsNewToHost,
@@ -34,8 +35,10 @@ export class WhatsNewPanel {
     private static _open: WhatsNewPanel | undefined;
 
     private readonly _panel: vscode.WebviewPanel;
-    private _payload: WhatsNewPayload | undefined;
-    private _ready = false;
+    /** The notes wait until the page listens: posted before then, they were lost. */
+    private readonly _gate = new ReadyGate<WhatsNewPayload>(
+        (payload) => void this._panel.webview.postMessage(payload),
+    );
 
     private constructor(
         private readonly _extensionUri: vscode.Uri,
@@ -129,27 +132,16 @@ export class WhatsNewPanel {
             // state to design for.
             changelog = "";
         }
-        this._payload = buildWhatsNewPayload(
-            changelog,
-            this._version,
-            root,
-            this._preview,
+        this._gate.send(
+            buildWhatsNewPayload(changelog, this._version, root, this._preview),
         );
-        this._send();
     }
 
     private _onMessage(msg: WhatsNewToHost): void {
         // The one message: the page is listening. Links need nothing here - the webview host
         // opens every web link in the browser by itself.
         if (msg.type === "ready") {
-            this._ready = true;
-            this._send();
-        }
-    }
-
-    private _send(): void {
-        if (this._ready && this._payload !== undefined) {
-            void this._panel.webview.postMessage(this._payload);
+            this._gate.open();
         }
     }
 }
