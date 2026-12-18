@@ -2,7 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions;
+using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
@@ -54,7 +56,7 @@ public sealed class GetBaselineEntriesHandlerTest
     {
         var focKeys = (await BuildHandler().Handle(new GetBaselineEntriesParams(), CancellationToken.None))
             .Entries.Select(e => e.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (eawHandler, _, _, _, _) = BuildHandlerWithRegistries(TargetGame.EAW);
+        var (eawHandler, _, _) = BuildHandlerWithRegistries(TargetGame.EAW);
 
         var eawKeys = (await eawHandler.Handle(new GetBaselineEntriesParams(), CancellationToken.None))
             .Entries.Select(e => e.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -88,44 +90,35 @@ public sealed class GetBaselineEntriesHandlerTest
 
     // ── dependency-aware "inherited" merge ───────────────────────────────────
 
+    // The layer the loader keeps holds the configured language only; the dependency's German was
+    // lost from what the grid compares a file with and fills it from.
     [Fact]
-    public async Task Handle_WithProjectFilePath_IncludesLowerLayerTranslations()
+    public async Task Handle_WithProjectFilePath_IncludesLowerLayerTextInEveryLanguage()
     {
-        var (handler, projectRegistry, layerRegistry, factory, langService) = BuildHandlerWithRegistries();
-        var english = langService.Default;
-
-        var depDb = factory.CreateKeyed([english]);
-        depDb.SetTranslation("TEXT_FROM_DEP", english, "From Dependency");
+        var (handler, projectRegistry, layerRegistry) = BuildHandlerWithRegistries();
         projectRegistry.Set([
             new LocProjectInfo("MasterTextFile.csv", "/root/text/MasterTextFile.csv", "Csv", "Root", 1),
-            new LocProjectInfo("core.csv", "/dep/text/core.csv", "Csv", "Dep", 0)
+            new LocProjectInfo("core.csv", DepPath, "Csv", "Dep", 0)
         ]);
-        layerRegistry.Set([
-            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
-        ]);
+        SetDependencyLayer(layerRegistry);
 
         var result = await handler.Handle(
             new GetBaselineEntriesParams("/root/text/MasterTextFile.csv"), CancellationToken.None);
 
         var entry = Assert.Single(result.Entries, e => e.Key == "TEXT_FROM_DEP");
         Assert.Equal("From Dependency", entry.Translations["ENGLISH"]);
+        Assert.Equal("Aus der Abhaengigkeit", entry.Translations["GERMAN"]);
     }
 
     [Fact]
     public async Task Handle_WithoutProjectFilePath_ExcludesLayerTranslations()
     {
-        var (handler, projectRegistry, layerRegistry, factory, langService) = BuildHandlerWithRegistries();
-        var english = langService.Default;
-
-        var depDb = factory.CreateKeyed([english]);
-        depDb.SetTranslation("TEXT_FROM_DEP", english, "From Dependency");
+        var (handler, projectRegistry, layerRegistry) = BuildHandlerWithRegistries();
         projectRegistry.Set([
             new LocProjectInfo("MasterTextFile.csv", "/root/text/MasterTextFile.csv", "Csv", "Root", 1),
-            new LocProjectInfo("core.csv", "/dep/text/core.csv", "Csv", "Dep", 0)
+            new LocProjectInfo("core.csv", DepPath, "Csv", "Dep", 0)
         ]);
-        layerRegistry.Set([
-            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
-        ]);
+        SetDependencyLayer(layerRegistry);
 
         var result = await handler.Handle(new GetBaselineEntriesParams(), CancellationToken.None);
 
@@ -137,20 +130,12 @@ public sealed class GetBaselineEntriesHandlerTest
     {
         // Querying with the dependency's own file (the lowest-ranked layer) must not merge in its
         // own database - only baseline, since there's nothing below rank 0.
-        var (handler, projectRegistry, layerRegistry, factory, langService) = BuildHandlerWithRegistries();
-        var english = langService.Default;
-
-        var depDb = factory.CreateKeyed([english]);
-        depDb.SetTranslation("TEXT_FROM_DEP", english, "From Dependency");
-        projectRegistry.Set([
-            new LocProjectInfo("core.csv", "/dep/text/core.csv", "Csv", "Dep", 0)
-        ]);
-        layerRegistry.Set([
-            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
-        ]);
+        var (handler, projectRegistry, layerRegistry) = BuildHandlerWithRegistries();
+        projectRegistry.Set([new LocProjectInfo("core.csv", DepPath, "Csv", "Dep", 0)]);
+        SetDependencyLayer(layerRegistry);
 
         var result = await handler.Handle(
-            new GetBaselineEntriesParams("/dep/text/core.csv"), CancellationToken.None);
+            new GetBaselineEntriesParams(DepPath), CancellationToken.None);
 
         Assert.DoesNotContain(result.Entries, e => e.Key == "TEXT_FROM_DEP");
     }
@@ -158,14 +143,9 @@ public sealed class GetBaselineEntriesHandlerTest
     [Fact]
     public async Task Handle_UnknownProjectFilePath_FallsBackToBaselineOnly()
     {
-        var (handler, _, layerRegistry, factory, langService) = BuildHandlerWithRegistries();
-        var english = langService.Default;
-
-        var depDb = factory.CreateKeyed([english]);
-        depDb.SetTranslation("TEXT_FROM_DEP", english, "From Dependency");
-        layerRegistry.Set([
-            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
-        ]);
+        var (handler, projectRegistry, layerRegistry) = BuildHandlerWithRegistries();
+        projectRegistry.Set([new LocProjectInfo("core.csv", DepPath, "Csv", "Dep", 0)]);
+        SetDependencyLayer(layerRegistry);
 
         var result = await handler.Handle(
             new GetBaselineEntriesParams("/not/a/registered/file.csv"), CancellationToken.None);
@@ -175,36 +155,66 @@ public sealed class GetBaselineEntriesHandlerTest
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
+    /// <summary>A dependency's text file, in two languages.</summary>
+    private const string DepPath = "/dep/text/core.csv";
+
+    private const string DepContent =
+        "key,ENGLISH,GERMAN\nTEXT_FROM_DEP,From Dependency,Aus der Abhaengigkeit\n";
+
+    /// <summary>The dependency's layer, as the loader keeps it: its database in English only.</summary>
+    private static void SetDependencyLayer(LocalisationLayerRegistry layerRegistry)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IFileSystem>(new MockFileSystem());
+        services.SupportPetroglyphHashing();
+        services.SupportLocalisationBaseline();
+        var sp = services.BuildServiceProvider();
+        var english = sp.GetRequiredService<ILanguageService>().Default;
+        var depDb = sp.GetRequiredService<ITranslationDatabaseFactory>().CreateKeyed([english]);
+        depDb.SetTranslation("TEXT_FROM_DEP", english, "From Dependency");
+        layerRegistry.Set([
+            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
+        ]);
+    }
+
     private static GetBaselineEntriesHandler BuildHandler()
     {
-        var (handler, _, _, _, _) = BuildHandlerWithRegistries();
+        var (handler, _, _) = BuildHandlerWithRegistries();
         return handler;
     }
 
     private static (GetBaselineEntriesHandler Handler, LocalisationProjectRegistry ProjectRegistry,
-        LocalisationLayerRegistry LayerRegistry, ITranslationDatabaseFactory Factory,
-        ILanguageService LangService) BuildHandlerWithRegistries(TargetGame game = TargetGame.FOC)
+        LocalisationLayerRegistry LayerRegistry) BuildHandlerWithRegistries(TargetGame game = TargetGame.FOC)
     {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [DepPath] = new(DepContent) });
         var services = new ServiceCollection();
-        services.AddSingleton<IFileSystem>(new FileSystem());
+        services.AddSingleton<IFileSystem>(fs);
         services.SupportPetroglyphHashing();
         services.SupportLocalisationBaseline();
         var sp = services.BuildServiceProvider();
 
         var projectRegistry = new LocalisationProjectRegistry();
         var layerRegistry = new LocalisationLayerRegistry();
-        var factory = sp.GetRequiredService<ITranslationDatabaseFactory>();
-        var langService = sp.GetRequiredService<ILanguageService>();
+        var fileHelper = new FileHelper(fs);
+        var project = new ProjectOfGame(game);
 
         var handler = new GetBaselineEntriesHandler(
             sp.GetRequiredService<IBaselineTranslationProvider>(),
-            langService,
-            factory,
-            new FileHelper(sp.GetRequiredService<IFileSystem>()),
+            sp.GetRequiredService<ILanguageService>(),
+            new InheritedLocalisationText(
+                sp.GetRequiredService<IBaselineTranslationProvider>(),
+                sp.GetRequiredService<ITranslationDatabaseFactory>(),
+                ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, fileHelper,
+                    new FakeLspConfigurationProvider()),
+                fileHelper,
+                projectRegistry,
+                layerRegistry,
+                project,
+                NullLogger<InheritedLocalisationText>.Instance),
+            fileHelper,
             projectRegistry,
-            layerRegistry,
-            new ProjectOfGame(game));
+            project);
 
-        return (handler, projectRegistry, layerRegistry, factory, langService);
+        return (handler, projectRegistry, layerRegistry);
     }
 }

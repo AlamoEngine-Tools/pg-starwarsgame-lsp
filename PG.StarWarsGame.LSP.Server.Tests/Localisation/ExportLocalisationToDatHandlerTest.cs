@@ -236,36 +236,48 @@ public sealed class ExportLocalisationToDatHandlerTest
 
     // ── dependency-aware export ──────────────────────────────────────────────
 
+    // The layers the loader keeps hold the configured language only, as the index needs it: merged
+    // from there, a mod's German DAT lost every German line its dependency translates.
     [Fact]
-    public async Task Handle_ExportedFileHasLowerLayer_DatIncludesDependencyOnlyKey()
+    public async Task Handle_ExportedFileHasLowerLayer_DatsIncludeTheDependencysTextInEveryLanguage()
     {
-        var mockFs = new MockFileSystem(new Dictionary<string, MockFileData> { [CsvPath] = new(CsvContent) });
+        const string depPath = "/dep/Data/Text/core.csv";
+        var mockFs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [CsvPath] = new(CsvContent),
+            [depPath] = new("key,ENGLISH,GERMAN\nTEXT_DEP_ONLY_KEY,Dependency Only Value,Nur aus der Abhaengigkeit\n")
+        });
         var services = new ServiceCollection();
         services.AddSingleton<IFileSystem>(mockFs);
         services.SupportPetroglyphHashing();
         services.SupportLocalisationBaseline();
         var sp = services.BuildServiceProvider();
-        var langService = sp.GetRequiredService<ILanguageService>();
         var factory = sp.GetRequiredService<ITranslationDatabaseFactory>();
-        var english = langService.Default;
+        var english = sp.GetRequiredService<ILanguageService>().Default;
 
+        // As the loader builds the layer: in the configured language only.
         var depDb = factory.CreateKeyed([english]);
         depDb.SetTranslation("TEXT_DEP_ONLY_KEY", english, "Dependency Only Value");
         var projectRegistry = new LocalisationProjectRegistry();
         projectRegistry.Set([
             new LocProjectInfo("MasterTextFile.csv", CsvPath, "Csv", "Root", 1),
-            new LocProjectInfo("core.csv", "/dep/text/core.csv", "Csv", "Dep", 0)
+            new LocProjectInfo("core.csv", depPath, "Csv", "Dep", 0)
         ]);
         var layerRegistry = new LocalisationLayerRegistry();
         layerRegistry.Set([
-            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/text"], [], "Csv"), depDb)
+            new LocalisationLayerEntry(new ProjectLayer(0, "Dep", [], [], ["/dep/Data/Text"], [], "Csv"), depDb)
         ]);
 
         var handler = BuildHandlerWithFs(mockFs, sp, projectRegistry, layerRegistry);
         var result = await handler.Handle(new ExportLocalisationToDatParams(CsvPath), CancellationToken.None);
 
         Assert.Null(result.Error);
-        Assert.Contains(result.WrittenFiles, p => p.EndsWith("_ENGLISH.dat", StringComparison.OrdinalIgnoreCase));
+        var englishDat = Assert.Single(result.WrittenFiles,
+            p => p.EndsWith("_ENGLISH.dat", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("Dependency Only Value", DecodeDat(mockFs, englishDat));
+        var germanDat = Assert.Single(result.WrittenFiles,
+            p => p.EndsWith("_GERMAN.dat", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("Nur aus der Abhaengigkeit", DecodeDat(mockFs, germanDat));
     }
 
     private static (ExportLocalisationToDatHandler handler, MockFileSystem fs, int languageCount)
@@ -298,18 +310,28 @@ public sealed class ExportLocalisationToDatHandlerTest
             sp = services.BuildServiceProvider();
         }
 
-        return new ExportLocalisationToDatHandler(
-            ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, new FileHelper(mockFs),
-                config ?? new FakeLspConfigurationProvider()),
+        var importer = ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, new FileHelper(mockFs),
+            config ?? new FakeLspConfigurationProvider());
+        var projects = projectRegistry ?? new LocalisationProjectRegistry();
+        var inherited = new InheritedLocalisationText(
             sp.GetRequiredService<IBaselineTranslationProvider>(),
+            sp.GetRequiredService<ITranslationDatabaseFactory>(),
+            importer,
+            new FileHelper(mockFs),
+            projects,
+            layerRegistry ?? new LocalisationLayerRegistry(),
+            new ProjectOfGame(),
+            NullLogger<InheritedLocalisationText>.Instance);
+        return new ExportLocalisationToDatHandler(
+            importer,
+            inherited,
             sp.GetRequiredService<ITranslationDatabaseFactory>(),
             sp.GetRequiredService<ILanguageService>(),
             sp.GetRequiredService<IDatTranslationExporter>(),
             sp.GetRequiredService<IDatService>(),
             new FileHelper(mockFs),
-            projectRegistry ?? new LocalisationProjectRegistry(),
-            layerRegistry ?? new LocalisationLayerRegistry(),
+            projects,
             NullLogger<ExportLocalisationToDatHandler>.Instance,
-            new ProjectLayerMap(new FileHelper(mockFs)), TestCatalogues.English, new ProjectOfGame());
+            new ProjectLayerMap(new FileHelper(mockFs)), TestCatalogues.English);
     }
 }

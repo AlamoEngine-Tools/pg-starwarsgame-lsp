@@ -36,6 +36,7 @@ public static class LocalisationServiceExtensions
         services.AddSingleton<LocalisationLayerRegistry>();
         services.AddSingleton<ILocalisationLayerRegistry>(sp =>
             sp.GetRequiredService<LocalisationLayerRegistry>());
+        services.AddSingleton<IInheritedLocalisationText, InheritedLocalisationText>();
         services.AddSingleton<ILocalisationLoader, LocalisationLoader>();
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
         services.AddSingleton<ILocalisationDocumentEditor, LocalisationDocumentEditor>();

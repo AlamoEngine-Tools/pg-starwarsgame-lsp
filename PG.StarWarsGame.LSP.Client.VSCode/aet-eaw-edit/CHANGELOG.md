@@ -505,6 +505,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A check that failed read as no problems** - when the check of the localisation editor or the story
   graph could not run, its tag turned green over an empty list. The tag stays unchecked and marked, and
   the list says why the check failed, with Try again
+- **A dependency's translations lost on export** - a mod's exported DAT files, and the text the
+  localisation editor compares a file with and fills it from, held a dependency's text in the configured
+  language only: a German DAT lost every German line a translated dependency carries. Both read the
+  dependency's files in every language
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
