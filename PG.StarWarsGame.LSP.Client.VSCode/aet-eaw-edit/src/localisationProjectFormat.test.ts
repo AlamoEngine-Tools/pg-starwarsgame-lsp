@@ -14,7 +14,7 @@ describe("formatChoices", () => {
      */
     it("offers every format a project can declare, DAT included", () => {
         assert.deepEqual(
-            formatChoices(null).map((c) => c.format),
+            formatChoices(null).map((c) => c.id),
             ["DAT", "CSV", "XML", "NLS"],
         );
     });
@@ -24,11 +24,11 @@ describe("formatChoices", () => {
         const choices = formatChoices("Csv");
 
         assert.deepEqual(
-            choices.filter((c) => c.current).map((c) => c.format),
+            choices.filter((c) => c.current).map((c) => c.id),
             ["CSV"],
         );
         assert.match(
-            choices.find((c) => c.format === "CSV")!.description,
+            choices.find((c) => c.id === "CSV")!.description,
             /^Current/,
         );
     });
@@ -41,7 +41,7 @@ describe("formatChoices", () => {
         );
 
         assert.equal(
-            choices.find((c) => c.format === "CSV")?.description,
+            choices.find((c) => c.id === "CSV")?.description,
             "TRANSLATED CSV",
         );
     });

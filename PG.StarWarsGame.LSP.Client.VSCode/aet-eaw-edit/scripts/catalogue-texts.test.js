@@ -77,6 +77,15 @@ describe("catalogue texts", () => {
         assert.deepEqual(found, ["s k: sentence-stop - a message ends without a full stop"]);
     });
 
+    // Eight contexts read "EaWEdit: could not ..." while the others read "EaWEdit: Could not ...".
+    it("reports a text shown after a colon that starts in lower case", () => {
+        const found = problemsIn([
+            {source: "s", key: "k", text: "could not reload the project", afterColon: true},
+            {source: "s", key: "j", text: "Could not reload the project", afterColon: true},
+        ]);
+        assert.deepEqual(found, ["s k: capital-after-colon - 'c' follows 'EaWEdit: '"]);
+    });
+
     it("marks a command title as a label and a setting description as prose", () => {
         const manifest = {
             contributes: {

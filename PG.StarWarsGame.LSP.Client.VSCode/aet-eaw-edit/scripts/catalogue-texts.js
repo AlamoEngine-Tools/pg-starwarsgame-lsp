@@ -144,19 +144,21 @@ function manifestEntries(manifest, nls) {
 function bundleEntries(bundle, calls) {
     const labels = new Set(calls.filter((c) => c.label).map((c) => c.text));
     const messages = new Set(calls.filter((c) => c.message).map((c) => c.text));
+    const afterColon = new Set(calls.filter((c) => c.afterColon).map((c) => c.text));
     return Object.keys(bundle).map((text) => ({
         source: "bundle.l10n.json",
         key: text,
         text: typeof bundle[text] === "string" ? bundle[text] : bundle[text].message,
         label: labels.has(text),
         sentence: messages.has(text),
+        afterColon: afterColon.has(text),
     }));
 }
 
 /** One line per broken rule. */
 function problemsIn(entries) {
     return entries.flatMap((e) =>
-        textProblems(e.text, {label: e.label, sentence: e.sentence}).map(
+        textProblems(e.text, {label: e.label, sentence: e.sentence, afterColon: e.afterColon}).map(
             (p) => `${e.source} ${e.key}: ${p.rule} - ${p.detail}`,
         ),
     );

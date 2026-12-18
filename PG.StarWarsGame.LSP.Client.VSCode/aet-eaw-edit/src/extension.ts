@@ -26,6 +26,7 @@ import * as navigationCommands from "./commands/navigation";
 import * as previewCommands from "./commands/preview";
 import * as gameObjectsCommands from "./commands/gameObjects";
 import type { HostDeps } from "./commands/host";
+import { runningProject } from "./commandSteps";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { cfg, resolveFeatureFlags } from "./hostSettings";
 import type { ProjectClient } from "./projectClient";
@@ -1840,6 +1841,7 @@ export async function activate(
         resolveProjectKey,
         commandProjectKey,
         locCommandProjectKey,
+        runningProject: (projectKey) => runningProject(projectKey, gatewayFor),
         ownerOf,
         folderProject,
         pickProject,

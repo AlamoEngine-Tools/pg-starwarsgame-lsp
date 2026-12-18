@@ -78,6 +78,11 @@ function textProblems(text, options = {}) {
         problems.push({rule: "capital-after-colon", detail: `'${lower[1]}' after ': '`});
     }
 
+    // A context the gateway shows after "EaWEdit: " owes the same capital as text after a colon.
+    if (options.afterColon && /^[a-z]/.test(text)) {
+        problems.push({rule: "capital-after-colon", detail: `'${text[0]}' follows 'EaWEdit: '`});
+    }
+
     if (
         options.label &&
         /[^.]\.$/.test(text) &&

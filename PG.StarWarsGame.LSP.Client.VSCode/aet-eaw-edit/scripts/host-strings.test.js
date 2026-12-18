@@ -229,6 +229,20 @@ describe("host strings", () => {
         );
     });
 
+    // A request's or a command's context is shown after "EaWEdit: ", where the rules want a capital.
+    it("takes the context of a request or a command for a text after a colon", () => {
+        const calls = (source) =>
+            catalogueCalls("fixture.ts", source).map((c) => `${c.text}|${c.afterColon}`);
+        assert.deepEqual(
+            calls(
+                'await lsp.executeCommand("aet.reload", [], l10n.t("could not reload the project"));\n' +
+                'await lsp.requestOrReport("aet/x", {}, vscode.l10n.t("Could not load the entry"));\n' +
+                'await lsp.executeCommand("aet.y", [l10n.t("An argument")]);',
+            ),
+            ["could not reload the project|true", "Could not load the entry|true", "An argument|false"],
+        );
+    });
+
     // The type check keeps an unmarked text out of a notification; these are the ways round the mark.
     it("finds a message that escapes its mark", () => {
         const whys = (source, file = "fixture.ts") => unmarkedMessages(file, source).map((m) => m.why.split(":")[0]);

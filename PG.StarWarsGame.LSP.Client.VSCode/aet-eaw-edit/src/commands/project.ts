@@ -81,7 +81,7 @@ export function register(
                         gatewayFor(key).executeCommand(
                             "aet-eaw-edit.lsp.revalidateWorkspace",
                             [],
-                            l10n.t("could not revalidate the workspace"),
+                            l10n.t("Could not revalidate the workspace"),
                         ),
                     ),
                 );
@@ -150,7 +150,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.reloadProject",
                     [],
-                    l10n.t("could not reload the project"),
+                    l10n.t("Could not reload the project"),
                 );
             },
         ),
