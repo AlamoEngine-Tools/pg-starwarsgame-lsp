@@ -32,13 +32,12 @@ async function settledNotes(): Promise<Note[]> {
     const rows = await browser.execute(() =>
         Array.from(document.querySelectorAll(".preview-problems .problem-row")).map((row) => ({
             tone: (row.querySelector('[class*="sev-"]')?.className.match(/sev-(\w+)/) ?? [])[1] ?? "",
-            text: ((row as HTMLElement).innerText ?? "").replace(/\s+/g, " ").trim(),
+            // The row reads as the Problems view's: the message, then source(code), then the place.
+            text: (row.querySelector(".problem-msg")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+            id: (/\((aetswg-\d{3}-\d{4})\)/.exec(row.querySelector(".problem-detail")?.textContent ?? "") ?? [])[1] ?? "",
         })),
     );
-    return rows.map((row) => {
-        const id = / (aetswg-\d{3}-\d{4})$/.exec(row.text)?.[1] ?? "";
-        return { tone: row.tone, id, text: id === "" ? row.text : row.text.slice(0, -(id.length + 1)) };
-    });
+    return rows;
 }
 
 describe("PRV-54", () => {

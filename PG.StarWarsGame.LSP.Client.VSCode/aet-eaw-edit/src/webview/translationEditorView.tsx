@@ -31,7 +31,9 @@ import {
 import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
-import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
+import { findingsByCell, severityByRow } from "./loc/rowSeverity";
+import { levelTip } from "./shared/problemList";
+import { problemLook } from "./shared/problemLook";
 import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
 import { useLocChannel } from "./loc/locChannel";
 import { LocPanelMessage, LocProblem, useLocPanel } from "./loc/useLocPanel";
@@ -269,6 +271,16 @@ export function TranslationEditor(): React.JSX.Element {
         () => severityByRow(problems, rows),
         [problems, rows],
     );
+    // What each cell is squiggled with: the worst finding against it, by row and language.
+    const cellFindings = useMemo(
+        () =>
+            findingsByCell(
+                problems,
+                rows,
+                (row, language) => valueOf(row, language) === "",
+            ),
+        [problems, rows],
+    );
 
     const problemKeys = useMemo(() => {
         const byKey = new Map<string, LocProblem>();
@@ -398,6 +410,7 @@ export function TranslationEditor(): React.JSX.Element {
             cell: (row) => (
                 <CellInput
                     value={row.key}
+                    finding={cellFindings.get(row.index)?.get(null)}
                     onCommit={(next) =>
                         stage({ kind: "renameKey", key: row.key, newKey: next })
                     }
@@ -411,6 +424,7 @@ export function TranslationEditor(): React.JSX.Element {
             cell: (row) => (
                 <CellInput
                     value={valueOf(row, language)}
+                    finding={cellFindings.get(row.index)?.get(language)}
                     onCommit={(next) =>
                         stage({
                             kind: "setValue",
@@ -591,15 +605,24 @@ export function TranslationEditor(): React.JSX.Element {
                 />
             }
             rowClassName={(row) =>
-                [
-                    rowSeverityClass(rowSeverities.get(row.index)) ?? "",
-                    // Only visible when showing them, since they are otherwise filtered out entirely.
-                    inherited.has(row.key) ? "inherited" : "",
-                ]
-                    .filter(Boolean)
-                    .join(" ")
+                // Only visible when showing them, since they are otherwise filtered out entirely.
+                inherited.has(row.key) ? "inherited" : ""
             }
-            rowTitle={(row) => problemKeys.get(row.key)?.message}
+            rowSeverity={(row) => {
+                const severity = rowSeverities.get(row.index);
+                return severity === undefined
+                    ? undefined
+                    : problemLook(severity).tone;
+            }}
+            rowTitle={(row) => {
+                const problem = problemKeys.get(row.key);
+                return problem
+                    ? levelTip(
+                          problemLook(problem.severity).tone,
+                          problem.message,
+                      )
+                    : undefined;
+            }}
             onRowFocus={(row) => setSelected(row.key)}
             onRowMenu={(row, x, y) => {
                 setSelected(row.key);
@@ -617,9 +640,7 @@ export function TranslationEditor(): React.JSX.Element {
                 problems.length > 0 && problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
-                        labelOf={(problem) =>
-                            problem.key ?? l10n.t("This file")
-                        }
+                        labelOf={(problem) => problem.key ?? null}
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
                     />

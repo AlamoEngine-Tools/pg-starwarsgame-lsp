@@ -1349,22 +1349,8 @@ export const Shell = styled.div`
        panel renders its drag handle absolutely positioned, so without it the handle anchors to
        some ancestor and the panel cannot be resized at all. */
 
-    /* The band and its prose rows are problemsPanelCss's .problems-band and .prose-problems: this
-       editor's findings are prose, not the short entry labels the loc grids report. */
-
-    /* A row's diagnostic id is problemsPanelCss's .problem-id. */
-
-    /* Which hardpoint, when the sentence does not already say so - see problemWhere. */
-
-    .problem-where {
-        flex-shrink: 0;
-        padding: 0 var(--space-4);
-        border-radius: var(--radius-3);
-        font-family: var(--font-family-code);
-        font-size: var(--font-size-smaller);
-        background: var(--colour-badge);
-        color: var(--colour-badge-ink);
-    }
+    /* The band and its rows are problemsPanelCss's .problems-band and its problem rows, as in every
+       list of problems. */
 
     /* A readout, not a menu: no hover state and no pointer, because nothing here is clickable yet.
        A row that looks pressable is a promise of interaction. */

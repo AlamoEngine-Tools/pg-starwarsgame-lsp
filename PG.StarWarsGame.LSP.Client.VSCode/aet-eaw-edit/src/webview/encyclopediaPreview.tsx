@@ -12,7 +12,7 @@
 // beside whichever control raised them; they now all report through the tag.
 //
 // Pressing the tag opens a bar across the foot of the EDITOR, not a list inside the dock - the same
-// place the story graph and the localisation grids put theirs, via the shared ProblemsPanel. The
+// place the story graph and the localisation grids put theirs, via the shared ProblemsBand. The
 // dock is the wrong home for them and LocProblemsBar already records why: it is narrow, so messages
 // are truncated, and a list that appears and disappears there shoves everything around it.
 
@@ -29,11 +29,7 @@ import type {
     EncyclopediaToWebview,
 } from "../protocol/panels/encyclopedia";
 import { EncyclopediaCard } from "./encyclopediaCard";
-import {
-    encyclopediaNotices,
-    noticeSeverity,
-    notesTitle,
-} from "./encyclopediaNotices";
+import { encyclopediaNotices, noticeSeverity } from "./encyclopediaNotices";
 import { notesTooltip } from "./shared/notesTooltip";
 import {
     DEFAULT_ENCYCLOPEDIA_SCREEN,
@@ -53,8 +49,7 @@ import {
 import { DockSection } from "./shared/DockSection";
 import { Field } from "./shared/Field";
 import { ZoomSlider } from "./shared/ZoomSlider";
-import { SeverityMark } from "./shared/Icon";
-import { ProblemsPanel } from "./shared/ProblemsPanel";
+import { ProblemsBand } from "./shared/ProblemsBand";
 import { problemLook } from "./shared/problemLook";
 import { RightDock } from "./shared/RightDock";
 import { SelectField } from "./shared/SelectField";
@@ -368,10 +363,6 @@ function App(): React.JSX.Element {
     // Everything the preview has to report about this card, in one place - see encyclopediaNotices.
     const notices = encyclopediaNotices(entry, { multiplayer, factionSlot });
     const severity = noticeSeverity(notices);
-    const noticeTitle = notesTitle(
-        notices.length,
-        notices.filter((n) => n.severity === "warning").length,
-    );
     const title =
         entry === null
             ? l10n.t("Encyclopedia")
@@ -399,33 +390,23 @@ function App(): React.JSX.Element {
                     </div>
 
                     {noticesOpen && notices.length > 0 && (
-                        <ProblemsPanel
-                            className="encyclopedia-problems problems-band prose-problems"
+                        <ProblemsBand
+                            className="encyclopedia-problems problems-band"
                             memoKey="encyclopedia.problems"
                             defaultHeight={120}
-                            title={noticeTitle}
+                            title={l10n.t("Notes")}
+                            problems={notices.map((notice, i) => ({
+                                key: String(i),
+                                level: problemLook(notice.severity).tone,
+                                message: notice.message,
+                                source: null,
+                                code: null,
+                                place: null,
+                                file: null,
+                                open: null,
+                            }))}
                             onClose={() => setNoticesOpen(false)}
-                        >
-                            <div className="problem-list">
-                                {notices.map((notice) => (
-                                    <div
-                                        key={notice.message}
-                                        className="problem-row"
-                                    >
-                                        <SeverityMark
-                                            severity={
-                                                problemLook(notice.severity)
-                                                    .tone
-                                            }
-                                            className={"sev-" + notice.severity}
-                                        />
-                                        <span className="problem-msg">
-                                            {notice.message}
-                                        </span>
-                                    </div>
-                                ))}
-                            </div>
-                        </ProblemsPanel>
+                        />
                     )}
                 </div>
 

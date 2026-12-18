@@ -187,8 +187,11 @@ internal static class StoryCommandTestFixtures
 
     // ── test doubles ─────────────────────────────────────────────────────────
 
-    /// <summary>Emits one error diagnostic at each occurrence of <c>Marker</c> in the text.</summary>
-    public sealed class MarkerCollector(string marker, DiagnosticSeverity severity = DiagnosticSeverity.Error)
+    /// <summary>Emits one diagnostic at each occurrence of <c>Marker</c> in the text, under <c>code</c> where given.</summary>
+    public sealed class MarkerCollector(
+        string marker,
+        DiagnosticSeverity severity = DiagnosticSeverity.Error,
+        string? code = null)
         : IXmlDiagnosticsCollector
     {
         public IReadOnlyList<Diagnostic> Collect(string uri, string text, GameIndex index)
@@ -202,6 +205,7 @@ internal static class StoryCommandTestFixtures
                 results.Add(new Diagnostic
                 {
                     Severity = severity,
+                    Code = code,
                     Message = $"marker '{marker}'",
                     Range = new Range(
                         line, col, line, col + marker.Length)

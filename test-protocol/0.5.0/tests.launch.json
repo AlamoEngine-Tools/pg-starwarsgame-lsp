@@ -920,5 +920,8 @@
   },
   "SET-43": {
     "open": "{repo}\\foc"
+  },
+  "STY-23": {
+    "open": "C:\\temp\\aet-test-STY-info"
   }
 }

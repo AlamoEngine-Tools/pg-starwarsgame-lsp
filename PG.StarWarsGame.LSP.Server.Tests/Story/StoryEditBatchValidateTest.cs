@@ -45,6 +45,21 @@ public sealed class StoryEditBatchValidateTest
     }
 
     [Fact]
+    public async Task AProblem_CarriesItsDiagnosticCode()
+    {
+        // The panel draws a problem as the Problems view does, its code after the message: an
+        // information finding of the story graph read as a warning before, with nothing to tell
+        // the two apart but the level.
+        var result = await Composer(collector: new MarkerCollector(
+                "STORY_ELAPSED", DiagnosticSeverity.Information, "aetswg-003-0015"))
+            .ValidateAsync(Subject, Staged(), CancellationToken.None);
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal("info", problem.Severity);
+        Assert.Equal("aetswg-003-0015", problem.Code);
+    }
+
+    [Fact]
     public async Task StagedEdit_DiagnosesPendingText_WithoutTouchingTheBuffer()
     {
         // The marker exists nowhere in the committed text - only the staged setDialog introduces it.

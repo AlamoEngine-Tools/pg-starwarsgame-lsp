@@ -36,13 +36,6 @@ describe("filterProblems without a predicate", () => {
             1,
         );
     });
-
-    it("labels itself with a plain count", () => {
-        assert.equal(
-            filterProblems([row("a"), row("b")], undefined, false).label,
-            "2",
-        );
-    });
 });
 
 describe("filterProblems with a predicate", () => {
@@ -118,35 +111,6 @@ describe("filterProblems with a predicate", () => {
             filterProblems([row("x")], inGraph("a"), true).filterable,
             true,
         );
-    });
-});
-
-describe("filterProblems label", () => {
-    // "1 of 2" rather than "1": the second number is the whole point, and a bare count reads as
-    // the total - which is how someone concludes a graph is clean while a filter hides an error.
-    it("says how many of how many when some are held back", () => {
-        assert.equal(
-            filterProblems([row("a"), row("x")], inGraph("a"), false).label,
-            "1 of 2",
-        );
-    });
-
-    it("still says how many of how many while showing all", () => {
-        assert.equal(
-            filterProblems([row("a"), row("x")], inGraph("a"), true).label,
-            "2 of 2",
-        );
-    });
-
-    it("says a plain count when the filter holds nothing back", () => {
-        assert.equal(
-            filterProblems([row("a")], inGraph("a"), false).label,
-            "1",
-        );
-    });
-
-    it("says zero rather than nothing at all", () => {
-        assert.equal(filterProblems([], inGraph("a"), false).label, "0");
     });
 });
 

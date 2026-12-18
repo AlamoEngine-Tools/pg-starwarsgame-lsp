@@ -51,4 +51,16 @@ export const PortalMenuStyles = createGlobalStyle`
     .portal-menu button:enabled:hover {
         background: var(--colour-toolbar-hover);
     }
+
+    .portal-menu button:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+
+    /* The column a checkable entry's tick stands in, kept while it is off so the labels line up. */
+    .portal-menu .menu-check {
+        display: inline-flex;
+        width: 14px;
+        flex-shrink: 0;
+    }
 `;

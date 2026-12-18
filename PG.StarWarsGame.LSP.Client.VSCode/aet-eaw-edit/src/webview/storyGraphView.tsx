@@ -55,10 +55,15 @@ import {
 } from "./shared/dockChrome";
 import { RotaryModeSwitch } from "./shared/RotaryModeSwitch";
 import { RightDock } from "./shared/RightDock";
+import { ProblemsBand, type ViewFilterItem } from "./shared/ProblemsBand";
 import {
-    type ProblemFilterControl,
-    ProblemsPanel,
-} from "./shared/ProblemsPanel";
+    fileOf,
+    levelTip,
+    lineAndColumn,
+    type ListedProblem,
+    SERVER_SOURCE,
+} from "./shared/problemList";
+import { problemLook } from "./shared/problemLook";
 import { filterProblems, resolveProblemJump } from "./shared/problemFilter";
 import { GraphFilterPlate } from "./storyGraph/GraphFilterPlate";
 import { branchKey, type BranchKeyEntry } from "./storyGraph/colourKey";
@@ -1104,18 +1109,6 @@ const EventBody = styled.div<{ selected?: boolean; $w: number; $h: number }>`
         border-color: var(--colour-critical);
     }
 
-    .row input.diag-error,
-    .row select.diag-error {
-        border-color: var(--colour-critical);
-        outline: var(--space-1) solid var(--colour-critical);
-    }
-
-    .row input.diag-warning,
-    .row select.diag-warning {
-        border-color: var(--colour-data-yellow);
-        outline: var(--space-1) solid var(--colour-data-yellow);
-    }
-
     .row input:disabled,
     .row select:disabled {
         opacity: 0.7;
@@ -1370,14 +1363,21 @@ function EventParamRows(props: {
                 const diagnostic = diagnostics.find(
                     (d) => d.side === props.kind && d.position === row.position,
                 );
+                const level = diagnostic
+                    ? problemLook(diagnostic.severity).tone
+                    : null;
+                // The squiggle goes under the value; a field with no value to put it under, and a
+                // checkbox, carry it under their name instead.
+                const onName =
+                    level !== null && (isBoolean || row.value.trim() === "");
                 const controlClass = [
                     row.missing ? "missing" : "",
-                    diagnostic
-                        ? `diag-${diagnostic.severity === "error" ? "error" : "warning"}`
-                        : "",
+                    level ? `diag-${level}` : "",
+                    level && !onName ? `squiggle-${level}` : "",
                 ]
                     .filter((c) => c)
                     .join(" ");
+                const nameClass = onName ? `squiggle-${level}` : undefined;
                 const described = schemaParam?.description
                     ? `${numbered(row.position)} - ${schemaParam.description}`
                     : numbered(row.position);
@@ -1386,9 +1386,10 @@ function EventParamRows(props: {
                     : optionalUnset
                       ? l10n.t("{0} (optional)", described)
                       : described;
-                const title = diagnostic
-                    ? `${marked}\n${l10n.t("Warning: {0}", diagnostic.message)}`
-                    : marked;
+                const title =
+                    diagnostic && level
+                        ? `${marked}\n${levelTip(level, diagnostic.message)}`
+                        : marked;
                 // List params hold several tokens; go-to targets the first one.
                 const firstToken =
                     row.value.split(/[\s,]+/).filter((t) => t)[0] ?? "";
@@ -1416,7 +1417,13 @@ function EventParamRows(props: {
                                     }
                                 />
                             </Drag.NoDrag>
-                            <span className="bool-label" title={title}>
+                            <span
+                                className={
+                                    "bool-label" +
+                                    (nameClass ? ` ${nameClass}` : "")
+                                }
+                                title={title}
+                            >
                                 {schemaParam?.label ??
                                     booleanParamLabel(
                                         schemaParam?.description,
@@ -1428,7 +1435,9 @@ function EventParamRows(props: {
                 }
                 return (
                     <div className="row" key={row.position}>
-                        <label title={title}>{rowLabel(row.position)}</label>
+                        <label className={nameClass} title={title}>
+                            {rowLabel(row.position)}
+                        </label>
                         <Drag.NoDrag>
                             {enumValues?.length ? (
                                 <select
@@ -1857,6 +1866,11 @@ function EventForm(props: {
     const session = useEditorSession<EditorHandle>();
     const dto = props.dto;
     const readOnly = props.readOnly;
+    // The node's findings, and the worst of their three levels: what its name is squiggled with
+    // and its header's badge shows.
+    const findings = session.nodeDiagnostics.get(dto.id) ?? [];
+    const worst =
+        findings.length > 0 ? problemLook(worstSeverity(findings)).tone : null;
 
     // Editing is SEEDED from the session's draft so a re-mount (graph refresh rebuilding this
     // node's view) restores the open rename box. The input itself is UNCONTROLLED and reads/writes
@@ -2022,7 +2036,10 @@ function EventForm(props: {
                             // simpleNodesOrder reparents the node on pointerdown and the browser drops the
                             // click; that's why rename is a dedicated NoDrag button.)
                             <span
-                                className="title"
+                                className={
+                                    "title" +
+                                    (worst ? ` squiggle-${worst}` : "")
+                                }
                                 title={l10n.t("{0} - drag to move", dto.label)}
                             >
                                 {dto.label}
@@ -2051,31 +2068,20 @@ function EventForm(props: {
                         </button>
                     </Drag.NoDrag>
                 )}
-                {(session.nodeDiagnostics.get(dto.id)?.length ?? 0) > 0 ? (
+                {worst ? (
                     <span
-                        className={
-                            "diag-badge " +
-                            (session.nodeDiagnostics
-                                .get(dto.id)!
-                                .some((d) => d.severity === "error")
-                                ? "diag-error"
-                                : "diag-warning")
-                        }
-                        title={session.nodeDiagnostics
-                            .get(dto.id)!
-                            .map((d) => d.message)
+                        className={`diag-badge diag-${worst}`}
+                        title={findings
+                            .map((d) =>
+                                levelTip(
+                                    problemLook(d.severity).tone,
+                                    d.message,
+                                ),
+                            )
                             .join("\n")}
                     >
-                        <SeverityMark
-                            severity={
-                                session.nodeDiagnostics
-                                    .get(dto.id)!
-                                    .some((d) => d.severity === "error")
-                                    ? "error"
-                                    : "warning"
-                            }
-                        />
-                        {session.nodeDiagnostics.get(dto.id)!.length}
+                        <SeverityMark severity={worst} />
+                        {findings.length}
                     </span>
                 ) : null}
                 <Drag.NoDrag>
@@ -2616,6 +2622,10 @@ const GraphStyle = createGlobalStyle`
 
     .diag-badge.diag-warning {
         color: var(--colour-data-yellow);
+    }
+
+    .diag-badge.diag-info {
+        color: var(--colour-data-blue);
     }
 
     .type-empty {
@@ -3584,10 +3594,6 @@ const Shell = styled.div`
         padding: var(--space-1) var(--space-4) var(--space-2);
     }
 
-    .problem-row {
-        padding: var(--space-1) var(--space-4);
-    }
-
     .problems {
         position: relative;
         overflow-y: auto;
@@ -3596,29 +3602,6 @@ const Shell = styled.div`
         flex-shrink: 0;
         font-size: var(--font-size-12);
         padding: var(--space-2) var(--space-4);
-    }
-
-    .problem-node {
-        flex-shrink: 0;
-        max-width: 180px;
-        color: var(--colour-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .problem-row button {
-        background: transparent;
-        border: none;
-        color: var(--colour-muted);
-        cursor: pointer;
-        padding: 0 var(--space-2);
-        flex-shrink: 0;
-    }
-
-    .problem-row button:hover {
-        background: transparent;
-        color: var(--colour-editor-ink);
     }
 
     /* The colour key's corner plate - bottom right, where the legend strip used to end. */
@@ -5497,11 +5480,15 @@ export function StoryGraph(props: {
                             {showProblems && problems.length ? (
                                 <ProblemsBar
                                     problems={problemView.shown}
-                                    label={problemView.label}
-                                    filter={{
-                                        hidden: problemView.hidden,
-                                        showingAll: showAllProblems,
-                                        filterable: problemView.filterable,
+                                    total={problems.length}
+                                    viewFilter={{
+                                        label: l10n.t(
+                                            "Show Only Problems in View",
+                                        ),
+                                        on:
+                                            !showAllProblems &&
+                                            problemView.filterable,
+                                        enabled: problemView.filterable,
                                         onToggle: () =>
                                             setShowAllProblems((open) => !open),
                                     }}
@@ -5785,95 +5772,61 @@ export function StoryGraph(props: {
 }
 
 /**
- * The campaign's validation problems. A row whose diagnostic lives on a graph node is clickable
- * as a whole (jumps to the node); the ↗ button opens the XML at the diagnostic's line either way.
- *
- * The frame - resizable top edge, counted title, close button, remembered height - is
- * {@link ProblemsPanel}, shared with the localisation editors. Only the rows are the graph's own:
- * these name a node and offer its XML, which is not what a table of translations has to say.
+ * The campaign's validation problems, as the Problems view lists them: under their file, each at
+ * its line. A row on a graph node shows the node; Open in XML opens the line either way. The view
+ * filter - only the problems of what the graph shows - is an entry of the level filter, where the
+ * Problems view keeps Show Active File Only.
  */
 function ProblemsBar(props: {
+    /** The problems the view filter lets through. */
     problems: StoryDiagnosticDto[];
-    /** The count for the heading, which says "3 of 12" while the view filter is holding some back. */
-    label: string;
-    filter: ProblemFilterControl;
+    /** Every problem of the story, held back or not. */
+    total: number;
+    viewFilter: ViewFilterItem;
     onJump: (nodeId: string) => void;
     onClose: () => void;
 }): React.JSX.Element {
     const session = useEditorSession<EditorHandle>();
+    const listed: ListedProblem[] = props.problems.map((problem, i) => ({
+        key: `${problem.uri}#${problem.line}:${problem.column}:${i}`,
+        level: problemLook(problem.severity).tone,
+        message: problem.message,
+        source: SERVER_SOURCE,
+        code: problem.code ?? null,
+        place: lineAndColumn(problem.line, problem.column),
+        file: fileOf(problem.uri),
+        open: problem.nodeId ? () => props.onJump(problem.nodeId!) : null,
+    }));
+    const behind = new Map(
+        listed.map((row, i) => [row.key, props.problems[i]]),
+    );
+    const openXml = (row: ListedProblem): void => {
+        const problem = behind.get(row.key);
+        if (problem) {
+            session.bus.emit("xmlRequested", problem.uri, problem.line);
+        }
+    };
+
     return (
-        <ProblemsPanel
+        <ProblemsBand
             className="problems"
             memoKey="storyGraph.problems"
             defaultHeight={150}
-            title={l10n.t("Problems ({0})", props.label)}
-            filter={props.filter}
+            problems={listed}
+            total={props.total}
+            viewFilter={props.viewFilter}
             onClose={props.onClose}
-        >
-            <div className="problem-list">
-                {props.problems.map((problem, i) => (
-                    <div
-                        className={
-                            "problem-row" + (problem.nodeId ? " clickable" : "")
-                        }
-                        key={i}
-                        title={
-                            problem.nodeId
-                                ? l10n.t("Click to show this node in the graph")
-                                : undefined
-                        }
-                        onClick={
-                            problem.nodeId
-                                ? () => props.onJump(problem.nodeId!)
-                                : undefined
-                        }
-                    >
-                        <span
-                            className={
-                                "diag-badge diag-" +
-                                (problem.severity === "error"
-                                    ? "error"
-                                    : "warning")
-                            }
-                        >
-                            <SeverityMark
-                                severity={
-                                    problem.severity === "error"
-                                        ? "error"
-                                        : "warning"
-                                }
-                            />
-                        </span>
-                        <span
-                            className="problem-node"
-                            title={problem.nodeId ?? problem.uri}
-                        >
-                            {problem.nodeId
-                                ? problem.nodeId.slice(
-                                      problem.nodeId.indexOf("#") + 1,
-                                  )
-                                : baseName(problem.uri)}
-                        </span>
-                        <span className="problem-msg" title={problem.message}>
-                            {problem.message}
-                        </span>
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation(); // the XML button must not also trigger the row's jump
-                                session.bus.emit(
-                                    "xmlRequested",
-                                    problem.uri,
-                                    problem.line,
-                                );
-                            }}
-                            title={l10n.t("Open in XML")}
-                        >
-                            <Icon name="definition" />
-                        </button>
-                    </div>
-                ))}
-            </div>
-        </ProblemsPanel>
+            actions={(row) => (
+                <IconButton
+                    icon="definition"
+                    title={l10n.t("Open in XML")}
+                    onClick={() => openXml(row)}
+                />
+            )}
+            menu={(row) => [
+                { label: l10n.t("Open in XML"), run: () => openXml(row) },
+            ]}
+        />
     );
 }
 

@@ -5,7 +5,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { levelTip } from "../shared/problemList";
 import { useReadOnly } from "./readOnly";
+import type { CellFinding } from "./rowSeverity";
 
 /**
  * A cell that commits on blur or Enter and reverts on Escape.
@@ -16,6 +18,8 @@ import { useReadOnly } from "./readOnly";
 export function CellInput(props: {
     value: string;
     onCommit: (next: string) => void;
+    /** The worst finding against this cell: squiggled under its text, named in its tooltip. */
+    finding?: CellFinding;
 }): React.JSX.Element {
     const [draft, setDraft] = useState(props.value);
     const committed = useRef(props.value);
@@ -37,8 +41,16 @@ export function CellInput(props: {
         <input
             type="text"
             value={draft}
+            className={
+                props.finding ? `squiggle-${props.finding.level}` : undefined
+            }
             disabled={readOnly !== null}
-            title={readOnly ?? undefined}
+            title={
+                readOnly ??
+                (props.finding
+                    ? levelTip(props.finding.level, props.finding.message)
+                    : undefined)
+            }
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => {
