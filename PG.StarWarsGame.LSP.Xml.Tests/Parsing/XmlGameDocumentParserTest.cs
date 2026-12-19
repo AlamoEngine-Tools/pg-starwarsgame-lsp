@@ -326,6 +326,29 @@ public sealed class XmlGameDocumentParserTest
         Assert.Equal("file:///units.xml", ((FileOrigin)sym.Origin).Uri);
     }
 
+    /// <summary>
+    ///     A definition is recorded at its element's line; its column is where the name stands on that line,
+    ///     and there is none when the name is written on another.
+    /// </summary>
+    [Theory]
+    [InlineData("<Unit Name=\"UNIT_REBEL\"/>", 12)]
+    [InlineData("<Unit name = ' UNIT_REBEL '/>", 15)]
+    [InlineData("<Unit\n\tName=\"UNIT_REBEL\"/>", null)]
+    public async Task ParseAsync_Definition_ColumnOfItsName(string unit, int? column)
+    {
+        var schema = new SchemaProviderBuilder().Build();
+        schema.Add(Type("Unit"));
+        var registry = new FakeFileTypeRegistry();
+        registry.Register("units.xml", ["Unit"]);
+
+        var result = await Build(schema, registry).ParseAsync("file:///units.xml",
+            $"<GameObjectFiles>\n{unit}\n</GameObjectFiles>", 1, TestContext.Current.CancellationToken);
+
+        var origin = (FileOrigin)Assert.Single(result.Symbols).Origin;
+        Assert.Equal(1, origin.Line);
+        Assert.Equal(column, origin.Column);
+    }
+
     [Fact]
     public async Task ParseAsync_Unknown_Element_Emits_No_Symbol()
     {

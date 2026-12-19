@@ -62,6 +62,20 @@ public sealed class HullFiringArcHandlerTest
         Assert.Contains("40", d.Message);
     }
 
+    /// <summary>A bound with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void Bounds_with_a_suffix_read_as_the_game()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var d = Assert.Single(Sut.Handle(Fact(), Ctx(
+            T("SpaceBehavior", "SELECTABLE, WEAPON"),
+            T("Turret_Rotate_Extent_Degrees", "20.5f"),
+            T("Turret_Elevate_Extent_Degrees", "40.0f"))).ToList());
+
+        Assert.Contains("20.5", d.Message);
+        Assert.Contains("40", d.Message);
+    }
+
     [Fact]
     public void A_turret_behaviour_means_the_tags_are_turret_configuration()
     {

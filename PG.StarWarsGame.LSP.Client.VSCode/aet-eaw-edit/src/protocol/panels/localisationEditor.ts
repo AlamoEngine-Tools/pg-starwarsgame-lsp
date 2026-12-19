@@ -11,6 +11,7 @@
 // type as a parameter; the host reads them as plain records, the editors as their own command type.
 
 import type { StoredGeometry } from "../../shared/modalGeometry";
+import type { ConvertibleFormat } from "../../shared/localisationFormats";
 import type {
     BaselineEntryDto,
     LocProblemDto,
@@ -69,7 +70,7 @@ export interface LocalisationEditorCrawlRows {
 /** Rewrite this file in another format, keeping the original. */
 export interface LocalisationEditorConvertFormat {
     type: "convertFormat";
-    targetFormat: string;
+    targetFormat: ConvertibleFormat;
 }
 
 /** Add a language by creating the sibling file that holds it. */

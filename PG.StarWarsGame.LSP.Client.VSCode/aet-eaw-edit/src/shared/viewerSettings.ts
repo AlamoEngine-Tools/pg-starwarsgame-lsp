@@ -160,6 +160,10 @@ export interface ViewerSettings {
     /** See {@link SETTINGS_VERSION}. */
     version: number;
     grid: boolean;
+    /**
+     * Off by default: a floor is the right backdrop for a walker and the wrong one for a capital
+     * ship, and most of what opens here is in space.
+     */
     floor: boolean;
     /**
      * Where the ground plane sits, in model units.

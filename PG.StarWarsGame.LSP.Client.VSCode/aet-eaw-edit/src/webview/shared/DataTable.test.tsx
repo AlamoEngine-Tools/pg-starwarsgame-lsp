@@ -6,7 +6,12 @@ import { describe, it } from "node:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { DataTable, DataTableProps } from "./DataTable";
+import {
+    DataTable,
+    DataTableProps,
+    type RowSeverity,
+    rulerTicks,
+} from "./DataTable";
 import { dockChromeCss } from "./dockChrome";
 
 interface Row {
@@ -181,5 +186,32 @@ describe("DataTable", () => {
             ),
             ["75%", "25%"],
         );
+    });
+});
+
+/** Where the findings of a long file are, beside its scrollbar, as the code editor's overview ruler. */
+describe("the ticks beside the scrollbar", () => {
+    const rows = Array.from({ length: 400 }, (_, index) => index);
+    const levels = (marked: Record<number, RowSeverity>) => (row: number) =>
+        marked[row];
+
+    it("places a tick at its row's share of the file", () => {
+        assert.deepEqual(
+            rulerTicks(rows, levels({ 200: "warning", 399: "info" })),
+            [
+                { at: 50, level: "warning" },
+                { at: 99.5, level: "info" },
+            ],
+        );
+    });
+
+    it("draws the worst finding where rows share a tick", () => {
+        assert.deepEqual(rulerTicks(rows, levels({ 0: "info", 1: "error" })), [
+            { at: 0, level: "error" },
+        ]);
+    });
+
+    it("draws nothing for a file with no findings", () => {
+        assert.deepEqual(rulerTicks(rows, levels({})), []);
     });
 });

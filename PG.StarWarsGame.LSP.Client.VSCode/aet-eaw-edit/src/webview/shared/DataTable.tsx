@@ -18,6 +18,7 @@ import { Icon } from "./Icon";
 import { rowStep } from "./rovingFocus";
 import type { ColumnLayout } from "./tableColumns";
 import { nextSort, SortState } from "./tableSort";
+import { matching, useMenuDismiss } from "./useMenuDismiss";
 
 export interface DataColumn<R> {
     key: string;
@@ -40,6 +41,42 @@ export interface DataColumn<R> {
 }
 
 export type RowSeverity = "error" | "warning" | "info";
+
+/** How finely the ticks beside the scrollbar place the rows: each tick stands for a share of them. */
+const RULER_STEPS = 200;
+
+const RULER_RANK: Record<RowSeverity, number> = {
+    error: 3,
+    warning: 2,
+    info: 1,
+};
+
+/**
+ * One tick per share of the rows that holds a finding, at that share's place along the scrollbar,
+ * in its worst finding's level: where the code editor's overview ruler marks its problems. A file
+ * of 19,000 rows shows where its findings are without scrolling through it.
+ */
+export function rulerTicks<R>(
+    rows: readonly R[],
+    severity: (row: R) => RowSeverity | undefined,
+): { at: number; level: RowSeverity }[] {
+    const worst = new Map<number, RowSeverity>();
+    rows.forEach((row, index) => {
+        const level = severity(row);
+        if (level === undefined) {
+            return;
+        }
+        const step = Math.floor((index / rows.length) * RULER_STEPS);
+        const held = worst.get(step);
+        if (held === undefined || RULER_RANK[level] > RULER_RANK[held]) {
+            worst.set(step, level);
+        }
+    });
+    return [...worst].map(([step, level]) => ({
+        at: (step / RULER_STEPS) * 100,
+        level,
+    }));
+}
 
 /** How a row came to be selected: clicked, or reached with the keys. */
 export type SelectedVia = "click" | "keys";
@@ -251,6 +288,7 @@ export function DataTable<R>({
         // Looked for again whenever the rows change: the row asked for may only arrive with the
         // next list - a filter that hid it is lifted a moment later. The owner clears the request
         // through onRevealed once the row was found, so it is never brought into view twice.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
     }, [reveal, rows]);
     // Never sized to the rows: a filter or a sort that changes what is shown must not move the
     // columns. Until the reader drags one, each keeps its share of the table's width.
@@ -352,6 +390,8 @@ export function DataTable<R>({
             onMenu(box.left + 16, box.bottom, row, index);
         }
     };
+
+    const ticks = severity === undefined ? [] : rulerTicks(rows, severity);
 
     return (
         <div className="data-table-frame">
@@ -552,6 +592,17 @@ export function DataTable<R>({
                     <p className="data-table-empty">{empty}</p>
                 )}
             </div>
+            {ticks.length > 0 && (
+                <div className="data-table-ruler" aria-hidden="true">
+                    {ticks.map((tick) => (
+                        <span
+                            key={tick.at}
+                            className={`tick sev-${tick.level}`}
+                            style={{ top: `${tick.at}%` }}
+                        />
+                    ))}
+                </div>
+            )}
             {/* Pinned to the viewport: the boundary it marks is given in viewport coordinates, and
                 the rows under it scroll. */}
             {drop !== undefined && drop.lineY !== null && (
@@ -720,29 +771,13 @@ function FilterFlyout({
     children: ReactNode;
 }): React.JSX.Element {
     const frame = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const away = (e: PointerEvent): void => {
-            // A header's filter button toggles it itself.
-            const target = e.target as Element;
-            if (
-                !frame.current?.contains(target) &&
-                target.closest(".th-filter") === null
-            ) {
-                onClose();
-            }
-        };
-        const escape = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                onClose();
-            }
-        };
-        window.addEventListener("pointerdown", away);
-        window.addEventListener("keydown", escape);
-        return () => {
-            window.removeEventListener("pointerdown", away);
-            window.removeEventListener("keydown", escape);
-        };
-    }, [onClose]);
+    // A header's filter button toggles it itself.
+    useMenuDismiss(
+        true,
+        () => [frame.current, matching(".th-filter")],
+        onClose,
+        { press: true },
+    );
     return (
         <div
             ref={frame}

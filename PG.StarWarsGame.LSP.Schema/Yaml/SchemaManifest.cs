@@ -1,11 +1,15 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Text.Json;
+
 namespace PG.StarWarsGame.LSP.Schema.Yaml;
 
 /// <summary>Deserialized form of _index.json from the schema repository.</summary>
 public sealed class SchemaManifest
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>
     ///     Semver version of the schema contract, checked by
     ///     <see cref="Versioning.SchemaVersionGate" /> before anything is loaded. Null for a schema
@@ -37,4 +41,16 @@ public sealed class SchemaManifest
     ///     instead of re-reading every cached YAML file from disk.
     /// </summary>
     public string? BaselineHash { get; set; }
+
+    /// <summary>Reads an <c>_index.json</c>. Throws <see cref="JsonException" /> on text that is no manifest.</summary>
+    public static SchemaManifest? Parse(string indexJson)
+    {
+        return JsonSerializer.Deserialize<SchemaManifest>(indexJson, JsonOptions);
+    }
+
+    /// <summary>Every listed file, in the order <see cref="BaselineHash" /> hashes them.</summary>
+    public IReadOnlyList<string> ListedFiles()
+    {
+        return [.. Tags, .. Types, .. Kinds, .. Enums, .. Meta, .. References];
+    }
 }

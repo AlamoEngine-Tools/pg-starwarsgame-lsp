@@ -90,6 +90,17 @@ public sealed class StoryFactProducerTest
         Assert.True(f.ChapterLine >= 0);
     }
 
+    /// <summary>A chapter written <c>2.0</c> is chapter 2 to the game.</summary>
+    [Fact]
+    public void Event_with_a_chapter_written_as_a_float_reads_as_the_game()
+    {
+        var sut = new StoryFactProducer(new SchemaProviderBuilder().Build(), new FakeFileTypeRegistry(),
+            new FileHelper(new MockFileSystem()));
+        var xml = Xml("<Story_Dialog>Dialog_Mission_One</Story_Dialog><Story_Chapter>2.0</Story_Chapter>");
+
+        Assert.Equal(2, Assert.Single(sut.Produce(xml, "file:///test.xml").OfType<StoryDialogRefFact>()).Chapter);
+    }
+
     [Fact]
     public void Event_with_StoryDialog_without_chapter_emits_fact_with_null_chapter()
     {
@@ -223,6 +234,72 @@ public sealed class StoryFactProducerTest
         Assert.Equal("", f.RawValue);
         Assert.NotNull(f.Def);
         Assert.False(f.Def!.Optional);
+    }
+
+    // ── A repeated tag, read as the game reads it ────────────────────────────
+
+    private static StoryFactProducer TwoTypeProducer()
+    {
+        static EnumValueDefinition Value(string name, XmlValueType type)
+        {
+            return new EnumValueDefinition
+            {
+                Name = name, Params = [new ParamDefinition { Position = 0, ValueType = type }]
+            };
+        }
+
+        return new StoryFactProducer(new SingleEventSchemaProvider(
+                new EnumDefinition
+                {
+                    Name = "StoryEventType", Kind = EnumKind.SchemaFixed,
+                    Values =
+                    [
+                        Value("STORY_ELAPSED", XmlValueType.Float),
+                        Value("STORY_SPEECH_DONE", XmlValueType.NameReference)
+                    ]
+                },
+                new EnumDefinition
+                {
+                    Name = "StoryRewardType", Kind = EnumKind.SchemaFixed,
+                    Values = [Value("VICTORY", XmlValueType.NameReference)]
+                }).Build(),
+            new FakeFileTypeRegistry(), new FileHelper(new MockFileSystem()));
+    }
+
+    /// <summary>The shape of a shipped tutorial event: two types, and a list param written twice.</summary>
+    [Fact]
+    public void An_event_with_two_types_is_checked_as_the_last_with_every_param_name()
+    {
+        var facts = TwoTypeProducer().Produce(Xml(
+                "<Event_Type>STORY_ELAPSED</Event_Type><Event_Param1>8</Event_Param1>" +
+                "<Event_Type>STORY_SPEECH_DONE</Event_Type><Event_Param1>TUTORIAL_MP_ACT07_14</Event_Param1>"),
+            "file:///test.xml");
+
+        Assert.Equal("STORY_SPEECH_DONE", Assert.Single(facts.OfType<StoryEventFact>()).EventType);
+        Assert.Equal([("STORY_SPEECH_DONE", "8"), ("STORY_SPEECH_DONE", "TUTORIAL_MP_ACT07_14")],
+            facts.OfType<StoryParamFact>().Select(f => (f.EventType, f.RawValue)));
+    }
+
+    /// <summary>The shape of a shipped event that writes its first reward param twice.</summary>
+    [Fact]
+    public void A_reward_param_written_twice_is_checked_as_the_last()
+    {
+        var facts = TwoTypeProducer().Produce(Xml(
+            "<Event_Type>STORY_ELAPSED</Event_Type><Reward_Param1>3</Reward_Param1>" +
+            "<Reward_Type>VICTORY</Reward_Type><Reward_Param1>Empire</Reward_Param1>"), "file:///test.xml");
+
+        Assert.Equal("Empire", Assert.Single(facts.OfType<StoryParamFact>(), f => f.IsReward).RawValue);
+    }
+
+    [Fact]
+    public void A_type_the_game_maps_nothing_from_is_not_read()
+    {
+        var facts = TwoTypeProducer().Produce(Xml(
+            "<Event_Type>TBD</Event_Type><Event_Type>STORY_ELAPSED</Event_Type><Event_Type></Event_Type>" +
+            "<Event_Param1>TBD</Event_Param1>"), "file:///test.xml");
+
+        Assert.Equal("STORY_ELAPSED", Assert.Single(facts.OfType<StoryEventFact>()).EventType);
+        Assert.Equal("", Assert.Single(facts.OfType<StoryParamFact>()).RawValue);
     }
 
     private static StoryFactProducer AnchoredProducer()

@@ -15,36 +15,31 @@ import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 
 import type {
     SoundRole,
     SoundPlayerSubject,
-    SoundPlayerToHost,
-    SoundPlayerToWebview,
 } from "../protocol/panels/soundPlayer";
-import { actionReasonLabel, originLabel } from "./modBrowserModel";
+import { originLabel } from "./modBrowserModel";
 import { IconButton } from "./shared/Button";
 import { DetailsFlyout } from "./shared/DetailsFlyout";
 import { DockSection } from "./shared/DockSection";
-import {
-    detailsFlyoutCss,
-    dockBodyCss,
-    dockChromeCss,
-    dockHeaderCss,
-    dockOverviewCss,
-    playCardCss,
-    playerCss,
-    rightDockCss,
-} from "./shared/dockChrome";
+import { detailsFlyoutCss, playCardCss, playerCss } from "./shared/dockChrome";
 import { PageToolbar } from "./shared/PageToolbar";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { PlayCard } from "./shared/PlayCard";
 import { RightDock } from "./shared/RightDock";
-import { SeverityTag } from "./shared/SeverityTag";
+import {
+    SubjectActions,
+    subjectPageCss,
+    SubjectVerdict,
+    useSubject,
+} from "./shared/SubjectPage";
 import { TransportBar } from "./shared/TransportBar";
 import { useFlyoutBesideDock } from "./shared/useFlyoutBesideDock";
-import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
+import { vscodeApi } from "./shared/vscodeApi";
 import { alignedViews, type ClipView } from "./sound/clipView";
 import { soundCanvasCss } from "./sound/soundCanvasCss";
 import { SoundClip } from "./sound/SoundClip";
@@ -55,34 +50,15 @@ import { subjectFacts, subjectKindLabel } from "./sound/subjectFacts";
 import { pickPlay, type Positions, START } from "./sound/eventPick";
 import { useSoundPlayback } from "./sound/useSoundPlayback";
 
-const post = poster<SoundPlayerToHost>();
-
 initPanelLayout(vscodeApi);
 
 const Shell = styled.div`
-    ${dockChromeCss}
-    ${rightDockCss}
-    ${dockHeaderCss}
-    ${dockBodyCss}
-    ${dockOverviewCss}
+    ${subjectPageCss}
     ${playerCss}
     ${playCardCss}
     ${detailsFlyoutCss}
     ${soundCanvasCss}
     ${soundClipCss}
-
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-12);
-
-    .body {
-        flex: 1;
-        display: flex;
-        min-height: 0;
-    }
 
     /* The stage: one clip a sound. A lone clip fills it; several keep one height each, under their
        list's heading, and the stage scrolls. */
@@ -324,16 +300,11 @@ function App(): React.JSX.Element {
         detailsBox,
     );
 
-    useHostMessages<SoundPlayerToWebview>((msg) => {
-        if (msg.type === "subject") {
-            setSubject(msg);
-            setIndex(0);
-            setViews([]);
-        }
+    useSubject<SoundPlayerSubject>((next) => {
+        setSubject(next);
+        setIndex(0);
+        setViews([]);
     });
-    useEffect(() => {
-        post({ type: "ready" });
-    }, []);
 
     const readings = useReadings(subject);
     const reading = readings[index];
@@ -348,7 +319,7 @@ function App(): React.JSX.Element {
             playback.play();
         }
         pendingPlay.current = false;
-        // Runs when the selected clip's sound arrives, after the playback has taken it up.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Runs when the selected clip's sound arrives, after the playback has taken it up.
     }, [reading?.audio]);
 
     const sounds = subject?.sounds ?? [];
@@ -375,7 +346,6 @@ function App(): React.JSX.Element {
             : l10n.t("Loading..."));
     const name = subject?.name ?? "";
     const kind = subject ? subjectKindLabel(subject) : "";
-    const revealReason = subject?.revealReason ?? "notFound";
     const step = (by: number): void =>
         setIndex((i) => (i + by + sounds.length) % sounds.length);
     /** A card's button: plays or pauses its sound, or selects it and plays it. */
@@ -440,6 +410,7 @@ function App(): React.JSX.Element {
         document
             .querySelectorAll(".sound-samples .play-card")
             [at]?.scrollIntoView(options);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- A new selection or subject scrolls; the groups are derived anew on every render.
     }, [index, subject]);
 
     const atEnd =
@@ -520,6 +491,7 @@ function App(): React.JSX.Element {
         } else {
             setRun(null);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The playback's start and end step the run; the run is read as it is then.
     }, [playback.playing, atEnd]);
 
     // Another subject ends whatever run was under way.
@@ -528,42 +500,9 @@ function App(): React.JSX.Element {
     return (
         <Shell className="sound-player">
             <PageToolbar
-                actions={
-                    <>
-                        <IconButton
-                            icon="reveal"
-                            title={l10n.t("Reveal in File Explorer")}
-                            disabled={
-                                subject === null || !!subject.revealReason
-                            }
-                            disabledReason={l10n.t(
-                                "Reveal in File Explorer - {0}",
-                                actionReasonLabel(revealReason),
-                            )}
-                            onClick={() => post({ type: "reveal" })}
-                        />
-                        <IconButton
-                            icon="copy"
-                            title={l10n.t("Copy name")}
-                            disabled={subject === null}
-                            disabledReason={l10n.t("Loading...")}
-                            onClick={() => post({ type: "copyName" })}
-                        />
-                    </>
-                }
+                actions={<SubjectActions subject={subject} />}
                 verdict={
-                    <SeverityTag
-                        severity={failed ? "error" : "ok"}
-                        count={failed ? 1 : 0}
-                        title={reading?.reason ?? ""}
-                        disabled
-                        disabledReason={
-                            failed
-                                ? (reading.reason ?? "")
-                                : l10n.t("No problems")
-                        }
-                        onClick={() => undefined}
-                    />
+                    <SubjectVerdict failed={failed} reason={reading?.reason} />
                 }
             />
             <div className="body">
@@ -895,4 +834,8 @@ function App(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <App />
+    </PartBoundary>,
+);

@@ -21,22 +21,14 @@
 import "./shared/l10nSetup";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 // Static, not dynamic: the webview is bundled as an IIFE, which cannot be code-split, so an
 // `await import()` here would not build.
 
 import type { PreviewBreakoffProp } from "../protocol/modelPreview";
-import {
-    ModelDetail,
-    PREVIEW_SCENE_KIND,
-    PreviewProblem,
-    PreviewScene,
-} from "../protocol/modelPreview";
+import { PREVIEW_SCENE_KIND, PreviewScene } from "../protocol/modelPreview";
 import { collectTextureNames } from "./preview/materials";
-import {
-    loadState,
-    type LoadTally,
-    nothingDrawn,
-} from "./preview/loadProgress";
+import { loadState, nothingDrawn } from "./preview/loadProgress";
 import { handoffFor } from "./preview/handoff";
 import { groundRange } from "./preview/groundRange";
 import { StageSlots } from "./shared/Stage";
@@ -72,6 +64,7 @@ import { useOverlayPills } from "./preview/useOverlayPills";
 import { useCameraBindings } from "./preview/useCameraBindings";
 import { useFlyouts } from "./preview/useFlyouts";
 import { usePreviewMessages } from "./preview/usePreviewMessages";
+import { useSubjectView } from "./preview/subjectView";
 import { useParticleEffects } from "./preview/useParticleEffects";
 import { useModelTree } from "./preview/useModelTree";
 import { useAbilities } from "./preview/useAbilities";
@@ -102,7 +95,6 @@ import {
     withDeclaredStages,
 } from "./preview/levels";
 import { type ParticleGroup, particleGroups } from "./preview/particleScene";
-import { type PreviewMode } from "./preview/previewMode";
 import { boneRowIndex } from "./preview/weaponRows";
 import { type ReticleState } from "./preview/reticles";
 import { type BreakoffAnchor } from "./preview/breakoff";
@@ -122,7 +114,7 @@ import { type DialAction } from "./shared/RotaryModeSwitch";
 import { resetScene } from "./preview/sceneReset";
 import { PageToolbar } from "./shared/PageToolbar";
 import { SeverityTag } from "./shared/SeverityTag";
-import { type MessageText } from "../shared/messageText";
+import { worstFindings } from "./shared/problemList";
 import { useClipPlayback } from "./preview/useClipPlayback";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
@@ -141,9 +133,35 @@ function ModelPreview(): React.JSX.Element {
     const labelsRef = useRef<HTMLDivElement | null>(null);
     const viewportRef = useRef<PreviewViewport | null>(null);
 
-    const [scene, setScene] = useState<PreviewScene | null>(null);
+    // The subject on screen and every value set on it, which a new scene rebuilds as one.
+    const subject = useSubjectView();
+    const {
+        scene,
+        problems,
+        tally,
+        modelDetail,
+        mode,
+        emitters,
+        hiddenEmitters,
+        alt,
+        lod,
+        faction,
+        customColour,
+        attachmentIssues,
+        hasWeather,
+    } = subject.view;
+    const {
+        problems: setProblems,
+        tally: setTally,
+        mode: setMode,
+        hiddenEmitters: setHiddenEmitters,
+        alt: setAlt,
+        lod: setLod,
+        faction: setFaction,
+        customColour: setCustomColour,
+        hasWeather: setHasWeather,
+    } = subject.set;
     const [stats, setStats] = useState<ViewportStats | null>(null);
-    const [problems, setProblems] = useState<PreviewProblem[]>([]);
     const [problemsOpen, setProblemsOpen] = useState(false);
     /** Nothing is written back until the stored room has been applied, or we would save defaults. */
     const restoredRef = useRef(false);
@@ -205,16 +223,6 @@ function ModelPreview(): React.JSX.Element {
         captureScenery,
         setCaptureScenery,
     } = captureSettings;
-    /** Whether the scene holds a weather field - the one thing the intensity reaches. */
-    const [hasWeather, setHasWeather] = useState(false);
-
-    /**
-     * Which lens the dock is showing.
-     *
-     * A SOFT switch: it changes which tools are on screen and nothing else, so an animation keeps
-     * playing while the reader hops into Model mode to hide a mesh.
-     */
-    const [mode, setMode] = useState<PreviewMode>("model");
 
     /** Which light the Light section's four dials are editing. The rig has three and they share one row. */
     const [editing, setEditing] = useState<DirectionalName>("sun");
@@ -280,6 +288,7 @@ function ModelPreview(): React.JSX.Element {
     const player = useAnimationTransport({
         scene,
         stats,
+        subject,
         viewportRef,
     });
     const {
@@ -306,25 +315,20 @@ function ModelPreview(): React.JSX.Element {
         setAnchor(null);
     }, []);
 
-    const toggleSection = useCallback((id: string) => {
-        setFolded((current) => {
-            const next = new Set(current);
+    const toggleSection = useCallback(
+        (id: string) => {
+            setFolded((current) => {
+                const next = new Set(current);
 
-            if (!next.delete(id)) {
-                next.add(id);
-            }
+                if (!next.delete(id)) {
+                    next.add(id);
+                }
 
-            return next;
-        });
-    }, []);
-
-    /**
-     * Attachments that currently have nowhere to hang, as of the last part to arrive.
-     *
-     * Its own slot rather than a push into `problems`, because it is a SNAPSHOT of the scene as it
-     * stands - every entry has to be able to go away again when the part it names turns up.
-     */
-    const [attachmentIssues, setAttachmentIssues] = useState<MessageText[]>([]);
+                return next;
+            });
+        },
+        [setFolded],
+    );
 
     /**
      * The tree row whose details are open, if any.
@@ -345,20 +349,6 @@ function ModelPreview(): React.JSX.Element {
      * event itself does not say where it came from.
      */
     const groundDragging = useRef(false);
-
-    /**
-     * How far into loading this subject the preview is.
-     *
-     * The viewport is covered while it runs - see `loadProgress` for why the load is worth hiding
-     * rather than reordering.
-     */
-    const [tally, setTally] = useState<LoadTally>({
-        expectedParts: null,
-        arrivedParts: 0,
-        requestedAssets: 0,
-        settledAssets: 0,
-        timedOut: false,
-    });
 
     /**
      * Whether any `.fx` source was reachable at all.
@@ -414,13 +404,6 @@ function ModelPreview(): React.JSX.Element {
     /** Everything the model is made of, for the one tree. */
     const [treeItems, setTreeItems] = useState<TreeItem[]>([]);
 
-    /**
-     * What the server knows about the hull that the glTF cannot say: bone transforms in the file's
-     * own axes, the bounding boxes the file stores, and the proxies - which the exporter writes into
-     * the glTF not at all.
-     */
-    const [modelDetail, setModelDetail] = useState<ModelDetail | null>(null);
-
     /** The model the outstanding detail request was for, so a crossed reply can be spotted. */
     const detailWantedRef = useRef<string | null>(null);
 
@@ -462,17 +445,13 @@ function ModelPreview(): React.JSX.Element {
     // viewport rebuilds its systems from nothing for each one.
     const particleTransport = useParticleTransport(viewportRef, scene);
     const particlesPaused = particleTransport.run === "paused";
-    /** Emitter names in file order. Names repeat, so the index is the identity, not the name. */
-    const [emitters, setEmitters] = useState<string[]>([]);
-    const [hiddenEmitters, setHiddenEmitters] = useState<ReadonlySet<number>>(
-        new Set(),
-    );
 
     const [reticlesOn, setReticlesOn] = useState(false);
 
     const abilityState = useAbilities({
         scene,
         setAnimation,
+        subject,
         viewportRef,
     });
     const { activeAbilities, setActiveAbilities, abilityProxyIds } =
@@ -489,13 +468,6 @@ function ModelPreview(): React.JSX.Element {
     // no state to choose - see the note in the Hardpoints section. The other four states
     // (friendly, repairing, disabled and its tracked form) have no way in at present.
     const reticleState: ReticleState = "enemy";
-
-    /** Empty means the model's own colours; otherwise the faction whose tint is applied. */
-    const [faction, setFaction] = useState("");
-    const [customColour, setCustomColour] = useState<string | null>(null);
-
-    const [alt, setAlt] = useState(0);
-    const [lod, setLod] = useState(0);
 
     /**
      * Whether the reader has picked a detail level themselves.
@@ -521,18 +493,12 @@ function ModelPreview(): React.JSX.Element {
         setHiddenEmitters,
         setLod,
         setTreeItems,
+        subject,
         treeItems,
         viewportRef,
     });
-    const {
-        collapsed,
-        setCollapsed,
-        foldedRef,
-        boneFilter,
-        setBoneFilter,
-        boneFilterMode,
-        setBoneFilterMode,
-    } = tree;
+    const { collapsed, setCollapsed, foldedRef, boneFilter, boneFilterMode } =
+        tree;
 
     /**
      * Game rendering's stand-in shadow, for a model without a shadow mesh.
@@ -557,6 +523,7 @@ function ModelPreview(): React.JSX.Element {
                 authored: false,
                 counting: false,
             },
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- What the viewport answers changes with these three; it is asked again when one does.
         [stats, alt, lod],
     );
     const particleFile = scene?.kind === "Particle";
@@ -600,6 +567,7 @@ function ModelPreview(): React.JSX.Element {
         () =>
             viewportRef.current?.costByLod(levels.lod) ??
             new Map<number, LevelCost>(),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- What the viewport answers changes with the damage state and the stats as well.
         [levels.lod, alt, stats],
     );
 
@@ -667,6 +635,7 @@ function ModelPreview(): React.JSX.Element {
      */
     const ground = useMemo(
         () => groundRange(viewportRef.current?.subjectSphere.radius ?? 0),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The subject's size changes as its parts arrive, which is when the rows are rebuilt.
         [treeItems],
     );
 
@@ -750,6 +719,7 @@ function ModelPreview(): React.JSX.Element {
             viewport.dispose();
             viewportRef.current = null;
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- One viewport for the page's life. What it calls back lists refs, setters and the one asset loader, so it never changes.
     }, []);
 
     const loading = loadState(tally);
@@ -778,6 +748,7 @@ function ModelPreview(): React.JSX.Element {
         return () => clearTimeout(timer);
     }, [
         loading.covered,
+        setTally,
         tally.arrivedParts,
         tally.settledAssets,
         tally.expectedParts,
@@ -815,6 +786,7 @@ function ModelPreview(): React.JSX.Element {
                       { severity: "warning", message: NOTHING_DRAWN },
                   ],
         );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The tally by its counts: the object is new on every render.
     }, [tally.expectedParts, tally.arrivedParts, tally.timedOut]);
 
     const refreshStats = useCallback(() => {
@@ -865,7 +837,7 @@ function ModelPreview(): React.JSX.Element {
                 previous?.lod ?? null,
             ),
         );
-    }, []);
+    }, [setAlt, setHasWeather, setLod]);
 
     const particles = useParticleEffects({
         assets,
@@ -887,39 +859,6 @@ function ModelPreview(): React.JSX.Element {
         systemMissing,
         forgetSystems,
     } = particles;
-
-    /**
-     * Switches one weapon's arc on or off.
-     *
-     * Stores the weapons that are OFF, so the set is empty on a fresh subject however many hardpoints it
-     * carries, and an id the reader never touched needs no entry at all.
-     */
-    const setWeaponArcs = useCallback((id: string, on: boolean): void => {
-        // Switching ONE cone on opens the master gate if it is shut. Without this the button did
-        // nothing visible - the weapon left the hidden set and the stage pill still vetoed every
-        // cone on the model - which reads as a broken control rather than as a gate.
-        //
-        // Only in this direction. Pressing the master itself is still all-or-nothing, and switching
-        // a single cone OFF must not take the gate down with it: the others are still drawn.
-        if (on) {
-            setFireArcs(true);
-        }
-
-        setHiddenWeapons((current) => {
-            if (current.has(id) !== on) {
-                return current;
-            }
-
-            const next = new Set(current);
-            if (on) {
-                next.delete(id);
-            } else {
-                next.add(id);
-            }
-
-            return next;
-        });
-    }, []);
 
     /**
      * Asks the host for everything the geometry now loaded needs in order to be DRAWN.
@@ -944,46 +883,6 @@ function ModelPreview(): React.JSX.Element {
         },
         [assets],
     );
-
-    /**
-     * Picks the hardpoint a targeting mark stands for, or lets it go.
-     *
-     * Aims the attacker at it, which is what the marks are FOR - they show what can be shot - and
-     * selects its attachment bone so the viewport boxes it too.
-     *
-     * A second click on the same mark clears both again, exactly as a second click on a tree row or
-     * a bone label does. Anything that can be selected has to be UN-selectable from the same
-     * control: the first build only ever selected, so once a mark had been clicked there was no way
-     * back to an unselected ship without going hunting in the tree.
-     */
-    const selectHardpoint = useCallback((hardpointId: string): void => {
-        const bone = sceneRef.current?.hardpoints.find(
-            (h) => h.id === hardpointId,
-        )?.attachBone;
-        const rowId =
-            bone === null || bone === undefined
-                ? undefined
-                : boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
-                      bone.toLowerCase(),
-                  );
-
-        setFireTarget((current) => {
-            const isSame = current === hardpointId;
-
-            // The bone selection travels WITH the target - one press, one meaning - so it is
-            // settled here rather than by a second reducer that could disagree about which hardpoint
-            // is current.
-            if (isSame) {
-                setSelected(new Set());
-                setAnchor(null);
-            } else if (rowId !== undefined) {
-                setSelected(new Set([rowId]));
-                setAnchor(rowId);
-            }
-
-            return isSame ? "hull" : hardpointId;
-        });
-    }, []);
 
     /**
      * Points at a bone from somewhere that is not the tree.
@@ -1093,6 +992,7 @@ function ModelPreview(): React.JSX.Element {
         sceneRef,
         setAlt,
         setTreeItems,
+        subject,
         viewportRef,
     });
     const {
@@ -1100,14 +1000,10 @@ function ModelPreview(): React.JSX.Element {
         destroyed,
         setDestroyed,
         sweeping,
-        setSweeping,
         attacker,
         setAttacker,
         attackerPresets,
         setAttackerPresets,
-        setProjectileSearch,
-        setProjectileNote,
-        setAttackerProjectile,
         setEnergyPool,
         hardpointHealth,
         fireTarget,
@@ -1124,6 +1020,85 @@ function ModelPreview(): React.JSX.Element {
         cards,
         looseWeapons,
     } = combat;
+
+    /**
+     * Switches one weapon's arc on or off.
+     *
+     * Stores the weapons that are OFF, so the set is empty on a fresh subject however many hardpoints it
+     * carries, and an id the reader never touched needs no entry at all.
+     */
+    const setWeaponArcs = useCallback(
+        (id: string, on: boolean): void => {
+            // Switching ONE cone on opens the master gate if it is shut. Without this the button did
+            // nothing visible - the weapon left the hidden set and the stage pill still vetoed every
+            // cone on the model - which reads as a broken control rather than as a gate.
+            //
+            // Only in this direction. Pressing the master itself is still all-or-nothing, and switching
+            // a single cone OFF must not take the gate down with it: the others are still drawn.
+            if (on) {
+                setFireArcs(true);
+            }
+
+            setHiddenWeapons((current) => {
+                if (current.has(id) !== on) {
+                    return current;
+                }
+
+                const next = new Set(current);
+                if (on) {
+                    next.delete(id);
+                } else {
+                    next.add(id);
+                }
+
+                return next;
+            });
+        },
+        [setFireArcs, setHiddenWeapons],
+    );
+
+    /**
+     * Picks the hardpoint a targeting mark stands for, or lets it go.
+     *
+     * Aims the attacker at it, which is what the marks are FOR - they show what can be shot - and
+     * selects its attachment bone so the viewport boxes it too.
+     *
+     * A second click on the same mark clears both again, exactly as a second click on a tree row or
+     * a bone label does. Anything that can be selected has to be UN-selectable from the same
+     * control: the first build only ever selected, so once a mark had been clicked there was no way
+     * back to an unselected ship without going hunting in the tree.
+     */
+    const selectHardpoint = useCallback(
+        (hardpointId: string): void => {
+            const bone = sceneRef.current?.hardpoints.find(
+                (h) => h.id === hardpointId,
+            )?.attachBone;
+            const rowId =
+                bone === null || bone === undefined
+                    ? undefined
+                    : boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
+                          bone.toLowerCase(),
+                      );
+
+            setFireTarget((current) => {
+                const isSame = current === hardpointId;
+
+                // The bone selection travels WITH the target - one press, one meaning - so it is
+                // settled here rather than by a second reducer that could disagree about which hardpoint
+                // is current.
+                if (isSame) {
+                    setSelected(new Set());
+                    setAnchor(null);
+                } else if (rowId !== undefined) {
+                    setSelected(new Set([rowId]));
+                    setAnchor(rowId);
+                }
+
+                return isSame ? "hull" : hardpointId;
+            });
+        },
+        [setFireTarget],
+    );
 
     usePreviewMessages({
         applyBoundCamera,
@@ -1148,37 +1123,14 @@ function ModelPreview(): React.JSX.Element {
         requestMaterialAssets,
         restoredRef,
         sceneRef,
-        setActiveAbilities,
-        setAlt,
-        setAnimation,
-        setAttachmentIssues,
         setAttacker,
         setAttackerPresets,
-        setAttackerProjectile,
-        setBoneFilter,
-        setBoneFilterMode,
-        setCollapsed,
-        setCustomColour,
-        setDestroyed,
         setDetailsRow,
-        setEmitters,
         setEnergyPool,
-        setFaction,
-        setHasWeather,
-        setHiddenEmitters,
-        setHiddenWeapons,
-        setLod,
-        setMode,
-        setModelDetail,
-        setProblems,
-        setProjectileNote,
-        setProjectileSearch,
-        setScene,
-        setSweeping,
-        setTally,
         storedCustomColourRef,
         storedFactionRef,
         storedSubjectRef,
+        subject,
         systemMissing,
         takeSystem,
         viewportRef,
@@ -1199,6 +1151,7 @@ function ModelPreview(): React.JSX.Element {
         // exactly when the answer can change. The viewport ref is deliberately not a dependency -
         // it never changes identity.
         () => viewportRef.current?.shieldMeshesOffShader() ?? [],
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the rows, see above.
         [treeItems],
     );
 
@@ -1348,6 +1301,11 @@ function ModelPreview(): React.JSX.Element {
         translatedOn,
     });
     const { notices, severity, problemsTitle } = noticeState;
+    // What each hardpoint's name in the dock is squiggled with.
+    const hardpointFindings = useMemo(
+        () => worstFindings(notices, (notice) => notice.hardpointId),
+        [notices],
+    );
     const handoff =
         scene === null ? null : handoffFor(scene.kind, scene.sourceFile);
 
@@ -1721,6 +1679,7 @@ function ModelPreview(): React.JSX.Element {
                             emitters={emitters}
                             flyouts={flyouts}
                             groups={groups}
+                            hardpointFindings={hardpointFindings}
                             hardpointList={hardpointList}
                             hiddenEmitters={hiddenEmitters}
                             inspection={inspection}
@@ -1814,4 +1773,8 @@ function ModelPreview(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<ModelPreview />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <ModelPreview />
+    </PartBoundary>,
+);

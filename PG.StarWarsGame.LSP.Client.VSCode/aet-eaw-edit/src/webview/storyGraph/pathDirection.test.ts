@@ -4,11 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-    directionLabel,
-    isPathDirection,
-    PATH_DIRECTIONS,
-} from "./pathDirection";
+import { isPathDirection, PATH_DIRECTIONS } from "./pathDirection";
 
 describe("path directions", () => {
     /**
@@ -24,15 +20,10 @@ describe("path directions", () => {
 
     // One word each, naming the edges kept - the icon carries the direction, so the label need not.
     it("labels each one in a single word", () => {
-        assert.equal(directionLabel("Upstream"), "Incoming");
-        assert.equal(directionLabel("Both"), "Both");
-        assert.equal(directionLabel("Downstream"), "Outgoing");
-    });
-
-    // The wire values the server parses; the default is what the filter always did.
-    it("treats a missing or unknown direction as downstream", () => {
-        assert.equal(directionLabel(undefined), "Outgoing");
-        assert.equal(directionLabel("sideways"), "Outgoing");
+        assert.deepEqual(
+            PATH_DIRECTIONS.map((d) => d.label),
+            ["Incoming", "Both", "Outgoing"],
+        );
     });
 
     it("gives every direction an icon of its own", () => {

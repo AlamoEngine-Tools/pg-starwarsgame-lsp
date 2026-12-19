@@ -27,12 +27,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 247,
-        "G": 201,
-        "B": 13,
-        "A": 255
       }
     },
     {
@@ -47,12 +41,6 @@
         "R": 231,
         "G": 221,
         "B": 67,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
         "A": 255
       }
     },
@@ -69,12 +57,6 @@
         "G": 105,
         "B": 59,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 185,
-        "G": 40,
-        "B": 39,
-        "A": 255
       }
     },
     {
@@ -89,12 +71,6 @@
         "R": 255,
         "G": 255,
         "B": 255,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 24,
-        "G": 133,
-        "B": 251,
         "A": 255
       }
     },
@@ -111,12 +87,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
-        "A": 255
       }
     },
     {
@@ -132,12 +102,6 @@
         "G": 255,
         "B": 255,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 128,
-        "G": 128,
-        "B": 128,
-        "A": 255
       }
     },
     {
@@ -149,12 +113,6 @@
         "A": 255
       },
       "NoColorizationColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
-      },
-      "DisplayFontColor": {
         "R": 153,
         "G": 21,
         "B": 223,
@@ -174,23 +132,10 @@
         "G": 21,
         "B": 223,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
       }
     }
   ],
   "Problems": [],
-  "Tiers": {
-    "WorkspaceRootCount": 2,
-    "HasBaseGamePath": true,
-    "HasExpansionPath": true,
-    "ArchiveCount": 29,
-    "CanResolveShippedAssets": true
-  },
   "AnimationSource": null,
   "Cameras": [],
   "ObjectType": "Walk",
@@ -206,7 +151,6 @@
     "ShieldPoints": 0,
     "TacticalHealth": 400,
     "EnergyCapacity": null,
-    "HardpointHealthTotal": null,
     "DiesWithHardpoints": true,
     "HullVsHardpointsConstraint": 0.2,
     "HullFactors": {
@@ -641,11 +585,7 @@
       "ModelFile": "W_LASER_SMALL.ALO",
       "Width": 0.3,
       "Length": 3,
-      "TextureSlot": "0,0",
-      "LaserColor": null,
       "Speed": 11,
-      "MaxFlightDistance": 400,
-      "MaxRateOfTurn": 0,
       "Damage": 2,
       "DamageType": "Damage_Blaster_Hand",
       "Category": "Laser",
@@ -656,10 +596,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Small_Damage_Land",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Small",
-      "DetonateSfxEvent": "SFX_Infantry_Blaster_Detonation"
+      "BlastAreaDropoffTiers": null
     }
   ],
   "Weapons": [
@@ -671,7 +608,6 @@
       "FireBones": [
         "MuzzleA_00"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Hand_Blaster_Red",
       "Damage": 60,
@@ -686,7 +622,6 @@
       "RechargeSeconds": 0.7,
       "FireModes": [],
       "Turret": null,
-      "FireSfxEvent": null,
       "DeployedConeWidthDegrees": null,
       "DeployedConeHeightDegrees": null
     }

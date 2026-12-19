@@ -158,6 +158,7 @@ export function useSubjectSync({
         scene,
         stats,
         mode,
+        viewportRef,
         fireArcs,
         hiddenWeapons,
         weapons,
@@ -204,6 +205,7 @@ export function useSubjectSync({
         scene,
         stats,
         mode,
+        viewportRef,
         reticlesOn,
         reticleState,
         destroyed,
@@ -228,7 +230,7 @@ export function useSubjectSync({
                 affiliationColour(scene?.factions ?? [], scene?.affiliation),
             ),
         );
-    }, [faction, customColour, scene, stats]);
+    }, [faction, customColour, scene, stats, viewportRef]);
 
     /**
      * Follows the playhead while a clip is loaded.
@@ -257,7 +259,7 @@ export function useSubjectSync({
         }, 50);
 
         return () => clearInterval(tick);
-    }, [mode, animation]);
+    }, [mode, animation, scrubbingRef, setOverlay, setPlayhead, viewportRef]);
 
     return {};
 }

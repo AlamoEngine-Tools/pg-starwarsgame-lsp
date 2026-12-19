@@ -26,9 +26,11 @@ import * as navigationCommands from "./commands/navigation";
 import * as previewCommands from "./commands/preview";
 import * as gameObjectsCommands from "./commands/gameObjects";
 import type { HostDeps } from "./commands/host";
+import { runningProject } from "./commandSteps";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { cfg, resolveFeatureFlags } from "./hostSettings";
 import type { ProjectClient } from "./projectClient";
+import { ownFileWatchers, releaseProject, runPhases } from "./projectLifecycle";
 import { createEditWorkspace } from "./editWorkspace";
 import {
     EFFECTIVE_SCHEME,
@@ -112,6 +114,7 @@ import {
     outcomeOf,
     PgprojMigrationProposal,
     proposalMessage,
+    settleProposal,
 } from "./pgprojMigrationPrompt";
 import {
     PreviewCacheBuildProgress,
@@ -944,12 +947,12 @@ function startProjectClient(
     // file it is told about, so one told about another project's files would index them as its own.
     const fileEvents = multi
         ? []
-        : WATCHED_GLOBS.map((glob) =>
+        : // The project owns them, so its stop disposes them on every path: the client disposes
+          // what it is given on a clean shutdown only, and tied to the extension's lifetime
+          // instead, every restart left the last start's watchers running.
+          ownFileWatchers(project, WATCHED_GLOBS, (glob) =>
               vscode.workspace.createFileSystemWatcher(glob),
           );
-    // The client disposes what it is given, but only on a clean shutdown; tying them to the
-    // extension's own lifetime means a failed start cannot leak OS watchers.
-    context.subscriptions.push(...fileEvents);
 
     // One project writes its protocol trace where it always did; several each get their own.
     const trace = multi
@@ -1170,13 +1173,13 @@ function startProjectClient(
             logLine(
                 `${label}Project migration declined - stopping the language server.`,
             );
-            project.state = "stopped";
-            project.gateway.markStopped();
+            const settled = settleProposal(
+                outcome,
+                () => stopProjectClient(project),
+                () => void notifyWarning(declinedMessage(proposal.fileName)),
+            );
             updateStatus();
-            void lspClient.stop().then(() => {
-                void notifyWarning(declinedMessage(proposal.fileName));
-            });
-            return { accepted: false };
+            return settled;
         },
     );
 
@@ -1204,22 +1207,24 @@ function startProjectClient(
             ],
             ["assets", () => modBrowserProvider?.preload(viewKey(project))],
         ];
-        for (const [phase, load] of phases) {
-            project.state = "loading";
-            project.phase = phase;
-            // Now and then a phase shows a line from elsewhere in the galaxy instead of its own
-            // name: one draw as it starts, and a hit stands for the whole phase. Phases last
-            // seconds now, so a line shown for a moment and taken back was never read.
-            project.gag = pickGag(Math.random);
-            updateStatus();
-            try {
-                await load();
-            } catch (e) {
-                logLine(`${label}Loading ${phase} failed: ${e}`);
-            }
-        }
-        // A reload or a stop that happened meanwhile owns the state now.
-        if (project.state !== "loading") {
+        const finished = await runPhases(phases, {
+            // A stop or a restart during a phase owns the state now: the next phase does not set
+            // it back to loading.
+            stillCurrent: () =>
+                project.client === lspClient && project.state !== "stopped",
+            begin: (phase) => {
+                project.state = "loading";
+                project.phase = phase;
+                // Now and then a phase shows a line from elsewhere in the galaxy instead of its
+                // own name: one draw as it starts, and a hit stands for the whole phase. Phases
+                // last seconds now, so a line shown for a moment and taken back was never read.
+                project.gag = pickGag(Math.random);
+                updateStatus();
+            },
+            failed: (phase, e) =>
+                logLine(`${label}Loading ${phase} failed: ${e}`),
+        });
+        if (!finished || project.state !== "loading") {
             return;
         }
         project.phase = undefined;
@@ -1332,20 +1337,15 @@ async function stopProjectClient(project: ProjectClient): Promise<void> {
     project.client = undefined;
     project.process = undefined;
     project.state = "stopped";
-    for (const watcher of project.dependencyWatchers) {
-        watcher.dispose();
-    }
-    project.dependencyWatchers = [];
     try {
-        await stopClient(client, logLine, {
-            forceKill: () => killServer(child),
-        });
+        // What the project owns goes on every path, a stop that times out included.
+        await releaseProject(project, () =>
+            stopClient(client, logLine, {
+                forceKill: () => killServer(child),
+            }),
+        );
     } finally {
         project.gateway.markStopped();
-        for (const owned of project.owned) {
-            owned.dispose();
-        }
-        project.owned = [];
     }
 }
 
@@ -1841,6 +1841,7 @@ export async function activate(
         resolveProjectKey,
         commandProjectKey,
         locCommandProjectKey,
+        runningProject: (projectKey) => runningProject(projectKey, gatewayFor),
         ownerOf,
         folderProject,
         pickProject,

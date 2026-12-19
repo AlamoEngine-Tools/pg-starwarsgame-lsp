@@ -26,7 +26,6 @@ const PROP: PreviewBreakoffProp = {
     maxLifetimeSeconds: 4,
     attachedParticle: null,
     deathExplosions: null,
-    removeUponDeath: true,
     animations: [],
     particles: [],
 };

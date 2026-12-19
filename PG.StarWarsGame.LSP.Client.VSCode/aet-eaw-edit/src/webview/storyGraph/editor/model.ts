@@ -23,6 +23,7 @@ import { andJunctionId } from "./constants";
 import { type EditorCore } from "./core";
 import { overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { placeFromNeighbours } from "./placement";
 
 export function createModel(
     core: EditorCore,
@@ -258,9 +259,7 @@ export function createModel(
             return false;
         }
         graphModel.clear();
-        const branchByEvent = branchIndex(nodes);
-        const colorFor = (dto: StoryGraphNodeDto): string =>
-            overviewToken(session, dto, branchOfNodeId(dto.id, branchByEvent));
+        const colorFor = coloursOf(nodes);
         for (const dto of nodes) {
             // A node with no stored entry - added since the layout was written, or a junction from
             // before junctions were saved - is left for the placement pass below rather than
@@ -280,58 +279,43 @@ export function createModel(
             });
         }
         // Everything still unplaced - junctions, and events added since the layout was saved - sits
-        // at the midpoint of its neighbours. Some connect only to OTHER unplaced nodes, so iterate
-        // until those chains resolve; anything left over (a cycle or an orphan) lands at the graph
-        // centre - never (0,0), which would stretch the minimap's extent and leave an empty region
-        // you can accidentally pan to.
-        const junctions = nodes.filter((n) => !graphModel.has(n.id));
-        for (let pass = 0; pass < 6; pass++) {
-            let changed = false;
-            for (const dto of junctions) {
-                if (graphModel.has(dto.id)) {
-                    continue;
-                }
-                const pos = modelPlaceNode(dto, edges);
-                if (pos) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: pos.x,
-                        y: pos.y,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                    changed = true;
-                }
-            }
-            if (!changed) {
-                break;
-            }
-        }
-        if (junctions.some((dto) => !graphModel.has(dto.id))) {
-            let cx = 0,
-                cy = 0,
-                n = 0;
-            for (const m of graphModel.values()) {
-                cx += m.x + m.w / 2;
-                cy += m.y + m.h / 2;
-                n += 1;
-            }
-            cx = n ? cx / n : 0;
-            cy = n ? cy / n : 0;
-            for (const dto of junctions) {
-                if (!graphModel.has(dto.id)) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: cx,
-                        y: cy,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                }
-            }
-        }
+        // at the midpoint of its neighbours.
+        placeUnplaced(
+            nodes.filter((n) => !graphModel.has(n.id)),
+            edges,
+            colorFor,
+        );
         return true;
     };
+
+    /** The overview colour of each of `nodes`, by the branch it is on. */
+    const coloursOf = (
+        nodes: StoryGraphNodeDto[],
+    ): ((dto: StoryGraphNodeDto) => string) => {
+        const branchByEvent = branchIndex(nodes);
+        return (dto) =>
+            overviewToken(session, dto, branchOfNodeId(dto.id, branchByEvent));
+    };
+
+    /** Places nodes with no spot of their own from their neighbours - see placeFromNeighbours. */
+    const placeUnplaced = (
+        unplaced: StoryGraphNodeDto[],
+        edges: StoryGraphEdgeDto[],
+        colorFor: (dto: StoryGraphNodeDto) => string,
+    ): void =>
+        placeFromNeighbours(
+            unplaced,
+            graphModel,
+            (dto) => modelPlaceNode(dto, edges),
+            (dto, spot) =>
+                graphModel.set(dto.id, {
+                    dto,
+                    x: spot.x,
+                    y: spot.y,
+                    ...modelSizeFor(dto),
+                    colorToken: colorFor(dto),
+                }),
+        );
 
     // Rebuild the model from a fresh server graph WITHOUT refitting: existing nodes keep their
     // position, new nodes are placed (stored/drop position, else midpoint of neighbours). Used for a
@@ -347,9 +331,7 @@ export function createModel(
             oldPos.set(id, { x: m.x, y: m.y });
         }
         graphModel.clear();
-        const branchByEvent = branchIndex(nodes);
-        const colorFor = (dto: StoryGraphNodeDto): string =>
-            overviewToken(session, dto, branchOfNodeId(dto.id, branchByEvent));
+        const colorFor = coloursOf(nodes);
         const rest: StoryGraphNodeDto[] = [];
         let placedFromDrop = false;
         for (const dto of nodes) {
@@ -390,51 +372,7 @@ export function createModel(
                 rest.push(dto);
             } // new node with no known spot - placed below from its neighbours
         }
-        for (let pass = 0; pass < 6; pass++) {
-            let changed = false;
-            for (const dto of rest) {
-                if (graphModel.has(dto.id)) {
-                    continue;
-                }
-                const pos = modelPlaceNode(dto, edges);
-                if (pos) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: pos.x,
-                        y: pos.y,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                    changed = true;
-                }
-            }
-            if (!changed) {
-                break;
-            }
-        }
-        if (rest.some((dto) => !graphModel.has(dto.id))) {
-            let cx = 0,
-                cy = 0,
-                n = 0;
-            for (const m of graphModel.values()) {
-                cx += m.x + m.w / 2;
-                cy += m.y + m.h / 2;
-                n += 1;
-            }
-            cx = n ? cx / n : 0;
-            cy = n ? cy / n : 0;
-            for (const dto of rest) {
-                if (!graphModel.has(dto.id)) {
-                    graphModel.set(dto.id, {
-                        dto,
-                        x: cx,
-                        y: cy,
-                        ...modelSizeFor(dto),
-                        colorToken: colorFor(dto),
-                    });
-                }
-            }
-        }
+        placeUnplaced(rest, edges, colorFor);
         if (placedFromDrop) {
             saveAllPositions();
         } // persist the drop, like patch() does

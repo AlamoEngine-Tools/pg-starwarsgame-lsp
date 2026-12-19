@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { TREE_KINDS } from "./previewLabels";
+import { useSubjectView } from "./subjectView";
 import {
     type ModelTree,
     type ModelTreeInputs,
@@ -17,7 +18,9 @@ import {
 
 const noop = (): void => undefined;
 
-function inputs(overrides: Partial<ModelTreeInputs>): ModelTreeInputs {
+function inputs(
+    overrides: Partial<Omit<ModelTreeInputs, "subject">>,
+): Omit<ModelTreeInputs, "subject"> {
     return {
         alt: 0,
         hiddenEmitters: new Set(),
@@ -36,10 +39,11 @@ function inputs(overrides: Partial<ModelTreeInputs>): ModelTreeInputs {
 }
 
 /** What the tree holds on the first render, through a component that only calls it. */
-function firstRender(given: ModelTreeInputs): ModelTree {
+function firstRender(given: Omit<ModelTreeInputs, "subject">): ModelTree {
     let seen: ModelTree | undefined;
     const Probe = (): null => {
-        seen = useModelTree(given);
+        const subject = useSubjectView();
+        seen = useModelTree({ ...given, subject });
         return null;
     };
     renderToStaticMarkup(<Probe />);

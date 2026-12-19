@@ -3,18 +3,12 @@
 
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
-using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
-using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
@@ -48,49 +42,13 @@ internal static class LuaImportAnalyzer
         var root = tree.GetRoot();
         var diagnostics = new List<LspDiagnostic>();
 
-        foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
-        {
-            if (call.Expression is not IdentifierNameSyntax { Name: "require" }) continue;
-
-            var requireArg = ExtractStringArg(call);
-            if (requireArg is null) continue;
-
-            // A relative name is searched like any other (measured): a require that reaches no project
-            // script is a real error unless the game ships a script where the name leads.
-            if (LuaRequireResolver.Resolve(requireArg, documents) is null && !names.ScriptsNamed(requireArg).Any())
-                diagnostics.Add(BuildDiagnostic(call, requireArg, messages));
-        }
+        // A relative name is searched like any other (measured): a require that reaches no project
+        // script is a real error unless the game ships a script where the name leads.
+        foreach (var (call, module, _) in LuaRequireCalls.In(root))
+            if (LuaRequireResolver.Resolve(module, documents) is null && !names.ScriptsNamed(module).Any())
+                diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaUnresolvedModule, call.GetLocation(),
+                    messages.Format("LuaImport_CannotFindModule", module)));
 
         return diagnostics;
-    }
-
-    private static string? ExtractStringArg(FunctionCallExpressionSyntax call)
-    {
-        if (call.Argument is StringFunctionArgumentSyntax strArg)
-            return strArg.Expression.Token.ValueText;
-
-        if (call.Argument is ExpressionListFunctionArgumentSyntax exprList &&
-            exprList.Expressions.FirstOrDefault() is LiteralExpressionSyntax lit)
-            return lit.Token.ValueText;
-
-        return null;
-    }
-
-    private static LspDiagnostic BuildDiagnostic(FunctionCallExpressionSyntax call, string requireArg,
-        IMessageCatalog messages)
-    {
-        var span = call.GetLocation().GetLineSpan();
-        var start = span.StartLinePosition;
-        var end = span.EndLinePosition;
-        return new LspDiagnostic
-        {
-            Code = new LspDiagnosticCode(DiagnosticIds.LuaUnresolvedModule.ToString()),
-            Severity = DiagnosticIds.LuaUnresolvedModule.DeclaredLevel.ToLsp(),
-            Message = messages.Format("LuaImport_CannotFindModule", requireArg),
-            Range = new LspRange(
-                new LspPosition(start.Line, start.Character),
-                new LspPosition(end.Line, end.Character)),
-            Source = AppProperties.LspServerId
-        };
     }
 }

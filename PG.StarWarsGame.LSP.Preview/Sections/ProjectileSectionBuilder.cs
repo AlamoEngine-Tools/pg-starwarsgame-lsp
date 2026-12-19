@@ -165,11 +165,7 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
                 model,
                 effective.FloatOf("Projectile_Width"),
                 effective.FloatOf("Projectile_Length"),
-                effective.ValueOf("Projectile_Texture_Slot"),
-                effective.ValueOf("Projectile_Laser_Color"),
                 effective.FloatOf("Max_Speed"),
-                effective.FloatOf("Projectile_Max_Flight_Distance"),
-                effective.FloatOf("Max_Rate_Of_Turn"),
                 effective.FloatOf("Projectile_Damage"),
                 effective.ValueOf("Damage_Type"),
                 effective.ValueOf("Projectile_Category"),
@@ -180,10 +176,7 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
                 effective.FloatOf("Projectile_Blast_Area_Range"),
                 effective.IntOf("Projectile_Blast_Area_Max_Victims"),
                 effective.BoolOf("Projectile_Blast_Area_Dropoff"),
-                effective.IntOf("Projectile_Blast_Area_Dropoff_Tiers"),
-                effective.ValueOf("Projectile_Object_Detonation_Particle"),
-                effective.ValueOf("Projectile_Absorbed_By_Shields_Particle"),
-                effective.ValueOf("Projectile_SFXEvent_Detonate")));
+                effective.IntOf("Projectile_Blast_Area_Dropoff_Tiers")));
         }
 
         return projectiles;

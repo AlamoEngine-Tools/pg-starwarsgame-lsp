@@ -59,7 +59,7 @@ public sealed class XmlIonStunEffectFactProducer(ISchemaProvider schema, IVarian
         var facts = new List<XmlFact>();
         var resolver = new EffectiveObjectResolver(index, schema, tagSource);
         var models = new HardpointBoneModelResolver(index, schema, tagSource);
-        var nodesById = BuildNodeIndex(document.Html);
+        var nodesById = document.NodesByName;
 
         foreach (var symbol in docIndex.Symbols)
         {
@@ -123,20 +123,5 @@ public sealed class XmlIonStunEffectFactProducer(ISchemaProvider schema, IVarian
         var element = list ?? node;
         var (line, column) = document.LineIndex.GetPosition(element.StreamPosition + 1);
         return (line, column, element.Name.Length);
-    }
-
-    private static Dictionary<string, HtmlNode> BuildNodeIndex(HtmlDocument html)
-    {
-        var byId = new Dictionary<string, HtmlNode>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var node in html.DocumentNode.Descendants()
-                     .Where(n => n.NodeType == HtmlNodeType.Element))
-        {
-            var id = XmlUtility.GetNameAttributeValue(node);
-            if (!string.IsNullOrEmpty(id))
-                byId.TryAdd(id, node);
-        }
-
-        return byId;
     }
 }

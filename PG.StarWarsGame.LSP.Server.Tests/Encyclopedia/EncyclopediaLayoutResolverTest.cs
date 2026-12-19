@@ -55,7 +55,6 @@ public sealed class EncyclopediaLayoutResolverTest
         Assert.Equal("Arial Bold", layout.Header.FontName);
         Assert.Equal(new EncyclopediaRgba(192, 192, 192, 200), layout.Body.TextColor);
         Assert.Equal(new EncyclopediaRgba(255, 255, 255, 255), layout.Header.TextColor);
-        Assert.Equal(new EncyclopediaRgba(255, 255, 255, 128), layout.BackdropColor);
     }
 
     // ── the wrap budget ──────────────────────────────────────────────────────
@@ -126,13 +125,12 @@ public sealed class EncyclopediaLayoutResolverTest
     {
         var index = IndexWith("encyclopedia_back");
         var source = new FakeVariantTagSource()
-            .With("encyclopedia_back", Tag("Size", "400 20"), Tag("Color", "10 20 30 40"));
+            .With("encyclopedia_back", Tag("Size", "400 20"));
 
         var layout = Resolve(index, source);
 
         Assert.Equal(400d, layout.Width);
         Assert.Equal(20d, layout.RowHeight);
-        Assert.Equal(new EncyclopediaRgba(10, 20, 30, 40), layout.BackdropColor);
     }
 
     [Fact]
@@ -317,6 +315,32 @@ public sealed class EncyclopediaLayoutResolverTest
         var layout = Resolve(index, source);
 
         Assert.Equal(EncyclopediaTextAlignment.Center, layout.Body.Alignment);
+    }
+
+    /// <summary>The game takes Yes and No for a switch as it takes True and False.</summary>
+    [Theory]
+    [InlineData("Right_Justified", "Yes", EncyclopediaTextAlignment.Right)]
+    [InlineData("Left_Justified", "No", EncyclopediaTextAlignment.Center)]
+    public void Resolve_JustifiedWrittenYesOrNo_ReadsAsTheGame(
+        string tag, string value, string expected)
+    {
+        var source = new FakeVariantTagSource().With("encyclopedia_text", Tag(tag, value));
+
+        Assert.Equal(expected, Resolve(IndexWith("encyclopedia_text"), source).Body.Alignment);
+    }
+
+    /// <summary>A number with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void Resolve_NumbersWithASuffix_ReadAsTheGame()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var source = new FakeVariantTagSource()
+            .With("encyclopedia_text", Tag("Font_Point_Size", "8.5f"), Tag("Size", "56.0f 14"));
+
+        var layout = Resolve(IndexWith("encyclopedia_text"), source);
+
+        Assert.Equal(8.5d, layout.Body.FontPointSize);
+        Assert.Equal(56, layout.Body.WrapChars);
     }
 
     // ── malformed values ─────────────────────────────────────────────────────

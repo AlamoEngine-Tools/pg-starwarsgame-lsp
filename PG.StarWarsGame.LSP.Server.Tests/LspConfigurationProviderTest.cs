@@ -385,25 +385,12 @@ public sealed class LspConfigurationProviderTest : IDisposable
     // ── feature flags ────────────────────────────────────────────────────────
 
     [Fact]
-    public void LoadFrom_NoFeaturesNode_BothFlagsDefaultTrue()
+    public void LoadFrom_NoFeaturesNode_TheFlagDefaultsToTrue()
     {
         var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
             new FakeInstalls(null, null));
         provider.LoadFrom(Json(new { locale = "en" }));
 
-        Assert.True(provider.Current.Features.StoryEditing);
-        Assert.True(provider.Current.Features.StorySimulator);
-    }
-
-    [Fact]
-    public void LoadFrom_StoryEditingDisabled_ParsesFromCamelCaseNode()
-    {
-        var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
-            new FakeInstalls(null, null));
-        provider.LoadFrom(Json(new { features = new { storyEditing = false } }));
-
-        Assert.False(provider.Current.Features.StoryEditing);
-        // The untouched flag keeps its default.
         Assert.True(provider.Current.Features.StorySimulator);
     }
 
@@ -415,7 +402,16 @@ public sealed class LspConfigurationProviderTest : IDisposable
         provider.LoadFrom(Json(new { features = new { storySimulator = false } }));
 
         Assert.False(provider.Current.Features.StorySimulator);
-        Assert.True(provider.Current.Features.StoryEditing);
+    }
+
+    [Fact]
+    public void LoadFrom_AFlagOfAnEarlierVersion_IsIgnored()
+    {
+        var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
+            new FakeInstalls(null, null));
+        provider.LoadFrom(Json(new { features = new { removedFlag = false, storySimulator = false } }));
+
+        Assert.False(provider.Current.Features.StorySimulator);
     }
 
     [Fact]
@@ -427,7 +423,6 @@ public sealed class LspConfigurationProviderTest : IDisposable
         provider.LoadFrom(fakeToken);
 
         Assert.False(provider.Current.Features.StorySimulator);
-        Assert.True(provider.Current.Features.StoryEditing);
     }
 
     [Fact]
@@ -436,19 +431,18 @@ public sealed class LspConfigurationProviderTest : IDisposable
         var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
             new FakeInstalls(null, null));
         var ex = Record.Exception(() =>
-            provider.LoadFrom(Json(new { features = new { storyEditing = "not-a-bool" } })));
+            provider.LoadFrom(Json(new { features = new { storySimulator = "not-a-bool" } })));
 
         Assert.Null(ex);
-        Assert.True(provider.Current.Features.StoryEditing);
         Assert.True(provider.Current.Features.StorySimulator);
     }
 
     [Fact]
     public void Merge_InitOptionsFeaturesWinWholesaleOverFileFeatures()
     {
-        // The file turns the simulator off; init options send a features node that only turns
-        // editing off. The init options node replaces the file node wholesale (the client always
-        // sends the complete resolved object), so the file's flag is gone.
+        // The file turns the simulator off; init options send a features node without the flag. The
+        // init options node replaces the file node wholesale (the client always sends the complete
+        // resolved object), so the file's flag is gone.
         File.WriteAllText(
             Path.Combine(_tempDir, ".pg-lsp.json"),
             """{"Features":{"StorySimulator":false}}""");
@@ -458,10 +452,9 @@ public sealed class LspConfigurationProviderTest : IDisposable
         provider.LoadFrom(Json(new
         {
             workspaceRoot = _tempDir,
-            features = new { storyEditing = false }
+            features = new { }
         }));
 
-        Assert.False(provider.Current.Features.StoryEditing);
         Assert.True(provider.Current.Features.StorySimulator);
     }
 
@@ -470,14 +463,13 @@ public sealed class LspConfigurationProviderTest : IDisposable
     {
         File.WriteAllText(
             Path.Combine(_tempDir, ".pg-lsp.json"),
-            """{"Features":{"StoryEditing":false}}""");
+            """{"Features":{"StorySimulator":false}}""");
 
         var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
             new FakeInstalls(null, null));
         provider.LoadFrom(Json(new { workspaceRoot = _tempDir }));
 
-        Assert.False(provider.Current.Features.StoryEditing);
-        Assert.True(provider.Current.Features.StorySimulator);
+        Assert.False(provider.Current.Features.StorySimulator);
     }
 
     // ── MockFileSystem tests ─────────────────────────────────────────────────

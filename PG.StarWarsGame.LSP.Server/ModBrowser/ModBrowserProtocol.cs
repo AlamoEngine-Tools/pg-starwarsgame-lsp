@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using MediatR;
+using Newtonsoft.Json;
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.LSP.Server.Persistence;
 
@@ -21,6 +22,11 @@ public static class SymbolOutlines
 
     /// <summary>The campaigns, each a page of its factions (#383).</summary>
     public const string Story = "story";
+
+    /// <summary>
+    ///     The outlines in the order a sidebar lists them. One that is not named here stands after these.
+    /// </summary>
+    public static readonly IReadOnlyList<string> InOrder = [GameData, Story, Scripts, Assets, Localisation, Schema];
 }
 
 /// <summary>An outline's pages with their counts, and the project's layers.</summary>
@@ -123,7 +129,11 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
     /// <summary>Where the definition the game uses is; null for one no text file of the project defines.</summary>
     public SymbolLocation? Location { get; init; }
 
-    /// <summary>The object this one is a variant of, from <c>Variant_Of_Existing_Type</c>.</summary>
+    /// <summary>
+    ///     The object this one is a variant of, from <c>Variant_Of_Existing_Type</c>. Read by the preview's
+    ///     header, which sends it.
+    /// </summary>
+    [JsonIgnore]
     public string? VariantOf { get; init; }
 
     /// <summary>What can be done with the entry - the code lens set - each with why when it cannot.</summary>
@@ -337,11 +347,7 @@ public sealed record SetTileLayoutParams(string Page, TileLayout? Layout) : IReq
 /// <summary>The page's layout as it is drawn from now on, and how it stands to the page's catalogue.</summary>
 /// <param name="Layout">The layout the page is drawn with: the one kept, or the default after a reset.</param>
 /// <param name="NewTiles">The catalogue's tiles the layout does not hold.</param>
-/// <param name="RemovedTiles">The layout's tiles the catalogue no longer has.</param>
-public sealed record SetTileLayoutResult(
-    TileLayout Layout,
-    IReadOnlyList<string> NewTiles,
-    IReadOnlyList<string> RemovedTiles);
+public sealed record SetTileLayoutResult(TileLayout Layout, IReadOnlyList<string> NewTiles);
 
 /// <summary>One relation of the relations tile.</summary>
 /// <param name="Relation">The relation's key.</param>

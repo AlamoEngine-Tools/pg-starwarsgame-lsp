@@ -1,8 +1,9 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using JetBrains.Annotations;
 using System.Numerics;
+using System.Runtime.Serialization;
+using JetBrains.Annotations;
 
 namespace PG.StarWarsGame.LSP.Assets.Models;
 
@@ -204,7 +205,11 @@ public sealed record AlamoEmitterProperties
     /// </summary>
     public float WeatherCutoffDistance { get; init; } = 50f;
 
-    /// <summary>Whether the scene's wind disturbances push this emitter's particles.</summary>
+    /// <summary>
+    ///     Whether the scene's wind disturbances push this emitter's particles. Not sent: the preview has
+    ///     none to push with.
+    /// </summary>
+    [IgnoreDataMember]
     public bool WindDisturbance { get; init; }
 
     /// <summary>
@@ -242,8 +247,9 @@ public sealed record AlamoEmitter(
     /// <remarks>
     ///     Editor state, not engine state: the editor moves the emitters of a group together and
     ///     writes the id as an optional chunk of its own (<c>0x0100</c>, after the spawn links and the
-    ///     normal texture). Read so that a file saved there opens, and kept so nothing is dropped.
+    ///     normal texture). Read so that a file saved there opens, and not sent: nothing draws it.
     /// </remarks>
+    [IgnoreDataMember]
     public uint LinkGroup { get; init; }
 
     /// <summary>The track for one channel, or null when the file carried none.</summary>
@@ -282,8 +288,9 @@ public sealed record AlamoParticleContent(
     ///     reader does the same and records it here, because a file that carries data nothing
     ///     applies is worth a line in the preview's problems. The kind says how loud. Recorded as
     ///     data rather than as text, as <see cref="SkippedProperties" /> are: the preview words it,
-    ///     once per chunk per file (#394).
+    ///     once per chunk per file (#394), and sends those words rather than this.
     /// </remarks>
+    [IgnoreDataMember]
     public IReadOnlyList<AlamoSkippedChunk> SkippedChunks { get; init; } = [];
 
     /// <summary>
@@ -295,6 +302,7 @@ public sealed record AlamoParticleContent(
     ///     naming the emitters (#394), and that wording belongs to the preview. Measured over the
     ///     shipped trees: 0x06 on 62 emitters in 36 files, 0x49 on 3 emitters in 2 files.
     /// </remarks>
+    [IgnoreDataMember]
     public IReadOnlyList<AlamoSkippedProperty> SkippedProperties { get; init; } = [];
 }
 

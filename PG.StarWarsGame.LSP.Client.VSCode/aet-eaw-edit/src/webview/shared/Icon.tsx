@@ -66,6 +66,7 @@ import {
     IconEye,
     IconEyeClosed,
     IconEyeDotted,
+    IconFile,
     IconFileCode,
     IconFilter,
     IconFolder,
@@ -133,6 +134,7 @@ import {
     IconSettings,
     IconShadow,
     IconSparkles,
+    IconSquareMinus,
     IconStack2,
     IconStackBack,
     IconStackFront,
@@ -441,6 +443,10 @@ const ICONS = {
     save: IconDeviceFloppy,
     close: IconX,
     check: IconCheck,
+    /** A file a list groups its rows under, as the Problems view groups problems. */
+    file: IconFile,
+    /** Folds every group of a list at once - the Problems view's Collapse All. */
+    collapseAll: IconSquareMinus,
     download: IconCloudDownload,
     open: IconExternalLink,
     moreActions: IconDots,

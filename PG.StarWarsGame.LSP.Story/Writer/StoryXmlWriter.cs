@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Text;
+using PG.StarWarsGame.LSP.Core.Xml;
 using System.Text;
 using PG.StarWarsGame.LSP.Story.Model;
 
@@ -61,7 +62,7 @@ public static class StoryXmlWriter
     }
 
     /// <summary>Removes the event block's full lines.</summary>
-    public static IReadOnlyList<StoryTextEdit> DeleteEvent(string text, StoryEvent storyEvent)
+    public static IReadOnlyList<StoryTextEdit> DeleteEvent(StoryEvent storyEvent)
     {
         return
         [
@@ -115,8 +116,7 @@ public static class StoryXmlWriter
     ///     one atomic edit set. The graph editor's immutable-type rule: changing a type means
     ///     clearing it (params included, so nothing stale survives) and attaching a new one.
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(
-        string text, StoryEvent storyEvent, string prefix)
+    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(StoryEvent storyEvent, string prefix)
     {
         var isEvent = string.Equals(prefix, "Event", StringComparison.OrdinalIgnoreCase);
         var typeTag = prefix + "_Type";
@@ -219,14 +219,13 @@ public static class StoryXmlWriter
     ///     gesture doesn't know line indices). Removing the last token removes the whole line.
     ///     Unknown tokens produce no edits (the handler validates first).
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> RemovePrereq(
-        string text, StoryEvent storyEvent, int? groupIndex, string token)
+    public static IReadOnlyList<StoryTextEdit> RemovePrereq(StoryEvent storyEvent, int? groupIndex, string token)
     {
         if (groupIndex is null)
         {
             var edits = new List<StoryTextEdit>();
             for (var i = 0; i < storyEvent.PrereqGroups.Count; i++)
-                edits.AddRange(RemovePrereq(text, storyEvent, i, token));
+                edits.AddRange(RemovePrereq(storyEvent, i, token));
             return edits;
         }
 
@@ -306,10 +305,13 @@ public static class StoryXmlWriter
         return (storyEvent.Range.StartLine, indent);
     }
 
+    // The slot of a param tag and 0 for any other: orders the slots of one rank among themselves.
     private static int ParamPosition(string tagName)
     {
-        var digits = tagName.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray();
-        return digits.Length > 0 && int.TryParse(digits, out var n) ? n : 0;
+        return StoryEventTags.TryParamPosition(tagName, StoryEventTags.EventParamPrefix, out var position) ||
+               StoryEventTags.TryParamPosition(tagName, StoryEventTags.RewardParamPrefix, out position)
+            ? position + 1
+            : 0;
     }
 
     private static IReadOnlyList<StoryTextEdit> MergeSamePointInserts(List<StoryTextEdit> edits)

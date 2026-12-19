@@ -54,7 +54,7 @@ export function useInspector({
         }
 
         return viewportRef.current?.inspectionOf(detailsRow) ?? [];
-    }, [detailsRow, treeItems]);
+    }, [detailsRow, treeItems, viewportRef]);
 
     /**
      * Everything the inspector tab needs to describe the row, or null when no row is being
@@ -74,7 +74,7 @@ export function useInspector({
                       modelDetail,
                       modelReference: detailWantedRef.current,
                   },
-        [detailsRow, inspectSources, modelDetail],
+        [detailsRow, inspectSources, modelDetail, detailWantedRef],
     );
 
     /**
@@ -115,7 +115,7 @@ export function useInspector({
                 } satisfies InspectorSubject,
             });
         },
-        [modelDetail],
+        [modelDetail, detailWantedRef, setDetailsRow, viewportRef],
     );
 
     return {

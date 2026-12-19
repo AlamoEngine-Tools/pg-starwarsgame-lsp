@@ -128,6 +128,34 @@ public sealed class LuaGlobalScopeAnalyzerTest
         Assert.Single(result);
     }
 
+    /// <summary>
+    ///     A local <c>foo</c> is no <c>Foo</c>: Lua keeps the two apart, so the require <c>Foo</c> needs is still
+    ///     missing. So is it beside the script's own global <c>foo</c>, which the index - built for XML, where
+    ///     case does not count - files under the same key as the library's <c>Foo</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("local foo = 1\nFoo()", false)]
+    [InlineData("function foo() end\nFoo()", true)]
+    public void Analyze_ANameInAnotherCase_DoesNotHideAMissingRequire(string text, bool scriptDefinesFoo)
+    {
+        var index = AddCurrentDoc(IndexWithLibGlobal("Foo"));
+        if (scriptDefinesFoo)
+        {
+            var own = new GameSymbol("foo", GameSymbolKind.LuaGlobal, null, new FileOrigin(CurrentUri, 0, null), null);
+            index = index with
+            {
+                WorkspaceDefinitions = index.WorkspaceDefinitions.SetItem("Foo",
+                    [.. index.WorkspaceDefinitions["Foo"], own])
+            };
+        }
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+            TestCatalogues.English);
+
+        var missing = Assert.Single(result, d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+        Assert.Contains("'Foo'", missing.Message.Text());
+    }
+
     [Fact]
     public void Analyze_EngineGlobal_IsSkipped_NoDiagnostic()
     {

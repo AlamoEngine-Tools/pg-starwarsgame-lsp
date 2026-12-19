@@ -92,6 +92,30 @@ public sealed class StoryChainScannerTest
         Assert.Equal("Hoth", seed.HomePlanets["Rebel"]);
     }
 
+    /// <summary>A level and an amount written as floats are the whole numbers the game reads.</summary>
+    [Fact]
+    public void Scan_ReadsTheSeedsNumbersAsTheGame()
+    {
+        var resolver = new FakeResolver()
+            .Add(Registry, CampaignRegistry("Campaigns_Test.xml"))
+            .Add("Campaigns_Test.xml",
+                """
+                <Campaigns>
+                  <Campaign Name="Test">
+                    <Rebel_Story_Name>Story_Plots_Rebel.xml</Rebel_Story_Name>
+                    <Starting_Tech_Level> Rebel, 2.0 </Starting_Tech_Level>
+                    <Starting_Credits> Rebel, 5000.0 </Starting_Credits>
+                  </Campaign>
+                </Campaigns>
+                """)
+            .Add("Story_Plots_Rebel.xml", "<Story_Mode_Plots/>");
+
+        var seed = Scan(resolver).Campaigns.Single().Seed;
+
+        Assert.Equal(2, seed.Tech["Rebel"]);
+        Assert.Equal(5000, seed.Credits["Rebel"]);
+    }
+
     /// <summary>
     ///     A registry may name a campaign file in the attribute form, <c>&lt;File filename="..."/&gt;</c>:
     ///     the one metafile reader the indexer and the baseline builder use reads it here too (#308).

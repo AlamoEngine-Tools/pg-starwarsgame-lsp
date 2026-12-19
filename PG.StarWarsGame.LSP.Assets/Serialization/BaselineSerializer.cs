@@ -36,7 +36,6 @@ public static class BaselineSerializer
             BuiltAtMs = baseline.BuiltAt.ToUnixTimeMilliseconds(),
             SourceManifestHash = baseline.SourceManifestHash,
             DynamicEnumValues = ToSerializedArray(baseline.DynamicEnumValues),
-            HardcodedEnumValues = ToSerializedArray(baseline.HardcodedEnumValues),
             FileTypeMap = ToSerializedArray(baseline.FileTypeMap),
             GroupMemberships = ToSerializedGroupMemberships(baseline.GroupMemberships),
             AssetFiles = [.. baseline.AssetFiles.Order(StringComparer.Ordinal)],
@@ -87,7 +86,6 @@ public static class BaselineSerializer
         var symbols = dto.Symbols.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
             .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray(), StringComparer.OrdinalIgnoreCase);
         var enums = FromSerializedArray(dto.DynamicEnumValues);
-        var hardcoded = FromSerializedArray(dto.HardcodedEnumValues);
         var fileTypeMap = FromSerializedArray(dto.FileTypeMap);
         var groupMemberships = FromSerializedGroupMemberships(dto.GroupMemberships);
         var assetFiles = dto.AssetFiles.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +97,7 @@ public static class BaselineSerializer
             e => e.Name, e => e.Values.ToImmutableArray(), StringComparer.OrdinalIgnoreCase);
         // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract - deserialized data; the declared type is not the payload's contract
         var objectTags = FromSerializedObjectTags(dto.ObjectTags ?? []);
-        return new BaselineIndex(symbols, builtAt, dto.SourceManifestHash, enums, hardcoded, fileTypeMap)
+        return new BaselineIndex(symbols, builtAt, dto.SourceManifestHash, enums, fileTypeMap)
         {
             GroupMemberships = groupMemberships,
             AssetFiles = assetFiles,

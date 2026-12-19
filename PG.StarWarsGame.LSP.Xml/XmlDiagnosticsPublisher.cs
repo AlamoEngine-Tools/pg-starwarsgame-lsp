@@ -43,7 +43,8 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     private readonly IFileHelper _fileHelper;
     private readonly IFileTypeRegistry _fileTypeRegistry;
 
-    private readonly ConcurrentDictionary<string, Dictionary<(int Line, int Char), string>> _fixCache = new();
+    private readonly ConcurrentDictionary<string, Dictionary<(int Line, int Char), string>> _fixCache =
+        new(DocumentUris.Comparer);
 
     private readonly IXmlDiagnosticsHandlerRegistry _handlerRegistry;
     private readonly IGameAssetResolver _assets;
@@ -105,7 +106,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         IMessageCatalog messages,
         IAnimationTrackIndex animationTracks,
         ITargetGameSource game)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _iconRepack = iconRepack;
         _modelTextures = modelTextures;
@@ -129,6 +130,9 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     }
 
     protected override string FileExtension => ".xml";
+
+    /// <inheritdoc />
+    protected override bool PublishesClosedDocuments => true;
 
     /// <summary>Documents with a fix-token map; never pruned, so a workspace sweep fills it for every file.</summary>
     public CacheStatistics Snapshot()
@@ -251,6 +255,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         var done = 0;
         var slowestTicks = 0L;
         string? slowestUri = null;
+        var published = new HashSet<string>(DocumentUris.Comparer);
 
         foreach (var uri in index.Documents.Keys)
         {
@@ -274,6 +279,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             swPhase.Restart();
             PublishForDocument(uri, text, index);
             publishTicks += swPhase.ElapsedTicks;
+            published.Add(uri);
 
             if (swPhase.ElapsedTicks > slowestTicks)
             {
@@ -288,6 +294,10 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
                     "Revalidate progress: {Done}/{Total} document(s) after {Elapsed}ms",
                     done, index.Documents.Count, swTotal.ElapsedMilliseconds);
         }
+
+        // A closed file a validation found problems in may be gone since: what this one did not reach
+        // keeps nothing it was sent before.
+        ClearSentExcept(published.Contains);
 
         _logger.LogInformation(
             "Revalidate complete: {Done} document(s) in {Elapsed}ms "
@@ -337,9 +347,9 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     }
 
     /// <summary>
-    ///     XML publishes diagnostics for every indexed document, not only the open ones, so its
-    ///     republish has to cover the same set - refreshing open documents alone would leave stale
-    ///     problems in the panel for files the user has not opened.
+    ///     A workspace validation publishes for every indexed document, not only the open ones, so a
+    ///     republish covers the same set: refreshing open documents alone would leave stale problems on
+    ///     files that are not open.
     /// </summary>
     public override Task RepublishAllAsync(CancellationToken ct)
     {
@@ -386,7 +396,8 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
     private bool IsStoryParserDocument(string documentUri)
     {
-        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri)).Contains("StoryParser");
+        return _fileTypeRegistry.GetTypesForFile(_fileHelper.NormalizeUri(documentUri))
+            .Contains(StoryReferenceTypes.ThreadFileTypeName);
     }
 
     private static Diagnostic ToLspDiagnostic(StoryChainProblem problem, IMessageCatalog messages)

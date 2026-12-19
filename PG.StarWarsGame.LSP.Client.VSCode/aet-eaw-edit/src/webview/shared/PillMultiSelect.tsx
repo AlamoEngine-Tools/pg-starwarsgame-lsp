@@ -14,11 +14,12 @@
 // carries a mark while a pin is kept, and its clear button goes back to the pin rather than to nothing.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { type Enablement } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { PillClear } from "./PillClear";
+import { useMenuDismiss } from "./useMenuDismiss";
 
 export interface PillMultiOption {
     value: string;
@@ -126,28 +127,12 @@ export function PillMultiSelect({
         }
     }, [values]);
 
-    useEffect(() => {
-        if (!listed) {
-            return;
-        }
-
-        const onDown = (event: MouseEvent): void => {
-            if (!frame.current?.contains(event.target as Node)) {
-                setOpen(false);
-            }
-        };
-        const onKey = (event: KeyboardEvent): void => {
-            if (event.key === "Escape") {
-                setOpen(false);
-            }
-        };
-        document.addEventListener("mousedown", onDown);
-        document.addEventListener("keydown", onKey);
-        return () => {
-            document.removeEventListener("mousedown", onDown);
-            document.removeEventListener("keydown", onKey);
-        };
-    }, [listed]);
+    useMenuDismiss(
+        listed,
+        () => [frame.current],
+        () => setOpen(false),
+        { press: true },
+    );
 
     return (
         <div

@@ -24,19 +24,20 @@ namespace PG.StarWarsGame.LSP.Server.Tests.Protocol;
 ///         one of them hangs from.
 ///     </para>
 /// </remarks>
-public sealed class ProtocolMethodContractTest
+public sealed partial class ProtocolMethodContractTest
 {
-    private static readonly string RepoRoot = FindRepoRoot();
-
-    /// <summary>The client's map of every request, <c>src/protocol/requests.ts</c>.</summary>
-    private const string RequestMapFile = "requests.ts";
+    /// <summary>
+    ///     The client's declarations, <c>src/protocol</c>: the map of every request, and the method
+    ///     names several call sites share as constants.
+    /// </summary>
+    private const string DeclarationFolder = "protocol/";
 
     /// <summary>
     ///     Method names the client builds at run time rather than writing out.
     /// </summary>
     /// <remarks>
-    ///     <c>storyGraphPanel.ts</c> composes the simulator's verbs:
-    ///     <c>'aet/storySim' + method.charAt(0).toUpperCase() + method.slice(1)</c>. So fourteen
+    ///     <c>storyGraphSession.ts</c> composes the simulator's verbs:
+    ///     <c>"aet/storySim" + method.charAt(0).toUpperCase() + method.slice(1)</c>. So the simulator's
     ///     server endpoints are called without any of their names appearing in the client, and the
     ///     prefix appears without being a method. A literal-only comparison reports every one of
     ///     those as drift in one direction or the other, which is why the prefix is declared here
@@ -55,6 +56,14 @@ public sealed class ProtocolMethodContractTest
     // ReSharper disable once CollectionNeverUpdated.Local - empty on purpose; see the remarks.
     private static readonly HashSet<string> ServerMethodsNoClientCalls =
         new(StringComparer.Ordinal);
+
+    /// <summary>Story commands the server carries out that no client sends yet.</summary>
+    private static readonly HashSet<string> StoryCommandsNoClientSends = new(StringComparer.Ordinal)
+    {
+        // Plot files and manifests managed from the story graph: the client's half is #554.
+        "createThread", "deleteThread", "setThreadState", "attachLuaScript",
+        "addPlotManifest", "removePlotManifest"
+    };
 
     /// <summary>A request the client makes has somewhere to land.</summary>
     [Fact]
@@ -107,6 +116,26 @@ public sealed class ProtocolMethodContractTest
         Assert.DoesNotContain("aet/storySimStart", ClientCallers());
     }
 
+    /// <summary>A method name declared as a constant is called where the constant is used, nowhere else.</summary>
+    /// <remarks>
+    ///     The constants sit in the files beside the map. Read as callers, they would keep an endpoint
+    ///     passing after its last call site went, as the map would.
+    /// </remarks>
+    [Theory]
+    [InlineData("request(GET_THING, { id });", true)]
+    [InlineData("request(\"aet/getThing\", { id });", true)]
+    [InlineData("request(GET_THING_ELSE, { id });", false)]
+    [InlineData("", false)]
+    public void AMethodNameConstant_IsADeclaration_AndItsUseACall(string page, bool called)
+    {
+        var callers = CallersIn([
+            new ClientFile("protocol/thing.ts", "export const GET_THING = \"aet/getThing\";"),
+            new ClientFile("page.ts", "import {\n    GET_THING,\n} from \"./protocol/thing\";\n" + page)
+        ]);
+
+        Assert.Equal(called ? ["aet/getThing"] : [], callers);
+    }
+
     /// <summary>
     ///     The source scan sees everything the attributes declare.
     /// </summary>
@@ -136,6 +165,31 @@ public sealed class ProtocolMethodContractTest
             + $"{string.Join(", ", missed)}. The scan's regex no longer matches how they are written.");
     }
 
+    /// <summary>A story command the server carries out is sent by the client, or named as waiting for it.</summary>
+    /// <remarks>
+    ///     Every story edit travels through one method, so the method names above say nothing about a
+    ///     command whose last sender went. The list is exact: a command the client starts to send
+    ///     leaves it.
+    /// </remarks>
+    [Fact]
+    public void EveryStoryCommand_IsSentByTheClientOrNamedAsWaiting()
+    {
+        var executor = File.ReadAllText(Path.Combine(
+            RepositoryFiles.Root, "PG.StarWarsGame.LSP.Server", "Story", "StoryCommandExecutor.cs"));
+        var dispatch = CommandDispatch().Match(executor);
+        Assert.True(dispatch.Success, "StoryCommandExecutor no longer dispatches on request.Kind in one switch.");
+        var kinds = Word().Matches(dispatch.Value).Select(m => m.Groups["word"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("createEvent", kinds);
+
+        var sent = ClientFiles().Where(f => !f.IsDeclaration)
+            .SelectMany(f => Word().Matches(f.Text)).Select(m => m.Groups["word"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.Equal(StoryCommandsNoClientSends.Order(StringComparer.Ordinal),
+            kinds.Where(k => !sent.Contains(k)).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>A declared dynamic prefix still stands for real endpoints.</summary>
     /// <remarks>
     ///     A prefix exempts every server method beneath it, so one left behind after its endpoints
@@ -158,8 +212,8 @@ public sealed class ProtocolMethodContractTest
     /// <summary>Every <c>aet/*</c> name the server project spells, however it is declared.</summary>
     private static HashSet<string> ServerMethods()
     {
-        var root = Path.Combine(RepoRoot, "PG.StarWarsGame.LSP.Server");
-        var methods = Scan(root, ["*.cs"], @"""(aet/[A-Za-z]+)""", _ => false);
+        var root = Path.Combine(RepositoryFiles.Root, "PG.StarWarsGame.LSP.Server");
+        var methods = NamesIn(Sources(root, "*.cs").Select(f => f.Text));
 
         Assert.NotEmpty(methods);
         return methods;
@@ -175,45 +229,59 @@ public sealed class ProtocolMethodContractTest
     /// </remarks>
     private static HashSet<string> ClientMethods()
     {
-        return ClientNames(_ => false);
-    }
-
-    /// <summary>
-    ///     Every <c>aet/*</c> name a call site of the shipped client spells: the same scan without
-    ///     the request map, which lists every method whether anything calls it or not.
-    /// </summary>
-    private static HashSet<string> ClientCallers()
-    {
-        return ClientNames(f => f.Equals(RequestMapFile, StringComparison.Ordinal));
-    }
-
-    private static HashSet<string> ClientNames(Func<string, bool> skip)
-    {
-        var root = Path.Combine(
-            RepoRoot, "PG.StarWarsGame.LSP.Client.VSCode", "aet-eaw-edit", "src");
-        // Either quote: the client is formatted by Prettier, whose default is double quotes.
-        var methods = Scan(root, ["*.ts", "*.tsx"], @"[""'](aet/[A-Za-z]+)[""']",
-            f => f.Contains(".test.", StringComparison.Ordinal) || skip(f));
+        var methods = NamesIn(ClientFiles().Select(f => f.Text));
 
         Assert.NotEmpty(methods);
         return methods;
     }
 
-    private static HashSet<string> Scan(
-        string root, string[] patterns, string regex, Func<string, bool> skip)
+    /// <summary>
+    ///     Every <c>aet/*</c> name a call site of the shipped client spells, itself or through a
+    ///     constant: the same scan without the declarations, which list a method whether anything calls
+    ///     it or not.
+    /// </summary>
+    private static HashSet<string> ClientCallers()
+    {
+        var methods = CallersIn([.. ClientFiles()]);
+
+        Assert.NotEmpty(methods);
+        return methods;
+    }
+
+    private static HashSet<string> CallersIn(IReadOnlyList<ClientFile> files)
+    {
+        var constants = files.Where(f => f.IsDeclaration)
+            .SelectMany(f => NameConstant().Matches(f.Text))
+            .ToDictionary(m => m.Groups["constant"].Value, m => m.Groups["method"].Value, StringComparer.Ordinal);
+
+        // An import brings a constant in; only what follows can use it.
+        var bodies = files.Where(f => !f.IsDeclaration).Select(f => Import().Replace(f.Text, "")).ToList();
+        var found = NamesIn(bodies);
+        found.UnionWith(bodies.SelectMany(b => Identifier().Matches(b))
+            .Select(word => constants.GetValueOrDefault(word.Value))
+            .OfType<string>());
+        return found;
+    }
+
+    private static HashSet<string> NamesIn(IEnumerable<string> texts)
+    {
+        return texts.SelectMany(t => MethodName().Matches(t)).Select(m => m.Groups["method"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private static IEnumerable<ClientFile> ClientFiles()
+    {
+        return Sources(RepositoryFiles.ClientSources, "*.ts", "*.tsx")
+            .Where(f => !Path.GetFileName(f.Path).Contains(".test.", StringComparison.Ordinal));
+    }
+
+    private static IEnumerable<ClientFile> Sources(string root, params string[] patterns)
     {
         Assert.True(Directory.Exists(root), $"Source root not found: {root}");
 
-        var found = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pattern in patterns)
-        foreach (var file in Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories))
-        {
-            if (skip(Path.GetFileName(file))) continue;
-            foreach (Match m in Regex.Matches(File.ReadAllText(file), regex))
-                found.Add(m.Groups[1].Value);
-        }
-
-        return found;
+        return patterns
+            .SelectMany(p => Directory.EnumerateFiles(root, p, SearchOption.AllDirectories))
+            .Select(f => new ClientFile(Path.GetRelativePath(root, f).Replace('\\', '/'), File.ReadAllText(f)));
     }
 
     private static bool IsDynamicPrefix(string method, HashSet<string> server)
@@ -225,13 +293,28 @@ public sealed class ProtocolMethodContractTest
                                   && m.StartsWith(method, StringComparison.Ordinal));
     }
 
-    private static string FindRepoRoot()
+    // Either quote: the client is formatted by Prettier, whose default is double quotes.
+    [GeneratedRegex("""["'](?<method>aet/[A-Za-z]+)["']""")]
+    private static partial Regex MethodName();
+
+    [GeneratedRegex("""export const (?<constant>\w+)\s*=\s*["'](?<method>aet/[A-Za-z]+)["']""")]
+    private static partial Regex NameConstant();
+
+    [GeneratedRegex(@"^import\b[^;]*;", RegexOptions.Multiline)]
+    private static partial Regex Import();
+
+    [GeneratedRegex(@"\b[A-Z][A-Z0-9_]*\b")]
+    private static partial Regex Identifier();
+
+    [GeneratedRegex(@"request\.Kind switch.*?_ =>", RegexOptions.Singleline)]
+    private static partial Regex CommandDispatch();
+
+    [GeneratedRegex("""["'](?<word>[A-Za-z]+)["']""")]
+    private static partial Regex Word();
+
+    /// <summary>A source file: its path beneath the scanned folder, with forward slashes, and its text.</summary>
+    private sealed record ClientFile(string Path, string Text)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "PG.StarWarsGame.LSP.slnx")))
-            dir = dir.Parent;
-        return dir?.FullName
-               ?? throw new InvalidOperationException(
-                   "Could not locate repo root (PG.StarWarsGame.LSP.slnx) above the test output directory.");
+        public bool IsDeclaration => Path.StartsWith(DeclarationFolder, StringComparison.Ordinal);
     }
 }

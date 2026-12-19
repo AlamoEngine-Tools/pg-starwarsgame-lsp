@@ -8,6 +8,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -34,7 +35,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
     ///         <c>synchronize.fileEvents</c>, and that copy is the one that actually creates the
     ///         watchers - this registration was never delivered, so for a long time nothing watched
     ///         anything and every on-disk reaction only ran at startup. Change one list, change the
-    ///         other.
+    ///         other: a test compares the two.
     ///     </para>
     ///     <para>
     ///         The asset globs are the catalog's own extension list. A loose texture or model is
@@ -58,6 +59,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
     private readonly IFileHelper _fileHelper;
     private readonly IMegArchiveSet _archives;
+    private readonly IReadOnlyList<IAssetFileCache> _fileCaches;
     private readonly IGameIndexService _indexService;
     private readonly IWorkspaceIndexer _indexer;
     private readonly ILogger<GameDidChangeWatchedFilesHandler> _logger;
@@ -81,12 +83,14 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         IPreviewAssetFingerprints previewAssets,
         IPreviewCacheBuilder previewCache,
         IMegArchiveSet archives,
+        IEnumerable<IAssetFileCache> fileCaches,
         ILogger<GameDidChangeWatchedFilesHandler> logger)
     {
         _startupGate = startupGate;
         _previewAssets = previewAssets;
         _previewCache = previewCache;
         _archives = archives;
+        _fileCaches = [.. fileCaches];
         _walks = walks;
         _indexService = indexService;
         _workspaceHost = workspaceHost;
@@ -184,24 +188,25 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
                         continue;
                 }
 
+                // A dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml) re-scans the
+                // enum catalog so referencing tags re-validate against the new value set, a deleted one too:
+                // its values go with it.
+                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
+                var enumSource = path is not null && enumSourceFileNames.Contains(GamePaths.FileName(path));
+
                 if (change.Type == FileChangeType.Deleted)
                 {
                     _indexService.RemoveDocument(uri);
+                    if (enumSource) dynamicEnumsChanged = true;
                     continue;
                 }
 
                 if (path is null) continue;
 
-                // A changed dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml)
-                // re-scans the enum catalog so referencing tags re-validate against the new value set —
-                // no IGameDocumentParser understands these files, so routing them through the generic
-                // path below is always a silent no-op.
-                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
-                if (enumSourceFileNames.Contains(_fileHelper.FileSystem.Path.GetFileName(path)))
-                {
+                // And it goes on to be indexed: gameconstants.xml is a document of its own, whose values the
+                // index serves.
+                if (enumSource)
                     dynamicEnumsChanged = true;
-                    continue;
-                }
 
                 // Opened documents are kept in sync by didOpen/didChange - skip them.
                 if (_workspaceHost.TryGet(uri, out _)) continue;
@@ -226,7 +231,12 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (archivesChanged)
             _archives.Invalidate();
         if (changedAssets is not null)
+        {
             _previewAssets.Forget(changedAssets);
+            // What the checks read of a model or clip - its textures, a clip's bones - is cached by name.
+            foreach (var cache in _fileCaches)
+                cache.Forget(changedAssets);
+        }
 
         // Run after the bulk scope has closed so the reload's own indexing (and its project-cache
         // snapshots, which read Current after their inner scope) see the merged index rather than
@@ -241,8 +251,14 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             return;
         }
 
+        var config = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
         if (assetsChanged)
-            _indexer.ApplyAssetCatalog(_reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty);
+            _indexer.ApplyAssetCatalog(config);
+
+        // The bones, parts, proxies and textures the checks read come from the model catalog, which only a
+        // full reload rebuilt: a changed model is read again on its own.
+        if (changedAssets is not null)
+            _indexer.RefreshModels(changedAssets, config);
 
         if (dynamicEnumsChanged)
             _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);
@@ -273,10 +289,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-            var filePath = anchorIdx >= 0 ? sourceFile[..anchorIdx] : sourceFile;
-            names.Add(_fileHelper.FileSystem.Path.GetFileName(filePath.Replace('/', '\\')));
+            names.Add(enumDef.SourceFileName!);
         }
 
         return names;
@@ -294,8 +307,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (string.IsNullOrEmpty(directory)) return false;
 
         var directoryUri = _fileHelper.PathToFileUri(directory).TrimEnd('/');
-        return textRoots.Any(root => string.Equals(
-            _fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri, StringComparison.Ordinal));
+        return textRoots.Any(root => DocumentUris.Same(_fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri));
     }
 
     // Whether a change moves which files the game loads or which copy it opens: an edited registry

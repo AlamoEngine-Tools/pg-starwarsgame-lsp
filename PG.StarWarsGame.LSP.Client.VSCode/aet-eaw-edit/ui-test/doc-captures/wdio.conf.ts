@@ -79,9 +79,8 @@ export const config: WebdriverIO.Config = {
                     "workbench.colorTheme": COLOR_THEMES[theme],
                     "workbench.secondarySideBar.defaultVisibility": "hidden",
                     "workbench.layoutControl.enabled": false,
-                    // The story captures run the simulator and the editor; no other capture shows either.
+                    // The story captures run the simulator; no other capture shows it.
                     "aet-eaw-edit.experimental.storySimulator": true,
-                    "aet-eaw-edit.experimental.storyEditing": true,
                     "editor.fontSize": 14,
                     "editor.minimap.enabled": false,
                     "breadcrumbs.enabled": true,

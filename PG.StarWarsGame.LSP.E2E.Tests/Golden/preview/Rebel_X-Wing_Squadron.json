@@ -17,12 +17,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 247,
-        "G": 201,
-        "B": 13,
-        "A": 255
       }
     },
     {
@@ -37,12 +31,6 @@
         "R": 231,
         "G": 221,
         "B": 67,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
         "A": 255
       }
     },
@@ -59,12 +47,6 @@
         "G": 105,
         "B": 59,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 185,
-        "G": 40,
-        "B": 39,
-        "A": 255
       }
     },
     {
@@ -79,12 +61,6 @@
         "R": 255,
         "G": 255,
         "B": 255,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 24,
-        "G": 133,
-        "B": 251,
         "A": 255
       }
     },
@@ -101,12 +77,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
-        "A": 255
       }
     },
     {
@@ -122,12 +92,6 @@
         "G": 255,
         "B": 255,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 128,
-        "G": 128,
-        "B": 128,
-        "A": 255
       }
     },
     {
@@ -139,12 +103,6 @@
         "A": 255
       },
       "NoColorizationColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
-      },
-      "DisplayFontColor": {
         "R": 153,
         "G": 21,
         "B": 223,
@@ -164,12 +122,6 @@
         "G": 21,
         "B": 223,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
       }
     }
   ],
@@ -184,13 +136,6 @@
       "HardpointId": null
     }
   ],
-  "Tiers": {
-    "WorkspaceRootCount": 2,
-    "HasBaseGamePath": true,
-    "HasExpansionPath": true,
-    "ArchiveCount": 29,
-    "CanResolveShippedAssets": true
-  },
   "AnimationSource": null,
   "Cameras": [],
   "ObjectType": null,
@@ -203,7 +148,6 @@
     "ShieldPoints": null,
     "TacticalHealth": null,
     "EnergyCapacity": null,
-    "HardpointHealthTotal": null,
     "DiesWithHardpoints": true,
     "HullVsHardpointsConstraint": 0.2,
     "HullFactors": {},

@@ -33,6 +33,7 @@ import {
     LOC_CATEGORY,
 } from "./protocol";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import type { ConvertibleFormat } from "./shared/localisationFormats";
 import { sentence, writtenElsewhere } from "./shared/messageText";
 
 /**
@@ -428,7 +429,9 @@ export class LocalisationSession {
      * Delegated to the command rather than requested here, so the palette entry and this button are
      * the same code path - including how the outcome is reported.
      */
-    private async _convertFormat(targetFormat: string): Promise<void> {
+    private async _convertFormat(
+        targetFormat: ConvertibleFormat,
+    ): Promise<void> {
         await vscode.commands.executeCommand(
             "aet-eaw-edit.lsp.convertLocalisationFormat",
             {

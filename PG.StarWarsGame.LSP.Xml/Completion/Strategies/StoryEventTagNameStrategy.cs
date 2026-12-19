@@ -28,7 +28,7 @@ internal sealed class StoryEventTagNameStrategy : IXmlTagNameCompletionStrategy
         var doc = new HtmlDocument();
         doc.LoadHtml(ctx.Text);
 
-        var storyCtx = StoryEventCompletionContextReader.Read(doc, ctx.LineIndex, ctx.Character);
+        var storyCtx = StoryEventCompletionContextReader.Read(doc, ctx.LineIndex);
         var eventDef = storyCtx.EventType is not null
             ? ctx.Schema.GetEnum("StoryEventType")?.Values
                 .FirstOrDefault(v => string.Equals(v.Name, storyCtx.EventType, StringComparison.OrdinalIgnoreCase))

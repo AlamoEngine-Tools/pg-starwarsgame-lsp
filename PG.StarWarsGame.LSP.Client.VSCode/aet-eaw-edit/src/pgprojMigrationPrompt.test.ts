@@ -12,6 +12,7 @@ import {
     diffTitle,
     outcomeOf,
     proposalMessage,
+    settleProposal,
 } from "./pgprojMigrationPrompt";
 
 const proposal = {
@@ -129,5 +130,59 @@ describe("the texts", () => {
         } finally {
             l10n.config({ contents: {} });
         }
+    });
+});
+
+/**
+ * A decline stopped the client directly: no catch and no kill, which the project's own stop exists
+ * to provide, and the project kept its watchers and channels.
+ */
+describe("settling a proposal", () => {
+    it("stops the project through its own stop on a decline, and says why once it has", async () => {
+        const steps: string[] = [];
+        let stopped: () => void = () => undefined;
+
+        const answer = settleProposal(
+            "decline",
+            () => {
+                steps.push("stop");
+                return new Promise<void>((resolve) => (stopped = resolve));
+            },
+            () => steps.push("warn"),
+        );
+
+        assert.deepEqual(answer, { accepted: false });
+        assert.deepEqual(steps, ["stop"]);
+        stopped();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(steps, ["stop", "warn"]);
+    });
+
+    it("says why when the stop failed as well", async () => {
+        const steps: string[] = [];
+
+        settleProposal(
+            "decline",
+            async () => {
+                throw new Error("Stopping the server timed out");
+            },
+            () => steps.push("warn"),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.deepEqual(steps, ["warn"]);
+    });
+
+    it("stops nothing on an accept", () => {
+        const steps: string[] = [];
+
+        const answer = settleProposal(
+            "accept",
+            async () => void steps.push("stop"),
+            () => steps.push("warn"),
+        );
+
+        assert.deepEqual(answer, { accepted: true });
+        assert.deepEqual(steps, []);
     });
 });

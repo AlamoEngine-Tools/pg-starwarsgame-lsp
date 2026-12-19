@@ -11,10 +11,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
 using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
@@ -378,6 +375,30 @@ public sealed class ImportLocalisationProjectCommandHandlerTest
         Assert.False(mockFs.Directory.Exists("/mod/data/text2"));
     }
 
+    // A source format the command does not know used to be read as CSV: registered, the folder's
+    // .csv files went into the project under a format nothing reads; converted, they were read as
+    // nothing and an empty file was written.
+    [Theory]
+    [InlineData("Json", null)]
+    [InlineData("Csv", "data/text2")]
+    public async Task Handle_UnknownSourceFormat_TellsTheUserAndChangesNothing(string targetFormat,
+        string? targetDirectory)
+    {
+        var mockFs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            ["/mod/data/text/mastertextfile.csv"] = new("key,ENGLISH\nTEXT_A,Hello\n")
+        });
+        var (handler, reload, writer, notifier) = BuildHandler(mockFs);
+
+        await handler.Handle(Request("Json", "/mod/data/text", targetFormat, targetDirectory),
+            CancellationToken.None);
+
+        Assert.Null(writer.LastCall);
+        Assert.False(reload.FullyReloaded);
+        Assert.False(mockFs.Directory.Exists("/mod/data/text2"));
+        Assert.Contains("'Json'", Assert.Single(notifier.Errors), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Handle_DifferentFormat_MultipleSourceFiles_AllKeysMerged()
     {
@@ -524,28 +545,24 @@ public sealed class ImportLocalisationProjectCommandHandlerTest
         var reload = new SpyReloadService { LastWorkspaceConfig = config };
         var writer = new SpyFileWriter();
         var notifier = new RecordingUserNotifier();
+        var fileHelper = new FileHelper(mockFs);
+        var configuration = lspConfig ?? new FakeLspConfigurationProvider();
         var seedWriter = new LocalisationSeedFileWriter(
-            sp.GetRequiredService<ICsvTranslationExporter>(),
-            sp.GetRequiredService<IXmlTranslationExporter>(),
-            sp.GetRequiredService<IPropertiesTranslationExporter>(),
+            ActivatorUtilities.CreateInstance<LocalisationFileExporter>(sp, fileHelper, configuration),
             sp.GetRequiredService<ILanguageService>(),
-            new FileHelper(mockFs),
-            lspConfig ?? new FakeLspConfigurationProvider());
+            fileHelper,
+            configuration);
 
         var handler = new ImportLocalisationProjectCommandHandler(
-            sp.GetRequiredService<ICsvTranslationImporter>(),
-            sp.GetRequiredService<IXmlTranslationImporter>(),
-            sp.GetRequiredService<IPropertiesTranslationImporter>(),
-            sp.GetRequiredService<IDatTranslationImporter>(),
-            sp.GetRequiredService<IDatService>(),
+            ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, fileHelper, configuration),
             sp.GetRequiredService<ITranslationDatabaseFactory>(),
             sp.GetRequiredService<ILanguageService>(),
             seedWriter,
-            new FileHelper(mockFs),
+            fileHelper,
             reload,
             writer,
             NullLogger<ImportLocalisationProjectCommandHandler>.Instance,
-            lspConfig ?? new FakeLspConfigurationProvider(),
+            configuration,
             notifier, TestCatalogues.English);
 
         return (handler, reload, writer, notifier);
@@ -554,7 +571,6 @@ public sealed class ImportLocalisationProjectCommandHandlerTest
     private sealed class SpyReloadService : IModProjectReloadService
     {
         public bool FullyReloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

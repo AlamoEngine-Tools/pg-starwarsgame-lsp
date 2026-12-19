@@ -115,7 +115,6 @@ public sealed class BaselineBootstrapperTest
             ]),
             DateTimeOffset.UtcNow, "testhash",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty));
     }
 

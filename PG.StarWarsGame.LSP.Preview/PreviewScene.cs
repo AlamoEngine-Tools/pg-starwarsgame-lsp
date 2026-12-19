@@ -235,7 +235,6 @@ public sealed record PreviewScene(
     IReadOnlyList<PreviewHardpoint> Hardpoints,
     IReadOnlyList<PreviewFaction> Factions,
     IReadOnlyList<PreviewProblem> Problems,
-    GameAssetTiers Tiers,
     string? AnimationSource = null,
     IReadOnlyList<PreviewParticle>? Particles = null,
     // The animation files that belong to this subject's model, by filename.
@@ -435,9 +434,9 @@ public sealed record PreviewScene(
     public IReadOnlyList<string> Animations { get; init; } = Animations ?? [];
 
     /// <summary>The scene for a subject that does not resolve at all.</summary>
-    public static PreviewScene NotFound(string subject, string message, GameAssetTiers tiers)
+    public static PreviewScene NotFound(string subject, string message)
     {
         return new PreviewScene(PreviewSceneKind.Object, subject, [], [], [],
-            [PreviewProblem.Of(DiagnosticIds.PreviewSubjectNotFound, message)], tiers);
+            [PreviewProblem.Of(DiagnosticIds.PreviewSubjectNotFound, message)]);
     }
 }

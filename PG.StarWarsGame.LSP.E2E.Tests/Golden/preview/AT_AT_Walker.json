@@ -27,12 +27,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 247,
-        "G": 201,
-        "B": 13,
-        "A": 255
       }
     },
     {
@@ -47,12 +41,6 @@
         "R": 231,
         "G": 221,
         "B": 67,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
         "A": 255
       }
     },
@@ -69,12 +57,6 @@
         "G": 105,
         "B": 59,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 185,
-        "G": 40,
-        "B": 39,
-        "A": 255
       }
     },
     {
@@ -89,12 +71,6 @@
         "R": 255,
         "G": 255,
         "B": 255,
-        "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 24,
-        "G": 133,
-        "B": 251,
         "A": 255
       }
     },
@@ -111,12 +87,6 @@
         "G": 221,
         "B": 67,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 255,
-        "G": 128,
-        "B": 0,
-        "A": 255
       }
     },
     {
@@ -132,12 +102,6 @@
         "G": 255,
         "B": 255,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 128,
-        "G": 128,
-        "B": 128,
-        "A": 255
       }
     },
     {
@@ -149,12 +113,6 @@
         "A": 255
       },
       "NoColorizationColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
-      },
-      "DisplayFontColor": {
         "R": 153,
         "G": 21,
         "B": 223,
@@ -174,23 +132,10 @@
         "G": 21,
         "B": 223,
         "A": 255
-      },
-      "DisplayFontColor": {
-        "R": 153,
-        "G": 21,
-        "B": 223,
-        "A": 255
       }
     }
   ],
   "Problems": [],
-  "Tiers": {
-    "WorkspaceRootCount": 2,
-    "HasBaseGamePath": true,
-    "HasExpansionPath": true,
-    "ArchiveCount": 29,
-    "CanResolveShippedAssets": true
-  },
   "AnimationSource": null,
   "Cameras": [],
   "ObjectType": "Walk",
@@ -209,7 +154,6 @@
     "ShieldPoints": null,
     "TacticalHealth": 1000,
     "EnergyCapacity": 999,
-    "HardpointHealthTotal": null,
     "DiesWithHardpoints": true,
     "HullVsHardpointsConstraint": 0.2,
     "HullFactors": {
@@ -464,7 +408,6 @@
       "DamageType": "Damage_Cable_Attack",
       "ObjectId": "AT_AT_Walker_Cable_Attack_Death_Clone",
       "ModelFile": "EV_AT-AT.ALO",
-      "PlaysIdle": false,
       "ScaleFactor": 1.75,
       "PersistenceSeconds": 15,
       "FadeSeconds": null,
@@ -810,7 +753,6 @@
       "DamageType": "Damage_Normal",
       "ObjectId": "AT_AT_Walker_Death_Clone_00",
       "ModelFile": "EV_AT-AT.ALO",
-      "PlaysIdle": false,
       "ScaleFactor": 1.75,
       "PersistenceSeconds": 15,
       "FadeSeconds": null,
@@ -1156,7 +1098,6 @@
       "DamageType": "Damage_Normal",
       "ObjectId": "AT_AT_Walker_Death_Clone_01",
       "ModelFile": "EV_AT-AT.ALO",
-      "PlaysIdle": false,
       "ScaleFactor": 1.75,
       "PersistenceSeconds": 15,
       "FadeSeconds": null,
@@ -1502,7 +1443,6 @@
       "DamageType": "Damage_Normal",
       "ObjectId": "AT_AT_Walker_Death_Clone_02",
       "ModelFile": "EV_AT-AT.ALO",
-      "PlaysIdle": false,
       "ScaleFactor": 1.75,
       "PersistenceSeconds": 15,
       "FadeSeconds": null,
@@ -2033,11 +1973,7 @@
       "ModelFile": "W_LASER_MEDIUM.ALO",
       "Width": 1,
       "Length": 10.4,
-      "TextureSlot": "0,0",
-      "LaserColor": null,
       "Speed": 30,
-      "MaxFlightDistance": 1200,
-      "MaxRateOfTurn": 0,
       "Damage": 25,
       "DamageType": "Damage_ATAT",
       "Category": "Laser",
@@ -2048,10 +1984,7 @@
       "BlastAreaRange": null,
       "BlastAreaMaxVictims": null,
       "BlastAreaDropoff": false,
-      "BlastAreaDropoffTiers": null,
-      "DetonationParticles": "Large_Damage_Land",
-      "ShieldAbsorbParticles": "Projectile_Shield_Absorb_Large",
-      "DetonateSfxEvent": null
+      "BlastAreaDropoffTiers": null
     }
   ],
   "Weapons": [
@@ -2064,7 +1997,6 @@
         "MuzzleA_00",
         "MuzzleA_01"
       ],
-      "FirePointMode": "CycleBones",
       "FiresForward": false,
       "ProjectileType": "Proj_Ground_Laser_Cannon_Red_ATAT",
       "Damage": 100,
@@ -2088,7 +2020,6 @@
         "DeployedElevateExtentDegrees": 180,
         "RestPitch": null
       },
-      "FireSfxEvent": null,
       "DeployedConeWidthDegrees": 360,
       "DeployedConeHeightDegrees": 360
     }

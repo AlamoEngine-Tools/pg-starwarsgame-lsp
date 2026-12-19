@@ -197,7 +197,7 @@ public sealed class XmlDocumentFactProducer(
 
         return declarations
             .Where(d => d.Notes.Count > 0)
-            .Select(d => string.Join('', d.Notes.Select(Fingerprint)))
+            .Select(d => string.Join('\u001f', d.Notes.Select(Fingerprint)))
             .Distinct(StringComparer.Ordinal)
             .Count() > 1;
     }
@@ -207,10 +207,10 @@ public sealed class XmlDocumentFactProducer(
     // order really are different content, and this says so.
     private static string Fingerprint(SchemaNote note)
     {
-        var text = string.Join('', note.Text
+        var text = string.Join('\u001e', note.Text
             .OrderBy(t => t.Key, StringComparer.Ordinal)
-            .Select(t => t.Key + '' + t.Value));
-        return $"{note.Kind}{note.Value}{text}";
+            .Select(t => t.Key + '\u001e' + t.Value));
+        return $"{note.Kind}\u001e{note.Value}\u001e{text}";
     }
 
     /// <summary>
@@ -497,31 +497,22 @@ public sealed class XmlDocumentFactProducer(
                 // Only the occurrence the engine reads: reporting a bad enum on a line the game
                 // never looks at would be a complaint about dead text, and those lines are already
                 // greyed out as Unnecessary.
-                if (isEffective)
+                if (isEffective && XmlTagValueFact.Of(documentUri, child, tagDef, lineIndex,
+                        context?.ObjectTypeName) is { } effective)
                 {
-                    var duplicateValue = child.InnerText.Trim();
-                    if (!string.IsNullOrEmpty(duplicateValue))
-                    {
-                        var (dupLine, dupCol, dupLen) = XmlUtility.GetValuePosition(child, lineIndex);
-                        facts.Add(new XmlTagValueFact(
-                            documentUri, dupLine, dupCol, dupLen, tagDef, duplicateValue,
-                            context?.ObjectTypeName));
-                        AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
-                    }
+                    facts.Add(effective);
+                    AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
                 }
 
                 WalkNodes(child, state, context, false, false);
                 continue;
             }
 
-            var rawValue = child.InnerText.Trim();
-            if (!string.IsNullOrEmpty(rawValue))
+            // The element's own owning type, not the document's - a tag name alone does not identify a
+            // rule, and the engine's repair for it can differ per owner.
+            if (XmlTagValueFact.Of(documentUri, child, tagDef, lineIndex, context?.ObjectTypeName) is { } value)
             {
-                var (valLine, valCol, valLen) = XmlUtility.GetValuePosition(child, lineIndex);
-                // The element's own owning type, not the document's - a tag name alone does not
-                // identify a rule, and the engine's repair for it can differ per owner.
-                facts.Add(new XmlTagValueFact(documentUri, valLine, valCol, valLen, tagDef, rawValue,
-                    context?.ObjectTypeName));
+                facts.Add(value);
                 AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
 
                 // The database mapper strcpy's this into a fixed stack buffer - but only for the
@@ -532,13 +523,13 @@ public sealed class XmlDocumentFactProducer(
                 //
                 // Measured in BYTES: the engine tests std::string::size() and then copies bytes, so
                 // a character count is the wrong ruler as soon as the text leaves ASCII.
-                var valueBytes = EngineTextLimits.ByteCount(rawValue);
+                var valueBytes = EngineTextLimits.ByteCount(value.RawValue);
                 if (EngineTextLimits.ValueIsCopiedToBuffer(tagDef.ValueType) &&
                     valueBytes >= EngineTextLimits.TagValue * EngineTextLimits.WarnAtFraction)
-                    facts.Add(new EngineTextLimitFact(documentUri, valLine, valCol, valLen,
+                    facts.Add(new EngineTextLimitFact(documentUri, value.Line, value.Column, value.Length,
                         "EngineTextLimit_Tag", XmlUtility.GetOriginalTagName(child, text),
-                        EngineTextLimits.CharactersToRemove(rawValue, EngineTextLimits.TagValue),
-                        EngineTextLimits.CharactersLeft(rawValue, EngineTextLimits.TagValue),
+                        EngineTextLimits.CharactersToRemove(value.RawValue, EngineTextLimits.TagValue),
+                        EngineTextLimits.CharactersLeft(value.RawValue, EngineTextLimits.TagValue),
                         valueBytes, EngineTextLimits.TagValue));
             }
 
@@ -598,11 +589,7 @@ public sealed class XmlDocumentFactProducer(
     /// </summary>
     private static HtmlNode EffectiveOccurrence(List<HtmlNode> group)
     {
-        for (var i = group.Count - 1; i >= 0; i--)
-            if (!XmlUtility.WritesNoValue(group[i]))
-                return group[i];
-
-        return group[^1];
+        return XmlUtility.LastWritten(group) ?? group[^1];
     }
 
     /// <summary>The valued occurrence an empty one fails to clear, or null when nothing before it has a value.</summary>

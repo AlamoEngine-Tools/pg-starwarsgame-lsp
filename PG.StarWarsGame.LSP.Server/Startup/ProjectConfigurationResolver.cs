@@ -95,20 +95,7 @@ public sealed class ProjectConfigurationResolver : IProjectConfigurationResolver
         {
             // Every failure here is a project that was found: TryFind returns false rather than
             // throwing when there is none, and throws only for more than one.
-            _status.RecordProject(true,
-                ex is ModProjectLoadException load ? load.Problem : ProjectProblem.Invalid);
-
-            _logger.LogError(ex,
-                "Failed to resolve mod project configuration under [{Roots}]; no directories will be indexed.",
-                string.Join(", ", roots));
-
-            // Surface a clear, actionable message to the user as an editor notification rather than
-            // failing silently. ModProjectLoadException already carries a user-facing message.
-            var message = ex is ModProjectLoadException
-                ? ex.Message
-                : _messages.Format("ProjectConfig_CouldNotLoadModProject", ex.Message);
-            _notifier.ShowError(message);
-            return null;
+            return Failed(ex, roots);
         }
 
         return NoProject(roots);
@@ -125,16 +112,25 @@ public sealed class ProjectConfigurationResolver : IProjectConfigurationResolver
         }
         catch (Exception ex)
         {
-            _status.RecordProject(true,
-                ex is ModProjectLoadException load ? load.Problem : ProjectProblem.Invalid);
-            _logger.LogError(ex,
-                "Failed to resolve mod project configuration under [{Roots}]; no directories will be indexed.",
-                string.Join(", ", roots));
-            _notifier.ShowError(ex is ModProjectLoadException
-                ? ex.Message
-                : _messages.Format("ProjectConfig_CouldNotLoadModProject", ex.Message));
-            return null;
+            return Failed(ex, roots);
         }
+    }
+
+    /// <summary>
+    ///     A project that was found and could not be loaded: recorded, logged, and shown as an editor
+    ///     notification rather than failing silently. A <see cref="ModProjectLoadException" /> carries
+    ///     its own text for the reader.
+    /// </summary>
+    private WorkspaceConfiguration? Failed(Exception ex, IReadOnlyList<string> roots)
+    {
+        _status.RecordProject(true, ex is ModProjectLoadException load ? load.Problem : ProjectProblem.Invalid);
+        _logger.LogError(ex,
+            "Failed to resolve mod project configuration under [{Roots}]; no directories will be indexed.",
+            string.Join(", ", roots));
+        _notifier.ShowError(ex is ModProjectLoadException
+            ? ex.Message
+            : _messages.Format("ProjectConfig_CouldNotLoadModProject", ex.Message));
+        return null;
     }
 
     private WorkspaceConfiguration? NoProject(IReadOnlyList<string> roots)

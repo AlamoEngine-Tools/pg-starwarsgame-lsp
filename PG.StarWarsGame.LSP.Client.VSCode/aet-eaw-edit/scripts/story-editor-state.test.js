@@ -86,4 +86,43 @@ describe("story editor state", () => {
             [],
         );
     });
+
+    // The page's component was too large to change safely: 6,654 lines with its stylesheet, its
+    // node and edge views, its simulation playback, its message handler and its canvas overlays.
+    it("keeps the page under 2,000 lines and every module split from it under 600", () => {
+        const lines = (text) => text.split(/\r?\n/).length;
+        assert.ok(lines(page) < 2000, `storyGraphView.tsx has ${lines(page)} lines`);
+
+        const graph = path.join(webview, "storyGraph");
+        const inFolder = (folder) =>
+            fs.existsSync(path.join(graph, folder))
+                ? fs
+                      .readdirSync(path.join(graph, folder))
+                      .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+                      .map((name) => path.join(folder, name))
+                : [];
+        const split = [
+            ...inFolder("styles"),
+            ...inFolder("nodes"),
+            ...inFolder("edges"),
+            "useSimulationPlayback.ts",
+            "useStoryGraphMessages.ts",
+            "canvasOverlays.tsx",
+            "NodePalette.tsx",
+            "StoryProblemsBar.tsx",
+        ];
+        assert.ok(inFolder("styles").length > 0, "storyGraph/styles holds no module");
+        assert.ok(inFolder("nodes").length > 0, "storyGraph/nodes holds no module");
+        assert.deepEqual(
+            split
+                .map((name) => ({
+                    name,
+                    lines: fs.existsSync(path.join(graph, name))
+                        ? lines(read(path.join(graph, name)))
+                        : null,
+                }))
+                .filter((module) => module.lines === null || module.lines > 600),
+            [],
+        );
+    });
 });

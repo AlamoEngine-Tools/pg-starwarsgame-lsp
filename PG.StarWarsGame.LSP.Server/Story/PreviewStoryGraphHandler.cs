@@ -1,12 +1,9 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.JsonRpc;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
-using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Project;
@@ -24,21 +21,16 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 /// </summary>
 public sealed class PreviewStoryGraphHandler(
     IStoryModelService modelService,
-    IGameIndexService indexService,
     IDocumentTextSource textSource,
     ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    ILspConfigurationProvider config,
-    IStorySideNamesSource sides,
+    StoryCommandExecutor executor,
     IMessageCatalog messages)
     : IJsonRpcRequestHandler<PreviewStoryGraphParams, GetStoryGraphResult>
 {
     public Task<GetStoryGraphResult> Handle(PreviewStoryGraphParams request, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(new GetStoryGraphResult([], [], rejection));
-
         var baseModel = modelService.GetCampaignModel(request.Campaign, request.Faction);
         if (baseModel is null)
             return Task.FromResult(new GetStoryGraphResult([], [],
@@ -51,13 +43,9 @@ public sealed class PreviewStoryGraphHandler(
                 request.PlotState, request.ReachableDirection, request.Scope,
                 nameFilterMode: request.NameFilterMode));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService, NullLogger.Instance,
-            messages, sides);
         var texts = new WorkingTextSet(textSource);
 
-        var (failedIndex, error) = executor.Compose(
-            baseModel, request.Commands.Select(c => c.ToParams(request.Campaign, request.Faction)).ToList(), texts);
+        var (failedIndex, error) = executor.Compose(baseModel, request.Campaign, request.Commands, texts);
         if (error is not null)
             return Task.FromResult(new GetStoryGraphResult([], [],
                 messages.Format("StoryHandlers_ChangeCanTBeStaged", (failedIndex ?? 0) + 1,
@@ -80,16 +68,10 @@ public sealed class PreviewStoryGraphHandler(
 
         (string Uri, string Text)? ReadThread(string xmlRelativePath)
         {
-            var roots = reloadService.LastWorkspaceConfig?.XmlDirectories ?? [];
-            foreach (var root in roots.Reverse()) // highest layer wins, mirroring StoryModelService
-            {
-                var path = fileHelper.FindInWorkspace([root], xmlRelativePath);
-                if (path is null) continue;
-                var uri = fileHelper.NormalizeUri(path);
-                if (texts.GetText(uri) is { } text) return (uri, text);
-            }
-
-            return null;
+            return LayeredXml.Read(fileHelper, reloadService.LastWorkspaceConfig?.XmlDirectories ?? [],
+                xmlRelativePath, (_, address) => texts.GetText(address)) is var (_, uri, text)
+                ? (uri, text)
+                : null;
         }
     }
 }

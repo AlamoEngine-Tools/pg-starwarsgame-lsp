@@ -29,7 +29,7 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     private static readonly string[] GitignoreEntries = ["indices/", "bones/", "preview/", "local/"];
 
     private static readonly string GitignoreHeader =
-        "# Remove a line below to share that cache with your team via version control\n";
+        "# Put # in front of a line to share that cache through version control\n";
 
     private static readonly string GitattributesContent = "*.msgpack binary\n";
 
@@ -172,17 +172,18 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     ///     Write-if-absent was enough while <c>indices/</c> was the only entry, but it silently
     ///     skips every project set up before a new cache was added - so bone snapshots would have
     ///     been committed by everyone who had ever opened the project before today. An entry the
-    ///     author deliberately deleted comes back; that is the lesser harm, and the header says how
-    ///     to opt out.
+    ///     author commented out, as the header says to, is the author's choice and stays so; a
+    ///     deleted one comes back, the lesser harm.
     /// </remarks>
     private void EnsureIgnored(string path)
     {
         var fs = _fileHelper.FileSystem;
         var existing = fs.File.Exists(path) ? fs.File.ReadAllText(path) : string.Empty;
 
-        var lines = existing.Replace("\r\n", "\n").Split('\n');
+        // A line commented out counts as written: "# bones/" means the team shares the bone snapshots.
+        var lines = existing.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim().TrimStart('#').Trim());
         var missing = GitignoreEntries
-            .Where(entry => !lines.Any(line => line.Trim().Equals(entry, StringComparison.Ordinal)))
+            .Where(entry => !lines.Any(line => line.Equals(entry, StringComparison.Ordinal)))
             .ToArray();
 
         if (missing.Length == 0) return;

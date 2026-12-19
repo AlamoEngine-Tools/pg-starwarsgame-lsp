@@ -122,7 +122,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
                 _ => null
             };
             if (kind is null) continue;
-            var names = NameTokens(node.Event.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue);
+            var names = NameTokens(node.Event.EventParam(0));
             if (names.Count > 0) mediaListeners.Add((kind, names, node.Id));
         }
 
@@ -131,8 +131,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
         // listeners for that generic and to nothing else.
         var continueListeners = eventNodes.Select(pair => pair.Node)
             .Where(n => string.Equals(n.Event!.EventType, "STORY_GENERIC", StringComparison.OrdinalIgnoreCase)
-                        && NameTokens(n.Event.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue)
-                            .Contains(ContinueTutorialGeneric))
+                        && NameTokens(n.Event.EventParam(0)).Contains(ContinueTutorialGeneric))
             .Select(n => n.Id)
             .ToList();
 
@@ -177,7 +176,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
             var storyEvent = node.Event!;
             if (!string.Equals(storyEvent.EventType, "STORY_GENERIC", StringComparison.OrdinalIgnoreCase)) continue;
             var slot = storyEvent.EventParams.FirstOrDefault(p => p.Position == 0);
-            var names = NameTokens(slot?.RawValue);
+            var names = NameTokens(storyEvent.EventParam(0));
             if (slot is null || names.Count == 0 || names.Any(StoryGenericNames.IsEngineRaised)) continue;
             if (pushedByTrigger.Contains(node.Id)) continue;
             var listed = string.Join(", ", names);
@@ -199,9 +198,9 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
             var storyEvent = node.Event!;
             if (!string.Equals(storyEvent.EventType, "STORY_MISSION_LOST", StringComparison.OrdinalIgnoreCase))
                 continue;
-            var plot = PlotFileName(storyEvent.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue);
+            var plot = PlotFileName(storyEvent.EventParam(0));
             if (plot is null) continue;
-            var threadEvents = eventNodes.Where(pair => pair.Thread.DocumentUri == thread.DocumentUri)
+            var threadEvents = eventNodes.Where(pair => DocumentUris.Same(pair.Thread.DocumentUri, thread.DocumentUri))
                 .Select(pair => pair.Node).ToList();
             var links = threadEvents
                 .Where(n => string.Equals(n.Event!.RewardType, "LINK_TACTICAL", StringComparison.OrdinalIgnoreCase)
@@ -214,8 +213,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
             var summaries = afterLink.Keys
                 .Select(id => threadEvents.First(n => n.Id == id))
                 .Where(n => string.Equals(n.Event!.EventType, "STORY_GENERIC", StringComparison.OrdinalIgnoreCase)
-                            && NameTokens(n.Event.EventParams.FirstOrDefault(p => p.Position == 0)?.RawValue)
-                                .Contains(StorySimulator.BattleEndClosed))
+                            && NameTokens(n.Event.EventParam(0)).Contains(StorySimulator.BattleEndClosed))
                 .ToDictionary(n => n.Id, n => n.Event!.Name, StringComparer.Ordinal);
             if (summaries.Count == 0) continue;
             if (!ArmsOnlyAfter(state, thread, threadEvents, summaries).TryGetValue(node.Id, out var summaryListener))
@@ -452,19 +450,10 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
                 return true;
             case "DISABLE_STORY_EVENT":
                 var third = slots.FirstOrDefault(s => s.Position == 2)?.RawValue.Trim();
-                return third is not null && LeadingInt(third) != 0;
+                return (EngineNumber.ReadInt(third) ?? 0) != 0;
             default:
                 return false;
         }
-    }
-
-    /// <summary>atoi: the leading integer of the text, or 0.</summary>
-    private static int LeadingInt(string text)
-    {
-        var end = 0;
-        if (end < text.Length && (text[end] == '-' || text[end] == '+')) end++;
-        while (end < text.Length && char.IsAsciiDigit(text[end])) end++;
-        return int.TryParse(text[..end], out var value) ? value : 0;
     }
 
     private static void AddControlEdges(BuildState state, StoryThread thread, StoryNode node,
@@ -507,7 +496,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
             var elsewhere = everywhere
                 .Select(n => n.ThreadUri)
                 .OfType<string>()
-                .Distinct(StringComparer.Ordinal)
+                .Distinct(DocumentUris.Comparer)
                 .Select(FileNameOf)
                 .ToList();
             var message = everywhere.Count == 0
@@ -518,7 +507,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
         }
 
         var sameFileTwins = matches
-            .GroupBy(n => n.ThreadUri, StringComparer.Ordinal)
+            .GroupBy(n => n.ThreadUri, DocumentUris.Comparer)
             .Any(g => g.Count() > 1);
         if (sameFileTwins)
             state.Problems.Add(new StoryGraphProblem(StoryGraphProblemKind.AmbiguousTarget,

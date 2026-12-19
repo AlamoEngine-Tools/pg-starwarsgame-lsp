@@ -6,14 +6,9 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -354,28 +349,19 @@ public sealed class ConvertLocalisationFormatHandlerTest
             LastWorkspaceConfig = WorkspaceConfiguration.Empty with { Layers = [layer] }
         };
         var writer = new SpyFileWriter();
+        var fileHelper = new FileHelper(fs);
+        var configuration = config ?? new FakeLspConfigurationProvider();
 
         var handler = new ConvertLocalisationFormatHandler(
-            sp.GetRequiredService<ICsvTranslationImporter>(),
-            sp.GetRequiredService<IXmlTranslationImporter>(),
-            sp.GetRequiredService<IPropertiesTranslationImporter>(),
-            sp.GetRequiredService<IDatTranslationImporter>(),
-            sp.GetRequiredService<IDatService>(),
+            ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, fileHelper, configuration),
+            ActivatorUtilities.CreateInstance<LocalisationFileExporter>(sp, fileHelper, configuration),
             sp.GetRequiredService<ITranslationDatabaseFactory>(),
             sp.GetRequiredService<ILanguageService>(),
-            new LocalisationFormatConverter(
-                sp.GetRequiredService<ICsvTranslationExporter>(),
-                sp.GetRequiredService<IXmlTranslationExporter>(),
-                sp.GetRequiredService<IPropertiesTranslationExporter>(),
-                sp.GetRequiredService<ILanguageService>(),
-                new FileHelper(fs),
-                config ?? new FakeLspConfigurationProvider()),
-            new FileHelper(fs),
+            fileHelper,
             registry ?? DefaultRegistry(),
             reload,
             writer,
             NullLogger<ConvertLocalisationFormatHandler>.Instance,
-            config ?? new FakeLspConfigurationProvider(),
             new ProjectLayerMap(new FileHelper(fs)), TestCatalogues.English);
 
         return (handler, fs, reload, writer);
@@ -391,7 +377,6 @@ public sealed class ConvertLocalisationFormatHandlerTest
     private sealed class SpyReloadService : IModProjectReloadService
     {
         public bool FullyReloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

@@ -16,24 +16,6 @@ public sealed class StoryEditBatchValidateTest
         return Composer(collector: new MarkerCollector(marker, severity));
     }
 
-    /// <summary>
-    ///     Validation must survive Edit mode being off. The panel's Validate button renders in every
-    ///     mode and is the only source of story diagnostics there, so gating this on the editing flag
-    ///     silently left read-only users with none - regression guard for exactly that. The handler
-    ///     is built without a configuration provider, so it has no flag to read: a gate cannot come
-    ///     back without this construction changing.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_StillValidates()
-    {
-        var result = await Handler("STORY_ELAPSED")
-            .ValidateAsync(Subject, Staged(), CancellationToken.None);
-
-        Assert.Null(result.Error);
-        var diagnostic = Assert.Single(result.Problems);
-        Assert.Equal(StoryGraphBuilder.EventNodeId(ThreadUri, "Start"), diagnostic.NodeId);
-    }
-
     [Fact]
     public async Task NoBatch_DiagnosesCommittedText()
     {
@@ -63,6 +45,21 @@ public sealed class StoryEditBatchValidateTest
     }
 
     [Fact]
+    public async Task AProblem_CarriesItsDiagnosticCode()
+    {
+        // The panel draws a problem as the Problems view does, its code after the message: an
+        // information finding of the story graph read as a warning before, with nothing to tell
+        // the two apart but the level.
+        var result = await Composer(collector: new MarkerCollector(
+                "STORY_ELAPSED", DiagnosticSeverity.Information, "aetswg-003-0015"))
+            .ValidateAsync(Subject, Staged(), CancellationToken.None);
+
+        var problem = Assert.Single(result.Problems);
+        Assert.Equal("info", problem.Severity);
+        Assert.Equal("aetswg-003-0015", problem.Code);
+    }
+
+    [Fact]
     public async Task StagedEdit_DiagnosesPendingText_WithoutTouchingTheBuffer()
     {
         // The marker exists nowhere in the committed text - only the staged setDialog introduces it.
@@ -88,5 +85,24 @@ public sealed class StoryEditBatchValidateTest
 
         Assert.Empty(result.Problems);
         Assert.Contains("Ghost", result.Error);
+    }
+
+    /// <summary>
+    ///     Validating composes a batch as saving does: a plot attached to a side takes the side names the
+    ///     mod's GameConstants set, so a renamed side is checked under the tag it is saved under.
+    /// </summary>
+    [Fact]
+    public async Task StagedPlotAttachment_ReadsTheSideNamesSavingWrites()
+    {
+        var sides = new CountingSides();
+        var batch = Staged(Cmd("addPlotManifest", faction: "Empire", file: "story_plots_e.xml"));
+
+        var validated = await Composer(sides: sides).ValidateAsync(Subject, batch, CancellationToken.None);
+        var readsToValidate = sides.Reads;
+        var saved = await Composer(sides: sides).ComposeAsync(Subject, batch, CancellationToken.None);
+
+        Assert.Null(validated.Error);
+        Assert.True(saved.Success);
+        Assert.Equal(sides.Reads - readsToValidate, readsToValidate);
     }
 }

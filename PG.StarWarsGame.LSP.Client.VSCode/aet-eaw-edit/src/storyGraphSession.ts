@@ -8,8 +8,9 @@
 import * as vscode from "vscode";
 
 import { logLine } from "./log";
-import { reportSave, reportUnreached } from "./editBatchReport";
+import { reportSave } from "./editBatchReport";
 import { EditBatchClient } from "./lsp/editBatchClient";
+import { resolveFeatureFlags, SIMULATOR_SETTING } from "./hostSettings";
 import { refusedClosingSave, refusedSave } from "./saveRefusal";
 import { PanelProject } from "./panelProject";
 import { revealDefinition } from "./revealDefinition";
@@ -35,6 +36,7 @@ import {
     type StoryTypeSchemaDto,
 } from "./protocol";
 import { notifyError, notifyWarning } from "./notify";
+import { LatestRequest } from "./latestRequest";
 import {
     type MessageText,
     sentence,
@@ -84,6 +86,8 @@ export class StoryGraphSession {
     // A node to centre on once the first graph has been posted - a portal's landing spot on a graph
     // that did not exist yet.
     private _pendingCenter: string | undefined;
+    /** The graph asked for last, plain or previewed: an answer for an older one is dropped. */
+    private readonly _graphs = new LatestRequest();
     // Whether to enter Simulation once the first graph is up - a battle entered from the galactic
     // simulation opens straight into its own session.
     private _pendingSimulate = false;
@@ -101,6 +105,9 @@ export class StoryGraphSession {
             (event) => {
                 if (event.affectsConfiguration(TYPE_NAMES_SETTING)) {
                     this._sendTypeNames();
+                }
+                if (event.affectsConfiguration(SIMULATOR_SETTING)) {
+                    this._sendSimulatorSetting();
                 }
             },
         );
@@ -179,7 +186,7 @@ export class StoryGraphSession {
     async handle(msg: StoryGraphToHost): Promise<void> {
         switch (msg.type) {
             case "ready":
-                this._sendAvailableModes();
+                this._sendSimulatorSetting();
                 this._sendTypeNames();
                 await this._sendSchema();
                 await this._sendWorkspaceSettings();
@@ -405,7 +412,7 @@ export class StoryGraphSession {
             {
                 campaign: this._target.campaign,
                 faction: this._target.faction,
-                ...payload,
+                command: payload,
             },
             vscode.l10n.t("Story command failed"),
         );
@@ -528,20 +535,14 @@ export class StoryGraphSession {
     }
 
     /**
-     * Tells the webview which editor modes it may offer. Edit and Simulation are experimental, each
-     * behind its own setting and off by default, so the rotary switch must not advertise a mode whose
-     * every request the server would reject. View is always available. Read here rather than in the
-     * webview because only the extension host can see configuration.
+     * Tells the webview whether the story simulator is on. It is experimental and off by default, and
+     * the server rejects its every request then, so the dial disables Simulation. Read here rather than
+     * in the webview because only the extension host can see configuration.
      */
-    private _sendAvailableModes(): void {
-        const experimental = vscode.workspace.getConfiguration(
-            "aet-eaw-edit.experimental",
-        );
+    private _sendSimulatorSetting(): void {
         this._owner.post({
-            type: "availableModes",
-            edit: experimental.get<boolean>("storyEditing", false) === true,
-            simulate:
-                experimental.get<boolean>("storySimulator", false) === true,
+            type: "simulatorSetting",
+            on: resolveFeatureFlags().storySimulator,
         });
     }
 
@@ -659,6 +660,7 @@ export class StoryGraphSession {
         commands: StoryCommandPayload[],
         filters: GraphFilters,
     ): Promise<void> {
+        const current = this._graphs.begin();
         const result = await this._owner.project.gateway.requestOrReport(
             "aet/previewStoryGraph",
             {
@@ -670,7 +672,7 @@ export class StoryGraphSession {
             },
             vscode.l10n.t("Preview failed"),
         );
-        if (result === undefined) {
+        if (result === undefined || !current()) {
             return;
         }
 
@@ -695,7 +697,11 @@ export class StoryGraphSession {
         });
     }
 
-    /** Dry-runs the staged batch on the server and posts the resulting diagnostics for the pending state. */
+    /**
+     * Dry-runs the staged batch on the server and posts the resulting diagnostics for the pending
+     * state. A run that could not check the story says why instead, in the list, where its result
+     * would have been: an empty list alone reads as a clean story.
+     */
     private async _validateBatch(
         commands: StoryCommandPayload[],
     ): Promise<void> {
@@ -704,23 +710,17 @@ export class StoryGraphSession {
             this._subject,
             commands,
         );
-        if (!outcome.ok) {
-            reportUnreached(outcome, vscode.l10n.t("Validation failed"));
-            return;
-        }
-
-        const result = outcome.value;
-        if (result.error) {
-            void notifyWarning(
-                sentence(vscode.l10n.t("EaWEdit: {0}", result.error)),
-            );
-        }
+        const error = outcome.ok
+            ? (outcome.value.error ?? null)
+            : outcome.message;
         // The story composer places every problem in a file, so each carries where it is.
         this._owner.post({
             type: "diagnostics",
-            diagnostics: result.error
-                ? []
-                : ((result.problems ?? []) as StoryDiagnosticDto[]),
+            diagnostics:
+                outcome.ok && !error
+                    ? ((outcome.value.problems ?? []) as StoryDiagnosticDto[])
+                    : [],
+            error,
         });
     }
 
@@ -801,6 +801,7 @@ export class StoryGraphSession {
     }
 
     private async _sendGraph(filters: GraphFilters): Promise<void> {
+        const current = this._graphs.begin();
         // Reported into the webview rather than as a notification: this is the graph's whole
         // content, so the message belongs where the graph would have been.
         const outcome = await this._owner.project.gateway.request(
@@ -812,6 +813,9 @@ export class StoryGraphSession {
                 ...filterFields(filters),
             },
         );
+        if (!current()) {
+            return;
+        }
 
         if (!outcome.ok) {
             this._owner.post({

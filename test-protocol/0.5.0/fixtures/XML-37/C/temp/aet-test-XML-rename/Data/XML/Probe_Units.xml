@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<SpaceUnits>
+	<SpaceUnit Name="Probe_Cruiser">
+		<Max_Speed>1.0</Max_Speed>
+	</SpaceUnit>
+	<SpaceUnit
+		Name = "Probe_Frigate">
+		<Max_Speed>1.0</Max_Speed>
+	</SpaceUnit>
+	<Squadron Name="Probe_Squadron">
+		<Squadron_Units>
+			<!--Old_Cruiser,-->
+			Probe_Cruiser,
+			<!--Probe_Cruiser,--> Probe_Frigate
+		</Squadron_Units>
+	</Squadron>
+	<Squadron Name="Probe_Wing">
+		<Squadron_Units>probe_cruiser, Probe_Frigate</Squadron_Units>
+	</Squadron>
+</SpaceUnits>

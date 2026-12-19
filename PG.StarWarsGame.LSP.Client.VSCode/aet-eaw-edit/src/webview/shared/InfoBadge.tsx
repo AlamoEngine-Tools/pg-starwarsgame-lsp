@@ -35,6 +35,7 @@ import { badgeIcon, type BadgeSeverity } from "./badges";
 import { Icon } from "./Icon";
 import { placeTooltip, type TooltipPlacement } from "./tooltipPlace";
 import { tokensRootCss } from "./tokens";
+import { useMenuDismiss } from "./useMenuDismiss";
 
 /**
  * The bubble's styles, GLOBAL rather than part of the dock's shared block.
@@ -164,28 +165,28 @@ export function InfoBadge({
         }
     }, [open, place, children]);
 
+    // Escape alone: the pointer leaving or the focus moving already closes it.
+    useMenuDismiss(
+        open,
+        () => [],
+        () => setShowing(false),
+        {},
+    );
+
     useLayoutEffect(() => {
         if (!open) {
             return;
         }
-
-        const onKey = (event: KeyboardEvent): void => {
-            if (event.key === "Escape") {
-                setShowing(false);
-            }
-        };
 
         // A tooltip pinned to a control that has since scrolled away points at nothing. Following
         // is cheaper than deciding when to give up, and `capture` catches the panel's own scroller
         // rather than only the window's.
         window.addEventListener("resize", place);
         window.addEventListener("scroll", place, true);
-        document.addEventListener("keydown", onKey);
 
         return () => {
             window.removeEventListener("resize", place);
             window.removeEventListener("scroll", place, true);
-            document.removeEventListener("keydown", onKey);
         };
     }, [open, place]);
 

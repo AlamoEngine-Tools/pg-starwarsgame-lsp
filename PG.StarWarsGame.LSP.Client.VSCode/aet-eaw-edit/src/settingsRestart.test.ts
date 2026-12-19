@@ -19,9 +19,8 @@ function change(...changed: string[]): (section: string) => boolean {
         );
 }
 
-/** The experimental flags, and the two executables picked when the process starts. */
+/** The experimental flag, and the two executables picked when the process starts. */
 const FEATURES = [
-    "aet-eaw-edit.experimental.storyEditing",
     "aet-eaw-edit.experimental.storySimulator",
     "aet-eaw-edit.lsp.executable",
     "aet-eaw-edit.lua.analyzerPath",

@@ -61,8 +61,7 @@ public sealed class FactionSectionBuilder(ISchemaProvider schema, IVariantTagSou
             factions.Add(new PreviewFaction(
                 effective.ObjectId,
                 PreviewTagReader.Colour(effective, "Color"),
-                PreviewTagReader.Colour(effective, "No_Colorization_Color"),
-                PreviewTagReader.Colour(effective, "Display_Font_Color")));
+                PreviewTagReader.Colour(effective, "No_Colorization_Color")));
         }
 
         return factions;

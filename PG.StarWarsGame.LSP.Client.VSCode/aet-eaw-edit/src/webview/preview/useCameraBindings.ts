@@ -171,7 +171,7 @@ export function useCameraBindings({
 
             return true;
         },
-        [],
+        [setCameraView],
     );
 
     return {

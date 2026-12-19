@@ -43,7 +43,7 @@ import {
     fullPools,
     type Pools,
     poolsFor,
-    resolveHitWithWorkings,
+    resolveHit,
 } from "./attacker";
 import { blastCharge, shieldRevealed } from "./abilityRows";
 import { SPECIAL_WEAPON } from "./blastStages";
@@ -73,6 +73,7 @@ import { useEdgeResize } from "../shared/useEdgeResize";
 import { readPanelSize, writePanelSize } from "../../shared/panelLayout";
 import { clipNamingModel, readClip } from "./animationNames";
 import { isDeployedClip, weaponsInState } from "./deployedState";
+import { type SubjectViewHandle } from "./subjectView";
 import {
     type Attacker,
     type AttackerPreset,
@@ -109,6 +110,8 @@ export interface CombatLensInputs {
     sceneRef: RefObject<PreviewScene | null>;
     setAlt: Dispatch<SetStateAction<number>>;
     setTreeItems: Dispatch<SetStateAction<TreeItem[]>>;
+    /** The subject on screen, which holds what was done to it and the projectile picked. */
+    subject: SubjectViewHandle;
     viewportRef: RefObject<PreviewViewport | null>;
 }
 
@@ -131,6 +134,7 @@ export function useCombatLens({
     sceneRef,
     setAlt,
     setTreeItems,
+    subject,
     viewportRef,
 }: CombatLensInputs) {
     /**
@@ -197,8 +201,24 @@ export function useCombatLens({
     /** The pill that opens the damage log, which is where the log opens. */
     const logPillRef = useRef<HTMLButtonElement | null>(null);
 
-    /** Hardpoints currently blown off. */
-    const [destroyed, setDestroyed] = useState<ReadonlySet<string>>(new Set());
+    // What was done to this subject and the projectile picked for it belong to the subject, and
+    // start over with a new one. See `subjectView`.
+    const {
+        destroyed,
+        sweeping,
+        projectileSearch,
+        projectileNote,
+        attackerProjectile,
+        hiddenWeapons,
+    } = subject.view;
+    const {
+        destroyed: setDestroyed,
+        sweeping: setSweeping,
+        projectileSearch: setProjectileSearch,
+        projectileNote: setProjectileNote,
+        attackerProjectile: setAttackerProjectile,
+        hiddenWeapons: setHiddenWeapons,
+    } = subject.set;
 
     /**
      * What the unit is doing and what has been done to it, put on by hand: how fast it is going as
@@ -223,15 +243,6 @@ export function useCombatLens({
     const stunnable = (scene?.behaviors ?? []).includes("ION_STUN_EFFECT");
 
     /**
-     * Which hardpoints are swinging, by id.
-     *
-     * A set rather than the one boolean this was: the button lived on the panel and swung every
-     * turret at once, which on a hull whose hardpoints declare different extents is a control that
-     * cannot say what it will do. It belongs to the hardpoint that declares the traverse.
-     */
-    const [sweeping, setSweeping] = useState<ReadonlySet<string>>(new Set());
-
-    /**
      * The weapon the reader has built, and the ones they have saved.
      *
      * Tier 1 - it describes their testing habits, not this model - so both are restored from the
@@ -242,21 +253,6 @@ export function useCombatLens({
         [],
     );
     const [presetName, setPresetName] = useState("");
-    const [projectileSearch, setProjectileSearch] = useState("");
-
-    /** A projectile picked from the catalogue whose values are not on the wire yet. */
-    const [projectileNote, setProjectileNote] = useState<string | null>(null);
-
-    /**
-     * The projectile the built weapon was filled FROM, if any.
-     *
-     * Remembered separately from the weapon's own numbers because the blast area belongs to the
-     * projectile and has no field in the panel: damage and damage type are things the reader edits,
-     * a blast radius is a property of the bolt they picked. Cleared when the subject changes.
-     */
-    const [attackerProjectile, setAttackerProjectile] = useState<string | null>(
-        null,
-    );
 
     /**
      * What is left of the target, and of each hardpoint.
@@ -295,17 +291,6 @@ export function useCombatLens({
         Record<string, number | null>
     >({});
     const [fireTarget, setFireTarget] = useState("hull");
-
-    /**
-     * Weapon weapons the reader has switched off.
-     *
-     * The weapons that are OFF rather than the ones that are on, so a subject with a hundred hardpoints
-     * opens showing all of them without the panel having to enumerate a hundred ids first - and so
-     * the master pill can be flipped without losing which weapons were picked.
-     */
-    const [hiddenWeapons, setHiddenWeapons] = useState<ReadonlySet<string>>(
-        new Set(),
-    );
 
     /**
      * Where the reader has pointed each turret by hand, for the ROW to read out.
@@ -468,7 +453,14 @@ export function useCombatLens({
                 );
             }
         },
-        [scene, playEffect],
+        [
+            scene,
+            playEffect,
+            breakoffsRef,
+            destroyedRef,
+            setDestroyed,
+            viewportRef,
+        ],
     );
 
     /**
@@ -499,7 +491,7 @@ export function useCombatLens({
                 viewport.batch(each);
             }
         },
-        [scene, setHardpointDestroyed],
+        [scene, setHardpointDestroyed, viewportRef],
     );
 
     useEffect(() => {
@@ -594,7 +586,15 @@ export function useCombatLens({
             // that names it says so.
             setTreeItems(viewport.treeItems() ?? []);
         });
-    }, [destroyed, scene, abilityProxyIds, activeAbilities, effectDrawsNow]);
+    }, [
+        destroyed,
+        scene,
+        abilityProxyIds,
+        activeAbilities,
+        effectDrawsNow,
+        setTreeItems,
+        viewportRef,
+    ]);
 
     /**
      * Everything the target has left, rebuilt whenever the scene changes.
@@ -613,7 +613,6 @@ export function useCombatLens({
         );
 
         setFireTarget("hull");
-        setAttackerProjectile(null);
         setDamageLog([]);
         requestedClonesRef.current.clear();
 
@@ -632,7 +631,7 @@ export function useCombatLens({
 
         viewport.setUnitSpeed(speed);
         viewport.setEnginesDisabled(enginesDisabled && movedByLocomotor);
-    }, [speed, enginesDisabled, movedByLocomotor, scene]);
+    }, [speed, enginesDisabled, movedByLocomotor, scene, viewportRef]);
 
     // A stun switches the ion effects, which is the rows' to draw: the dock follows.
     useEffect(() => {
@@ -643,7 +642,7 @@ export function useCombatLens({
 
         viewport.setIonStunned(ionStunned && stunnable);
         setTreeItems(viewport.treeItems() ?? []);
-    }, [ionStunned, stunnable, scene]);
+    }, [ionStunned, stunnable, scene, setTreeItems, viewportRef]);
 
     /** Whether the subject has been finished off, and by which clone. */
     const [unitDead, setUnitDead] = useState(false);
@@ -681,7 +680,7 @@ export function useCombatLens({
 
         cloneDeathRef.current = null;
         requestedClonesRef.current.clear();
-    }, [dropPassiveEffects]);
+    }, [dropPassiveEffects, sceneRef, viewportRef]);
 
     /** Read by the glb handler, which has to know whether a clone arriving is already needed. */
     const deadRef = useRef(false);
@@ -844,6 +843,9 @@ export function useCombatLens({
     const altDrivenByHull =
         mode === "gameplay" && (scene?.damageTable ?? []).length > 0;
 
+    /** How much of the hull is left, 0 to 1; whole for a unit that declares none. */
+    const hullShare = hull.max > 0 ? hull.current / hull.max : 1;
+
     /**
      * Drives the damage STAGE from the hull, which is what the damage table is for.
      *
@@ -865,8 +867,8 @@ export function useCombatLens({
             return;
         }
 
-        setAlt(stageForHull(table, hull.max > 0 ? hull.current / hull.max : 1));
-    }, [mode, scene, hull.current, hull.max]);
+        setAlt(stageForHull(table, hullShare));
+    }, [mode, scene, hullShare, setAlt]);
 
     /**
      * Kills the unit when its hardpoints are gone, or when its own hull pool empties.
@@ -1014,6 +1016,7 @@ export function useCombatLens({
         playEffect,
         restoreFromDeath,
         cancelEffect,
+        viewportRef,
     ]);
 
     /**
@@ -1074,7 +1077,7 @@ export function useCombatLens({
                 ?.id ?? attacker.damageType;
 
         if (fireTarget === "hull") {
-            const { pools: after, workings } = resolveHitWithWorkings(
+            const { pools: after, workings } = resolveHit(
                 attacker,
                 defence,
                 current,
@@ -1228,6 +1231,7 @@ export function useCombatLens({
         fireTarget,
         destroyed,
         setHardpointDestroyed,
+        viewportRef,
     ]);
 
     /**
@@ -1293,7 +1297,7 @@ export function useCombatLens({
                 ),
             );
         },
-        [scene],
+        [scene, breakoffsRef, viewportRef],
     );
 
     /**
@@ -1415,6 +1419,7 @@ export function useCombatLens({
      */
     useEffect(() => {
         setHiddenWeapons(allWeaponIds(weapons));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the subject alone, see above.
     }, [scene]);
 
     return {

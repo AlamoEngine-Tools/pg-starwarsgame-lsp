@@ -3,6 +3,7 @@
 
 using HtmlAgilityPack;
 using PG.StarWarsGame.LSP.Core.Messages;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Story.Model;
@@ -15,12 +16,6 @@ namespace PG.StarWarsGame.LSP.Story.Model;
 /// </summary>
 public static class StoryThreadParser
 {
-    // Measured: the engine reads Prereq with its list field type (code 0x1b in the XML field
-    // table), the reader Affiliation shares, and vanilla writes Affiliation comma-separated and
-    // Prereq whitespace-separated - seven Underworld lines even one name per line with a trailing
-    // comma. So a comma is a delimiter exactly like whitespace, never part of a name.
-    private static readonly char[] ListDelimiters = [' ', '\t', '\r', '\n', ','];
-
     public static StoryThread Parse(string text, string documentUri)
     {
         return Parse(ParsedXmlDocument.Parse(text), documentUri);
@@ -35,23 +30,23 @@ public static class StoryThreadParser
                      .Where(n => n.NodeType == HtmlNodeType.Element &&
                                  n.Name.Equals("Event", StringComparison.OrdinalIgnoreCase)))
         {
-            var nameAttribute = node.Attributes["Name"];
-            var name = nameAttribute?.Value?.Trim();
-            if (string.IsNullOrEmpty(name))
+            if (XmlUtility.GetNameAttributeValue(node) is not { } name ||
+                XmlUtility.FindAttributeValue(node, "Name", document.LineIndex) is not { } at)
             {
                 problems.Add(new StoryParseProblem(RangeAt(document, node.StreamPosition, "<Event".Length),
                     new CatalogueText("StoryThread_EventWithoutName")));
                 continue;
             }
 
-            events.Add(ParseEvent(document, node, name, nameAttribute!));
+            events.Add(ParseEvent(document, node, name,
+                new StorySourceRange(at.Line, at.Column, at.Line, at.Column + at.Length)));
         }
 
         return new StoryThread(documentUri, events, problems);
     }
 
     private static StoryEvent ParseEvent(
-        ParsedXmlDocument document, HtmlNode node, string name, HtmlAttribute nameAttribute)
+        ParsedXmlDocument document, HtmlNode node, string name, StorySourceRange nameRange)
     {
         var tags = new List<StoryEventTag>();
         var eventParams = new List<StoryParamSlot>();
@@ -60,13 +55,14 @@ public static class StoryThreadParser
         string? eventType = null, eventFilter = null, rewardType = null, branch = null, storyDialog = null;
         var perpetual = false;
         int? storyChapter = null;
+        var counted = new HashSet<HtmlNode>(StoryEventTags.Read(node).Counted, ReferenceEqualityComparer.Instance);
 
         foreach (var child in node.ChildNodes.Where(c => c.NodeType == HtmlNodeType.Element))
         {
             var tagName = XmlUtility.GetOriginalTagName(child, document.Text);
             var (value, valueRange) = InnerValue(document, child);
             tags.Add(new StoryEventTag(tagName, value, valueRange));
-            if (value.Length == 0 && !tagName.Equals("Prereq", StringComparison.OrdinalIgnoreCase))
+            if (!counted.Contains(child))
                 continue;
 
             switch (tagName.ToUpperInvariant())
@@ -84,23 +80,22 @@ public static class StoryThreadParser
                     branch = value;
                     break;
                 case "PERPETUAL":
-                    perpetual = value.Equals("true", StringComparison.OrdinalIgnoreCase) ||
-                                value.Equals("yes", StringComparison.OrdinalIgnoreCase) ||
-                                value == "1";
+                    perpetual = EngineBoolean.IsTrue(value);
                     break;
                 case "STORY_DIALOG":
                     storyDialog = value;
                     break;
-                case "STORY_CHAPTER" when int.TryParse(value, out var chapter):
+                case "STORY_CHAPTER" when EngineNumber.ReadInt(value) is { } chapter:
                     storyChapter = chapter;
                     break;
                 case "PREREQ":
                     prereqGroups.Add(ParsePrereqGroup(document, child, valueRange));
                     break;
                 default:
-                    if (TryParamPosition(tagName, "Event_Param", out var eventPos))
+                    if (StoryEventTags.TryParamPosition(tagName, StoryEventTags.EventParamPrefix, out var eventPos))
                         eventParams.Add(new StoryParamSlot(eventPos, value, valueRange));
-                    else if (TryParamPosition(tagName, "Reward_Param", out var rewardPos))
+                    else if (StoryEventTags.TryParamPosition(tagName, StoryEventTags.RewardParamPrefix,
+                                 out var rewardPos))
                         rewardParams.Add(new StoryParamSlot(rewardPos, value, valueRange));
                     break;
             }
@@ -109,7 +104,7 @@ public static class StoryThreadParser
         return new StoryEvent
         {
             Name = name,
-            NameRange = RangeAt(document, nameAttribute.ValueStartIndex, nameAttribute.Value!.Length),
+            NameRange = nameRange,
             Range = RangeAt(document, node.StreamPosition, node.OuterHtml.Length),
             EventType = eventType,
             EventFilter = eventFilter,
@@ -125,17 +120,10 @@ public static class StoryThreadParser
         };
     }
 
-    // "Event_Param3" → position 2. "Reward_Param_List" deliberately fails the numeric parse and
-    // stays a plain tag - it is not a positional slot.
-    private static bool TryParamPosition(string tagName, string prefix, out int position)
-    {
-        position = -1;
-        if (!tagName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
-        if (!int.TryParse(tagName.AsSpan(prefix.Length), out var slot) || slot < 1) return false;
-        position = slot - 1;
-        return true;
-    }
-
+    // Measured: the engine reads Prereq with its list field type (code 0x1b in the XML field
+    // table), the reader Affiliation shares, and vanilla writes Affiliation comma-separated and
+    // Prereq whitespace-separated - seven Underworld lines even one name per line with a trailing
+    // comma. So a comma is a delimiter exactly like whitespace, never part of a name.
     private static bool IsListDelimiter(char c)
     {
         return c == ',' || char.IsWhiteSpace(c);
@@ -145,31 +133,19 @@ public static class StoryThreadParser
         ParsedXmlDocument document, HtmlNode child, StorySourceRange groupRange)
     {
         var tokens = new List<StoryToken>();
-
-        // Token spans are only exact when the inner content is plain text; mixed content
-        // (comments inside a Prereq line - unseen in vanilla) degrades to the group range.
-        if (child.ChildNodes.All(c => c.NodeType == HtmlNodeType.Text))
+        var value = child.InnerText;
+        var i = 0;
+        while (i < value.Length)
         {
-            var innerStart = child.InnerStartIndex;
-            var raw = document.Text.Substring(innerStart, child.InnerLength);
-            var i = 0;
-            while (i < raw.Length)
+            if (IsListDelimiter(value[i]))
             {
-                if (IsListDelimiter(raw[i]))
-                {
-                    i++;
-                    continue;
-                }
-
-                var start = i;
-                while (i < raw.Length && !IsListDelimiter(raw[i])) i++;
-                tokens.Add(new StoryToken(raw[start..i], RangeAt(document, innerStart + start, i - start)));
+                i++;
+                continue;
             }
-        }
-        else
-        {
-            foreach (var token in child.InnerText.Split(ListDelimiters, StringSplitOptions.RemoveEmptyEntries))
-                tokens.Add(new StoryToken(token, groupRange));
+
+            var start = i;
+            while (i < value.Length && !IsListDelimiter(value[i])) i++;
+            tokens.Add(new StoryToken(value[start..i], RangeOf(document, child, start, i - start)));
         }
 
         return new StoryPrereqGroup(tokens, groupRange);
@@ -177,15 +153,18 @@ public static class StoryThreadParser
 
     private static (string Value, StorySourceRange Range) InnerValue(ParsedXmlDocument document, HtmlNode child)
     {
-        var trimmed = child.InnerText.Trim();
+        var value = child.InnerText;
+        var trimmed = value.Trim();
         if (child.InnerLength <= 0 || trimmed.Length == 0)
             return (trimmed, RangeAt(document, Math.Max(child.InnerStartIndex, 0), 0));
 
-        var raw = document.Text.Substring(child.InnerStartIndex, child.InnerLength);
-        var idx = raw.IndexOf(trimmed, StringComparison.Ordinal);
-        return idx >= 0
-            ? (trimmed, RangeAt(document, child.InnerStartIndex + idx, trimmed.Length))
-            : (trimmed, RangeAt(document, child.InnerStartIndex, child.InnerLength));
+        return (trimmed, RangeOf(document, child, value.Length - value.TrimStart().Length, trimmed.Length));
+    }
+
+    private static StorySourceRange RangeOf(ParsedXmlDocument document, HtmlNode node, int offset, int length)
+    {
+        var (start, end) = XmlUtility.GetValueSourceSpan(node, offset, length);
+        return RangeAt(document, start, end - start);
     }
 
     private static StorySourceRange RangeAt(ParsedXmlDocument document, int offset, int length)

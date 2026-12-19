@@ -17,17 +17,16 @@ namespace PG.StarWarsGame.LSP.Story.Graph;
 /// </summary>
 public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessageCatalog messages)
 {
-    private const int MaxFlagNameLength = 31;
+    private const int MaxFlagNameLength = StoryReferenceTypes.MaxFlagNameLength;
     private readonly IMessageCatalog _messages = messages;
 
     public IReadOnlyList<StoryGraphDiagnostic> Produce(StoryCampaignModel model, string documentUri)
     {
         var diagnostics = new List<StoryGraphDiagnostic>();
-        var thread = model.Threads.FirstOrDefault(t =>
-            string.Equals(t.DocumentUri, documentUri, StringComparison.Ordinal));
+        var thread = model.Threads.FirstOrDefault(t => DocumentUris.Same(t.DocumentUri, documentUri));
 
         foreach (var problem in model.Graph.Problems)
-            if (string.Equals(problem.DocumentUri, documentUri, StringComparison.Ordinal))
+            if (DocumentUris.Same(problem.DocumentUri, documentUri))
                 diagnostics.Add(At(problem.Range, _messages.Format(problem.Message), problem.Kind switch
                 {
                     StoryGraphProblemKind.AmbiguousTarget => DiagnosticLevel.Warning,

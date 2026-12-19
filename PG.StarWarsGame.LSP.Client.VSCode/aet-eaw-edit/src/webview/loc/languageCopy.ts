@@ -27,6 +27,21 @@ function valueOf(row: LocRow, language: string): string | undefined {
 }
 
 /**
+ * Whether a row's cell in `language` is filled in. A blank cell, or one the row has no value for at
+ * all - which is how the XML format writes an absent translation - is not: a fill may write there,
+ * and nowhere else.
+ */
+export function isFilled(row: LocRow, language: string): boolean {
+    const value = valueOf(row, language);
+    return value !== undefined && value.trim() !== "";
+}
+
+/** How many cells of `language` a fill could fill at most. */
+export function emptyCellCount(language: string, rows: LocRow[]): number {
+    return rows.filter((row) => !isFilled(row, language)).length;
+}
+
+/**
  * What `to` would gain by copying `from`.
  *
  * Only cells the target has left empty - anything it already says is a deliberate translation and
@@ -48,11 +63,7 @@ export function languageCopyValues(
         if (source === undefined || source.trim() === "") {
             continue;
         }
-
-        // Undefined and blank are both "not filled in": a row may have no cell for the language at
-        // all, which is how the XML format represents an absent translation.
-        const target = valueOf(row, to);
-        if (target !== undefined && target.trim() !== "") {
+        if (isFilled(row, to)) {
             continue;
         }
 

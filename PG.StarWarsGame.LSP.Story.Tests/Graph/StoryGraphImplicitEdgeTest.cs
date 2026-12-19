@@ -98,6 +98,26 @@ public sealed class StoryGraphImplicitEdgeTest
         Assert.DoesNotContain(edges, e => e.To == Id("OtherDone"));
     }
 
+    /// <summary>
+    ///     The shape of a shipped tutorial event: two types and two Event_Param1. The game keeps the
+    ///     last type, and its list holds both names.
+    /// </summary>
+    [Fact]
+    public void ASpeechListenerWrittenTwice_WaitsOnEveryNameItsParamHolds()
+    {
+        const string text =
+            "<Story>" +
+            "<Event Name=\"Speak\"><Event_Type>STORY_TRIGGER</Event_Type>" +
+            "<Reward_Type>SPEECH</Reward_Type><Reward_Param1>TUTORIAL_MP_ACT07_14</Reward_Param1></Event>" +
+            "<Event Name=\"Done\"><Event_Type>STORY_ELAPSED</Event_Type><Event_Param1>8</Event_Param1>" +
+            "<Event_Type>STORY_SPEECH_DONE</Event_Type><Event_Param1>TUTORIAL_MP_ACT07_14</Event_Param1></Event>" +
+            "</Story>";
+        var graph = new StoryGraphBuilder(Schema).Build([StoryThreadParser.Parse(text, Galaxy)],
+            new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase));
+
+        Assert.Contains((Id("Speak"), Id("Done"), "speech"), Implicit(graph));
+    }
+
     // Measured: the tutorial dialog's Continue button raises the generic "Continue_Tutorial"; its
     // close button quits the game. eaw writes 9 such dialogs, foc 11.
     [Fact]

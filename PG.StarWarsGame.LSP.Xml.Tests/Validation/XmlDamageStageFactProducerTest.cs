@@ -48,6 +48,18 @@ public sealed class XmlDamageStageFactProducerTest
         Assert.Empty(fact.TaggedStages);
     }
 
+    /// <summary>A stage written <c>1.0</c> is stage 1 to the game and to the preview's damage table.</summary>
+    [Fact]
+    public void AStageWrittenAsAFloat_ReadsAsTheGame()
+    {
+        var facts = Produce(
+            """<X><GroundStructure Name="BUNKER"><Land_Model_Name>bunker.alo</Land_Model_Name>"""
+            + """<Land_Damage_Alternates>0, 1.0, 2</Land_Damage_Alternates></GroundStructure></X>""",
+            ["Root", "hull"]);
+
+        Assert.Equal([1, 2], Assert.Single(facts.OfType<DamageStageNotOnModelFact>()).MissingStages);
+    }
+
     [Fact]
     public void EveryDeclaredStageTagged_IsSilent()
     {
@@ -150,6 +162,20 @@ public sealed class XmlDamageStageFactProducerTest
 
         var lines = text.Split('\n');
         Assert.Equal("2", lines[fact.Line].Substring(fact.Column, fact.Length));
+    }
+
+    /// <summary>The list as it was, kept in a comment: the stage underlined is the one the game reads.</summary>
+    [Fact]
+    public void Fact_AnchorsOnTheLiveStage_NotOnTheSameNumberInAComment()
+    {
+        const string text =
+            """<X><GroundStructure Name="BUNKER"><Land_Model_Name>bunker.alo</Land_Model_Name>"""
+            + """<Land_Damage_Alternates><!--0, 2, 3--> 0, 1, 2</Land_Damage_Alternates></GroundStructure></X>""";
+
+        var fact = Assert.Single(
+            Produce(text, ["Root", "hull_ALT1"]).OfType<DamageStageNotOnModelFact>());
+
+        Assert.Equal((0, text.LastIndexOf('2'), 1), (fact.Line, fact.Column, fact.Length));
     }
 
     // ── fixture ───────────────────────────────────────────────────────────────

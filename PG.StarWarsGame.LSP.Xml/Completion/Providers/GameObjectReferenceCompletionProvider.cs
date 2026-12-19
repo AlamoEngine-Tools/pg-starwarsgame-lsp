@@ -22,7 +22,7 @@ public sealed class GameObjectReferenceCompletionProvider : IXmlCompletionProvid
 
         var workspaceSymbols = index.WorkspaceDefinitions.Values.SelectMany(arr => arr);
         var baselineSymbols = index.AllShippedSymbols;
-        var isWildcard = string.Equals(typeName, "GameObjectType", StringComparison.OrdinalIgnoreCase);
+        var isWildcard = string.Equals(typeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase);
 
         return workspaceSymbols.Concat(baselineSymbols)
             // A referenceType naming a KIND accepts whatever satisfies the predicate, whatever

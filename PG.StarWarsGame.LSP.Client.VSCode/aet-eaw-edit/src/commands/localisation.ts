@@ -14,6 +14,12 @@ import { ModBrowserPanel } from "../modBrowserPanel";
 import { localisationTarget } from "../modBrowserTarget";
 import type { LspGateway } from "../lsp/lspGateway";
 import { LOC_CATEGORY, type LocProjectInfo } from "../protocol";
+import {
+    CONVERTIBLE_FORMATS,
+    type ConvertibleFormat,
+    type FormatItem,
+    formatItems,
+} from "../shared/localisationFormats";
 
 import type { HostDeps } from "./host";
 import { notifyError, notifyInfo, notifyWarning } from "../notify";
@@ -46,13 +52,9 @@ async function askForFile(
         return undefined;
     }
     const files = (result.projects ?? []).filter(suits);
-    if (result.error || files.length === 0) {
+    if (files.length === 0) {
         notifyWarning(
-            sentence(
-                result.error
-                    ? vscode.l10n.t("EaWEdit: {0}", result.error)
-                    : vscode.l10n.t("EaWEdit: No localisation file found."),
-            ),
+            sentence(vscode.l10n.t("EaWEdit: No localisation file found.")),
         );
         return undefined;
     }
@@ -103,7 +105,12 @@ export function register(
     context: vscode.ExtensionContext,
     deps: HostDeps,
 ): void {
-    const { commandProjectKey, gatewayFor, locCommandProjectKey } = deps;
+    const {
+        commandProjectKey,
+        gatewayFor,
+        locCommandProjectKey,
+        runningProject,
+    } = deps;
 
     context.subscriptions.push(
         // One entry for the two ways to start: the palette's, and the Mod Browser's Localisation lists'.
@@ -142,14 +149,11 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openLocalisationEditor",
             async () => {
-                const projectKey = await commandProjectKey();
-                if (projectKey === null) {
+                const project = runningProject(await commandProjectKey());
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
                 const file = await askForFile(
                     lsp,
                     vscode.l10n.t("Open a localisation file"),
@@ -181,17 +185,15 @@ export function register(
             async (arg?: FileRequest) => {
                 let filePath = arg?.filePath;
                 if (!filePath) {
-                    const projectKey = await locCommandProjectKey(arg);
-                    if (projectKey === null) {
-                        return;
-                    }
-                    const lsp = gatewayFor(projectKey);
-                    if (!lsp.requireRunning()) {
+                    const project = runningProject(
+                        await locCommandProjectKey(arg),
+                    );
+                    if (!project) {
                         return;
                     }
                     filePath = (
                         await askForFile(
-                            lsp,
+                            project.lsp,
                             vscode.l10n.t(
                                 "Open which localisation file as text?",
                             ),
@@ -212,15 +214,14 @@ export function register(
         // and the way its outcome is reported live in one place rather than two that drift.
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.convertLocalisationFormat",
-            async (arg?: FileRequest & { targetFormat?: string }) => {
-                const projectKey = await locCommandProjectKey(arg);
-                if (projectKey === null) {
+            async (
+                arg?: FileRequest & { targetFormat?: ConvertibleFormat },
+            ) => {
+                const project = runningProject(await locCommandProjectKey(arg));
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
                 const filePath =
                     arg?.filePath ??
@@ -238,26 +239,7 @@ export function register(
                 if (!targetFormat) {
                     // DAT is absent on purpose: it is the game's load format, produced by Export to DAT.
                     const picked = await vscode.window.showQuickPick(
-                        [
-                            {
-                                label: vscode.l10n.t("CSV"),
-                                description: vscode.l10n.t(
-                                    "Comma-separated values (.csv)",
-                                ),
-                            },
-                            {
-                                label: vscode.l10n.t("XML"),
-                                description: vscode.l10n.t(
-                                    "eaw-translation v1 XML (.xml)",
-                                ),
-                            },
-                            {
-                                label: vscode.l10n.t("NLS"),
-                                description: vscode.l10n.t(
-                                    "Java-style properties (.properties)",
-                                ),
-                            },
-                        ],
+                        formatItems(CONVERTIBLE_FORMATS),
                         {
                             title: vscode.l10n.t("Convert Localisation File"),
                             placeHolder: vscode.l10n.t("Target format"),
@@ -266,7 +248,7 @@ export function register(
                     if (!picked) {
                         return;
                     }
-                    targetFormat = picked.label;
+                    targetFormat = picked.id;
                 }
 
                 const result = await lsp.requestOrReport(
@@ -345,14 +327,11 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.setLocalisationProjectFormat",
             async (arg?: { projectKey?: string }) => {
-                const projectKey = await locCommandProjectKey(arg);
-                if (projectKey === null) {
+                const project = runningProject(await locCommandProjectKey(arg));
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { lsp } = project;
 
                 const config = await lsp.request(
                     "aet/getRootLocalisationConfig",
@@ -377,10 +356,10 @@ export function register(
 
                 const result = await lsp.requestOrReport(
                     "aet/setLocalisationProjectFormat",
-                    { format: picked.format },
+                    { format: picked.id },
                     vscode.l10n.t(
                         "Could not set the localisation format to {0}",
-                        picked.format,
+                        picked.label,
                     ),
                 );
                 if (!result) {
@@ -402,14 +381,11 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.exportLocalisationToDat",
             async (arg?: FileRequest) => {
-                const projectKey = await locCommandProjectKey(arg);
-                if (projectKey === null) {
+                const project = runningProject(await locCommandProjectKey(arg));
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { lsp } = project;
                 const filePath =
                     arg?.filePath ??
                     (
@@ -547,7 +523,7 @@ export function register(
                     "aet-eaw-edit.lsp.createLocalisationKey",
                     [keyName, picked.filePath, { ENGLISH: english }],
                     l10n.t(
-                        "could not create the localisation key '{0}'",
+                        "Could not create the localisation key '{0}'",
                         keyName,
                     ),
                 );
@@ -559,14 +535,11 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.initLocalisationProject",
             async (arg?: { projectKey?: string }) => {
-                const projectKey = await locCommandProjectKey(arg);
-                if (projectKey === null) {
+                const project = runningProject(await locCommandProjectKey(arg));
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { lsp } = project;
 
                 const config = await lsp.request(
                     "aet/getRootLocalisationConfig",
@@ -602,47 +575,19 @@ export function register(
                     await lsp.executeCommand(
                         "aet-eaw-edit.lsp.initLocalisationProject",
                         [{}],
-                        l10n.t("could not initialise the localisation project"),
+                        l10n.t("Could not initialise the localisation project"),
                     );
                     return;
                 }
 
                 // Not configured - the VS Code setting only pre-fills the picker here, as a last resort.
-                const formatOptions = [
-                    {
-                        label: vscode.l10n.t("CSV"),
-                        description: vscode.l10n.t(
-                            "Comma-separated values (.csv)",
-                        ),
-                    },
-                    {
-                        label: vscode.l10n.t("XML"),
-                        description: vscode.l10n.t(
-                            "eaw-translation v1 XML (.xml)",
-                        ),
-                    },
-                    {
-                        label: vscode.l10n.t("NLS"),
-                        description: vscode.l10n.t(
-                            "Java-style properties (.properties)",
-                        ),
-                    },
-                ];
                 const defaultFormat = cfg("localisation")
                     .get<string>("format", "format-dat")
                     .replace(/^format-/, "")
                     .toUpperCase();
-                const defaultIdx = formatOptions.findIndex(
-                    (o) => o.label === defaultFormat,
-                );
-                if (defaultIdx > 0) {
-                    formatOptions.unshift(
-                        formatOptions.splice(defaultIdx, 1)[0],
-                    );
-                }
 
                 const formatItem = await vscode.window.showQuickPick(
-                    formatOptions,
+                    formatItems(CONVERTIBLE_FORMATS, defaultFormat),
                     {
                         title: vscode.l10n.t(
                             "Initialise Localisation Project from Baseline",
@@ -675,8 +620,8 @@ export function register(
 
                 await lsp.executeCommand(
                     "aet-eaw-edit.lsp.initLocalisationProject",
-                    [{ format: formatItem.label, directory: directory.trim() }],
-                    l10n.t("could not initialise the localisation project"),
+                    [{ format: formatItem.id, directory: directory.trim() }],
+                    l10n.t("Could not initialise the localisation project"),
                 );
             },
         ),
@@ -686,45 +631,17 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.importLocalisationProject",
             async (arg?: { projectKey?: string }) => {
-                const projectKey = await locCommandProjectKey(arg);
-                if (projectKey === null) {
+                const project = runningProject(await locCommandProjectKey(arg));
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { lsp } = project;
 
-                const convertibleFormats = [
-                    {
-                        label: vscode.l10n.t("CSV"),
-                        description: vscode.l10n.t(
-                            "Comma-separated values (.csv)",
-                        ),
-                    },
-                    {
-                        label: vscode.l10n.t("XML"),
-                        description: vscode.l10n.t(
-                            "eaw-translation v1 XML (.xml)",
-                        ),
-                    },
-                    {
-                        label: vscode.l10n.t("NLS"),
-                        description: vscode.l10n.t(
-                            "Java-style properties (.properties)",
-                        ),
-                    },
-                ];
-                const datFormat = {
-                    label: vscode.l10n.t("DAT"),
-                    description: vscode.l10n.t(
-                        "The game's proprietary binary format (.dat)",
-                    ),
-                };
-                const sourceFormatChoices = [...convertibleFormats, datFormat];
+                // Every format a project's files can be in, the DAT the game loads last.
+                const anyFormat = [...CONVERTIBLE_FORMATS, "DAT"] as const;
 
                 const sourceFormatItem = await vscode.window.showQuickPick(
-                    sourceFormatChoices,
+                    formatItems(anyFormat),
                     {
                         title: vscode.l10n.t(
                             "Import Existing Localisation Files",
@@ -737,8 +654,7 @@ export function register(
                 if (!sourceFormatItem) {
                     return;
                 }
-                const isDatSource =
-                    sourceFormatItem.label === vscode.l10n.t("DAT");
+                const isDatSource = sourceFormatItem.id === "DAT";
 
                 // DAT is one binary file per language (MasterTextFile_<LANGUAGE>.dat) - the user picks
                 // one file, the server discovers its siblings in the same folder. Every other format
@@ -791,11 +707,10 @@ export function register(
                 // generator wired into this wizard - use the existing "Export DAT" action for that), so
                 // it only appears as a target choice when the source is DAT itself, with no pre-selection
                 // (DAT is never git-friendly for collaborative editing - force an explicit choice).
-                let targetFormatItem:
-                    { label: string; description: string } | undefined;
+                let targetFormatItem: FormatItem | undefined;
                 if (isDatSource) {
                     targetFormatItem = await vscode.window.showQuickPick(
-                        [...convertibleFormats, datFormat],
+                        formatItems(anyFormat),
                         {
                             title: vscode.l10n.t("Target Format"),
                             placeHolder: vscode.l10n.t(
@@ -804,19 +719,8 @@ export function register(
                         },
                     );
                 } else {
-                    const targetChoices = convertibleFormats.map((o) => ({
-                        ...o,
-                    }));
-                    const sourceIdx = targetChoices.findIndex(
-                        (o) => o.label === sourceFormatItem.label,
-                    );
-                    if (sourceIdx > 0) {
-                        targetChoices.unshift(
-                            targetChoices.splice(sourceIdx, 1)[0],
-                        );
-                    }
                     targetFormatItem = await vscode.window.showQuickPick(
-                        targetChoices,
+                        formatItems(CONVERTIBLE_FORMATS, sourceFormatItem.id),
                         {
                             title: vscode.l10n.t("Target Format"),
                             placeHolder: vscode.l10n.t(
@@ -831,7 +735,7 @@ export function register(
                 }
 
                 let targetDirectory: string | undefined;
-                if (targetFormatItem.label !== sourceFormatItem.label) {
+                if (targetFormatItem.id !== sourceFormatItem.id) {
                     targetDirectory = await vscode.window.showInputBox({
                         title: vscode.l10n.t(
                             "Target directory (relative to the .pgproj)",
@@ -858,15 +762,15 @@ export function register(
                     "aet-eaw-edit.lsp.importLocalisationProject",
                     [
                         {
-                            sourceFormat: sourceFormatItem.label,
+                            sourceFormat: sourceFormatItem.id,
                             sourceDirectory,
-                            targetFormat: targetFormatItem.label,
+                            targetFormat: targetFormatItem.id,
                             ...(targetDirectory
                                 ? { targetDirectory: targetDirectory.trim() }
                                 : {}),
                         },
                     ],
-                    l10n.t("could not import the localisation files"),
+                    l10n.t("Could not import the localisation files"),
                 );
                 // No message here: executeCommand returns nothing to check, so anything said at this
                 // point is a guess. The server reports the outcome - what it wrote, or why it did not.

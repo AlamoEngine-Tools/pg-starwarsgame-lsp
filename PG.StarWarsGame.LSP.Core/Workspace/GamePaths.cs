@@ -37,6 +37,15 @@ public static class GamePaths
     }
 
     /// <summary>
+    ///     The last segment of a path, whichever slash separates it; case kept. Unlike the platform's own
+    ///     file name, a backslash separates on Linux too, as it does in the game's files.
+    /// </summary>
+    public static string FileName(string path)
+    {
+        return path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
+    }
+
+    /// <summary>
     ///     Whether <paramref name="path" /> is <paramref name="root" /> or lies inside it, segment by
     ///     segment: <c>Data/XMLx/a.xml</c> is not under <c>Data/XML</c>. An empty root is the game's
     ///     root, which holds everything.

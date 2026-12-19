@@ -42,7 +42,6 @@ function weapon(over: Partial<PreviewWeapon> = {}): PreviewWeapon {
         hardpointId: "HP_Turbolaser",
         label: "HARD_POINT_WEAPON_LASER",
         fireBones: ["MuzzleA_00"],
-        firePointMode: "CycleBones",
         firesForward: false,
         inaccuracy: [],
         fireModes: ["Fire_When_Idle"],

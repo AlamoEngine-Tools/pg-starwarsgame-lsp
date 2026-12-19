@@ -267,10 +267,6 @@ export const Shell = styled.div`
         color: var(--colour-muted);
     }
 
-    .fire-target {
-        font-family: var(--font-family-code);
-    }
-
     /* Written as part-list li and not just hardpoint-card.
 
        A card IS an li of a part list, and that selector - one class plus an element - OUTWEIGHS a
@@ -1225,25 +1221,6 @@ export const Shell = styled.div`
         min-width: 0;
     }
 
-    /* Toggle buttons in the icon-btn / .active language the localisation search and the story
-       graph's lane switches already use, rather than a checkbox row of their own invention.
-       No backticks in here: this is a styled-components template literal.
-
-       .kind-filter and .selection-actions were the two blocks this pass folded away - the kinds
-       into the search element, Reset into the section title - so only the overlay strip is left. */
-
-    .view-toggles {
-        display: flex;
-        gap: var(--space-4);
-        flex-wrap: wrap;
-    }
-
-    .view-toggles .icon-btn {
-        font-size: var(--font-size-smaller);
-        padding: var(--space-2) var(--space-8);
-        border-radius: var(--radius-6);
-    }
-
     /* A row's twisty, kind picture and name are dockChromeCss's .tree-row, shared with the Mod
        Browser; what follows is this tree's own - its list, its selection, its gating, its eye. */
 
@@ -1299,11 +1276,6 @@ export const Shell = styled.div`
     .bone-row.scaffold.selected,
     .bone-row.scaffold:focus-within {
         opacity: 1;
-    }
-
-    .bone-row .bone-attach {
-        color: var(--colour-muted);
-        font-size: var(--font-size-smaller);
     }
 
     /* The eye, and the pair of buttons it heads. Pushed to the far edge so they line up in a
@@ -1377,22 +1349,8 @@ export const Shell = styled.div`
        panel renders its drag handle absolutely positioned, so without it the handle anchors to
        some ancestor and the panel cannot be resized at all. */
 
-    /* The band and its prose rows are problemsPanelCss's .problems-band and .prose-problems: this
-       editor's findings are prose, not the short entry labels the loc grids report. */
-
-    /* A row's diagnostic id is problemsPanelCss's .problem-id. */
-
-    /* Which hardpoint, when the sentence does not already say so - see problemWhere. */
-
-    .problem-where {
-        flex-shrink: 0;
-        padding: 0 var(--space-4);
-        border-radius: var(--radius-3);
-        font-family: var(--font-family-code);
-        font-size: var(--font-size-smaller);
-        background: var(--colour-badge);
-        color: var(--colour-badge-ink);
-    }
+    /* The band and its rows are problemsPanelCss's .problems-band and its problem rows, as in every
+       list of problems. */
 
     /* A readout, not a menu: no hover state and no pointer, because nothing here is clickable yet.
        A row that looks pressable is a promise of interaction. */
@@ -1459,18 +1417,6 @@ export const Shell = styled.div`
 
     /* The command bar's own icon, at the size the atlas holds it. Blowing a 26x26 slot up makes
        hand-drawn art look broken; the game draws it at native size and so does this. */
-
-    .ability-row-head {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--space-6);
-        min-width: 0;
-    }
-
-    .ability-row-head .field-label,
-    .ability-row-head .part-name {
-        flex: 1;
-    }
 
     .ability-icon {
         width: 26px;

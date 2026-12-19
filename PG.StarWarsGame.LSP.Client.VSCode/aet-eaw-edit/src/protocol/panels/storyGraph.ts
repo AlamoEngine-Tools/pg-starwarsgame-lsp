@@ -25,8 +25,8 @@ import { type MessageText } from "../../shared/messageText";
 export type StoryEditorMode = "view" | "edit" | "simulate";
 
 /**
- * A story command as the webview builds it: its `kind` and its fields, spread into the server's
- * request beside the campaign and faction the panel adds.
+ * A story command as the webview builds it: its `kind` and its fields. A single command travels as
+ * the server request's `command`, beside the campaign and faction the panel adds.
  */
 export type StoryCommandPayload = Record<string, unknown>;
 
@@ -260,6 +260,8 @@ export interface StoryGraphCenterNode {
 export interface StoryGraphDiagnostics {
     type: "diagnostics";
     diagnostics: StoryDiagnosticDto[];
+    /** Why the run could not check the story; the list is empty then, and says nothing about it. */
+    error?: string | null;
 }
 
 /** The campaign changed on the server; the webview re-fetches under its own filters. */
@@ -287,11 +289,10 @@ export interface StoryGraphSimulationView {
     carried: boolean;
 }
 
-/** Which experimental modes the settings allow. */
-export interface StoryGraphAvailableModes {
-    type: "availableModes";
-    edit: boolean;
-    simulate: boolean;
+/** Whether the setting of the experimental story simulator is on. */
+export interface StoryGraphSimulatorSetting {
+    type: "simulatorSetting";
+    on: boolean;
 }
 
 /** Which of a type's two names the palette's tiles show, as the setting has it. */
@@ -339,7 +340,7 @@ export type StoryGraphToWebview =
     | StoryGraphWorkspaceSettings
     | StoryGraphCanvasView
     | StoryGraphSimulationView
-    | StoryGraphAvailableModes
+    | StoryGraphSimulatorSetting
     | StoryGraphTypeNames
     | StoryGraphConfirmStageResult
     | StoryGraphSaveResult

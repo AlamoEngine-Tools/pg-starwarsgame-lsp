@@ -108,7 +108,15 @@ export function useStoredState({
             viewportRef.current?.setItemsVisible(shown, true);
             setTreeItems(viewportRef.current?.treeItems() ?? []);
         }
-    }, [treeItems, loading.covered]);
+    }, [
+        treeItems,
+        loading.covered,
+        foldedRef,
+        setCollapsed,
+        setTreeItems,
+        storedSubjectRef,
+        viewportRef,
+    ]);
 
     /**
      * Records what belongs to the PROJECT rather than to the person.
@@ -134,7 +142,7 @@ export function useStoredState({
                 customColour,
             },
         });
-    }, [attacker, attackerPresets, faction, customColour]);
+    }, [attacker, attackerPresets, faction, customColour, restoredRef]);
 
     /**
      * Remembers where this subject was left, for as long as the window lives.
@@ -180,6 +188,10 @@ export function useStoredState({
         boneFilterMode,
         collapsed,
         treeItems,
+        lodPickedRef,
+        restoredRef,
+        storedSubjectRef,
+        viewportRef,
     ]);
 
     return {};

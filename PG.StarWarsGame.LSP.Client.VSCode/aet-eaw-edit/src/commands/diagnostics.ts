@@ -223,7 +223,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.suppressDiagnosticGlobally",
                     args,
-                    l10n.t("could not suppress the diagnostic"),
+                    l10n.t("Could not suppress the diagnostic"),
                 );
             },
         ),
@@ -250,7 +250,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.revalidateDocument",
                     [target],
-                    l10n.t("could not revalidate the document"),
+                    l10n.t("Could not revalidate the document"),
                 );
             },
         ),

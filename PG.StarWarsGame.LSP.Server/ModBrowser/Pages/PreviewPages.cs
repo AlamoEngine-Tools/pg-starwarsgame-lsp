@@ -183,11 +183,9 @@ public static class PreviewTiles
     public const string References = "references";
     public const string Relations = "relations";
     public const string Hardpoints = "hardpoints";
-    public const string Models = "models";
     public const string SfxEvents = "sfxEvents";
     public const string ActiveAbilities = "activeAbilities";
     public const string PassiveAbilities = "passiveAbilities";
-    public const string UsedBy = "usedBy";
     public const string Documentation = "documentation";
     public const string Values = "values";
 }

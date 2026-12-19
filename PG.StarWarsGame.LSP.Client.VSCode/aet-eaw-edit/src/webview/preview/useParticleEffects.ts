@@ -120,7 +120,7 @@ export function useParticleEffects({
 
             viewportRef.current?.setEmitterVisible(systemId, index, visible);
         },
-        [],
+        [setHiddenEmitters, viewportRef],
     );
 
     /**
@@ -148,40 +148,46 @@ export function useParticleEffects({
      * A wreck reaching the end of its lifetime and a clone removed by a repair both take their
      * geometry, and an effect left behind would go on burning at a part that no longer exists.
      */
-    const dropPassiveEffects = useCallback((partId: string): void => {
-        const mine = `${partId}#`;
-        const viewport = viewportRef.current;
+    const dropPassiveEffects = useCallback(
+        (partId: string): void => {
+            const mine = `${partId}#`;
+            const viewport = viewportRef.current;
 
-        const gone = [...passiveEffectIdsRef.current].filter((id) =>
-            id.startsWith(mine),
-        );
+            const gone = [...passiveEffectIdsRef.current].filter((id) =>
+                id.startsWith(mine),
+            );
 
-        for (const id of gone) {
-            passiveEffectIdsRef.current.delete(id);
-        }
-
-        // One change to the scene, not one per effect the part carried.
-        viewport?.batch(() => {
             for (const id of gone) {
-                viewport.removeParticleSystem(id);
+                passiveEffectIdsRef.current.delete(id);
             }
-        });
 
-        pendingRef.current = pendingRef.current.filter(
-            (particle) => !particle.id.startsWith(mine),
-        );
-    }, []);
+            // One change to the scene, not one per effect the part carried.
+            viewport?.batch(() => {
+                for (const id of gone) {
+                    viewport.removeParticleSystem(id);
+                }
+            });
+
+            pendingRef.current = pendingRef.current.filter(
+                (particle) => !particle.id.startsWith(mine),
+            );
+        },
+        [viewportRef],
+    );
 
     /**
      * Takes one gameplay effect away, whether it is burning or still waiting for its system to
      * arrive - an effect asked for a moment before its owner went must not start after it.
      */
-    const cancelEffect = useCallback((id: string): void => {
-        explosionsRef.current = explosionsRef.current.filter(
-            (pending) => pending.id !== id,
-        );
-        viewportRef.current?.removeParticleSystem(id, true);
-    }, []);
+    const cancelEffect = useCallback(
+        (id: string): void => {
+            explosionsRef.current = explosionsRef.current.filter(
+                (pending) => pending.id !== id,
+            );
+            viewportRef.current?.removeParticleSystem(id, true);
+        },
+        [viewportRef],
+    );
 
     /** Attaches every pending particle whose system and part have both arrived. */
     const attachPending = useCallback((): void => {
@@ -262,7 +268,7 @@ export function useParticleEffects({
         for (const shader of viewport.shaderNames()) {
             assets.requestShader(shader);
         }
-    }, [refreshStats, effectDrawsNow, assets]);
+    }, [refreshStats, effectDrawsNow, assets, viewportRef]);
 
     /**
      * Queues a passive subject's own effects, once its geometry is in the scene.
@@ -374,7 +380,7 @@ export function useParticleEffects({
                 });
             }
         },
-        [assets],
+        [assets, viewportRef],
     );
 
     /**
@@ -448,7 +454,7 @@ export function useParticleEffects({
 
             attachPending();
         },
-        [attachPending],
+        [attachPending, viewportRef],
     );
 
     /** A system came back unread: whatever was waiting on it is dropped, and nothing waits again. */

@@ -607,14 +607,8 @@
         "order": 5,
         "type": "object",
         "properties": {
-          "aet-eaw-edit.experimental.storyEditing": {
-            "order": 1,
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "%config.experimental.storyEditing.markdownDescription%"
-          },
           "aet-eaw-edit.experimental.storySimulator": {
-            "order": 2,
+            "order": 1,
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.experimental.storySimulator.markdownDescription%"
@@ -911,6 +905,7 @@
     "dompurify": "^3.4.17",
     "esbuild": "^0.28.1",
     "eslint": "^10.5.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "markdown-it": "^15.0.3",
     "prettier": "3.10.1",
     "typescript": "^6.0.0",

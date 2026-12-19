@@ -179,11 +179,6 @@ ${tokensCss}
         text-overflow: ellipsis;
     }
 
-    /* ── Search ────────────────────────────────────────────────────────── */
-    .dock-search { display: flex; flex-direction: column; gap: var(--space-6); }
-    .search-field { position: relative; display: flex; align-items: center; }
-    .search-field input[type=text] { width: 100%; padding: var(--space-4) var(--space-8); }
-
     /* A control and its label are a pair and sit close; the gap BETWEEN fields is what the
        section body sets, and it is larger. Three pixels here had the label almost touching the
        control above it, so a run of settings read as one block of text with sliders in it. */
@@ -516,11 +511,6 @@ ${tokensCss}
     .modal-actions { display: flex; gap: var(--space-4); margin-right: auto; }
     .modal-form .form-row { display: flex; gap: var(--space-4); align-items: center; }
     .modal-form .form-row .integer-field { flex: 0 0 auto; width: 120px; }
-    .modal-form label.modal-field {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-4);
-    }
 
     /* A whole-number field: the text between a decrement and an increment button. */
     .integer-field {
@@ -597,6 +587,9 @@ ${tokensCss}
         border-color: var(--colour-focus);
         ${selectedGround}
     }
+    /* A source that cannot be picked: listed, so the choice is seen to exist, and its title says why. */
+    .choice.disabled { opacity: 0.5; cursor: default; }
+    .choice.disabled:hover { background: none; }
     .choice-label { font-weight: 600; }
     .choice-detail { color: var(--colour-muted); font-size: var(--font-size-smaller); }
 
@@ -965,8 +958,28 @@ ${tokensCss}
        loc grids' severity bar. A line between the columns and a slightly lighter every other row
        keep a wide table readable; the line is on a cell's LEFT so the last column and the actions
        cell add none at the table's edge. */
-    .data-table-frame { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-    .data-table-scroll { flex: 1; overflow: auto; min-height: 0; }
+    /* A grid of the scroller over the foot. The ticks beside the scrollbar share the scroller's
+       cell, at its end, so they stand over the scrollbar's track and never over the foot. */
+    .data-table-frame {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+        flex: 1;
+    }
+    .data-table-scroll { grid-row: 1; grid-column: 1; overflow: auto; min-height: 0; }
+    .data-table-ruler {
+        grid-row: 1;
+        grid-column: 1;
+        justify-self: end;
+        position: relative;
+        width: 10px;
+        pointer-events: none;
+    }
+    .data-table-ruler .tick { position: absolute; left: var(--space-2); right: var(--space-2); height: 3px; }
+    .data-table-ruler .tick.sev-error { background: var(--colour-critical); }
+    .data-table-ruler .tick.sev-warning { background: var(--colour-data-yellow); }
+    .data-table-ruler .tick.sev-info { background: var(--colour-data-blue); }
     .data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
     .data-table th {
         position: sticky;
@@ -1094,6 +1107,7 @@ ${tokensCss}
     }
     .data-table-empty { padding: var(--space-12) var(--space-16); color: var(--colour-muted); }
     .data-table-foot {
+        grid-row: 2;
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -1268,6 +1282,23 @@ export const dockHeaderCss = `
     .validate-btn.sev-error {
         background: color-mix(in srgb, var(--colour-critical) 16%, transparent);
     }
+    /* A check that failed is no verdict: the unchecked tag, with a dot in the red of the failed
+       mark that says to ask again. */
+    .validate-btn.sev-failed {
+        position: relative;
+        color: var(--colour-ink);
+        background: color-mix(in srgb, var(--colour-ink) 15%, transparent);
+    }
+    .validate-btn .failed-dot {
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--colour-error);
+        box-shadow: 0 0 0 1px var(--colour-panel);
+    }
     /* The tint says the severity and the glyph says it again by its shape. The count and the glyph
        are the reading colour: the severity's colour on a tint of itself reached 2.82:1 (#488). */
     .validate-btn.sev-ok,
@@ -1316,7 +1347,13 @@ export const problemsPanelCss = `
         justify-content: space-between;
         padding: var(--space-2) var(--space-4);
     }
-    .panel-title { font-weight: bold; font-size: var(--font-size-11); color: var(--colour-muted); }
+    /* Upper case, as the editor's own panel titles: PROBLEMS, beside its count. */
+    .panel-title {
+        font-weight: bold;
+        font-size: var(--font-size-11);
+        color: var(--colour-muted);
+        text-transform: uppercase;
+    }
     .panel-close {
         background: transparent;
         border: none;
@@ -1327,91 +1364,164 @@ export const problemsPanelCss = `
     }
     .panel-close:hover { background: transparent; color: var(--colour-editor-ink); }
 
-    /* The view filter, beside the count it qualifies.
-
-       margin-left auto on the CLOSE button instead of the bar's space-between, so the filter
-       sits with the title rather than drifting to the middle: it reads as part of the count, not
-       as a second action competing with Close. */
-    .panel-filter {
-        background: transparent;
-        border: none;
-        color: var(--colour-muted);
-        cursor: pointer;
-        padding: 0 var(--space-6);
-        margin-left: var(--space-8);
+    /* The count beside the title, as the Problems view's tab carries it. */
+    .panel-count {
+        margin-left: var(--space-6);
+        min-width: 18px;
+        height: 18px;
+        box-sizing: border-box;
+        padding: 0 var(--space-4);
+        border-radius: var(--radius-pill);
+        background: var(--colour-badge);
+        color: var(--colour-badge-ink);
         font-size: var(--font-size-11);
-        flex-shrink: 0;
-        display: inline-flex;
+        font-weight: normal;
+        line-height: 18px;
+        text-align: center;
+    }
+
+    /* The panel's own tools - a list of problems' filter field and Collapse All - take the bar's
+       one auto margin, so they stand at its end with Close after them, not drifting to the middle. */
+    .panel-bar .panel-close { margin-left: auto; }
+    .panel-bar .panel-tools {
+        margin-left: auto;
+        display: flex;
         align-items: center;
         gap: var(--space-4);
+        min-width: 0;
     }
-    .panel-filter:hover:not(:disabled) {
-        background: transparent;
-        color: var(--colour-editor-ink);
-    }
-    /* On, and therefore hiding something. Coloured because this is the state a reader has to be
-       able to notice without going looking - it is why the table is shorter than they expect. */
-    .panel-filter.active { color: var(--colour-data-blue); }
-    /* Nothing to act on. Kept, not removed - see the panel's own note. */
-    .panel-filter:disabled { opacity: 0.4; cursor: default; }
+    .panel-bar .panel-tools ~ .panel-close { margin-left: 0; }
 
-    .panel-bar .panel-close { margin-left: auto; }
+    /* The filter field, as the Problems view's: the text, how many it keeps, and the level filter. */
+    .problem-filter {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        width: 240px;
+        min-width: 0;
+        height: 22px;
+        box-sizing: border-box;
+        padding: 0 var(--space-2) 0 var(--space-6);
+        border: var(--space-1) solid var(--colour-input-line);
+        border-radius: var(--radius-3);
+        background: var(--colour-input);
+        color: var(--colour-input-ink);
+    }
+    .problem-filter:focus-within { border-color: var(--colour-focus-outline); }
+    .problem-filter input {
+        flex: 1;
+        min-width: 0;
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: var(--font-size-12);
+        outline: none;
+    }
+    .problem-filter .problem-filter-count {
+        flex-shrink: 0;
+        color: var(--colour-muted);
+        font-size: var(--font-size-11);
+    }
+    /* Holding a level back, and therefore hiding something: the state a reader has to notice
+       without looking for it - it is why the list is shorter than expected. */
+    .problem-filter .icon-btn.holding { color: var(--colour-data-blue); }
 
     /* The scrolling part: the title bar keeps its height and the rows take what is left. */
     /* The frame is a column whose row list is the one scroller; the handle and the bar stay put. */
     .panel-frame { display: flex; flex-direction: column; }
-    .problem-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-2); }
+    .problem-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--space-2); outline: none; }
 
-    .problem-row { display: flex; gap: var(--space-6); align-items: center; padding: var(--space-1) var(--space-6); }
+    /* A check that could not run, first in the list: a strip in the red of the failed mark, with a
+       way to run it again. It is no row - there is no problem to list. */
+    .check-failed {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--space-8);
+        padding: var(--space-4) var(--space-8);
+        border-bottom: 1px solid color-mix(in srgb, var(--colour-error) 45%, transparent);
+        background: color-mix(in srgb, var(--colour-error) 14%, transparent);
+        font-size: var(--font-size-body);
+    }
+    .check-failed-mark { color: var(--colour-error); }
+    .check-failed-reason { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+    /* A row as the Problems view draws one, one line: the mark, the message, then source(code) and
+       the place, dim; the whole message is the tooltip. A file row groups the problems in it. */
+    .problem-file,
+    .problem-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        height: 22px;
+        box-sizing: border-box;
+        padding: 0 var(--space-8) 0 var(--space-4);
+        font-size: var(--font-size-body);
+        line-height: 22px;
+        white-space: nowrap;
+    }
+    .problem-row.in-file { padding-left: calc(var(--space-24) + var(--space-4)); }
     /* Only where the row actually goes somewhere - a row that names nothing navigable must not
        advertise a click, which is the same rule the ship-name list follows. */
+    .problem-file,
     .problem-row.clickable { cursor: pointer; }
+    .problem-file:hover,
     .problem-row:hover { ${hoverGround} }
+    .problem-row.selected {
+        ${selectedGround}
+        outline: var(--space-1) solid var(--colour-focus-outline);
+        outline-offset: calc(-1 * var(--space-1));
+    }
     .problem-row .codicon.sev-error { color: var(--colour-critical); }
     .problem-row .codicon.sev-warning { color: var(--colour-data-yellow); }
     .problem-row .codicon.sev-info { color: var(--colour-data-blue); }
-    /* The message takes the room the target label leaves, clamped to the row so a long one cannot
-       reflow the list - these are short and each row carries the full text as its tooltip. An
-       editor whose messages are prose rather than labels overrides white-space in its own sheet. */
-    .problem-msg {
-        flex: 1;
+    /* The message gives way first: what follows it - source(code) and the place - stays whole. */
+    .problem-row .problem-msg {
+        flex: 0 1 auto;
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
     }
-
-    /* A row that goes to its finding's line is a button, reset to read as the row it is. */
-    button.problem-row {
-        width: 100%;
-        border: 0;
-        background: none;
-        color: inherit;
-        font: inherit;
-        text-align: left;
-        cursor: pointer;
-    }
-    button.problem-row:disabled { cursor: default; }
-
-    /* At the end of the row and out of the way: an id is what you look up AFTER reading the
-       finding, so it must not compete with the sentence for the reader's eye. Monospaced because
-       it is a literal string to be copied, and tabular so a column of them lines up. */
-    .problem-row .problem-id {
-        flex: 0 0 auto;
-        margin-left: auto;
-        padding-left: var(--space-8);
-        font-family: var(--font-family-code);
-        font-size: var(--font-size-smaller);
-        font-variant-numeric: tabular-nums;
+    .problem-row .problem-detail,
+    .problem-row .problem-place { flex: 0 0 auto; color: var(--colour-muted); }
+    /* A row's own actions show where the Problems view shows them: on the row pointed at and the
+       row selected. */
+    .problem-row .problem-actions { margin-left: auto; display: none; align-items: center; }
+    .problem-row:hover .problem-actions,
+    .problem-row.selected .problem-actions { display: flex; }
+    .problem-file .problem-file-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .problem-file .problem-file-dir {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
         color: var(--colour-muted);
-        white-space: nowrap;
+        font-size: var(--font-size-12);
     }
+    .problem-file .panel-count { margin-left: auto; }
 
-    /* Dimmer still, and italic: not an identifier, so it must not look like one that could be
-       copied into a suppression comment. */
-    .problem-row .problem-id.render-time {
-        font-family: inherit;
-        font-style: italic;
+    /* A finding marked where it is, as the code editor squiggles text: a wave under the cell value,
+       the node name, the field value or the hardpoint name, in the finding's level's colour. The
+       padding gives the wave room inside a box that clips its text for an ellipsis; the negative
+       margin gives that room back to the layout. */
+    .squiggle-error { --squiggle: var(--colour-critical); }
+    .squiggle-warning { --squiggle: var(--colour-data-yellow); }
+    .squiggle-info { --squiggle: var(--colour-data-blue); }
+    .squiggle-error,
+    .squiggle-warning,
+    .squiggle-info {
+        text-decoration: underline wavy var(--squiggle);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 2px;
+        text-decoration-skip-ink: none;
+    }
+    span.squiggle-error,
+    span.squiggle-warning,
+    span.squiggle-info {
+        padding-bottom: var(--space-4);
+        margin-bottom: calc(-1 * var(--space-4));
     }
 
     /* The problems band along the bottom of an editor, as the model preview and the encyclopedia
@@ -1427,23 +1537,6 @@ export const problemsPanelCss = `
         font-size: var(--font-size-12);
     }
 
-    /* Findings written as PROSE - the model preview's, the encyclopedia's, a Mod Browser entry's -
-       wrap instead of being clamped to one line: the one-line ellipsis above suits the loc grids'
-       short entry labels and would hide most of every sentence. A file, bone or path name has no
-       break opportunity in it, so without overflow-wrap it runs off the edge. */
-    .prose-problems .problem-row {
-        align-items: flex-start;
-        padding: var(--space-2) var(--space-6);
-    }
-    .prose-problems .problem-msg {
-        white-space: normal;
-        overflow: visible;
-        line-height: 1.35;
-        overflow-wrap: anywhere;
-    }
-    .prose-problems .problem-row .codicon {
-        margin-top: var(--space-2);
-    }
 `;
 
 /** The dock foot, where the search and overview controls live. Shared for its breathing room. */

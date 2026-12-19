@@ -40,6 +40,7 @@ import { type LodWindow } from "./lodWindow";
 import { type Model } from "./model";
 import { EVENT_BORDER, rewardStripTop } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { fitCanvas } from "./canvasFit";
 import {
     arrowheadSize,
     drawBlock,
@@ -58,14 +59,11 @@ export function viewHandle(
     | "fit"
     | "toGraphPosition"
     | "centerNode"
-    | "viewportCentre"
     | "getMinimap"
     | "panTo"
     | "zoomLevel"
     | "zoomTo"
-    | "isWindowed"
     | "drawLodTo"
-    | "getGroupBounds"
     | "drawSwimlanesTo"
 > {
     const { area, container, editor, graphModel, mountedIds, session } = core;
@@ -145,14 +143,6 @@ export function viewHandle(
                 .then(() => reconcileWindow())
                 .then(() => flash());
         },
-        viewportCentre(): { x: number; y: number } {
-            const { k, x, y } = area.area.transform;
-            const rect = container.getBoundingClientRect();
-            return {
-                x: (rect.width / 2 - x) / k,
-                y: (rect.height / 2 - y) / k,
-            };
-        },
         getMinimap(showThreads: boolean) {
             // The far view: the blocks the overview draws below K_LABEL, in their colours.
             const simulating = session.mode === "simulate";
@@ -208,30 +198,20 @@ export function viewHandle(
             // The 'zoomed' pipe then reconciles the mounted window and tells the foot, as a wheel does.
             void area.area.zoom(zoom, ox, oy);
         },
-        isWindowed(): boolean {
-            return core.windowed;
-        },
         drawLodTo(canvas: HTMLCanvasElement): void {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
+            const fit = fitCanvas(
+                canvas,
+                container,
+                window.devicePixelRatio || 1,
+            );
+            if (!fit) {
                 return;
             }
+            const { ctx, w, h } = fit;
             // Once per frame, never per node: it reads the computed style, and the whole point of
             // this overview is that a large campaign stays cheap to draw. Per frame rather than
             // cached across frames is what lets the draw after a theme switch take the new colours.
             const colour = colourResolver(container);
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
             // Two reasons to paint: a windowed graph always needs stand-ins for the nodes it has
             // not mounted and the edges rete is not drawing, and ANY graph zoomed past K_DETAIL is
             // showing the overview instead of real nodes. This used to test `windowed` alone, on
@@ -550,34 +530,24 @@ export function viewHandle(
             }
             ctx.globalAlpha = 1;
         },
-        getGroupBounds(by: "thread" | "chapter") {
-            return computeGroupBounds(by);
-        },
         drawSwimlanesTo(
             canvas: HTMLCanvasElement,
             showThread: boolean,
             showChapter: boolean,
             showGrid: boolean,
         ): void {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
+            const fit = fitCanvas(
+                canvas,
+                container,
+                window.devicePixelRatio || 1,
+            );
+            if (!fit) {
                 return;
             }
+            const { ctx, w, h } = fit;
             // One read for the frame, as in drawLodTo. There are far fewer lanes than nodes, but
             // the resolver also memoises, so a lane repeating a hue costs nothing after the first.
             const colour = colourResolver(container);
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
             const { k, x, y } = area.area.transform;
             drawGround(ctx, colour, { k, x, y, w, h }, computeGroupBounds, {
                 thread: showThread,

@@ -4,16 +4,11 @@
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Lua.Analysis.Annotations;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
-using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
@@ -53,14 +48,8 @@ internal static class LuaCallFormAnalyzer
             var seen = arguments.Select(a => KindOf(a, stubs, bound)).ToList();
             if (forms.Any(form => Fits(form, seen))) continue;
 
-            diagnostics.Add(new LspDiagnostic
-            {
-                Code = new LspDiagnosticCode(DiagnosticIds.LuaNoCallFormFits.ToString()),
-                Severity = DiagnosticIds.LuaNoCallFormFits.DeclaredLevel.ToLsp(),
-                Message = messages.Format("LuaCallForm_NoFormFits", callee.Name, $"({string.Join(", ", seen)})"),
-                Range = RangeOf(call.GetLocation()),
-                Source = AppProperties.LspServerId
-            });
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaNoCallFormFits, call.GetLocation(),
+                messages.Format("LuaCallForm_NoFormFits", callee.Name, $"({string.Join(", ", seen)})")));
         }
 
         return diagnostics;
@@ -141,12 +130,5 @@ internal static class LuaCallFormAnalyzer
             }
 
         return names;
-    }
-
-    private static LspRange RangeOf(Location location)
-    {
-        var span = location.GetLineSpan();
-        return new LspRange(new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
-            new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character));
     }
 }

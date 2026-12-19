@@ -70,6 +70,7 @@ Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-
 | The Campaign Editor view                   | The Story outline of the Mod Browser                                                                                             |
 | A compiled `.dat` edited in the grid       | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
 | `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
+| `aet-eaw-edit.experimental.storyEditing`   | Nothing; Edit mode needs no setting, and the entry can be removed                                                                |
 
 A suppression of a retired ID silences nothing and is reported by `aetswg-013-0003`:
 
@@ -90,6 +91,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and Open Story Graph opens the story's or battle's page, whose action opens the graph. The credits preview
   commands are offered in the Mod Browser only
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **Story editing setting removed** - the story graph's Edit mode is no longer experimental and is there
+  without a setting. Simulation stays experimental: The dial shows it disabled while
+  `aet-eaw-edit.experimental.storySimulator` is off.
 - **A compiled DAT is no longer edited** - the `.dat` files of a `"type": "DAT"` localisation project were
   rewritten on every save. A `.dat` still opens, shows its rows, and is validated. Its cells, its row actions,
   Add language, Fill language, and Save are disabled with the reason `Convert to CSV or XML to edit`
@@ -383,6 +387,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Narrow highlight in menus** - the highlight of an item in the Mod Browser's context menu was as wide as
   its text, and the story graph's path menu left a margin. A row is highlighted from edge to edge
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **Mod Browser icons in one colour** - the icons of Game Data and Schema were orange and the others plain. All
+  are plain, and the view lists Game Data, Story, Scripts, Assets, Localisation, and Schema in this order
+- **Dock header folded for good** - in the model preview and the story graph, a dock header folded once opened
+  folded from then on, even after it was opened again. It opens the way it was left
 - **Mod Browser folding on an index change** - a change of the index, such as opening a file from the browser,
   folded the tree and left an open preview on `Loading...`. The tree keeps its rows, and the open previews
   reload in place
@@ -424,6 +432,92 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   project that extends another rewrote the members in the referenced project's files too. Only the members of
   the project itself are rewritten
   ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181))
+- **Rename writing into a comment** - a comment in a list of names, such as `<!--Old_Cruiser,-->`, moved the
+  place of every name after it. Rename changed the comment instead of the name, and Go to Definition, hover, and
+  the underline of a problem landed beside the name. A name is found where it is written
+- **Rename leaving the definition behind** - an object whose definition writes `name=` in lower case, puts
+  spaces around the `=` or inside the quotes, or puts the name on a line of its own kept its old name while
+  every reference changed. A rename now changes every place or none, and says which line stopped it
+- **Numbers in the format of a Windows set to another language** - on a German Windows the preview read a
+  damage threshold of `0.66` as 66 and dropped the damage table, on a Swedish Windows a suggested fix wrote
+  its minus sign as a character the game cannot read, and on a Thai Windows the bug report dated the
+  baseline in the Buddhist era. Numbers are read and written in the game's format on every machine
+- **`2.0f` and `Yes` ignored** - a value such as `2.0f` passed the number check and was then skipped by the
+  preview, the encyclopedia card, five checks and the story simulator, and `Yes` or `No` in an
+  encyclopedia layout switch was ignored. Every reader takes a number and a switch as the game does
+- **Story simulator flag rewards** - a `SET_FLAG` or `INCREMENT_FLAG` amount written `5.0` wrote 1, and
+  the values offered for a battle read a list of flags as one flag. The run and the offered values read a
+  reward the same way
+- **A file under another spelling of its path** - a story file opened as `Story_A.xml` while its plot list
+  names `story_a.xml` showed no story problems, a story edit that reached one file under both spellings
+  wrote it twice and lost one change, and a text folder set in another spelling missed changes to its
+  files. A path names one file whatever the case of its letters, as in the game
+- **Problems of a deleted file** - a file deleted after a workspace validation kept its problems in the
+  Problems view until a restart. They go when the file leaves the project
+- **Model checks after a model changed on disk** - bone, part and texture checks kept answering for the
+  old file until the project was loaded again. A changed model is read again on its own
+- **A deleted enum source file** - deleting a file a list of values comes from, such as a mod's
+  `gameconstants.xml`, kept its values until the project was loaded again
+- **A cache shared through version control** - the generated `.aetswg/.gitignore` said to remove a line to
+  share that cache, and the next save wrote the line back. A line with `#` in front of it now stays so
+- **`gameconstants.xml` changed on disk** - a change made outside the editor, such as a checkout, reached
+  the lists of values the file defines but not its other values, such as the encyclopedia offsets, until
+  the project was loaded again
+- **Lua names in another case** - Lua keeps `foo` and `Foo` apart. Renaming one renamed the other too, a
+  local or global `foo` hid a missing `require` for `Foo`, and the captured-local check mixed the two. A
+  name in a script is now compared with its case
+- **A story event that writes a tag twice** - the checks took the first `Event_Type` and every reader the
+  first reward param, where the game keeps the last, and an event param written twice kept only its first
+  names, where the game adds both. Every reader now takes what the game keeps, and an empty or `TBD`
+  value, an empty `Prereq` included, changes nothing
+- **A localisation format the tool does not know** - a project declaring one had its `.csv` files listed
+  under that name and read by nothing, and an import from one registered those files or wrote an empty
+  file. Nothing of such a project is listed now, and the import refuses the format and names the ones it
+  takes
+- **A localisation file written while it opens** - the editor took its rows and the check its next save is
+  held to from two reads of the file, so a write between the two let a save pass over text the editor
+  never showed. Both now come from one read
+- **A schema release cached by an older version** - when no schema release this version reads could be
+  found, the server took the release cached by an earlier one, refused it and turned XML support off. It
+  reads the schema's default branch instead
+- **The localisation grid's Columns flyout** - it stayed where it was while the table's rows scrolled
+  away under it. Scrolling the rows now closes it, as a press outside it or Escape does
+- **A picture or a sound that never arrives** - a Mod Browser tile whose texture or sound the host did
+  not send waited for ever. It now shows `No answer in time` once the wait is over
+- **Lists of problems** - the story graph drew an information finding as a warning, in its list, on its
+  node and at its parameter. Every list of problems now reads as the Problems view does - the level's mark,
+  the message, then `source(code)` and the place, under its file, with its filter and its row menu - and
+  the cell, field, node or hardpoint a finding is about is squiggled in its level's colour
+- **A part of a page that fails** - one failure anywhere took the whole page down: a tile that could not
+  be drawn left a blank tab. A tile, a dock section, a story node or a list of problems that fails now
+  shows the error in its own place, with Reload, and the page around it stays; the error goes to the log
+- **Restarts, stops and late answers** - every server restart left sixteen file watchers running, a declined
+  project migration stopped the server without the kill that ends one that will not stop, and a stop
+  during the loading after the workspace scan was overwritten. The model preview, the story graph and the
+  encyclopedia also showed an older answer that arrived after a newer one; they now show the latest
+- **Localisation formats and error messages** - the lists that offer a localisation format described the
+  formats in two ways, and seven error messages read `EaWEdit: could not ...`. Every list describes a
+  format alike, and the messages start with a capital
+- **Fill in a language from the game wrote over translations** - the fill took the game's text for every
+  key of the file, though its dialog said the language's existing text was kept, and a Save wrote the
+  loss. It fills only empty cells, and a fill that fills nothing says whether the language has no empty
+  cells or the source has no text for them
+- **A check that failed read as no problems** - when the check of the localisation editor or the story
+  graph could not run, its tag turned green over an empty list. The tag stays unchecked and marked, and
+  the list says why the check failed, with Try again
+- **A dependency's translations lost on export** - a mod's exported DAT files, and the text the
+  localisation editor compares a file with and fills it from, held a dependency's text in the configured
+  language only: a German DAT lost every German line a translated dependency carries. Both read the
+  dependency's files in every language
+- **Disabled controls without a reason** - the preview's blast fall-off and its tiers, its list of
+  projectiles to fill from and the heat debug view were disabled without saying why, and the fill dialog
+  left out a source it could not use. Each now says why, and the fill dialog lists every source it has
+- **The preview's reset kept the camera preset** - putting the backdrop, lights, wind and draw distance back
+  to their defaults put back every value of the room except the camera preset, which stayed on the last one
+  picked. The room is now restored, reset and saved as one
+- **The encyclopedia card ignored a mod's positions** - a mod that moves the cost, the portrait or the class
+  line in GameConstants, or justifies a row of the card another way, got the base game's places on the card.
+  The card follows them, and the cost sits at its own offset on the shipped card too
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

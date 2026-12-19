@@ -4,17 +4,12 @@
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Parsing;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
-using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
@@ -119,7 +114,7 @@ internal static class LuaStateMachineAnalyzer
         {
             if (registration.Source == LuaStateSource.STORY_MODE_EVENTS && !contract.StoryMode) continue;
             if (!registered.Add(registration.Name))
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaStateRegisteredTwice,
+                diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaStateRegisteredTwice,
                     registration.NameLocation,
                     messages.Format("LuaStateMachine_RegisteredAgain", registration.Name)));
 
@@ -135,10 +130,10 @@ internal static class LuaStateMachineAnalyzer
 
             var written = registration.Value.ToString().Trim();
             diagnostics.Add(registration.Source == LuaStateSource.DEFINE_STATE
-                ? Diagnostic(DiagnosticIds.LuaStateHandlerNotFunction,
+                ? LuaDiagnostic.At(DiagnosticIds.LuaStateHandlerNotFunction,
                     registration.Value.GetLocation(),
                     messages.Format("LuaStateMachine_HandlerNotFunction", registration.Name, written))
-                : Diagnostic(DiagnosticIds.LuaStoryEventHandlerMissing,
+                : LuaDiagnostic.At(DiagnosticIds.LuaStoryEventHandlerMissing,
                     registration.Value.GetLocation(),
                     registration.Value is IdentifierNameSyntax
                         ? messages.Format("LuaStateMachine_StoryEventUndefined", registration.Name, written)
@@ -147,7 +142,7 @@ internal static class LuaStateMachineAnalyzer
 
         if (!machine.HasComputedRegistration)
             foreach (var transition in machine.Transitions.Where(t => !registered.Contains(t.Name)))
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaStateTransitionUnregistered,
+                diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaStateTransitionUnregistered,
                     transition.NameLocation,
                     messages.Format("LuaStateMachine_NotRegistered", transition.Name)));
 
@@ -162,7 +157,7 @@ internal static class LuaStateMachineAnalyzer
         {
             // At the name: an empty list is "()", too small to see. An inline handler has none, and
             // its location is its whole body.
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaStateHandlerParameters,
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaStateHandlerParameters,
                 handler.Name is null ? handler.Parameters.GetLocation() : handler.NameLocation,
                 messages.Format("LuaStateMachine_HandlerParameters",
                     handler.Name ?? messages.Format("LuaStateMachine_AnonymousHandler"), parameters.Count)));
@@ -179,7 +174,7 @@ internal static class LuaStateMachineAnalyzer
                 : null;
             if (other is null || (other is IdentifierNameSyntax { Name: var name } && s_messages.Contains(name)))
                 continue;
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaStateMessageComparison,
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaStateMessageComparison,
                 comparison.GetLocation(),
                 messages.Format("LuaStateMachine_MessageComparison", message.Identifier.Text,
                     other.ToString().Trim())));
@@ -189,21 +184,5 @@ internal static class LuaStateMachineAnalyzer
     private static bool IsName(ExpressionSyntax expression, string name)
     {
         return expression is IdentifierNameSyntax identifier && identifier.Name == name;
-    }
-
-    private static LspDiagnostic Diagnostic(DiagnosticId id, Location location,
-        string message)
-    {
-        var span = location.GetLineSpan();
-        return new LspDiagnostic
-        {
-            Code = new LspDiagnosticCode(id.ToString()),
-            Severity = id.DeclaredLevel.ToLsp(),
-            Message = message,
-            Range = new LspRange(
-                new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
-                new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character)),
-            Source = AppProperties.LspServerId
-        };
     }
 }

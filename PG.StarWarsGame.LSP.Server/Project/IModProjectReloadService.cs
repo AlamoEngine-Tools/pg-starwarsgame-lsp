@@ -8,10 +8,6 @@ namespace PG.StarWarsGame.LSP.Server.Project;
 
 public interface IModProjectReloadService
 {
-    // The asset roots resolved by the most recent successful load. Consumed by the watched-files
-    // handler to re-glob loose asset files when one changes on disk. Null until the first load.
-    IReadOnlyList<string>? LastAssetRoots { get; }
-
     // The workspace configuration resolved by the most recent successful load. Null until the
     // first successful load that finds a .pgproj.
     WorkspaceConfiguration? LastWorkspaceConfig { get; }

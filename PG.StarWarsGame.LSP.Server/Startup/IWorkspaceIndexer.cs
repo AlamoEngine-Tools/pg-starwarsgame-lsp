@@ -27,5 +27,8 @@ public interface IWorkspaceIndexer
 
     void ApplyModelBoneCatalog(WorkspaceConfiguration config);
 
+    /// <summary>Reads the changed model files again into the model catalog; a full pass when it has none yet.</summary>
+    void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config);
+
     void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots);
 }

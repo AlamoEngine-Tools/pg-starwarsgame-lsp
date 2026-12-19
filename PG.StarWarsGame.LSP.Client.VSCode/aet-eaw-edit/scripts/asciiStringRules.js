@@ -253,4 +253,18 @@ function stringOffences(text, {lang}) {
     return offences;
 }
 
-module.exports = {stringOffences, literals, withoutComments, LANGS, DIVIDER, SUGGESTIONS};
+/**
+ * Every raw control character in a file, tab and line ends excepted, with the escape to write for it.
+ *
+ * The whole text is scanned, comments included: one NUL anywhere makes git read the file as binary, so
+ * a change to it shows no diff, and grep passes over it.
+ */
+function controlCharacters(text) {
+    return text.split('\n').flatMap((content, at) =>
+        [...content]
+            .map(char => char.charCodeAt(0))
+            .filter(code => (code < 32 && code !== 9 && code !== 13) || code === 127)
+            .map(code => ({line: at + 1, escape: `\\u${code.toString(16).padStart(4, '0')}`})));
+}
+
+module.exports = {stringOffences, controlCharacters, literals, withoutComments, LANGS, DIVIDER, SUGGESTIONS};

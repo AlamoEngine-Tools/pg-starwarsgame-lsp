@@ -638,7 +638,6 @@ public sealed class StorySimulationService(
             true,
             snapshot.Tick,
             snapshot.Clock,
-            StorySimulator.ClockStepSeconds,
             snapshot.Runtime.Flags
                 .OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(kvp => new StorySimFlagDto(kvp.Key, kvp.Value))
@@ -706,7 +705,7 @@ public sealed class StorySimulationService(
                 .ThenBy(u => u.Owner, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(u => u.Type, StringComparer.OrdinalIgnoreCase)
                 .Select(u => new StorySimUnitDto(u.Type, u.Owner, u.Planet, u.Count)).ToList(),
-            Pairs(world.Tech), Pairs(world.Credits), world.Era, Pairs(world.Counters),
+            Pairs(world.Tech), Pairs(world.Credits), world.Era,
             world.Objectives.OrderBy(o => o, StringComparer.OrdinalIgnoreCase).ToList());
     }
 

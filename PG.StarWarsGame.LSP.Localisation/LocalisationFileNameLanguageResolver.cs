@@ -4,7 +4,6 @@
 using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
-using PG.StarWarsGame.LSP.Localisation.Rows;
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
@@ -28,14 +27,10 @@ public static class LocalisationFileNameLanguageResolver
 {
     /// <summary>
     ///     Whether a file in this format carries its language in its name.
-    ///     <para>
-    ///         The inverse of "can hold more than one language", and deliberately expressed that way:
-    ///         one predicate decides both, so the set of single-language formats is listed once.
-    ///     </para>
     /// </summary>
     public static bool CarriesLanguageInFileName(string extension)
     {
-        return !LocalisationDocumentEditor.SupportsMultipleLanguages(extension);
+        return LocalisationFormat.FromExtension(extension) is { CarriesLanguageInFileName: true };
     }
 
     /// <summary>

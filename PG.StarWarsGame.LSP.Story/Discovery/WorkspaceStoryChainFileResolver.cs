@@ -19,29 +19,26 @@ public sealed class WorkspaceStoryChainFileResolver(
     IReadOnlyList<string> xmlRoots,
     BaselineIndex baseline) : IStoryChainFileResolver
 {
-    private readonly IReadOnlyList<string> _rootsHighestRankFirst = xmlRoots.Reverse().ToList();
     private readonly XmlFileNameIndex _byName = new(fileHelper, xmlRoots.Reverse().ToList());
 
     public StoryChainFile? ReadFile(string xmlRelativePath)
     {
-        foreach (var root in _rootsHighestRankFirst)
+        return LayeredXml.Read(fileHelper, xmlRoots, xmlRelativePath, (path, _) => ReadOrNull(path)) is var (_, uri,
+            text)
+            ? new StoryChainFile(text, uri)
+            : null;
+    }
+
+    private string? ReadOrNull(string path)
+    {
+        try
         {
-            // Case-insensitive per-part lookup - the engine ignores casing, the host OS may not.
-            var path = fileHelper.FindInWorkspace([root], xmlRelativePath);
-            if (path is null) continue;
-
-            try
-            {
-                var content = fileHelper.FileSystem.File.ReadAllText(path);
-                return new StoryChainFile(content, fileHelper.NormalizeUri(path));
-            }
-            catch (IOException)
-            {
-                // Unreadable copy: keep searching lower-rank layers instead of failing the chain.
-            }
+            return fileHelper.FileSystem.File.ReadAllText(path);
         }
-
-        return null;
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     public bool IsKnownToBaseline(string xmlRelativePath)

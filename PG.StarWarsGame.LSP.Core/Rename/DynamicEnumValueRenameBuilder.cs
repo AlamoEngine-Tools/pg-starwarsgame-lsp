@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Core.Rename;
 
@@ -20,9 +19,11 @@ namespace PG.StarWarsGame.LSP.Core.Rename;
 /// </summary>
 public static class DynamicEnumValueRenameBuilder
 {
-    public static WorkspaceEdit? Build(
-        string enumName, string valueName, string newName, GameIndex index,
-        IDocumentTextSource textSource, ILogger logger)
+    /// <exception cref="RenameRefusedException">
+    ///     The value or a reference to it is not where the index has it, so the rename would be half done.
+    /// </exception>
+    public static WorkspaceEdit? Build(string enumName, string valueName, string newName, GameIndex index,
+        IDocumentTextSource textSource, IMessageCatalog messages, ILogger logger)
     {
         if (!index.WorkspaceEnumValueDefinitions.TryGetValue(enumName, out var valueMap) ||
             !valueMap.TryGetValue(valueName, out var origin) || !origin.IsNavigable)
@@ -40,101 +41,25 @@ public static class DynamicEnumValueRenameBuilder
             return null;
         }
 
-        var changes = new Dictionary<DocumentUri, List<TextEdit>>();
+        var edits = new RenameEdits(valueName, newName, textSource, messages);
 
-        if (origin.Column is { } col)
-        {
-            // path$Element format (e.g. gameconstants.xml's <Armor_Types>...</Armor_Types> text
-            // list) - the value is a plain text token at an exact (line, column).
-            AddEdit(changes, origin.Uri, new TextEdit
-            {
-                NewText = newName,
-                Range = new LspRange(new Position(origin.Line, col), new Position(origin.Line, col + valueName.Length))
-            });
-        }
+        // A text list (gameconstants.xml's <Armor_Types>...</Armor_Types>) records where the value stands.
+        // In an <EnumDefinition> file (gameobjectcategorytype.xml) the value IS the name of an element, and
+        // only its line is recorded - see DynamicEnumExtractor.ParseEnumDefinitionFileWithLocations.
+        if (origin.Column is { } column)
+            edits.Replace(origin.Uri, origin.Line, column, valueName.Length);
         else
-        {
-            // Bare <EnumDefinition> format (e.g. gameobjectcategorytype.xml) - the value IS the XML
-            // element name, appearing in both its opening and closing tag on this line. No column is
-            // recorded for this format (see DynamicEnumExtractor.ParseEnumDefinitionFileWithLocations),
-            // so the tag name is located by text search, same approach as
-            // XmlObjectRenameBuilder.FindNameAttributeRange.
-            var edits = FindElementNameEdits(origin.Uri, origin.Line, valueName, newName, textSource);
-            if (edits.Count == 0)
-            {
-                logger.LogDebug("Rename blocked: Could not locate element name '{Value}' at {Uri}:{Line}",
-                    valueName, origin.Uri, origin.Line);
-                return null;
-            }
-
-            foreach (var edit in edits)
-                AddEdit(changes, origin.Uri, edit);
-        }
+            edits.ReplaceElementName(origin);
 
         // Reference edits - every occurrence recorded as a GameReference with the synthetic
         // "enum:{EnumName}/{ValueName}" target id (see XmlGameDocumentParser.CollectEnumReferences).
         var id = $"enum:{enumName}/{valueName}";
         if (index.WorkspaceReferences.TryGetValue(id, out var refs))
             foreach (var r in refs)
-                AddEdit(changes, r.DocumentUri, new TextEdit
-                {
-                    NewText = newName,
-                    Range = new LspRange(new Position(r.Line, r.Column), new Position(r.Line, r.Column + r.Length))
-                });
-
-        if (changes.Count == 0)
-            return null;
+                edits.Replace(r.DocumentUri, r.Line, r.Column, r.Length);
 
         logger.LogDebug("Rename enum value {Enum}/{Value} -> {NewName}: {Count} file(s)",
-            enumName, valueName, newName, changes.Count);
-        return new WorkspaceEdit
-        {
-            Changes = changes.ToDictionary(kvp => kvp.Key, kvp => (IEnumerable<TextEdit>)kvp.Value)
-        };
-    }
-
-    private static List<TextEdit> FindElementNameEdits(
-        string uri, int line, string valueName, string newName, IDocumentTextSource textSource)
-    {
-        var text = textSource.GetText(uri)?.Text;
-        if (text is null) return [];
-
-        var lines = text.Split('\n');
-        if (line >= lines.Length) return [];
-        var lineText = lines[line].TrimEnd('\r');
-
-        var edits = new List<TextEdit>();
-
-        var openIdx = lineText.IndexOf($"<{valueName}", StringComparison.Ordinal);
-        if (openIdx >= 0)
-        {
-            var start = openIdx + 1;
-            edits.Add(new TextEdit
-            {
-                NewText = newName,
-                Range = new LspRange(new Position(line, start), new Position(line, start + valueName.Length))
-            });
-        }
-
-        var closeIdx = lineText.IndexOf($"</{valueName}>", StringComparison.Ordinal);
-        if (closeIdx >= 0)
-        {
-            var start = closeIdx + 2;
-            edits.Add(new TextEdit
-            {
-                NewText = newName,
-                Range = new LspRange(new Position(line, start), new Position(line, start + valueName.Length))
-            });
-        }
-
-        return edits;
-    }
-
-    private static void AddEdit(Dictionary<DocumentUri, List<TextEdit>> changes, string uri, TextEdit edit)
-    {
-        var key = DocumentUri.From(uri);
-        if (!changes.TryGetValue(key, out var list))
-            changes[key] = list = [];
-        list.Add(edit);
+            enumName, valueName, newName, edits.Changes.Count);
+        return edits.ToWorkspaceEdit();
     }
 }

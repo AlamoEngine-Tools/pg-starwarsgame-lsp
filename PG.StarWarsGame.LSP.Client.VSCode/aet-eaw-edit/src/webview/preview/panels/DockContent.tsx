@@ -27,6 +27,7 @@ import { type TreeItem } from "../previewTree";
 import { type PreviewViewport } from "../viewport";
 import { type ParticleGroup } from "../particleScene";
 import { type PreviewMode } from "../previewMode";
+import { type Finding } from "../../shared/problemList";
 
 export interface DockContentProps {
     abilityState: Abilities;
@@ -38,6 +39,8 @@ export interface DockContentProps {
     emitters: string[];
     flyouts: Flyouts;
     groups: ParticleGroup[];
+    /** The worst finding against each hardpoint, by its name in lower case. */
+    hardpointFindings: ReadonlyMap<string, Finding>;
     hardpointList: HardpointList;
     hiddenEmitters: ReadonlySet<number>;
     inspection: Inspector;
@@ -67,6 +70,7 @@ export function DockContent({
     emitters,
     flyouts,
     groups,
+    hardpointFindings,
     hardpointList,
     hiddenEmitters,
     inspection,
@@ -181,6 +185,7 @@ export function DockContent({
                     boneRows={boneRows}
                     combat={combat}
                     foldedGroups={hardpointList.foldedGroups}
+                    hardpointFindings={hardpointFindings}
                     hardpointFilter={hardpointList.hardpointFilter}
                     hardpointFilterError={hardpointList.hardpointFilterError}
                     hardpointFilterMode={hardpointList.hardpointFilterMode}

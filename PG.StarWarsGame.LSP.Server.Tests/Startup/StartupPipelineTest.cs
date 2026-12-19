@@ -339,7 +339,6 @@ public sealed class StartupPipelineTest
         }
 
         public IReadOnlyList<string>? LastRoots { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => null;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 
@@ -363,7 +362,6 @@ public sealed class StartupPipelineTest
 
     private sealed class ThrowingReloadService : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => null;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

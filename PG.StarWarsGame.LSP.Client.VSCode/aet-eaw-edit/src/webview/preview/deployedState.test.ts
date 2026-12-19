@@ -62,7 +62,6 @@ function weapon(over: Partial<PreviewWeapon> = {}): PreviewWeapon {
         source: "Unit",
         label: "Muzzle A",
         fireBones: ["MuzzleA_00"],
-        firePointMode: "CycleBones",
         firesForward: false,
         inaccuracy: [],
         fireModes: [],

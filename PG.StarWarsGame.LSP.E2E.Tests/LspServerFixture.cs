@@ -11,6 +11,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Window;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server;
 
 namespace PG.StarWarsGame.LSP.E2E.Tests;
@@ -274,7 +275,8 @@ public class LspServerFixture : IAsyncLifetime
         var assemblyDir = Path.GetDirectoryName(typeof(LspServerFixture).Assembly.Location)!;
         var serverDll = Path.Combine(assemblyDir, "PG.StarWarsGame.LSP.Server.dll");
 
-        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\"")
+        // Asked for, because a Release server writes no log file of its own accord and some tests read it.
+        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\" --log-file-level=Debug")
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,

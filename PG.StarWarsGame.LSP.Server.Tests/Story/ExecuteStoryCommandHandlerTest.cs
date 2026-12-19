@@ -5,11 +5,6 @@ using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Assets;
-using PG.StarWarsGame.LSP.Core.Configuration;
-using PG.StarWarsGame.LSP.Core.Localisation;
-using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -68,7 +63,7 @@ public sealed class ExecuteStoryCommandHandlerTest
 
     private static ExecuteStoryCommandHandler Handler(
         CapturingApplier applier, GameIndex? index = null,
-        IStoryModelService? modelService = null, bool storyEditing = true)
+        IStoryModelService? modelService = null)
     {
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -78,20 +73,18 @@ public sealed class ExecuteStoryCommandHandlerTest
             [Path.Combine(XmlDir, "campaigns_test.xml")] = new(CampaignSetText)
         });
         var fileHelper = new FileHelper(fs);
-        var config = FakeLspConfigurationProvider.WithFeatures(new FeatureFlags { StoryEditing = storyEditing });
+        var models = modelService ?? new StubModelService();
+        var reload = new StubReloadService(WorkspaceConfiguration.Empty with
+        {
+            XmlDirectories = [DepXmlDir, XmlDir]
+        });
         return new ExecuteStoryCommandHandler(
-            modelService ?? new StubModelService(),
-            new FakeGameIndexService(index ?? DefaultIndex()),
+            models,
             new DocumentTextSource(new FakeGameWorkspaceHost(), fileHelper, NullLogger<DocumentTextSource>.Instance),
-            new SchemaProviderBuilder().Build(),
-            fileHelper,
-            new StubReloadService(WorkspaceConfiguration.Empty with
-            {
-                XmlDirectories = [DepXmlDir, XmlDir]
-            }),
+            reload,
+            StoryCommandTestFixtures.Executor(models, new FakeGameIndexService(index ?? DefaultIndex()), fileHelper,
+                reload),
             applier,
-            config,
-            new ShippedSides(),
             NullLogger<ExecuteStoryCommandHandler>.Instance, TestCatalogues.English);
     }
 
@@ -108,9 +101,9 @@ public sealed class ExecuteStoryCommandHandlerTest
         int? groupIndex = null, string? token = null, string campaign = "GC", string? file = null,
         string? faction = null, IReadOnlyList<string>? tokens = null)
     {
-        return new ExecuteStoryCommandParams(campaign, "Rebel", kind, threadUri ?? ThreadUri, eventName, newName,
-            Value: value, Flag: flag, GroupIndex: groupIndex, Token: token, Tokens: tokens,
-            File: file, TargetFaction: faction);
+        return new ExecuteStoryCommandParams(campaign, "Rebel", new StoryCommandDto(kind, threadUri ?? ThreadUri,
+            eventName, newName, Value: value, Flag: flag, GroupIndex: groupIndex, Token: token, Tokens: tokens,
+            File: file, TargetFaction: faction));
     }
 
     private static TextDocumentEdit SingleDocEdit(CapturingApplier applier)
@@ -120,22 +113,6 @@ public sealed class ExecuteStoryCommandHandlerTest
     }
 
     // ── Gating & validation ──────────────────────────────────────────────────
-
-    /// <summary>
-    ///     The legacy single-command mutation path is authoring too - Edit mode off must refuse it
-    ///     even though the panel itself is enabled for viewing.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_ReturnsDisabledMessage_AndAppliesNothing()
-    {
-        var applier = new CapturingApplier();
-
-        var result = await Handler(applier, storyEditing: false)
-            .Handle(Command("deleteEvent", eventName: "Start"), CancellationToken.None);
-
-        Assert.Equal(ResxMessageCatalog.Server("en").Format(StoryEditingFeature.DisabledKey), result.Error);
-        Assert.Null(applier.Edit);
-    }
 
     [Fact]
     public async Task UnknownCampaign_ReturnsError()
@@ -251,9 +228,10 @@ public sealed class ExecuteStoryCommandHandlerTest
     public async Task CreateEvent_AppliesInsertAndLabelsTheEdit()
     {
         var applier = new CapturingApplier();
+        var create = Command("createEvent", newName: "Fresh");
 
         var result = await Handler(applier)
-            .Handle(Command("createEvent", newName: "Fresh") with { EventType = "STORY_TRIGGER" },
+            .Handle(create with { Command = create.Command with { EventType = "STORY_TRIGGER" } },
                 CancellationToken.None);
 
         Assert.True(result.Success);
@@ -265,14 +243,18 @@ public sealed class ExecuteStoryCommandHandlerTest
     public async Task CreateEvent_WithInitialParams_WritesEventAndRewardParamTags()
     {
         var applier = new CapturingApplier();
+        var create = Command("createEvent", newName: "Fresh");
 
         var result = await Handler(applier)
-            .Handle(Command("createEvent", newName: "Fresh") with
+            .Handle(create with
             {
-                EventType = "STORY_FLAG",
-                RewardType = "SET_FLAG",
-                EventParams = [new StoryParamValueEditDto(0, "MyFlag")],
-                RewardParams = [new StoryParamValueEditDto(0, "OtherFlag")]
+                Command = create.Command with
+                {
+                    EventType = "STORY_FLAG",
+                    RewardType = "SET_FLAG",
+                    EventParams = [new StoryParamValueEditDto(0, "MyFlag")],
+                    RewardParams = [new StoryParamValueEditDto(0, "OtherFlag")]
+                }
             }, CancellationToken.None);
 
         Assert.True(result.Success);
@@ -653,7 +635,6 @@ public sealed class ExecuteStoryCommandHandlerTest
 
     private sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration LastWorkspaceConfig => config;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

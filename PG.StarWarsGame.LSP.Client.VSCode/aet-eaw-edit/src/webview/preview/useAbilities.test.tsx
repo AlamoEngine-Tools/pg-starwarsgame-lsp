@@ -8,15 +8,18 @@ import { describe, it } from "node:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { useSubjectView } from "./subjectView";
 import { type Abilities, useAbilities } from "./useAbilities";
 
 /** What the abilities hold on the first render, through a component that only calls it. */
 function firstRender(): Abilities {
     let seen: Abilities | undefined;
     const Probe = (): null => {
+        const subject = useSubjectView();
         seen = useAbilities({
             scene: null,
             setAnimation: () => undefined,
+            subject,
             viewportRef: { current: null },
         });
         return null;

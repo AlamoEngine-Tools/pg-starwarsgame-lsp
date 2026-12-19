@@ -9,46 +9,39 @@
 
 import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { BaselineSuggestion, suggestBaselineKeys } from "./baselineSuggestions";
 import { CellInput } from "./loc/LocCells";
 import { menuAction, RowMenuFrame } from "./shared/RowMenu";
 import { gridFooterLabel } from "./loc/gridFooter";
-import { ConvertibleFormat, LocFileActions } from "./loc/LocFileActions";
-import { languageCopyValues } from "./loc/languageCopy";
+import type { ConvertibleFormat } from "../shared/localisationFormats";
+import { LocFileActions } from "./loc/LocFileActions";
+import { emptyCellCount, languageCopyValues } from "./loc/languageCopy";
 import { languageFillValues } from "./loc/languageFill";
 import { LocColumnMenu } from "./loc/LocColumnMenu";
 import { LocPageToolbar } from "./loc/LocPageToolbar";
-import { useLocColumns } from "./loc/useLocColumns";
 import { LocGridMessage, LocGridShell } from "./loc/LocGridShell";
 import { EditMenuItem } from "./loc/readOnly";
 import {
-    ALL_FIELDS,
     LocSearchPlate,
     TRANSLATIONS_SEARCH_IN_PIN,
 } from "./loc/LocSearchPlate";
-import { usePinnedPick } from "./shared/viewPins";
 import { LocProblemsBar } from "./loc/LocProblemsBar";
 import { LocRow } from "./loc/locRow";
-import { rowSeverityClass, severityByRow } from "./loc/rowSeverity";
-import { FILTER_DEBOUNCE_MS, useDebounced } from "./shared/useDebounced";
-import {
-    LocPanelMessage,
-    LocProblem,
-    useLocChannel,
-    useLocPanel,
-} from "./loc/useLocPanel";
+import { levelTip } from "./shared/problemList";
+import { problemLook } from "./shared/problemLook";
+import { useLocChannel } from "./loc/locChannel";
+import { LocProblem, useLocPanel } from "./loc/useLocPanel";
 import { DIALOG_IDS } from "./shared/dialogGeometryStore";
 import { ResizeHandles } from "./shared/ResizeHandles";
 import { useMovableDialog } from "./shared/useMovableDialog";
-import { buildRowFilter, FilterMode } from "./locFilter";
+import { FilterMode } from "./locFilter";
 import {
     BaselineRow,
     baselineValuesFor,
     findInheritedKeys,
     hideInherited,
-    toBaselineRows,
 } from "./translationInherited";
 import {
     blankDraft,
@@ -58,10 +51,11 @@ import {
     validateNewKey,
 } from "./translationNewRow";
 import {
-    applyStaged,
-    coalesce,
-    TranslationCommand,
-} from "./translationStaging";
+    applyTranslationCommand,
+    cellValue,
+    coalesceTranslationCommands,
+    type TranslationCommand,
+} from "./loc/gridStaging";
 import { sortRows } from "./translationView";
 import type { DataColumn } from "./shared/DataTable";
 import { SortState } from "./shared/tableSort";
@@ -77,30 +71,15 @@ const rowIndexKey = (row: LocRow): string => String(row.index);
 
 /**
  * The translation grid: a localisation file, or a set of language siblings, as one table addressed
- * by key. A component, so the standalone editor's tab and the Mod Browser's page both show it (#384);
- * the standalone bundle's entry, translationEditor.tsx, only mounts it.
+ * by key (#384).
  */
 export function TranslationEditor(): React.JSX.Element {
     const { post } = useLocChannel();
-    const [filter, setFilter] = useState("");
-    // What the box shows is immediate; what the grid applies waits for typing to settle.
-    const appliedFilter = useDebounced(filter, FILTER_DEBOUNCE_MS);
-    const [mode, setMode] = useState<FilterMode>("text");
     // View order only. Null is the order the file has on disk.
     const [sort, setSort] = useState<SortState | null>(null);
-    // What the layers below this file already say. Entries merely repeating it are hidden by
-    // default: a mod's text file is largely a copy of the game's, and the point is what it changes.
-    const [baseline, setBaseline] = useState<BaselineRow[]>([]);
+    // Entries merely repeating what the layers below say are hidden by default: a mod's text file
+    // is largely a copy of the game's, and the point is what it changes.
     const [showInherited, setShowInherited] = useState(false);
-    // View only. A hidden column is still edited by every command and still written on save - a
-    // wide file is simply easier to read a few languages at a time.
-    //
-    // Null means "the user has not chosen", in which case the languages the file says nothing in
-    // are hidden. Once they touch the picker their choice is explicit and stands, including for a
-    // language they have just added and not yet written anything in.
-    const [hiddenLanguages, setHiddenLanguages] = useState<Set<string> | null>(
-        null,
-    );
     // Open when adding an entry. The key is validated before the row exists, so there is never a
     // blank half-row in the grid waiting to be filled in.
     const [adding, setAdding] = useState(false);
@@ -113,38 +92,20 @@ export function TranslationEditor(): React.JSX.Element {
         key: string;
         index: number;
     } | null>(null);
-    const [problemsOpen, setProblemsOpen] = useState(false);
 
-    // A different file has a different baseline and a different order, so neither may linger and
-    // decide what this one hides or how it is sorted.
+    // A different file has a different order, so it may not linger and decide how this one is sorted.
     const onFileLoaded = useCallback(() => {
         setSort(null);
-        setHiddenLanguages(null);
-        setBaseline([]);
         setShowInherited(false);
         setSelected(null);
-        post({ type: "requestBaseline" });
-    }, [post]);
-
-    const onMessage = useCallback((msg: LocPanelMessage) => {
-        if (msg.type === "baselineRows") {
-            setBaseline(toBaselineRows(msg.entries ?? []));
-        }
     }, []);
 
-    // Re-aiming the tab at another language of its set drops any by-hand column choices, so the new
-    // focus decides what is shown rather than a choice made about a different view of the set.
-    const onFocusLanguageChanged = useCallback(
-        () => setHiddenLanguages(null),
-        [],
-    );
-
     const panel = useLocPanel<TranslationCommand>({
-        applyStaged,
-        coalesce,
+        applyStaged: applyTranslationCommand,
+        coalesce: coalesceTranslationCommands,
         onFileLoaded,
-        onFocusLanguageChanged,
-        onMessage,
+        searchPin: TRANSLATIONS_SEARCH_IN_PIN,
+        showsFocusLanguage: true,
     });
 
     const {
@@ -153,7 +114,6 @@ export function TranslationEditor(): React.JSX.Element {
         setLanguages,
         canAddLanguage,
         addLanguageCreatesFile,
-        focusLanguage,
         supportedLanguages,
         error,
         loaded,
@@ -164,15 +124,20 @@ export function TranslationEditor(): React.JSX.Element {
         save,
         discard,
         validate,
+        filter,
+        setFilter,
+        mode,
+        setMode,
+        scope: scopePick,
+        rowFilter,
+        baseline,
+        columns: { hidden, shownLanguages, toggleLanguage, materialise },
+        problemsOpen,
+        setProblemsOpen,
+        problemsFailure,
+        rowSeverities,
+        cellFindings,
     } = panel;
-
-    // Which column the search reads: where the project's pin says, where this file has that column.
-    const scopePick = usePinnedPick(
-        TRANSLATIONS_SEARCH_IN_PIN,
-        l10n.t("Search in"),
-        ALL_FIELDS,
-        (value) => value === "key" || languages.includes(value),
-    );
     const scope = scopePick.value;
 
     /** Adds a fully formed entry from the dialog. Position is never asked for. */
@@ -193,7 +158,7 @@ export function TranslationEditor(): React.JSX.Element {
             setPendingFocus(rows.length);
             setAdding(false);
         },
-        [rows.length, stage],
+        [rows.length, stage, setFilter],
     );
 
     const deleteEntry = useCallback(
@@ -238,13 +203,6 @@ export function TranslationEditor(): React.JSX.Element {
         [rows, baseline, languages],
     );
 
-    // Compiled once per filter change rather than once per row: this is the same pattern for every
-    // row, and rebuilding it 19,000 times a keystroke is what made typing here stall.
-    const rowFilter = useMemo(
-        () => buildRowFilter(appliedFilter, mode, scope),
-        [appliedFilter, mode, scope],
-    );
-
     // Hide inherited, then filter, then order. All three are projections over the staged rows;
     // edits address entries by key, so none of them can move an edit onto the wrong entry.
     const visible = useMemo(
@@ -267,13 +225,6 @@ export function TranslationEditor(): React.JSX.Element {
         return row === undefined ? null : rowIndexKey(row);
     }, [selected, visible]);
 
-    // Built from the whole row set, not the visible slice: a row scrolled out of view is still the
-    // row a finding is about, and the map is keyed by index so the grid can look it up per row.
-    const rowSeverities = useMemo(
-        () => severityByRow(problems, rows),
-        [problems, rows],
-    );
-
     const problemKeys = useMemo(() => {
         const byKey = new Map<string, LocProblem>();
         for (const problem of problems) {
@@ -282,14 +233,6 @@ export function TranslationEditor(): React.JSX.Element {
             }
         }
         return byKey;
-    }, [problems]);
-
-    // A fresh validation result reopens the bar; closing it is a decision about that result, not a
-    // standing preference to never see the next one.
-    useEffect(() => {
-        if (problems.length > 0) {
-            setProblemsOpen(true);
-        }
     }, [problems]);
 
     /**
@@ -318,30 +261,8 @@ export function TranslationEditor(): React.JSX.Element {
                 setPendingFocus(target.index);
             };
         },
-        [rows, inherited],
+        [rows, inherited, setFilter],
     );
-
-    // Hiding the column the search is scoped to would leave the grid filtered by something the
-    // user can no longer see - the results would look arbitrary - so the scope goes back to
-    // everything.
-    const onColumnHidden = useCallback(
-        (language: string) => {
-            if (scope === language) {
-                scopePick.pick(ALL_FIELDS);
-            }
-        },
-        [scope, scopePick.pick],
-    );
-
-    const { hidden, shownLanguages, toggleLanguage, materialise } =
-        useLocColumns({
-            rows,
-            languages,
-            hiddenLanguages,
-            setHiddenLanguages,
-            focusLanguage,
-            onHidden: onColumnHidden,
-        });
 
     if (error) {
         return <LocGridMessage>{error}</LocGridMessage>;
@@ -402,6 +323,7 @@ export function TranslationEditor(): React.JSX.Element {
             cell: (row) => (
                 <CellInput
                     value={row.key}
+                    finding={cellFindings.get(row.index)?.get(null)}
                     onCommit={(next) =>
                         stage({ kind: "renameKey", key: row.key, newKey: next })
                     }
@@ -414,7 +336,8 @@ export function TranslationEditor(): React.JSX.Element {
             minWidth: 160,
             cell: (row) => (
                 <CellInput
-                    value={valueOf(row, language)}
+                    value={cellValue(row, language)}
+                    finding={cellFindings.get(row.index)?.get(language)}
                     onCommit={(next) =>
                         stage({
                             kind: "setValue",
@@ -441,6 +364,7 @@ export function TranslationEditor(): React.JSX.Element {
                 baselineFillCount={(language) =>
                     languageFillValues(language, rows, baseline).length
                 }
+                emptyCellCount={(language) => emptyCellCount(language, rows)}
                 onAddLanguage={(language, fillFromBaseline) => {
                     // A single-language format cannot take a column - the language goes in a new
                     // file beside this one, which the host has to create because it is not an edit
@@ -595,15 +519,24 @@ export function TranslationEditor(): React.JSX.Element {
                 />
             }
             rowClassName={(row) =>
-                [
-                    rowSeverityClass(rowSeverities.get(row.index)) ?? "",
-                    // Only visible when showing them, since they are otherwise filtered out entirely.
-                    inherited.has(row.key) ? "inherited" : "",
-                ]
-                    .filter(Boolean)
-                    .join(" ")
+                // Only visible when showing them, since they are otherwise filtered out entirely.
+                inherited.has(row.key) ? "inherited" : ""
             }
-            rowTitle={(row) => problemKeys.get(row.key)?.message}
+            rowSeverity={(row) => {
+                const severity = rowSeverities.get(row.index);
+                return severity === undefined
+                    ? undefined
+                    : problemLook(severity).tone;
+            }}
+            rowTitle={(row) => {
+                const problem = problemKeys.get(row.key);
+                return problem
+                    ? levelTip(
+                          problemLook(problem.severity).tone,
+                          problem.message,
+                      )
+                    : undefined;
+            }}
             onRowFocus={(row) => setSelected(row.key)}
             onRowMenu={(row, x, y) => {
                 setSelected(row.key);
@@ -618,14 +551,14 @@ export function TranslationEditor(): React.JSX.Element {
             onFocused={() => setPendingFocus(null)}
             overlays={overlays}
             problemsBar={
-                problems.length > 0 && problemsOpen ? (
+                (problems.length > 0 || problemsFailure !== null) &&
+                problemsOpen ? (
                     <LocProblemsBar
                         problems={problems}
-                        labelOf={(problem) =>
-                            problem.key ?? l10n.t("This file")
-                        }
+                        labelOf={(problem) => problem.key ?? null}
                         jumpTo={jumpToProblem}
                         onClose={() => setProblemsOpen(false)}
+                        failure={problemsFailure}
                     />
                 ) : undefined
             }
@@ -895,10 +828,6 @@ function AddTranslationDialog(props: {
             </form>
         </div>
     );
-}
-
-function valueOf(row: LocRow, language: string): string {
-    return row.values.find((v) => v.language === language)?.value ?? "";
 }
 
 // Examples from this file's own vocabulary.

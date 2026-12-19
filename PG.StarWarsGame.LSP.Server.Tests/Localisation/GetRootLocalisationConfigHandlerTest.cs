@@ -74,7 +74,6 @@ public sealed class GetRootLocalisationConfigHandlerTest
 
     private sealed class StubReloadService : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

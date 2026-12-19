@@ -20,6 +20,7 @@ import * as l10n from "@vscode/l10n";
 import { ReactNode } from "react";
 
 import { Icon } from "./Icon";
+import { PartBoundary } from "./PartBoundary";
 
 export interface DockSectionProps {
     title: string;
@@ -107,7 +108,12 @@ export function DockSection({
                 <div className="dock-section-title">{heading}</div>
             )}
 
-            {!folded && <div className="dock-section-body">{children}</div>}
+            {/* A section that fails says so in its body; the dock and the other sections stay. */}
+            {!folded && (
+                <div className="dock-section-body">
+                    <PartBoundary part={title}>{children}</PartBoundary>
+                </div>
+            )}
         </div>
     );
 }

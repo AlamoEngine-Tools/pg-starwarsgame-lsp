@@ -1317,6 +1317,8 @@ public sealed class XmlCompletionHandlerTest
 
         const string pair = "<Music_Event_List_Ambient>Space, ";
         const string third = "<Music_Event_List_Ambient>Space, Ambient_A, ";
+        // A comma in a comment separates nothing the game reads.
+        const string commented = "<Music_Event_List_Ambient>Space, <!--Old_A, Old_B, Old_C--> ";
         host.AddOrUpdate(TestUri.ToString(),
             $"<Root>\n<Faction Name=\"X\">\n{third}</Music_Event_List_Ambient>\n</Faction>\n</Root>", 1);
 
@@ -1326,6 +1328,11 @@ public sealed class XmlCompletionHandlerTest
         capturing.LastTagDef = null;
         await handler.Handle(At(2, third.Length), CancellationToken.None);
         Assert.Null(capturing.LastTagDef?.ObjectType);
+
+        host.AddOrUpdate(TestUri.ToString(),
+            $"<Root>\n<Faction Name=\"X\">\n{commented}</Music_Event_List_Ambient>\n</Faction>\n</Root>", 2);
+        await handler.Handle(At(2, commented.Length), CancellationToken.None);
+        Assert.Equal("MusicEvent", capturing.LastTagDef?.ObjectType?.TypeName);
     }
 
     [Fact]

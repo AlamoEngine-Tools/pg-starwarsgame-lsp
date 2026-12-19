@@ -275,7 +275,7 @@ public sealed record GameIndex(
     public static bool IsNameHashedObject(GameSymbol symbol)
     {
         return symbol.Kind == GameSymbolKind.XmlObject &&
-               string.Equals(symbol.TypeName, "GameObjectType", StringComparison.OrdinalIgnoreCase);
+               string.Equals(symbol.TypeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

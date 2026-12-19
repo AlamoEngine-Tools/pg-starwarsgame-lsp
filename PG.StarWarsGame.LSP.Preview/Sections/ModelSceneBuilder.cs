@@ -78,7 +78,6 @@ public sealed class ModelSceneBuilder(
             [],
             _factions.Factions(index),
             problems,
-            assets.Tiers,
             sets is null ? null : AnimationSectionBuilder.SourceOf(sets, null),
             particles,
             animations,
@@ -150,7 +149,7 @@ public sealed class ModelSceneBuilder(
             ? messages.Format("PreviewScene_NoModelForAnimation", animation)
             : messages.Format("PreviewScene_SkeletonMismatch", animation, string.Join(", ", candidates.Take(3)));
 
-        return PreviewScene.NotFound(animation, reason, assets.Tiers);
+        return PreviewScene.NotFound(animation, reason);
     }
 
     /// <summary>

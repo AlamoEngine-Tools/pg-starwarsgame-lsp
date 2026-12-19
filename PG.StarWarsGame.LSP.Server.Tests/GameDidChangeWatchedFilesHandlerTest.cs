@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -64,7 +65,8 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         IRegistryWalkStore? walks = null,
         IPreviewAssetFingerprints? previewAssets = null,
         IPreviewCacheBuilder? previewCache = null,
-        IMegArchiveSet? archives = null)
+        IMegArchiveSet? archives = null,
+        IAssetFileCache? fileCache = null)
     {
         var fileSystem = fs ?? new MockFileSystem();
         var fileHelper = new FileHelper(fileSystem);
@@ -100,7 +102,50 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             previewAssets ?? new ForgottenAssets(),
             previewCache ?? new ToldBuilder(),
             archives ?? EmptyArchives.Instance,
+            fileCache is null ? [] : [fileCache],
             NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
+    }
+
+    /// <summary>A cache of what files hold, as a record of the files the handler said had changed.</summary>
+    private sealed class ToldFileCache : IAssetFileCache
+    {
+        public List<IReadOnlyCollection<string>> Calls { get; } = [];
+
+        public void Forget(IReadOnlyCollection<string> changedPaths)
+        {
+            Calls.Add(changedPaths);
+        }
+    }
+
+    /// <summary>
+    ///     A model written over on disk reaches the model catalog the checks read, and every cache of what a
+    ///     file holds is told. Before, the asset list was refreshed alone: bone, part and texture checks stayed
+    ///     wrong until the project was loaded again, and clip checks until a restart.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AModelWrittenOver_ReachesTheModelCatalogAndTheFileCaches()
+    {
+        const string model = @"c:\mod\data\art\models\my_frigate.alo";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [model] = new([0x00, 0x02, 0x00, 0x00])
+        });
+        var index = new FakeGameIndexService();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = WorkspaceConfiguration.Empty with { AssetRoots = [@"c:\mod\data\art"] }
+        };
+        var fileCache = new ToldFileCache();
+        var handler = BuildHandler(index, fs: fs, reload: reload, fileCache: fileCache);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+        Assert.Empty(index.Current.ParticleSystems);
+
+        fs.File.WriteAllBytes(model, [0x00, 0x09, 0x00, 0x00]);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+
+        Assert.Equal(["my_frigate.alo"], index.Current.ParticleSystems);
+        Assert.Equal(2, fileCache.Calls.Count);
+        Assert.Equal([model], fileCache.Calls[1]);
     }
 
     /// <summary>The background build as a record of the files the handler said had changed.</summary>
@@ -606,10 +651,33 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             Assert.Contains($"**/*{extension}", GameDidChangeWatchedFilesHandler.WatchedGlobs);
     }
 
+    /// <summary>
+    ///     The client's list is the one that creates the watchers, so a pattern only the server has is a
+    ///     file kind nothing reports, and one only the client has is a notification nothing answers.
+    /// </summary>
+    [Fact]
+    public void WatchedGlobs_AreTheOnesTheClientWatches()
+    {
+        var client = File.ReadAllText(Path.Combine(RepositoryFiles.ClientSources, "extension.ts"));
+        var list = Regex.Match(client, @"const WATCHED_GLOBS = \[(?<globs>[^\]]*)\]");
+        Assert.True(list.Success, "extension.ts no longer declares WATCHED_GLOBS as a list of patterns.");
+
+        var watched = Regex.Matches(list.Groups["globs"].Value, """["'](?<glob>[^"']+)["']""")
+            .Select(m => m.Groups["glob"].Value);
+
+        Assert.Equal(GameDidChangeWatchedFilesHandler.WatchedGlobs.Order(StringComparer.Ordinal),
+            watched.Order(StringComparer.Ordinal));
+    }
+
     // ── dynamic enum source file changes ─────────────────────────────────────────
 
+    /// <summary>
+    ///     A changed enum source file refreshes the enum catalog and is indexed again: <c>gameconstants.xml</c> is
+    ///     a document of its own, whose values - encyclopedia offsets, ship name files - the index serves. It was
+    ///     left out of the index, and kept the values it had before the change.
+    /// </summary>
     [Fact]
-    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalog_NotDocumentIndex()
+    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalogAndTheDocument()
     {
         const string xmlUri = "file:///c:/mods/mymod/data/xml/gameconstants.xml";
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
@@ -633,7 +701,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
 
         var applied = Assert.Single(spy.DynamicEnumApplications);
         Assert.Contains("ArmourG_Structure", applied["ArmorType"]);
-        Assert.Empty(spy.Updates);
+        Assert.Equal(xmlUri, Assert.Single(spy.Updates).Uri);
     }
 
     [Fact]
@@ -655,6 +723,64 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         var ex = await Record.ExceptionAsync(() => handler.Handle(Changed(xmlUri), CancellationToken.None));
 
         Assert.Null(ex);
+    }
+
+    /// <summary>The schema may write the source with either slash; the changed file is found either way.</summary>
+    [Theory]
+    [InlineData("data/xml/gameconstants.xml$Armor_Types")]
+    [InlineData(@"data\xml\gameconstants.xml$Armor_Types")]
+    public async Task Handle_DynamicEnumSourceWrittenWithEitherSlash_RefreshesEnumCatalog(string sourceFile)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\xml\gameconstants.xml"] =
+                new("<GameConstants><Armor_Types>Armor_Structure</Armor_Types></GameConstants>")
+        });
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml, SourceFile = sourceFile, Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: fs, reload: reload, schema: schema)
+            .Handle(Changed("file:///c:/mods/mymod/data/xml/gameconstants.xml"), CancellationToken.None);
+
+        Assert.Contains("Armor_Structure", Assert.Single(spy.DynamicEnumApplications)["ArmorType"]);
+    }
+
+    /// <summary>
+    ///     A deleted source file takes its values with it. The delete returned before the enum check, so the
+    ///     values stayed until the project was loaded again.
+    /// </summary>
+    [Fact]
+    public async Task Handle_DynamicEnumSourceFileDeleted_RefreshesEnumCatalog()
+    {
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml,
+            SourceFile = "data/xml/gameconstants.xml$Armor_Types", Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: new MockFileSystem(), reload: reload, schema: schema).Handle(
+            new DidChangeWatchedFilesParams
+            {
+                Changes = new Container<FileEvent>(new FileEvent
+                {
+                    Uri = DocumentUri.From("file:///c:/mods/mymod/data/xml/gameconstants.xml"),
+                    Type = FileChangeType.Deleted
+                })
+            }, CancellationToken.None);
+
+        Assert.False(Assert.Single(spy.DynamicEnumApplications).ContainsKey("ArmorType"));
     }
 
     // ── localisation text-root changes ───────────────────────────────────────────
@@ -816,6 +942,26 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         await handler.Handle(Changed(csvUri), CancellationToken.None);
 
         Assert.Equal(0, reload.LocalisationReloadCount);
+    }
+
+    /// <summary>A text root written in another spelling than the changed file's folder is the same folder.</summary>
+    [Fact]
+    public async Task Handle_CsvInATextRootWrittenInAnotherSpelling_IsRoutedToLocalisationReload()
+    {
+        const string csvUri = "file:///c:/mods/mymod/data/text/strings.csv";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\text\strings.csv"] = new("key,ENGLISH")
+        });
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration([], [], ["c:/Mods/MyMod/Data/Text"], [], "csv")
+        };
+
+        var handler = BuildHandler(new FakeGameIndexService(), fs: fs, reload: reload);
+        await handler.Handle(Changed(csvUri), CancellationToken.None);
+
+        Assert.Equal(1, reload.LocalisationReloadCount);
     }
 
     /// <summary>
@@ -989,7 +1135,6 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         public int ReloadCount { get; private set; }
         public int LocalisationReloadCount { get; private set; }
 
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

@@ -316,7 +316,9 @@ public sealed class LuaCodeActionHandlerTest
     private static Diagnostic EngineUpvalueDiag(
         int useLine, int useChar, int useEnd,
         int declLine, int funcDeclLine,
-        string docUri = "file:///s.lua")
+        string docUri = "file:///s.lua",
+        string localMessage = "local declaration",
+        string functionMessage = "function declaration")
     {
         return new Diagnostic
         {
@@ -333,7 +335,7 @@ public sealed class LuaCodeActionHandlerTest
                         Uri = DocumentUri.From(docUri),
                         Range = new LspRange(new Position(declLine, 0), new Position(declLine, 12))
                     },
-                    Message = "local declaration"
+                    Message = localMessage
                 },
                 new DiagnosticRelatedInformation
                 {
@@ -342,9 +344,27 @@ public sealed class LuaCodeActionHandlerTest
                         Uri = DocumentUri.From(docUri),
                         Range = new LspRange(new Position(funcDeclLine, 0), new Position(funcDeclLine, 14))
                     },
-                    Message = "function declaration"
+                    Message = functionMessage
                 })
         };
+    }
+
+    // The two entries' texts come from the catalogue and are translated. Found by the English words
+    // "local" and "function" in them, both quick fixes were gone on a server in another language.
+    [Fact]
+    public async Task Handle_EngineUpvalueDiagnostic_EntriesInAnotherLanguage_StillOfferBothActions()
+    {
+        const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
+        var host = new FakeGameWorkspaceHost();
+        host.With("file:///s.lua", docText);
+        var diag = EngineUpvalueDiag(2, 11, 12, 0, 1,
+            localMessage: "Deklaration der Variablen", functionMessage: "Erfassende Funktion");
+        var request = ParamsWithDiagnostics("file:///s.lua", diag);
+
+        var result = await MakeSut(host).Handle(request, CancellationToken.None);
+
+        Assert.Contains(result!, a => a.CodeAction?.Title.Contains("upvalue-ok") == true);
+        Assert.Contains(result!, a => a.CodeAction?.Title.Contains("inside") == true);
     }
 
     [Fact]

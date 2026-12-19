@@ -22,17 +22,12 @@ namespace PG.StarWarsGame.LSP.Core.Symbols;
 ///     All values for every <see cref="Schema.EnumKind.DynamicXml" /> enum (DamageType, ArmorType,
 ///     MovementClassType, etc.) extracted from the shipped game files.
 /// </param>
-/// <param name="HardcodedEnumValues">
-///     Subset of <see cref="DynamicEnumValues" /> values that are hardcoded in the shipped engine
-///     (those listed after the "ABOVE this point" boundary comment in <c>GameConstants.xml</c>).
-/// </param>
 /// <param name="FileTypeMap">Maps relative XML file paths to their allowed content types.</param>
 public sealed record BaselineIndex(
     ImmutableDictionary<string, ImmutableArray<GameSymbol>> Symbols,
     DateTimeOffset BuiltAt,
     string SourceManifestHash,
     ImmutableDictionary<string, ImmutableArray<string>> DynamicEnumValues,
-    ImmutableDictionary<string, ImmutableArray<string>> HardcodedEnumValues,
     ImmutableDictionary<string, ImmutableArray<string>> FileTypeMap
 )
 {
@@ -40,7 +35,6 @@ public sealed record BaselineIndex(
         ImmutableDictionary.Create<string, ImmutableArray<GameSymbol>>(StringComparer.OrdinalIgnoreCase),
         DateTimeOffset.MinValue,
         string.Empty,
-        ImmutableDictionary<string, ImmutableArray<string>>.Empty,
         ImmutableDictionary<string, ImmutableArray<string>>.Empty,
         ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 

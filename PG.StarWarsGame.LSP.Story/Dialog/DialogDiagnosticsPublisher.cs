@@ -60,7 +60,7 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
         ServerOptions options,
         IGlobalSuppressionStore globalSuppressions,
         IMessageCatalog messages)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _indexService = indexService;
         _scope = scope;

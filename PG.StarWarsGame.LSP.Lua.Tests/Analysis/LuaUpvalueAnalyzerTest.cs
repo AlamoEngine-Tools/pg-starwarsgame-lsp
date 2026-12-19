@@ -47,6 +47,33 @@ public sealed class LuaUpvalueAnalyzerTest
         Assert.Empty(result);
     }
 
+    /// <summary>A file-level local <c>foo</c> is not captured by a function that calls the global <c>Foo</c>.</summary>
+    [Fact]
+    public void ALocalInAnotherCase_IsNotCaptured()
+    {
+        const string text = """
+                            local foo = 1
+                            function Bar()
+                                Foo()
+                            end
+                            """;
+        Assert.Empty(Analyze(text));
+    }
+
+    /// <summary>A function's own local <c>FOO</c> does not stand for the file-level <c>foo</c> it uses.</summary>
+    [Fact]
+    public void AnOwnLocalInAnotherCase_DoesNotHideTheCapture()
+    {
+        const string text = """
+                            local foo = 1
+                            function Bar()
+                                local FOO = 2
+                                return foo
+                            end
+                            """;
+        Assert.Single(Analyze(text));
+    }
+
     [Fact]
     public void FunctionOwnLocal_NoDiagnostic()
     {

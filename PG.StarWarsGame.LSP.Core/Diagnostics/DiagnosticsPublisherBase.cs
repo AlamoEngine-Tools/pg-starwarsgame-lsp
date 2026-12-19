@@ -6,6 +6,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -32,6 +33,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
 
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger _logger;
+    private readonly IMessageCatalog _messages;
     private readonly object _publishLock = new();
 
     // What was last sent per document, before the origin stamp. A project-wide suppression added
@@ -60,9 +62,11 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         ServerOptions options,
         ILogger logger,
         IGlobalSuppressionStore globalSuppressions,
-        IProjectLayerMap layerMap)
+        IProjectLayerMap layerMap,
+        IMessageCatalog messages)
     {
         _layerMap = layerMap;
+        _messages = messages;
         _sink = sink;
         _workspaceHost = workspaceHost;
         _debounceMs = (int)options.DiagnosticsDebounce.TotalMilliseconds;
@@ -228,7 +232,8 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 layerName = _layerMap.GetLayerName(rank);
         }
 
-        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerName, p.Uri)).ToList();
+        var layerLabel = layerName is null ? null : _messages.Format("Diagnostics_Layer", layerName);
+        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerLabel, p.Uri)).ToList();
         return new PublishDiagnosticsParams
         {
             Uri = p.Uri,
@@ -237,15 +242,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         };
     }
 
-    private static Diagnostic Stamp(Diagnostic d, string source, string? layerName, DocumentUri uri)
+    private static Diagnostic Stamp(Diagnostic d, string source, string? layerLabel, DocumentUri uri)
     {
         var related = d.RelatedInformation;
-        if (layerName is not null)
+        if (layerLabel is not null)
         {
             var mine = new DiagnosticRelatedInformation
             {
                 Location = new Location { Uri = uri, Range = d.Range },
-                Message = "Layer - " + layerName
+                Message = layerLabel
             };
             related = related is null
                 ? new Container<DiagnosticRelatedInformation>(mine)
@@ -285,6 +290,32 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         foreach (var uri in _lastPublishedUris)
             Publish(EmptyParams(uri));
         _lastPublishedUris = [];
+    }
+
+    /// <summary>
+    ///     Whether this publisher also publishes for documents that are not open, as a workspace validation
+    ///     does. Its record of published documents then holds closed ones too, and a closed one the index no
+    ///     longer holds - a file deleted - is cleared by the next publish run.
+    /// </summary>
+    protected virtual bool PublishesClosedDocuments => false;
+
+    /// <summary>
+    ///     Clears every document problems were sent for that is not open and that <paramref name="keep" />
+    ///     does not keep. Taken from the record of what was sent, so a closed document is cleared as well.
+    /// </summary>
+    protected void ClearSentExcept(Func<string, bool> keep)
+    {
+        lock (_publishLock)
+        {
+            string[] sent;
+            lock (_sent)
+                sent = [.. _sent.Values.Select(p => p.Uri.ToUnencodedString())];
+
+            var open = new HashSet<string>(_workspaceHost.All.Select(d => d.Uri), DocumentUris.Comparer);
+            foreach (var uri in sent)
+                if (!open.Contains(uri) && !keep(uri))
+                    Publish(EmptyParams(uri));
+        }
     }
 
     protected static PublishDiagnosticsParams EmptyParams(string uri)
@@ -334,19 +365,25 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         var openUris = new HashSet<string>(openDocs.Select(d => d.Uri), DocumentUris.Comparer);
 
         // Reference-diff against the last run: a document's diagnostics can only change when its
-        // own Documents entry changed or when any cross-document input (symbols, references,
-        // groups, baseline, localisation, assets, bones, enums) changed. GameIndex is an immutable
-        // record, so unchanged fields keep their references across updates; a content-only edit
-        // replaces just the edited document's entry.
+        // own Documents entry changed or when any other part of the index did, since a rule may read
+        // all of it. GameIndex is an immutable record, so unchanged parts keep their references across
+        // updates; a content-only edit replaces just the edited document's entry. A test holds this
+        // list against the record.
         var last = _lastRunIndex;
         var crossDocInputsChanged = last is null
                                     || !ReferenceEquals(last.WorkspaceDefinitions, index.WorkspaceDefinitions)
                                     || !ReferenceEquals(last.WorkspaceReferences, index.WorkspaceReferences)
                                     || !ReferenceEquals(last.WorkspaceGroupMemberships, index.WorkspaceGroupMemberships)
+                                    || !ReferenceEquals(last.WorkspaceNameHashes, index.WorkspaceNameHashes)
                                     || !ReferenceEquals(last.Baseline, index.Baseline)
+                                    || !ReferenceEquals(last.BaselineNameHashes, index.BaselineNameHashes)
                                     || !ReferenceEquals(last.Localisation, index.Localisation)
                                     || !ReferenceEquals(last.AssetFiles, index.AssetFiles)
                                     || !ReferenceEquals(last.ModelBones, index.ModelBones)
+                                    || !ReferenceEquals(last.ModelTextures, index.ModelTextures)
+                                    || !ReferenceEquals(last.ModelProxies, index.ModelProxies)
+                                    || !ReferenceEquals(last.ModelParts, index.ModelParts)
+                                    || !ReferenceEquals(last.ParticleSystems, index.ParticleSystems)
                                     || !ReferenceEquals(last.WorkspaceDynamicEnumValues,
                                         index.WorkspaceDynamicEnumValues)
                                     || !ReferenceEquals(last.WorkspaceEnumValueDefinitions,
@@ -383,6 +420,9 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         foreach (var uri in _lastPublishedUris)
             if (!openUris.Contains(uri))
                 Publish(EmptyParams(uri));
+
+        if (PublishesClosedDocuments)
+            ClearSentExcept(index.Documents.ContainsKey);
 
         _lastPublishedUris = openUris;
         _lastRunIndex = index;

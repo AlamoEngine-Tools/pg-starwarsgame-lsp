@@ -4,7 +4,6 @@
 using System.IO.Abstractions;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Schema.Versioning;
 using PG.StarWarsGame.LSP.Schema.Yaml;
 
@@ -13,7 +12,8 @@ namespace PG.StarWarsGame.LSP.Schema.Providers;
 /// <summary>
 ///     Loads the schema from a local directory and hot-reloads on file changes.
 ///     Expects YAML files matching the same layout as the remote schema repository:
-///     <c>tags/*.yaml</c>, <c>types.yaml</c>, <c>kinds.yaml</c>, <c>references.yaml</c>, <c>enums/*.yaml</c>.
+///     <c>tags/*.yaml</c>, <c>types.yaml</c>, <c>kinds.yaml</c>, <c>references.yaml</c>, <c>enums/*.yaml</c>,
+///     <c>meta/metafiles.yaml</c>.
 /// </summary>
 public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersionedSchemaProvider, IDisposable
 {
@@ -56,65 +56,49 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
         // still where the contract version lives, so read it for that alone. An incompatible
         // schema leaves the previous index untouched rather than half-replacing it.
         LastVersionCheck = ReadVersion();
-        if (!LastVersionCheck.CanLoad)
-        {
-            _logger.LogError("Schema rejected: {Message}", LastVersionCheck.Message);
-            return;
-        }
+        LastVersionCheck.WriteTo(_logger);
+        if (!LastVersionCheck.CanLoad) return;
 
-        if (LastVersionCheck.Message.Length > 0)
-            _logger.LogWarning("{Message}", LastVersionCheck.Message);
-
-        var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
-        var types = new List<GameObjectTypeDefinition>();
-        var enums = new List<RawEnumDefinition>();
-        var kinds = new List<ObjectKindDefinition>();
-        var referenceTypes = new List<ReferenceTypeDefinition>();
-
-        foreach (var file in _fileSystem.Directory.EnumerateFiles(_rootPath, "*.yaml", SearchOption.AllDirectories))
-        {
-            var relativePath = _fileSystem.Path.GetRelativePath(_rootPath, file);
-            var parts = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-            if (parts.Length == 2 && parts[0].Equals("tags", StringComparison.OrdinalIgnoreCase))
-            {
-                var typeName = _fileSystem.Path.GetFileNameWithoutExtension(file);
-                tagsByType.Add((typeName, YamlSchemaParser.ParseTagFile(_fileSystem.File.ReadAllText(file), _logger)));
-            }
-            else if (parts.Length == 2 && parts[0].Equals("enums", StringComparison.OrdinalIgnoreCase))
-            {
-                enums.Add(YamlSchemaParser.ParseEnumFile(_fileSystem.File.ReadAllText(file), _logger));
-            }
-            else if (parts.Length == 1 && parts[0].Equals("types.yaml", StringComparison.OrdinalIgnoreCase))
-            {
-                types.AddRange(YamlSchemaParser.ParseTypeFile(_fileSystem.File.ReadAllText(file)));
-            }
-            else if (parts.Length == 1 && parts[0].Equals("kinds.yaml", StringComparison.OrdinalIgnoreCase))
-            {
-                kinds.AddRange(YamlSchemaParser.ParseKindFile(_fileSystem.File.ReadAllText(file)));
-            }
-            else if (parts.Length == 1 && parts[0].Equals("references.yaml", StringComparison.OrdinalIgnoreCase))
-            {
-                referenceTypes.AddRange(YamlSchemaParser.ParseReferenceTypeFile(_fileSystem.File.ReadAllText(file)));
-            }
-        }
-
-        var metaPath = _fileSystem.Path.Combine(_rootPath, "meta", "metafiles.yaml");
-        var metaYaml = _fileSystem.File.Exists(metaPath) ? _fileSystem.File.ReadAllText(metaPath) : null;
-        var metafiles = metaYaml is null
-            ? (IReadOnlyList<MetafileDefinition>)[]
-            : YamlSchemaParser.ParseMetafileFile(metaYaml);
-        var scannedDirectories = metaYaml is null
-            ? (IReadOnlyList<ScannedDirectoryDefinition>)[]
-            : YamlSchemaParser.ParseScannedDirectories(metaYaml);
-
-        Publish(new SchemaIndex(tagsByType, types, enums, metafiles, kinds, scannedDirectories,
-            referenceTypes));
+        Publish(SchemaBuilder.Build(WalkFolder(),
+            relativePath => _fileSystem.File.ReadAllText(_fileSystem.Path.Combine(_rootPath, relativePath)),
+            _logger));
 
         _logger.LogInformation(
             "Schema loaded: {TagCount} tags across {TypeCount} types, {KindCount} kinds, {EnumCount} enums, {ScannedCount} scanned director(ies) from {Path}",
             Current.AllTags.Count, Current.AllObjectTypes.Count, Current.AllKinds.Count, Current.AllEnums.Count,
             Current.AllScannedDirectories.Count, _rootPath);
+    }
+
+    /// <summary>
+    ///     The schema files the folder holds, by category. A file counts whether or not the manifest lists
+    ///     it, so a new file is read before the manifest names it.
+    /// </summary>
+    private SchemaManifest WalkFolder()
+    {
+        var found = new SchemaManifest();
+        foreach (var file in _fileSystem.Directory.EnumerateFiles(_rootPath, "*.yaml", SearchOption.AllDirectories))
+        {
+            var relativePath = _fileSystem.Path.GetRelativePath(_rootPath, file);
+            var parts = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var category = parts switch
+            {
+                [var folder, _] when Is(folder, "tags") => found.Tags,
+                [var folder, _] when Is(folder, "enums") => found.Enums,
+                [var folder, var name] when Is(folder, "meta") && Is(name, "metafiles.yaml") => found.Meta,
+                [var name] when Is(name, "types.yaml") => found.Types,
+                [var name] when Is(name, "kinds.yaml") => found.Kinds,
+                [var name] when Is(name, "references.yaml") => found.References,
+                _ => null
+            };
+            category?.Add(relativePath);
+        }
+
+        return found;
+
+        static bool Is(string part, string expected)
+        {
+            return part.Equals(expected, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>
@@ -131,18 +115,14 @@ public sealed class LocalFileSchemaProvider : SchemaIndexProviderBase, IVersione
 
         try
         {
-            var manifest = JsonSerializer.Deserialize<SchemaManifest>(
-                _fileSystem.File.ReadAllText(manifestPath),
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            return SchemaVersionGate.Check(manifest?.SchemaVersion);
+            return SchemaVersionGate.Check(SchemaManifest.Parse(_fileSystem.File.ReadAllText(manifestPath))
+                ?.SchemaVersion);
         }
         catch (JsonException ex)
         {
             _logger.LogError(ex, "Could not read schema manifest '{Path}'", manifestPath);
             return new SchemaVersionCheck(
-                SchemaVersionCompatibility.Malformed, null, SchemaVersionGate.SupportedRange,
-                $"The game schema manifest at '{manifestPath}' could not be read, so the schema " +
-                "cannot be checked for compatibility. XML support is disabled.");
+                SchemaVersionCompatibility.ManifestUnreadable, null, SchemaVersionGate.SupportedRange);
         }
     }
 

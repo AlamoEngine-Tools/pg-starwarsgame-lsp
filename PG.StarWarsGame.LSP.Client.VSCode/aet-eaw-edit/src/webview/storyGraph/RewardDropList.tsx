@@ -16,7 +16,8 @@ import { createGlobalStyle } from "styled-components";
 
 import { Icon } from "../shared/Icon";
 import { type MenuPlacement, placeMenu } from "../shared/menuPlacement";
-import { PortalMenuStyles, useMenuDismiss } from "../shared/PortalMenu";
+import { PortalMenuStyles } from "../shared/PortalMenu";
+import { useMenuDismiss } from "../shared/useMenuDismiss";
 import { refusalText, type RewardOptions } from "./editor/rewardWiring";
 import { type NewTarget, type ReachableTarget } from "./rewardReach";
 
@@ -214,6 +215,7 @@ export function RewardDropList({
                 { width: window.innerWidth, height: window.innerHeight },
             ),
         );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The point's two numbers, not the object.
     }, [at.x, at.y]);
 
     useMenuDismiss(true, () => [ref.current], onClose);

@@ -21,8 +21,9 @@ namespace PG.StarWarsGame.LSP.Core.Schema;
 ///     <see cref="ReadFloat" /> and <see cref="ReadDouble" /> reproduce, for the preview and for the
 ///     rules that compare values the way the game will.
 ///     <para>
-///         <see cref="TryParseFloat" />, <see cref="TryParseDouble" /> and <see cref="TryParseInt" />
-///         are stricter on purpose: the number and at most one <c>f</c> or <c>F</c> suffix (floats
+///         <see cref="TryParseFloat" />, <see cref="TryParseDouble" />, <see cref="TryParseInt" /> and
+///         <see cref="TryParseUInt" /> are stricter on purpose: the number and at most one <c>f</c> or
+///         <c>F</c> suffix (floats
 ///         only), nothing else. <c>1,5</c>, <c>1.5ff</c> and <c>7abc</c> each read in the game as
 ///         something other than what the author meant, and a validator built on this reading says
 ///         so, where the game is silent.
@@ -63,6 +64,12 @@ public static class EngineNumber
     public static bool TryParseInt(string? text, out int value)
     {
         return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>Whether the text is a whole number of zero or more: digits and an optional plus sign.</summary>
+    public static bool TryParseUInt(string? text, out uint value)
+    {
+        return uint.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
     /// <summary>

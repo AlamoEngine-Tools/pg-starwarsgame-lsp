@@ -120,14 +120,9 @@ export interface SetUserEntryParams {
 
 // ── aet/getEffectiveObject - variant inheritance preview ─────────────────────
 
-/**
- * @param cyclic Whether the variant chain loops. `cycleObjectId` names where.
- * @param chain The objects merged to produce `xml`, base first.
- */
+/** @param chain The objects merged to produce `xml`, base first. */
 export interface GetEffectiveObjectResult {
     found: boolean;
-    cyclic: boolean;
-    cycleObjectId?: string;
     chain: string[];
     xml: string;
     typeName?: string;

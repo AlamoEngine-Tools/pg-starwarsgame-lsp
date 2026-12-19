@@ -34,9 +34,11 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     // Fixed-meaning slot types per Campaign tuple ValueType, indexed by comma slot. A null entry
     // marks a slot that is not an object reference (the per-faction numeric value) and is left to
     // the shape handler; an absent index (slot beyond the array) is likewise not emitted.
-    private static readonly string?[] PerFactionPlanetSlotTypes = ["Faction", "GameObjectType"];
-    private static readonly string?[] PerFactionValueSlotTypes = ["Faction"];
-    private static readonly string?[] ForceDeploymentSlotTypes = ["Faction", "GameObjectType", "GameObjectType"];
+    private static readonly string?[] PerFactionPlanetSlotTypes = [GameTypeNames.Faction, GameTypeNames.GameObjectType];
+    private static readonly string?[] PerFactionValueSlotTypes = [GameTypeNames.Faction];
+
+    private static readonly string?[] ForceDeploymentSlotTypes =
+        [GameTypeNames.Faction, GameTypeNames.GameObjectType, GameTypeNames.GameObjectType];
 
     private static readonly string?[] FactionOnlySlotTypes = [FactionTypeName];
 
@@ -280,12 +282,16 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
             .ToArray();
     }
 
+    /// <summary>
+    ///     The column of the name on the element's own line, which is the line a definition is recorded at;
+    ///     null for a name written on another one.
+    /// </summary>
     private static int? FindNameAttributeValueColumn(HtmlNode node, string nameTag, LineOffsetIndex lineIndex)
     {
-        var attr = node.Attributes.FirstOrDefault(a =>
-            a.Name.Equals(nameTag, StringComparison.OrdinalIgnoreCase));
-        if (attr is null) return null;
-        return lineIndex.GetPosition(attr.ValueStartIndex).Col;
+        return XmlUtility.FindAttributeValue(node, nameTag, lineIndex) is { } value &&
+               value.Line == XmlUtility.GetLine(node)
+            ? value.Column
+            : null;
     }
 
     private List<GameReference> CollectReferences(HtmlDocument doc, string documentUri, LineOffsetIndex lineIndex,
@@ -840,9 +846,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (trimmed.Length == 0) continue;
 
                 // Tag-value cursor position
-                var tokenOffset = innerText.IndexOf(trimmed, StringComparison.Ordinal);
-                var absPos = child.InnerStartIndex + tokenOffset;
-                var (tagLine, tagColumn) = lineIndex.GetPosition(absPos);
+                var (tagLine, tagColumn, tagLength) = XmlUtility.GetValuePosition(child, lineIndex);
 
                 // Parent-name navigation target
                 var memberTypeName = tagDef.ObjectType?.TypeName;
@@ -862,7 +866,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 memberships.Add(new DocumentGroupMembership(
                     new GroupMembership(trimmed, memberTypeName,
                         new FileOrigin(documentUri, memberLine, memberColumn)),
-                    tagLine, tagColumn, trimmed.Length));
+                    tagLine, tagColumn, tagLength));
             }
         }
 

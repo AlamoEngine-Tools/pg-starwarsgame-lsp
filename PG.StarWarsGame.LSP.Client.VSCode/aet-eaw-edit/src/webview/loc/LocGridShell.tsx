@@ -18,7 +18,12 @@ import * as l10n from "@vscode/l10n";
 import { ReactNode } from "react";
 
 import { LocRow } from "../loc/locRow";
-import { DataColumn, DataTable, TableDrop } from "../shared/DataTable";
+import {
+    DataColumn,
+    DataTable,
+    type RowSeverity,
+    TableDrop,
+} from "../shared/DataTable";
 import { Icon } from "../shared/Icon";
 import { RightDock } from "../shared/RightDock";
 import { SortState } from "../shared/tableSort";
@@ -50,6 +55,8 @@ export interface LocGridShellProps {
 
     /** Extra classes for a row - problem, and anything the editor marks. */
     rowClassName?: (row: LocRow) => string;
+    /** The level of a row's worst finding: the stripe at its leading edge and its tick beside the scrollbar. */
+    rowSeverity?: (row: LocRow) => RowSeverity | undefined;
     rowTitle?: (row: LocRow) => string | undefined;
     onRowFocus?: (row: LocRow) => void;
     /** A row's context menu, at a point of the viewport. */
@@ -140,6 +147,7 @@ function LocGridShellBody(props: LocGridShellProps): React.JSX.Element {
                             // 19,000 rows in a master text file: only the ones in view are drawn.
                             virtual={{ rowHeight: ROW_HEIGHT }}
                             rowClass={props.rowClassName}
+                            severity={props.rowSeverity}
                             rowTitle={props.rowTitle}
                             onSelect={props.onRowFocus}
                             onFocusWithin={props.onRowFocus}

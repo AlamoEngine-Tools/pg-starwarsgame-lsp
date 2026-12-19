@@ -411,29 +411,25 @@ public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
 
 /// <summary>
 ///     Result of <c>aet/getSfxEvent</c>: the event's effective sample lists, each in the order written with
-///     its repeats, its text keys, and the two switches the play rules read.
+///     its repeats, and the switch the play rules read.
 /// </summary>
 /// <param name="Found">Whether an SFX event of the name exists.</param>
 /// <param name="Name">The event's name.</param>
 /// <param name="Reason">Why nothing is listed: the event is not found, or its tags are not known.</param>
 /// <param name="Presets">The presets the event copies, nearest first; empty when it copies none.</param>
-/// <param name="Localize">The event's <c>Localize</c>: its <c>Text_ID</c> entries are checked at load.</param>
 /// <param name="PlaySequentially">The event's <c>Play_Sequentially</c>: samples play in turn, not drawn.</param>
 /// <param name="PreSamples">The <c>Pre_Samples</c>, of which at most one plays before the primary.</param>
 /// <param name="Samples">The <c>Samples</c>, of which one plays.</param>
 /// <param name="PostSamples">The <c>Post_Samples</c>, of which at most one plays after the primary.</param>
-/// <param name="TextIds">The <c>Text_ID</c> keys, in the order written.</param>
 public sealed record GetSfxEventResult(
     bool Found,
     string Name,
     string? Reason,
     IReadOnlyList<string> Presets,
-    bool Localize,
     bool PlaySequentially,
     IReadOnlyList<string> PreSamples,
     IReadOnlyList<string> Samples,
-    IReadOnlyList<string> PostSamples,
-    IReadOnlyList<string> TextIds)
+    IReadOnlyList<string> PostSamples)
 {
     /// <summary>
     ///     The text of each sample, in the order of <see cref="Samples" />: <c>Text_ID</c> entry i beside

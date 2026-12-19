@@ -76,7 +76,6 @@ public sealed record PreviewModelDetail(
             mesh.Name,
             mesh.BoneIndex,
             mesh.IsVisible,
-            mesh.IsCollidable,
 
             // Null, never a defaulted 0: "carries no ALT tag" and "is pinned to ALT 0" are different
             // statements about the file.
@@ -137,7 +136,6 @@ public sealed record PreviewMeshDetail(
     string Name,
     int BoneIndex,
     bool Visible,
-    bool Collidable,
     int? Alt,
     int? Lod,
     IReadOnlyList<float> BoundsMin,

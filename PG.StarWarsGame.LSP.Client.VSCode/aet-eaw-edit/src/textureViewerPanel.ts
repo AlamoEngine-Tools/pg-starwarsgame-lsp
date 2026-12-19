@@ -5,12 +5,12 @@ import * as vscode from "vscode";
 
 import { PanelProject } from "./panelProject";
 import type {
-    TextureViewerSubject,
     TextureViewerToHost,
     TextureViewerToWebview,
 } from "./protocol/panels/textureViewer";
 import { fetchTexture } from "./textureFetch";
-import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { RetargetingPanel } from "./retargetingPanel";
+import { PanelRegistry } from "./webviewPanelHost";
 
 /** The Mod Browser's list of textures, which names each texture's entry. */
 const TEXTURES_PAGE = "textures";
@@ -25,31 +25,19 @@ const ASSETS_OUTLINE = "assets";
  * shows each in turn rather than leaving a trail of tabs. The bytes are the ones the Mod Browser's
  * Picture tile draws - the game's texture lookup, by the texture's name.
  */
-export class TextureViewerPanel extends WebviewPanelHost<
+export class TextureViewerPanel extends RetargetingPanel<
     TextureViewerToHost,
     TextureViewerToWebview
 > {
     /** The open viewers, at most one per project - filed under the empty subject. */
     private static readonly _panels = new PanelRegistry<TextureViewerPanel>();
 
-    private _ready = false;
-    private _pending: TextureViewerSubject | null = null;
-    /** The texture shown, and its file for Reveal. */
-    private _name = "";
-    private _file: string | null = null;
-    /** Counts the textures asked for, so an answer for one shown before is dropped. */
-    private _asked = 0;
-
     private constructor(extensionUri: vscode.Uri, project: PanelProject) {
         super(extensionUri, {
             project,
             viewType: "aetTextureViewer",
             title: vscode.l10n.t("Texture viewer"),
-            column: vscode.ViewColumn.Active,
             script: "textureViewer.js",
-            bodyStyle:
-                "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
-                "  #root { height: 100%; }",
         });
     }
 
@@ -74,41 +62,13 @@ export class TextureViewerPanel extends WebviewPanelHost<
         TextureViewerPanel._panels.disposeAll();
     }
 
-    protected async onMessage(msg: TextureViewerToHost): Promise<void> {
-        switch (msg.type) {
-            case "ready":
-                this._ready = true;
-                if (this._pending !== null) {
-                    this.post(this._pending);
-                    this._pending = null;
-                }
-                return;
-            case "reveal":
-                if (this._file) {
-                    await vscode.commands.executeCommand(
-                        "revealFileInOS",
-                        vscode.Uri.file(this._file),
-                    );
-                }
-                return;
-            case "copyName":
-                if (this._name) {
-                    await vscode.env.clipboard.writeText(this._name);
-                }
-                return;
-            default:
-                return;
-        }
-    }
-
     /**
      * The texture's entry - where it comes from and its file - and its bytes, sent together. The entry
      * is the Mod Browser's own, found by its name in the list of textures.
      */
     private async _load(name: string): Promise<void> {
-        const asked = ++this._asked;
-        this._name = name;
-        this._file = null;
+        const current = this.begin();
+        this.name = name;
         const gateway = this.project.gateway;
 
         const listed = await gateway.request("aet/getSymbolPage", {
@@ -136,28 +96,20 @@ export class TextureViewerPanel extends WebviewPanelHost<
         const texture = await fetchTexture(gateway, name, {
             megaTexture: true,
         });
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 
-        this._file = entry?.file ?? null;
-        this._send({
+        this.file = entry?.file ?? null;
+        this.sendWhenReady({
             type: "subject",
             name,
             origin: row?.origin ?? null,
             originName: row?.originName ?? null,
             layers: outline.ok ? outline.value.layers : [],
-            revealReason: this._file ? null : (reveal?.reason ?? "notFound"),
+            revealReason: this.file ? null : (reveal?.reason ?? "notFound"),
             data: texture.data,
             error: texture.error,
         });
-    }
-
-    private _send(subject: TextureViewerSubject): void {
-        if (this._ready) {
-            this.post(subject);
-        } else {
-            this._pending = subject;
-        }
     }
 }
