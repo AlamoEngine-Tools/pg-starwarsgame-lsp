@@ -44,7 +44,7 @@ describe("each shared frame a part is drawn into", () => {
         "a tile": "shared/Panel.tsx",
         "a dock section": "shared/DockSection.tsx",
         "a list of problems": "shared/ProblemsBand.tsx",
-        "a story node": "storyGraphView.tsx",
+        "a story node": "storyGraph/nodes/EventNode.tsx",
     };
 
     for (const [frame, file] of Object.entries(frames)) {
