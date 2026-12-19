@@ -20,31 +20,15 @@ import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
 import {
     DragEvent,
-    Fragment,
-    PointerEvent as ReactPointerEvent,
     useCallback,
     useEffect,
     useMemo,
-    useReducer,
     useRef,
     useState,
 } from "react";
-import { badgeIcon } from "./shared/badges";
-import { Icon } from "./shared/Icon";
 import { ModalLayerContext } from "./shared/Modal";
-import { SearchPlate } from "./shared/SearchPlate";
-import { compileMatcher, type SearchMode } from "./shared/searchPattern";
-import { onThemeChange } from "./shared/themeChange";
 import { RotaryModeSwitch } from "./shared/RotaryModeSwitch";
 import { RightDock } from "./shared/RightDock";
-import { ProblemsBand, type ViewFilterItem } from "./shared/ProblemsBand";
-import {
-    fileOf,
-    lineAndColumn,
-    type ListedProblem,
-    SERVER_SOURCE,
-} from "./shared/problemList";
-import { problemLook } from "./shared/problemLook";
 import { filterProblems, resolveProblemJump } from "./shared/problemFilter";
 import { GraphFilterPlate } from "./storyGraph/GraphFilterPlate";
 import { type BranchKeyEntry } from "./storyGraph/colourKey";
@@ -52,44 +36,28 @@ import { CanvasNote, type CanvasNoteText } from "./storyGraph/CanvasNote";
 import { ColourKeyFlyout } from "./storyGraph/ColourKeyFlyout";
 import { GraphStyle } from "./storyGraph/styles/graphStyle";
 import { Shell } from "./storyGraph/styles/shell";
-import { fadedBg, stepColor } from "./storyGraph/nodes/nodeLook";
 import {
     StoryConnectionView,
     StorySocketView,
 } from "./storyGraph/edges/StoryConnection";
 import { autoRenameKey } from "./storyGraph/nodes/EventForm";
 import { StoryNodeView } from "./storyGraph/nodes/EventNode";
-import { startFlowLoop } from "./storyGraph/flowLoop";
 import {
     StoryEditorBus,
     type StoryEditorHandlers,
 } from "./storyGraph/editor/bus";
 import { type EditorMode, EditorSession } from "./storyGraph/editor/session";
-import {
-    EditorSessionProvider,
-    useEditorSession,
-} from "./storyGraph/editor/sessionContext";
-import { baseName } from "./storyGraph/baseName";
+import { EditorSessionProvider } from "./storyGraph/editor/sessionContext";
 import { sendCommand } from "./storyGraph/editor/commands";
 import { createEditor } from "./storyGraph/editor/createEditor";
 import { type EditorHandle } from "./storyGraph/editor/handle";
-import { EVENT_STRIP_H } from "./storyGraph/editor/node";
-import { eventIcon } from "./storyGraph/eventIcons";
-import { rewardIcon } from "./storyGraph/rewardIcons";
 import { facetList } from "./storyGraph/facets";
 import { RewardDropList } from "./storyGraph/RewardDropList";
 import { newEventName } from "./storyGraph/eventNames";
 import { type NewTarget } from "./storyGraph/rewardReach";
-import { noteLine, pillSeverity, type TypeDoc } from "./storyGraph/typeDocs";
+import { type TypeDoc } from "./storyGraph/typeDocs";
 import { TypeInfoFlyout, type TypeInfo } from "./storyGraph/TypeInfoFlyout";
-import {
-    breakPieces,
-    matchesType,
-    otherName,
-    tileName,
-    type TypeNameMode,
-    type TypeNames,
-} from "./storyGraph/typeNames";
+import { type TypeNameMode } from "./storyGraph/typeNames";
 import { stepZoom } from "./storyGraph/canvasZoom";
 import { canEnter, storyModes } from "./storyGraph/storyModes";
 import {
@@ -125,13 +93,25 @@ import {
 import { type StoryGraphChannel } from "./storyGraph/channel";
 import { PageToolbar } from "./shared/PageToolbar";
 import { requestDiscard } from "./shared/discardRequest";
-import { Button, IconButton } from "./shared/Button";
-import { DockSection } from "./shared/DockSection";
+import { IconButton } from "./shared/Button";
 import { SeverityTag } from "./shared/SeverityTag";
 import { type MessageText, sentence } from "../shared/messageText";
-import { prefersReducedMotion } from "./shared/reducedMotion";
 import { useSimulationPlayback } from "./storyGraph/useSimulationPlayback";
 import { useStoryGraphMessages } from "./storyGraph/useStoryGraphMessages";
+import { StoryProblemsBar } from "./storyGraph/StoryProblemsBar";
+import {
+    CanvasZoomReadout,
+    FlowOverlay,
+    LodOverview,
+    Minimap,
+    SwimlaneCanvas,
+} from "./storyGraph/canvasOverlays";
+import {
+    NodePalette,
+    PALETTE_DRAG_MIME,
+    type PaletteDrag,
+    TacticalCreateBar,
+} from "./storyGraph/NodePalette";
 
 // The wire shapes come from ../protocol - one declaration shared with the extension host that
 // forwards them. The copy that used to sit here had already drifted from the host's: it carried
@@ -170,18 +150,6 @@ const TACTICAL_EVENT_TYPES = new Set([
     "STORY_SPACE_TACTICAL",
 ]);
 
-/** What a palette drag carries; interpreted on drop to open the matching create form. */
-interface PaletteDrag {
-    category:
-        | "trigger"
-        | "reward"
-        | "tactical"
-        | "blank"
-        | "andJunction"
-        | "orJunction";
-    type: string | null;
-}
-
 /** A pending create form: the dragged preset plus (if dropped on the canvas) its landing spot. */
 interface CreateRequest extends PaletteDrag {
     position: { x: number; y: number } | null;
@@ -192,8 +160,6 @@ interface CreateRequest extends PaletteDrag {
         threadUri: string | null;
     };
 }
-
-const PALETTE_DRAG_MIME = "application/x-story-palette";
 
 // ── App chrome ───────────────────────────────────────────────────────────────────────────────────
 
@@ -1317,7 +1283,7 @@ export function StoryGraph(props: {
                         <div className="bottom-panels">
                             {showProblems &&
                             (problems.length || checkFailure !== null) ? (
-                                <ProblemsBar
+                                <StoryProblemsBar
                                     problems={problemView.shown}
                                     total={problems.length}
                                     failure={
@@ -1615,840 +1581,5 @@ export function StoryGraph(props: {
     );
     return (
         <EditorSessionProvider session={session}>{page}</EditorSessionProvider>
-    );
-}
-
-/**
- * The campaign's validation problems, as the Problems view lists them: under their file, each at
- * its line. A row on a graph node shows the node; Open in XML opens the line either way. The view
- * filter - only the problems of what the graph shows - is an entry of the level filter, where the
- * Problems view keeps Show Active File Only.
- */
-function ProblemsBar(props: {
-    /** The problems the view filter lets through. */
-    problems: StoryDiagnosticDto[];
-    /** Every problem of the story, held back or not. */
-    total: number;
-    viewFilter: ViewFilterItem;
-    onJump: (nodeId: string) => void;
-    onClose: () => void;
-    /** Why the last validation could not check the story, and how to run it again. */
-    failure: { reason: string; onRetry: () => void } | null;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const listed: ListedProblem[] = props.problems.map((problem, i) => ({
-        key: `${problem.uri}#${problem.line}:${problem.column}:${i}`,
-        level: problemLook(problem.severity).tone,
-        message: problem.message,
-        source: SERVER_SOURCE,
-        code: problem.code ?? null,
-        place: lineAndColumn(problem.line, problem.column),
-        file: fileOf(problem.uri),
-        open: problem.nodeId ? () => props.onJump(problem.nodeId!) : null,
-    }));
-    const behind = new Map(
-        listed.map((row, i) => [row.key, props.problems[i]]),
-    );
-    const openXml = (row: ListedProblem): void => {
-        const problem = behind.get(row.key);
-        if (problem) {
-            session.bus.emit("xmlRequested", problem.uri, problem.line);
-        }
-    };
-
-    return (
-        <ProblemsBand
-            className="problems"
-            memoKey="storyGraph.problems"
-            defaultHeight={150}
-            problems={listed}
-            total={props.total}
-            viewFilter={props.viewFilter}
-            onClose={props.onClose}
-            failure={props.failure}
-            actions={(row) => (
-                <IconButton
-                    icon="definition"
-                    title={l10n.t("Open in XML")}
-                    onClick={() => openXml(row)}
-                />
-            )}
-            menu={(row) => [
-                { label: l10n.t("Open in XML"), run: () => openXml(row) },
-            ]}
-        />
-    );
-}
-
-// Tall enough for the two pills over it to stand apart: the lanes pill centred on the right edge,
-// the zoom pill below it on the lower-right corner.
-const MINIMAP_H = 200;
-
-/**
- * The canvas's zoom in percent, in the zoom pill between its two buttons. It follows the canvas
- * however it was zoomed - the wheel, the buttons, a fit - through the same pan/zoom bridge the
- * minimap reads.
- */
-function CanvasZoomReadout(props: {
-    getHandle: () => EditorHandle | null;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const [, force] = useReducer((x: number) => x + 1, 0);
-    useEffect(() => session.areaChanged.subscribe(() => force()), [session]);
-    const zoom = props.getHandle()?.zoomLevel() ?? 1;
-
-    return (
-        <span
-            className="zoom-readout"
-            title={l10n.t(
-                "Zoom - scroll over the graph, or press zoom in or out",
-            )}
-        >
-            {l10n.t("{0}%", Math.round(zoom * 100))}
-        </span>
-    );
-}
-
-/**
- * A hand-built overview of the whole graph (the rete minimap plugin can only overlay the canvas, not
- * dock here). Draws every node scaled to the graph extent plus the current viewport rectangle;
- * click/drag pans. Width is dynamic - measured from its flex slot - with a fixed height. Stays live
- * via the `onAreaChanged` bridge (pan/zoom/node-move) and re-reads node geometry on every render.
- */
-function Minimap(props: {
-    getHandle: () => EditorHandle | null;
-    /** Whether the thread regions are drawn, as they are on the canvas. */
-    showThreads: boolean;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const [, force] = useReducer((x: number) => x + 1, 0);
-    const wrapRef = useRef<HTMLDivElement>(null);
-    const [width, setWidth] = useState(150);
-    const dragging = useRef(false);
-    useEffect(() => session.areaChanged.subscribe(() => force()), [session]);
-    useEffect(() => {
-        const el = wrapRef.current;
-        if (!el) {
-            return;
-        }
-        const measure = (): void =>
-            setWidth(Math.max(60, Math.round(el.clientWidth)));
-        measure();
-        const observer = new ResizeObserver(measure);
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, []);
-
-    const handle = props.getHandle();
-    const data = handle?.getMinimap(props.showThreads);
-
-    let inner: React.JSX.Element;
-    if (!data || data.nodes.length === 0) {
-        inner = (
-            <div className="minimap minimap-empty">{l10n.t("no nodes")}</div>
-        );
-    } else {
-        // Extent comes from the NODES only. The viewport rect is measured in graph coordinates, so
-        // zooming out inflates it without bound (w = canvasWidth / k); letting it drive the extent
-        // collapsed `scale` toward zero and rendered every node sub-pixel - the minimap went blank
-        // exactly when a large campaign was zoomed out far enough to fit on screen. The viewport is
-        // still drawn, just clipped to the node extent.
-        let minX = Infinity,
-            minY = Infinity,
-            maxX = -Infinity,
-            maxY = -Infinity;
-        for (const r of data.nodes) {
-            minX = Math.min(minX, r.x);
-            minY = Math.min(minY, r.y);
-            maxX = Math.max(maxX, r.x + r.w);
-            maxY = Math.max(maxY, r.y + r.h);
-        }
-        const pad = 60;
-        minX -= pad;
-        minY -= pad;
-        maxX += pad;
-        maxY += pad;
-        const scale = Math.min(
-            width / (maxX - minX),
-            MINIMAP_H / (maxY - minY),
-        );
-        // Centre the drawing in the (usually wider) box so it isn't jammed to the top-left.
-        const offX = (width - (maxX - minX) * scale) / 2;
-        const offY = (MINIMAP_H - (maxY - minY) * scale) / 2;
-        const sx = (x: number): number => (x - minX) * scale + offX;
-        const sy = (y: number): number => (y - minY) * scale + offY;
-        const panFromEvent = (e: ReactPointerEvent<SVGSVGElement>): void => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            handle?.panTo(
-                (e.clientX - rect.left - offX) / scale + minX,
-                (e.clientY - rect.top - offY) / scale + minY,
-            );
-        };
-        inner = (
-            <svg
-                className="minimap"
-                width={width}
-                height={MINIMAP_H}
-                onPointerDown={(e) => {
-                    dragging.current = true;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    panFromEvent(e);
-                }}
-                onPointerMove={(e) => {
-                    if (dragging.current) {
-                        panFromEvent(e);
-                    }
-                }}
-                onPointerUp={() => {
-                    dragging.current = false;
-                }}
-            >
-                <title>{l10n.t("Overview - click or drag to navigate")}</title>
-                {/* The far view: thread regions, then each node as its block, its reward a line. */}
-                {data.regions.map((r, i) => (
-                    <rect
-                        key={`r${i}`}
-                        className="mm-region"
-                        x={sx(r.x)}
-                        y={sy(r.y)}
-                        width={r.w * scale}
-                        height={r.h * scale}
-                        style={{ fill: `var(${r.token})` }}
-                    />
-                ))}
-                {data.nodes.map((n, i) => (
-                    <g key={i}>
-                        <rect
-                            className="mm-node"
-                            x={sx(n.x)}
-                            y={sy(n.y)}
-                            width={n.w * scale}
-                            height={n.h * scale}
-                            style={{ fill: `var(${n.fill})` }}
-                        />
-                        {n.line ? (
-                            <rect
-                                className="mm-line"
-                                x={sx(n.x)}
-                                y={sy(n.y + n.lineY)}
-                                width={n.w * scale}
-                                height={Math.max(1, EVENT_STRIP_H * scale)}
-                                style={{ fill: `var(${n.line})` }}
-                            />
-                        ) : null}
-                    </g>
-                ))}
-                {/* Clamped to the drawn extent so a zoomed-out viewport (which can be many times
-                    the graph's size) still reads as a bordered box hugging the edges, rather than
-                    an off-screen rectangle leaving only a flat wash of fill behind. */}
-                {(() => {
-                    const vx0 = Math.max(data.viewport.x, minX);
-                    const vy0 = Math.max(data.viewport.y, minY);
-                    const vx1 = Math.min(
-                        data.viewport.x + data.viewport.w,
-                        maxX,
-                    );
-                    const vy1 = Math.min(
-                        data.viewport.y + data.viewport.h,
-                        maxY,
-                    );
-                    return (
-                        <rect
-                            className="mm-view"
-                            x={sx(vx0)}
-                            y={sy(vy0)}
-                            width={Math.max(0, (vx1 - vx0) * scale)}
-                            height={Math.max(0, (vy1 - vy0) * scale)}
-                        />
-                    );
-                })()}
-            </svg>
-        );
-    }
-    return (
-        <div className="minimap-wrap" ref={wrapRef}>
-            {inner}
-        </div>
-    );
-}
-
-/**
- * The zoomed-out overview: one cheap SVG (no per-node React roots) drawing every node as a coloured
- * rect and every edge as a line, straight from graphModel, portalled into rete's transformed content
- * holder so pan/zoom carries it exactly like the nodes it stands in for. Shown only while the graph
- * is in LOD mode (large + zoomed out); zooming past K_DETAIL mounts the real nodes and this returns
- * null. This is what makes opening a large campaign instant - nothing is mounted into rete.
- */
-function LodOverview(props: {
-    getHandle: () => EditorHandle | null;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    // A screen-space canvas sitting behind the nodes (z-index below .canvas). Redrawing a few
-    // thousand rects/lines imperatively is ~1-2ms, so pan/zoom stays smooth - unlike an SVG in the
-    // transformed holder, which re-rasterised every element on each zoom frame. Always mounted; the
-    // draw is a cheap clear when the graph is small (not windowed).
-    useEffect(() => {
-        let raf = 0;
-        const draw = (): void => {
-            if (raf) {
-                return;
-            }
-            raf = requestAnimationFrame(() => {
-                raf = 0;
-                const c = canvasRef.current;
-                if (c) {
-                    props.getHandle()?.drawLodTo(c);
-                }
-            });
-        };
-        draw();
-        const unA = session.areaChanged.subscribe(draw);
-        const unG = session.geometryChanged.subscribe(draw);
-        // The canvas keeps the colours it was drawn in, so a theme switch draws it again.
-        const unT = onThemeChange(draw);
-        return () => {
-            if (raf) {
-                cancelAnimationFrame(raf);
-            }
-            unA();
-            unG();
-            unT();
-        };
-    }, [props, session]);
-    return <canvas ref={canvasRef} className="lod-canvas" />;
-}
-
-/**
- * The simulation's flow on a screen-space canvas over the LOD overview: the edges the story ran
- * along, as a marching dash that keeps moving. Animates only while there is flow to show and the
- * viewer has not asked for reduced motion; then it is one static paint per change. Hidden by the
- * flow lens. Rete's SVG connections carry the same animation for a small, fully mounted graph, so
- * the handle paints here only when the overview is the thing drawing the edges.
- */
-function FlowOverlay(props: {
-    getHandle: () => EditorHandle | null;
-    hidden: boolean;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const { hidden } = props;
-    // The getter is a new arrow on every render. Read through a ref, so a render does not restart the
-    // loop - and with it the animation - as depending on it did.
-    const getHandle = useRef(props.getHandle);
-    getHandle.current = props.getHandle;
-    useEffect(
-        () =>
-            startFlowLoop({
-                canvas: () => canvasRef.current,
-                handle: () => getHandle.current(),
-                hidden,
-                reduced: prefersReducedMotion(),
-                now: () => performance.now(),
-                requestFrame: (frame) => requestAnimationFrame(frame),
-                cancelFrame: (id) => cancelAnimationFrame(id),
-                redrawOn: [
-                    (redraw) => session.areaChanged.subscribe(redraw),
-                    (redraw) => session.geometryChanged.subscribe(redraw),
-                    (redraw) => onThemeChange(redraw),
-                ],
-            }),
-        [hidden, session],
-    );
-    return <canvas ref={canvasRef} className="lod-canvas flow-canvas" />;
-}
-
-/**
- * What lies behind the nodes - the dotted grid, then a tinted region per thread or chapter, or with
- * both on the threads as regions and the chapters as dashed outlines - drawn on a screen-space canvas
- * and redrawn on pan/zoom. Like the LOD overview, this avoids the transformed-holder divs the
- * swimlanes used to be, which re-rasterised (and stuttered) on every zoom frame.
- */
-function SwimlaneCanvas(props: {
-    getHandle: () => EditorHandle | null;
-    showThread: boolean;
-    showChapter: boolean;
-    showGrid: boolean;
-}): React.JSX.Element {
-    const session = useEditorSession<EditorHandle>();
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const { showThread, showChapter, showGrid } = props;
-    useEffect(() => {
-        let raf = 0;
-        const draw = (): void => {
-            if (raf) {
-                return;
-            }
-            raf = requestAnimationFrame(() => {
-                raf = 0;
-                const c = canvasRef.current;
-                if (c) {
-                    props
-                        .getHandle()
-                        ?.drawSwimlanesTo(c, showThread, showChapter, showGrid);
-                }
-            });
-        };
-        draw();
-        const unA = session.areaChanged.subscribe(draw);
-        const unG = session.geometryChanged.subscribe(draw);
-        const unT = onThemeChange(draw);
-        return () => {
-            if (raf) {
-                cancelAnimationFrame(raf);
-            }
-            unA();
-            unG();
-            unT();
-        };
-    }, [props, showThread, showChapter, showGrid, session]);
-    return <canvas ref={canvasRef} className="swimlane-canvas" />;
-}
-
-/** Wires the palette's Tactical category to `createTacticalAttachment` - no other UI reaches it. */
-function TacticalCreateBar(props: {
-    threads: string[];
-    initialType: string | null;
-    /** The thread file picked at first; the first thread when not given. */
-    initialThread?: string | null;
-    onCreate(
-        threadUri: string,
-        newName: string,
-        value: "land" | "space",
-        file: string,
-    ): void;
-    onClose(): void;
-}): React.JSX.Element {
-    const [name, setName] = useState("New_Tactical_Link");
-    const [thread, setThread] = useState(
-        props.initialThread ?? props.threads[0] ?? "",
-    );
-    const [value, setValue] = useState<"land" | "space">(
-        props.initialType === "STORY_SPACE_TACTICAL" ? "space" : "land",
-    );
-    const [file, setFile] = useState("");
-
-    const create = (): void => {
-        if (!name.trim() || !thread || !file.trim()) {
-            return;
-        }
-        props.onCreate(thread, name.trim(), value, file.trim());
-    };
-
-    return (
-        <div className="toolbar">
-            <span>{l10n.t("New tactical link:")}</span>
-            <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                        create();
-                    }
-                }}
-            />
-            <select
-                value={value}
-                onChange={(e) => setValue(e.target.value as "land" | "space")}
-                title={l10n.t("Battle type")}
-            >
-                <option value="land">{l10n.t("Land")}</option>
-                <option value="space">{l10n.t("Space")}</option>
-            </select>
-            <input
-                type="text"
-                placeholder={l10n.t("Tactical plot manifest file...")}
-                value={file}
-                onChange={(e) => setFile(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                        create();
-                    }
-                }}
-            />
-            <select
-                value={thread}
-                onChange={(e) => setThread(e.target.value)}
-                title={l10n.t("Thread file")}
-            >
-                {props.threads.length === 0 ? (
-                    <option value="">{l10n.t("(no thread files)")}</option>
-                ) : null}
-                {props.threads.map((t) => (
-                    <option key={t} value={t}>
-                        {baseName(t)}
-                    </option>
-                ))}
-            </select>
-            <Button
-                className="primary"
-                disabled={!thread || !file.trim()}
-                disabledReason={l10n.t(
-                    "Pick a thread file and give the story a name",
-                )}
-                onClick={create}
-            >
-                {l10n.t("Create")}
-            </Button>
-            <Button onClick={props.onClose}>{l10n.t("Cancel")}</Button>
-        </div>
-    );
-}
-
-/**
- * Drag source for node creation. Order matters: "New event" sits on top (set off by a divider),
- * then the Structure (AND/OR) group, then the long, collapsible Event-types and Rewards lists -
- * so the common actions aren't buried under 100+ type entries. Dropping New event / an Event type
- * on the canvas creates the node directly; dropping a Reward attaches it to the event node under
- * the cursor (see `onCanvasDrop`). Rewards default collapsed - you usually attach them onto a node
- * rather than pick one to create.
- */
-function NodePalette(props: {
-    eventTypes: string[];
-    rewardTypes: string[];
-    /** What each event type is called, and which of its two names its tile shows. */
-    eventNames: TypeNames;
-    /** The same for the rewards: a reward and an event may share a technical name. */
-    rewardNames: TypeNames;
-    /** What the schema says about each type, for the mark on its tile's info pill. */
-    eventDocs: ReadonlyMap<string, TypeDoc>;
-    rewardDocs: ReadonlyMap<string, TypeDoc>;
-    /** The type whose documentation is open beside the dock, and how a pill opens or closes it. */
-    info: TypeInfo | null;
-    onInfo: (info: TypeInfo | null) => void;
-}): React.JSX.Element {
-    const [search, setSearch] = useState("");
-    // The search plate: how the pattern is read, whether its magnifier is pressed - which is
-    // whether the field shows, and nothing more - and which of the two kinds of type the palette
-    // shows. Both kinds on is the whole palette.
-    const [searchMode, setSearchMode] = useState<SearchMode>("text");
-    const [searchPressed, setSearchPressed] = useState(false);
-    const [kinds, setKinds] = useState<ReadonlySet<"trigger" | "reward">>(
-        new Set(["trigger", "reward"]),
-    );
-    const toggleKind = (kind: "trigger" | "reward"): void =>
-        setKinds((current) => {
-            const next = new Set(current);
-            if (!next.delete(kind)) {
-                next.add(kind);
-            }
-            return next;
-        });
-    // Collapse state per collapsible group; Rewards starts collapsed (it's the long one).
-    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-        Rewards: true,
-    });
-
-    // The documentation flyout belongs to a tile here. When the palette goes - the mode changes,
-    // the dock folds - there is no pill left for it to point at, so it goes too.
-    const { onInfo } = props;
-    useEffect(() => () => onInfo(null), [onInfo]);
-    const q = search.trim();
-
-    // By either name, whichever the tiles show: a type is found by what it is called in XML and
-    // by what it is called in words. The pattern is read in the plate's mode.
-    const eventTypes = props.eventTypes.filter((type) =>
-        matchesType(props.eventNames, type, q, searchMode),
-    );
-    const rewardTypes = props.rewardTypes.filter((type) =>
-        matchesType(props.rewardNames, type, q, searchMode),
-    );
-    // The structural actions (New event / AND / OR) always stay - the search only filters the types.
-    const showBlank = true;
-    const showAndJunction = true;
-    const showOrJunction = true;
-
-    const onDragStart = (
-        e: DragEvent<HTMLDivElement>,
-        drag: PaletteDrag,
-    ): void => {
-        e.dataTransfer.setData(PALETTE_DRAG_MIME, JSON.stringify(drag));
-        e.dataTransfer.effectAllowed = "copy";
-    };
-
-    // The whole tile is washed in its family colour, which says which family a type is in. A
-    // type's glyph says what the type itself is - see eventIcons.ts and rewardIcons.ts.
-    // Structural tiles (New/AND/OR) keep a distinguishing glyph since their shapes differ.
-    const tile = (
-        key: string,
-        glyph: React.JSX.Element | null,
-        label: React.ReactNode,
-        drag: PaletteDrag,
-        title: string,
-        corner: React.JSX.Element | null = null,
-    ): React.JSX.Element => {
-        const color = stepColor(drag.category, drag.type);
-        return (
-            <div
-                key={key}
-                className="dock-tile palette-tile"
-                draggable
-                data-category={drag.category}
-                data-type={drag.type ?? undefined}
-                style={{ background: fadedBg(color), borderColor: color }}
-                onDragStart={(e) => onDragStart(e, drag)}
-                title={title}
-            >
-                {glyph ? <span className="tile-glyph">{glyph}</span> : null}
-                <span className="tile-label">{label}</span>
-                {corner}
-            </div>
-        );
-    };
-
-    /** A structural tile's tooltip: what it is, then what dragging it does. */
-    const structural = (label: string, hint: string): string =>
-        `${label}\n${hint}`;
-
-    /**
-     * The tile of one event or reward type: the name the reader asked for, the other name and the
-     * hint in its tooltip. A technical name is cut where it may break, after each underscore -
-     * a browser breaks a line at a space only, and a name left whole is cut mid-word.
-     */
-    const typeTile = (
-        category: "trigger" | "reward",
-        type: string,
-        hint: string,
-    ): React.JSX.Element => {
-        const names =
-            category === "trigger" ? props.eventNames : props.rewardNames;
-        const shown = tileName(names, type, q, searchMode);
-        const other = otherName(names, type, q, searchMode);
-
-        // The info pill: the documentation is one press away, and the pill is the tile's only
-        // mark - its severity is the worst thing the schema notes about the type. A press on it
-        // must not start a drag of the tile it sits on, so the pill refuses the drag itself.
-        const notes = (
-            category === "trigger" ? props.eventDocs : props.rewardDocs
-        ).get(type)?.notes;
-        const severity = pillSeverity(notes);
-        const open =
-            props.info?.category === category && props.info.type === type;
-        const pill = (
-            <button
-                type="button"
-                className={
-                    `info-badge tile-info sev-${severity}` +
-                    (open ? " active" : "")
-                }
-                draggable
-                onDragStart={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }}
-                aria-expanded={open}
-                aria-label={l10n.t("Documentation")}
-                title={
-                    severity === "info" || notes === undefined
-                        ? l10n.t("Documentation")
-                        : noteLine(notes[0])
-                }
-                onClick={(e) => {
-                    e.stopPropagation();
-                    props.onInfo(open ? null : { category, type });
-                }}
-            >
-                <Icon name={badgeIcon(severity)} size={14} />
-            </button>
-        );
-        return tile(
-            type,
-            <Icon
-                name={
-                    category === "trigger" ? eventIcon(type) : rewardIcon(type)
-                }
-            />,
-            shown.technical
-                ? breakPieces(shown.text).map((piece, at) => (
-                      <Fragment key={at}>
-                          {at > 0 ? <wbr /> : null}
-                          {piece}
-                      </Fragment>
-                  ))
-                : shown.text,
-            { category, type },
-            [shown.text, other, hint].filter(Boolean).join("\n"),
-            pill,
-        );
-    };
-
-    /**
-     * A collapsible type group. Its items are sub-grouped by colour family, each family in its own
-     * boxed grid (no family name - the colour is the label). An active search always expands.
-     */
-    const typeGroup = (
-        label: string,
-        category: "trigger" | "reward",
-        items: string[],
-        total: number,
-        hint: string,
-    ): React.JSX.Element | null => {
-        if (!items.length || !kinds.has(category)) {
-            return null;
-        }
-        const isCollapsed = q === "" && collapsed[label];
-        const families = new Map<string, string[]>();
-        for (const t of items) {
-            const c = stepColor(category, t);
-            const list = families.get(c);
-            if (list) {
-                list.push(t);
-            } else {
-                families.set(c, [t]);
-            }
-        }
-        return (
-            <DockSection
-                id={label}
-                title={label}
-                // A narrowed list says so: "3" over the events reads as a schema with three.
-                count={
-                    items.length === total
-                        ? total
-                        : l10n.t("{0} of {1}", items.length, total)
-                }
-                collapsed={isCollapsed}
-                onToggle={() =>
-                    setCollapsed((c) => ({ ...c, [label]: !c[label] }))
-                }
-            >
-                <div className="palette-types">
-                    {[...families.entries()].map(([color, names]) => (
-                        <div key={color} className="tile-family">
-                            <div className="tile-grid">
-                                {names.map((t) => typeTile(category, t, hint))}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </DockSection>
-        );
-    };
-
-    return (
-        // The class says which name the type tiles show: a technical name runs to three lines
-        // where a display name fits two, so every row of the palette is taller with it.
-        <div
-            className={
-                "palette-scroll" +
-                (props.eventNames.mode === "technical"
-                    ? " technical-names"
-                    : "")
-            }
-        >
-            {showBlank || showAndJunction || showOrJunction ? (
-                <div className="dock-section palette-new">
-                    <div className="tile-grid">
-                        {showBlank
-                            ? tile(
-                                  "blank",
-                                  <Icon name="add" />,
-                                  l10n.t("New event"),
-                                  { category: "blank", type: null },
-                                  structural(
-                                      l10n.t("New event"),
-                                      l10n.t(
-                                          "Drag onto the canvas to create a new untyped event, then edit it in place",
-                                      ),
-                                  ),
-                              )
-                            : null}
-                        {showAndJunction
-                            ? tile(
-                                  "and",
-                                  <span className="junction-glyph shape-circle" />,
-                                  "AND",
-                                  { category: "andJunction", type: null },
-                                  structural(
-                                      "AND",
-                                      l10n.t(
-                                          "Drag onto the canvas, wire event outputs into it, then drag its output onto the event that should require all of them together",
-                                      ),
-                                  ),
-                              )
-                            : null}
-                        {showOrJunction
-                            ? tile(
-                                  "or",
-                                  <span className="junction-glyph shape-diamond" />,
-                                  "OR",
-                                  { category: "orJunction", type: null },
-                                  structural(
-                                      "OR",
-                                      l10n.t(
-                                          "Drag onto the canvas, wire event outputs into it, then drag its output onto the event that any one of them should arm",
-                                      ),
-                                  ),
-                              )
-                            : null}
-                    </div>
-                </div>
-            ) : null}
-            {typeGroup(
-                l10n.t("Event types"),
-                "trigger",
-                eventTypes,
-                props.eventTypes.length,
-                l10n.t("Drag onto the canvas to create an event"),
-            )}
-            {typeGroup(
-                l10n.t("Rewards"),
-                "reward",
-                rewardTypes,
-                props.rewardTypes.length,
-                l10n.t("Drag onto an event node to attach this reward to it"),
-            )}
-            {q !== "" && !eventTypes.length && !rewardTypes.length ? (
-                <p className="palette-empty">
-                    {l10n.t('No node types match "{0}".', search)}
-                </p>
-            ) : null}
-            {kinds.size === 0 ? (
-                <p className="palette-empty">
-                    {l10n.t("Nothing matches that filter.")}
-                </p>
-            ) : null}
-
-            {/* The search, in the model tree's shape: a plate at the foot of the palette with the
-                magnifier, the two kinds and the filter icon, whose field opens to the left of
-                icons that never move - beside the plate, over the canvas. Last in the scroller, so
-                it stays on the dock's bottom edge while the tiles move under it. It finds a type
-                by either of its names. A kind switched off is a filter like a pattern is, and the
-                reset puts both back. */}
-            <SearchPlate
-                open={searchPressed}
-                pattern={search}
-                mode={searchMode}
-                filtered={search !== "" || kinds.size < 2}
-                error={compileMatcher(q, searchMode).error}
-                placeholder={l10n.t("Search by either name")}
-                title={l10n.t("Search the node types")}
-                onPattern={setSearch}
-                onMode={setSearchMode}
-                onOpen={setSearchPressed}
-                onReset={() => {
-                    setSearch("");
-                    setKinds(new Set(["trigger", "reward"]));
-                }}
-                variant="sticky"
-                beside
-            >
-                <IconButton
-                    icon="trigger"
-                    className={kinds.has("trigger") ? "active" : undefined}
-                    pressed={kinds.has("trigger")}
-                    title={l10n.t("Show event types")}
-                    onClick={() => toggleKind("trigger")}
-                />
-                <IconButton
-                    icon="reward"
-                    className={kinds.has("reward") ? "active" : undefined}
-                    pressed={kinds.has("reward")}
-                    title={l10n.t("Show rewards")}
-                    onClick={() => toggleKind("reward")}
-                />
-            </SearchPlate>
-        </div>
     );
 }
