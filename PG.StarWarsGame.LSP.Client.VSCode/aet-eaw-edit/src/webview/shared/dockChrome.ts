@@ -587,6 +587,9 @@ ${tokensCss}
         border-color: var(--colour-focus);
         ${selectedGround}
     }
+    /* A source that cannot be picked: listed, so the choice is seen to exist, and its title says why. */
+    .choice.disabled { opacity: 0.5; cursor: default; }
+    .choice.disabled:hover { background: none; }
     .choice-label { font-weight: 600; }
     .choice-detail { color: var(--colour-muted); font-size: var(--font-size-smaller); }
 

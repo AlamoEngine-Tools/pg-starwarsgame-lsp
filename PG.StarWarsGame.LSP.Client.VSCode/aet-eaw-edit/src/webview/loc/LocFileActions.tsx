@@ -25,6 +25,7 @@ import {
     copyFromOptions,
     FillSource,
     fillNote,
+    fillSourceChoices,
     nextCopyFrom,
     resolveFillSource,
 } from "./fillLanguage";
@@ -138,6 +139,26 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
     const fromGame = source === "baseline";
     const fromLanguage = source === "language";
     const copyFromLanguages = copyFromOptions(props.languages, copyTo);
+    // Every source this editor has, in one order; one that cannot be picked is disabled and says why.
+    const sourceChoices = fillSourceChoices({
+        copy: props.onCopyLanguage === undefined ? null : canCopy,
+        baseline: props.onFillFromBaseline !== undefined,
+        seed:
+            props.onSeedFrom === undefined
+                ? null
+                : props.fillsByAdding !== true
+                  ? "notEmpty"
+                  : seedSources.length === 0
+                    ? "noSources"
+                    : "ready",
+    });
+    const pickSource = (picked: FillSource): void => {
+        setFillSource(picked);
+        if (picked === "file") {
+            // Pre-select, so the choice is complete the moment it is made.
+            setSeedFrom((current) => current || seedSources[0]?.filePath || "");
+        }
+    };
 
     // Also the whole confirm condition for the dialog: the source list excludes the target, and
     // languageCopyValues answers 0 for a language copied into itself in any case.
@@ -378,71 +399,27 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     </Field>
 
                     <div className="choice-list">
-                        {canCopy && (
+                        {sourceChoices.map((choice) => (
                             <label
-                                className={`choice${fromLanguage ? " selected" : ""}`}
+                                key={choice.source}
+                                className={`choice${source === choice.source ? " selected" : ""}${choice.reason === null ? "" : " disabled"}`}
+                                title={choice.reason ?? undefined}
                             >
                                 <input
                                     type="radio"
                                     name="fill-source"
-                                    checked={fromLanguage}
-                                    onChange={() => setFillSource("language")}
+                                    checked={source === choice.source}
+                                    disabled={choice.reason !== null}
+                                    onChange={() => pickSource(choice.source)}
                                 />
                                 <span className="choice-label">
-                                    {l10n.t("From another language")}
+                                    {choice.label}
                                 </span>
                                 <span className="choice-detail">
-                                    {l10n.t("this file's own text")}
+                                    {choice.detail}
                                 </span>
                             </label>
-                        )}
-                        {props.onFillFromBaseline !== undefined && (
-                            <label
-                                className={`choice${fromGame ? " selected" : ""}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="fill-source"
-                                    checked={fromGame}
-                                    onChange={() => setFillSource("baseline")}
-                                />
-                                <span className="choice-label">
-                                    {l10n.t("From the game")}
-                                </span>
-                                <span className="choice-detail">
-                                    {l10n.t("what Empire at War already ships")}
-                                </span>
-                            </label>
-                        )}
-                        {canSeed && (
-                            <label
-                                className={`choice${fromFile ? " selected" : ""}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="fill-source"
-                                    checked={fromFile}
-                                    onChange={() => {
-                                        setFillSource("file");
-                                        // Pre-select, so the choice is complete the moment it is made.
-                                        setSeedFrom(
-                                            (current) =>
-                                                current ||
-                                                seedSources[0]?.filePath ||
-                                                "",
-                                        );
-                                    }}
-                                />
-                                <span className="choice-label">
-                                    {l10n.t("From another file")}
-                                </span>
-                                <span className="choice-detail">
-                                    {l10n.t(
-                                        "this project's own text, ready to translate",
-                                    )}
-                                </span>
-                            </label>
-                        )}
+                        ))}
                     </div>
 
                     {fromFile && (

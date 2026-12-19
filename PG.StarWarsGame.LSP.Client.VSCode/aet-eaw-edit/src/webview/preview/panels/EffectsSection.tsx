@@ -162,7 +162,14 @@ export function EffectsSection({
                         />
                         {l10n.t("Bend the frame")}
                     </label>
-                    <label className="field-label">
+                    <label
+                        className="field-label"
+                        title={
+                            heatOn
+                                ? undefined
+                                : l10n.t("Debug - Bend the frame is off")
+                        }
+                    >
                         <input
                             type="checkbox"
                             checked={heatDebug}

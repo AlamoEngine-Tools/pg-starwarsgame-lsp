@@ -9,6 +9,7 @@ import {
     copyFromOptions,
     FillSource,
     fillNote,
+    fillSourceChoices,
     nextCopyFrom,
     resolveFillSource,
 } from "./fillLanguage";
@@ -209,6 +210,57 @@ describe("fillNote", () => {
         assert.equal(
             note({ source: "file", count: 4, empty: 0 }),
             "Adds 4 line(s) as GERMAN, in that file's order.",
+        );
+    });
+});
+
+// Disable, don't hide: a source left out of the list was a choice the reader could not see.
+describe("fillSourceChoices", () => {
+    const reasons = (offers: Parameters<typeof fillSourceChoices>[0]) =>
+        fillSourceChoices(offers).map((c) => [c.source, c.reason]);
+
+    it("offers every source the editor has, each that can be picked without a reason", () => {
+        assert.deepEqual(
+            reasons({ copy: true, baseline: true, seed: "ready" }),
+            [
+                ["language", null],
+                ["baseline", null],
+                ["file", null],
+            ],
+        );
+    });
+
+    it("says why another language cannot be copied from", () => {
+        assert.deepEqual(reasons({ copy: false, baseline: true, seed: null }), [
+            ["language", "From another language - The file has one language"],
+            ["baseline", null],
+        ]);
+    });
+
+    it("says why another file cannot be copied", () => {
+        assert.deepEqual(
+            reasons({ copy: null, baseline: true, seed: "notEmpty" }),
+            [
+                ["baseline", null],
+                ["file", "From another file - Only an empty file takes one"],
+            ],
+        );
+        assert.deepEqual(
+            reasons({ copy: null, baseline: true, seed: "noSources" }),
+            [
+                ["baseline", null],
+                [
+                    "file",
+                    "From another file - No other file of this language set",
+                ],
+            ],
+        );
+    });
+
+    it("leaves out a source the editor does not have", () => {
+        assert.deepEqual(
+            reasons({ copy: null, baseline: false, seed: null }),
+            [],
         );
     });
 });
