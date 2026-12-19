@@ -9,13 +9,13 @@ import {
     useCallback,
     useMemo,
     useRef,
-    useState,
     type Dispatch,
     type SetStateAction,
     type RefObject,
 } from "react";
 import { type PreviewScene } from "../../protocol/modelPreview";
 import { type PreviewViewport } from "./viewport";
+import { type SubjectViewHandle } from "./subjectView";
 import {
     abilityOwnership,
     abilityProxies,
@@ -27,6 +27,8 @@ import {
 export interface AbilitiesInputs {
     scene: PreviewScene | null;
     setAnimation: Dispatch<SetStateAction<string | null>>;
+    /** The subject on screen, which holds the abilities switched on. */
+    subject: SubjectViewHandle;
     viewportRef: RefObject<PreviewViewport | null>;
 }
 
@@ -35,17 +37,12 @@ export type Abilities = ReturnType<typeof useAbilities>;
 export function useAbilities({
     scene,
     setAnimation,
+    subject,
     viewportRef,
 }: AbilitiesInputs) {
-    /**
-     * The abilities the reader has switched on.
-     *
-     * Tier 2 - it describes what you are looking at right now, so it resets with the subject. In the
-     * order they were switched on, which is the order their writes are replayed in.
-     */
-    const [activeAbilities, setActiveAbilities] = useState<ReadonlySet<string>>(
-        new Set(),
-    );
+    // The abilities switched on describe what is on screen now, so a new subject starts with none.
+    const { activeAbilities } = subject.view;
+    const setActiveAbilities = subject.set.activeAbilities;
 
     /**
      * Which particle ids each ability drives.
@@ -113,7 +110,7 @@ export function useAbilities({
                 setAnimation(clip);
             }
         },
-        [scene, setAnimation, viewportRef],
+        [scene, setActiveAbilities, setAnimation, viewportRef],
     );
 
     return {

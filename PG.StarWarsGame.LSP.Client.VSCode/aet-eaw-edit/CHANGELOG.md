@@ -512,6 +512,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Disabled controls without a reason** - the preview's blast fall-off and its tiers, its list of
   projectiles to fill from and the heat debug view were disabled without saying why, and the fill dialog
   left out a source it could not use. Each now says why, and the fill dialog lists every source it has
+- **The preview's reset kept the camera preset** - putting the backdrop, lights, wind and draw distance back
+  to their defaults put back every value of the room except the camera preset, which stayed on the last one
+  picked. The room is now restored, reset and saved as one
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or

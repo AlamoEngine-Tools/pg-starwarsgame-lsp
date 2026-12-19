@@ -26,18 +26,9 @@ import { PartBoundary } from "./shared/PartBoundary";
 // `await import()` here would not build.
 
 import type { PreviewBreakoffProp } from "../protocol/modelPreview";
-import {
-    ModelDetail,
-    PREVIEW_SCENE_KIND,
-    PreviewProblem,
-    PreviewScene,
-} from "../protocol/modelPreview";
+import { PREVIEW_SCENE_KIND, PreviewScene } from "../protocol/modelPreview";
 import { collectTextureNames } from "./preview/materials";
-import {
-    loadState,
-    type LoadTally,
-    nothingDrawn,
-} from "./preview/loadProgress";
+import { loadState, nothingDrawn } from "./preview/loadProgress";
 import { handoffFor } from "./preview/handoff";
 import { groundRange } from "./preview/groundRange";
 import { StageSlots } from "./shared/Stage";
@@ -73,6 +64,7 @@ import { useOverlayPills } from "./preview/useOverlayPills";
 import { useCameraBindings } from "./preview/useCameraBindings";
 import { useFlyouts } from "./preview/useFlyouts";
 import { usePreviewMessages } from "./preview/usePreviewMessages";
+import { useSubjectView } from "./preview/subjectView";
 import { useParticleEffects } from "./preview/useParticleEffects";
 import { useModelTree } from "./preview/useModelTree";
 import { useAbilities } from "./preview/useAbilities";
@@ -103,7 +95,6 @@ import {
     withDeclaredStages,
 } from "./preview/levels";
 import { type ParticleGroup, particleGroups } from "./preview/particleScene";
-import { type PreviewMode } from "./preview/previewMode";
 import { boneRowIndex } from "./preview/weaponRows";
 import { type ReticleState } from "./preview/reticles";
 import { type BreakoffAnchor } from "./preview/breakoff";
@@ -124,7 +115,6 @@ import { resetScene } from "./preview/sceneReset";
 import { PageToolbar } from "./shared/PageToolbar";
 import { SeverityTag } from "./shared/SeverityTag";
 import { worstFindings } from "./shared/problemList";
-import { type MessageText } from "../shared/messageText";
 import { useClipPlayback } from "./preview/useClipPlayback";
 
 // Reads the dock and drawer sizes the host seeded into the page, and reports
@@ -143,9 +133,35 @@ function ModelPreview(): React.JSX.Element {
     const labelsRef = useRef<HTMLDivElement | null>(null);
     const viewportRef = useRef<PreviewViewport | null>(null);
 
-    const [scene, setScene] = useState<PreviewScene | null>(null);
+    // The subject on screen and every value set on it, which a new scene rebuilds as one.
+    const subject = useSubjectView();
+    const {
+        scene,
+        problems,
+        tally,
+        modelDetail,
+        mode,
+        emitters,
+        hiddenEmitters,
+        alt,
+        lod,
+        faction,
+        customColour,
+        attachmentIssues,
+        hasWeather,
+    } = subject.view;
+    const {
+        problems: setProblems,
+        tally: setTally,
+        mode: setMode,
+        hiddenEmitters: setHiddenEmitters,
+        alt: setAlt,
+        lod: setLod,
+        faction: setFaction,
+        customColour: setCustomColour,
+        hasWeather: setHasWeather,
+    } = subject.set;
     const [stats, setStats] = useState<ViewportStats | null>(null);
-    const [problems, setProblems] = useState<PreviewProblem[]>([]);
     const [problemsOpen, setProblemsOpen] = useState(false);
     /** Nothing is written back until the stored room has been applied, or we would save defaults. */
     const restoredRef = useRef(false);
@@ -207,16 +223,6 @@ function ModelPreview(): React.JSX.Element {
         captureScenery,
         setCaptureScenery,
     } = captureSettings;
-    /** Whether the scene holds a weather field - the one thing the intensity reaches. */
-    const [hasWeather, setHasWeather] = useState(false);
-
-    /**
-     * Which lens the dock is showing.
-     *
-     * A SOFT switch: it changes which tools are on screen and nothing else, so an animation keeps
-     * playing while the reader hops into Model mode to hide a mesh.
-     */
-    const [mode, setMode] = useState<PreviewMode>("model");
 
     /** Which light the Light section's four dials are editing. The rig has three and they share one row. */
     const [editing, setEditing] = useState<DirectionalName>("sun");
@@ -282,6 +288,7 @@ function ModelPreview(): React.JSX.Element {
     const player = useAnimationTransport({
         scene,
         stats,
+        subject,
         viewportRef,
     });
     const {
@@ -324,14 +331,6 @@ function ModelPreview(): React.JSX.Element {
     );
 
     /**
-     * Attachments that currently have nowhere to hang, as of the last part to arrive.
-     *
-     * Its own slot rather than a push into `problems`, because it is a SNAPSHOT of the scene as it
-     * stands - every entry has to be able to go away again when the part it names turns up.
-     */
-    const [attachmentIssues, setAttachmentIssues] = useState<MessageText[]>([]);
-
-    /**
      * The tree row whose details are open, if any.
      *
      * Deliberately NOT the selection. Details used to appear in the dock the moment anything was
@@ -350,20 +349,6 @@ function ModelPreview(): React.JSX.Element {
      * event itself does not say where it came from.
      */
     const groundDragging = useRef(false);
-
-    /**
-     * How far into loading this subject the preview is.
-     *
-     * The viewport is covered while it runs - see `loadProgress` for why the load is worth hiding
-     * rather than reordering.
-     */
-    const [tally, setTally] = useState<LoadTally>({
-        expectedParts: null,
-        arrivedParts: 0,
-        requestedAssets: 0,
-        settledAssets: 0,
-        timedOut: false,
-    });
 
     /**
      * Whether any `.fx` source was reachable at all.
@@ -419,13 +404,6 @@ function ModelPreview(): React.JSX.Element {
     /** Everything the model is made of, for the one tree. */
     const [treeItems, setTreeItems] = useState<TreeItem[]>([]);
 
-    /**
-     * What the server knows about the hull that the glTF cannot say: bone transforms in the file's
-     * own axes, the bounding boxes the file stores, and the proxies - which the exporter writes into
-     * the glTF not at all.
-     */
-    const [modelDetail, setModelDetail] = useState<ModelDetail | null>(null);
-
     /** The model the outstanding detail request was for, so a crossed reply can be spotted. */
     const detailWantedRef = useRef<string | null>(null);
 
@@ -467,17 +445,13 @@ function ModelPreview(): React.JSX.Element {
     // viewport rebuilds its systems from nothing for each one.
     const particleTransport = useParticleTransport(viewportRef, scene);
     const particlesPaused = particleTransport.run === "paused";
-    /** Emitter names in file order. Names repeat, so the index is the identity, not the name. */
-    const [emitters, setEmitters] = useState<string[]>([]);
-    const [hiddenEmitters, setHiddenEmitters] = useState<ReadonlySet<number>>(
-        new Set(),
-    );
 
     const [reticlesOn, setReticlesOn] = useState(false);
 
     const abilityState = useAbilities({
         scene,
         setAnimation,
+        subject,
         viewportRef,
     });
     const { activeAbilities, setActiveAbilities, abilityProxyIds } =
@@ -494,13 +468,6 @@ function ModelPreview(): React.JSX.Element {
     // no state to choose - see the note in the Hardpoints section. The other four states
     // (friendly, repairing, disabled and its tracked form) have no way in at present.
     const reticleState: ReticleState = "enemy";
-
-    /** Empty means the model's own colours; otherwise the faction whose tint is applied. */
-    const [faction, setFaction] = useState("");
-    const [customColour, setCustomColour] = useState<string | null>(null);
-
-    const [alt, setAlt] = useState(0);
-    const [lod, setLod] = useState(0);
 
     /**
      * Whether the reader has picked a detail level themselves.
@@ -526,18 +493,12 @@ function ModelPreview(): React.JSX.Element {
         setHiddenEmitters,
         setLod,
         setTreeItems,
+        subject,
         treeItems,
         viewportRef,
     });
-    const {
-        collapsed,
-        setCollapsed,
-        foldedRef,
-        boneFilter,
-        setBoneFilter,
-        boneFilterMode,
-        setBoneFilterMode,
-    } = tree;
+    const { collapsed, setCollapsed, foldedRef, boneFilter, boneFilterMode } =
+        tree;
 
     /**
      * Game rendering's stand-in shadow, for a model without a shadow mesh.
@@ -787,6 +748,7 @@ function ModelPreview(): React.JSX.Element {
         return () => clearTimeout(timer);
     }, [
         loading.covered,
+        setTally,
         tally.arrivedParts,
         tally.settledAssets,
         tally.expectedParts,
@@ -875,7 +837,7 @@ function ModelPreview(): React.JSX.Element {
                 previous?.lod ?? null,
             ),
         );
-    }, []);
+    }, [setAlt, setHasWeather, setLod]);
 
     const particles = useParticleEffects({
         assets,
@@ -1030,6 +992,7 @@ function ModelPreview(): React.JSX.Element {
         sceneRef,
         setAlt,
         setTreeItems,
+        subject,
         viewportRef,
     });
     const {
@@ -1037,14 +1000,10 @@ function ModelPreview(): React.JSX.Element {
         destroyed,
         setDestroyed,
         sweeping,
-        setSweeping,
         attacker,
         setAttacker,
         attackerPresets,
         setAttackerPresets,
-        setProjectileSearch,
-        setProjectileNote,
-        setAttackerProjectile,
         setEnergyPool,
         hardpointHealth,
         fireTarget,
@@ -1164,37 +1123,14 @@ function ModelPreview(): React.JSX.Element {
         requestMaterialAssets,
         restoredRef,
         sceneRef,
-        setActiveAbilities,
-        setAlt,
-        setAnimation,
-        setAttachmentIssues,
         setAttacker,
         setAttackerPresets,
-        setAttackerProjectile,
-        setBoneFilter,
-        setBoneFilterMode,
-        setCollapsed,
-        setCustomColour,
-        setDestroyed,
         setDetailsRow,
-        setEmitters,
         setEnergyPool,
-        setFaction,
-        setHasWeather,
-        setHiddenEmitters,
-        setHiddenWeapons,
-        setLod,
-        setMode,
-        setModelDetail,
-        setProblems,
-        setProjectileNote,
-        setProjectileSearch,
-        setScene,
-        setSweeping,
-        setTally,
         storedCustomColourRef,
         storedFactionRef,
         storedSubjectRef,
+        subject,
         systemMissing,
         takeSystem,
         viewportRef,

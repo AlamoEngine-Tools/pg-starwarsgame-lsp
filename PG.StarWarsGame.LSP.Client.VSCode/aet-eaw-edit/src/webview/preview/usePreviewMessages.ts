@@ -1,9 +1,10 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The host's messages: a new scene resets the panel and restores what the reader left, and every
-// part, system, texture and reply after it lands on the viewport and the state that reads it. The
-// listener is made once and posts 'ready', so everything it touches arrives as a setter or a ref.
+// The host's messages: a new scene rebuilds the subject on screen with what the reader left, and
+// every part, system, texture and reply after it lands on the viewport and the state that reads it.
+// The listener is made once and posts 'ready', so what it changes arrives as the subject, a setter
+// or a ref.
 
 import * as l10n from "@vscode/l10n";
 import {
@@ -14,16 +15,14 @@ import {
 } from "react";
 import {
     type PreviewBreakoffProp,
-    type ModelDetail,
     PREVIEW_SCENE_KIND,
-    type PreviewProblem,
     type PreviewScene,
     type AlamoParticleContent,
     type PreviewParticle,
 } from "../../protocol/modelPreview";
 import { type ModelPreviewToWebview } from "../../protocol/panels/modelPreview";
 import { modelNeeds, sceneWreckModels } from "./effectNeeds";
-import { isSubjectSystem, type LoadTally } from "./loadProgress";
+import { isSubjectSystem } from "./loadProgress";
 import { modelRequestsOf } from "./modelStore";
 import { particleNotices, withParticleNotices } from "./particleNotices";
 import type { ParsedModel } from "./parsedModel";
@@ -38,8 +37,8 @@ import { type CloneDeath } from "./deathClone";
 import { dispatchHostMessage } from "./hostMessages";
 import { BREAKOFF_ATTACHMENT, type PreviewViewport } from "./viewport";
 import { type PreviewAssetLoader } from "./previewAssetLoader";
-import { modeAfterScene, type PreviewMode } from "./previewMode";
 import { rulesFor } from "./unitRules";
+import { type SubjectViewHandle } from "./subjectView";
 import { attackerFromProjectile } from "./attacker";
 import { type BreakoffAnchor } from "./breakoff";
 import { type SubjectState, subjectStateFrom } from "../../shared/subjectState";
@@ -53,8 +52,7 @@ import {
     type AttackerPreset,
 } from "../../shared/projectSettings";
 import { useHostMessages } from "../shared/vscodeApi";
-import { type SearchMode } from "../shared/searchPattern";
-import { type MessageText, writtenElsewhere } from "../../shared/messageText";
+import { writtenElsewhere } from "../../shared/messageText";
 
 /** What usePreviewMessages reads from the rest of the preview. */
 export interface HostMessagesInputs {
@@ -97,37 +95,15 @@ export interface HostMessagesInputs {
     requestMaterialAssets: (viewport: PreviewViewport) => void;
     restoredRef: RefObject<boolean>;
     sceneRef: RefObject<PreviewScene | null>;
-    setActiveAbilities: Dispatch<SetStateAction<ReadonlySet<string>>>;
-    setAlt: Dispatch<SetStateAction<number>>;
-    setAnimation: Dispatch<SetStateAction<string | null>>;
-    setAttachmentIssues: Dispatch<SetStateAction<MessageText[]>>;
     setAttacker: Dispatch<SetStateAction<Attacker>>;
     setAttackerPresets: Dispatch<SetStateAction<AttackerPreset[]>>;
-    setAttackerProjectile: Dispatch<SetStateAction<string | null>>;
-    setBoneFilter: Dispatch<SetStateAction<string>>;
-    setBoneFilterMode: Dispatch<SetStateAction<SearchMode>>;
-    setCollapsed: Dispatch<SetStateAction<ReadonlySet<string>>>;
-    setCustomColour: Dispatch<SetStateAction<string | null>>;
-    setDestroyed: Dispatch<SetStateAction<ReadonlySet<string>>>;
     setDetailsRow: Dispatch<SetStateAction<string | null>>;
-    setEmitters: Dispatch<SetStateAction<string[]>>;
     setEnergyPool: Dispatch<SetStateAction<boolean>>;
-    setFaction: Dispatch<SetStateAction<string>>;
-    setHasWeather: Dispatch<SetStateAction<boolean>>;
-    setHiddenEmitters: Dispatch<SetStateAction<ReadonlySet<number>>>;
-    setHiddenWeapons: Dispatch<SetStateAction<ReadonlySet<string>>>;
-    setLod: Dispatch<SetStateAction<number>>;
-    setMode: Dispatch<SetStateAction<PreviewMode>>;
-    setModelDetail: Dispatch<SetStateAction<ModelDetail | null>>;
-    setProblems: Dispatch<SetStateAction<PreviewProblem[]>>;
-    setProjectileNote: Dispatch<SetStateAction<string | null>>;
-    setProjectileSearch: Dispatch<SetStateAction<string>>;
-    setScene: Dispatch<SetStateAction<PreviewScene | null>>;
-    setSweeping: Dispatch<SetStateAction<ReadonlySet<string>>>;
-    setTally: Dispatch<SetStateAction<LoadTally>>;
     storedCustomColourRef: RefObject<string | null>;
     storedFactionRef: RefObject<string | null>;
     storedSubjectRef: RefObject<SubjectState | null>;
+    /** The subject on screen: a scene rebuilds it, and every reply after it sets its values. */
+    subject: SubjectViewHandle;
     /** A system came back unread: nothing waits on it again. */
     systemMissing: (name: string) => void;
     /** Keeps a system that arrived and starts whatever was waiting on it - and nothing else. */
@@ -162,41 +138,31 @@ export function usePreviewMessages({
     requestMaterialAssets,
     restoredRef,
     sceneRef,
-    setActiveAbilities,
-    setAlt,
-    setAnimation,
-    setAttachmentIssues,
     setAttacker,
     setAttackerPresets,
-    setAttackerProjectile,
-    setBoneFilter,
-    setBoneFilterMode,
-    setCollapsed,
-    setCustomColour,
-    setDestroyed,
     setDetailsRow,
-    setEmitters,
     setEnergyPool,
-    setFaction,
-    setHasWeather,
-    setHiddenEmitters,
-    setHiddenWeapons,
-    setLod,
-    setMode,
-    setModelDetail,
-    setProblems,
-    setProjectileNote,
-    setProjectileSearch,
-    setScene,
-    setSweeping,
-    setTally,
     storedCustomColourRef,
     storedFactionRef,
     storedSubjectRef,
+    subject,
     systemMissing,
     takeSystem,
     viewportRef,
 }: HostMessagesInputs) {
+    const {
+        problems: setProblems,
+        tally: setTally,
+        animation: setAnimation,
+        attachmentIssues: setAttachmentIssues,
+        modelDetail: setModelDetail,
+        hasWeather: setHasWeather,
+        emitters: setEmitters,
+        customColour: setCustomColour,
+        projectileNote: setProjectileNote,
+        attackerProjectile: setAttackerProjectile,
+    } = subject.set;
+
     // ── messages from the host ────────────────────────────────────────────────
     const onMessage = async (message: ModelPreviewToWebview): Promise<void> => {
         const viewport = viewportRef.current;
@@ -212,70 +178,10 @@ export function usePreviewMessages({
                 // decides: the viewport ignores every later answer, so a refresh cannot turn
                 // one into the other.
                 viewport.setRules(rulesFor(message.scene.kind));
-                setScene(message.scene);
-                setProblems(message.scene.problems);
-                setAnimation(null);
-                setBoneFilter("");
-                setCollapsed(new Set());
-                setEmitters([]);
-                setHiddenEmitters(new Set());
-                setHiddenWeapons(new Set());
-                setActiveAbilities(new Set());
-                setProjectileSearch("");
-                setProjectileNote(null);
-                setSweeping(new Set());
-                setAlt(0);
-                setLod(0);
                 lodPickedRef.current = false;
                 altRestoredRef.current = false;
-                setDestroyed(new Set());
-
-                // The faction the reader last picked, if THIS subject has one by that name -
-                // reviewing a roster should survive opening the next unit, and fall away quietly
-                // when it does not apply rather than tinting the wrong thing.
-                setFaction(
-                    message.scene.factions.some(
-                        (f) => f.name === storedFactionRef.current,
-                    )
-                        ? (storedFactionRef.current ?? "")
-                        : "",
-                );
-
-                // The custom colour survives too, and used to be thrown away here on every subject.
-                // It needs no "if this subject has it" guard: a hex is not a name out of the
-                // roster, so it applies to anything. Storing it was dead code while this stood -
-                // written on every save, read back on open, and nulled by the next scene message.
-                setCustomColour(storedCustomColourRef.current);
-                foldedRef.current = false;
-                setMode((current) =>
-                    modeAfterScene(
-                        current,
-                        message.scene.kind,
-                        {
-                            animations: 0,
-                            hardpoints: message.scene.hardpoints.length,
-                            particles: message.scene.particles.length,
-                            weapons: message.scene.weapons.length,
-                            abilities: message.scene.abilities?.length ?? 0,
-                        },
-                        message.refresh === true,
-                    ),
-                );
-
-                // Where this subject was left earlier in the session. Applied AFTER the reset above,
-                // which is what the reset is for on a subject opened for the first time - the
-                // opening rules - and would otherwise undo.
-                const previous = storedSubjectRef.current;
-
-                if (previous !== null) {
-                    setDestroyed(new Set(previous.destroyed));
-                    setHiddenEmitters(new Set(previous.hiddenEmitters));
-                    setAnimation(previous.animation);
-                    setBoneFilter(previous.filterText);
-                    setBoneFilterMode(previous.filterMode);
-                    setCollapsed(new Set(previous.collapsed));
-                    foldedRef.current = true;
-                }
+                // A subject left earlier in the session keeps its folds; a new one is folded once.
+                foldedRef.current = storedSubjectRef.current !== null;
                 forgetSystems();
                 assets.clearLedgers();
                 assets.requestBloom();
@@ -287,23 +193,42 @@ export function usePreviewMessages({
 
                 // The wrecks the hardpoints shed, asked for with the unit rather than when one
                 // is shed. A particle file has none, and asks for nothing below.
-                const wrecks =
-                    message.scene.kind === PREVIEW_SCENE_KIND.particle
-                        ? []
-                        : sceneWreckModels(message.scene);
+                const particleScene =
+                    message.scene.kind === PREVIEW_SCENE_KIND.particle;
+                const wrecks = particleScene
+                    ? []
+                    : sceneWreckModels(message.scene);
 
-                // Cover the viewport again for the new subject. The expected count is the parts
-                // that RESOLVED, because those are the only ones a GLB is asked for - counting the
-                // rest would leave the cover waiting on geometry nobody requested. And the
-                // wrecks' models, which are asked for too.
-                setTally({
+                // What is inside the HULL, for the inspector. Only the hull: an attached turret is a
+                // model of its own with its own bone list, and mixing two files' indices into one
+                // answer is exactly the join mistake `alamoMeshIndex` exists to prevent. A particle
+                // file has none.
+                const hull = particleScene
+                    ? null
+                    : (message.scene.parts.find((part) => part.resolved) ??
+                      null);
+                detailWantedRef.current = hull?.modelRef ?? null;
+
+                // Kept from the scene before when the hull's file did not change: the detail is
+                // read off the model's file, and reading a 149 MB one again took 0.1 to 0.6 s of
+                // every refresh. Asked for again below if the hull's bytes turn out to be new.
+                const keptDetail =
+                    hull === null ? null : heldModels.detailOf(hull.modelRef);
+
+                // Every value of the subject before goes, and where this subject was left earlier
+                // in the session comes back over the opening values it would otherwise undo. The
+                // cover waits for the parts that RESOLVED, the only ones a GLB is asked for, and
+                // for the wrecks' models, which are asked for too.
+                subject.sceneArrived({
+                    scene: message.scene,
+                    refresh: message.refresh === true,
+                    stored: storedSubjectRef.current,
+                    faction: storedFactionRef.current,
+                    customColour: storedCustomColourRef.current,
                     expectedParts:
                         message.scene.parts.filter((part) => part.resolved)
                             .length + wrecks.length,
-                    arrivedParts: 0,
-                    requestedAssets: 0,
-                    settledAssets: 0,
-                    timedOut: false,
+                    modelDetail: keptDetail,
                 });
                 // Defensive: a server older than this client sends no particles at all, and
                 // spreading undefined throws inside the handler - which loses the whole scene,
@@ -326,27 +251,13 @@ export function usePreviewMessages({
                 // A particle system is not geometry, so it takes getParticleSystem rather than
                 // getModelGlb. The server has already classified the file by its root chunk; the
                 // extension alone cannot tell the two apart.
-                if (message.scene.kind === PREVIEW_SCENE_KIND.particle) {
+                if (particleScene) {
                     post({
                         type: "requestParticleSystem",
                         name: message.scene.subject,
                     });
                     return;
                 }
-
-                // What is inside the HULL, for the inspector. Only the hull: an attached turret is a
-                // model of its own with its own bone list, and mixing two files' indices into one
-                // answer is exactly the join mistake `alamoMeshIndex` exists to prevent.
-                const hull =
-                    message.scene.parts.find((part) => part.resolved) ?? null;
-                detailWantedRef.current = hull?.modelRef ?? null;
-
-                // Kept from the scene before when the hull's file did not change: the detail is
-                // read off the model's file, and reading a 149 MB one again took 0.1 to 0.6 s of
-                // every refresh. Asked for again below if the hull's bytes turn out to be new.
-                const keptDetail =
-                    hull === null ? null : heldModels.detailOf(hull.modelRef);
-                setModelDetail(keptDetail);
 
                 if (hull !== null && keptDetail === null) {
                     post({
