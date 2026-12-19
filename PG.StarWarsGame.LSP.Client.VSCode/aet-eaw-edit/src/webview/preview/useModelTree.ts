@@ -33,7 +33,8 @@ import {
     treeIsFiltered,
 } from "./treeSearch";
 import { modelTouched } from "./previewMode";
-import { compileMatcher, type SearchMode } from "../shared/searchPattern";
+import { type SubjectViewHandle } from "./subjectView";
+import { compileMatcher } from "../shared/searchPattern";
 
 /** What useModelTree reads from the rest of the preview. */
 export interface ModelTreeInputs {
@@ -47,6 +48,8 @@ export interface ModelTreeInputs {
     setHiddenEmitters: Dispatch<SetStateAction<ReadonlySet<number>>>;
     setLod: Dispatch<SetStateAction<number>>;
     setTreeItems: Dispatch<SetStateAction<TreeItem[]>>;
+    /** The subject on screen, which holds the tree's folds and filter. */
+    subject: SubjectViewHandle;
     treeItems: TreeItem[];
     viewportRef: RefObject<PreviewViewport | null>;
 }
@@ -64,17 +67,20 @@ export function useModelTree({
     setHiddenEmitters,
     setLod,
     setTreeItems,
+    subject,
     treeItems,
     viewportRef,
 }: ModelTreeInputs) {
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    // The folds and the filter are the subject's, and start over with a new one.
+    const { collapsed, boneFilter, boneFilterMode } = subject.view;
+    const {
+        collapsed: setCollapsed,
+        boneFilter: setBoneFilter,
+        boneFilterMode: setBoneFilterMode,
+    } = subject.set;
 
     /** So the opening fold happens once per subject rather than every time the tree is rebuilt. */
     const foldedRef = useRef(false);
-    const [boneFilter, setBoneFilter] = useState("");
-
-    /** How the pattern is read: plain text, with wildcards, or as a regular expression. */
-    const [boneFilterMode, setBoneFilterMode] = useState<SearchMode>("text");
 
     /** Which kinds the tree shows. All three to begin with. */
     const [kinds, setKinds] = useState<ReadonlySet<TreeKind>>(

@@ -12,7 +12,11 @@ import * as vscode from "vscode";
 
 import { ModelInspectorPanel } from "./modelInspectorPanel";
 import { PanelProject, projectSubjectKey } from "./panelProject";
-import { GET_MODEL_DETAIL, PreviewSourceFile } from "./protocol/modelPreview";
+import {
+    GET_MODEL_DETAIL,
+    type GetPreviewSceneParams,
+    PreviewSourceFile,
+} from "./protocol/modelPreview";
 import type {
     ModelPreviewRequestGlb,
     ModelPreviewSaveCapture,
@@ -796,13 +800,13 @@ function subjectKey(subject: PreviewSubject): string {
     }
 }
 
-/** The request body for a subject. */
+/** The request for a subject's scene: one of its fields, typed, so a misspelled one cannot compile. */
 function requestFor(
     subject: PreviewSubject,
     environment: string | null,
     animationSet: string | null,
-): Record<string, string> {
-    const set: Record<string, string> =
+): GetPreviewSceneParams {
+    const set: Pick<GetPreviewSceneParams, "animationSet"> =
         animationSet === null ? {} : { animationSet };
 
     switch (subject.kind) {

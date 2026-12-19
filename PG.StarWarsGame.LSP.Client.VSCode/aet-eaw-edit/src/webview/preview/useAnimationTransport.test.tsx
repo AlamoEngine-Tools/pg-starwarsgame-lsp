@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { PreviewScene } from "../../protocol/modelPreview";
 import { AnimationTile } from "./AnimationTile";
 import type { AnimationAction } from "./animationNames";
+import { useSubjectView } from "./subjectView";
 import {
     type AnimationTransport,
     type AnimationTransportInputs,
@@ -20,8 +21,8 @@ import {
 import type { ViewportStats } from "./viewport";
 
 function inputs(
-    overrides: Partial<AnimationTransportInputs>,
-): AnimationTransportInputs {
+    overrides: Partial<Omit<AnimationTransportInputs, "subject">>,
+): Omit<AnimationTransportInputs, "subject"> {
     return {
         scene: null,
         stats: null,
@@ -31,10 +32,13 @@ function inputs(
 }
 
 /** What the transport holds on the first render, through a component that only calls it. */
-function firstRender(given: AnimationTransportInputs): AnimationTransport {
+function firstRender(
+    given: Omit<AnimationTransportInputs, "subject">,
+): AnimationTransport {
     let seen: AnimationTransport | undefined;
     const Probe = (): null => {
-        seen = useAnimationTransport(given);
+        const subject = useSubjectView();
+        seen = useAnimationTransport({ ...given, subject });
         return null;
     };
     renderToStaticMarkup(<Probe />);
