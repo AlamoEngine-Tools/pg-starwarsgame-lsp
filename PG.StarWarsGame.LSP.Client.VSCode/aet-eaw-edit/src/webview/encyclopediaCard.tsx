@@ -42,6 +42,7 @@ function abilityLabel(ability: EncyclopediaAbility): string {
 import { encyclopediaIconTitle } from "./encyclopediaIconTitle";
 import { wrapByCharacterBudget } from "./encyclopediaWrap";
 import { drawsPopulationBlip } from "./encyclopediaBlip";
+import { type Anchor, alignmentOf, headerPlaces } from "./encyclopediaPlaces";
 import { safeImageSource } from "./shared/safeImage";
 
 /*
@@ -295,9 +296,38 @@ function textStyle(
         // apart than the game's and was the single biggest visual difference in the card.
         lineHeight: u(layout.rowHeight),
         color: textColor(style.textColor),
+        // Justified inside the row's own box, as its component declares.
+        textAlign: alignmentOf(style.alignment),
         // Authored leading spaces and blank lines are content; pre-wrap keeps them and still wraps.
         whiteSpace: "pre-wrap",
         overflowWrap: "break-word",
+    };
+}
+
+/** The shift that puts a row's left edge, centre or right edge on the x it is placed at. */
+function shiftFor(anchor: Anchor): string | undefined {
+    return anchor.alignment === "center"
+        ? "translateX(-50%)"
+        : anchor.alignment === "right"
+          ? "translateX(-100%)"
+          : undefined;
+}
+
+/**
+ * A header row placed at its x. Its own width, always: a box placed near the band's right end would
+ * otherwise be narrowed to the room left of its x, and the shift above would move it by too little.
+ */
+function placedAt(
+    anchor: Anchor,
+    u: (n: number) => string,
+): React.CSSProperties {
+    return {
+        position: "absolute",
+        top: 0,
+        height: "100%",
+        width: "max-content",
+        left: u(anchor.x),
+        transform: shiftFor(anchor),
     };
 }
 
@@ -584,19 +614,15 @@ export function EncyclopediaCard({
     // drawn at its true proportions - several shipped portraits are NOT square (50x49, 47x47,
     // 44x45) and stretching them all into a square box visibly distorted those.
     const portrait = drawnSize(entry.icon, layout.iconScale, ICON_SIZE);
-    // The name and the class line share this left edge, and it is a LEFT edge because both rows are
-    // left-justified - the same GameConstants number would be a centre for an icon and a right edge
-    // for the cost. Nothing is left holding empty space: with no blip the name moves left by the
-    // blip's own offset, with no portrait it closes the portrait's share too, and with neither it
-    // simply starts where the blip would have.
-    const textLeft =
-        !hasIcon && !hasBlip
-            ? offsets.population
-            : !hasBlip
-              ? offsets.name - offsets.population
-              : !hasIcon
-                ? offsets.name - (offsets.iconX - offsets.population)
-                : offsets.name;
+    // The name, the cost and the class line at the positions GameConstants gives them, each read as
+    // the edge or centre its row's alignment names; the portrait's and the class row's tops moved by
+    // what a mod changes. See `encyclopediaPlaces`.
+    const places = headerPlaces(
+        layout,
+        { blip: hasBlip, icon: hasIcon },
+        { iconTop: CHROME.iconTop, classTop: headerHeight },
+    );
+    const textLeft = places.textLeft;
 
     // The faction frame the engine would draw for the viewing player's faction. Absent art is
     // normal - the base game ships no frame past slot 1, and a mod may name one the atlas lacks.
@@ -709,11 +735,6 @@ export function EncyclopediaCard({
                         background: topBarArt
                             ? `url("${topBarArt.dataUri}") no-repeat center / 100% 100%`
                             : CHROME.headerBand,
-                        display: "flex",
-                        alignItems: "center",
-                        // Left-aligned on the same edge as the class line below it.
-                        paddingLeft: u(textLeft),
-                        boxSizing: "border-box",
                     }}
                 >
                     {/* Wrapped on its own budget, not the header component's: with no cost drawn
@@ -723,6 +744,10 @@ export function EncyclopediaCard({
                         style={{
                             ...textStyle(layout.header, layout, u),
                             color: "#ffffff",
+                            ...placedAt(places.name, u),
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "center",
                         }}
                     >
                         {wrapByCharacterBudget(
@@ -741,20 +766,17 @@ export function EncyclopediaCard({
                         currency symbol. The preview cannot ship that font, so it draws the dollar
                         sign the data actually contains; the notice beside the card says why.
 
-                        Right-aligned to the card's own inset. The engine places it from a
-                        GameConstant (Encyclopedia_Cost_Offset) that nothing here reads yet, so this
-                        is the card's inset rather than that value. */}
+                        At Encyclopedia_Cost_Offset, which the shipped row, right-justified, reads as
+                        its right edge. */}
                     {entry.buildCost !== null &&
                         entry.buildCost !== undefined &&
                         entry.buildCost > 0 && (
                             <span
                                 style={{
                                     ...textStyle(layout.costText, layout, u),
-                                    marginLeft: "auto",
-                                    paddingRight: u(layout.offsetX),
+                                    ...placedAt(places.cost, u),
                                     whiteSpace: "pre",
-                                    flex: "0 0 auto",
-                                    display: "inline-flex",
+                                    display: "flex",
                                     alignItems: "center",
                                     gap: u(2),
                                 }}
@@ -839,7 +861,7 @@ export function EncyclopediaCard({
                     style={{
                         position: "absolute",
                         left: u(iconLeft),
-                        top: u(CHROME.iconTop),
+                        top: u(places.iconTop),
                         width: u(ICON_SIZE),
                         height: u(ICON_SIZE),
                         // Above the divider, which runs the full width underneath it. The icon is
@@ -906,7 +928,7 @@ export function EncyclopediaCard({
                         // Inset from the card edge, not flush to it: the game's right-hand ability
                         // slot ends about one content inset short of the border.
                         right: u(layout.offsetX),
-                        top: u(headerHeight),
+                        top: u(places.classTop),
                         bottom: 0,
                         display: "flex",
                         // Top-aligned, not centred: the game sets the class line immediately under
@@ -923,8 +945,10 @@ export function EncyclopediaCard({
                             // class line in the ordinary face, just white rather than grey.
                             ...textStyle(layout.body, layout, u),
                             color: "#ffffff",
-                            flex: "1 1 0",
+                            // Its own width, so its alignment puts its edge or centre on the row's x.
+                            flex: "0 1 auto",
                             minWidth: 0,
+                            transform: shiftFor(places.classLine),
                         }}
                     >
                         {/* Verbatim - do NOT prepend "Class: ". That label is part of the
@@ -957,7 +981,7 @@ export function EncyclopediaCard({
                         stands in so a slot still says which ability it is. */}
                     {entry.abilities
                         .slice(0, CHROME.abilitySlots)
-                        .map((ability) => {
+                        .map((ability, index) => {
                             // Sized from THIS icon: the ability scale applies to the art's own
                             // dimensions, so two abilities whose icons differ in size get slots that
                             // differ the same way, exactly as the engine draws them.
@@ -969,6 +993,10 @@ export function EncyclopediaCard({
                                         width: u(slot),
                                         height: u(slot),
                                         flex: "0 0 auto",
+                                        // The slots keep the row's right end, whatever width the class
+                                        // line takes.
+                                        marginLeft:
+                                            index === 0 ? "auto" : undefined,
                                         // No background and no border, for the same reason as the portrait:
                                         // the game draws no slot chrome here. Ability icons merely LOOK like
                                         // filled squares because most of them are opaque and square - that

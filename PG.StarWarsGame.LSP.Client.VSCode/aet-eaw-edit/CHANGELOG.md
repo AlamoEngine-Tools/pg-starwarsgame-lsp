@@ -515,6 +515,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **The preview's reset kept the camera preset** - putting the backdrop, lights, wind and draw distance back
   to their defaults put back every value of the room except the camera preset, which stayed on the last one
   picked. The room is now restored, reset and saved as one
+- **The encyclopedia card ignored a mod's positions** - a mod that moves the cost, the portrait or the class
+  line in GameConstants, or justifies a row of the card another way, got the base game's places on the card.
+  The card follows them, and the cost sits at its own offset on the shipped card too
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
