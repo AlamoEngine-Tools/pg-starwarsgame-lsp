@@ -18,12 +18,7 @@ const SRC = path.join(__dirname, '..', 'src');
 const PROTOCOL = path.join(SRC, 'protocol');
 
 /** Fields no client code names, and why each is sent all the same. */
-const CARD = 'a mod places the encyclopedia card\'s rows with it, and the card does not follow that yet';
-const NAMED_NOWHERE = new Map([
-    ['iconY', CARD],
-    ['classY', CARD],
-    ['alignment', CARD],
-]);
+const NAMED_NOWHERE = new Map([]);
 
 function sources(dir) {
     return fs.readdirSync(dir, {withFileTypes: true}).flatMap(entry => {
