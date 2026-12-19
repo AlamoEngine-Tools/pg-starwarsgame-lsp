@@ -78,6 +78,7 @@ import {
     keepCorners,
 } from "./storyGraph/editor/edgeEditing";
 import { ColourKeyFlyout } from "./storyGraph/ColourKeyFlyout";
+import { startFlowLoop } from "./storyGraph/flowLoop";
 import {
     StoryEditorBus,
     type StoryEditorHandlers,
@@ -6111,47 +6112,28 @@ function FlowOverlay(props: {
     const session = useEditorSession<EditorHandle>();
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const { hidden } = props;
-    useEffect(() => {
-        let raf = 0;
-        const started = performance.now();
-        const reduced = prefersReducedMotion();
-        const frame = (): void => {
-            raf = 0;
-            const c = canvasRef.current;
-            const handle = props.getHandle();
-            if (!c || !handle) {
-                return;
-            }
-            if (hidden) {
-                c.getContext("2d")?.clearRect(0, 0, c.width, c.height);
-                return;
-            }
-            const hasFlow = handle.drawFlowTo(
-                c,
-                reduced ? 0 : performance.now() - started,
-            );
-            if (hasFlow && !reduced) {
-                raf = requestAnimationFrame(frame);
-            }
-        };
-        const kick = (): void => {
-            if (!raf) {
-                raf = requestAnimationFrame(frame);
-            }
-        };
-        kick();
-        const unA = session.areaChanged.subscribe(kick);
-        const unG = session.geometryChanged.subscribe(kick);
-        const unT = onThemeChange(kick);
-        return () => {
-            if (raf) {
-                cancelAnimationFrame(raf);
-            }
-            unA();
-            unG();
-            unT();
-        };
-    }, [props, hidden, session]);
+    // The getter is a new arrow on every render. Read through a ref, so a render does not restart the
+    // loop - and with it the animation - as depending on it did.
+    const getHandle = useRef(props.getHandle);
+    getHandle.current = props.getHandle;
+    useEffect(
+        () =>
+            startFlowLoop({
+                canvas: () => canvasRef.current,
+                handle: () => getHandle.current(),
+                hidden,
+                reduced: prefersReducedMotion(),
+                now: () => performance.now(),
+                requestFrame: (frame) => requestAnimationFrame(frame),
+                cancelFrame: (id) => cancelAnimationFrame(id),
+                redrawOn: [
+                    (redraw) => session.areaChanged.subscribe(redraw),
+                    (redraw) => session.geometryChanged.subscribe(redraw),
+                    (redraw) => onThemeChange(redraw),
+                ],
+            }),
+        [hidden, session],
+    );
     return <canvas ref={canvasRef} className="lod-canvas flow-canvas" />;
 }
 

@@ -10,12 +10,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { EffectsSection, type EffectsSectionProps } from "./EffectsSection";
 
-/** The bloom checkbox's label, as rendered: the bloom asked for, its values in hand or not. */
-function bloomLabel(bloom: boolean, bloomReady: boolean): string {
+/** The effects section as rendered. */
+function effects(over: Partial<EffectsSectionProps> = {}): string {
     const props: EffectsSectionProps = {
-        anyShaderSource: bloomReady,
-        bloom,
-        bloomReady,
+        anyShaderSource: true,
+        bloom: true,
+        bloomReady: true,
         folded: new Set(),
         heatDebug: false,
         heatOn: true,
@@ -27,8 +27,14 @@ function bloomLabel(bloom: boolean, bloomReady: boolean): string {
         toggleSection: () => undefined,
         translatedCount: { translated: 0, total: 0 },
         translatedOn: true,
+        ...over,
     };
-    const html = renderToStaticMarkup(<EffectsSection {...props} />);
+    return renderToStaticMarkup(<EffectsSection {...props} />);
+}
+
+/** The bloom checkbox's label, as rendered: the bloom asked for, its values in hand or not. */
+function bloomLabel(bloom: boolean, bloomReady: boolean): string {
+    const html = effects({ anyShaderSource: bloomReady, bloom, bloomReady });
     const label = /<label[^>]*>(?:(?!<\/label>)[\s\S])*Bloom<\/label>/.exec(
         html.slice(html.lastIndexOf("Debug")),
     );
@@ -51,5 +57,17 @@ describe("EffectsSection, the bloom", () => {
         assert.match(bloomLabel(true, true), /checked=""/);
         assert.doesNotMatch(bloomLabel(true, true), /disabled=""/);
         assert.doesNotMatch(bloomLabel(false, true), /checked=""/);
+    });
+});
+
+// A control disabled says why.
+describe("EffectsSection, the heat debug view", () => {
+    it("is disabled with its reason while the frame is not bent", () => {
+        const label = /<label[^>]*>(?:(?!<\/label>)[\s\S])*Debug<\/label>/.exec(
+            effects({ heatOn: false }),
+        );
+        assert.ok(label);
+        assert.match(label[0], /disabled=""/);
+        assert.match(label[0], /title="Debug - Bend the frame is off"/);
     });
 });

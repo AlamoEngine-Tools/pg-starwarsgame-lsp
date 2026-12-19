@@ -48,6 +48,64 @@ export function canCopyBetweenLanguages(languages: readonly string[]): boolean {
     return copyFromOptions(languages, "").length > 1;
 }
 
+/** A source of the fill dialog, as its list shows it. */
+export interface FillSourceChoice {
+    source: FillSource;
+    label: string;
+    detail: string;
+    /** Why it cannot be picked; null when it can. */
+    reason: string | null;
+}
+
+/**
+ * The sources the fill dialog lists: every one the editor has, in one order, each that cannot be
+ * picked with the reason. A source the editor does not have is no choice at all and is left out.
+ */
+export function fillSourceChoices(offers: {
+    /** Whether the file has two languages to copy between; null where the editor copies none. */
+    copy: boolean | null;
+    /** Whether the editor fills from the game. */
+    baseline: boolean;
+    /** Whether another file can be copied in; null where the editor copies none in. */
+    seed: "ready" | "notEmpty" | "noSources" | null;
+}): FillSourceChoice[] {
+    const choices: FillSourceChoice[] = [];
+    if (offers.copy !== null) {
+        choices.push({
+            source: "language",
+            label: l10n.t("From another language"),
+            detail: l10n.t("this file's own text"),
+            reason: offers.copy
+                ? null
+                : l10n.t("From another language - The file has one language"),
+        });
+    }
+    if (offers.baseline) {
+        choices.push({
+            source: "baseline",
+            label: l10n.t("From the game"),
+            detail: l10n.t("what Empire at War already ships"),
+            reason: null,
+        });
+    }
+    if (offers.seed !== null) {
+        choices.push({
+            source: "file",
+            label: l10n.t("From another file"),
+            detail: l10n.t("this project's own text, ready to translate"),
+            reason:
+                offers.seed === "notEmpty"
+                    ? l10n.t("From another file - Only an empty file takes one")
+                    : offers.seed === "noSources"
+                      ? l10n.t(
+                            "From another file - No other file of this language set",
+                        )
+                      : null,
+        });
+    }
+    return choices;
+}
+
 /**
  * The languages that may be copied from, given the one being filled in.
  *

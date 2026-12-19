@@ -186,9 +186,13 @@ export function AttackerSection({
             <ViewRow>
                 <label
                     className="field-label"
-                    title={l10n.t(
-                        "Projectile_Blast_Area_Dropoff - the blast weakens with distance instead of being flat",
-                    )}
+                    title={
+                        combat.attacker.blastRange <= 0
+                            ? l10n.t("Falls off - No blast area")
+                            : l10n.t(
+                                  "Projectile_Blast_Area_Dropoff - the blast weakens with distance instead of being flat",
+                              )
+                    }
                 >
                     <input
                         type="checkbox"
@@ -206,9 +210,15 @@ export function AttackerSection({
 
                 <label
                     className="field-label"
-                    title={l10n.t(
-                        "Projectile_Blast_Area_Dropoff_Tiers - how many bands it falls off in. Shipped values are 3, 4 or 5.",
-                    )}
+                    title={
+                        combat.attacker.blastRange <= 0
+                            ? l10n.t("Tiers - No blast area")
+                            : !combat.attacker.blastDropoff
+                              ? l10n.t("Tiers - The blast does not fall off")
+                              : l10n.t(
+                                    "Projectile_Blast_Area_Dropoff_Tiers - how many bands it falls off in. Shipped values are 3, 4 or 5.",
+                                )
+                    }
                 >
                     {l10n.t("Tiers")}
                     <input
@@ -251,6 +261,13 @@ export function AttackerSection({
                     value=""
                     size={6}
                     disabled={(scene.projectileCatalog?.length ?? 0) === 0}
+                    title={
+                        (scene.projectileCatalog?.length ?? 0) === 0
+                            ? l10n.t(
+                                  "Fill from a projectile - No projectiles listed",
+                              )
+                            : undefined
+                    }
                     onChange={(e) => {
                         const picked = e.target.value;
                         const bolt = scene.projectiles?.find(
