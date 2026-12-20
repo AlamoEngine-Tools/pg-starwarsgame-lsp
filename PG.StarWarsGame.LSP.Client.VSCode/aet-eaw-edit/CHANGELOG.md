@@ -93,7 +93,7 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **Story editing setting removed** - the story graph's Edit mode is no longer experimental and is there
   without a setting. Simulation stays experimental: The dial shows it disabled while
-  `aet-eaw-edit.experimental.storySimulator` is off.
+  `aet-eaw-edit.experimental.storySimulator` is off
 - **A compiled DAT is no longer edited** - the `.dat` files of a `"type": "DAT"` localisation project were
   rewritten on every save. A `.dat` still opens, shows its rows, and is validated. Its cells, its row actions,
   Add language, Fill language, and Save are disabled with the reason `Convert to CSV or XML to edit`
@@ -457,13 +457,13 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Model checks after a model changed on disk** - bone, part and texture checks kept answering for the
   old file until the project was loaded again. A changed model is read again on its own
 - **A deleted enum source file** - deleting a file a list of values comes from, such as a mod's
-  `gameconstants.xml`, kept its values until the project was loaded again
+  `gameconstants.xml`, kept its values until the project was loaded again. They now go with the file
 - **A cache shared through version control** - the generated `.aetswg/.gitignore` said to remove a line to
   share that cache, and the next save wrote the line back. A line with `#` in front of it now stays so, and
   a file written by an older version gets the header that says so
 - **`gameconstants.xml` changed on disk** - a change made outside the editor, such as a checkout, reached
   the lists of values the file defines but not its other values, such as the encyclopedia offsets, until
-  the project was loaded again
+  the project was loaded again. Every value of the file now follows the change
 - **Lua names in another case** - Lua keeps `foo` and `Foo` apart. Renaming one renamed the other too, a
   local or global `foo` hid a missing `require` for `Foo`, and the captured-local check mixed the two. A
   name in a script is now compared with its case
