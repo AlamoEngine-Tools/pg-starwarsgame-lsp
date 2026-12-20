@@ -165,8 +165,11 @@ export function useCameraBindings({
                 return false;
             }
 
-            const pose = poseFromPreset(preset, viewport.subjectSphere);
-            viewport.applyCameraPose(pose.position, pose.target);
+            const pose = poseFromPreset(
+                preset,
+                viewport.cameraRig.subjectSphere,
+            );
+            viewport.cameraRig.applyCameraPose(pose.position, pose.target);
             setCameraView(null);
 
             return true;

@@ -53,7 +53,7 @@ export function useInspector({
             return [];
         }
 
-        return viewportRef.current?.inspectionOf(detailsRow) ?? [];
+        return viewportRef.current?.rows.inspectionOf(detailsRow) ?? [];
     }, [detailsRow, treeItems, viewportRef]);
 
     /**
@@ -109,7 +109,8 @@ export function useInspector({
                 type: "openInspector",
                 subject: {
                     rowId,
-                    sources: viewportRef.current?.inspectionOf(rowId) ?? [],
+                    sources:
+                        viewportRef.current?.rows.inspectionOf(rowId) ?? [],
                     modelDetail,
                     modelReference: detailWantedRef.current,
                 } satisfies InspectorSubject,

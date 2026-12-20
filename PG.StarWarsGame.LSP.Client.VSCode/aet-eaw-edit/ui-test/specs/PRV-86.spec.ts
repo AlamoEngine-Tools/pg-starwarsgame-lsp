@@ -26,7 +26,7 @@ async function press(selector: string): Promise<void> {
 async function running(): Promise<boolean> {
     return browser.execute(
         () =>
-            (window as Debug).aetDebugViewport.animationProgress()
+            (window as Debug).aetDebugViewport.animation.animationProgress()
                 .running as boolean,
     );
 }
@@ -50,7 +50,7 @@ describe("PRV-86", () => {
                         return (
                             v !== undefined &&
                             v.parts.size > 0 &&
-                            v.animationNames.length > 0
+                            v.animation.animationNames.length > 0
                         );
                     }),
                 {
@@ -103,7 +103,7 @@ describe("PRV-86", () => {
             const after = await browser.execute(() => ({
                 clips: (
                     (window as Debug).aetDebugViewport
-                        .animationNames as string[]
+                        .animation.animationNames as string[]
                 ).slice(0, 3),
                 current: [
                     ...document.querySelectorAll(

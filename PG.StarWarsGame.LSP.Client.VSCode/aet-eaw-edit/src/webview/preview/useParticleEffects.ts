@@ -118,7 +118,11 @@ export function useParticleEffects({
                 return next;
             });
 
-            viewportRef.current?.setEmitterVisible(systemId, index, visible);
+            viewportRef.current?.particles.setEmitterVisible(
+                systemId,
+                index,
+                visible,
+            );
         },
         [setHiddenEmitters, viewportRef],
     );
@@ -164,7 +168,7 @@ export function useParticleEffects({
             // One change to the scene, not one per effect the part carried.
             viewport?.batch(() => {
                 for (const id of gone) {
-                    viewport.removeParticleSystem(id);
+                    viewport.particles.removeParticleSystem(id);
                 }
             });
 
@@ -184,7 +188,7 @@ export function useParticleEffects({
             explosionsRef.current = explosionsRef.current.filter(
                 (pending) => pending.id !== id,
             );
-            viewportRef.current?.removeParticleSystem(id, true);
+            viewportRef.current?.particles.removeParticleSystem(id, true);
         },
         [viewportRef],
     );
@@ -207,7 +211,10 @@ export function useParticleEffects({
                 particle.systemRef.toLowerCase(),
             );
 
-            if (system === undefined || !viewport.hasPart(particle.partId)) {
+            if (
+                system === undefined ||
+                !viewport.assembly.hasPart(particle.partId)
+            ) {
                 stillWaiting.push(particle);
             } else {
                 ready.push({ particle, system });
@@ -223,7 +230,7 @@ export function useParticleEffects({
             for (const { particle, system } of ready) {
                 // The MODEL's own: it is in the scene's proxy list, it names a bone, and it is part
                 // of what the asset is. This is the one call site that says so.
-                viewport.addParticleSystem(particle.id, system, {
+                viewport.particles.addParticleSystem(particle.id, system, {
                     origin: "model",
                     attachToPartId: particle.partId,
                     attachBone: particle.bone,
@@ -241,7 +248,7 @@ export function useParticleEffects({
                         ) ?? 1,
                 });
 
-                viewport.setParticleSystemVisible(
+                viewport.particles.setParticleSystemVisible(
                     particle.id,
                     effectState(
                         particle.startsVisible,
@@ -258,14 +265,14 @@ export function useParticleEffects({
         // never appeared and ALT looked unimplemented on exactly the models that lean on it hardest.
         refreshStats();
 
-        for (const name of viewport.particleTextureNames()) {
+        for (const name of viewport.particles.particleTextureNames()) {
             assets.requestTexture(name);
         }
         // The effects too: a system names the engine effect it is drawn with, and the geometry
         // paths asked for shaders before any system existed. Without this a field opened on its
         // own never asks for its effect, and the preview's own shader stays - with nothing to say
         // so. Measured on the asteroid field, as "no difference" after two shader fixes.
-        for (const shader of viewport.shaderNames()) {
+        for (const shader of viewport.materials.shaderNames()) {
             assets.requestShader(shader);
         }
     }, [refreshStats, effectDrawsNow, assets, viewportRef]);
@@ -365,12 +372,19 @@ export function useParticleEffects({
             const scale = systemScalesRef.current.get(name.toLowerCase()) ?? 1;
 
             if (once) {
-                viewport?.playOnce(id, system, partId, bone, scale, at);
+                viewport?.particles.playOnce(
+                    id,
+                    system,
+                    partId,
+                    bone,
+                    scale,
+                    at,
+                );
             } else {
                 // The Gameplay lens's: asked for BY NAME at the moment it is needed - a wreck's
                 // trailing fire - so it is in no proxy list and belongs to no bone. Out of the model
                 // tree, which is a list of what the asset is made of.
-                viewport?.addParticleSystem(id, system, {
+                viewport?.particles.addParticleSystem(id, system, {
                     origin: "gameplay",
                     attachToPartId: partId,
                     attachBone: bone,
@@ -430,7 +444,7 @@ export function useParticleEffects({
                     // the two disagreeing is exactly how a wreck's fire came back unscaled.
                     for (const pending of waiting) {
                         if (pending.once) {
-                            viewport.playOnce(
+                            viewport.particles.playOnce(
                                 pending.id,
                                 system,
                                 pending.partId,
@@ -439,14 +453,18 @@ export function useParticleEffects({
                                 pending.at,
                             );
                         } else {
-                            viewport.addParticleSystem(pending.id, system, {
-                                origin: "gameplay",
-                                attachToPartId: pending.partId,
-                                attachBone: pending.bone,
-                                attachBoneIndex: pending.boneIndex,
-                                scaleFactor: scale,
-                                at: pending.at,
-                            });
+                            viewport.particles.addParticleSystem(
+                                pending.id,
+                                system,
+                                {
+                                    origin: "gameplay",
+                                    attachToPartId: pending.partId,
+                                    attachBone: pending.bone,
+                                    attachBoneIndex: pending.boneIndex,
+                                    scaleFactor: scale,
+                                    at: pending.at,
+                                },
+                            );
                         }
                     }
                 });

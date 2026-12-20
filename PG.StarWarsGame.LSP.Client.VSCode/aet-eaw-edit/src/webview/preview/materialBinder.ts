@@ -170,31 +170,6 @@ export class MaterialBinder {
         });
     }
 
-    /** Which distinct sub-mesh names take the team colour, for the dock to report. */
-    colorizedMeshes(): string[] {
-        const names = new Set<string>();
-
-        this.context.modelRoot.traverse((node) => {
-            if (!(node instanceof THREE.Mesh)) {
-                return;
-            }
-
-            const data = node.material as {
-                userData?: { spec?: { colorize?: boolean } };
-            };
-            const extras = node.userData.alamo as MaterialExtras | undefined;
-
-            if (
-                data.userData?.spec?.colorize === true &&
-                extras?.alamoMesh !== undefined
-            ) {
-                names.add(extras.alamoMesh);
-            }
-        });
-
-        return [...names].sort();
-    }
-
     /**
      * Draws with a translated effect instead of its archetype, wherever that effect is used.
      *

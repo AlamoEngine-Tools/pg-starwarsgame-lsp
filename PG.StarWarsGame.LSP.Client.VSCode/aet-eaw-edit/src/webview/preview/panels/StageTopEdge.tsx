@@ -229,7 +229,7 @@ export function StageTopEdge({
 
                                 if (authored === undefined) {
                                     setCameraView(id as PresetView);
-                                    viewportRef.current?.frameAll(
+                                    viewportRef.current?.cameraRig.frameAll(
                                         id as PresetView,
                                     );
                                     return;
@@ -251,7 +251,7 @@ export function StageTopEdge({
                                     return;
                                 }
 
-                                viewportRef.current?.applyCameraPose(
+                                viewportRef.current?.cameraRig.applyCameraPose(
                                     pose.position,
                                     pose.target,
                                 );

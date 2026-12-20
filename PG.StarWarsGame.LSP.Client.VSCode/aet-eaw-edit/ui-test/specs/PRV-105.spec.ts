@@ -12,9 +12,9 @@ function stage(): Promise<Stage> {
     return browser.execute(() => {
         const rows = (
             window as unknown as {
-                aetDebugViewport: { treeItems(): { name: string; visible: boolean }[] };
+                aetDebugViewport: { rows: { treeItems(): { name: string; visible: boolean }[] } };
             }
-        ).aetDebugViewport.treeItems();
+        ).aetDebugViewport.rows.treeItems();
         const shown = (word: string): boolean =>
             rows.some((row) => row.visible && row.name.toLowerCase().includes(word));
         const buildup = shown("buildup");

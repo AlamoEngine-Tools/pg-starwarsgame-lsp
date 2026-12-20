@@ -24,7 +24,7 @@ async function press(selector: string): Promise<void> {
 /** The clips the viewport holds, lower-cased. Run inside the preview. */
 function clips(): Promise<string[]> {
     return browser.execute(() =>
-        (((window as Debug).aetDebugViewport?.animationNames ?? []) as string[]).map((name) => name.toLowerCase()),
+        (((window as Debug).aetDebugViewport?.animation.animationNames ?? []) as string[]).map((name) => name.toLowerCase()),
     );
 }
 

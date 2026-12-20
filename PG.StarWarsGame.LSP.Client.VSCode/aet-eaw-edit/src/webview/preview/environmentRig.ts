@@ -323,22 +323,6 @@ export class EnvironmentRig {
     }
 
     /**
-     * Moves the key light, in the same azimuth/elevation terms as the camera presets.
-     *
-     * The light drives the translated shaders too - they read it as DIR_LIGHT_VEC_0 - so this is one
-     * dial for the shading and the shadow both, rather than a viewer-only conceit.
-     */
-    setLightAngles(azimuthDegrees: number, elevationDegrees: number): void {
-        this.lightAzimuth = azimuthDegrees;
-        this.lightElevation = elevationDegrees;
-        this.placeKeyLight();
-
-        // The probe IS the diffuse lighting for every translated shader, so a sun that moves
-        // without rebuilding it leaves Game mode lit from where the sun was.
-        this.buildProbe();
-    }
-
-    /**
      * Takes the whole rig: three directionals with their own colours, plus the global terms.
      *
      * The same shape AloViewer's settings dialog offers, because it is the engine's own - a sun and
@@ -753,10 +737,9 @@ export class EnvironmentRig {
     /**
      * Projects the rig into the two spherical-harmonic probes the translated shaders read.
      *
-     * The sun's angles come off `lightAzimuth`/`lightElevation` rather than off `rig.sun`, because
-     * those are the pair `placeKeyLight` uses and `setLightAngles` moves the light without going
-     * through the rig - reading the rig here would leave the probe pointing at where the sun used
-     * to be. Without the PI, which is three's BRDF correction and not the engine's.
+     * The sun's angles come off `lightAzimuth`/`lightElevation`, the pair `placeKeyLight` places the
+     * key light by, so the probe and the shadow agree on where the sun stands. Without the PI, which
+     * is three's BRDF correction and not the engine's.
      */
     private buildProbe(): void {
         const rig = this.rig;

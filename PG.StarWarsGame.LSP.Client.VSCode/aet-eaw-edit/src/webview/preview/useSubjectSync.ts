@@ -93,21 +93,21 @@ export function useSubjectSync({
         // exactly as they were left.
         const annotate = drawsAnnotations(mode);
 
-        viewport.setFireArcs(
+        viewport.turret.setFireArcs(
             annotate ? visibleArcs(weapons, fireArcs, hiddenWeapons) : [],
         );
 
         // Still set, though the list above is already empty when the master is off: the capture
         // path hides the arcs for a screenshot and puts them back afterwards, and it restores
         // through this flag.
-        viewport.setFireArcsVisible(annotate && fireArcs);
+        viewport.turret.setFireArcsVisible(annotate && fireArcs);
 
         // Turrets sit where the XML says they rest, rather than wherever the model was exported.
         // Only the turrets that declare a traverse, and only while the reader has asked. A turret
         // with no extents is left at its rest angle - inventing a swing would claim a reach the
         // unit has not got.
         // Every bone a weapon fires from, so the selected-bone triad can arrow its aim axis.
-        viewport.setFireBones(
+        viewport.overlay.setFireBones(
             new Set(
                 weapons
                     .flatMap((row) => row.fireBones)
@@ -115,21 +115,21 @@ export function useSubjectSync({
             ),
         );
 
-        viewport.setTurretSweep(
+        viewport.turret.setTurretSweep(
             sweepable.filter((sweep) => sweeping.has(sweep.id)),
         );
 
         // Every turret in every lens, drawn while it is pointed at. Only the ones kept drawn are
         // gated on the lens, for the reason the arcs are: Gameplay is the only lens that carries the
         // pill that switches them off.
-        viewport.setTurretHandles(
+        viewport.turret.setTurretHandles(
             draggableTurrets,
             annotate ? shownTurrets : new Set(),
         );
 
         // Every turret, from BOTH places one can be declared, at the rest the game steers it to -
         // a turret with nothing written rests where the model put it.
-        viewport.setTurretRestAngles(
+        viewport.turret.setTurretRestAngles(
             [
                 ...(scene?.hardpoints ?? []).map((hardpoint) => ({
                     partId: hardpoint.partId ?? "hull",
@@ -197,7 +197,7 @@ export function useSubjectSync({
                   )
                 : [];
 
-        viewport.setReticles(
+        viewport.overlay.setReticles(
             marks,
             reticleScreenSize(scene?.reticles, reticleState),
         );
@@ -223,7 +223,7 @@ export function useSubjectSync({
         // faction's: team colour is a skirmish thing, so this is what the unit looks like most of
         // the time. Only 24 of the 772 objects that name an affiliation carry a colour of their
         // own, so the fallback is what actually reaches most of them.
-        viewportRef.current?.setColorization(
+        viewportRef.current?.materials.setColorization(
             colorizationFor(
                 chosen,
                 scene?.noColorizationColor,
@@ -246,10 +246,10 @@ export function useSubjectSync({
         }
 
         const tick = setInterval(() => {
-            setOverlay(viewportRef.current?.overlayClip() ?? null);
+            setOverlay(viewportRef.current?.animation.overlayClip() ?? null);
             if (!scrubbingRef.current) {
                 setPlayhead(
-                    viewportRef.current?.animationProgress() ?? {
+                    viewportRef.current?.animation.animationProgress() ?? {
                         time: 0,
                         duration: 0,
                         running: false,

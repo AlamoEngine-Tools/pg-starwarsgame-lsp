@@ -156,7 +156,7 @@ export function PlaybackSection({
                         }}
                         onChange={(e) => {
                             const time = Number(e.target.value);
-                            viewportRef.current?.seekAnimation(time);
+                            viewportRef.current?.animation.seekAnimation(time);
                             player.setPlayhead((current) => ({
                                 ...current,
                                 time,

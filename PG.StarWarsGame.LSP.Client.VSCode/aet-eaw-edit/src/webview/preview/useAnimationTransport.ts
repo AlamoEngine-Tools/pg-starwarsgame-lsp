@@ -239,9 +239,9 @@ export function useAnimationTransport({
      * a clip that stands still would stand still itself.
      */
     const playOver = (clip: string): void => {
-        if (viewportRef.current?.playOver(clip) === true) {
+        if (viewportRef.current?.animation.playOver(clip) === true) {
             setOverlay(clip);
-            viewportRef.current.setPaused(false);
+            viewportRef.current.animation.setPaused(false);
             setAnimationPaused(false);
         }
     };
@@ -281,14 +281,14 @@ export function useAnimationTransport({
         // Pressing play on a finished clip replays it. Resuming from the last frame would finish
         // again the same instant, which reads as a dead button.
         if (atEnd && !animationLoop) {
-            viewportRef.current?.seekAnimation(0);
+            viewportRef.current?.animation.seekAnimation(0);
             setPlayhead((current) => ({ ...current, time: 0 }));
         }
 
         // Straight at the viewport, not only through the state. A clip that ran off its end was
         // paused by the MIXER, not by the reader, so `animationPaused` was already false - setting
         // it to false again changes nothing, runs no effect, and the button does nothing at all.
-        viewportRef.current?.setPaused(false);
+        viewportRef.current?.animation.setPaused(false);
         setAnimationPaused(false);
     };
 
@@ -304,7 +304,7 @@ export function useAnimationTransport({
                 setAnimationPaused(true);
                 return;
             case "resume":
-                viewportRef.current?.setPaused(false);
+                viewportRef.current?.animation.setPaused(false);
                 setAnimationPaused(false);
                 return;
             default:
@@ -342,7 +342,7 @@ export function useAnimationTransport({
     };
 
     const seek = (seconds: number): void => {
-        viewportRef.current?.seekAnimation(seconds);
+        viewportRef.current?.animation.seekAnimation(seconds);
         setPlayhead((current) => ({ ...current, time: seconds }));
     };
 

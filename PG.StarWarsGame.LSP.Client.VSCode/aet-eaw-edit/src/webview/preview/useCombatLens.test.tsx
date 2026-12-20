@@ -141,7 +141,7 @@ describe("useCombatLens", () => {
                     open--;
                 }
             },
-            hasBreakoff: () => false,
+            destruction: { hasBreakoff: () => false },
         } as unknown as PreviewViewport;
         const lens = firstRender(
             inputs({

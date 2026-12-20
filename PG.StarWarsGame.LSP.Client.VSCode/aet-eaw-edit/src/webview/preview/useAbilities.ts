@@ -82,7 +82,7 @@ export function useAbilities({
             // only a whole-model Reset could undo it. Switching the ability takes ITS OWN rows back,
             // which is the rule a starting clip already follows - scoped, because a mesh hidden for an
             // unrelated reason has to survive it.
-            viewportRef.current?.releaseAbilityRows(
+            viewportRef.current?.rows.releaseAbilityRows(
                 abilityOwnership(type, particlesRef.current),
             );
 

@@ -57,7 +57,7 @@ async function detail(): Promise<Detail> {
         return {
             parts: [...v.parts.keys()] as string[],
             lod: v.levels.lod as number,
-            defined: v.definedLevels().lod as number[],
+            defined: v.queries.definedLevels().lod as number[],
             value: input?.value ?? "",
             max: input?.options[input.options.length - 1]?.value ?? "",
             label: (input?.selectedOptions[0]?.textContent ?? "").trim(),

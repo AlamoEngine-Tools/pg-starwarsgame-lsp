@@ -23,7 +23,7 @@ async function newborn(file: string, emitter: string): Promise<{ declared: Emitt
             // A damage effect throws one burst and stops: replayed every second, so enough of it is seen.
             if (i % 10 === 9) {
                 await browser.execute(() =>
-                    (window as unknown as { aetDebugViewport: { restartParticles(): void } }).aetDebugViewport.restartParticles(),
+                    (window as unknown as { aetDebugViewport: { particles: { restartParticles(): void } } }).aetDebugViewport.particles.restartParticles(),
                 );
             }
             for (const e of (await emitterProbes()).filter((x) => x.name === emitter)) {

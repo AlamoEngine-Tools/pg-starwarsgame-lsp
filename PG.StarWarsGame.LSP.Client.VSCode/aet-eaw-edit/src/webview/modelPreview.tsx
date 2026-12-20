@@ -519,7 +519,7 @@ function ModelPreview(): React.JSX.Element {
      */
     const shadowMesh = useMemo(
         () =>
-            viewportRef.current?.shadowMesh() ?? {
+            viewportRef.current?.environment.shadowMesh() ?? {
                 authored: false,
                 counting: false,
             },
@@ -565,7 +565,7 @@ function ModelPreview(): React.JSX.Element {
      */
     const lodCost = useMemo(
         () =>
-            viewportRef.current?.costByLod(levels.lod) ??
+            viewportRef.current?.queries.costByLod(levels.lod) ??
             new Map<number, LevelCost>(),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- What the viewport answers changes with the damage state and the stats as well.
         [levels.lod, alt, stats],
@@ -634,7 +634,10 @@ function ModelPreview(): React.JSX.Element {
      * sized for the last one.
      */
     const ground = useMemo(
-        () => groundRange(viewportRef.current?.subjectSphere.radius ?? 0),
+        () =>
+            groundRange(
+                viewportRef.current?.cameraRig.subjectSphere.radius ?? 0,
+            ),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- The subject's size changes as its parts arrive, which is when the rows are rebuilt.
         [treeItems],
     );
@@ -649,7 +652,6 @@ function ModelPreview(): React.JSX.Element {
             canvasRef.current,
             labelsRef.current,
         );
-        viewport.expose();
         viewportRef.current = viewport;
 
         // The renderer, reachable from the page. Everything that decides whether a mesh is on
@@ -665,7 +667,7 @@ function ModelPreview(): React.JSX.Element {
         // viewport keeps an empty marker there for exactly this - and the fire it was trailing
         // stops with it, which is the one thing an explosion does not do on its own.
         viewport.onBreakoffExpired = (key, prop): void => {
-            viewport.removeParticleSystem(`${WRECK_EFFECT}${key}`);
+            viewport.particles.removeParticleSystem(`${WRECK_EFFECT}${key}`);
             dropPassiveEffects(`${BREAKOFF_ATTACHMENT}${key}`);
 
             playEffect(
@@ -686,7 +688,7 @@ function ModelPreview(): React.JSX.Element {
                     // Tree ids, not raw bone indices: the tree holds meshes and emitters too, so a
                     // bone is keyed `bone:<index>` to keep the three kinds from colliding.
                     for (const ancestor of ancestorsOf(
-                        viewport.skeleton(),
+                        viewport.queries.skeleton(),
                         index,
                     )) {
                         next.delete(`bone:${ancestor}`);
@@ -708,7 +710,7 @@ function ModelPreview(): React.JSX.Element {
 
         // Orbiting leaves the preset behind, so the preset stops claiming to be where you are.
         viewport.onCameraMoved = () => setCameraView(null);
-        viewport.onRowsSwitched = () => setTreeItems(viewport.treeItems());
+        viewport.onRowsSwitched = () => setTreeItems(viewport.rows.treeItems());
         viewport.onReticleClicked = (id) => selectHardpoint(id);
 
         const observer = new ResizeObserver(() => viewport.resize());
@@ -774,7 +776,9 @@ function ModelPreview(): React.JSX.Element {
      * Said once the geometry is IN, not as each part arrives - see `nothingDrawn`.
      */
     useEffect(() => {
-        if (!nothingDrawn(tally, viewportRef.current?.stats() ?? null)) {
+        if (
+            !nothingDrawn(tally, viewportRef.current?.queries.stats() ?? null)
+        ) {
             return;
         }
 
@@ -791,18 +795,18 @@ function ModelPreview(): React.JSX.Element {
 
     const refreshStats = useCallback(() => {
         const viewport = viewportRef.current;
-        setStats(viewport?.stats() ?? null);
-        setHasWeather(viewport?.hasWeather() ?? false);
-        setTreeItems(viewport?.treeItems() ?? []);
+        setStats(viewport?.queries.stats() ?? null);
+        setHasWeather(viewport?.particles.hasWeather() ?? false);
+        setTreeItems(viewport?.rows.treeItems() ?? []);
         // The geometry's own tags, WIDENED by what the object declares. A damage stage may touch
         // no geometry at all - see `withDeclaredStages` - so the model alone under-reports it.
         const defined = withDeclaredStages(
-            viewport?.definedLevels() ?? { alt: [0], lod: [0] },
+            viewport?.queries.definedLevels() ?? { alt: [0], lod: [0] },
             sceneRef.current?.damageStages ?? [],
         );
         setLevels(defined);
 
-        const current = viewport?.stats() ?? null;
+        const current = viewport?.queries.stats() ?? null;
 
         // Not until geometry has actually ARRIVED. `definedLevels` seeds its sets with 0, so an
         // empty model reports `lod: [0]` - a full-looking answer that is really "nothing has told me
@@ -873,11 +877,13 @@ function ModelPreview(): React.JSX.Element {
      */
     const requestMaterialAssets = useCallback(
         (viewport: PreviewViewport): void => {
-            for (const name of collectTextureNames(viewport.materialExtras())) {
+            for (const name of collectTextureNames(
+                viewport.materials.materialExtras(),
+            )) {
                 assets.requestTexture(name);
             }
 
-            for (const shader of viewport.shaderNames()) {
+            for (const shader of viewport.materials.shaderNames()) {
                 assets.requestShader(shader);
             }
         },
@@ -943,9 +949,9 @@ function ModelPreview(): React.JSX.Element {
                 // Through the row chain like every other row, so the effects master and the level
                 // gate still get their say and nothing writes visibility behind it. The ROW is asked
                 // for: an effect merged into its proxy bone is not addressed as `particle:<id>`.
-                viewportRef.current?.applyRowOverrides([
+                viewportRef.current?.rows.applyRowOverrides([
                     {
-                        row: viewportRef.current.rowForSystem(id),
+                        row: viewportRef.current.rows.rowForSystem(id),
                         override:
                             visible === null
                                 ? null
@@ -956,7 +962,7 @@ function ModelPreview(): React.JSX.Element {
                 ]);
             }
 
-            setTreeItems(viewportRef.current?.treeItems() ?? []);
+            setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
         },
         [],
     );
@@ -1076,9 +1082,9 @@ function ModelPreview(): React.JSX.Element {
             const rowId =
                 bone === null || bone === undefined
                     ? undefined
-                    : boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
-                          bone.toLowerCase(),
-                      );
+                    : boneRowIndex(
+                          viewportRef.current?.rows.treeItems() ?? [],
+                      ).get(bone.toLowerCase());
 
             setFireTarget((current) => {
                 const isSame = current === hardpointId;
@@ -1150,7 +1156,7 @@ function ModelPreview(): React.JSX.Element {
         // Keyed on the ROWS: they are rebuilt whenever a part loads or the chain re-runs, which is
         // exactly when the answer can change. The viewport ref is deliberately not a dependency -
         // it never changes identity.
-        () => viewportRef.current?.shieldMeshesOffShader() ?? [],
+        () => viewportRef.current?.materials.shieldMeshesOffShader() ?? [],
         // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the rows, see above.
         [treeItems],
     );
@@ -1252,11 +1258,11 @@ function ModelPreview(): React.JSX.Element {
         },
         {
             levelsApplied: (viewport) => {
-                setStats(viewport.stats());
-                setTreeItems(viewport.treeItems());
+                setStats(viewport.queries.stats());
+                setTreeItems(viewport.rows.treeItems());
             },
             translatedApplied: (viewport) =>
-                setTranslatedCount(viewport.translatedCoverage()),
+                setTranslatedCount(viewport.materials.translatedCoverage()),
         },
     );
 
@@ -1319,7 +1325,7 @@ function ModelPreview(): React.JSX.Element {
                 lodPickedRef.current = false;
             },
             resetTurrets: () => {
-                viewportRef.current?.resetAllTurretAims();
+                viewportRef.current?.turret.resetAllTurretAims();
                 combat.setSweeping(new Set());
             },
             repair: () => {
@@ -1560,7 +1566,7 @@ function ModelPreview(): React.JSX.Element {
                                         combat.turretAims,
                                     )}
                                     onResetTurrets={() =>
-                                        viewportRef.current?.resetAllTurretAims()
+                                        viewportRef.current?.turret.resetAllTurretAims()
                                     }
                                     onPickEnvironment={(environment) =>
                                         post({

@@ -81,76 +81,78 @@ export function useViewportSync(
 
     // ── the room ──────────────────────────────────────────────────────────────
     useEffect(() => {
-        viewportRef.current?.setGridVisible(settings.grid);
+        viewportRef.current?.environment.setGridVisible(settings.grid);
     }, [viewportRef, settings.grid]);
 
     useEffect(() => {
-        viewportRef.current?.setFloorVisible(settings.floor);
+        viewportRef.current?.environment.setFloorVisible(settings.floor);
     }, [viewportRef, settings.floor]);
 
     useEffect(() => {
-        viewportRef.current?.setFloorLevel(settings.floorLevel);
+        viewportRef.current?.environment.setFloorLevel(settings.floorLevel);
     }, [viewportRef, settings.floorLevel]);
 
     useEffect(() => {
-        viewportRef.current?.setWireframe(settings.wireframe);
+        viewportRef.current?.materials.setWireframe(settings.wireframe);
     }, [viewportRef, settings.wireframe]);
 
     useEffect(() => {
-        viewportRef.current?.setHeat(settings.heat);
+        viewportRef.current?.environment.setHeat(settings.heat);
     }, [viewportRef, settings.heat]);
 
     useEffect(() => {
-        viewportRef.current?.setHeatDebug(settings.heatDebug);
+        viewportRef.current?.environment.setHeatDebug(settings.heatDebug);
     }, [viewportRef, settings.heatDebug]);
 
     useEffect(() => {
-        viewportRef.current?.setBloom(settings.bloom);
+        viewportRef.current?.environment.setBloom(settings.bloom);
     }, [viewportRef, settings.bloom]);
 
     useEffect(() => {
-        viewportRef.current?.setLightRig(settings.lights);
-        viewportRef.current?.setShadowColour(
+        viewportRef.current?.environment.setLightRig(settings.lights);
+        viewportRef.current?.environment.setShadowColour(
             hexFromColour(settings.lights.shadow),
         );
     }, [viewportRef, settings.lights]);
 
     useEffect(() => {
-        viewportRef.current?.setWind(
+        viewportRef.current?.particles.setWind(
             settings.wind.heading,
             settings.wind.speed,
         );
     }, [viewportRef, settings.wind]);
 
     useEffect(() => {
-        viewportRef.current?.setWeatherIntensity(settings.weatherIntensity);
+        viewportRef.current?.particles.setWeatherIntensity(
+            settings.weatherIntensity,
+        );
     }, [viewportRef, settings.weatherIntensity]);
 
     useEffect(() => {
-        viewportRef.current?.setBackground(settings.background);
+        viewportRef.current?.environment.setBackground(settings.background);
     }, [viewportRef, settings.background]);
 
     useEffect(() => {
-        viewportRef.current?.setDrawDistance(settings.drawDistance);
+        viewportRef.current?.cameraRig.setDrawDistance(settings.drawDistance);
     }, [viewportRef, settings.drawDistance]);
 
     // ── the skeleton ──────────────────────────────────────────────────────────
     useEffect(() => {
-        viewportRef.current?.setSkeletonVisible(settings.skeleton);
+        viewportRef.current?.overlay.setSkeletonVisible(settings.skeleton);
     }, [viewportRef, settings.skeleton]);
 
     useEffect(() => {
-        viewportRef.current?.setLabelMode(settings.labelMode);
+        viewportRef.current?.overlay.setLabelMode(settings.labelMode);
     }, [viewportRef, settings.labelMode]);
 
     useEffect(() => {
-        viewportRef.current?.setSelectedBones(settings.selectedBones);
+        viewportRef.current?.overlay.setSelectedBones(settings.selectedBones);
     }, [viewportRef, settings.selectedBones]);
 
     // ── the subject ───────────────────────────────────────────────────────────
     useEffect(() => {
         const current = viewportRef.current;
-        current?.setLevels(settings.alt, settings.lod);
+        current?.levels.setLevels(settings.alt, settings.lod);
         // Geometry may have been hidden or shown, which changes the stat line - and the tree's
         // checkboxes, since a level change drops every hand-set visibility along with it.
         if (current !== null) {
@@ -164,43 +166,49 @@ export function useViewportSync(
             return;
         }
 
-        current.setTranslatedShaders(settings.translated);
+        current.materials.setTranslatedShaders(settings.translated);
 
         // Game mode shadows the way the ENGINE does: stencil volumes cast by the model's own
         // authored shadow mesh, with the shadow colour reaching the hull as well as the ground,
         // and no shadow for a model without one. Default mode keeps three's shadow mapping.
-        current.setShadowVolumes(settings.translated);
+        current.environment.setShadowVolumes(settings.translated);
         translatedApplied(current);
     }, [viewportRef, settings.translated]);
 
     useEffect(() => {
-        viewportRef.current?.setStandInShadow(settings.standInShadow);
+        viewportRef.current?.environment.setStandInShadow(
+            settings.standInShadow,
+        );
     }, [viewportRef, settings.standInShadow]);
 
     // ── particles ─────────────────────────────────────────────────────────────
     useEffect(() => {
-        viewportRef.current?.setParticlesVisible(settings.particles);
+        viewportRef.current?.particles.setParticlesVisible(settings.particles);
     }, [viewportRef, settings.particles]);
 
     useEffect(() => {
-        viewportRef.current?.setParticlesPaused(settings.particlesPaused);
+        viewportRef.current?.particles.setParticlesPaused(
+            settings.particlesPaused,
+        );
     }, [viewportRef, settings.particlesPaused]);
 
     useEffect(() => {
-        viewportRef.current?.setParticleSpeed(settings.particleSpeed);
+        viewportRef.current?.particles.setParticleSpeed(settings.particleSpeed);
     }, [viewportRef, settings.particleSpeed]);
 
     // ── animation ─────────────────────────────────────────────────────────────
     useEffect(() => {
-        viewportRef.current?.setAnimationSpeed(settings.animationSpeed);
+        viewportRef.current?.animation.setAnimationSpeed(
+            settings.animationSpeed,
+        );
     }, [viewportRef, settings.animationSpeed]);
 
     useEffect(() => {
-        viewportRef.current?.setAnimationLoop(settings.animationLoop);
+        viewportRef.current?.animation.setAnimationLoop(settings.animationLoop);
     }, [viewportRef, settings.animationLoop]);
 
     useEffect(() => {
-        viewportRef.current?.setPaused(settings.animationPaused);
+        viewportRef.current?.animation.setPaused(settings.animationPaused);
     }, [viewportRef, settings.animationPaused, settings.animation]);
 }
 
@@ -227,20 +235,20 @@ export function useSelectionSync(
     // known once the tree has been built - a selection restored before the model arrives would
     // otherwise box nothing and look broken.
     useEffect(() => {
-        viewportRef.current?.setSelectedRows([...selected]);
+        viewportRef.current?.overlay.setSelectedRows([...selected]);
 
         // A selected HARDPOINT outlines its own model rather than its attach bone's subtree. The
         // viewport decides whether it can - the part may not have arrived yet - see `boxTargetFor`.
         const aimed = hardpointsNow().find((h) => h.id === fireTarget);
         const aimedBone = aimed?.attachBone ?? null;
 
-        viewportRef.current?.setSelectedHardpoint(
+        viewportRef.current?.overlay.setSelectedHardpoint(
             aimed?.partId ?? null,
             aimedBone === null
                 ? null
-                : (boneRowIndex(viewportRef.current?.treeItems() ?? []).get(
-                      aimedBone.toLowerCase(),
-                  ) ?? null),
+                : (boneRowIndex(
+                      viewportRef.current?.rows.treeItems() ?? [],
+                  ).get(aimedBone.toLowerCase()) ?? null),
         );
         // fireTarget is in the list because the effect READS it. Left out, the effect closed over
         // whichever hardpoint was aimed at last render - so picking one drew the box for the previous

@@ -166,7 +166,8 @@ export function useModelTree({
             levels.lod.length === 0 ||
             lod === levels.lod[levels.lod.length - 1],
         hiddenEmitters: hiddenEmitters.size,
-        rowOverrides: viewportRef.current?.rowOverrideEntries().length ?? 0,
+        rowOverrides:
+            viewportRef.current?.rows.rowOverrideEntries().length ?? 0,
     });
 
     /**
@@ -187,13 +188,13 @@ export function useModelTree({
      * pill to put them away. See `modelTouched`, which is the same boundary drawn once.
      */
     const resetModel = useCallback(() => {
-        viewportRef.current?.clearRowOverrides();
+        viewportRef.current?.rows.clearRowOverrides();
         setAlt(0);
         setLod((current) =>
             levels.lod.length > 0 ? levels.lod[levels.lod.length - 1] : current,
         );
         setHiddenEmitters(new Set());
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
+        setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
     }, [levels, setAlt, setHiddenEmitters, setLod, setTreeItems, viewportRef]);
 
     /**
@@ -227,8 +228,8 @@ export function useModelTree({
             ),
         );
 
-        viewportRef.current?.applyRowOverrides(changes);
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
+        viewportRef.current?.rows.applyRowOverrides(changes);
+        setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
     };
 
     const toggleCollapsed = (index: string): void =>

@@ -138,9 +138,9 @@ export function CameraPresetsSection({
 
                                     const pose = poseFromPreset(
                                         saved,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.subjectSphere,
                                     );
-                                    viewport.applyCameraPose(
+                                    viewport.cameraRig.applyCameraPose(
                                         pose.position,
                                         pose.target,
                                     );
@@ -168,8 +168,8 @@ export function CameraPresetsSection({
                                     updatePreset(
                                         current,
                                         saved.id,
-                                        viewport.cameraPosition,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.cameraPosition,
+                                        viewport.cameraRig.subjectSphere,
                                     ),
                                 );
                             }}
@@ -193,7 +193,7 @@ export function CameraPresetsSection({
                                 void navigator.clipboard.writeText(
                                     luaFor(
                                         saved,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.subjectSphere,
                                         sceneRef.current?.kind === "Object"
                                             ? sceneRef.current.subject
                                             : null,
@@ -228,8 +228,8 @@ export function CameraPresetsSection({
                             // row's pencil renames it in place.
                             const saved = presetFromPose(
                                 nextPresetName(cameraPresets),
-                                viewport.cameraPosition,
-                                viewport.subjectSphere,
+                                viewport.cameraRig.cameraPosition,
+                                viewport.cameraRig.subjectSphere,
                             );
 
                             setCameraPresets((current) => [...current, saved]);

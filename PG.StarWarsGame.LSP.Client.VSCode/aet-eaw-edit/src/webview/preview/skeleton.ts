@@ -18,22 +18,6 @@ export interface FlatBone {
     visible: boolean;
 }
 
-/** Something attached to a bone. */
-export interface BoneAttachment {
-    kind: "mesh" | "hardpoint";
-    label: string;
-    /**
-     * The mesh's own identity, for the visibility toggle. Meshes only.
-     *
-     * The three.js uuid rather than the name: an assembled unit carries the same turret model eight
-     * times, so `<MeshName>#<index>` is shared between eight different meshes and a name-keyed
-     * toggle switches all of them at once.
-     */
-    meshId?: string;
-    /** Whether it is currently drawn, so the tree can show a checked box. */
-    visible?: boolean;
-}
-
 /** How many bone labels the viewport draws. */
 export type LabelMode = "none" | "selected" | "all";
 

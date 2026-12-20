@@ -177,7 +177,7 @@ export function usePreviewMessages({
                 // A model preview or a unit preview, by what was opened. Only the first scene
                 // decides: the viewport ignores every later answer, so a refresh cannot turn
                 // one into the other.
-                viewport.setRules(rulesFor(message.scene.kind));
+                viewport.rules.setRules(rulesFor(message.scene.kind));
                 lodPickedRef.current = false;
                 altRestoredRef.current = false;
                 // A subject left earlier in the session keeps its folds; a new one is folded once.
@@ -404,7 +404,7 @@ export function usePreviewMessages({
                     );
 
                     if (pending !== undefined) {
-                        await viewport.addBreakoff(
+                        await viewport.destruction.addBreakoff(
                             pending.id,
                             model,
                             pending.at,
@@ -449,7 +449,7 @@ export function usePreviewMessages({
                     // Its own PASSIVE SUBJECT - a wreck is a replacement subject, not another piece
                     // of the ship being previewed, and the active subject's hardpoint answers must
                     // not reach it by mesh name.
-                    await viewport.addPart(
+                    await viewport.assembly.addPart(
                         message.partId,
                         model,
                         undefined,
@@ -485,19 +485,19 @@ export function usePreviewMessages({
                     // visible gap between the ship going and the wreck arriving - a capital ship's
                     // clone is three megabytes. Shown and started by the death watch.
                     if (deadRef.current) {
-                        viewport.startDeathClip(
+                        viewport.animation.startDeathClip(
                             message.partId,
                             cloneDeathRef.current?.ending,
                             cloneDeathRef.current?.onEnd,
                         );
                     } else {
-                        viewport.setPartHidden(message.partId, true);
+                        viewport.assembly.setPartHidden(message.partId, true);
                     }
 
                     return;
                 }
 
-                await viewport.addPart(
+                await viewport.assembly.addPart(
                     message.partId,
                     model,
                     message.attachToPartId ?? undefined,
@@ -507,7 +507,7 @@ export function usePreviewMessages({
                 // A clip waiting for this model that it does not carry: the panel stops naming it,
                 // unless the reader has picked another meanwhile. A model of another map
                 // environment need not carry the clips of the one before it (#294).
-                const refused = viewport.takeRefusedClip();
+                const refused = viewport.animation.takeRefusedClip();
                 if (refused !== null) {
                     setAnimation((current) =>
                         current === refused ? null : current,
@@ -542,7 +542,7 @@ export function usePreviewMessages({
                 // looking closely at a turret has already answered that question, and re-framing
                 // would throw the answer away every time they saved.
                 if (!refreshingRef.current && !applyBoundCamera(viewport)) {
-                    viewport.frameAll();
+                    viewport.cameraRig.frameAll();
                 }
 
                 refreshStats();
@@ -562,7 +562,7 @@ export function usePreviewMessages({
                 // the ones that had not arrived YET and never took them back. Measured on the
                 // Executor, whose 30 parts produced 70 warnings about parts that were all present
                 // by the time anyone read them, against a live count of zero.
-                setAttachmentIssues(viewport.unresolvedAttachments());
+                setAttachmentIssues(viewport.assembly.unresolvedAttachments());
             },
             modelDetail: (message) => {
                 // Only when it is still about the subject on screen. Replies cross with a change of
@@ -650,15 +650,15 @@ export function usePreviewMessages({
                 ) {
                     // A particle FILE opened on its own IS the subject, so it is model-owned - and
                     // it has no hull, so it reaches no model tree either way.
-                    viewport.addParticleSystem(message.name, system, {
+                    viewport.particles.addParticleSystem(message.name, system, {
                         origin: "model",
                     });
-                    viewport.frameAll();
+                    viewport.cameraRig.frameAll();
 
                     // Heat emitters are labelled rather than hidden: they draw as a distortion of
                     // the frame behind them, which is easy to miss and easy to mistake for a bug
                     // in the effect if the row does not say what it is.
-                    setHasWeather(viewport.hasWeather());
+                    setHasWeather(viewport.particles.hasWeather());
                     setEmitters(
                         system.emitters.map((emitter) =>
                             emitter.properties.isHeatParticle
@@ -669,10 +669,10 @@ export function usePreviewMessages({
 
                     // Asked for only now, because the system is what names them - the effect it
                     // is drawn with as much as its textures.
-                    for (const name of viewport.particleTextureNames()) {
+                    for (const name of viewport.particles.particleTextureNames()) {
                         assets.requestTexture(name);
                     }
-                    for (const shader of viewport.shaderNames()) {
+                    for (const shader of viewport.materials.shaderNames()) {
                         assets.requestShader(shader);
                     }
 
@@ -754,7 +754,9 @@ export function usePreviewMessages({
             refetchEffects: () => {
                 // Every effect the loaded geometry and particle systems name; the headers
                 // follow as those come back.
-                assets.refetchShaders(viewportRef.current?.shaderNames() ?? []);
+                assets.refetchShaders(
+                    viewportRef.current?.materials.shaderNames() ?? [],
+                );
             },
             texture: (message) => {
                 assets.receiveTexture(message.name, message);

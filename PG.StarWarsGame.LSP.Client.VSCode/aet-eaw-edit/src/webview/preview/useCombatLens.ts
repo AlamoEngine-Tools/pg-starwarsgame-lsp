@@ -385,7 +385,7 @@ export function useCombatLens({
                     return { ...current, [id]: full };
                 });
 
-                viewportRef.current?.clearBreakoff(id);
+                viewportRef.current?.destruction.clearBreakoff(id);
                 breakoffsRef.current = breakoffsRef.current.filter(
                     (entry) => entry.id !== id,
                 );
@@ -403,7 +403,7 @@ export function useCombatLens({
             if (
                 hardpoint !== undefined &&
                 prop !== null &&
-                !(viewportRef.current?.hasBreakoff(id) ?? false)
+                !(viewportRef.current?.destruction.hasBreakoff(id) ?? false)
             ) {
                 // Fetched on demand: a capital ship names a dozen distinct props and almost none of
                 // them is ever dropped in a given session.
@@ -510,7 +510,7 @@ export function useCombatLens({
                     hardpoint.partId !== null &&
                     hardpoint.partId !== undefined
                 ) {
-                    viewport.setPartHidden(
+                    viewport.assembly.setPartHidden(
                         hardpoint.partId,
                         partHidden(
                             hardpoint.partId,
@@ -524,13 +524,13 @@ export function useCombatLens({
             // What every hardpoint writes on creation - its decal and its Damage_Particles bone hidden -
             // and what each dead one wrote, in the order they died: a later death wins where two
             // hardpoints' bones overlap.
-            viewport.setHardpoints(
+            viewport.rules.setHardpoints(
                 hardpointWrites(scene.hardpoints, destroyed),
             );
 
             // The shield mesh is the one piece of GEOMETRY an ability reveals - DEFEND shows it, and
             // the mesh ships hidden, so nothing else would ever bring it up.
-            viewport.setShieldRevealed(shieldRevealed(activeAbilities));
+            viewport.rules.setShieldRevealed(shieldRevealed(activeAbilities));
 
             // The cloak's look: the whole model fading and tinting towards the cloak's colour. Which
             // parts it hides and shows is the unit's rules', on its timeline with the other abilities.
@@ -544,15 +544,15 @@ export function useCombatLens({
             // The effect groups creation and the abilities switch - turbo's engines, power to weapons,
             // the missile shield and the rest. Writes of each effect's state switch in the unit's rules,
             // on one timeline with the hardpoint deaths - see `effectGroups.ts`.
-            viewport.setMissileShieldObject(
+            viewport.rules.setMissileShieldObject(
                 (scene.passiveMissileShieldRadius ?? 0) > 0,
             );
             // What the game does to a unit by its behaviours: the ion stun effects hidden until it
             // is stunned, the engine effects hidden while its engines are offline.
-            viewport.setBehaviors(scene.behaviors ?? []);
-            viewport.setMaxSpeed(scene.maxSpeed ?? null);
-            viewport.setActiveAbilities(activeAbilities);
-            viewport.setSpecialWeapons(
+            viewport.rules.setBehaviors(scene.behaviors ?? []);
+            viewport.rules.setMaxSpeed(scene.maxSpeed ?? null);
+            viewport.rules.setActiveAbilities(activeAbilities);
+            viewport.rules.setSpecialWeapons(
                 scene.hardpoints
                     .filter(
                         (hardpoint) =>
@@ -561,7 +561,7 @@ export function useCombatLens({
                     )
                     .map((hardpoint) => hardpoint.id),
             );
-            viewport.setBlast(
+            viewport.rules.setBlast(
                 (scene.abilities ?? [])
                     .filter((ability) => activeAbilities.has(ability.type))
                     .map(blastCharge)
@@ -572,7 +572,7 @@ export function useCombatLens({
             // every other effect deliberately: a held proxy then rides the emission gate, so its burst
             // does not burn away unseen and come back exhausted the moment it is switched on.
             for (const particle of scene.particles ?? []) {
-                viewport.setParticleSystemVisible(
+                viewport.particles.setParticleSystemVisible(
                     particle.id,
                     effectState(
                         particle.startsVisible,
@@ -584,7 +584,7 @@ export function useCombatLens({
             // Both the tree and the group switches read out of the systems that just changed, so this
             // is all it takes to bring the dock along. Destroying a hardpoint lights its smoke and every row
             // that names it says so.
-            setTreeItems(viewport.treeItems() ?? []);
+            setTreeItems(viewport.rows.treeItems() ?? []);
         });
     }, [
         destroyed,
@@ -629,8 +629,8 @@ export function useCombatLens({
             return;
         }
 
-        viewport.setUnitSpeed(speed);
-        viewport.setEnginesDisabled(enginesDisabled && movedByLocomotor);
+        viewport.rules.setSpeed(speed);
+        viewport.rules.setEnginesDisabled(enginesDisabled && movedByLocomotor);
     }, [speed, enginesDisabled, movedByLocomotor, scene, viewportRef]);
 
     // A stun switches the ion effects, which is the rows' to draw: the dock follows.
@@ -640,8 +640,8 @@ export function useCombatLens({
             return;
         }
 
-        viewport.setIonStunned(ionStunned && stunnable);
-        setTreeItems(viewport.treeItems() ?? []);
+        viewport.rules.setIonStunned(ionStunned && stunnable);
+        setTreeItems(viewport.rows.treeItems() ?? []);
     }, [ionStunned, stunnable, scene, setTreeItems, viewportRef]);
 
     /** Whether the subject has been finished off, and by which clone. */
@@ -667,15 +667,17 @@ export function useCombatLens({
         // The wreck comes home BEFORE the parts are shown again. A unit that spun away is sitting
         // wherever it finished, and un-hiding it there would put the ship back some distance off
         // the grid, still rolled - which is what every route back would have looked like.
-        viewport.clearSpinAway();
+        viewport.destruction.clearSpinAway();
 
         for (const part of sceneRef.current?.parts ?? []) {
-            viewport.setPartHidden(part.id, false);
+            viewport.assembly.setPartHidden(part.id, false);
         }
 
         for (const clone of sceneRef.current?.deathClones ?? []) {
             dropPassiveEffects(`${DEATH_CLONE_PART}${clone.objectId}`);
-            viewport.removePart(`${DEATH_CLONE_PART}${clone.objectId}`);
+            viewport.assembly.removePart(
+                `${DEATH_CLONE_PART}${clone.objectId}`,
+            );
         }
 
         cloneDeathRef.current = null;
@@ -953,24 +955,31 @@ export function useCombatLens({
             (scene?.parts ?? [])[0];
 
         if (clone === null && spin !== null && hullPart !== undefined) {
-            viewportRef.current?.startSpinAway(hullPart.id, spin, () => {
-                // Its OWN explosion - `Spin_Away_On_Death_Explosion`, a different tag from
-                // `Death_Explosions` - fired where the wreck finished rather than where it died.
-                playEffect(
-                    `spinaway:${Date.now()}`,
-                    spin.explosion ?? scene?.deathExplosions ?? "",
-                    // Where the wreck FINISHED, not where it died. With no position it goes to the
-                    // model root, so a fighter that flew 270 units away blew up back at the origin.
-                    undefined,
-                    undefined,
-                    true,
-                    spinAwayEnd(spin),
-                );
+            viewportRef.current?.destruction.startSpinAway(
+                hullPart.id,
+                spin,
+                () => {
+                    // Its OWN explosion - `Spin_Away_On_Death_Explosion`, a different tag from
+                    // `Death_Explosions` - fired where the wreck finished rather than where it died.
+                    playEffect(
+                        `spinaway:${Date.now()}`,
+                        spin.explosion ?? scene?.deathExplosions ?? "",
+                        // Where the wreck FINISHED, not where it died. With no position it goes to the
+                        // model root, so a fighter that flew 270 units away blew up back at the origin.
+                        undefined,
+                        undefined,
+                        true,
+                        spinAwayEnd(spin),
+                    );
 
-                for (const part of scene?.parts ?? []) {
-                    viewportRef.current?.setPartHidden(part.id, true);
-                }
-            });
+                    for (const part of scene?.parts ?? []) {
+                        viewportRef.current?.assembly.setPartHidden(
+                            part.id,
+                            true,
+                        );
+                    }
+                },
+            );
 
             return;
         }
@@ -979,7 +988,7 @@ export function useCombatLens({
         // The engine swaps the death clone in for the hull, so the hull goes either way - a clone
         // that does not match the damage type means nothing replaces it, not that it survives.
         for (const part of scene?.parts ?? []) {
-            viewportRef.current?.setPartHidden(part.id, true);
+            viewportRef.current?.assembly.setPartHidden(part.id, true);
         }
 
         if (clone?.modelFile === null || clone?.modelFile === undefined) {
@@ -1001,8 +1010,8 @@ export function useCombatLens({
             damageType: attacker.damageType,
         });
 
-        viewportRef.current?.setPartHidden(partId, false);
-        viewportRef.current?.startDeathClip(
+        viewportRef.current?.assembly.setPartHidden(partId, false);
+        viewportRef.current?.animation.startDeathClip(
             partId,
             cloneDeathRef.current.ending,
             cloneDeathRef.current.onEnd,
@@ -1140,7 +1149,7 @@ export function useCombatLens({
         const positions = Object.fromEntries(
             (scene?.hardpoints ?? []).map((hardpoint) => [
                 hardpoint.id,
-                viewportRef.current?.bonePosition(
+                viewportRef.current?.queries.bonePosition(
                     hardpoint.partId ?? undefined,
                     hardpoint.attachBone ?? undefined,
                 ) ?? null,
@@ -1243,7 +1252,7 @@ export function useCombatLens({
     const repairTarget = useCallback(
         (log = true) => {
             // The hardpoints are back, so the wreckage they shed goes with them.
-            viewportRef.current?.clearBreakoffs();
+            viewportRef.current?.destruction.clearBreakoffs();
             breakoffsRef.current = [];
 
             // The wreck and the hidden ship are NOT this function's to put back. The death watch owns

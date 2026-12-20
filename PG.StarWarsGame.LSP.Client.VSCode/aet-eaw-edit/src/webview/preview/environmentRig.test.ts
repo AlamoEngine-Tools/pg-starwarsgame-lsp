@@ -231,7 +231,10 @@ describe("EnvironmentRig", () => {
         const { environment } = rigWith([], {
             centre: { x: 400, y: -50, z: 900 },
         });
-        environment.setLightAngles(30, 20);
+        environment.setLightRig({
+            ...DEFAULT_LIGHTS,
+            sun: { ...DEFAULT_LIGHTS.sun, azimuth: 30, elevation: 20 },
+        });
 
         const vector = frameOf(environment).lights[0]?.vector ?? [];
         const wanted = lightDirection(30, 20);
@@ -315,11 +318,14 @@ describe("EnvironmentRig", () => {
         assert.equal(stars.visible, false);
     });
 
-    it("moves the key light with the light angles", () => {
+    it("moves the key light with the sun's angles", () => {
         const { environment, scene } = rigWith();
         const before = keyLightOf(scene).position.clone();
 
-        environment.setLightAngles(180, 10);
+        environment.setLightRig({
+            ...DEFAULT_LIGHTS,
+            sun: { ...DEFAULT_LIGHTS.sun, azimuth: 180, elevation: 10 },
+        });
 
         assert.notDeepEqual(
             keyLightOf(scene).position.toArray(),

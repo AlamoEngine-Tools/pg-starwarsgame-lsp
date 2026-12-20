@@ -17,25 +17,21 @@ import { TGALoader } from "three/examples/jsm/loaders/TGALoader.js";
 
 import type { AlamoParticleContent } from "../../protocol/modelPreview";
 import type { ModelPreviewTexture } from "../../protocol/panels/modelPreview";
-import {
-    type TranslatedEffect,
-    translateEffect,
-    type TranslationResult,
-} from "./fx/effect";
+import { translateEffect, type TranslationResult } from "./fx/effect";
 import { systemEffectNames, systemTextureNames } from "./effectNeeds";
 import { parseFxManifest, selectTechnique } from "./fx/fxParser";
-import { type FxMaterialState, materialStateFrom } from "./fx/renderState";
+import { materialStateFrom } from "./fx/renderState";
 import { collectUniformDefaults } from "./fx/semantics";
-import {
-    BLOOM_EFFECT,
-    type BloomParameters,
-    bloomParametersFrom,
-} from "./bloomPass";
+import { BLOOM_EFFECT, bloomParametersFrom } from "./bloomPass";
 import { HEAT_COMPOSITE_EFFECT, HEAT_STRENGTH_PARAMETER } from "./heatPass";
 import { AssetLedger } from "./loadProgress";
 import { bufferOf } from "./payloadBytes";
 import { decodePng, type TextureContent, textureContentOf } from "./pngDecode";
 import { addressingFor } from "./textures";
+import { type EnvironmentRig } from "./environmentRig";
+import { type MaterialBinder } from "./materialBinder";
+import { type ParticleRig } from "./particleRig";
+import { type TextureStore } from "./textureStore";
 import {
     type MessageText,
     sentence,
@@ -51,25 +47,32 @@ export type TexturePayload = Pick<
     "format" | "data" | "error" | "version" | "unchanged" | "request"
 >;
 
-/** The part of the viewport the loader drives. */
+/** The parts of the viewport the loader drives. */
 export interface AssetViewport {
-    applyTranslatedEffect(shaderName: string, effect: TranslatedEffect): void;
-    translatedCoverage(): { translated: number; total: number };
-    shaderTextureProblems(): MessageText[];
-    applyShaderState(shaderName: string, state: FxMaterialState): void;
-    setTexture(name: string, texture: THREE.Texture): void;
-    setParticleTexture(name: string, texture: THREE.Texture): void;
-    setParticleTextureMissing(name: string): void;
-    /** Copies a texture to the graphics card now rather than on the first frame that draws with it. */
-    uploadTexture(texture: THREE.Texture): void;
-    /** Disposes every texture whose lower-cased name is not among `keep`. */
-    releaseTexturesExcept(keep: ReadonlySet<string>): void;
-    /** Drops every translated effect and declared render state; the meshes go back to their archetypes. */
-    forgetTranslatedEffects(): void;
-    /** How far heat bends the frame, as the heat effect declares it; null while none is in hand. */
-    setHeatStrength(strength: number | null): void;
-    /** What the bloom draws with, as the bloom effect declares it; null while none is in hand. */
-    setBloomParameters(parameters: BloomParameters | null): void;
+    readonly materials: Pick<
+        MaterialBinder,
+        | "applyTranslatedEffect"
+        | "translatedCoverage"
+        | "shaderTextureProblems"
+        | "applyShaderState"
+        | "setTexture"
+        | "forgetTranslatedEffects"
+    >;
+    readonly particles: Pick<
+        ParticleRig,
+        "setParticleTexture" | "setParticleTextureMissing"
+    >;
+    readonly environment: Pick<
+        EnvironmentRig,
+        "setHeatStrength" | "setBloomParameters"
+    >;
+    /**
+     * Copies a texture to the graphics card now. Left alone, a texture is copied on the first frame
+     * that draws with it: for the model the frame the cover comes off, for an effect fetched up front
+     * the frame the effect starts on. One already there, unchanged, is not copied again.
+     */
+    readonly renderer: Pick<THREE.WebGLRenderer, "initTexture">;
+    readonly textures: Pick<TextureStore, "retain">;
 }
 
 /** What the loader tells the panel. */
@@ -297,7 +300,7 @@ export class PreviewAssetLoader {
             }
         }
 
-        this.viewport()?.releaseTexturesExcept(keep);
+        this.viewport()?.textures.retain(keep);
     }
 
     /**
@@ -329,10 +332,10 @@ export class PreviewAssetLoader {
 
         const viewport = this.viewport();
         if (viewport !== null) {
-            viewport.setHeatStrength(null);
-            viewport.setBloomParameters(null);
-            viewport.forgetTranslatedEffects();
-            this.events.translated(viewport.translatedCoverage());
+            viewport.environment.setHeatStrength(null);
+            viewport.environment.setBloomParameters(null);
+            viewport.materials.forgetTranslatedEffects();
+            this.events.translated(viewport.materials.translatedCoverage());
         }
 
         if (this.bloomAsked) {
@@ -363,7 +366,7 @@ export class PreviewAssetLoader {
         // it gives is the strength it declares, which the game draws with.
         if (name.toLowerCase() === HEAT_COMPOSITE_EFFECT.toLowerCase()) {
             this.translatedNames.add(name.toLowerCase());
-            this.viewport()?.setHeatStrength(
+            this.viewport()?.environment.setHeatStrength(
                 source === null
                     ? null
                     : (collectUniformDefaults(source).get(
@@ -380,7 +383,7 @@ export class PreviewAssetLoader {
         if (name.toLowerCase() === BLOOM_EFFECT.toLowerCase()) {
             const parameters =
                 source === null ? null : bloomParametersFrom(source);
-            this.viewport()?.setBloomParameters(parameters);
+            this.viewport()?.environment.setBloomParameters(parameters);
             this.events.bloomReady(parameters !== null);
             if (source !== null) {
                 this.events.shaderSourceFound();
@@ -399,7 +402,10 @@ export class PreviewAssetLoader {
         const pass = selectTechnique(parseFxManifest(source))?.passes[0];
 
         if (pass !== undefined) {
-            this.viewport()?.applyShaderState(name, materialStateFrom(pass));
+            this.viewport()?.materials.applyShaderState(
+                name,
+                materialStateFrom(pass),
+            );
         }
 
         // Eleven of the shipped effects are render state and nothing else - `MeshAlpha.fx` among
@@ -442,9 +448,9 @@ export class PreviewAssetLoader {
                 ? this.held.get(name.toLowerCase())
                 : undefined;
         if (kept !== undefined) {
-            viewport.setTexture(name, kept.texture);
-            viewport.setParticleTexture(name, kept.texture);
-            viewport.uploadTexture(kept.texture);
+            viewport.materials.setTexture(name, kept.texture);
+            viewport.particles.setParticleTexture(name, kept.texture);
+            viewport.renderer.initTexture(kept.texture);
             this.noteContent(name, kept.texture, result.format ?? null);
             return;
         }
@@ -463,13 +469,13 @@ export class PreviewAssetLoader {
 
             // Offered to both: a name resolves to one texture whichever kind of thing samples it,
             // and the loader does not track which asked.
-            viewport.setTexture(name, texture);
-            viewport.setParticleTexture(name, texture);
+            viewport.materials.setTexture(name, texture);
+            viewport.particles.setParticleTexture(name, texture);
 
             // After the two above, which decide how it is sampled: copied to the graphics card
             // while the cover is still down, not on the frame that first draws with it. For an
             // effect fetched up front that frame is the one the explosion starts on.
-            viewport.uploadTexture(texture);
+            viewport.renderer.initTexture(texture);
             this.noteContent(name, texture, result.format ?? null);
             return;
         }
@@ -481,7 +487,7 @@ export class PreviewAssetLoader {
         // which is exactly what a soft coloured puff is supposed to look like. A decode that fails
         // counts the same: either way the reader cannot see the texture, and needs to know that
         // rather than guess.
-        viewport.setParticleTextureMissing(name);
+        viewport.particles.setParticleTextureMissing(name);
 
         // And said in words, not only drawn. The marker tells you SOMETHING is missing at the place
         // it is missing from; the problems bar is what names the file. The server-side
@@ -581,12 +587,12 @@ export class PreviewAssetLoader {
 
             if (result.effect !== null) {
                 this.translatedNames.add(name);
-                viewport.applyTranslatedEffect(name, result.effect);
-                this.events.translated(viewport.translatedCoverage());
+                viewport.materials.applyTranslatedEffect(name, result.effect);
+                this.events.translated(viewport.materials.translatedCoverage());
 
                 // A sampler reading nothing draws black, which looks like a translation bug and is
                 // usually a texture that did not resolve. Say so rather than leave it on screen.
-                for (const problem of viewport.shaderTextureProblems()) {
+                for (const problem of viewport.materials.shaderTextureProblems()) {
                     this.events.problem("info", problem);
                 }
             } else if (result.missingIncludes.length === 0) {

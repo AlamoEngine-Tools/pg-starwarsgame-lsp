@@ -38,12 +38,12 @@ async function bend(): Promise<Bent> {
         const width = gl.drawingBufferWidth;
         const height = gl.drawingBufferHeight;
 
-        v.setHeat(true);
-        v.setHeatDebug(true);
+        v.environment.setHeat(true);
+        v.environment.setHeatDebug(true);
         v.environment.renderFrame();
         const field = new Uint8Array(4);
         gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, field);
-        v.setHeatDebug(false);
+        v.environment.setHeatDebug(false);
 
         v.renderer.setRenderTarget(null);
         v.renderer.render(v.scene, v.camera);

@@ -83,18 +83,6 @@ describe("ModelQueries", () => {
         ]);
     });
 
-    it("lists what hangs on each bone", () => {
-        const { queries } = queriesWith();
-
-        const byBone = queries.attachmentsByBone();
-
-        assert.deepEqual(
-            (byBone.get(1) ?? []).map((attachment) => attachment.kind),
-            ["mesh"],
-        );
-        assert.ok((byBone.get(1) ?? [])[0].label.includes("Barrel"));
-    });
-
     it("finds a bone in the world and remembers that it was asked for", () => {
         const { queries, noted } = queriesWith();
 

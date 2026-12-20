@@ -19,7 +19,7 @@ async function smokes(): Promise<Smoke[]> {
     return browser.execute(() => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
-        return (v.particleSystemIds() as string[])
+        return (v.particles.particleSystemIds() as string[])
             .filter((id) => id.startsWith("damagedSmoke:"))
             .map((id) => {
                 const entry = v.particles.particleSystems.get(id);

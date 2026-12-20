@@ -27,7 +27,7 @@ async function press(selector: string): Promise<void> {
 function clips(): Promise<string[]> {
     return browser.execute(() => {
         const v = (window as Debug).aetDebugViewport;
-        return ((v?.animationNames ?? []) as string[]).map((name) => name.toLowerCase());
+        return ((v?.animation.animationNames ?? []) as string[]).map((name) => name.toLowerCase());
     });
 }
 
@@ -111,7 +111,7 @@ async function animationLens(what: string): Promise<void> {
         async () =>
             browser.execute(() => {
                 const v = (window as Debug).aetDebugViewport;
-                return v !== undefined && v.parts.size > 0 && v.animationNames.length > 0;
+                return v !== undefined && v.parts.size > 0 && v.animation.animationNames.length > 0;
             }),
         { timeout: 120_000, timeoutMsg: `${what} or its clips did not load` },
     );
@@ -175,7 +175,7 @@ describe("PRV-102", () => {
             await press('.play-card .play-card-button[aria-label="Idle"]');
             await browser.waitUntil(
                 async () =>
-                    browser.execute(() => (window as Debug).aetDebugViewport.animationProgress().running as boolean),
+                    browser.execute(() => (window as Debug).aetDebugViewport.animation.animationProgress().running as boolean),
                 { timeout: 30_000, timeoutMsg: "A clip of the picked set did not start" },
             );
         });
@@ -198,7 +198,7 @@ describe("PRV-102", () => {
                 active: Array.from(document.querySelectorAll(".play-card.active .play-card-name")).map((name) =>
                     (name.textContent ?? "").trim(),
                 ),
-                running: (window as Debug).aetDebugViewport.animationProgress().running as boolean,
+                running: (window as Debug).aetDebugViewport.animation.animationProgress().running as boolean,
                 readout: (document.querySelector(".player-section .section-count")?.textContent ?? "").trim(),
             }));
             expect(playing).toEqual({ active: ["Rest pose"], running: false, readout: "no clip" });

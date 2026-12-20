@@ -104,9 +104,9 @@ export function useStoredState({
         const shown = storedSubjectRef.current?.shown ?? [];
 
         if (hidden.length > 0 || shown.length > 0) {
-            viewportRef.current?.setItemsVisible(hidden, false);
-            viewportRef.current?.setItemsVisible(shown, true);
-            setTreeItems(viewportRef.current?.treeItems() ?? []);
+            viewportRef.current?.rows.setItemsVisible(hidden, false);
+            viewportRef.current?.rows.setItemsVisible(shown, true);
+            setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
         }
     }, [
         treeItems,
@@ -174,8 +174,8 @@ export function useStoredState({
                 filterText: boneFilter,
                 filterMode: boneFilterMode,
                 collapsed: [...collapsed],
-                hidden: viewportRef.current?.hiddenItemIds() ?? [],
-                shown: viewportRef.current?.shownItemIds() ?? [],
+                hidden: viewportRef.current?.rows.hiddenItemIds() ?? [],
+                shown: viewportRef.current?.rows.shownItemIds() ?? [],
             } satisfies SubjectState,
         });
     }, [

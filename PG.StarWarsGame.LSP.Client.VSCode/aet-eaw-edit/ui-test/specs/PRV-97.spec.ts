@@ -19,13 +19,13 @@ async function shot(): Promise<Shot> {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const v = (window as any).aetDebugViewport;
         const p = v.camera.position;
-        const c = v.subjectSphere.center;
+        const c = v.cameraRig.subjectSphere.center;
         const dx = p.x - c.x;
         const dy = p.y - c.y;
         const dz = p.z - c.z;
         const degrees = 180 / Math.PI;
         return {
-            radii: Math.hypot(dx, dy, dz) / v.subjectSphere.radius,
+            radii: Math.hypot(dx, dy, dz) / v.cameraRig.subjectSphere.radius,
             pitch: Math.atan2(dy, Math.hypot(dx, dz)) * degrees,
             yaw: (((Math.atan2(dx, dz) * degrees) % 360) + 360) % 360,
         };
@@ -54,7 +54,7 @@ async function loaded(): Promise<void> {
         async () =>
             (await browser.execute(
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                () => ((window as any).aetDebugViewport?.subjectSphere?.radius ?? 0) > 1,
+                () => ((window as any).aetDebugViewport?.cameraRig.subjectSphere?.radius ?? 0) > 1,
             )) === true,
         { timeout: 120_000, timeoutMsg: "The unit never loaded" },
     );
