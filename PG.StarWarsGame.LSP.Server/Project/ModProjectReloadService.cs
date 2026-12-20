@@ -9,7 +9,6 @@ using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Lua.Analyzer;
 using PG.StarWarsGame.LSP.Server.Icons;
-using PG.StarWarsGame.LSP.Server.Localisation;
 using PG.StarWarsGame.LSP.Server.Startup;
 using PG.StarWarsGame.LSP.Server.Status;
 
@@ -231,7 +230,7 @@ public sealed class ModProjectReloadService : IModProjectReloadService
     {
         try
         {
-            await _luaAnalyzer!.ConfigureAsync(layers);
+            await _luaAnalyzer.ConfigureAsync(layers);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

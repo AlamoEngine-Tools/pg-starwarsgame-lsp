@@ -7,7 +7,6 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
@@ -389,7 +388,7 @@ public sealed class PreviewCacheBuilder(
             // to disk is converted again without a notification of its own.
             // ReSharper disable once AccessToDisposedClosure - the run is disposed before the source.
             if (fullBuild)
-                shown = progress.Begin(total, () => cancelled.Cancel());
+                shown = progress.Begin(total, cancelled.Cancel);
 
             while (!cancelled.IsCancellationRequested)
             {

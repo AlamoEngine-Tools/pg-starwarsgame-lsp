@@ -17,7 +17,7 @@ public sealed class SfxPercentageHandler : NumberValueHandlerBase
     protected override IEnumerable<XmlDiagnosticResult> HandlePrecise(
         XmlTagValueFact fact, string trimmed, double floatVal, DiagnosticsContext ctx)
     {
-        if (EngineNumber.TryParseInt(trimmed, out var value) && value >= 0 && value <= 100)
+        if (EngineNumber.TryParseInt(trimmed, out var value) && value is >= 0 and <= 100)
             return [];
 
         var corrected = ((int)Math.Clamp(Math.Truncate(floatVal), 0.0, 100.0)).ToString(CultureInfo.InvariantCulture);

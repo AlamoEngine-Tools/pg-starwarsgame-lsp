@@ -14,6 +14,7 @@ public sealed class LuaDebugSession : ILuaDebugSession
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan GoodbyeTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
     private readonly HashSet<int> _attached = [];
     private readonly SemaphoreSlim _commands = new(1, 1);
 
@@ -83,8 +84,6 @@ public sealed class LuaDebugSession : ILuaDebugSession
             }
         }
     }
-
-    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     public event Action<ScriptSuspendedMessage>? Suspended;
 

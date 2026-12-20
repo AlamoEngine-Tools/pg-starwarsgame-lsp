@@ -178,7 +178,7 @@ public sealed class CampaignStoryAttachmentRule(IStorySideNamesSource? sides = n
     private static void AddMixedFormsFact(List<Attachment> attachments, string campaignName,
         string documentUri, List<XmlFact> facts)
     {
-        if (!attachments.Any(a => a.FactionSpecific) || !attachments.Any(a => !a.FactionSpecific))
+        if (!attachments.Any(a => a.FactionSpecific) || attachments.All(a => a.FactionSpecific))
             return;
 
         var anchor = attachments[0];

@@ -64,8 +64,10 @@ internal sealed class FakeSync(ILanguageServerFacade server) : TextDocumentSyncH
             File.WriteAllText(marker, "crashed");
             // Later, not now: the publish above is written asynchronously, and exiting at once lost
             // it on a slower machine (CI), so the test saw nothing before the crash.
+            // ReSharper disable once MethodSupportsCancellation - the process exits; nothing is left to cancel.
             _ = Task.Run(async () =>
             {
+                // ReSharper disable once MethodSupportsCancellation - as above.
                 await Task.Delay(500);
                 Environment.Exit(3);
             });

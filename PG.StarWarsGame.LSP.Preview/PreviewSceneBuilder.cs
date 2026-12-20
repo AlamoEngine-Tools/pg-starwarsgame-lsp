@@ -37,6 +37,7 @@ public sealed class PreviewSceneBuilder(
     IGameAssetResolver assets,
     IMessageCatalog messages)
 {
+    // ReSharper disable once ReplaceWithPrimaryConstructorParameter - field initializers use it too (CS9124).
     private readonly IMessageCatalog _messages = messages;
     private readonly FactionSectionBuilder _factions = new(schema, tagSource);
     private readonly ReticleSectionBuilder _reticles = new(tagSource, messages);

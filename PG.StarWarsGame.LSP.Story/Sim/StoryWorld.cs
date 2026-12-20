@@ -29,7 +29,7 @@ public sealed record StoryWorld
 {
     public static readonly StoryWorld Empty = new();
 
-    public ImmutableDictionary<string, StoryPlanetFact> Planets { get; init; } =
+    public ImmutableDictionary<string, StoryPlanetFact> Planets { get; private init; } =
         ImmutableDictionary.Create<string, StoryPlanetFact>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Presence counts keyed by <see cref="UnitKey" />.</summary>
@@ -60,14 +60,14 @@ public sealed record StoryWorld
     ///     battle runs. Measured: the engine pauses gameplay for the choice but keeps servicing
     ///     the galactic story; a second link while one is pending queues nothing.
     /// </summary>
-    public string? PendingBattle { get; init; }
+    public string? PendingBattle { get; private init; }
 
     /// <summary>
     ///     Null while the choice waits; <see cref="StoryBattleChoice.Fight" /> once the fight
     ///     button was pressed (the battle starts), <see cref="StoryBattleChoice.AutoResolve" />
     ///     once the auto-resolve button was.
     /// </summary>
-    public string? PendingBattleChoice { get; init; }
+    public string? PendingBattleChoice { get; private init; }
 
     /// <summary>
     ///     The text key of the tutorial dialog a TUTORIAL_DIALOG reward put up, or null while none
@@ -78,7 +78,7 @@ public sealed record StoryWorld
     public string? TutorialDialog { get; init; }
 
     /// <summary>Counters keyed "name|faction": battlesWon, battlesLost, conquered, built.</summary>
-    public ImmutableDictionary<string, int> Counters { get; init; } =
+    private ImmutableDictionary<string, int> Counters { get; init; } =
         ImmutableDictionary.Create<string, int>(StringComparer.OrdinalIgnoreCase);
 
     public ImmutableHashSet<string> Objectives { get; init; } =
@@ -172,8 +172,8 @@ public static class StoryBattleChoice
 {
     public const string Fight = "fight";
     public const string AutoResolve = "autoResolve";
-    public const string FightButton = "choice_button_left";
-    public const string AutoResolveButton = "choice_button_right";
+    private const string FightButton = "choice_button_left";
+    private const string AutoResolveButton = "choice_button_right";
 
     /// <summary>The choice a press on the named component takes, or null for any other component.</summary>
     public static string? OfButton(string? component)

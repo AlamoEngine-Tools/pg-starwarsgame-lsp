@@ -360,7 +360,7 @@ public sealed class SymbolPreviews(
             .Where(d => d.Range.Start.Line >= location.Line && d.Range.Start.Line <= last)
             .Select(d => new PreviewEntry(d.Message.Text(), d.Code?.String)
             {
-                Location = new SymbolLocation(location.Uri, d.Range.Start.Line),
+                Location = location with { Line = d.Range.Start.Line },
                 Severity = d.Severity == DiagnosticSeverity.Error ? "error" : "warning"
             })
             .ToList();

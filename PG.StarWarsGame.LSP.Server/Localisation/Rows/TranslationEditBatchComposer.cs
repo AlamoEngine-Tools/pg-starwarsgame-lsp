@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using PG.Commons.Hashing;
 using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.LSP.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.Editing;
 

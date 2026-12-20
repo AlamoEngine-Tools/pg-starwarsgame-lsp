@@ -22,5 +22,6 @@ public interface IEditBatchComposer
     Task<ValidateEditBatchResult> ValidateAsync(EditBatchSubject subject, JArray commands, CancellationToken ct);
 
     /// <summary>The edit that writes the batch, or the command that stopped it.</summary>
+    // ReSharper disable once UnusedParameter.Global - an async member takes its cancellation, used or not.
     Task<ApplyEditBatchResult> ComposeAsync(EditBatchSubject subject, JArray commands, CancellationToken ct);
 }

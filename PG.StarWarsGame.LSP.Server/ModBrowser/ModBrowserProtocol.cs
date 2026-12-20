@@ -180,6 +180,7 @@ public sealed record SymbolGrid(string Page, IReadOnlyList<string> Files, string
 /// <summary>A story, as <c>aet/getStoryGraph</c> is asked for it.</summary>
 /// <param name="Campaign">The campaign.</param>
 /// <param name="Faction">The faction whose story it is; a campaign's factions are never merged.</param>
+[PublicAPI]
 public sealed record SymbolStoryTarget(string Campaign, string Faction)
 {
     /// <summary>The battle the story is cut down to, by its scope key; null for the whole story.</summary>

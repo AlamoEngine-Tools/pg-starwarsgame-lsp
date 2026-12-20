@@ -307,8 +307,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 var tagDef = _schema.GetTag(child.Name);
                 if (tagDef is null) continue;
 
-                if (tagDef.ReferenceKind == ReferenceKind.Enum &&
-                    tagDef.Enum?.Kind == EnumKind.DynamicXml)
+                if (tagDef is { ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.DynamicXml })
                 {
                     if (HasChildElement(child)) continue;
                     CollectEnumReferences(child, tagDef.Enum.Name, lineIndex, documentUri, references);

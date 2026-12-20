@@ -307,7 +307,7 @@ internal static class YamlSchemaParser
     {
         return raw switch
         {
-            string s when s.Length > 0 => [s],
+            string { Length: > 0 } s => [s],
             List<object> list => list.OfType<string>().ToList(),
             _ => []
         };

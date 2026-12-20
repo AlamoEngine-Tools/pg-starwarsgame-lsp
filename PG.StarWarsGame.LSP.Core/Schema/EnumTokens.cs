@@ -23,9 +23,12 @@ public static class EnumTokens
     /// <summary>Whether the tag's value names members of a schema-fixed enum, token by token.</summary>
     public static bool Applies(XmlTagDefinition tag)
     {
-        return tag is { ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.SchemaFixed }
-               && tag.ValueType is XmlValueType.NameReference or XmlValueType.NameReferenceList
-                   or XmlValueType.TypeReferenceList;
+        return tag is
+        {
+            ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.SchemaFixed,
+            ValueType: XmlValueType.NameReference or XmlValueType.NameReferenceList
+            or XmlValueType.TypeReferenceList
+        };
     }
 
     /// <summary>

@@ -20,7 +20,7 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 public static class StoryServiceExtensions
 {
     /// <summary>The campaign models, the story commands, the simulator and the story dialog language.</summary>
-    public static IServiceCollection AddStoryServices(this IServiceCollection services)
+    public static void AddStoryServices(this IServiceCollection services)
     {
         // Live chain problems (open-buffer-first, invalidated per document version); the
         // startup snapshot it also accepts only answers until the first real scan.
@@ -76,6 +76,5 @@ public static class StoryServiceExtensions
             sp.GetRequiredService<DialogDiagnosticsPublisher>());
         services.AddSingleton<IDiagnosticsRepublisher>(sp =>
             sp.GetRequiredService<DialogDiagnosticsPublisher>());
-        return services;
     }
 }

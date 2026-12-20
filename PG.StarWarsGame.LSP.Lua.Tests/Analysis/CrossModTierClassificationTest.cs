@@ -2,10 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
@@ -29,7 +27,6 @@ public sealed class CrossModTierClassificationTest
     private const string RootScriptUri = "file:///addon_mod/data/scripts/story/rootscript.lua";
     private const string RootLibUri = "file:///addon_mod/data/scripts/library/addonutils.lua";
 
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
     private static readonly ILuaApiSchemaProvider s_emptySchema = new LuaApiSchemaProvider([]);
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -84,7 +81,7 @@ public sealed class CrossModTierClassificationTest
             (BaseLibUri, MakeDoc(BaseLibUri, 1)),
             (RootScriptUri, MakeDoc(RootScriptUri, 2)));
 
-        var tier = LuaFileClassifier.GetTier(BaseLibUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(BaseLibUri, docs);
 
         Assert.Equal(LuaFileTier.Library, tier);
     }
@@ -97,7 +94,7 @@ public sealed class CrossModTierClassificationTest
             (BaseStandaloneUri, MakeDoc(BaseStandaloneUri, 1)),
             (RootScriptUri, MakeDoc(RootScriptUri, 2)));
 
-        var tier = LuaFileClassifier.GetTier(BaseStandaloneUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(BaseStandaloneUri, docs);
 
         Assert.Equal(LuaFileTier.Standalone, tier);
     }
@@ -110,7 +107,7 @@ public sealed class CrossModTierClassificationTest
             (BaseStandaloneUri, MakeDoc(BaseStandaloneUri, 1)),
             (RootScriptUri, MakeDoc(RootScriptUri, 2, "base_plan")));
 
-        var tier = LuaFileClassifier.GetTier(BaseStandaloneUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(BaseStandaloneUri, docs);
 
         Assert.Equal(LuaFileTier.Dependency, tier);
     }
@@ -124,7 +121,7 @@ public sealed class CrossModTierClassificationTest
             (RootScriptUri, MakeDoc(RootScriptUri, 2)),
             (RootLibUri, MakeDoc(RootLibUri, 2)));
 
-        var shared = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var shared = LuaFileClassifier.GetSharedUris(docs);
 
         Assert.Contains(BaseLibUri, shared);
         Assert.Contains(RootLibUri, shared);
@@ -150,7 +147,7 @@ public sealed class CrossModTierClassificationTest
         var index = BuildIndex(docs);
 
         var diagnostics = LuaGlobalScopeAnalyzer.Analyze(
-            RootScriptUri, rootText, index, s_emptySchema, s_fileHelper, TestCatalogues.English);
+            RootScriptUri, rootText, index, s_emptySchema, TestCatalogues.English);
 
         Assert.Contains(diagnostics, d =>
             d.Severity == DiagnosticSeverity.Warning &&
@@ -173,7 +170,7 @@ public sealed class CrossModTierClassificationTest
         var index = BuildIndex(docs);
 
         var diagnostics = LuaGlobalScopeAnalyzer.Analyze(
-            RootScriptUri, rootText, index, s_emptySchema, s_fileHelper, TestCatalogues.English);
+            RootScriptUri, rootText, index, s_emptySchema, TestCatalogues.English);
 
         Assert.DoesNotContain(diagnostics, d => d.Message.Text().Contains("Base_Plan"));
     }
@@ -194,7 +191,7 @@ public sealed class CrossModTierClassificationTest
         var index = BuildIndex(docs);
 
         var diagnostics = LuaGlobalScopeAnalyzer.Analyze(
-            RootScriptUri, rootText, index, s_emptySchema, s_fileHelper, TestCatalogues.English);
+            RootScriptUri, rootText, index, s_emptySchema, TestCatalogues.English);
 
         // No override warning - the dep-mod's standalone file is not in the shared URI set
         Assert.DoesNotContain(diagnostics, d =>

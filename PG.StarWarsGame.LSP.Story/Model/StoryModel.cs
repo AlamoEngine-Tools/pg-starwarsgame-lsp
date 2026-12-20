@@ -6,10 +6,7 @@ using PG.StarWarsGame.LSP.Core.Messages;
 namespace PG.StarWarsGame.LSP.Story.Model;
 
 /// <summary>A 0-based source span, possibly crossing lines.</summary>
-public sealed record StorySourceRange(int StartLine, int StartColumn, int EndLine, int EndColumn)
-{
-    public static readonly StorySourceRange None = new(-1, -1, -1, -1);
-}
+public sealed record StorySourceRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
 
 /// <summary>A single value token with its exact source span (rename/diagnostics anchor).</summary>
 public sealed record StoryToken(string Text, StorySourceRange Range);
@@ -42,6 +39,8 @@ public sealed record StoryEvent
     public required StorySourceRange Range { get; init; }
 
     public string? EventType { get; init; }
+
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global - the model keeps every tag an event declares.
     public string? EventFilter { get; init; }
 
     /// <summary>Every occurrence of an event param: the game adds each one's names to the list.</summary>

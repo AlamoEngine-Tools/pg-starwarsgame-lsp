@@ -3,7 +3,4 @@
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
-public sealed record GetBaselineEntriesResult(IReadOnlyList<BaselineEntry> Entries)
-{
-    public static readonly GetBaselineEntriesResult Empty = new([]);
-}
+public sealed record GetBaselineEntriesResult(IReadOnlyList<BaselineEntry> Entries);

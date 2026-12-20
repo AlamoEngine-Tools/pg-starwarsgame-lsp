@@ -27,7 +27,7 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 public static class CaseSensitiveTags
 {
     /// <summary>The consequence a tag-specific wording does not cover: the name is simply not this tag.</summary>
-    public const string GeneralConsequenceKey = "CaseSensitiveTags_NotThisTag";
+    private const string GeneralConsequenceKey = "CaseSensitiveTags_NotThisTag";
 
     /// <summary>What a mis-cased spelling does, by tag, where the engine does something specific.</summary>
     private static readonly Dictionary<string, string> Consequences = new(StringComparer.Ordinal)

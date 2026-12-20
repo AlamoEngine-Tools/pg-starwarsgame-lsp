@@ -13,7 +13,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules;
 /// </summary>
 public abstract class IncomeStreamRuleBase : IXmlCrossTagRule
 {
-    protected const string ElementName = "income_stream_ability";
+    private const string ElementName = "income_stream_ability";
     protected const string FavorsTag = "Split_Favors_Owner";
     protected const string AlliesTag = "Split_Income_With_Allies";
     protected const string FullAmountTag = "Full_Amount_To_Everyone";
@@ -68,7 +68,7 @@ public sealed class OwnerIncomeShareRule : IncomeStreamRuleBase
         var raw = node.InnerText.Trim();
         if (EngineNumber.ReadDouble(raw) is not { } value) return [];
 
-        if (value >= 0.0 && value < 1.0) return [];
+        if (value is >= 0.0 and < 1.0) return [];
 
         var (line, column, length) = XmlUtility.GetValuePosition(node, lineIndex);
 

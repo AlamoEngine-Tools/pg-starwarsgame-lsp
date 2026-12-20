@@ -14,7 +14,7 @@ internal static class LuaScriptClosure
 {
     /// <summary>The required files, transitively - the script itself not among them.</summary>
     public static IReadOnlySet<string> RequiredBy(string scriptUri,
-        IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper)
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         if (!documents.TryGetValue(scriptUri, out var script) || script.RequireArgs.IsDefaultOrEmpty)
             return new HashSet<string>();
@@ -23,7 +23,7 @@ internal static class LuaScriptClosure
             .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var closure = new HashSet<string>(
-            LuaTransitiveRequireResolver.GetTransitiveDependencies(direct, documents, fileHelper),
+            LuaTransitiveRequireResolver.GetTransitiveDependencies(direct, documents),
             StringComparer.OrdinalIgnoreCase);
         closure.Remove(scriptUri);
         return closure;

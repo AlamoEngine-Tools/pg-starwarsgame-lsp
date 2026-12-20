@@ -54,7 +54,7 @@ public sealed class StoryEventTags
     }
 
     /// <summary>Whether each occurrence of a tag adds to what the event holds instead of replacing it.</summary>
-    public static bool AddsToList(string tagName)
+    private static bool AddsToList(string tagName)
     {
         return tagName.Equals("Prereq", StringComparison.OrdinalIgnoreCase) ||
                tagName.Equals("Reward_Param_List", StringComparison.OrdinalIgnoreCase) ||

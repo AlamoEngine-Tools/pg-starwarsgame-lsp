@@ -414,7 +414,7 @@ public sealed class EffectiveObjectResolver : IEffectiveObjectSource
         if (single)
             provenance = VariantProvenance.Own;
         else if (string.Equals(a.OriginObjectId, topId, StringComparison.OrdinalIgnoreCase))
-            provenance = a.Mode == VariantMode.Merge && a.EverInBase ? VariantProvenance.Merged
+            provenance = a is { Mode: VariantMode.Merge, EverInBase: true } ? VariantProvenance.Merged
                 : a.EverInBase ? VariantProvenance.Overridden
                 : VariantProvenance.Added;
         else

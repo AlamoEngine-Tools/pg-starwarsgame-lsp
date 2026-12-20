@@ -27,8 +27,8 @@ public static class TargetGames
 /// <summary>How a project file spells a <see cref="TargetGame" />: exactly the schema's two values.</summary>
 public static class TargetGameNames
 {
-    public const string Eaw = "eaw";
-    public const string Foc = "foc";
+    private const string Eaw = "eaw";
+    private const string Foc = "foc";
 
     /// <summary>The game a project file's value names, or false for anything the schema refuses.</summary>
     public static bool TryParse(string? value, out TargetGame game)

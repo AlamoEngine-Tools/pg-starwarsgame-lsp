@@ -19,7 +19,7 @@ namespace PG.StarWarsGame.LSP.Server.Preview;
 public static class PreviewServiceExtensions
 {
     /// <summary>The previews: the scenes, the converted models and their cache, and the particle files' problems.</summary>
-    public static IServiceCollection AddPreviewServices(this IServiceCollection services)
+    public static void AddPreviewServices(this IServiceCollection services)
     {
         // Particle files into the Problems view, on "Re-validate Workspace" only.
         services.AddSingleton<ParticleFileDiagnosticsPublisher>();
@@ -93,6 +93,5 @@ public static class PreviewServiceExtensions
                 sp.GetRequiredService<IStartupGate>(),
                 method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
                 sp.GetRequiredService<ILogger<PreviewSceneChangeNotifier>>()));
-        return services;
     }
 }

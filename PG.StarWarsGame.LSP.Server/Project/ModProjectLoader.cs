@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AET.Modinfo.Spec;
+using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Persistence;
@@ -461,12 +462,14 @@ public sealed class ModProjectLoader
 
     // The shapes below are filled by System.Text.Json; their setters have no caller in the code.
     // ReSharper disable UnusedAutoPropertyAccessor.Local
+    [PublicAPI]
     private sealed class IconsDto
     {
         public string? MegaTexture { get; init; }
         public IReadOnlyList<string>? SourceRoots { get; init; }
     }
 
+    [PublicAPI]
     private sealed class DirectoryMapDto
     {
         public IReadOnlyList<string>? Xml { get; init; }
@@ -477,11 +480,13 @@ public sealed class ModProjectLoader
         public IReadOnlyList<string>? StoryDialog { get; init; }
     }
 
+    [PublicAPI]
     private sealed class ProjectReferenceDto
     {
         public string? Path { get; init; }
     }
 
+    [PublicAPI]
     private sealed class LocalisationDto
     {
         public string? Type { get; init; }
@@ -489,6 +494,7 @@ public sealed class ModProjectLoader
         public CreditsDto? Credits { get; init; }
     }
 
+    [PublicAPI]
     private sealed class CreditsDto
     {
         public string? Detection { get; init; }

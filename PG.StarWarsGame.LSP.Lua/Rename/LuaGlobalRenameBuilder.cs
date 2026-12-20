@@ -99,7 +99,7 @@ public static class LuaGlobalRenameBuilder
         return string.Equals(name, id, StringComparison.Ordinal);
     }
 
-    internal static LspRange? FindFunctionNameRange(SyntaxTree tree, string globalName)
+    private static LspRange? FindFunctionNameRange(SyntaxTree tree, string globalName)
     {
         var root = tree.GetRoot();
 
@@ -120,7 +120,7 @@ public static class LuaGlobalRenameBuilder
     }
 
     /// <summary>Every place <paramref name="tree" /> names the global <paramref name="id" />; a local of that name is not it.</summary>
-    internal static IEnumerable<LspRange> GlobalUses(SyntaxTree tree, string id)
+    private static IEnumerable<LspRange> GlobalUses(SyntaxTree tree, string id)
     {
         var script = new Script([tree]);
         foreach (var name in tree.GetRoot().DescendantNodes().OfType<IdentifierNameSyntax>())

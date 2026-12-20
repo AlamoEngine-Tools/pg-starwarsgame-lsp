@@ -39,12 +39,13 @@ internal static class LuaStorySymbolCollector
                     break;
                 }
                 // Nested form (vanilla): Definitions = { StoryModeEvents = { ... } }
-                case IdentifierKeyedTableFieldSyntax { Value: TableConstructorExpressionSyntax nested } field
-                    when field.Identifier.Text == "StoryModeEvents":
+                case IdentifierKeyedTableFieldSyntax
+                {
+                    Identifier.Text: "StoryModeEvents", Value: TableConstructorExpressionSyntax nested
+                }:
                     EmitEventKeyReferences(nested, documentUri, references);
                     break;
-                case FunctionCallExpressionSyntax call
-                    when call.Expression is IdentifierNameSyntax { Name: "Story_Event" }:
+                case FunctionCallExpressionSyntax { Expression: IdentifierNameSyntax { Name: "Story_Event" } } call:
                 {
                     if (TryExtractFirstStringArgument(call) is not var (id, line, column)) break;
                     if (!seenNotifications.Add(id)) break;

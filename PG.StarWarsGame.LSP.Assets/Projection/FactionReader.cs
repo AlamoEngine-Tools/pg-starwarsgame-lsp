@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Assets.Projection;
 public static class FactionReader
 {
     /// <summary>The classification the projector maps to the Faction type.</summary>
-    public const string Classification = "FACTION";
+    private const string Classification = "FACTION";
 
     // The registry lists XML-directory-relative names; the repository wants the game path, in the
     // spelling the engine's own object locations use.

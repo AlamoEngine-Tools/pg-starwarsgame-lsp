@@ -451,7 +451,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
     // Brings the instance's files and library in line with the index; true when the library changed.
     private bool Sync(Instance instance, GameIndex index)
     {
-        var tree = LuaRequireTree.Of(instance.Uri, index.Documents, _fileHelper);
+        var tree = LuaRequireTree.Of(instance.Uri, index.Documents);
         var wanted = new HashSet<string>(tree.Files, DocumentUris.Comparer);
 
         foreach (var file in instance.Held.Keys.Where(f => !wanted.Contains(f)).ToList())

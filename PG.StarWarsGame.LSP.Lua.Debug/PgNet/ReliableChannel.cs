@@ -10,7 +10,7 @@ public sealed class ReliableChannel : IReliableChannel
     public const int DirectSendThresholdBytes = 0x495;
 
     /// <summary>Each chunk carries this many payload bytes after its 6-byte marker.</summary>
-    public const int ChunkDataBytes = DirectSendThresholdBytes - 6;
+    private const int ChunkDataBytes = DirectSendThresholdBytes - 6;
 
     /// <summary>Marks a descriptor or chunk of a split payload.</summary>
     public const uint SequencerMagic = 0x49960201;

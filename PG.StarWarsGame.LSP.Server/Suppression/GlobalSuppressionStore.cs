@@ -17,11 +17,11 @@ namespace PG.StarWarsGame.LSP.Server.Suppression;
 public sealed class SuppressionEntry
 {
     /// <summary>Wire form of a <see cref="SuppressionMatcher" />: an id or <c>aetswg-000-*</c>.</summary>
-    public string Id { get; set; } = string.Empty;
+    public string Id { get; init; } = string.Empty;
 
     /// <summary>Free text explaining the decision. Never read back - it is there for the next reader.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Reason { get; set; }
+    public string? Reason { get; init; }
 }
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class SuppressionEntry
 /// </summary>
 public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly AetswgSidecarLocator _locator;
     private readonly ILogger<GlobalSuppressionStore> _logger;
     private readonly IMessageCatalog _messages;

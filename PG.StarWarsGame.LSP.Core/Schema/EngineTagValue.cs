@@ -22,7 +22,7 @@ namespace PG.StarWarsGame.LSP.Core.Schema;
 public static class EngineTagValue
 {
     /// <summary>The one spelled-out value the parser withholds, compared byte for byte.</summary>
-    public const string Placeholder = "TBD";
+    private const string Placeholder = "TBD";
 
     /// <summary>Whether the game maps nothing from this value: blank, or exactly <see cref="Placeholder" />.</summary>
     public static bool IsWithheld(string? value)

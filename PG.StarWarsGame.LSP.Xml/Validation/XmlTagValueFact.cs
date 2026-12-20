@@ -27,7 +27,7 @@ public sealed record XmlTagValueFact(
     ///     Where the value goes on after each comment inside it. <see cref="RawValue" /> is the value as
     ///     the game reads it, without them.
     /// </summary>
-    public IReadOnlyList<(int Offset, int Line, int Column)> Continuations { get; init; } = [];
+    private IReadOnlyList<(int Offset, int Line, int Column)> Continuations { get; init; } = [];
 
     /// <summary>The observation of <paramref name="node" />'s trimmed value; null when it has none.</summary>
     internal static XmlTagValueFact? Of(

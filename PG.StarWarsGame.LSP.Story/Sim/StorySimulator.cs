@@ -231,7 +231,7 @@ public sealed partial class StorySimulator
     /// <summary>The battle this simulator runs, as the plots feed keys it, or null for the galactic story.</summary>
     public string? Scope { get; }
 
-    public StorySimOptions Options { get; }
+    private StorySimOptions Options { get; }
 
     /// <summary>
     ///     What a battle can write into the shared flag table: every flag its events' SET_FLAG and
@@ -285,10 +285,13 @@ public sealed partial class StorySimulator
                 Flags = flags ?? StoryRuntimeState.Initial.Flags
             },
             AssumeMediaCompletes = assumeMediaCompletes ?? Options.AssumeMediaCompletes,
-            Log = ImmutableList.Create(Scope is null
+            Log =
+            [
+                Scope is null
                     ? _messages.Format("StorySim_SimulationStarted")
-                    : _messages.Format("StorySim_BattleStarted", Scope))
-                .AddRange(_startupNotes)
+                    : _messages.Format("StorySim_BattleStarted", Scope),
+                .. _startupNotes
+            ]
         };
 
         // The parser arms every event that has no prereq line; everything else waits for a push.

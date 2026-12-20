@@ -77,7 +77,7 @@ public sealed class XmlStructureHandler : XmlDiagnosticsHandler<XmlStructureFact
             // Demoted: EaW reads the file, so nothing is lost in an EaW project.
             return
             [
-                new XmlDiagnosticResult(ctx.Messages.Format(new CatalogueText(key, fact.Reason.Args)), Id: id,
+                new XmlDiagnosticResult(ctx.Messages.Format(fact.Reason with { Key = key }), Id: id,
                     Level: DiagnosticLevel.Warning)
             ];
 

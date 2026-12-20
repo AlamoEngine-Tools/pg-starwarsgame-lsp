@@ -21,7 +21,7 @@ public static class StoryThreadParser
         return Parse(ParsedXmlDocument.Parse(text), documentUri);
     }
 
-    public static StoryThread Parse(ParsedXmlDocument document, string documentUri)
+    private static StoryThread Parse(ParsedXmlDocument document, string documentUri)
     {
         var events = new List<StoryEvent>();
         var problems = new List<StoryParseProblem>();

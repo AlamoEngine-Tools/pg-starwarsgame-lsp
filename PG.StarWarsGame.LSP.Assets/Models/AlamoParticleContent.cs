@@ -8,6 +8,7 @@ using JetBrains.Annotations;
 namespace PG.StarWarsGame.LSP.Assets.Models;
 
 /// <summary>The shape a randomised emitter property is drawn from.</summary>
+[PublicAPI]
 public enum AlamoSpawnShape
 {
     /// <summary>One exact value, not random at all.</summary>
@@ -84,6 +85,7 @@ public sealed record AlamoTrack(
 /// <summary>
 ///     How a sub-mesh's particles composite. Ordinals are the values stored in the file.
 /// </summary>
+[PublicAPI]
 public enum AlamoParticleBlendMode
 {
     None = 0,
@@ -103,6 +105,7 @@ public enum AlamoParticleBlendMode
 }
 
 /// <summary>What a particle does when it reaches the ground.</summary>
+[PublicAPI]
 public enum AlamoGroundBehavior
 {
     None = 0,
@@ -112,6 +115,7 @@ public enum AlamoGroundBehavior
 }
 
 /// <summary>Whether and how an emitter spawns particles from a mesh's geometry.</summary>
+[PublicAPI]
 public enum AlamoEmitFromMesh
 {
     Disabled = 0,

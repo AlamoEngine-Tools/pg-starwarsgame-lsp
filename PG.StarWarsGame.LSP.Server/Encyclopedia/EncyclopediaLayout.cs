@@ -115,6 +115,7 @@ public sealed record EncyclopediaTextStyle(
 /// <param name="RightText">Right-hand rows (<c>encyclopedia_right_text</c>).</param>
 /// <param name="CenterText">Centred rows (<c>encyclopedia_center_text</c>).</param>
 /// <param name="CostText">Cost row (<c>encyclopedia_cost_text</c>).</param>
+[PublicAPI]
 public sealed record EncyclopediaLayout(
     double Width,
     double RowHeight,

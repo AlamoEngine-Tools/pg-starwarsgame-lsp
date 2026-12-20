@@ -510,9 +510,11 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
     private static JToken? BuildDiagnosticData(XmlDiagnosticResult result)
     {
-        if (result.SuggestedFix is null && result.CreateLocalisationKey is null &&
-            result.SquadronSyncJson is null && !result.RemoveRedundantOverride &&
-            !result.OfferRemoveEarlierDuplicates && result.EngineRepair is null)
+        if (result is
+            {
+                SuggestedFix: null, CreateLocalisationKey: null, SquadronSyncJson: null,
+                RemoveRedundantOverride: false, OfferRemoveEarlierDuplicates: false, EngineRepair: null
+            })
             return null;
 
         var obj = new JObject();

@@ -19,12 +19,6 @@ public sealed record PreviewAssetIdentity(GameAssetLocation Location, string Has
 public interface IPreviewAssetFingerprints
 {
     /// <summary>
-    ///     Raised after <see cref="Forget" />, once per call: an open preview asks for its assets
-    ///     again, and gets the ones that changed.
-    /// </summary>
-    event Action? Changed;
-
-    /// <summary>
     ///     Where a path resolves and the hash of what is there, or null when it resolves nowhere.
     ///     A loose file already hashed is not read again while its stamp stands.
     /// </summary>
@@ -77,6 +71,10 @@ public sealed class PreviewAssetFingerprints(IGameAssetResolver assets, IFileHel
     /// <summary>How often a change was reported for a file.</summary>
     private readonly ConcurrentDictionary<string, int> _reported = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    ///     Raised after <see cref="Forget" />, once per call: an open preview asks for its assets
+    ///     again, and gets the ones that changed.
+    /// </summary>
     public event Action? Changed;
 
     public PreviewAssetIdentity? Identify(string gameRelativePath)

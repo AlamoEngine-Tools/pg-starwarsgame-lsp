@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using JetBrains.Annotations;
 using Newtonsoft.Json;
 
 namespace PG.StarWarsGame.LSP.Preview;
@@ -42,6 +43,7 @@ public sealed record PreviewVector3(float X, float Y, float Z);
 ///     The proxies the prop's own model carries - a burning piece of debris trails its own fire.
 ///     See <see cref="PreviewDeathClone" /> for how the client reads their <c>PartId</c>.
 /// </param>
+[PublicAPI]
 public sealed record PreviewBreakoffProp(
     string Id,
     string? ModelRef,
@@ -142,6 +144,7 @@ public sealed record PreviewSpinAway(
 ///     cannot know what the client will call the instance it loads. It is a descriptor of a model,
 ///     and the client rewrites both it and the ids when it puts one in the scene.
 /// </param>
+[PublicAPI]
 public sealed record PreviewDeathClone(
     string? DamageType,
     string ObjectId,

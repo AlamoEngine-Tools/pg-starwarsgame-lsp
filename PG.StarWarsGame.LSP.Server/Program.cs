@@ -16,7 +16,7 @@ using Serilog;
 // The rule catalogue for the documentation site: standard output holds the JSON and nothing else.
 if (args.Contains(RuleCatalogue.Argument))
 {
-    using var output = Console.OpenStandardOutput();
+    await using var output = Console.OpenStandardOutput();
     RuleCatalogue.Write(output, ResxMessageCatalog.Server("en"));
     return;
 }

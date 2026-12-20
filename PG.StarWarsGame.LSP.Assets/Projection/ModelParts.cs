@@ -37,7 +37,7 @@ public static class ModelParts
     }
 
     /// <summary>Whether the mesh is drawn as a surface at all.</summary>
-    public static bool IsSurface(AlamoMesh mesh)
+    private static bool IsSurface(AlamoMesh mesh)
     {
         return mesh.SubMeshes.Any(sub => !NeverShownMaterials.Any(token =>
             sub.Shader.Contains(token, StringComparison.OrdinalIgnoreCase)));

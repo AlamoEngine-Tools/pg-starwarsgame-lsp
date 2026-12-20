@@ -203,6 +203,7 @@ public sealed record StorySimStopParams(string Campaign, string Faction, string?
     : IStorySimRequest;
 
 [Method("aet/storySimGetState", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimGetStateParams(string Campaign, string Faction, int SinceSeq = 0, string? Scope = null)
     : IStorySimRequest;
 
@@ -216,6 +217,7 @@ public sealed record StorySimSatisfyTriggerParams(
     : IStorySimRequest;
 
 [Method("aet/storySimSetFlag", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimSetFlagParams(
     string Campaign,
     string Faction,
@@ -240,6 +242,7 @@ public sealed record StorySimAdvanceClockParams(
 ///     after all (false): it stays armed but leaves the decision list.
 /// </summary>
 [Method("aet/storySimRuleOut", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimRuleOutParams(
     string Campaign,
     string Faction,
@@ -250,6 +253,7 @@ public sealed record StorySimRuleOutParams(
     : IStorySimRequest;
 
 [Method("aet/storySimLuaNotify", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimLuaNotifyParams(
     string Campaign,
     string Faction,
@@ -290,6 +294,7 @@ public sealed record StorySimWorldParams(
     : IStorySimRequest;
 
 [Method("aet/storySimBreakpoints", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimBreakpointsParams(
     string Campaign,
     string Faction,
@@ -299,6 +304,7 @@ public sealed record StorySimBreakpointsParams(
 
 /// <summary>The running session's options, changed from the next tick on. See StorySimStateDto.AssumeMediaCompletes.</summary>
 [Method("aet/storySimOptions", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimOptionsParams(
     string Campaign,
     string Faction,
@@ -326,6 +332,7 @@ public sealed record StorySimResolveBattleParams(
 ///     the pre-battle autosave. <c>Battle</c> is the battle's key; <c>Scope</c> the asking panel's.
 /// </summary>
 [Method("aet/storySimRetryBattle", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record StorySimRetryBattleParams(
     string Campaign,
     string Faction,

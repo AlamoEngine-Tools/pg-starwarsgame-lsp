@@ -29,7 +29,7 @@ public sealed class XmlDiagnosticsHandlerRegistry : IXmlDiagnosticsHandlerRegist
 
     public IEnumerable<XmlDiagnosticResult> Dispatch(XmlFact fact, DiagnosticsContext ctx)
     {
-        if (fact is XmlTagValueFact tvf && tvf.Tag.ValidationOverride is { } ov)
+        if (fact is XmlTagValueFact { Tag.ValidationOverride: { } ov })
         {
             var defaultHandlers = _byFactType[fact.GetType()];
             _byValidationId.TryGetValue(ov.ValidationId, out var namedList);

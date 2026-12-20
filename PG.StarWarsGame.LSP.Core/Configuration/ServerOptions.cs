@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Text.Json;
+using JetBrains.Annotations;
 
 namespace PG.StarWarsGame.LSP.Core.Configuration;
 
@@ -10,6 +11,7 @@ namespace PG.StarWarsGame.LSP.Core.Configuration;
 ///     Defaults are suitable for normal operation; use <see cref="WithDebugger" /> to disable all
 ///     timeouts when the process is launched under a debugger.
 /// </summary>
+[PublicAPI]
 public sealed record ServerOptions
 {
     public static readonly ServerOptions Default = new();

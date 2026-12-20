@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JetBrains.Annotations;
 
 namespace PG.StarWarsGame.LSP.Lua.Schema;
 
@@ -54,6 +55,7 @@ public sealed record LuaEntryPoint(
 
     private sealed record EntryPointFile(List<EntryPointRow> EntryPoints);
 
+    [PublicAPI]
     private sealed record EntryPointRow(
         string? Name,
         LuaEntryPointCaller Caller,

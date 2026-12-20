@@ -13,7 +13,6 @@ using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using PG.StarWarsGame.LSP.Server.Localisation.Rows;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Localisation;
@@ -176,7 +175,7 @@ public sealed class CreateLocalisationLanguageFileHandler
         {
             var model = _datExporter.Export(db, language);
             var fs = _fileHelper.FileSystem;
-            using var stream = fs.File.Create(targetPath);
+            await using var stream = fs.File.Create(targetPath);
             _datFileService.CreateDatBinary(stream, model, model.Layout);
             return true;
         }

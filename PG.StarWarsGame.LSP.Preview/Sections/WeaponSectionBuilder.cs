@@ -6,8 +6,6 @@ using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -218,6 +216,6 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
     /// <summary>The <c>Fire_When_*</c> gates this hardpoint sets.</summary>
     private static List<string> FireModes(EffectiveObject effective)
     {
-        return [.. FireModeTags.Where(tag => effective.BoolOf(tag))];
+        return [.. FireModeTags.Where(effective.BoolOf)];
     }
 }

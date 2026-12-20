@@ -55,6 +55,6 @@ public static class ServerLogLevel
     /// </remarks>
     public static ILoggingBuilder Apply(ILoggingBuilder builder, LogLevel level)
     {
-        return builder.SetMinimumLevel(level).AddFilter((string?)null, level);
+        return builder.SetMinimumLevel(level).AddFilter(null, level);
     }
 }

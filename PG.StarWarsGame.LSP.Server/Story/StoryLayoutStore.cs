@@ -69,7 +69,7 @@ public interface IStoryLayoutStore
 /// </summary>
 public sealed class StoryLayoutStore : IStoryLayoutStore
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly ProjectDocumentKeys _keys;
     private readonly SidecarStore<StoryLayoutDocument.Payload> _store;
 

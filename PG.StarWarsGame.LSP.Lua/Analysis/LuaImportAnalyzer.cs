@@ -7,7 +7,6 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
@@ -16,28 +15,26 @@ internal static class LuaImportAnalyzer
 {
     private static readonly LuaParseOptions s_parseOptions = new(LuaSyntaxOptions.Lua51);
 
-    public static IReadOnlyList<LspDiagnostic> Analyze(
-        string documentUri, string text, IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper,
+    public static IReadOnlyList<LspDiagnostic> Analyze(string text,
+        IReadOnlyDictionary<string, DocumentIndex> documents,
         IMessageCatalog messages, AssetNameTable? names = null)
     {
-        return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), documents, fileHelper,
+        return Analyze(LuaSyntaxTree.ParseText(text, s_parseOptions), documents,
             messages, names ?? AssetNameTable.Empty);
     }
 
     /// <summary>The unresolved requires of a script.</summary>
-    /// <param name="documentUri">The script.</param>
-    /// <param name="tree">Its syntax tree.</param>
+    /// <param name="tree">The script's syntax tree.</param>
     /// <param name="documents">Every indexed document: the project's and its dependencies'.</param>
-    /// <param name="fileHelper">The URI normalization of the server.</param>
     /// <param name="messages">The message catalogue.</param>
     /// <param name="names">
     ///     The resolver's name table, which names every script the game ships (#498). The game packs its
     ///     Lua libraries into its archives, so a mod that requires one carries no copy of it and no
     ///     document is indexed for it - the game loads it all the same.
     /// </param>
-    public static IReadOnlyList<LspDiagnostic> Analyze(
-        string documentUri, SyntaxTree tree, IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper, IMessageCatalog messages, AssetNameTable names)
+    public static IReadOnlyList<LspDiagnostic> Analyze(SyntaxTree tree,
+        IReadOnlyDictionary<string, DocumentIndex> documents,
+        IMessageCatalog messages, AssetNameTable names)
     {
         var root = tree.GetRoot();
         var diagnostics = new List<LspDiagnostic>();

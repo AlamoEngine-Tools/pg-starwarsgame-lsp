@@ -2,9 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
@@ -15,7 +13,6 @@ public sealed class LuaTransitiveRequireResolverTest
     private const string UriB = "file:///mod/data/scripts/library/b.lua";
     private const string UriC = "file:///mod/data/scripts/library/c.lua";
     private const string UriD = "file:///mod/data/scripts/library/d.lua";
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     // Build a DocumentIndex whose RequireArgs are set to the provided raw args.
     private static DocumentIndex MakeDoc(string uri, params string[] requireArgs)
@@ -37,7 +34,7 @@ public sealed class LuaTransitiveRequireResolverTest
         IReadOnlySet<string> seeds,
         IReadOnlyDictionary<string, DocumentIndex> docs)
     {
-        return LuaTransitiveRequireResolver.GetTransitiveDependencies(seeds, docs, s_fileHelper);
+        return LuaTransitiveRequireResolver.GetTransitiveDependencies(seeds, docs);
     }
 
     private static HashSet<string> Seeds(params string[] uris)

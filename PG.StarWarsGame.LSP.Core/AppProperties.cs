@@ -1,9 +1,9 @@
-﻿// // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
-// // Licensed under the MIT license. See LICENSE file in the project root for details.
+﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for details.
 
 namespace PG.StarWarsGame.LSP.Core;
 
-public sealed class AppProperties
+public static class AppProperties
 {
     /// <summary>
     ///     The <c>source</c> every diagnostic this server publishes is stamped with.

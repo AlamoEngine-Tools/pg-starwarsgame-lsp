@@ -53,7 +53,7 @@ public static class EmmyLuaAnnotationParser
         var parts = line["@param".Length..].TrimStart().Split(s_spaceSep, 3, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 1)
         {
-            result = default!;
+            result = null!;
             return false;
         }
 
@@ -73,7 +73,7 @@ public static class EmmyLuaAnnotationParser
         var parts = line["@return".Length..].TrimStart().Split(s_spaceSep, 3, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 1)
         {
-            result = default!;
+            result = null!;
             return false;
         }
 

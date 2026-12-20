@@ -107,6 +107,7 @@ public sealed record ClearPreviewCacheResult(int Removed);
 /// </param>
 /// <param name="Done">Models converted so far.</param>
 /// <param name="Total">Models the build set out to convert, which grows when a subject is opened.</param>
+[PublicAPI]
 public sealed record PreviewCacheBuildProgress(string State, int Done, int Total);
 
 /// <summary>Request for one model's geometry as a glTF binary.</summary>
@@ -168,6 +169,7 @@ public sealed record PreviewTransfer(string Pipe, string Id, long Length, string
 
 /// <summary>Request for what is inside one model, for the inspector.</summary>
 [Method("aet/getModelDetail", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetModelDetailParams : IRequest<GetModelDetailResult>
 {
     /// <summary>The model reference as it appears in <see cref="PreviewPart.ModelRef" />.</summary>
@@ -304,6 +306,7 @@ public sealed record GetParticleSystemResult(
 
 /// <summary>Request for one shader's source text.</summary>
 [Method("aet/getShaderSource", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetShaderSourceParams : IRequest<GetShaderSourceResult>
 {
     /// <summary>The shader's bare file name, e.g. <c>MeshBump.fx</c> or an included <c>.fxh</c>.</summary>
@@ -403,6 +406,7 @@ public sealed record GetSoundResult(
 
 /// <summary>Request for what an SFX event plays (#499): its effective lists, presets copied.</summary>
 [Method("aet/getSfxEvent", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
 {
     /// <summary>The event's name.</summary>
@@ -421,6 +425,7 @@ public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
 /// <param name="PreSamples">The <c>Pre_Samples</c>, of which at most one plays before the primary.</param>
 /// <param name="Samples">The <c>Samples</c>, of which one plays.</param>
 /// <param name="PostSamples">The <c>Post_Samples</c>, of which at most one plays after the primary.</param>
+[PublicAPI]
 public sealed record GetSfxEventResult(
     bool Found,
     string Name,
@@ -440,4 +445,5 @@ public sealed record GetSfxEventResult(
 }
 
 /// <summary>A sample's text: its <c>Text_ID</c> key, and the text the project's localisation holds for it.</summary>
+[PublicAPI]
 public sealed record SampleText(string Key, string? Text);

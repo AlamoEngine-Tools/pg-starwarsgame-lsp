@@ -8,7 +8,7 @@ namespace PG.StarWarsGame.LSP.Xml;
 
 public abstract class XmlHandlerContextBase
 {
-    public XmlHandlerContextBase(string documentUri, GameIndex index, ISchemaProvider schema)
+    protected XmlHandlerContextBase(string documentUri, GameIndex index, ISchemaProvider schema)
     {
         DocumentUri = documentUri;
         Index = index;

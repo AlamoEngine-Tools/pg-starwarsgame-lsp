@@ -82,7 +82,7 @@ public sealed class FileHelper : IFileHelper
     }
 
     // Case-insensitive path traversal so game files with mixed case work on Linux too.
-    public string? TraverseCaseInsensitive(IFileSystem fs, string dir, string[] parts)
+    private string? TraverseCaseInsensitive(IFileSystem fs, string dir, string[] parts)
     {
         var current = dir;
         for (var i = 0; i < parts.Length; i++)

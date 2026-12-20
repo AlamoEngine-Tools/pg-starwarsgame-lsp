@@ -8,7 +8,6 @@ using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Icons;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
 

@@ -138,7 +138,7 @@ public sealed class ExportLocalisationToDatHandler
             var stem = isCredits ? "creditstext" : "mastertextfile";
             var outPath = fs.Path.Combine(
                 dir, $"{stem}_{lang.LanguageIdentifier.ToLowerInvariant()}.dat");
-            using var outStream = fs.File.Create(outPath);
+            await using var outStream = fs.File.Create(outPath);
             _datFileService.CreateDatBinary(outStream, model, model.Layout);
             written.Add(outPath);
         }

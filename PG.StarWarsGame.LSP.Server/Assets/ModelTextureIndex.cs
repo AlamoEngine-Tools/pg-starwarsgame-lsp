@@ -47,8 +47,6 @@ public sealed class ModelTextureIndex(
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _cache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly IGameIndexService _index = index;
-
     /// <summary>Models answered by parsing rather than by the catalog; one changed on disk is forgotten.</summary>
     public CacheStatistics Snapshot()
     {
@@ -71,7 +69,7 @@ public sealed class ModelTextureIndex(
         // A model ABSENT from the catalog is not a model with no textures: it may be packed in an
         // archive nothing has scanned, or named in a way the catalog does not key. Those fall
         // through to the parse below, so the answer is never weakened - only its cost.
-        if (_index.Current.ModelTextures.TryGetValue(ModelBoneKey.From(reference), out var known))
+        if (index.Current.ModelTextures.TryGetValue(ModelBoneKey.From(reference), out var known))
             return known;
 
         return _cache.GetOrAdd(reference, Read);

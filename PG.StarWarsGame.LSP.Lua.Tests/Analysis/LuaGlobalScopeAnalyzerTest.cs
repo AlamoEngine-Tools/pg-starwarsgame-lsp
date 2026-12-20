@@ -2,11 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 using PG.StarWarsGame.LSP.Lua.Schema;
 
@@ -17,8 +15,6 @@ public sealed class LuaGlobalScopeAnalyzerTest
     private const string CurrentUri = "file:///mod/data/scripts/story/myscript.lua";
     private const string LibUri = "file:///mod/data/scripts/library/mylib.lua";
     private const string OtherUri = "file:///mod/data/scripts/miscellaneous/other.lua";
-
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     private static readonly ILuaApiSchemaProvider EmptySchema =
         new LuaApiSchemaProvider([]);
@@ -54,7 +50,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_EmptyDocument_NoDiagnostics()
     {
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "", GameIndex.Empty, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "", GameIndex.Empty, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -66,7 +62,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             local x = 1
                             local function Helper() return x end
                             """;
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, GameIndex.Empty, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, GameIndex.Empty, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -79,7 +75,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                                 print(k, v)
                             end
                             """;
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, GameIndex.Empty, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, GameIndex.Empty, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -91,7 +87,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         // define the same name does not make the standard library something to require.
         var schema = new LuaApiSchemaProvider(["function tostring(v) end\n"]);
         var index = AddCurrentDoc(IndexWithLibGlobal("tostring"));
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "local s = tostring(1)", index, schema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "local s = tostring(1)", index, schema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -107,7 +103,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             new LuaStubFile("pgbase.d.lua", "---@param time number\nfunction Sleep(time) end\n")
         ]);
         var index = AddCurrentDoc(IndexWithLibGlobal("Sleep", "file:///mod/data/scripts/library/pgbase.lua"));
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "Sleep(1)", index, schema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "Sleep(1)", index, schema,
             TestCatalogues.English);
         var diagnostic = Assert.Single(result);
         Assert.Contains("Sleep", diagnostic.Message.Text());
@@ -123,7 +119,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         // without a declaration `math` is whatever a library file makes it.
         var index = AddCurrentDoc(IndexWithLibGlobal("math"));
         var result =
-            LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "local x = math.floor(1.5)", index, EmptySchema, s_fileHelper,
+            LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "local x = math.floor(1.5)", index, EmptySchema,
                 TestCatalogues.English);
         Assert.Single(result);
     }
@@ -149,7 +145,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             };
         }
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var missing = Assert.Single(result, d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
@@ -161,7 +157,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     {
         const string text = """Find_First_Object("UNIT_REBEL")""";
         var index = AddCurrentDoc(GameIndex.Empty);
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, SchemaWithFindFirst, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, SchemaWithFindFirst,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -182,7 +178,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("MyHelper", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -195,7 +191,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "MyHelper()";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var diag = Assert.Single(result);
@@ -213,7 +209,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.Empty(result);
@@ -225,7 +221,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "MyHelper()";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English));
 
         Assert.Contains("mylib", diag.Message.Text(), StringComparison.OrdinalIgnoreCase);
@@ -241,7 +237,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         // Only one warning for MyHelper even though called 3 times
@@ -278,7 +274,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("HelperB", [symB])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.Equal(2, result.Count);
@@ -290,7 +286,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "MyHelper()";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English));
 
         // "MyHelper" starts at col 0 on line 0
@@ -311,7 +307,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -322,7 +318,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = """require("mylib")""";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var diag = Assert.Single(result);
@@ -344,7 +340,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(LibUri, libDoc)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var diag = Assert.Single(result);
@@ -357,7 +353,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = """require("mylib")""";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English));
 
         Assert.Contains("mylib", diag.Message.Text());
@@ -371,7 +367,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = """require("nonexistent")""";
         var index = AddCurrentDoc(GameIndex.Empty);
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -382,7 +378,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "require(someVar)";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -414,7 +410,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [symFoo])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -439,7 +435,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [symFoo])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Single(result);
         Assert.Equal(DiagnosticSeverity.Warning,
@@ -468,7 +464,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [symFoo])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         // Unused-require hint for require("b") since Foo is not called
         var diag = Assert.Single(result);
@@ -495,7 +491,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         };
 
         var result =
-            LuaGlobalScopeAnalyzer.Analyze(uriA, text, index, EmptySchema, s_fileHelper, TestCatalogues.English);
+            LuaGlobalScopeAnalyzer.Analyze(uriA, text, index, EmptySchema, TestCatalogues.English);
 
         var errors = result.Where(d =>
             d.Severity == DiagnosticSeverity.Error).ToList();
@@ -523,7 +519,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         };
 
         var result =
-            LuaGlobalScopeAnalyzer.Analyze(uriA, text, index, EmptySchema, s_fileHelper, TestCatalogues.English);
+            LuaGlobalScopeAnalyzer.Analyze(uriA, text, index, EmptySchema, TestCatalogues.English);
 
         var errors = result.Where(d =>
             d.Severity == DiagnosticSeverity.Error).ToList();
@@ -544,7 +540,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(OtherUri, docC)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.DoesNotContain(result, d =>
             d.Severity == DiagnosticSeverity.Error);
@@ -561,7 +557,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.DoesNotContain(result, d =>
             d.Severity == DiagnosticSeverity.Error);
@@ -593,7 +589,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("State_Init", [symCurrent, symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -622,7 +618,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("State_Init", [symCurrent, symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -645,7 +641,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("counter", [symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -668,7 +664,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("Helper", [symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -692,7 +688,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("counter", [symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -716,7 +712,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var overrideWarnings = result.Where(d =>
@@ -749,7 +745,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var overrideWarnings = result.Where(d =>
@@ -776,7 +772,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d =>
@@ -801,7 +797,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Bar", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d =>
@@ -827,7 +823,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var warning = result.Single(d =>
@@ -859,7 +855,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriC, docC)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var redundant = result.Where(d =>
@@ -889,7 +885,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriC, docC)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d =>
@@ -908,7 +904,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d =>
@@ -935,7 +931,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriBase, docBase)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var redundant = result.Single(d =>
@@ -967,7 +963,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriD, docD)
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var redundant = result.Where(d =>
@@ -990,7 +986,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var dups = result.Where(d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase))
@@ -1012,7 +1008,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var dups = result.Where(d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase))
@@ -1032,7 +1028,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase));
@@ -1052,7 +1048,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriC, new DocumentIndex(uriC, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         Assert.DoesNotContain(result, d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase));
@@ -1069,7 +1065,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var dups = result.Where(d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase))
@@ -1089,7 +1085,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var dup = result.Single(d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase));
@@ -1109,7 +1105,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add(uriB, new DocumentIndex(uriB, 1, [], []))
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var dup = result.Single(d => d.Message.Text().Contains("duplicate", StringComparison.OrdinalIgnoreCase));
@@ -1143,7 +1139,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("Definitions", [symCurrent, symOther])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -1165,7 +1161,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("UniqueHelper", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -1177,7 +1173,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "LibHelper()";
         var index = AddCurrentDoc(IndexWithLibGlobal("LibHelper"));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var diag = Assert.Single(result);
@@ -1205,7 +1201,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("StateMachineInit", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
 
         var diag = Assert.Single(result);
@@ -1242,7 +1238,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                 .Add("HelperA", [symA, symB])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
         Assert.Empty(result);
     }
@@ -1274,7 +1270,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         };
 
         var result = LuaGlobalScopeAnalyzer.Analyze(library, "if Definitions then Definitions() end", index,
-            EmptySchema, s_fileHelper, TestCatalogues.English);
+            EmptySchema, TestCatalogues.English);
 
         Assert.Equal(warns, result.Any(d => d.Message.Text().Contains("Definitions")));
     }
@@ -1309,7 +1305,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         };
 
         var result = LuaGlobalScopeAnalyzer.Analyze(library, "if Definitions then Definitions() end", index,
-            EmptySchema, s_fileHelper, TestCatalogues.English);
+            EmptySchema, TestCatalogues.English);
 
         Assert.Equal(warns, result.Any(d => d.Message.Text().Contains("Definitions")));
     }
@@ -1342,7 +1338,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
 
         var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("PGCommands"),
-            EmptySchema, s_fileHelper, TestCatalogues.English);
+            EmptySchema, TestCatalogues.English);
 
         var twice = Assert.Single(result,
             d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString());
@@ -1360,7 +1356,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
 
         var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("PGCommands"),
-            EmptySchema, s_fileHelper, TestCatalogues.English);
+            EmptySchema, TestCatalogues.English);
 
         Assert.DoesNotContain(result,
             d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString());
@@ -1375,7 +1371,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
                             """;
 
         var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, IndexWithEventsRequiring("x"),
-            EmptySchema, s_fileHelper, TestCatalogues.English);
+            EmptySchema, TestCatalogues.English);
 
         Assert.Equal(2, result.Count(d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString()));
     }

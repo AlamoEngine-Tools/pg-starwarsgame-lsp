@@ -5,7 +5,7 @@ namespace PG.StarWarsGame.LSP.Core.Workspace;
 
 public sealed class StartupGate : IStartupGate
 {
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
     private readonly Queue<Func<CancellationToken, Task>> _pending = new();
     private bool _open;
 

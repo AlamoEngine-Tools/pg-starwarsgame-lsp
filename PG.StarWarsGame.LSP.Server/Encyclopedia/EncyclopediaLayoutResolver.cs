@@ -42,7 +42,7 @@ public sealed class EncyclopediaLayoutResolver
     ///     last resort for workspaces with no indexed component - a preview that drew nothing
     ///     because the file was absent would be less useful than one that draws the stock popup.
     /// </summary>
-    public static readonly EncyclopediaLayout Defaults = new(
+    private static readonly EncyclopediaLayout Defaults = new(
         262d, 14d, 5d, 2d, 0.75d, 0.66d,
         "e_background.tga",
         DefaultFactionFrames,

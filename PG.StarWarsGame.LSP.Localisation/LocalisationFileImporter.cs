@@ -20,16 +20,11 @@ public interface ILocalisationFileImporter
 {
     /// <summary>
     ///     Reads the file at <paramref name="path" /> into <paramref name="db" />. A single-language file
-    ///     is read as <see cref="LanguageOf" /> gives it.
+    ///     is read as holding the language its name gives, or the workspace's configured game language
+    ///     for a name that gives none.
     /// </summary>
     /// <exception cref="Exception">The file could not be read or parsed.</exception>
     Task ImportAsync(string path, LocalisationFormat format, ITranslationDatabase db, CancellationToken ct);
-
-    /// <summary>
-    ///     The language a single-language file holds: the one its name gives, or the workspace's
-    ///     configured game language for a name that gives none.
-    /// </summary>
-    IAlamoLanguageDefinition LanguageOf(string path);
 }
 
 public sealed class LocalisationFileImporter(
@@ -67,7 +62,7 @@ public sealed class LocalisationFileImporter(
             csvImporter.Import(reader, db);
     }
 
-    public IAlamoLanguageDefinition LanguageOf(string path)
+    private IAlamoLanguageDefinition LanguageOf(string path)
     {
         return LocalisationFileNameLanguageResolver.Resolve(
             path, langService,

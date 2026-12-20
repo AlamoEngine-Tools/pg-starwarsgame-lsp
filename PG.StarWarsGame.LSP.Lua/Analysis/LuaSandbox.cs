@@ -17,7 +17,6 @@ public sealed class LuaSandboxProvider(IGameIndexService index, IFileHelper file
 {
     private readonly Lock _gate = new();
     private GameIndex? _builtFrom;
-    private LuaSandbox? _sandbox;
 
     public LuaSandbox Current
     {
@@ -26,13 +25,13 @@ public sealed class LuaSandboxProvider(IGameIndexService index, IFileHelper file
             var current = index.Current;
             lock (_gate)
             {
-                if (_sandbox is null || !ReferenceEquals(current, _builtFrom))
+                if (field is null || !ReferenceEquals(current, _builtFrom))
                 {
-                    _sandbox = LuaSandbox.Build(current.Documents, fileHelper);
+                    field = LuaSandbox.Build(current.Documents, fileHelper);
                     _builtFrom = current;
                 }
 
-                return _sandbox;
+                return field;
             }
         }
     }
@@ -76,7 +75,7 @@ public sealed class LuaSandbox
         foreach (var uri in documents.Keys)
         {
             if (!uri.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)) continue;
-            closures[uri] = new HashSet<string>(LuaRequireTree.Of(uri, documents, fileHelper).Files,
+            closures[uri] = new HashSet<string>(LuaRequireTree.Of(uri, documents).Files,
                 DocumentUris.Comparer);
         }
 

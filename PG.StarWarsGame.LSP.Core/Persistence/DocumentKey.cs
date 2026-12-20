@@ -40,7 +40,7 @@ public static class DocumentKey
     ///     The namespace every aet-eaw-edit document key is derived in. Fixed forever: changing it
     ///     re-keys every file anybody has, which is a migration, not a tweak.
     /// </summary>
-    public static readonly Guid Namespace = Guid.Parse("6f4d1b3a-4f2a-5c6d-9a1e-2b7c8d9e0f11");
+    private static readonly Guid Namespace = Guid.Parse("6f4d1b3a-4f2a-5c6d-9a1e-2b7c8d9e0f11");
 
     /// <summary>
     ///     The canonical form of a project-relative path: forward slashes, no leading separator or

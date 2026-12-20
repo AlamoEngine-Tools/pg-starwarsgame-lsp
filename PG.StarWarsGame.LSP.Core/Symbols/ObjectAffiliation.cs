@@ -25,7 +25,7 @@ namespace PG.StarWarsGame.LSP.Core.Symbols;
 public static class ObjectAffiliation
 {
     /// <summary>The tag a game object names its factions in.</summary>
-    public const string TagName = "Affiliation";
+    private const string TagName = "Affiliation";
 
     /// <summary>
     ///     The faction names of every <c>Affiliation</c> tag among <paramref name="tags" />, in order;

@@ -38,6 +38,7 @@ public sealed record CloakShowsNoShellFact(
     int Line,
     int Column,
     int Length,
+    // ReSharper disable once NotAccessedPositionalProperty.Global - every cloak fact names its unit.
     string ObjectId,
     string ModelName,
     string Ability,
@@ -63,6 +64,7 @@ public sealed record CloakKeepsPartsFact(
     int Line,
     int Column,
     int Length,
+    // ReSharper disable once NotAccessedPositionalProperty.Global - every cloak fact names its unit.
     string ObjectId,
     string ModelName,
     string Ability,
@@ -84,6 +86,7 @@ public sealed record ForceCloakKeepsAttachedModelFact(
     int Line,
     int Column,
     int Length,
+    // ReSharper disable once NotAccessedPositionalProperty.Global - every cloak fact names its unit.
     string ObjectId,
     string HardpointId,
     string AttachedModel

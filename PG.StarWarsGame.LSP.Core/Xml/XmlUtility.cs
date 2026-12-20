@@ -37,7 +37,7 @@ public static class XmlUtility
     public static bool WritesNoValue(HtmlNode node)
     {
         return EngineTagValue.IsWithheld(node.InnerText) &&
-               !node.ChildNodes.Any(child => child.NodeType == HtmlNodeType.Element);
+               node.ChildNodes.All(child => child.NodeType != HtmlNodeType.Element);
     }
 
     /// <summary>
@@ -177,7 +177,7 @@ public static class XmlUtility
         input = Regex.Replace(input, @"\s+", " ");
 
         // 3. Normalize separators (space is also a list separator in EaW XML)
-        string[] seps = { ",", ";", "|", "/", "\\", " " };
+        string[] seps = [",", ";", "|", "/", "\\", " "];
         foreach (var sep in seps)
             input = input.Replace(sep, ",");
 
@@ -267,7 +267,7 @@ public static class XmlUtility
     public static string ToSnakeCase(string pascalName)
     {
         if (pascalName.Length == 0) return pascalName;
-        return string.Join("_", Regex.Split(pascalName, @"(?<=[a-z])(?=[A-Z])"));
+        return string.Join("_", Regex.Split(pascalName, "(?<=[a-z])(?=[A-Z])"));
     }
 
     /// <summary>
@@ -361,7 +361,7 @@ public static class XmlUtility
     /// </summary>
     public static int GetTagBracketColumn(HtmlNode? node)
     {
-        return node is null ? InvalidLineMarker : node.LinePosition;
+        return node?.LinePosition ?? InvalidLineMarker;
     }
 
     /// <summary>

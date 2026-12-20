@@ -4,6 +4,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 using Semver;
 
@@ -130,6 +131,7 @@ public sealed class SchemaReleaseResolver
     }
 
     /// <summary>The fields of a GitHub release this resolver reads.</summary>
+    [PublicAPI]
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")]
         string? TagName,

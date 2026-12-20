@@ -25,13 +25,11 @@ public sealed class UdpTransport : IUdpTransport
         _client = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
         _client.Client.ReceiveBufferSize = 1024 * 1024;
         if (OperatingSystem.IsWindows())
+            // ReSharper disable once UseUtf8StringLiteral - four zero bytes of a socket option, not text.
             _client.Client.IOControl(SioUdpConnReset, [0, 0, 0, 0], null);
-        LocalEndPoint = (IPEndPoint)_client.Client.LocalEndPoint!;
     }
 
-    public IPEndPoint LocalEndPoint { get; }
-
-    public IPEndPoint RemoteEndPoint { get; }
+    private IPEndPoint RemoteEndPoint { get; }
 
     public async ValueTask SendAsync(ReadOnlyMemory<byte> datagram, CancellationToken cancellationToken)
     {

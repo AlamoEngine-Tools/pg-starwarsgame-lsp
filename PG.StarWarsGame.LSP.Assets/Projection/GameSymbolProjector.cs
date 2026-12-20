@@ -159,7 +159,7 @@ public sealed class GameSymbolProjector(ISchemaProvider schema)
     }
 
     // "COMBAT_BONUS_ABILITY" -> "CombatBonusAbility"
-    internal static string ClassificationToTypeName(string classification)
+    private static string ClassificationToTypeName(string classification)
     {
         return string.Concat(
             classification.Split('_')

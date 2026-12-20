@@ -3,10 +3,12 @@
 
 using System.IO.Abstractions;
 using System.Text.RegularExpressions;
+using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Core.Project;
 
 namespace PG.StarWarsGame.LSP.Core.Configuration;
 
+[PublicAPI]
 public record BaselineSourceConfig
 {
     public BaselineSourceType Type { get; init; } = BaselineSourceType.Http;

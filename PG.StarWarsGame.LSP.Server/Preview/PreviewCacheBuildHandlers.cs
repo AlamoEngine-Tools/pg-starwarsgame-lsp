@@ -22,8 +22,8 @@ public sealed class NotifiedPreviewBuildProgress(
     /// <summary>The notification's method.</summary>
     public const string Notification = "aet/previewCacheBuild";
 
-    public const string Running = "running";
-    public const string Ended = "ended";
+    private const string Running = "running";
+    private const string Ended = "ended";
 
     public IPreviewBuildProgressRun Begin(int total, Action cancel)
     {

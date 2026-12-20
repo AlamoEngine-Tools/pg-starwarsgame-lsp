@@ -51,23 +51,21 @@ public sealed class DefinitionLocator(
     IMessageCatalog messages)
     : IDefinitionLocator
 {
-    private readonly IMessageCatalog _messages = messages;
-
     /// <inheritdoc />
     public DefinitionLocation Locate(string? value, string? referenceType)
     {
         if (string.IsNullOrWhiteSpace(value))
-            return new DefinitionLocation(Error: _messages.Format("DefinitionLocator_NothingResolve"));
+            return new DefinitionLocation(Error: messages.Format("DefinitionLocator_NothingResolve"));
 
         var trimmed = value.Trim();
         var symbol = Resolve(indexService.Current, trimmed, referenceType);
         if (symbol is null)
             return new DefinitionLocation(
-                Error: _messages.Format("DefinitionLocator_DoesNotResolveAnyKnown", trimmed));
+                Error: messages.Format("DefinitionLocator_DoesNotResolveAnyKnown", trimmed));
 
         if (symbol.Origin is not FileOrigin origin)
             return new DefinitionLocation(
-                Error: _messages.Format("DefinitionLocator_DefinedBaseGameArchiveThere", trimmed));
+                Error: messages.Format("DefinitionLocator_DefinedBaseGameArchiveThere", trimmed));
 
         return new DefinitionLocation(origin.Uri, origin.Line, origin.Column ?? 0);
     }
@@ -95,7 +93,7 @@ public sealed class DefinitionLocator(
         return index.WorkspaceDefinitions.Keys
             .Where(k => k.IndexOf('$') is var i and >= 0 &&
                         string.Equals(k[(i + 1)..], value, StringComparison.OrdinalIgnoreCase))
-            .Select(k => index.Resolve(k))
+            .Select(index.Resolve)
             .FirstOrDefault(s => s is not null);
     }
 }

@@ -244,6 +244,7 @@ public sealed record ResolveStoryReferenceResult(
 ///     only in that scope, and the answer names the nodes the panel holds.
 /// </param>
 [Method("aet/getStoryLayout", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetStoryLayoutParams(string Campaign, string Faction, string? Scope = null)
     : IRequest<GetStoryLayoutResult>;
 
@@ -260,6 +261,7 @@ public sealed record GetStoryLayoutResult(
 ///     edge's corners as they are.
 /// </param>
 [Method("aet/setStoryLayout", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record SetStoryLayoutParams(
     string Campaign,
     string Faction,

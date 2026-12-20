@@ -151,7 +151,7 @@ public static class StoryXmlWriter
     public static IReadOnlyList<StoryTextEdit> AddPrereq(
         string text, StoryEvent storyEvent, int? groupIndex, string token)
     {
-        if (groupIndex is { } index && index >= 0 && index < storyEvent.PrereqGroups.Count)
+        if (groupIndex is { } index and >= 0 && index < storyEvent.PrereqGroups.Count)
         {
             var group = storyEvent.PrereqGroups[index];
             return [Insert(group.Range.EndLine, group.Range.EndColumn, " " + Escape(token))];
@@ -253,10 +253,15 @@ public static class StoryXmlWriter
         // Swallow the separator towards the neighbouring token so no double space remains.
         var target = group.Tokens[position].Range;
         var range = position == 0
-            ? new StorySourceRange(target.StartLine, target.StartColumn,
-                group.Tokens[1].Range.StartLine, group.Tokens[1].Range.StartColumn)
-            : new StorySourceRange(group.Tokens[position - 1].Range.EndLine,
-                group.Tokens[position - 1].Range.EndColumn, target.EndLine, target.EndColumn);
+            ? target with
+            {
+                EndLine = group.Tokens[1].Range.StartLine, EndColumn = group.Tokens[1].Range.StartColumn
+            }
+            : target with
+            {
+                StartLine = group.Tokens[position - 1].Range.EndLine,
+                StartColumn = group.Tokens[position - 1].Range.EndColumn
+            };
         return [new StoryTextEdit(range, "")];
     }
 

@@ -76,7 +76,7 @@ public sealed class SidecarStore<T> where T : class
     private readonly TypeVersion _current;
     private readonly IFileHelper _fileHelper;
     private readonly string _fileName;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly MigrationInventory _inventory;
     private readonly JsonSerializerOptions _json;
     private readonly ISidecarLocator _locator;

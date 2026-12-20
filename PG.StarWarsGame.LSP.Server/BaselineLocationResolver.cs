@@ -63,13 +63,13 @@ public sealed class BaselineLocationResolver
     }
 
     /// <summary>URL of the baseline file at a release tag.</summary>
-    public static string TagUrl(string repository, string tag, string filePath)
+    private static string TagUrl(string repository, string tag, string filePath)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/tags/{tag}/{filePath}";
     }
 
     /// <summary>URL of the baseline file on the default branch.</summary>
-    public static string BranchUrl(string repository, string filePath)
+    private static string BranchUrl(string repository, string filePath)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/heads/main/{filePath}";
     }

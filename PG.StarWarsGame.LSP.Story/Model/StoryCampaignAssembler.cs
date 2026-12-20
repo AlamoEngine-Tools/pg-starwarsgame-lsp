@@ -177,7 +177,7 @@ public sealed class StoryCampaignAssembler(ISchemaProvider schema)
         var tacticalManifestThreads = tacticalManifestThreadFiles.ToDictionary(
             kvp => kvp.Key,
             kvp => (IReadOnlySet<string>)new HashSet<string>(
-                kvp.Value.Select(f => uriByThreadFile.GetValueOrDefault(f)).Where(u => u is not null)!,
+                kvp.Value.Select(uriByThreadFile.GetValueOrDefault).Where(u => u is not null)!,
                 StringComparer.Ordinal),
             StringComparer.OrdinalIgnoreCase);
 

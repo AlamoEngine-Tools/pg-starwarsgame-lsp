@@ -48,7 +48,7 @@ public abstract class NumericRangeHandlerBase : XmlDiagnosticsHandler<XmlTagValu
     ///     here comes from a message the engine prints while refusing to load the value, so that is
     ///     the default.
     /// </summary>
-    protected virtual string ConsequenceKey => "NumericRangeHandlerBase_Consequence";
+    private const string ConsequenceKey = "NumericRangeHandlerBase_Consequence";
 
     /// <summary>What a value under <see cref="Minimum" /> costs the author.</summary>
     /// <remarks>

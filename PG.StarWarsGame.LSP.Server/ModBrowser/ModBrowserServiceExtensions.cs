@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Server.ModBrowser;
 public static class ModBrowserServiceExtensions
 {
     /// <summary>The Mod Browser: its outlines of the project and the notification that they moved on.</summary>
-    public static IServiceCollection AddModBrowserServices(this IServiceCollection services)
+    public static void AddModBrowserServices(this IServiceCollection services)
     {
         // The Mod Browser lists the index; one debounced notification per burst of writes
         // (edits, reloads, a re-globbed asset catalog) tells its panels to ask again.
@@ -41,6 +41,5 @@ public static class ModBrowserServiceExtensions
         // answer; an exclusion goes here once one is decided.
         services.AddSingleton(DossierFilter.None);
         services.AddSingleton<ModBrowserOutlines>();
-        return services;
     }
 }

@@ -32,7 +32,7 @@ internal static class LuaDiagnostic
     }
 
     /// <summary>The place in the script a location covers.</summary>
-    public static LspRange RangeOf(Location location)
+    private static LspRange RangeOf(Location location)
     {
         var span = location.GetLineSpan();
         return new LspRange(

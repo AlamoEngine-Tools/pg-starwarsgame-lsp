@@ -221,7 +221,7 @@ static async Task<IStarWarsGameEngineHandle> InitializeEngineAsync(
 // A file of the game's virtual file system as text, or null when the game has none.
 static async Task<string?> ReadGameFileAsync(IStarWarsGameEngineHandle engine, string path)
 {
-    using var stream = engine.GameRepository.TryOpenFile(path);
+    await using var stream = engine.GameRepository.TryOpenFile(path);
     return stream is null ? null : await new StreamReader(stream).ReadToEndAsync();
 }
 
@@ -450,7 +450,7 @@ static (List<(string megName, IEnumerable<string> entryPaths)> MegEntries, Func<
             Console.Error.WriteLine($"Warning: Could not load MEG '{megPath}': {ex.Message}");
         }
 
-    Func<string, Stream?> openMegEntry = normalizedPath =>
+    Stream? OpenMegEntry(string normalizedPath)
     {
         if (!entryLookup.TryGetValue(normalizedPath, out var locationRef)) return null;
         try
@@ -462,15 +462,16 @@ static (List<(string megName, IEnumerable<string> entryPaths)> MegEntries, Func<
         {
             return null;
         }
-    };
-    return (megEntries, openMegEntry);
+    }
+
+    return (megEntries, OpenMegEntry);
 }
 
 // ── Dynamic enum extraction ───────────────────────────────────────────────────
 static ImmutableDictionary<string, ImmutableArray<string>> ExtractDynamicEnums(
     IStarWarsGameEngineHandle engine, ISchemaProvider? schemaProvider, string? gameConstantsXml)
 {
-    Func<string, string?> enumFileReader = path =>
+    string? EnumFileReader(string path)
     {
         if (path.Contains("gameconstants", StringComparison.OrdinalIgnoreCase))
             return gameConstantsXml;
@@ -478,9 +479,9 @@ static ImmutableDictionary<string, ImmutableArray<string>> ExtractDynamicEnums(
         var fullPath = path.Contains('/') ? path : $"data/xml/enum/{path}";
         using var enumStream = engine.GameRepository.TryOpenFile(fullPath.ToUpperInvariant().Replace('/', '\\'));
         return enumStream is null ? null : new StreamReader(enumStream).ReadToEnd();
-    };
+    }
 
-    var dynEnums = DynamicEnumExtractor.Extract(schemaProvider ?? new NullSchemaProvider(), enumFileReader);
+    var dynEnums = DynamicEnumExtractor.Extract(schemaProvider ?? new NullSchemaProvider(), EnumFileReader);
     Console.WriteLine(
         $"Dynamic enums: {dynEnums.Count} enum(s), {dynEnums.Sum(kv => kv.Value.Length)} value(s) total");
     return dynEnums;
@@ -494,14 +495,14 @@ static ImmutableDictionary<string, ImmutableArray<GroupMembership>> ExtractGroup
         .Where(s => !string.IsNullOrEmpty(s.Location.XmlFile))
         .Select(s => (s.Name, s.Location.XmlFile));
 
-    Func<string, string?> groupFileReader = path =>
+    string? GroupFileReader(string path)
     {
         using var groupStream = engine.GameRepository.TryOpenFile(path.ToUpperInvariant().Replace('/', '\\'));
         return groupStream is null ? null : new StreamReader(groupStream).ReadToEnd();
-    };
+    }
 
     var groupMemberships = GroupMembershipExtractor.Extract(
-        sfxEntries, groupFileReader, schemaProvider ?? new NullSchemaProvider());
+        sfxEntries, GroupFileReader, schemaProvider ?? new NullSchemaProvider());
     Console.WriteLine($"Group memberships: {groupMemberships.Count} group(s)");
     return groupMemberships;
 }
@@ -539,7 +540,7 @@ static async Task<BaselineIndex> WithFileTypeRegistryAsync(
             if (def.MetafileType == MetafileType.FileRegistry)
             {
                 var enginePath2 = def.Path.ToUpperInvariant().Replace('/', '\\');
-                using var stream = engine.GameRepository.TryOpenFile(enginePath2);
+                await using var stream = engine.GameRepository.TryOpenFile(enginePath2);
                 if (stream is not null)
                     try
                     {
@@ -586,7 +587,7 @@ static BaselineIndex WithAssetCatalog(BaselineIndex baseline, IStarWarsGameEngin
     // - a MemoryStream throws "Unable to get file path from Stream", which the swallowing scan turned into a
     // silently empty baseline. openMegEntry hands us an IMegFileDataStream, so rewind and reuse it; do not
     // dispose it here (TryExtractBones owns it).
-    Func<Stream, IReadOnlyList<string>> getBones = stream =>
+    IReadOnlyList<string> GetBones(Stream stream)
     {
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
@@ -597,9 +598,9 @@ static BaselineIndex WithAssetCatalog(BaselineIndex baseline, IStarWarsGameEngin
             using var model = aloFileService.LoadModel(stream);
             return model.Content.Bones as IReadOnlyList<string> ?? [.. model.Content.Bones];
         });
-    };
+    }
 
-    Func<Stream, IEnumerable<string>> getMtdIcons = stream =>
+    IEnumerable<string> GetMtdIcons(Stream stream)
     {
         try
         {
@@ -609,21 +610,21 @@ static BaselineIndex WithAssetCatalog(BaselineIndex baseline, IStarWarsGameEngin
         {
             return [];
         }
-    };
+    }
 
     // Textures and the model/particle-system kind come straight off the bytes, so this needs none
     // of the stream care above.
-    Func<Stream, AloScan> getTextures = stream =>
+    AloScan GetTextures(Stream stream)
     {
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
         return ModelTextureNames.Scan(buffer.ToArray());
-    };
+    }
 
     var (assetFiles, modelBones, modelTextures, particleSystems, modelProxies, modelParts) =
         MegAssetCatalogBuilder.Build(
             megEntries, looseFileSystem, engine.GameRepository.Path,
-            openMegEntry, getBones, getMtdIcons, assetLogger, getTextures);
+            openMegEntry, GetBones, GetMtdIcons, assetLogger, GetTextures);
 
     baseline = baseline with
     {
@@ -681,8 +682,8 @@ static async Task WriteIconSidecarAsync(
     {
         IReadOnlyDictionary<string, byte[]> icons;
 
-        using (var mtdStream = engine.GameRepository.TryOpenFile(mtdPath))
-        using (var textureStream = engine.GameRepository.TryOpenFile(texturePath))
+        await using (var mtdStream = engine.GameRepository.TryOpenFile(mtdPath))
+        await using (var textureStream = engine.GameRepository.TryOpenFile(texturePath))
         {
             if (mtdStream is null || textureStream is null)
             {

@@ -45,8 +45,6 @@ public sealed record StoryModelKey(string Campaign, string Faction)
 
 public interface IStoryModelService
 {
-    IReadOnlyList<string> GetCampaignNames();
-
     /// <summary>Every campaign faction pair the chain declares, in document order.</summary>
     IReadOnlyList<StoryModelKey> GetModelKeys();
 
@@ -407,7 +405,7 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
         public static BuildKey Of(string faction, IReadOnlyList<string> manifests)
         {
             return new BuildKey(faction.ToUpperInvariant(),
-                string.Join("|", manifests.Select(m => GamePaths.Key(m))));
+                string.Join("|", manifests.Select(GamePaths.Key)));
         }
     }
 

@@ -114,7 +114,4 @@ public sealed record StoryGraphProblem(
 public sealed record StoryGraph(
     IReadOnlyList<StoryNode> Nodes,
     IReadOnlyList<StoryEdge> Edges,
-    IReadOnlyList<StoryGraphProblem> Problems)
-{
-    public static readonly StoryGraph Empty = new([], [], []);
-}
+    IReadOnlyList<StoryGraphProblem> Problems);

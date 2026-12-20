@@ -43,16 +43,16 @@ public sealed record PreviewPage(string Id, string Adapter, TileLayout DefaultLa
 /// </remarks>
 public static class PreviewPages
 {
-    public const string GameObjectAdapter = "gameObject";
+    private const string GameObjectAdapter = "gameObject";
 
     /// <summary>What a unit is: anything that fights, flies, is built or stands on a map as one.</summary>
-    public static readonly ICondition Unit = Is.Or(
+    private static readonly ICondition Unit = Is.Or(
         Is.Kind("SpaceUnit"), Is.Kind("SquadronUnit"), Is.Kind("CompanyUnit"), Is.Kind("HeroUnit"),
         Is.Kind("Transport"), Is.Kind("StarBase"), Is.Kind("GroundBase"), Is.Kind("OrbitalStructure"),
         Is.Kind("GroundStructure"));
 
     /// <summary>What a team is: a container of units - a team, a fleet, a squadron or a company.</summary>
-    public static readonly ICondition Team = Is.Or(
+    private static readonly ICondition Team = Is.Or(
         Is.Kind("Team"), Is.Kind("Fleet"), Is.Kind("Squadron"), Is.Kind("GroundCompany"));
 
     /// <summary>

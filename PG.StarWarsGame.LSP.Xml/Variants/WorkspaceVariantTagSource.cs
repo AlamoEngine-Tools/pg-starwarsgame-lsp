@@ -26,7 +26,7 @@ public sealed class WorkspaceVariantTagSource : IVariantTagSource, ICacheStatist
 {
     // Per-document tag maps keyed by canonical URI. Guarded by _gate.
     private readonly Dictionary<string, CacheEntry> _cache = new(DocumentUris.Comparer);
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly IGameIndexService _indexService;
     private readonly IXmlParseCache _parseCache;
 

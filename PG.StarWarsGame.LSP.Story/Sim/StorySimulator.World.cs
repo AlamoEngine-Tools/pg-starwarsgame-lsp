@@ -195,7 +195,7 @@ public sealed partial class StorySimulator
                 world = world.WithCounter("battlesLost", faction, 1);
                 break;
             case StoryWorldChangeKind.EnterPlanet or StoryWorldChangeKind.MoveUnit
-                when change.UnitType is { } type && change.Planet is { } planet:
+                when change is { UnitType: { } type, Planet: { } planet }:
                 world = world.WithUnits(type, faction, planet, change.Amount);
                 break;
             case StoryWorldChangeKind.Generic when string.Equals(change.Name,
@@ -216,8 +216,8 @@ public sealed partial class StorySimulator
             // The author's own click on the pending-battle choice: takes the choice, and the
             // click event is raised by the dispatch that follows, as a real click raises it.
             case StoryWorldChangeKind.ClickGui
-                when world.PendingBattle is { } pendingBattle && world.PendingBattleChoice is null
-                                                              && StoryBattleChoice.OfButton(change.Name) is { } choice:
+                when world is { PendingBattle: { } pendingBattle, PendingBattleChoice: null }
+                     && StoryBattleChoice.OfButton(change.Name) is { } choice:
                 world = world.WithPendingBattle(pendingBattle, choice);
                 break;
             case StoryWorldChangeKind.PlanetDestroyed when change.Planet is { } planet:
@@ -229,8 +229,10 @@ public sealed partial class StorySimulator
                 break;
         }
 
-        if (change.BattleKey is { } battleKey &&
-            change.Kind is StoryWorldChangeKind.BattleWon or StoryWorldChangeKind.BattleLost)
+        if (change is
+            {
+                BattleKey: { } battleKey, Kind: StoryWorldChangeKind.BattleWon or StoryWorldChangeKind.BattleLost
+            })
             world = world.WithBattleOutcome(battleKey,
                 change.Kind == StoryWorldChangeKind.BattleWon ? "won" : "lost");
 
@@ -602,7 +604,7 @@ public sealed partial class StorySimulator
                 // handling alone, so no listener hears this press. The pending-battle buttons
                 // are the one press with a story-side effect.
                 var choice = StoryBattleChoice.OfButton(component);
-                if (choice is not null && world.PendingBattle is { } pending && world.PendingBattleChoice is null)
+                if (choice is not null && world is { PendingBattle: { } pending, PendingBattleChoice: null })
                     return Fact(snapshot, node, world.WithPendingBattle(pending, choice),
                         choice == StoryBattleChoice.Fight
                             ? "  -> " + _messages.Format("StorySimWorld_PressedBattleBegins", component, pending)

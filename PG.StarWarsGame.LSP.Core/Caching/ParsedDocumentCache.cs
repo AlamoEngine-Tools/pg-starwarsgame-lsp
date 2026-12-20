@@ -27,7 +27,7 @@ public sealed class ParsedDocumentCache<TArtifact> where TArtifact : class
 
     private readonly int _capacity;
     private readonly Dictionary<string, LinkedListNode<Entry>> _entries;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly ILogger _logger;
     private readonly LinkedList<Entry> _lru = [];
     private readonly string _name;

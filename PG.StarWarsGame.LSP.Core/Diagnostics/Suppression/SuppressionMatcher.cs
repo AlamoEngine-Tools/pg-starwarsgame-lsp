@@ -25,7 +25,7 @@ public readonly record struct SuppressionMatcher
     public int Group { get; }
 
     /// <summary>Null for a whole-group matcher.</summary>
-    public int? Number { get; }
+    private int? Number { get; }
 
     public bool IsWholeGroup => Number is null;
 

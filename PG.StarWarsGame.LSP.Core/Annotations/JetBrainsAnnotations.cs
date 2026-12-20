@@ -9,9 +9,12 @@
 
 using System.Diagnostics;
 
-// The inspector reads these attributes' properties and names; nothing in the solution does, and the
-// names are the ones it recognises, so neither is ours to change.
+// The inspector reads these attributes' constructors, properties, flags and names; nothing in the
+// solution does, and they are the shapes it recognises, so none is ours to change or to drop.
 // ReSharper disable UnusedAutoPropertyAccessor.Global
+// ReSharper disable UnusedMember.Global
+// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable IntroduceOptionalParameters.Global
 // ReSharper disable InconsistentNaming
 // ReSharper disable once CheckNamespace - the inspector recognises these attributes by this name only.
 namespace JetBrains.Annotations;

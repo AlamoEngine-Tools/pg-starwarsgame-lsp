@@ -72,6 +72,10 @@ resharper_csharp_naming_rule.enum_member = AaBb, AA_BB
 # starting with '[' to hold attributes only - joined, a rule vanishes from both.
 resharper_place_field_attribute_on_same_line = false
 
+# A constructor that assigns its fields stays one: a primary constructor is a style choice, not a
+# fault, and converting 155 classes for it would bury every reviewed change in churn.
+resharper_convert_to_primary_constructor_highlighting = none
+
 # A test's Assert.All lambda uses its parameter only in assertions; that is the pattern, not a smell.
 [PG.StarWarsGame.LSP.*.Tests/**.cs]
 resharper_parameter_only_used_for_precondition_check_local_highlighting = none

@@ -46,7 +46,7 @@ public sealed record LuaPooledState(
     public static LuaPooledState For(string scriptUri, SyntaxNode script,
         IReadOnlyDictionary<string, DocumentIndex> documents, ILuaParseCache parseCache, IFileHelper fileHelper)
     {
-        var libraries = LuaScriptClosure.RequiredBy(scriptUri, documents, fileHelper)
+        var libraries = LuaScriptClosure.RequiredBy(scriptUri, documents)
             .Select(uri => parseCache.GetOrParse(uri)?.Tree.GetRoot())
             .OfType<SyntaxNode>()
             .ToList();
@@ -223,12 +223,12 @@ internal static class LuaPooledStateAnalyzer
         if (!state.Pooled || state.RequiredByOthers || !LuaFileClassifier.IsInstanceScriptUri(documentUri))
             return diagnostics;
 
-        if (!state.HasFlushG && state.RequiresResolved)
+        if (state is { HasFlushG: false, RequiresResolved: true })
             diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaPooledScriptWithoutFlushG,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_NoFlushG")));
 
-        if (!state.ResetsEvents && state.RequiresResolved)
+        if (state is { ResetsEvents: false, RequiresResolved: true })
             diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaPooledScriptEventsNotReset,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_EventsNotReset")));

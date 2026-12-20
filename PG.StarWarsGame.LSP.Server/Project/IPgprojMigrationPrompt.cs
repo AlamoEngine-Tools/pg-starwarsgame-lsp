@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server;
 
@@ -46,7 +47,7 @@ public sealed class WindowPgprojMigrationPrompt(
     ILanguageServerFacade facade,
     ILogger<WindowPgprojMigrationPrompt> logger) : IPgprojMigrationPrompt
 {
-    public const string Method = "aet/pgprojMigrationProposal";
+    private const string Method = "aet/pgprojMigrationProposal";
 
     public async Task<bool> ProposeAsync(PgprojMigrationProposal proposal, CancellationToken ct)
     {
@@ -68,4 +69,5 @@ public sealed class WindowPgprojMigrationPrompt(
 }
 
 /// <summary>The client's answer. Anything other than an explicit yes leaves the file alone.</summary>
+[PublicAPI]
 public sealed record PgprojMigrationAnswer(bool Accepted);

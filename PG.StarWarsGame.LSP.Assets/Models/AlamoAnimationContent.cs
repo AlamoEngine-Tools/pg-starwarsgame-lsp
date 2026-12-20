@@ -76,9 +76,6 @@ public sealed record AlamoAnimationContent(
     IReadOnlyList<AlamoAnimationBone> Bones,
     int FormatVersion)
 {
-    /// <summary>The animation's period in seconds, excluding the duplicated final frame.</summary>
-    public float Duration => Fps > 0 ? Math.Max(0, FrameCount - 1) / Fps : 0f;
-
     /// <summary>
     ///     The model bone that track <paramref name="track" /> drives: the one after it, because the
     ///     root has no track.

@@ -24,7 +24,7 @@ public sealed record LuaStateMachineContract(
     bool StoryMode,
     IReadOnlySet<string> FunctionsElsewhere)
 {
-    public static readonly LuaStateMachineContract None = new(false, false, new HashSet<string>());
+    private static readonly LuaStateMachineContract None = new(false, false, new HashSet<string>());
 
     /// <summary>
     ///     The contract of <paramref name="scriptUri" />'s state: the script plus its require closure.
@@ -34,7 +34,7 @@ public sealed record LuaStateMachineContract(
     public static LuaStateMachineContract For(string scriptUri, IReadOnlyDictionary<string, DocumentIndex> documents,
         ILuaParseCache parseCache, IFileHelper fileHelper)
     {
-        var closure = LuaScriptClosure.RequiredBy(scriptUri, documents, fileHelper);
+        var closure = LuaScriptClosure.RequiredBy(scriptUri, documents);
         if (closure.Count == 0) return None;
 
         bool Holds(string fileName, Func<SyntaxNode, bool> contract)
@@ -44,7 +44,7 @@ public sealed record LuaStateMachineContract(
         }
 
         var elsewhere = closure
-            .Select(uri => documents.GetValueOrDefault(uri))
+            .Select(documents.GetValueOrDefault)
             .OfType<DocumentIndex>()
             .SelectMany(d => d.Symbols)
             .Where(s => s.Kind == GameSymbolKind.LuaGlobal)

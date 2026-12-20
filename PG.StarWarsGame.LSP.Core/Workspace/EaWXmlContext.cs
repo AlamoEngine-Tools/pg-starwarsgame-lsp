@@ -17,8 +17,6 @@ public sealed class EaWXmlContext : IEaWXmlContext
         _fileHelper = fileHelper;
     }
 
-    public bool HasDirectories => !_directories.IsEmpty;
-
     public bool IsEaWXmlFile(string fileUri)
     {
         var normalized = _fileHelper.NormalizeUri(fileUri);

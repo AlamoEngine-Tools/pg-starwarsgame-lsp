@@ -21,7 +21,7 @@ public sealed class GameIndexService : IGameIndexService
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger<GameIndexService> _logger;
 
-    private readonly object _mergeLock = new();
+    private readonly Lock _mergeLock = new();
 
     // Production passes a CachedObjectNameHash, so a name leaving or re-entering the index is not
     // hashed again.
@@ -662,13 +662,13 @@ public sealed class GameIndexService : IGameIndexService
         foreach (var sym in doc.Symbols)
             defs = defs.TryGetValue(sym.Id, out var arr)
                 ? defs.SetItem(sym.Id, arr.Add(sym))
-                : defs.Add(sym.Id, ImmutableArray.Create(sym));
+                : defs.Add(sym.Id, [sym]);
 
         var refs = stripped.WorkspaceReferences;
         foreach (var reference in doc.References)
             refs = refs.TryGetValue(reference.TargetId, out var arr)
                 ? refs.SetItem(reference.TargetId, arr.Add(reference))
-                : refs.Add(reference.TargetId, ImmutableArray.Create(reference));
+                : refs.Add(reference.TargetId, [reference]);
 
         var groups = stripped.WorkspaceGroupMemberships;
         if (!doc.GroupMemberships.IsDefault)
@@ -677,7 +677,7 @@ public sealed class GameIndexService : IGameIndexService
                 var key = dgm.Membership.GroupKey;
                 groups = groups.TryGetValue(key, out var arr)
                     ? groups.SetItem(key, arr.Add(dgm.Membership))
-                    : groups.Add(key, ImmutableArray.Create(dgm.Membership));
+                    : groups.Add(key, [dgm.Membership]);
             }
 
         return stripped with

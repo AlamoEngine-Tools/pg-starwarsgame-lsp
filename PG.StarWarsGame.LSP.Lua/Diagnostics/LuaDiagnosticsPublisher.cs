@@ -180,13 +180,13 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         diagnostics.AddRange(LuaVersionSyntaxAnalyzer.Analyze(parsed.Tree, _messages));
 
         CollectReferenceErrors(uri, index, diagnostics, _messages);
-        diagnostics.AddRange(LuaImportAnalyzer.Analyze(uri, parsed.Tree, index.Documents, _fileHelper, _messages,
+        diagnostics.AddRange(LuaImportAnalyzer.Analyze(parsed.Tree, index.Documents, _messages,
             _assets.Names));
-        diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider, _fileHelper,
+        diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider,
             _messages));
         diagnostics.AddRange(LuaUpvalueAnalyzer.Analyze(parsed.Tree, uri, _messages));
         diagnostics.AddRange(LuaPlanAnalyzer.Analyze(uri, parsed.Tree, _messages));
-        diagnostics.AddRange(LuaCallFormAnalyzer.Analyze(uri, parsed.Tree, _schemaProvider, _messages));
+        diagnostics.AddRange(LuaCallFormAnalyzer.Analyze(parsed.Tree, _schemaProvider, _messages));
         diagnostics.AddRange(LuaStateMachineAnalyzer.Analyze(uri, parsed.Tree,
             LuaStateMachineContract.For(_fileHelper.NormalizeUri(uri), index.Documents, _parseCache, _fileHelper),
             _messages));

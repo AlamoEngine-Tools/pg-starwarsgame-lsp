@@ -34,7 +34,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger _logger;
     private readonly IMessageCatalog _messages;
-    private readonly object _publishLock = new();
+    private readonly Lock _publishLock = new();
 
     // What was last sent per document, before the origin stamp. A project-wide suppression added
     // later can only remove diagnostics, so filtering this again is exactly what analysing again

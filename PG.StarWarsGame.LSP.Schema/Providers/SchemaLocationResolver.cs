@@ -53,13 +53,13 @@ public sealed class SchemaLocationResolver
     }
 
     /// <summary>Base URL of the <c>eaw/</c> folder at a release tag.</summary>
-    public static string TagUrl(string repository, string tag)
+    private static string TagUrl(string repository, string tag)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/tags/{tag}/eaw/";
     }
 
     /// <summary>Base URL of the <c>eaw/</c> folder on the default branch.</summary>
-    public static string BranchUrl(string repository)
+    private static string BranchUrl(string repository)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/heads/main/eaw/";
     }

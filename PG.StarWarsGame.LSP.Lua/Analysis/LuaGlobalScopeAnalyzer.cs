@@ -7,7 +7,6 @@ using Loretta.CodeAnalysis.Lua.Syntax;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Schema;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
 
@@ -17,17 +16,16 @@ internal static class LuaGlobalScopeAnalyzer
 {
     private static readonly LuaParseOptions s_parseOptions = new(LuaSyntaxOptions.Lua51);
 
-    public static IReadOnlyList<LspDiagnostic> Analyze(
-        string documentUri, string text, GameIndex index, ILuaApiSchemaProvider schemaProvider,
-        IFileHelper fileHelper, IMessageCatalog messages)
+    public static IReadOnlyList<LspDiagnostic> Analyze(string documentUri, string text, GameIndex index,
+        ILuaApiSchemaProvider schemaProvider,
+        IMessageCatalog messages)
     {
-        return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), index, schemaProvider,
-            fileHelper, messages);
+        return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), index, schemaProvider, messages);
     }
 
-    public static IReadOnlyList<LspDiagnostic> Analyze(
-        string documentUri, SyntaxTree tree, GameIndex index, ILuaApiSchemaProvider schemaProvider,
-        IFileHelper fileHelper, IMessageCatalog messages)
+    public static IReadOnlyList<LspDiagnostic> Analyze(string documentUri, SyntaxTree tree, GameIndex index,
+        ILuaApiSchemaProvider schemaProvider,
+        IMessageCatalog messages)
     {
         var root = tree.GetRoot();
         var diagnostics = new List<LspDiagnostic>();
@@ -43,11 +41,11 @@ internal static class LuaGlobalScopeAnalyzer
 
         // Compute the transitive closure of required URIs.
         var transitiveRequiredUris = LuaTransitiveRequireResolver.GetTransitiveDependencies(
-            requiredUris, index.Documents, fileHelper);
+            requiredUris, index.Documents);
 
         // Compute the shared URIs (Tier 1 library + Tier 2 dependency files) once for
         // sandbox isolation - standalone files' globals must not bleed into other files.
-        var sharedUris = LuaFileClassifier.GetSharedUris(index.Documents, fileHelper);
+        var sharedUris = LuaFileClassifier.GetSharedUris(index.Documents);
 
         // Phase 2: collect all identifier names used in this file.
         var usedIdentifiers = CollectUsedIdentifiers(root);
@@ -60,16 +58,16 @@ internal static class LuaGlobalScopeAnalyzer
 
         // Phase 4: unused-require diagnostics (transitive scope per required file).
         EmitUnusedRequireDiagnostics(
-            requireCalls, usedIdentifiers, index, fileHelper, diagnostics, messages);
+            requireCalls, usedIdentifiers, index, diagnostics, messages);
 
         // Phase 5: cyclic-require diagnostics.
-        EmitCyclicRequireDiagnostics(documentUri, requireCalls, index, fileHelper, diagnostics, messages);
+        EmitCyclicRequireDiagnostics(documentUri, requireCalls, index, diagnostics, messages);
 
         // Phase 6: global override diagnostics.
         EmitGlobalOverrideDiagnostics(root, index, transitiveRequiredUris, sharedUris, diagnostics, messages);
 
         // Phase 7: redundant require diagnostics.
-        EmitRedundantRequireDiagnostics(requireCalls, index, fileHelper, diagnostics, messages);
+        EmitRedundantRequireDiagnostics(requireCalls, index, diagnostics, messages);
 
         // Phase 8: duplicate require diagnostics.
         EmitDuplicateRequireDiagnostics(requireCalls, diagnostics, messages);
@@ -135,7 +133,7 @@ internal static class LuaGlobalScopeAnalyzer
             if (locallyBound.Contains(name)) continue;
             if (!luaGlobalsByName.TryGetValue(name, out var defUris)) continue;
             // No warning if at least one defining file is in the transitive require closure.
-            if (defUris.Any(uri => requiredUris.Contains(uri))) continue;
+            if (defUris.Any(requiredUris.Contains)) continue;
             if (holders is not null && defUris.Any(uri => holders.Overlaps(requirers.OfOrSelf(uri)))) continue;
             if (holders is not null && (heldNames ??= NamesDefinedIn(index, holders)).Contains(name)) continue;
 
@@ -154,7 +152,7 @@ internal static class LuaGlobalScopeAnalyzer
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var symbols in index.WorkspaceDefinitions.Values)
         foreach (var s in symbols)
-            if (s.Kind == GameSymbolKind.LuaGlobal && s.Origin is FileOrigin fo && files.Contains(fo.Uri))
+            if (s is { Kind: GameSymbolKind.LuaGlobal, Origin: FileOrigin fo } && files.Contains(fo.Uri))
                 names.Add(s.Id);
         return names;
     }
@@ -227,11 +225,9 @@ internal static class LuaGlobalScopeAnalyzer
 
     // ── phase 4: unused require ───────────────────────────────────────────────
 
-    private static void EmitUnusedRequireDiagnostics(
-        List<RequireCall> requireCalls,
+    private static void EmitUnusedRequireDiagnostics(List<RequireCall> requireCalls,
         HashSet<string> usedIdentifiers,
         GameIndex index,
-        IFileHelper fileHelper,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
         foreach (var (arg, resolvedUri, callNode) in requireCalls)
@@ -241,8 +237,7 @@ internal static class LuaGlobalScopeAnalyzer
             // Get all globals transitively reachable through the required file.
             var transitiveUris = LuaTransitiveRequireResolver.GetTransitiveDependencies(
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase) { resolvedUri },
-                index.Documents,
-                fileHelper);
+                index.Documents);
 
             var hasUsedGlobal = transitiveUris.Any(uri =>
                 index.Documents.TryGetValue(uri, out var doc) &&
@@ -258,11 +253,9 @@ internal static class LuaGlobalScopeAnalyzer
 
     // ── phase 5: cyclic require ───────────────────────────────────────────────
 
-    private static void EmitCyclicRequireDiagnostics(
-        string documentUri,
+    private static void EmitCyclicRequireDiagnostics(string documentUri,
         List<RequireCall> requireCalls,
         GameIndex index,
-        IFileHelper fileHelper,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
         foreach (var (arg, resolvedUri, callNode) in requireCalls)
@@ -271,8 +264,7 @@ internal static class LuaGlobalScopeAnalyzer
 
             var transitiveOfRequired = LuaTransitiveRequireResolver.GetTransitiveDependencies(
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase) { resolvedUri },
-                index.Documents,
-                fileHelper);
+                index.Documents);
 
             if (!transitiveOfRequired.Contains(documentUri)) continue;
 
@@ -318,10 +310,8 @@ internal static class LuaGlobalScopeAnalyzer
 
     // ── phase 7: redundant require ────────────────────────────────────────────
 
-    private static void EmitRedundantRequireDiagnostics(
-        List<RequireCall> requireCalls,
+    private static void EmitRedundantRequireDiagnostics(List<RequireCall> requireCalls,
         GameIndex index,
-        IFileHelper fileHelper,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
         var resolved = requireCalls.Where(r => r.ResolvedUri is not null).ToList();
@@ -339,7 +329,7 @@ internal static class LuaGlobalScopeAnalyzer
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var transitiveOfOthers = LuaTransitiveRequireResolver.GetTransitiveDependencies(
-                otherUris, index.Documents, fileHelper);
+                otherUris, index.Documents);
 
             if (!transitiveOfOthers.Contains(thisUri)) continue;
 
@@ -358,7 +348,7 @@ internal static class LuaGlobalScopeAnalyzer
                 {
                     var t = LuaTransitiveRequireResolver.GetTransitiveDependencies(
                         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { r.ResolvedUri! },
-                        index.Documents, fileHelper);
+                        index.Documents);
                     return t.Contains(thisUri);
                 })!.Arg;
 
@@ -454,7 +444,7 @@ internal static class LuaGlobalScopeAnalyzer
         // 1. Globals declared in this file (from the workspace index).
         foreach (var syms in index.WorkspaceDefinitions.Values)
         foreach (var s in syms)
-            if (s.Kind == GameSymbolKind.LuaGlobal && s.Origin is FileOrigin fo &&
+            if (s is { Kind: GameSymbolKind.LuaGlobal, Origin: FileOrigin fo } &&
                 string.Equals(fo.Uri, documentUri, StringComparison.OrdinalIgnoreCase))
                 names.Add(s.Id);
 

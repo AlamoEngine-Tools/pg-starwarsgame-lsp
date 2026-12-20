@@ -38,7 +38,7 @@ public sealed class DialogArgReferenceHandler : IDialogDiagnosticsHandler
                     finding = (new CatalogueText("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound", arg.Text),
                         DiagnosticIds.LocalisationKeyExistence);
             }
-            else if (param.ReferenceKind == ReferenceKind.XmlObject && param.ObjectType is not null)
+            else if (param is { ReferenceKind: ReferenceKind.XmlObject, ObjectType: not null })
             {
                 var type = param.ObjectType.TypeName;
                 finding = ReferenceResolutionEvaluator.EvaluateByType(arg.Text, type, index.Resolve(arg.Text, type),

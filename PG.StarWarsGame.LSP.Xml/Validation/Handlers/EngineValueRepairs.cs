@@ -65,7 +65,7 @@ internal static class EngineValueRepairs
     {
         if (string.IsNullOrEmpty(owningType)) return null;
 
-        return Repairs.TryGetValue((owningType, tag), out var repair) ? repair : null;
+        return Repairs.GetValueOrDefault((owningType, tag));
     }
 
     /// <summary>Case-insensitive on both halves, matching how the schema and the XML are compared.</summary>

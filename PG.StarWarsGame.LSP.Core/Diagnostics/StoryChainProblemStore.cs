@@ -5,7 +5,7 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 
 public sealed class StoryChainProblemStore : IStoryChainProblemStore
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     private IReadOnlyDictionary<string, IReadOnlyList<StoryChainProblem>> _byUri =
         new Dictionary<string, IReadOnlyList<StoryChainProblem>>(StringComparer.OrdinalIgnoreCase);

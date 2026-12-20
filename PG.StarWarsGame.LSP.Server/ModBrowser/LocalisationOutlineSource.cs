@@ -52,7 +52,7 @@ public sealed class LocalisationOutlineSource(
     public const string FileEntries = "loc:files";
 
     /// <summary>The relation of a language that holds its files.</summary>
-    public const string FilesRelation = "files";
+    private const string FilesRelation = "files";
 
     /// <summary>What a grid's key starts with; the path of the file or of the set follows.</summary>
     private const string GridPrefix = "loc:";

@@ -17,7 +17,7 @@ public sealed class UvSlotIndexHandler : NumberValueHandlerBase
     protected override IEnumerable<XmlDiagnosticResult> HandlePrecise(
         XmlTagValueFact fact, string trimmed, double floatVal, DiagnosticsContext ctx)
     {
-        if (EngineNumber.TryParseInt(trimmed, out var value) && value >= 0 && value <= 3)
+        if (EngineNumber.TryParseInt(trimmed, out var value) && value is >= 0 and <= 3)
             return [];
 
         var corrected = ((int)Math.Clamp(Math.Truncate(floatVal), 0.0, 3.0)).ToString(CultureInfo.InvariantCulture);

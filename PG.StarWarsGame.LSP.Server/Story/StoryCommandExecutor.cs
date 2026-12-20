@@ -609,7 +609,7 @@ public sealed class StoryCommandExecutor(
     ///     documentChanges form: file creations (with skeleton) first - so a freshly created
     ///     thread/manifest exists before anything references it - then one text-edit change per file.
     /// </summary>
-    internal static WorkspaceEdit BuildDocumentChangesEdit(IReadOnlyList<StoryFileEdit> files)
+    private static WorkspaceEdit BuildDocumentChangesEdit(IReadOnlyList<StoryFileEdit> files)
     {
         var changes = new List<WorkspaceEditDocumentChange>();
         foreach (var file in files)
@@ -644,7 +644,7 @@ public sealed class StoryCommandExecutor(
     ///     `changes` map form (URI -> edits) for renames: the versioned documentChanges identifier is
     ///     rejected by the client for thread files that aren't open/tracked.
     /// </summary>
-    internal static WorkspaceEdit BuildChangesMapEdit(IReadOnlyList<StoryFileEdit> files)
+    private static WorkspaceEdit BuildChangesMapEdit(IReadOnlyList<StoryFileEdit> files)
     {
         var changes = files.ToDictionary(
             f => DocumentUri.From(f.Uri),

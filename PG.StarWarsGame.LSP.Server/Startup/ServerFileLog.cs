@@ -79,11 +79,10 @@ public static class ServerFileLog
     /// <param name="builder">The server's logging.</param>
     /// <param name="level">The file's level, from <see cref="Resolve" />.</param>
     /// <param name="logger">The file's logger; the process-wide one when null.</param>
-    public static ILoggingBuilder Apply(ILoggingBuilder builder, LogLevel? level, Logger? logger = null)
+    public static void Apply(ILoggingBuilder builder, LogLevel? level, Logger? logger = null)
     {
-        return level is null
-            ? builder
-            : builder.AddSerilog(logger, true);
+        if (level is not null)
+            builder.AddSerilog(logger, true);
     }
 
     /// <summary>The file sink's own line format, with the home directory written as <c>~</c>.</summary>

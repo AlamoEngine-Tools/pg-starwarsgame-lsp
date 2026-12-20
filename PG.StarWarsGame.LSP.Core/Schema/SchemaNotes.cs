@@ -23,7 +23,7 @@ public static class SchemaNotes
     ///     The first note of <paramref name="kind" />, or null. First and not "the only one": an
     ///     element may carry two engine bugs, and the ranked list puts the one written first here.
     /// </summary>
-    public static SchemaNote? First(this IReadOnlyList<SchemaNote> notes, SchemaNoteKind kind)
+    private static SchemaNote? First(this IReadOnlyList<SchemaNote> notes, SchemaNoteKind kind)
     {
         return notes.FirstOrDefault(n => n.Kind == kind);
     }

@@ -24,7 +24,7 @@ public interface IShipNameCatalogProvider
 public sealed class ShipNameCatalogProvider : IShipNameCatalogProvider
 {
     private readonly IFileSystem _fileSystem;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly ILogger<ShipNameCatalogProvider> _logger;
 
     private ShipNameCatalog? _cached;

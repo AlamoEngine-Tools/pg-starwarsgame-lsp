@@ -257,7 +257,7 @@ public sealed class XmlDocumentFactProducer(
     private void CollectUnnamedObjects(HtmlDocument doc, List<XmlFact> facts, string documentUri)
     {
         var typeDef = fileTypeRegistry.GetTypesForFile(fileHelper.NormalizeUri(documentUri))
-            .Select(t => schema.GetObjectType(t))
+            .Select(schema.GetObjectType)
             .FirstOrDefault(t => t?.NameTag is not null);
         if (typeDef?.NameTag is null) return;
 
@@ -454,7 +454,7 @@ public sealed class XmlDocumentFactProducer(
             // fallback means the tag resolves on any element, so the unknown-tag rule never sees
             // this - it needs asking separately.
             if (isObjectLevel && tagDef.SemanticType == TagSemanticType.VariantParent &&
-                !state.VariantSupported && state.OwnerTypeName is { } ownerType)
+                state is { VariantSupported: false, OwnerTypeName: { } ownerType })
             {
                 var authored = XmlUtility.GetOriginalTagName(child, text);
                 facts.Add(new VariantTagNotSupportedFact(documentUri, XmlUtility.GetLine(child),

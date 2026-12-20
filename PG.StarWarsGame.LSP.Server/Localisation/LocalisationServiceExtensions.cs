@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Server.Localisation;
 public static class LocalisationServiceExtensions
 {
     /// <summary>The text files of a project: reading and writing them, their editors and the shipped texts.</summary>
-    public static IServiceCollection AddLocalisationServices(this IServiceCollection services)
+    public static void AddLocalisationServices(this IServiceCollection services)
     {
         // The two localisation editors' composers behind the visual editors' one way to write.
         services.AddSingleton<LocalisationBatchDocuments>();
@@ -46,6 +46,5 @@ public static class LocalisationServiceExtensions
                 sp.GetRequiredService<IStartupGate>(),
                 method => sp.GetRequiredService<ILanguageServerFacade>().SendNotification(method),
                 sp.GetRequiredService<ILogger<LocalisationIndexChangedNotifier>>()));
-        return services;
     }
 }

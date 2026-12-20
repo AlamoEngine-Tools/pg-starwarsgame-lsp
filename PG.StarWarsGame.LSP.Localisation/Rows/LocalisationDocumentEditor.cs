@@ -441,7 +441,7 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
     {
         public required string Key { get; set; }
         public required List<LocValueDto> Values { get; init; }
-        public required string Source { get; set; }
+        public required string Source { get; init; }
         public required string Leading { get; init; }
         public bool Modified { get; set; }
     }

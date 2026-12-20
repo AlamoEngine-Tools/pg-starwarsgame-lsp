@@ -43,7 +43,7 @@ internal readonly record struct AloChunk(uint Type, int BodyStart, int BodyLengt
 internal static class AloChunkStream
 {
     public const int HeaderSize = 8;
-    public const int MiniHeaderSize = 2;
+    private const int MiniHeaderSize = 2;
     private const uint ContainerBit = 0x80000000;
     private const uint SizeMask = 0x7FFFFFFF;
 

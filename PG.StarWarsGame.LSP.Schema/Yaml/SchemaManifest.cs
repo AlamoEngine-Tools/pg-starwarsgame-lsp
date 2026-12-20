@@ -2,10 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Text.Json;
+using JetBrains.Annotations;
 
 namespace PG.StarWarsGame.LSP.Schema.Yaml;
 
 /// <summary>Deserialized form of _index.json from the schema repository.</summary>
+[PublicAPI]
 public sealed class SchemaManifest
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };

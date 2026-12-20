@@ -28,7 +28,7 @@ internal static class LuaCallFormAnalyzer
 {
     private const string Unknown = "any";
 
-    public static IReadOnlyList<LspDiagnostic> Analyze(string documentUri, SyntaxTree tree,
+    public static IReadOnlyList<LspDiagnostic> Analyze(SyntaxTree tree,
         ILuaApiSchemaProvider stubs, IMessageCatalog messages)
     {
         var root = tree.GetRoot();

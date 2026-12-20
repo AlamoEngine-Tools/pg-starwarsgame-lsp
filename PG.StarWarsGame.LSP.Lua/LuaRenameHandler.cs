@@ -226,7 +226,7 @@ public sealed class LuaRenameHandler : IRenameProvider
                 if (IsEngineEntryPoint(hit.Value.Id)) return null;
                 // An XML file is in no script's state, so an XML object's definitions all count.
                 if (!LuaGlobalRenameBuilder.IsLeafOwned(hit.Value.Id, index,
-                        InScope(uri, hit.Value.Id, index) ?? (_ => true)))
+                        InScope(uri, hit.Value.Id, index)))
                     return null;
 
                 var range = hit.Value.Range;

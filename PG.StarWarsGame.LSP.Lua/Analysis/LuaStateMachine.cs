@@ -193,8 +193,10 @@ public sealed class LuaStateMachine
                             assignment.EqualsValues.Values[i] is TableConstructorExpressionSyntax table)
                             AddStoryEvents(table, functions, registrations);
                     break;
-                case IdentifierKeyedTableFieldSyntax { Value: TableConstructorExpressionSyntax nested } field
-                    when field.Identifier.Text == "StoryModeEvents":
+                case IdentifierKeyedTableFieldSyntax
+                {
+                    Identifier.Text: "StoryModeEvents", Value: TableConstructorExpressionSyntax nested
+                }:
                     AddStoryEvents(nested, functions, registrations);
                     break;
             }

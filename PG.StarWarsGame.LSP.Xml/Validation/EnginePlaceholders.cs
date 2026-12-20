@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 /// </summary>
 public static class EnginePlaceholders
 {
-    public static readonly IReadOnlySet<string> Names =
+    private static readonly IReadOnlySet<string> Names =
         new HashSet<string>(["Default", "Null", "None"], StringComparer.OrdinalIgnoreCase);
 
     public static bool IsPlaceholder(string id)

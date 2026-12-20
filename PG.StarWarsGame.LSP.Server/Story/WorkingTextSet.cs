@@ -55,7 +55,7 @@ internal sealed class WorkingTextSet(IDocumentTextSource textSource)
     /// <summary>Seeds a not-yet-existing file with its skeleton so later commands can read/parse it.</summary>
     public void CreateFile(string uri, string skeleton)
     {
-        if (!_original.ContainsKey(uri)) _original[uri] = null;
+        _original.TryAdd(uri, null);
         _current[uri] = skeleton;
     }
 

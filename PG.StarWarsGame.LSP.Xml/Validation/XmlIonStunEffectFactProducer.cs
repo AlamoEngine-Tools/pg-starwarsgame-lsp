@@ -100,8 +100,8 @@ public sealed class XmlIonStunEffectFactProducer(ISchemaProvider schema, IVarian
         return
         [
             .. parts
-                .Where(p => p.Proxy && p.FileVisible
-                                    && p.Name.StartsWith(IonStunGroup, StringComparison.OrdinalIgnoreCase))
+                .Where(p => p is { Proxy: true, FileVisible: true }
+                            && p.Name.StartsWith(IonStunGroup, StringComparison.OrdinalIgnoreCase))
                 .Select(p => p.Name)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
         ];
