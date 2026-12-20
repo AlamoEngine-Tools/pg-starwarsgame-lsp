@@ -31,6 +31,11 @@ import { tokensCss } from "./tokens";
 export const dockChromeCss = `
 ${tokensCss}
 
+    /* ── Fields ────────────────────────────────────────────────────────── */
+    /* Every field's placeholder in the theme's own placeholder colour. Left to the browser it is a
+       grey chosen for a light page, 2.13:1 on a dark theme's input. */
+    ::placeholder { color: var(--colour-placeholder); }
+
     /* ── Sections ──────────────────────────────────────────────────────── */
     .dock-section { display: flex; flex-direction: column; gap: var(--space-6); margin-bottom: var(--space-12); }
     .dock-section:last-child { margin-bottom: 0; }
@@ -2860,10 +2865,6 @@ export const searchPlateCss = `
     .search-plate .search-plate-field:focus {
         outline: var(--space-1) solid var(--colour-focus);
         outline-offset: -1px;
-    }
-
-    .search-plate .search-plate-field::placeholder {
-        color: var(--colour-placeholder);
     }
 
     /* A pattern that does not compile empties the list. The field says so before the reader goes
