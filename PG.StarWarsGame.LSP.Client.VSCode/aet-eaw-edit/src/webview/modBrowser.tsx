@@ -23,10 +23,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PartBoundary } from "./shared/PartBoundary";
 
-import { GET_ENCYCLOPEDIA_ENTRY } from "../protocol/encyclopedia";
-import type { GetEncyclopediaEntryResult } from "../protocol/encyclopedia";
-import { GET_MODEL_DETAIL } from "../protocol/modelPreview";
-import type { GetModelDetailResult } from "../protocol/modelPreview";
 import {
     GET_SYMBOL_NODE,
     GET_SYMBOL_OUTLINE,
@@ -45,31 +41,18 @@ import {
     SymbolRow,
     TileLayout,
 } from "../protocol/modBrowser";
-import { pickShipName } from "../shipNamePick";
-import { EncyclopediaCard } from "./encyclopediaCard";
-import { factionModes, factionSlotOf } from "./encyclopediaModes";
-import {
-    ColumnFilter,
-    DataColumn,
-    DataTable,
-    SelectedVia,
-} from "./shared/DataTable";
-import { menuAction, RowMenuFrame } from "./shared/RowMenu";
+import { ColumnFilter } from "./shared/DataTable";
 import { TabStrip } from "./shared/TabStrip";
 import {
-    ActionChoice,
     actionChoices,
-    actionItems,
     arrangeGroups,
     campaignSetMenu,
     branchesOf,
     ColumnFilters,
     columnFiltersActive,
     columnTable,
-    awayFromRest,
     filterActive,
     filteredRows,
-    footLabel,
     groupColumnLabel,
     groupIcon,
     groupSummary,
@@ -94,7 +77,6 @@ import {
     ORIGIN_PIN_PATH,
     KINDS_PIN_PATH,
     FACTIONS_PIN_PATH,
-    samePick,
     originsOfPin,
     pinnedOrigins,
     restingFilter,
@@ -109,7 +91,6 @@ import {
     railRelations,
     reasonLabel,
     rowInertReason,
-    rowTypeLabel,
     rowValueLabel,
     sameId,
     SearchFilter,
@@ -120,8 +101,6 @@ import {
     pageDefinitionLabel,
     withoutTile,
 } from "./modBrowserModel";
-import type { Arranging } from "./modBrowserArrange";
-import { ACTION_ICONS, PreviewPage } from "./modBrowserPreview";
 import { LocalisationPage } from "./loc/LocalisationPage";
 import {
     closeTab,
@@ -131,14 +110,8 @@ import {
     showTable,
     Tabs,
 } from "./shared/editorTabs";
-import { Button } from "./shared/Button";
 import { IconButton } from "./shared/Button";
-import { Field } from "./shared/Field";
 import { Icon } from "./shared/Icon";
-import { ModeSelector } from "./shared/ModeSelector";
-import { PillMultiSelect } from "./shared/PillMultiSelect";
-import { SearchPlate } from "./shared/SearchPlate";
-import { compileMatcher } from "./shared/searchPattern";
 import { LIST_SEARCH_DEBOUNCE_MS } from "./shared/useDebounced";
 import { readPanelSize, writePanelSize } from "../shared/panelLayout";
 import { DEFAULT_MAX_ROWS } from "../shared/modBrowserRows";
@@ -150,20 +123,16 @@ import {
     writeColumnOrder,
     writeColumnWidth,
 } from "./shared/tableColumns";
-import type { ColumnLayout } from "./shared/tableColumns";
 import { whenCurrent } from "./shared/whenCurrent";
 import type { SortState } from "./shared/tableSort";
 import { useEdgeResize } from "./shared/useEdgeResize";
-import { createRequester } from "./shared/hostRequest";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
-import {
-    poster,
-    transport,
-    useHostMessages,
-    vscodeApi,
-} from "./shared/vscodeApi";
-import { createReadings } from "./modBrowserReadings";
+import { useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { Shell } from "./modBrowser/shell";
+import { ListSearch } from "./modBrowser/ListSearch";
+import { ListPage, NameFilter } from "./modBrowser/ListPage";
+import { EntryMenu, TabContent } from "./modBrowser/EntryPage";
+import { post, readings, request } from "./modBrowser/host";
 import {
     entryOf,
     type EntryNode,
@@ -191,82 +160,15 @@ import {
     ungroupedKey,
 } from "./modBrowser/railModel";
 import type {
-    ModBrowserToHost,
     ModBrowserToWebview,
     ModBrowserEntryTarget,
     ModBrowserPath,
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
-const post = poster<ModBrowserToHost>();
 initPanelLayout(vscodeApi);
 
 /** The rail's remembered width, as every panel keeps its own. */
 const RAIL_WIDTH_KEY = "modBrowser.rail";
-
-/** The card at twice the game's size: legible, and still small enough to sit beside the header. */
-const CARD_ZOOM = 2;
-/** How long the pointer rests on a row before its actions are asked for. */
-const HOVER_DELAY_MS = 250;
-
-/**
- * One request to this panel's project's server, relayed by the panel; null when the server answered
- * nothing, or did not answer in time - the relay used to wait for ever on a lost reply.
- */
-const request = createRequester(transport);
-
-/** A model's detail for its preview's tree: one function, so the tile asks once per model. */
-function loadModelDetail(model: string): Promise<GetModelDetailResult | null> {
-    return request(GET_MODEL_DETAIL, {
-        modelReference: model,
-    });
-}
-
-/**
- * The entries' pictures and sounds for their tiles: a texture's Picture and Texture tiles share one
- * reading, a sound's Waveform and Sound tiles another, and a refresh lets them all go.
- */
-const readings = createReadings(transport);
-
-/** The name column's filter: what to match, applied on Enter or its button, cleared by its other. */
-function NameFilter({
-    value,
-    onApply,
-}: {
-    value: string;
-    onApply: (query: string) => void;
-}): React.JSX.Element {
-    const [typed, setTyped] = useState(value);
-    return (
-        <form
-            className="name-filter"
-            onSubmit={(event) => {
-                event.preventDefault();
-                onApply(typed.trim());
-            }}
-        >
-            <input
-                autoFocus
-                aria-label={l10n.t("Name")}
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-            />
-            <Button
-                compact
-                disabled={value === ""}
-                disabledReason={l10n.t("No name filter")}
-                onClick={() => {
-                    setTyped("");
-                    onApply("");
-                }}
-            >
-                {l10n.t("Clear")}
-            </Button>
-            <Button compact submit className="primary">
-                {l10n.t("Filter")}
-            </Button>
-        </form>
-    );
-}
 
 /** An open context menu of a campaign set (#386). */
 interface SetMenu {
@@ -294,12 +196,6 @@ interface Menu {
 // ── state ──────────────────────────────────────────────────────────────────
 
 type Filter = SearchFilter;
-
-/**
- * The ship name drawn for each object, kept for the panel's life - the encyclopedia panel's rule:
- * the engine picks at random, and re-picking on every open would reshuffle the card.
- */
-const shipNames = new Map<string, string | null>();
 
 function App(): React.JSX.Element {
     const [outline, setOutline] = useState<SymbolOutline | null>(null);
@@ -2269,54 +2165,6 @@ function App(): React.JSX.Element {
     );
 }
 
-/** The context menu of an entry or of a campaign set: each item with the key that does the same, a disabled one with why. */
-function EntryMenu({
-    x,
-    y,
-    anchorKey = "",
-    choices,
-    onAct,
-    onClose,
-}: {
-    x: number;
-    y: number;
-    /** The table row the menu follows; none for one opened in the rail. */
-    anchorKey?: string;
-    choices: ActionChoice[][];
-    onAct: (action: string) => void;
-    onClose: () => void;
-}): React.JSX.Element {
-    return (
-        <RowMenuFrame
-            x={x}
-            y={y}
-            anchorKey={anchorKey}
-            onClose={onClose}
-            focusFirst
-        >
-            {choices.map((group, g) => (
-                <div key={g} className="menu-group">
-                    {g > 0 && <div className="sep" />}
-                    {group.map((c) => (
-                        <button
-                            key={c.action}
-                            type="button"
-                            role="menuitem"
-                            disabled={c.disabled}
-                            onClick={menuAction(() => onAct(c.action), onClose)}
-                        >
-                            {c.label}
-                            <span className="keys">
-                                {c.disabled ? c.reason : c.keys}
-                            </span>
-                        </button>
-                    ))}
-                </div>
-            ))}
-        </RowMenuFrame>
-    );
-}
-
 function Separator(): React.JSX.Element {
     return (
         <span className="sep" aria-hidden="true">
@@ -2334,673 +2182,6 @@ function inertReason(node: RailNode): string {
         return reasonLabel(node.reason);
     }
     return rowInertReason(node.row) ?? "";
-}
-
-/** A list's rows as the shared table: a click selects, a double click or Enter opens. */
-function ListPage({
-    label,
-    rows,
-    total,
-    loading,
-    layers,
-    selectedId,
-    nodeOf,
-    onHover,
-    onSelect,
-    onAct,
-    onMenu,
-    onMore,
-    onAll,
-    whole,
-    sort,
-    onSort,
-    layout,
-    onResize,
-    onMove,
-    filter,
-    filtered,
-    onClearFilters,
-    search,
-    loaded,
-    columnKeys,
-    valueLabel,
-    groupLabel,
-    valueOf,
-}: {
-    label: string;
-    /** The rows shown: the loaded ones the column filters leave. */
-    rows: SymbolRow[];
-    /** How many rows are loaded, and how many the search lists. */
-    loaded: number;
-    total: number;
-    loading: boolean;
-    layers: GetSymbolOutlineResult["layers"];
-    /** The selected row's id, when the selection is one of this list's rows. */
-    selectedId: string | null;
-    /** The row's entry as the server opened it, once it has. */
-    nodeOf: (row: SymbolRow) => GetSymbolNodeResult | undefined;
-    onHover: (row: SymbolRow) => void;
-    onSelect: (row: SymbolRow, via: SelectedVia) => void;
-    onAct: (action: string, row: SymbolRow) => void;
-    onMenu: (x: number, y: number, row: SymbolRow, index: number) => void;
-    onMore: () => void;
-    /** Loads what is left of the list (#378). */
-    onAll: () => void;
-    /** Whether every list is loaded whole, which leaves nothing to load more of. */
-    whole: boolean;
-    /** The column the server sorts the list by, as its header was last clicked. */
-    sort: SortState | null;
-    onSort: (next: SortState | null) => void;
-    /** The list's columns as the reader arranged them, and the drags that arrange them. */
-    layout: ColumnLayout;
-    onResize: (widths: Record<string, number>) => void;
-    onMove: (from: string, to: string) => void;
-    filter: (column: string) => ColumnFilter | undefined;
-    /** A column filter is set, so the foot's clear control has something to do. */
-    filtered: boolean;
-    onClearFilters: () => void;
-    /** The list's search plate, on the table's lower right corner. */
-    search: React.ReactNode;
-    /** The columns this list shows, in its own order. */
-    columnKeys: string[];
-    /** What the value column is called: a key's coverage, or an enum value's value. */
-    valueLabel: string;
-    /** What the rows are grouped by, as the column that names it is headed: a set, a faction. */
-    groupLabel: string;
-    /** A row's value as the column shows it: a role in words, anything else as it is. */
-    valueOf: (row: SymbolRow) => string;
-}): React.JSX.Element {
-    const hover = useRef<number | undefined>(undefined);
-    const rest = (row: SymbolRow) => {
-        window.clearTimeout(hover.current);
-        if (row.page) {
-            hover.current = window.setTimeout(
-                () => onHover(row),
-                HOVER_DELAY_MS,
-            );
-        }
-    };
-    useEffect(() => () => window.clearTimeout(hover.current), []);
-
-    return (
-        <DataTable<SymbolRow>
-            label={label}
-            columns={(
-                [
-                    // Shares of the width: the name and the origin run longest.
-                    {
-                        key: "name",
-                        label: l10n.t("Name"),
-                        cell: (r) => r.name,
-                        share: 3,
-                    },
-                    {
-                        key: "group",
-                        label: groupLabel,
-                        cell: (r) => r.group ?? "",
-                        dim: true,
-                        share: 2,
-                    },
-                    {
-                        key: "value",
-                        label: valueLabel,
-                        cell: (r) => valueOf(r),
-                        share: 2,
-                    },
-                    {
-                        key: "type",
-                        label: l10n.t("Type"),
-                        cell: (r) => rowTypeLabel(r),
-                        dim: true,
-                        share: 2,
-                    },
-                    {
-                        key: "kinds",
-                        label: l10n.t("Behaves like"),
-                        cell: (r) => r.kinds.join(", "),
-                        dim: true,
-                        share: 2,
-                    },
-                    {
-                        key: "factions",
-                        label: l10n.t("Affiliation"),
-                        cell: (r) => (r.factions ?? []).join(", "),
-                        dim: true,
-                        share: 2,
-                    },
-                    {
-                        key: "origin",
-                        label: l10n.t("Origin"),
-                        share: 3,
-                        cell: (r) => (
-                            <>
-                                {originLabel(r.origin, r.originName, layers)}
-                                {r.overrides.length > 0 && (
-                                    <span className="tag outline">
-                                        {l10n.t(
-                                            "Overrides - {0}",
-                                            originLabel(
-                                                r.overrides[0],
-                                                null,
-                                                layers,
-                                            ),
-                                        )}
-                                    </span>
-                                )}
-                            </>
-                        ),
-                    },
-                ] satisfies DataColumn<SymbolRow>[]
-            )
-                .filter((c) => columnKeys.includes(c.key))
-                .sort(
-                    (a, b) =>
-                        columnKeys.indexOf(a.key) - columnKeys.indexOf(b.key),
-                )}
-            rows={rows}
-            rowKey={(r) => r.id}
-            selected={selectedId}
-            sortable={columnKeys}
-            sort={sort}
-            onSort={onSort}
-            layout={layout}
-            onResize={onResize}
-            onMove={onMove}
-            filter={filter}
-            inert={rowInertReason}
-            onSelect={onSelect}
-            onOpen={(r) => onAct("open", r)}
-            onMenu={onMenu}
-            onRest={rest}
-            actions={(r, index) => (
-                <RowActions
-                    row={r}
-                    result={nodeOf(r)}
-                    onAct={(action) => onAct(action, r)}
-                    onMore={(x, y) => onMenu(x, y, r, index)}
-                />
-            )}
-            empty={loading ? l10n.t("Loading...") : l10n.t("Nothing matches")}
-            foot={
-                <>
-                    <span>
-                        {footLabel(rows.length, loaded, total, filtered)}
-                    </span>
-                    <span className="foot-tools">
-                        <IconButton
-                            icon="clearFilter"
-                            title={l10n.t("Clear the column filters")}
-                            disabled={!filtered}
-                            disabledReason={l10n.t(
-                                "Clear the column filters - no column filters are set",
-                            )}
-                            onClick={onClearFilters}
-                        />
-                        {/* Hidden, not disabled: by the setting, loading in steps is off altogether. */}
-                        {!whole && (
-                            <>
-                                <Button
-                                    compact
-                                    disabled={loaded >= total || loading}
-                                    disabledReason={
-                                        loading
-                                            ? l10n.t("Loading...")
-                                            : l10n.t("Everything is loaded")
-                                    }
-                                    onClick={onMore}
-                                >
-                                    {l10n.t("Load more")}
-                                </Button>
-                                <Button
-                                    compact
-                                    disabled={loaded >= total || loading}
-                                    disabledReason={
-                                        loading
-                                            ? l10n.t("Loading...")
-                                            : l10n.t("Everything is loaded")
-                                    }
-                                    onClick={onAll}
-                                >
-                                    {l10n.t("Load all")}
-                                </Button>
-                            </>
-                        )}
-                    </span>
-                    {search}
-                </>
-            }
-        />
-    );
-}
-
-/**
- * A row's icons: go to definition and what the entry offers, disabled ones saying why, then the
- * whole menu. Drawn once the server has opened the entry, which resting on the row asks for.
- */
-function RowActions({
-    row,
-    result,
-    onAct,
-    onMore,
-}: {
-    row: SymbolRow;
-    result: GetSymbolNodeResult | undefined;
-    onAct: (action: string) => void;
-    onMore: (x: number, y: number) => void;
-}): React.JSX.Element | null {
-    if (!row.page || !result) {
-        return null;
-    }
-    return (
-        <>
-            {actionItems(result.actions)
-                .filter((c) => c.action !== "copyName")
-                .map((c) => (
-                    <IconButton
-                        key={c.action}
-                        icon={ACTION_ICONS[c.action] ?? "open"}
-                        title={c.label}
-                        disabled={c.disabled}
-                        disabledReason={`${c.label} - ${c.reason ?? ""}`}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onAct(c.action);
-                        }}
-                    />
-                ))}
-            <IconButton
-                icon="moreActions"
-                title={l10n.t("More actions")}
-                onClick={(e) => {
-                    e.stopPropagation();
-                    const box = e.currentTarget.getBoundingClientRect();
-                    onMore(box.left, box.bottom);
-                }}
-            />
-        </>
-    );
-}
-
-/**
- * An open tab's content: the preview the server's adapter lists. An entry whose preview would be its
- * header alone has none, and is only ever selected; a tab can still meet one when the index changes
- * under it, and then says so.
- */
-function TabContent({
-    node,
-    preview,
-    result,
-    layers,
-    onOpen,
-    onAct,
-    onRemoveTile,
-    arranging,
-}: {
-    node: EntryNode;
-    preview: GetSymbolPreviewResult | undefined;
-    result: GetSymbolNodeResult | null;
-    layers: GetSymbolOutlineResult["layers"];
-    onOpen: (node: EntryNode) => void;
-    onAct: (action: string) => void;
-    /** Takes a removed tile out of the page's saved layout. */
-    onRemoveTile: (preview: GetSymbolPreviewResult, id: string) => void;
-    /** The arrange mode of the entry's page, while it is on (#347). */
-    arranging?: Arranging;
-}): React.JSX.Element {
-    // Reached from this entry, so the way back is this entry.
-    const reached = (row: SymbolRow): EntryNode => ({
-        kind: "entry",
-        key: `${node.key}\n${row.id}`,
-        page: row.page ?? node.page,
-        row,
-        trail: [...node.trail, node],
-    });
-    const openBase = (base: string) =>
-        onOpen(
-            reached({
-                id: base,
-                name: base,
-                kinds: [],
-                origin: "",
-                overrides: [],
-                page: node.page,
-            }),
-        );
-
-    if (preview === undefined) {
-        return <p className="empty">{l10n.t("Loading...")}</p>;
-    }
-    if (!preview.adapter) {
-        return <p className="empty">{l10n.t("No preview for this type")}</p>;
-    }
-    return (
-        <PreviewPage
-            tiles={preview.tiles}
-            columns={preview.columns ?? 6}
-            rows={preview.rows ?? 6}
-            actions={result?.actions}
-            layers={layers}
-            handlers={{
-                onOpenRow: (row) => onOpen(reached(row)),
-                onOpenBase: openBase,
-                onOpenLocation: (location) =>
-                    post({
-                        type: "openLocation",
-                        uri: location.uri,
-                        line: location.line,
-                    }),
-                onAct,
-                card: (objectId, width) => (
-                    <CardSection objectId={objectId} fitWidth={width} />
-                ),
-                modelDetail: loadModelDetail,
-                texture: readings.texture,
-                sound: readings.sound,
-                onRemoveTile: (id) => onRemoveTile(preview, id),
-            }}
-            arranging={arranging}
-        />
-    );
-}
-
-/**
- * The object's encyclopedia card with its faction switch, asked for when the entry opens. In a
- * preview tile it is scaled to the tile's width, never above twice the game's size.
- */
-function CardSection({
-    objectId,
-    fitWidth,
-}: {
-    objectId: string;
-    fitWidth?: number;
-}): React.JSX.Element {
-    const [card, setCard] = useState<GetEncyclopediaEntryResult | null>(null);
-    const [factionSlot, setFactionSlot] = useState(0);
-
-    useEffect(() => {
-        let live = true;
-        setCard(null);
-        void request(GET_ENCYCLOPEDIA_ENTRY, {
-            objectId,
-        }).then((result) => {
-            if (live) {
-                setCard(result);
-            }
-        });
-        return () => {
-            live = false;
-        };
-    }, [objectId]);
-
-    if (card === null) {
-        return <p className="empty">{l10n.t("Loading...")}</p>;
-    }
-    if (!card.found) {
-        return (
-            <p className="empty">
-                {l10n.t("No encyclopedia entry for '{0}'.", objectId)}
-            </p>
-        );
-    }
-
-    if (!shipNames.has(objectId)) {
-        shipNames.set(objectId, pickShipName(card.shipNames?.names ?? []));
-    }
-    const shipName = shipNames.get(objectId) ?? null;
-    const zoom = fitWidth
-        ? Math.min(CARD_ZOOM, fitWidth / card.layout.width)
-        : CARD_ZOOM;
-
-    return (
-        <div className="card">
-            <EncyclopediaCard
-                entry={
-                    shipName === null ? card : { ...card, unitClass: shipName }
-                }
-                zoom={zoom}
-                factionSlot={factionSlot}
-            />
-            <Field label={l10n.t("Faction frame")}>
-                <ModeSelector
-                    label={l10n.t("Faction frame")}
-                    value={String(factionSlot)}
-                    options={factionModes(card.chrome?.factionFrames ?? [])}
-                    onSelect={(id) => setFactionSlot(factionSlotOf(id))}
-                />
-            </Field>
-        </div>
-    );
-}
-
-/**
- * A list's search (#387): the plate on the table's lower right corner. The pattern and the two pills
- * are the server's - they limit what the list holds - where a column's filter narrows the rows the
- * table has loaded.
- */
-function ListSearch({
-    open,
-    onOpen,
-    pattern,
-    search,
-    resting,
-    pinReason,
-    pinned,
-    kindsPinned,
-    kinds,
-    factionsPinned,
-    factions,
-    layers,
-    onPattern,
-    onChange,
-    onPin,
-    onUnpin,
-    onPinKinds,
-    onUnpinKinds,
-    onPinFactions,
-    onUnpinFactions,
-    onReset,
-}: {
-    open: boolean;
-    onOpen: (open: boolean) => void;
-    /** The pattern as typed, which the search takes once the typing settles. */
-    pattern: string;
-    search: SearchFilter;
-    /** The search the list rests at: nothing, or the pinned origins and kinds (#381). */
-    resting: SearchFilter;
-    /** Why nothing is pinned on this list: it is beneath an entry. */
-    pinReason?: string;
-    /** The pinned origins; null while nothing is pinned. */
-    pinned: string[] | null;
-    /** The pinned kinds; null while nothing is pinned. */
-    kindsPinned: string[] | null;
-    /** Every kind the server counted over the list; none for a list without game objects. */
-    kinds: SymbolKindCount[];
-    /** The pinned factions; null while nothing is pinned. */
-    factionsPinned: string[] | null;
-    /** Every faction the server counted over the list; none for a list without game objects. */
-    factions: SymbolFactionCount[];
-    layers: GetSymbolOutlineResult["layers"];
-    onPattern: (pattern: string) => void;
-    onChange: (patch: Partial<SearchFilter>) => void;
-    onPin: () => void;
-    onUnpin: () => void;
-    onPinKinds: () => void;
-    onUnpinKinds: () => void;
-    onPinFactions: () => void;
-    onUnpinFactions: () => void;
-    onReset: () => void;
-}): React.JSX.Element {
-    const picked = (
-        values: readonly string[],
-        none: string,
-        one: (value: string) => string,
-        many: string,
-    ): string =>
-        values.length === 0
-            ? none
-            : values.length === 1
-              ? one(values[0])
-              : many;
-    const origins = picked(
-        search.origins,
-        l10n.t("All origins"),
-        (origin) => originLabel(origin, null, layers),
-        l10n.t("{0} origins", search.origins.length),
-    );
-    // A list without a game object behaves like no kind: the server narrows it by none, the pinned
-    // ones included, so the pill shows none and is disabled. A pick of the reader's own stays, to be
-    // taken back.
-    const noKinds = kinds.length === 0 && samePick(search.kinds, resting.kinds);
-    const kindsShown = noKinds ? [] : search.kinds;
-    const behaves = picked(
-        kindsShown,
-        l10n.t("All kinds"),
-        (kind) => kind,
-        l10n.t("{0} kinds", kindsShown.length),
-    );
-    // As the kinds: a list that names no faction - one without a game object, or whose objects
-    // have no affiliation - has none to narrow by, so the pill is disabled and shows none, a pick
-    // of the reader's own excepted.
-    const noFactions =
-        factions.length === 0 && samePick(search.factions, resting.factions);
-    const factionsShown = noFactions ? [] : search.factions;
-    const affiliation = picked(
-        factionsShown,
-        l10n.t("All factions"),
-        (faction) => faction,
-        l10n.t("{0} factions", factionsShown.length),
-    );
-    return (
-        <SearchPlate
-            open={open}
-            pattern={pattern}
-            mode={search.mode}
-            filtered={awayFromRest({ ...search, query: pattern }, resting)}
-            // Compiled here as well as on the server, to say why a regular expression finds nothing.
-            error={compileMatcher(pattern, search.mode).error}
-            placeholder={l10n.t("Search by name")}
-            title={l10n.t("Search the list")}
-            resetLabel={l10n.t("Clear the search")}
-            memoKey="modBrowser.searchPlate"
-            onPattern={onPattern}
-            onMode={(mode) => onChange({ mode })}
-            onOpen={onOpen}
-            onReset={onReset}
-            pills={
-                <>
-                    <PillMultiSelect
-                        icon="behaviour"
-                        values={kindsShown}
-                        shown={behaves}
-                        title={l10n.t(
-                            "{0} - {1}",
-                            l10n.t("Behaves like"),
-                            behaves,
-                        )}
-                        options={kindChoices(kinds, search.kinds).map((k) => ({
-                            value: k.kind,
-                            label: k.label,
-                            disabledReason: k.disabled
-                                ? l10n.t("None")
-                                : undefined,
-                        }))}
-                        disabled={noKinds}
-                        disabledReason={l10n.t(
-                            "Only a game object behaves like a kind",
-                        )}
-                        clearLabel={l10n.t(
-                            "Clear the filter - {0}",
-                            l10n.t("Behaves like"),
-                        )}
-                        pin={{
-                            values: kindsPinned,
-                            name: l10n.t("Behaves like"),
-                            disabledReason: pinReason,
-                            onPin: onPinKinds,
-                            onUnpin: onUnpinKinds,
-                        }}
-                        onToggle={(kind) =>
-                            onChange({ kinds: toggled(search.kinds, kind) })
-                        }
-                        onClear={() => onChange({ kinds: kindsPinned ?? [] })}
-                    />
-                    <PillMultiSelect
-                        icon="affiliation"
-                        values={factionsShown}
-                        shown={affiliation}
-                        title={l10n.t(
-                            "{0} - {1}",
-                            l10n.t("Affiliation"),
-                            affiliation,
-                        )}
-                        options={factionChoices(factions, search.factions).map(
-                            (f) => ({
-                                value: f.faction,
-                                label: f.label,
-                                disabledReason: f.disabled
-                                    ? l10n.t("None")
-                                    : undefined,
-                            }),
-                        )}
-                        disabled={noFactions}
-                        disabledReason={
-                            kinds.length === 0
-                                ? l10n.t(
-                                      "Only a game object has an affiliation",
-                                  )
-                                : l10n.t("No affiliations")
-                        }
-                        clearLabel={l10n.t(
-                            "Clear the filter - {0}",
-                            l10n.t("Affiliation"),
-                        )}
-                        pin={{
-                            values: factionsPinned,
-                            name: l10n.t("Affiliation"),
-                            disabledReason: pinReason,
-                            onPin: onPinFactions,
-                            onUnpin: onUnpinFactions,
-                        }}
-                        onToggle={(faction) =>
-                            onChange({
-                                factions: toggled(search.factions, faction),
-                            })
-                        }
-                        onClear={() =>
-                            onChange({ factions: factionsPinned ?? [] })
-                        }
-                    />
-                    <PillMultiSelect
-                        icon="origin"
-                        values={search.origins}
-                        shown={origins}
-                        title={l10n.t("{0} - {1}", l10n.t("Origin"), origins)}
-                        options={originChoices(layers).map((origin) => ({
-                            value: origin,
-                            label: originLabel(origin, null, layers),
-                        }))}
-                        clearLabel={l10n.t(
-                            "Clear the filter - {0}",
-                            l10n.t("Origin"),
-                        )}
-                        pin={{
-                            values: pinned,
-                            name: l10n.t("Origin"),
-                            disabledReason: pinReason,
-                            onPin,
-                            onUnpin,
-                        }}
-                        onToggle={(origin) =>
-                            onChange({
-                                origins: toggled(search.origins, origin),
-                            })
-                        }
-                        onClear={() => onChange({ origins: pinned ?? [] })}
-                    />
-                </>
-            }
-        />
-    );
 }
 
 createRoot(document.getElementById("root")!).render(
