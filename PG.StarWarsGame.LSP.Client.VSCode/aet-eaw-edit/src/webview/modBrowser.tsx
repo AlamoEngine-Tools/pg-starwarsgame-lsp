@@ -41,10 +41,8 @@ import {
     SymbolKindCount,
     SymbolOutline,
     SymbolPageSummary,
-    SymbolParent,
     SymbolRelation,
     SymbolRow,
-    SymbolStep,
     TileLayout,
 } from "../protocol/modBrowser";
 import { pickShipName } from "../shipNamePick";
@@ -81,7 +79,6 @@ import {
     kindChoices,
     factionChoices,
     listColumns,
-    listKind,
     isLocalisationList,
     isTextList,
     LANGUAGE_FILES,
@@ -105,25 +102,17 @@ import {
     opensOutline,
     originChoices,
     originLabel,
-    pageIcon,
     pageLabel,
-    pathAbove,
     pinnedLevels,
     pinnedTop,
     RailBranch,
     railRelations,
-    railEntryName,
-    railEntryTitle,
     reasonLabel,
-    relationIcon,
-    relationLabel,
-    roleIcon,
     rowInertReason,
     rowTypeLabel,
     rowValueLabel,
     sameId,
     SearchFilter,
-    storyEntryIcon,
     ungroupedLabel,
     valueColumnLabel,
     walkRail,
@@ -145,7 +134,7 @@ import {
 import { Button } from "./shared/Button";
 import { IconButton } from "./shared/Button";
 import { Field } from "./shared/Field";
-import { Icon, IconName } from "./shared/Icon";
+import { Icon } from "./shared/Icon";
 import { ModeSelector } from "./shared/ModeSelector";
 import { PillMultiSelect } from "./shared/PillMultiSelect";
 import { SearchPlate } from "./shared/SearchPlate";
@@ -175,6 +164,32 @@ import {
 } from "./shared/vscodeApi";
 import { createReadings } from "./modBrowserReadings";
 import { Shell } from "./modBrowser/shell";
+import {
+    entryOf,
+    type EntryNode,
+    foldKey,
+    type FoldNode,
+    groupKey,
+    type GroupNode,
+    kindOf,
+    type ListNode,
+    type Loaded,
+    nodeIcon,
+    nodeName,
+    onlyFolds,
+    pageRequest,
+    pathOf,
+    pathOfList,
+    railName,
+    type RailItem,
+    type RailNode,
+    type RailRow,
+    railTitle,
+    relationOf,
+    tabKey,
+    toggled,
+    ungroupedKey,
+} from "./modBrowser/railModel";
 import type {
     ModBrowserToHost,
     ModBrowserToWebview,
@@ -211,217 +226,6 @@ function loadModelDetail(model: string): Promise<GetModelDetailResult | null> {
  * reading, a sound's Waveform and Sound tiles another, and a refresh lets them all go.
  */
 const readings = createReadings(transport);
-
-// ── the tree ───────────────────────────────────────────────────────────────
-
-/** A list: one of the outline's, or one relation of an entry. */
-interface ListNode {
-    kind: "list";
-    /** The node's path in the rail, unique even when one entry is reached by two paths. */
-    key: string;
-    page: string;
-    parent?: SymbolParent;
-    label: string;
-    count?: number | null;
-    reason?: string | null;
-    /**
-     * A relation's role (#497): a page of its entry's dossier, or a reference, whose rows are each
-     * the root of a dossier of their own. None for a list of an outline.
-     */
-    role?: string | null;
-    /** The list a relation's rows are rows of (#497); none for rows of several kinds or an outline's list. */
-    lists?: string | null;
-    /** A relation that is a part of its entry: its one row stands in its place in the rail. */
-    part?: boolean;
-    trail: RailNode[];
-}
-
-/** An entry of a list. */
-interface EntryNode {
-    kind: "entry";
-    key: string;
-    page: string;
-    row: SymbolRow;
-    /** What the rail names a part of an entry by: what it is to that entry - its story - not its own name. */
-    as?: string;
-    trail: RailNode[];
-}
-
-type RailNode = ListNode | EntryNode;
-
-/**
- * A group of a list's rows (#497): a campaign set. It folds and nothing else - it has no page of
- * its own, and is no step of a path or of the breadcrumb.
- */
-interface GroupNode {
-    kind: "group";
-    key: string;
-    label: string;
-    count: number;
-    /** What the group says in place of its count: a campaign set by what it holds. */
-    summary?: string;
-    /** What the group hints at: why the campaigns of no set are listed together. */
-    title?: string;
-    /** Whether the group is a named one; false for the rows of no group. */
-    named: boolean;
-    /** The group's picture: a campaign set is a folder, any other a grouping of rows. */
-    icon: IconName;
-    list: ListNode;
-    rows: SymbolRow[];
-}
-
-/**
- * An entry's generic relations (#497) - what refers to it, loads it or is replaced by it - folded
- * into one node after its dossier. Like a group it folds and nothing else, and is no step of a path.
- */
-interface FoldNode {
-    kind: "fold";
-    key: string;
-    label: string;
-    /** The entries its relations hold; null while one of them is not counted yet. */
-    count: number | null;
-    entry: EntryNode;
-    relations: SymbolRelation[];
-}
-
-/** Anything the rail draws a row for. */
-type RailItem = RailNode | GroupNode | FoldNode;
-
-/** A node that only folds: it has no page, and choosing it folds or unfolds it. */
-function onlyFolds(node: RailItem): node is GroupNode | FoldNode {
-    return node.kind === "group" || node.kind === "fold";
-}
-
-function groupKey(list: ListNode, group: string): string {
-    return `${list.key}\ngroup:${group}`;
-}
-
-/** The node of the rows of no group, for a list that gives them one. */
-function ungroupedKey(list: ListNode): string {
-    return `${list.key}\nungrouped`;
-}
-
-function foldKey(entry: EntryNode): string {
-    return `${entry.key}\nrelations`;
-}
-
-/** One list's loaded rows, as the rail shows them. */
-interface Loaded {
-    rows: SymbolRow[];
-    total: number;
-}
-
-function entryOf(list: ListNode, row: SymbolRow): EntryNode {
-    return {
-        kind: "entry",
-        key: `${list.key}\n${row.id}`,
-        page: row.page ?? list.page,
-        row,
-        trail: [...list.trail, list],
-    };
-}
-
-function relationOf(entry: EntryNode, relation: SymbolRelation): ListNode {
-    return {
-        kind: "list",
-        key: `${entry.key}\n${relation.relation}`,
-        page: entry.page,
-        parent: {
-            page: entry.page,
-            id: entry.row.id,
-            relation: relation.relation,
-        },
-        label: relationLabel(relation.relation),
-        count: relation.count,
-        reason: relation.reason,
-        role: relation.role,
-        lists: relation.lists,
-        part: relation.part ?? false,
-        trail: [...entry.trail, entry],
-    };
-}
-
-function nodeName(node: RailNode): string {
-    return node.kind === "entry" ? node.row.name : node.label;
-}
-
-/**
- * A row's name in the rail, and what stands beside it: a part by what it is to its entry, a
- * campaign under its set by the faction it is played as, anything else by its own name.
- */
-function railName(node: RailItem): { label: string; aside?: string } {
-    if (node.kind !== "entry") {
-        return { label: node.label };
-    }
-    return node.as
-        ? { label: node.as }
-        : railEntryName(node.row, relationOfEntry(node));
-}
-
-/** The relation an entry is a row of; none for a row of an outline's list. */
-function relationOfEntry(node: EntryNode): string | undefined {
-    const home = node.trail[node.trail.length - 1];
-    return home?.kind === "list" ? home.parent?.relation : undefined;
-}
-
-/** What a rail row hints at beyond what it shows: who plays a story's faction, and its manifest. */
-function railTitle(node: RailItem): string | undefined {
-    if (node.kind === "group") {
-        return node.title;
-    }
-    if (node.kind !== "entry") {
-        return undefined;
-    }
-    return railEntryTitle(node.row, relationOfEntry(node));
-}
-
-/** The entries above an entry in its dossier, as it is asked for with; none for a root. */
-function pathOf(node: EntryNode): SymbolStep[] | undefined {
-    const path = pathAbove(node.trail);
-    return path.length > 0 ? path : undefined;
-}
-
-/** The entries above the entry a relation is of; none for a list of an outline or a root's relation. */
-function pathOfList(node: ListNode): SymbolStep[] | undefined {
-    const path = node.parent ? pathAbove(node.trail.slice(0, -1)) : [];
-    return path.length > 0 ? path : undefined;
-}
-
-/** The kind a list's rows are of (#497): what its columns and their arrangement are kept by. */
-function kindOf(list: ListNode): string {
-    return listKind(list.page, list.parent?.relation, list.lists);
-}
-
-/** Any number of picks, with one put in or taken out. */
-function toggled(values: readonly string[], value: string): string[] {
-    return values.includes(value)
-        ? values.filter((v) => v !== value)
-        : [...values, value];
-}
-
-/** What a list's rows are asked for with: where it is, its search and its sort. */
-function pageRequest(
-    node: ListNode,
-    search: SearchFilter,
-    sort: SortState | undefined,
-    limit: number | undefined,
-    offset?: number,
-): GetSymbolPageParams {
-    return {
-        page: node.page,
-        parent: node.parent,
-        path: pathOfList(node),
-        query: search.query || undefined,
-        queryMode: search.query ? search.mode : undefined,
-        kinds: search.kinds.length ? search.kinds : undefined,
-        factions: search.factions.length ? search.factions : undefined,
-        origins: search.origins.length ? search.origins : undefined,
-        sort: sort?.column,
-        descending: sort?.direction === "desc" || undefined,
-        offset,
-        limit,
-    };
-}
 
 /** The name column's filter: what to match, applied on Enter or its button, cleared by its other. */
 function NameFilter({
@@ -462,57 +266,6 @@ function NameFilter({
             </Button>
         </form>
     );
-}
-
-/** A node's picture: an entry and an outline list by their type, a relation by what it holds. */
-function nodeIcon(node: RailItem): IconName {
-    if (node.kind === "group") {
-        return node.icon;
-    }
-    if (node.kind === "fold") {
-        return "references";
-    }
-    // A faction beneath a campaign is pictured by who plays it there.
-    const role =
-        node.kind === "entry" && relationOfEntry(node) === "factions"
-            ? roleIcon(node.row.value)
-            : undefined;
-    if (role) {
-        return role;
-    }
-    // An entry of a story is pictured by what it is, which the list it is a row of says.
-    const held =
-        node.kind === "entry" && node.page.startsWith("story:")
-            ? storyEntryIcon(relationOfEntry(node), node.row.value)
-            : undefined;
-    if (held) {
-        return held;
-    }
-    return node.kind === "list" && node.parent
-        ? relationIcon(node.parent.relation)
-        : pageIcon(node.page);
-}
-
-/**
- * One visible row of the rail, top to bottom - what the tree's keys walk. A list with more rows
- * than it has loaded ends in a row that opens it in the table.
- */
-interface RailRow {
-    key: string;
-    node: RailItem;
-    depth: number;
-    open: boolean;
-    /** It has nothing to open: a list of none, or an entry the index cannot open. */
-    inert: boolean;
-    /** It is on the last level the rail shows: it stays, and does not unfold. */
-    atLimit: boolean;
-    /** The rows of the list not loaded, on its last row. */
-    more?: number;
-}
-
-/** An entry's tab: one per entry, however many paths in the rail lead to it. */
-function tabKey(node: EntryNode): string {
-    return `${node.page}\n${node.row.id}`;
 }
 
 /** An open context menu of a campaign set (#386). */
