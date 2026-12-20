@@ -418,6 +418,8 @@ export function DataTable<R>({
                 <table
                     className="data-table fixed"
                     aria-label={label}
+                    // Every row and the header, drawn or not: a table may draw only the rows in view.
+                    aria-rowcount={rows.length + 1}
                     style={
                         sized
                             ? {
@@ -510,6 +512,7 @@ export function DataTable<R>({
                                     key={key}
                                     data-row-index={index}
                                     data-row-key={key}
+                                    aria-rowindex={index + 2}
                                     tabIndex={index === tabStop ? 0 : -1}
                                     className={className}
                                     title={reason ?? rowTitle?.(row)}

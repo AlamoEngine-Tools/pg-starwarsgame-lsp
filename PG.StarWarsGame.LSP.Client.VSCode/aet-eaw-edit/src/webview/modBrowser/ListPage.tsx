@@ -41,6 +41,12 @@ import { toggled } from "./railModel";
 /** How long the pointer rests on a row before its actions are asked for. */
 const HOVER_DELAY_MS = 250;
 
+/**
+ * The height of every row, which the table draws only those in view of: the rail's own, and VS Code's
+ * tables'. A row's text and an outlined tag fit with room to spare.
+ */
+const ROW_HEIGHT = 24;
+
 /** The name column's filter: what to match, applied on Enter or its button, cleared by its other. */
 function NameFilter({
     value,
@@ -398,6 +404,7 @@ export function ListPage({
                 )}
             rows={rows}
             rowKey={(r) => r.id}
+            virtual={{ rowHeight: ROW_HEIGHT }}
             selected={selectedId}
             sortable={columnKeys}
             sort={sort}

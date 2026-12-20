@@ -17,6 +17,8 @@ import {
     pathAbove,
     railEntryName,
     railEntryTitle,
+    railSpan,
+    type RailSpan,
     relationIcon,
     relationLabel,
     roleIcon,
@@ -284,6 +286,26 @@ export interface RailRow {
     atLimit: boolean;
     /** The rows of the list not loaded, on its last row. */
     more?: number;
+}
+
+/**
+ * A list of an outline: a band of its own in the rail. The row of what is left of a list carries the
+ * list as its node and is none.
+ */
+export function isOutlineList(row: RailRow): boolean {
+    return (
+        row.more === undefined &&
+        row.node.kind === "list" &&
+        row.node.parent === undefined
+    );
+}
+
+/** A row of the rail as its styles draw it, at its place in the rail. */
+export function railRowSpan(row: RailRow, index: number): RailSpan {
+    return railSpan(
+        { top: isOutlineList(row), fold: row.node.kind === "fold" },
+        index,
+    );
 }
 
 /** An entry's tab: one per entry, however many paths in the rail lead to it. */

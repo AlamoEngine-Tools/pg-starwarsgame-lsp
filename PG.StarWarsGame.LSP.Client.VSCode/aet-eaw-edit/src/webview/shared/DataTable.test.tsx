@@ -152,6 +152,20 @@ describe("DataTable", () => {
         assert.match(html, /class="data-table-empty"[^>]*>Nothing matches</);
     });
 
+    // A table that draws only the rows in view says how many it holds, and where each drawn row stands.
+    it("counts its rows and places each one, its header the first", () => {
+        const html = table();
+        assert.match(html, /<table[^>]*aria-rowcount="4"/);
+        assert.match(
+            html,
+            /<tr[^>]*data-row-key="Acclamator"[^>]*aria-rowindex="4"/,
+        );
+        assert.match(
+            table({ rows: [], virtual: { rowHeight: 24 } }),
+            /<table[^>]*aria-rowcount="1"/,
+        );
+    });
+
     it("carries a foot when given one", () => {
         assert.match(
             table({ foot: <span>Showing 3 of 3</span> }),

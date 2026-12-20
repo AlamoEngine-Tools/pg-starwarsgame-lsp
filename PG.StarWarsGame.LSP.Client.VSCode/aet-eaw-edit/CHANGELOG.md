@@ -335,6 +335,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Fixed `F12` in the Mod Browser** - the Mod Browser handled `F12` itself, whatever the editor's keys were
   set to, and Keyboard Shortcuts did not list it. Going to the definition of the selected row is the command
   `EaWEdit: Go to Definition in Mod Browser`, with `F12` as its default key
+- **Slow Mod Browser on a large mod** - with a list of thousands of rows open, every click in the tree or the
+  list lagged while both drew each of those rows again. The tree and the list draw only the rows in view
 - **Blurred story graph cards** - zoomed in, a card's text was a stretched picture of the card drawn at
   another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))

@@ -32,7 +32,8 @@ export async function tableReady(timeout = 120_000): Promise<void> {
         table?.click();
     });
     await browser.waitUntil(
-        async () => (await browser.execute(() => document.querySelectorAll("table.data-table tbody tr").length)) > 0,
+        async () =>
+            (await browser.execute(() => document.querySelectorAll("table.data-table tbody tr[data-row-key]").length)) > 0,
         { timeout, timeoutMsg: "The table lists nothing" },
     );
 }
@@ -52,28 +53,183 @@ export interface TableRow {
     selected: boolean;
 }
 
-export async function rows(): Promise<TableRow[]> {
-    return browser.execute(() => {
-        const labels = Array.from(document.querySelectorAll("table.data-table th .th-label")).map((t) =>
-            (t.textContent ?? "").trim(),
-        );
-        return Array.from(document.querySelectorAll("table.data-table tbody tr")).map((tr) => {
-            const cells = Array.from(tr.querySelectorAll("td")).filter((td) => !td.classList.contains("row-actions-cell"));
-            const texts = cells.map((td) => {
-                const own = Array.from(td.childNodes)
-                    .filter((n) => n.nodeType === 3 || !(n as Element).classList?.contains("tag"))
-                    .map((n) => n.textContent ?? "")
-                    .join("");
-                return own.trim();
-            });
-            return {
-                cells: texts,
-                byColumn: Object.fromEntries(labels.map((label, i) => [label, texts[i] ?? ""])),
-                tags: Array.from(tr.querySelectorAll(".tag")).map((t) => (t.textContent ?? "").trim()),
-                selected: tr.classList.contains("selected"),
-            };
-        });
+/** The rail and the table's scroller: each draws only the rows in view. */
+export const RAIL = "nav.rail";
+export const TABLE_SCROLL = ".data-table-scroll";
+
+/** The rail and the table read as a reader reads them, by scrolling: each draws only the rows in view. */
+interface Walker {
+    rail(done: (nodes: RailNode[]) => void): void;
+    rows(done: (rows: TableRow[]) => void): void;
+    reveal(scroller: string, xpath: string, done: (found: boolean) => void): void;
+}
+
+/**
+ * Puts the {@link Walker} into the panel's page, once for each page. Self-contained, since it runs there.
+ * Every scroll is waited out until the list has drawn the rows it brought into view.
+ */
+function installWalker(): void {
+    const page = window as unknown as { aetWalker?: Walker };
+    if (page.aetWalker !== undefined) {
+        return;
+    }
+    /** Scrolls a box to a place, and goes on once the list has drawn there. */
+    const scrollTo = (box: HTMLElement, top: number, then: () => void): void => {
+        const to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+        if (Math.abs(box.scrollTop - to) < 1) {
+            setTimeout(then, 0);
+            return;
+        }
+        let gone = false;
+        const go = (): void => {
+            if (!gone) {
+                gone = true;
+                box.removeEventListener("scroll", go);
+                // After the list's own scroll handler, which draws the rows now in view.
+                setTimeout(then, 20);
+            }
+        };
+        box.addEventListener("scroll", go);
+        setTimeout(go, 500);
+        box.scrollTop = to;
+    };
+    /** Every place of a box from its top, one view apart, with `visit` at each; the box then left as it was. */
+    const walk = (box: HTMLElement | null, visit: () => void, done: () => void): void => {
+        visit();
+        if (box === null || box.scrollHeight <= box.clientHeight + 1) {
+            done();
+            return;
+        }
+        const kept = box.scrollTop;
+        const step = (): void => {
+            visit();
+            if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) {
+                scrollTo(box, kept, done);
+            } else {
+                scrollTo(box, box.scrollTop + box.clientHeight, step);
+            }
+        };
+        scrollTo(box, 0, step);
+    };
+    const railNode = (n: Element): RailNode => ({
+        label: (n.querySelector(".label")?.textContent ?? "").trim(),
+        aside: (n.querySelector(".aside")?.textContent ?? "").trim(),
+        count: (n.querySelector(".count")?.textContent ?? "").trim(),
+        depth: n.querySelectorAll(".guide").length,
+        title: n.getAttribute("title") ?? "",
+        inert: n.classList.contains("inert"),
+        selected: n.classList.contains("selected"),
+        icon: n.querySelector(".node-icon svg, .node-icon .codicon") !== null,
     });
+    const tableRow = (tr: Element, labels: string[]): TableRow => {
+        const cells = Array.from(tr.querySelectorAll("td")).filter((td) => !td.classList.contains("row-actions-cell"));
+        const texts = cells.map((td) =>
+            Array.from(td.childNodes)
+                .filter((n) => n.nodeType === 3 || !(n as Element).classList?.contains("tag"))
+                .map((n) => n.textContent ?? "")
+                .join("")
+                .trim(),
+        );
+        return {
+            cells: texts,
+            byColumn: Object.fromEntries(labels.map((label, i) => [label, texts[i] ?? ""])),
+            tags: Array.from(tr.querySelectorAll(".tag")).map((t) => (t.textContent ?? "").trim()),
+            selected: tr.classList.contains("selected"),
+        };
+    };
+    page.aetWalker = {
+        rail: (done) => {
+            const nav = document.querySelector<HTMLElement>("nav.rail");
+            const seen = new Map<number, RailNode>();
+            walk(
+                nav,
+                () =>
+                    nav?.querySelectorAll('[role="treeitem"]').forEach((n) => {
+                        const index = Number(n.getAttribute("data-index"));
+                        if (!seen.has(index)) seen.set(index, railNode(n));
+                    }),
+                () => done([...seen].sort((a, b) => a[0] - b[0]).map(([, n]) => n)),
+            );
+        },
+        rows: (done) => {
+            const labels = Array.from(document.querySelectorAll("table.data-table th .th-label")).map((t) =>
+                (t.textContent ?? "").trim(),
+            );
+            const boxes = Array.from(document.querySelectorAll<HTMLElement>(".data-table-scroll"));
+            const read: TableRow[] = [];
+            const next = (at: number): void => {
+                const box = boxes[at];
+                if (box === undefined) {
+                    done(read);
+                    return;
+                }
+                const seen = new Map<number, TableRow>();
+                walk(
+                    box,
+                    () =>
+                        box.querySelectorAll("table.data-table tbody tr[data-row-key]").forEach((tr) => {
+                            const index = Number(tr.getAttribute("data-row-index"));
+                            if (!seen.has(index)) seen.set(index, tableRow(tr, labels));
+                        }),
+                    () => {
+                        read.push(...[...seen].sort((a, b) => a[0] - b[0]).map(([, r]) => r));
+                        next(at + 1);
+                    },
+                );
+            };
+            next(0);
+        },
+        reveal: (scroller, xpath, done) => {
+            const find = (): Element | null =>
+                document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null)
+                    .singleNodeValue as Element | null;
+            const box = document.querySelector<HTMLElement>(scroller);
+            if (find() !== null || box === null) {
+                done(find() !== null);
+                return;
+            }
+            const step = (): void => {
+                const found = find();
+                if (found !== null) {
+                    // In the middle: a row at the rail's top edge lies under the rows it pins.
+                    found.scrollIntoView({ block: "center" });
+                    setTimeout(() => done(true), 100);
+                } else if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) {
+                    done(false);
+                } else {
+                    scrollTo(box, box.scrollTop + box.clientHeight, step);
+                }
+            };
+            scrollTo(box, 0, step);
+        },
+    };
+}
+
+/**
+ * Waits until the node an XPath names is drawn, scrolling the list it is in to it as a reader does. A node
+ * already drawn is left where it is.
+ */
+export async function reveal(scroller: string, xpath: string): Promise<void> {
+    await browser.waitUntil(
+        async () => {
+            await browser.execute(installWalker);
+            return (await browser.executeAsync(
+                (box: string, path: string, done: (found: boolean) => void) =>
+                    (window as unknown as { aetWalker: Walker }).aetWalker.reveal(box, path, done),
+                scroller,
+                xpath,
+            )) as boolean;
+        },
+        { timeout: 30_000, interval: 250, timeoutMsg: `Nothing in ${scroller} after scrolling it through: ${xpath}` },
+    );
+}
+
+/** Every row of the table, drawn or not, in order. */
+export async function rows(): Promise<TableRow[]> {
+    await browser.execute(installWalker);
+    return (await browser.executeAsync((done: (rows: TableRow[]) => void) =>
+        (window as unknown as { aetWalker: Walker }).aetWalker.rows(done),
+    )) as TableRow[];
 }
 
 /** What the table's foot offers by name, in order: its icon buttons have none. */
@@ -119,7 +275,16 @@ export interface RailNode {
     icon: boolean;
 }
 
+/** Every node of the rail, drawn or not, in order. */
 export async function rail(): Promise<RailNode[]> {
+    await browser.execute(installWalker);
+    return (await browser.executeAsync((done: (nodes: RailNode[]) => void) =>
+        (window as unknown as { aetWalker: Walker }).aetWalker.rail(done),
+    )) as RailNode[];
+}
+
+/** The nodes of the rail it draws: those in view, the path above them, and the one the keys are on. */
+async function drawnRail(): Promise<RailNode[]> {
     return browser.execute(() =>
         Array.from(document.querySelectorAll('nav.rail [role="treeitem"]')).map((n) => ({
             label: (n.querySelector(".label")?.textContent ?? "").trim(),
@@ -139,8 +304,8 @@ export async function rail(): Promise<RailNode[]> {
  * carry a list's name ('Particle Systems' under a model).
  */
 export async function railClick(label: string, depth = 0): Promise<void> {
+    await reveal(RAIL, railNode(label, depth));
     const node = await browser.$(railNode(label, depth));
-    await node.waitForExist({ timeout: 30_000 });
     // By script: the workbench's own labels over the panel's top edge took a pointer click meant for it.
     await browser.execute((el: HTMLElement) => el.click(), node as unknown as HTMLElement);
 }
@@ -170,14 +335,15 @@ function railNode(label: string, depth?: number): string {
  */
 export async function railExpand(label: string, depth?: number): Promise<void> {
     const twisty = `${railNode(label, depth)}//span[contains(@class,'twisty')]`;
-    await (await browser.$(twisty)).waitForExist({ timeout: 30_000 });
+    await reveal(RAIL, twisty);
     const closed = await browser.$(`${twisty}[@title='Expand']`);
     if (await closed.isExisting()) {
         await closed.click();
     }
+    // The node and the first row beneath it are drawn together.
     await browser.waitUntil(
         async () => {
-            const nodes = await rail();
+            const nodes = await drawnRail();
             const at = nodes.findIndex((n) => n.label.toLowerCase() === label.toLowerCase());
             return at >= 0 && nodes[at + 1]?.depth > nodes[at].depth;
         },
@@ -198,10 +364,25 @@ export async function railChildren(label: string): Promise<RailNode[]> {
     return children;
 }
 
+/**
+ * How many nodes are one level below a rail node, drawn or not: the rail draws only the rows in view, and
+ * each says how many stand beside it. 0 for a node not unfolded.
+ */
+export async function railChildCount(label: string): Promise<number> {
+    return browser.execute((name: string) => {
+        const nodes = Array.from(document.querySelectorAll<HTMLElement>('nav.rail [role="treeitem"]'));
+        const at = nodes.findIndex((n) => (n.querySelector(".label")?.textContent ?? "").trim().toLowerCase() === name.toLowerCase());
+        const child = nodes[at + 1];
+        return at >= 0 && child && Number(child.getAttribute("aria-level")) === Number(nodes[at].getAttribute("aria-level")) + 1
+            ? Number(child.getAttribute("aria-setsize"))
+            : 0;
+    }, label);
+}
+
 /** Double-clicks a rail node, the way a reader opens one. */
 export async function railDoubleClick(label: string, depth?: number): Promise<void> {
+    await reveal(RAIL, railNode(label, depth));
     const node = await browser.$(railNode(label, depth));
-    await node.waitForExist({ timeout: 30_000 });
     await node.doubleClick();
 }
 
@@ -451,14 +632,14 @@ export function rowOf(name: string): string {
 }
 
 export async function selectRow(name: string): Promise<void> {
+    await reveal(TABLE_SCROLL, rowOf(name));
     const row = await browser.$(rowOf(name));
-    await row.waitForExist({ timeout: 30_000 });
     await row.click();
 }
 
 export async function openRow(name: string): Promise<void> {
+    await reveal(TABLE_SCROLL, rowOf(name));
     const row = await browser.$(rowOf(name));
-    await row.waitForExist({ timeout: 30_000 });
     await row.doubleClick();
 }
 

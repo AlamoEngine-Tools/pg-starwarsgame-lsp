@@ -249,6 +249,40 @@ function run(
 
 const steps: Step[] = [];
 
+/**
+ * Scrolls the rail or the table from its top until a row is drawn - both draw only the rows in view -
+ * and brings it into the middle, as a reader scrolls to it. Not timed. Answers whether it was found.
+ */
+function reveal(kind: string, target: string, depth: number, done: (found: boolean) => void): void {
+    const t = (window as any).__timing;
+    const find = (): HTMLElement | null => (kind === "rail" ? t.railNode(target, depth) : t.row(target));
+    const scroller = document.querySelector<HTMLElement>(kind === "rail" ? "nav.rail" : ".data-table-scroll");
+    if (scroller === null) {
+        done(false);
+        return;
+    }
+    const look = (): void => {
+        const found = find();
+        if (found !== null) {
+            found.scrollIntoView({ block: "center" });
+            setTimeout(() => done(true), 300);
+        } else if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1) {
+            done(false);
+        } else {
+            scroller.scrollTop += scroller.clientHeight;
+            setTimeout(look, 50);
+        }
+    };
+    if (find() === null) {
+        scroller.scrollTop = 0;
+    }
+    setTimeout(look, 50);
+}
+
+async function revealed(kind: string, target: string, depth: number): Promise<boolean> {
+    return (await browser.executeAsync(reveal, kind, target, depth)) as boolean;
+}
+
 async function step(name: string, action: string, target: string, depth: number, until: string): Promise<void> {
     const result = (await browser.executeAsync(run, action, target, depth, until, 1000, 60_000)) as Omit<Step, "step">;
     const record = { step: name, ...result } as Step;
@@ -323,13 +357,16 @@ describe("Mod Browser timing", () => {
             await step(`list: show ${list}`, "railClick", list, 0, "tableRows");
             await step(`tree: unfold ${list}`, "railUnfold", list, 0, "railChildren");
             // The tree holds the rows the list has loaded: a unit beyond them is timed in the table only.
-            const inTree = (await browser.execute(
-                (names: string[]) => names.filter((n) => (window as any).__timing.railNode(n, 1) !== null),
-                units,
-            )) as string[];
+            const inTree: string[] = [];
+            for (const unit of units) {
+                if (await revealed("rail", unit, 1)) {
+                    inTree.push(unit);
+                }
+            }
             console.log(`in the tree: ${inTree.join(", ") || "none"}`);
             for (const [i, unit] of [...inTree, ...inTree.slice(0, 1)].entries()) {
                 const again = i === inTree.length ? " again" : "";
+                await revealed("rail", unit, 1);
                 await step(`tree: select ${unit}${again}`, "railClick", unit, 1, "none");
                 await step(`tree: open ${unit}${again}`, "railDouble", unit, 1, "entryTitle");
             }
@@ -340,6 +377,7 @@ describe("Mod Browser timing", () => {
             await searchPlate();
             for (const unit of units) {
                 await step(`table: search ${unit}`, "type", unit, 0, "row");
+                await revealed("row", unit, 0);
                 await step(`table: select ${unit}`, "rowClick", unit, 0, "none");
                 await step(`table: open ${unit}`, "rowDouble", unit, 0, "entryTitle");
                 await tableReady();

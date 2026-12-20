@@ -1,8 +1,8 @@
 // PRV-22: a click selects, a double click or Enter opens into the preview tab, pinning keeps it, the editor's
 // Go to Definition command goes to the definition of the row the keys are on, by its default key and when run
 // by name - and back in the browser the previews that were open are still drawn. The rail pins the path of its
-// topmost row, as VS Code's tree does, and Reveal in tree goes to what is open (#497). The rail's full keyboard
-// walk stays a hand check; its Up and Down are checked here.
+// topmost row, as VS Code's tree does, and Reveal in tree goes to what is open (#497). The rail and the table
+// draw only the rows in view. The rail's full keyboard walk stays a hand check; its Up and Down are checked here.
 import { browser, expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
@@ -12,6 +12,7 @@ import {
     panels,
     rail,
     railChildren,
+    railChildCount,
     railClick,
     railDoubleClick,
     railExpand,
@@ -90,8 +91,16 @@ describe("PRV-22", () => {
             await tableReady();
             await railClick("Game Objects");
             await tableReady();
-            await browser.waitUntil(async () => (await railChildren("Game Objects")).length > 1_000, { timeout: 60_000 });
+            await browser.waitUntil(async () => (await railChildCount("Game Objects")) > 1_000, { timeout: 60_000 });
             const entries = await railChildren("Game Objects");
+
+            // Of more than a thousand rows, the tree and the table draw those in view.
+            const drawn = await browser.execute(() => ({
+                tree: document.querySelectorAll('nav.rail [role="treeitem"]').length,
+                table: document.querySelectorAll("table.data-table tbody tr[data-row-index]").length,
+            }));
+            expect(drawn.tree).toBeLessThan(200);
+            expect(drawn.table).toBeLessThan(200);
 
             await scrollRail(12_000);
             expect((await railTop(1))[0]).toBe("Game Objects");

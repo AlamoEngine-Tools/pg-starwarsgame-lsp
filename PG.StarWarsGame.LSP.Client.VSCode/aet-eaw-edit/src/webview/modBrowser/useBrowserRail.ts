@@ -21,7 +21,9 @@ import {
     listedInPlace,
     pinnedLevels,
     pinnedTop,
+    RAIL_ROOM,
     railRelations,
+    railStarts,
     rowInertReason,
     sameId,
     ungroupedLabel,
@@ -44,6 +46,7 @@ import {
     type RailItem,
     type RailNode,
     type RailRow,
+    railRowSpan,
     relationOf,
     ungroupedKey,
 } from "./railModel";
@@ -100,7 +103,7 @@ export function useBrowserRail({
     /**
      * Scrolls the rail until a row stands in its own place in sight, below what is pinned above it. From
      * under the pinned rows (`above`), from past either edge (`nearest`), or into the middle where it is
-     * past one (`centre`).
+     * past one (`centre`). By where the rail's styles place the row: it need not be drawn.
      */
     const bringIntoSight = (
         index: number,
@@ -108,16 +111,15 @@ export function useBrowserRail({
         from: "above" | "nearest" | "centre",
     ): void => {
         const rail = railRef.current;
-        const row = rail?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-        if (!rail || !row?.parentElement) {
+        const shown = shownRows.current;
+        if (!rail || index < 0 || index >= shown.length) {
             return;
         }
-        // Its branch's place: the row's own is where it is pinned.
-        const top =
-            row.parentElement.getBoundingClientRect().top -
-            rail.getBoundingClientRect().top;
+        const spans = shown.map(railRowSpan);
+        // Its own place, not where it is pinned.
+        const top = railStarts(spans, RAIL_ROOM)[index] - rail.scrollTop;
         const first = pinnedTop(Math.min(depth, pinned));
-        const last = rail.clientHeight - row.offsetHeight;
+        const last = rail.clientHeight - spans[index].height;
         if (top >= first && (top <= last || from === "above")) {
             return;
         }
@@ -445,10 +447,18 @@ export function useBrowserRail({
         e.preventDefault();
         if ("to" in step) {
             focusRow(rows[step.to]);
-            railRef.current
-                ?.querySelector<HTMLElement>(`[data-index="${step.to}"]`)
-                ?.focus({ preventScroll: true });
             bringIntoSight(step.to, rows[step.to].depth, "nearest");
+            // A row out of view is drawn once it is the one the keys are on.
+            const focus = (): boolean => {
+                const row = railRef.current?.querySelector<HTMLElement>(
+                    `[data-index="${step.to}"]`,
+                );
+                row?.focus({ preventScroll: true });
+                return row !== null && row !== undefined;
+            };
+            if (!focus()) {
+                window.setTimeout(focus, 0);
+            }
         } else {
             unpin(focused);
             toggle(node);

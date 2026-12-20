@@ -45,7 +45,8 @@ export const Shell = styled.div`
     /* The rail: VS Code's tree, given more air (#497). 24px rows, 16px per level, 16px chevrons, a
        picture of what each node is, and an indent guide per level, shown while the pointer is over
        the tree or it has the focus, as the editor shows its own by default. A list of an outline is
-       a band of its own. Dragged wider by its right edge. */
+       a band of its own. Dragged wider by its right edge. Only the rows in view are drawn: the
+       heights and the room above a row here are the ones railSpan counts with. */
     .rail-frame {
         position: relative;
         display: grid;
@@ -94,8 +95,6 @@ export const Shell = styled.div`
         cursor: pointer;
         user-select: none;
         background: var(--fill, transparent);
-        content-visibility: auto;
-        contain-intrinsic-size: auto 24px;
     }
     .node:hover {
         --fill: var(--colour-hover);
@@ -119,7 +118,6 @@ export const Shell = styled.div`
     /* A list of an outline: a band a shade off the rail, a size up, with rail between bands. */
     .node.top {
         height: 32px;
-        contain-intrinsic-size: auto 32px;
         font-size: var(--font-size-larger);
         font-weight: 600;
         color: var(--colour-ink);
@@ -131,7 +129,8 @@ export const Shell = styled.div`
         --fill: var(--colour-hover);
         ${onWash}
     }
-    .branch:not(:first-child) > .node.top {
+    /* A list of an outline below another, with rail between the bands, and the Relations fold. */
+    .node.set-off {
         margin-top: var(--space-8);
     }
     /* The path of the topmost row stays in view, each level below the one above it, as in VS Code's
@@ -144,10 +143,6 @@ export const Shell = styled.div`
         background:
             linear-gradient(var(--fill, transparent), var(--fill, transparent)),
             var(--colour-sidebar);
-    }
-    /* What every entry has, folded into Relations: set off from the dossier before it. */
-    .node.fold {
-        margin-top: var(--space-8);
     }
     /* The gap above the fold is part of the levels it sits in: their guides run through it. */
     .node.fold .guide {

@@ -12,10 +12,12 @@ import {
     footButtons,
     MAX_ROWS,
     openOutline,
+    RAIL,
     rail,
     railChildren,
     railClick,
     railExpand,
+    reveal,
     rows,
     search,
     selectRow,
@@ -99,6 +101,8 @@ describe("PRV-20", () => {
             await railClick("Game Objects");
             await tableReady();
             const list = await drawn("Game Objects", 0);
+            // The more row ends the list's rows, out of view: the rail draws only the rows in view.
+            await reveal(RAIL, "//nav[contains(@class,'rail')]//*[@role='treeitem'][contains(@class,'more')]");
             const more = await drawn(" more", 1);
             expect(list).toMatchObject({ height: 32, weight: "600" });
             // A list's more row is a row, not a second band (#497).
