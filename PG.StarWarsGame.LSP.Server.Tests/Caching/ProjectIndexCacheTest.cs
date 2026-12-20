@@ -321,6 +321,26 @@ public sealed class ProjectIndexCacheTest
     }
 
     /// <summary>
+    ///     The header older versions wrote said to remove a line, which the next save wrote back. A file that
+    ///     still carries it gets the header that works, and keeps every line of its own.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_AnOlderHeader_IsReplacedAndTheLinesKept()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [AetswgDir + "/.gitignore"] =
+                new("# Remove a line below to share that cache with your team via version control\n" +
+                    "indices/\n# bones/\npreview/\nlocal/\n")
+        });
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.Equal("# Put # in front of a line to share that cache through version control\n" +
+                     "indices/\n# bones/\npreview/\nlocal/\n", fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>
     ///     Write-if-absent was enough while <c>indices/</c> was the only generated directory, but
     ///     it silently skips every project set up before a new cache was added - so the bone
     ///     snapshots would have been committed by everyone who had already opened the project. The

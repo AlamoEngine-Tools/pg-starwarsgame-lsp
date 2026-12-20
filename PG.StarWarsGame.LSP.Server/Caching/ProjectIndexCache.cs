@@ -31,6 +31,10 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     private static readonly string GitignoreHeader =
         "# Put # in front of a line to share that cache through version control\n";
 
+    /// <summary>The header older versions wrote: it said to remove a line, which the next save wrote back.</summary>
+    private const string OlderGitignoreHeader =
+        "# Remove a line below to share that cache with your team via version control";
+
     private static readonly string GitattributesContent = "*.msgpack binary\n";
 
     private readonly IFileHelper _fileHelper;
@@ -173,24 +177,28 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     ///     skips every project set up before a new cache was added - so bone snapshots would have
     ///     been committed by everyone who had ever opened the project before today. An entry the
     ///     author commented out, as the header says to, is the author's choice and stays so; a
-    ///     deleted one comes back, the lesser harm.
+    ///     deleted one comes back, the lesser harm. A file that still carries the header older
+    ///     versions wrote gets the current one.
     /// </remarks>
     private void EnsureIgnored(string path)
     {
         var fs = _fileHelper.FileSystem;
         var existing = fs.File.Exists(path) ? fs.File.ReadAllText(path) : string.Empty;
+        var current = existing.Replace(OlderGitignoreHeader, GitignoreHeader.TrimEnd('\n'), StringComparison.Ordinal);
 
         // A line commented out counts as written: "# bones/" means the team shares the bone snapshots.
-        var lines = existing.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim().TrimStart('#').Trim());
+        var lines = current.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim().TrimStart('#').Trim());
         var missing = GitignoreEntries
             .Where(entry => !lines.Any(line => line.Equals(entry, StringComparison.Ordinal)))
             .ToArray();
 
-        if (missing.Length == 0) return;
+        if (missing.Length == 0 && current == existing) return;
 
-        var content = existing.Length == 0
-            ? GitignoreHeader + string.Join('\n', missing) + "\n"
-            : existing.TrimEnd('\n', '\r') + "\n" + string.Join('\n', missing) + "\n";
+        var content = missing.Length == 0
+            ? current
+            : current.Length == 0
+                ? GitignoreHeader + string.Join('\n', missing) + "\n"
+                : current.TrimEnd('\n', '\r') + "\n" + string.Join('\n', missing) + "\n";
 
         AtomicFile.WriteAllText(fs, path, content);
     }

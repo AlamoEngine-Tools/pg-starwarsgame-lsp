@@ -459,7 +459,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A deleted enum source file** - deleting a file a list of values comes from, such as a mod's
   `gameconstants.xml`, kept its values until the project was loaded again
 - **A cache shared through version control** - the generated `.aetswg/.gitignore` said to remove a line to
-  share that cache, and the next save wrote the line back. A line with `#` in front of it now stays so
+  share that cache, and the next save wrote the line back. A line with `#` in front of it now stays so, and
+  a file written by an older version gets the header that says so
 - **`gameconstants.xml` changed on disk** - a change made outside the editor, such as a checkout, reached
   the lists of values the file defines but not its other values, such as the encyclopedia offsets, until
   the project was loaded again
