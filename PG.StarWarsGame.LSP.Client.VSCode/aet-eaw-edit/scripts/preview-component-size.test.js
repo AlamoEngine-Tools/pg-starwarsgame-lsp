@@ -42,4 +42,22 @@ describe("the preview's components", () => {
             [],
         );
     });
+
+    // The model preview page held its renderer's lifetime, its asset loader and the load, its
+    // selection, the Game renderer's shadow and its stage column: 1,788 lines.
+    it("keep the model preview under 1,200 lines and each part split from it under 600", () => {
+        const page = path.join(preview, "..", "modelPreview.tsx");
+        const lines = fs.readFileSync(page, "utf8").split(/\r?\n/).length;
+        assert.ok(lines < 1200, `modelPreview.tsx has ${lines} lines`);
+        assert.deepEqual(
+            over(600, [
+                "useViewportLifetime.ts",
+                "usePreviewAssets.ts",
+                "usePreviewSelection.ts",
+                "useGameShadow.ts",
+                "panels/PreviewStage.tsx",
+            ]),
+            [],
+        );
+    });
 });
