@@ -329,11 +329,6 @@ export class ModBrowserPanel extends WebviewPanelHost<
     }
 
     /**
-     * Opens a localisation page: a session over its files, and word to the page of which editor
-     * they get. Only files the project's server lists as localisation files are opened - the list
-     * comes from the webview.
-     */
-    /**
      * Opens the project's text file itself, with every language (#386): the one it has, or the one
      * picked where a dependency brings another.
      */
@@ -363,6 +358,11 @@ export class ModBrowserPanel extends WebviewPanelHost<
         ModBrowserPanel.show(this._extensionUri, this.project, to.outline, to);
     }
 
+    /**
+     * Opens a localisation page: a session over its files, and word to the page of which editor
+     * they get. Only files the project's server lists as localisation files are opened - the list
+     * comes from the webview.
+     */
     private async _openLocalisation(
         msg: ModBrowserOpenLocalisation,
     ): Promise<void> {

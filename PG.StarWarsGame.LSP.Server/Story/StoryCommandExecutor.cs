@@ -43,7 +43,7 @@ internal sealed record StoryFileEdit(
 /// <summary>
 ///     Turns a story editor command envelope into text edits, validated against the campaign model,
 ///     without touching the workspace. Shared by <see cref="ExecuteStoryCommandHandler" /> (one
-///     command → one applyEdit) and the batch endpoints (many commands composed over an in-memory
+///     command -> one applyEdit) and the batch endpoints (many commands composed over an in-memory
 ///     <see cref="WorkingTextSet" /> before a single applyEdit or an in-memory validation run).
 ///     Reads document text through the working set, so a command in a batch sees the results of the
 ///     commands before it. The writer is deliberately dumb; existence checks, duplicate-name rules
@@ -478,7 +478,7 @@ public sealed class StoryCommandExecutor(
     ///     Renames a story event using only the campaign model (no symbol-index dependency): the
     ///     event's <c>Name</c> attribute plus every in-campaign reference - prereq tokens and
     ///     <c>StoryEventName</c> params (<c>TRIGGER_EVENT</c>, <c>RESET_EVENT</c>,
-    ///     <c>DISABLE_STORY_EVENT</c>, …). Story event names are campaign-scoped, so this is the
+    ///     <c>DISABLE_STORY_EVENT</c>, ...). Story event names are campaign-scoped, so this is the
     ///     correct breadth; Lua occurrences are only renamed by the symbol-based path (and there are
     ///     none tracked when symbol indexing is off).
     /// </summary>
@@ -641,7 +641,7 @@ public sealed class StoryCommandExecutor(
     }
 
     /// <summary>
-    ///     `changes` map form (URI → edits) for renames: the versioned documentChanges identifier is
+    ///     `changes` map form (URI -> edits) for renames: the versioned documentChanges identifier is
     ///     rejected by the client for thread files that aren't open/tracked.
     /// </summary>
     internal static WorkspaceEdit BuildChangesMapEdit(IReadOnlyList<StoryFileEdit> files)

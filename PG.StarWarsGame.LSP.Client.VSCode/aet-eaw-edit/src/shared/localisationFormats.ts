@@ -1,12 +1,12 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-import * as l10n from "@vscode/l10n";
-
 /**
  * The localisation formats, by the id the server reads: the one list behind every place a format is
  * chosen - the commands, the Localisation page's Convert dialog and Set Localisation Project Format.
  */
+
+import * as l10n from "@vscode/l10n";
 
 /** Every format a `.pgproj` may declare. */
 export const LOC_FORMATS = ["DAT", "CSV", "XML", "NLS"] as const;

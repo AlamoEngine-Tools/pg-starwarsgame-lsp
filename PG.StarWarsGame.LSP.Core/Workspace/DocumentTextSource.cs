@@ -16,7 +16,7 @@ public sealed record DocumentText(string Text, long ContentHash, bool FromOpenBu
 /// <summary>
 ///     The single "where does a document's current text come from" answer: the open editor buffer
 ///     when the document is tracked by the workspace host, the file on disk otherwise. Replaces
-///     the hand-rolled host→disk fallbacks that used to live in every closed-file consumer
+///     the hand-rolled host->disk fallbacks that used to live in every closed-file consumer
 ///     (rename builders, variant tag source, diagnostics revalidation).
 /// </summary>
 public interface IDocumentTextSource

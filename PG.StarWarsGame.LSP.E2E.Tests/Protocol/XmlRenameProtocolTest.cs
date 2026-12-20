@@ -23,6 +23,8 @@ public sealed class XmlRenameFixture : ProtocolWorkspaceFixture
 public sealed class XmlRenameProtocolTest(XmlRenameFixture fixture) : IClassFixture<XmlRenameFixture>
 {
     /// <param name="line">Text that is on the line of the reference the rename starts from, and on no other.</param>
+    /// <param name="from">The name renamed, in any case: the rename starts on its last occurrence on that line.</param>
+    /// <param name="to">The new name.</param>
     [Theory]
     [InlineData("\t\t\tProbe_Cruiser", "Probe_Cruiser", "Heavy_Cruiser")]
     [InlineData("probe_cruiser", "probe_cruiser", "Heavy_Cruiser")]

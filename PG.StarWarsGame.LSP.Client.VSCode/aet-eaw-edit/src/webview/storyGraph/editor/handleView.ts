@@ -168,7 +168,7 @@ export function viewHandle(
                 : [];
             const { k, x, y } = area.area.transform;
             const rect = container.getBoundingClientRect();
-            // Visible canvas mapped back into graph coordinates (screen (0,0) → graph (-x/k, -y/k)).
+            // Visible canvas mapped back into graph coordinates (screen (0,0) -> graph (-x/k, -y/k)).
             const viewport = {
                 x: -x / k,
                 y: -y / k,
@@ -223,7 +223,7 @@ export function viewHandle(
             const { k, x, y } = area.area.transform;
             // Edges: culled to the viewport, on the mounted connections' square-cornered routes at
             // every zoom - straight lines across a large campaign zoomed out were a tangle (the
-            // maintainer, 2026-12-08). Output (right) → input (left) to match the left-to-right
+            // maintainer, 2026-12-08). Output (right) -> input (left) to match the left-to-right
             // layout. Drawn for ALL edges (windowed mode mounts no rete connections), so connections
             // are consistent regardless of what's on screen. The arrowheads and the merge and
             // waypoint dots only from K_LABEL up: below it the dots are smaller than a pixel, and a

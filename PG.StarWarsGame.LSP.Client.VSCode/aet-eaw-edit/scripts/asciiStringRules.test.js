@@ -4,11 +4,16 @@
 const assert = require('node:assert/strict');
 const {describe, it} = require('node:test');
 
-const {stringOffences} = require('./asciiStringRules');
+const {stringOffences, commentOffences, withoutComments} = require('./asciiStringRules');
 
 /** The characters reported for a file, in order. */
 function chars(text, lang) {
     return stringOffences(text, {lang}).map(o => o.char);
+}
+
+/** The characters reported in a file's comments, in order. */
+function commentChars(text, lang) {
+    return commentOffences(text, {lang}).map(o => o.char);
 }
 
 describe('non-ASCII in a string literal', () => {
@@ -42,11 +47,10 @@ describe('non-ASCII in a string literal', () => {
     });
 });
 
-describe('what it deliberately does not report', () => {
+describe('what the string scan deliberately does not report', () => {
     /**
-     * The repo's section dividers are box-drawing runs - 62,000 characters of them across both
-     * trees - and not one reaches a reader. Comments are not scanned at all, and the divider is
-     * additionally allowed inside a literal, since a stylesheet occasionally draws one.
+     * A comment is the comment scan's to report, below. The divider is also allowed inside a
+     * literal, since a stylesheet occasionally draws one.
      */
     it('ignores a comment, whatever it carries', () => {
         assert.deepEqual(chars('// \u2500\u2500 Right dock \u2500\u2500 the \u2717 button\n', 'ts'), []);
@@ -76,5 +80,41 @@ describe('what it deliberately does not report', () => {
 
     it('accepts a file that is entirely ASCII', () => {
         assert.deepEqual(chars('var s = "Rename {Id} -> {New}";', 'cs'), []);
+    });
+});
+
+describe('non-ASCII in a comment', () => {
+    it('reports an arrow in a line comment and in a doc comment', () => {
+        assert.deepEqual(commentChars('// a \u2192 b\n/// <summary>c \u2014 d</summary>\n', 'cs'), ['\u2192', '\u2014']);
+    });
+
+    it('reports an ellipsis in a block comment', () => {
+        assert.deepEqual(commentChars('/**\n * Loading\u2026\n */\nconst a = 1;\n', 'ts'), ['\u2026']);
+    });
+
+    it('reports a glyph in a CSS comment inside a styled template', () => {
+        assert.deepEqual(commentChars('const S = styled.div`\n  /* the \u270E button */\n  .a { top: 0; }\n`;', 'ts'), ['\u270E']);
+    });
+
+    it('names the line and what to write instead', () => {
+        const [arrow] = commentOffences('var a = 1;\n// a \u2192 b\n', {lang: 'cs'});
+
+        assert.equal(arrow.line, 2);
+        assert.equal(arrow.suggestion, "'->'");
+    });
+
+    it('lets the section divider through', () => {
+        assert.deepEqual(commentChars('// \u2500\u2500 Right dock \u2500\u2500\n', 'ts'), []);
+    });
+
+    it('leaves a string literal to the string scan', () => {
+        assert.deepEqual(commentChars('var s = "\u2192"; // ascii\n', 'cs'), []);
+    });
+
+    it('reads past an emoji in a string, which used to shift every later comment one place', () => {
+        const text = 'var s = "\u{1F4E6}";\n// a \u2192 b\nvar t = 1;\n';
+
+        assert.deepEqual(commentChars(text, 'cs'), ['\u2192']);
+        assert.equal(withoutComments(text, 'cs').split('\n')[2], 'var t = 1;');
     });
 });

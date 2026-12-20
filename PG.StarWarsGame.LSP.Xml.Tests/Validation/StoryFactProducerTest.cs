@@ -388,7 +388,7 @@ public sealed class StoryFactProducerTest
         Assert.Empty(facts);
     }
 
-    // ── Unknown event type → no params ──────────────────────────────────────
+    // ── Unknown event type -> no params ──────────────────────────────────────
 
     [Fact]
     public void Unknown_event_type_emits_no_StoryParamFacts()

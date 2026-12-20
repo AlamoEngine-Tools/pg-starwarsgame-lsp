@@ -114,7 +114,7 @@ internal static class LuaGlobalScopeAnalyzer
         Requirers requirers,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
-        // Build a map from LuaGlobal name → defining URIs (library/dependency files only).
+        // Build a map from LuaGlobal name -> defining URIs (library/dependency files only).
         var luaGlobalsByName = BuildLuaGlobalsMap(index, documentUri, sharedUris);
         // A shared file runs in the state of every script requiring it, so a name one of those
         // states holds - a hook such as Definitions, which the library calls and the script defines -
@@ -201,7 +201,7 @@ internal static class LuaGlobalScopeAnalyzer
         }
     }
 
-    // Returns a map: LuaGlobal name → list of defining file URIs.
+    // Returns a map: LuaGlobal name -> list of defining file URIs.
     // Only includes globals from shared files (Tier 1 libraries and Tier 2 dependencies).
     // Standalone files' globals are excluded to prevent cross-sandbox bleed.
     private static Dictionary<string, List<string>> BuildLuaGlobalsMap(

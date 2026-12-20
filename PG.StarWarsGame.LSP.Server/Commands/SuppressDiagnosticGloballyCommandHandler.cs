@@ -13,7 +13,7 @@ using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
 namespace PG.StarWarsGame.LSP.Server.Commands;
 
 /// <summary>
-///     Backs the "Suppress … across the project" quick fix. The other three scopes are text edits
+///     Backs the "Suppress ... across the project" quick fix. The other three scopes are text edits
 ///     the client applies itself; this one writes <c>.aetswg/suppressions.json</c>, so it has to
 ///     come back to the server.
 /// </summary>

@@ -11,8 +11,8 @@ using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 namespace PG.StarWarsGame.LSP.Xml.CodeLens;
 
 /// <summary>
-///     Emits a code lens on variant objects ("▲ variant of BASE - show effective object", which triggers the
-///     effective-object view), on objects that copy a preset ("copies preset P - show effective object",
+///     Emits a code lens on variant objects ("^ Variant of BASE - show effective object", which triggers the
+///     effective-object view), on objects that copy a preset ("^ Copies preset P - show effective object",
 ///     SFXEvent.Use_Preset) and on base objects ("N variants").
 /// </summary>
 internal sealed class VariantCodeLensProvider : IXmlCodeLensProvider

@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Lua.Analysis;
 /// <summary>
 ///     Emits the story-mode symbols a Lua script contributes to the cross-language index:
 ///     <c>StoryModeEvents</c> table keys mirror XML event names (references of TypeName
-///     <c>StoryEvent</c> — the PGStateMachine dispatches <c>Story_Event_Trigger(name)</c> into
+///     <c>StoryEvent</c> - the PGStateMachine dispatches <c>Story_Event_Trigger(name)</c> into
 ///     this table), and <c>Story_Event("X")</c> string arguments define the
 ///     <c>StoryNotification</c> ids that XML <c>STORY_AI_NOTIFICATION</c> events listen for.
 ///     Flag reads (<c>Check_Story_Flag</c>) ride the ordinary <c>---@aetref</c> reference path.

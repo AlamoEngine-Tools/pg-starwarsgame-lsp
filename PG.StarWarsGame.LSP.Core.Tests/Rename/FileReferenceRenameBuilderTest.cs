@@ -141,7 +141,7 @@ public sealed class FileReferenceRenameBuilderTest
     [InlineData("Foo>Bar")]
     [InlineData("Foo|Bar")] // pipe
     [InlineData("Foo\tBar")] // control character
-    [InlineData("Foo.")] // trailing dot (Windows strips it → on-disk name desyncs)
+    [InlineData("Foo.")] // trailing dot (Windows strips it -> on-disk name desyncs)
     [InlineData("Foo ")] // trailing space (same)
     public void Build_NewNameWithInvalidFileNameChar_ReturnsNull(string newStem)
     {

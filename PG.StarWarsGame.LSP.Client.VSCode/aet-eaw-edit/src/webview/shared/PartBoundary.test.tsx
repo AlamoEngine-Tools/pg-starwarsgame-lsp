@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { PartBoundary } from "./PartBoundary";
+import { PartBoundary, partFailure } from "./PartBoundary";
 
 /**
  * A part that threw took the whole page down with it: a tile that could not be drawn left a blank
@@ -49,5 +49,28 @@ describe("a part that failed", () => {
             ),
             "<span>rows</span>",
         );
+    });
+});
+
+/**
+ * What the extension's log is told, for a part that failed to draw and for a page's message handler
+ * that rejected: without it, a failure reached the webview's console alone, where no bug report
+ * looks.
+ */
+describe("what a failure tells the log", () => {
+    it("names the part, the message and every stack", () => {
+        const error = new Error("no tiles");
+        error.stack = "Error: no tiles\n    at draw";
+
+        assert.deepEqual(partFailure("Problems", error, "    in Tile"), {
+            type: "partFailed",
+            part: "Problems",
+            message: "no tiles",
+            stack: "Error: no tiles\n    at draw\n    in Tile",
+        });
+    });
+
+    it("reads a thrown value that is not an error as one", () => {
+        assert.equal(partFailure("preview messages", "lost").message, "lost");
     });
 });

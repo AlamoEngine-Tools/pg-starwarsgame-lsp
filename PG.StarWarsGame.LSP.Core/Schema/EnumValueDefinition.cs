@@ -44,7 +44,7 @@ public sealed record EnumValueDefinition
     public IReadOnlyList<ParamDefinition>? Params { get; init; }
 
     /// <summary>
-    ///     Secondary display text for caveats — "Never used in vanilla", "Disabled in engine", etc.
+    ///     Secondary display text for caveats - "Never used in vanilla", "Disabled in engine", etc.
     ///     Shown alongside description in hover/completion tooltips.
     /// </summary>
     public IReadOnlyList<SchemaNote> Notes { get; init; } = [];

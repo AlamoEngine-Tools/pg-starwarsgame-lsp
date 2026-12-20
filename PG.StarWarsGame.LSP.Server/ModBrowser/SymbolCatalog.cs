@@ -55,7 +55,9 @@ public sealed class SymbolCatalog
     }
 
     /// <summary>The catalog of an index, built on first use and kept as long as the index is.</summary>
+    /// <param name="index">The index the catalog is built from and kept on.</param>
     /// <param name="names">The resolver's name table over the same index, which lists its assets (#498).</param>
+    /// <param name="schema">The schema whose kinds and enums the catalog lists.</param>
     public static SymbolCatalog For(GameIndex index, AssetNameTable names, ISchemaProvider schema)
     {
         return index.Derived("symbolCatalog", i => Build(i, names, schema.AllKinds, schema.AllEnums, schema));

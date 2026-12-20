@@ -311,7 +311,7 @@ public sealed class GameIndexService : IGameIndexService
 
             // Unchanged-content open: no re-parse needed, but the stored version must still be
             // re-stamped to the new session's client version - otherwise its subsequent
-            // didChanges (v2, v3, …) are dropped as stale against the previous session's version.
+            // didChanges (v2, v3, ...) are dropped as stale against the previous session's version.
             if (TryRestampVersion(uri, contentHash, version))
             {
                 _logger.LogDebug("Re-opened {Uri} unchanged; version epoch reset to v{Version}",

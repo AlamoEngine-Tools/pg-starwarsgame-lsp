@@ -56,10 +56,9 @@ public sealed class LuaDebugServiceExtensionsTest
     }
 
     // This used to assert the opposite: that the codec could NOT be resolved without the host's
-    // PG.Commons contribution. That contract is gone. As of the 4.1.4 packages a consumer cannot
-    // obtain an ICrc32HashingService at all - PetroglyphCommons.ContributeServices is empty and
-    // both the service and its CRC32 provider are internal - so the codec computes the checksum
-    // from System.IO.Hashing.Crc32, which is what PG.Commons wrapped anyway.
+    // PG.Commons contribution. That contract is gone. Since PG.Commons 5 the library registers no
+    // ICrc32HashingService and keeps its own implementation internal - the host supplies one - so
+    // the codec computes the checksum from System.IO.Hashing.Crc32, which is what PG.Commons wraps.
     [Fact]
     public void AddLuaDebugServices_NeedsNoPetroglyphHashing_ToResolveTheCodec()
     {

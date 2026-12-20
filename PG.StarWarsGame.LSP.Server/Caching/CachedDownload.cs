@@ -19,9 +19,12 @@ internal sealed class CachedDownload(
     ICrossProcessLock processLock,
     ILogger logger)
 {
+    /// <param name="url">Where the file is downloaded from. Its last segment names the cached copy.</param>
+    /// <param name="cacheDir">The shared folder the cached copy is kept in.</param>
     /// <param name="read">The file's value, or null when it does not read: stale, or of another format.</param>
     /// <param name="what">What the file is, for the log.</param>
     /// <param name="failedDownload">How loud a failed download is: an icon pack may be missing on purpose.</param>
+    /// <param name="ct">Cancels the download and the read of the cached copy.</param>
     public async Task<(T Value, StatusAssetSource Source)?> FetchAsync<T>(string url, string cacheDir,
         Func<byte[], T?> read, string what, LogLevel failedDownload, CancellationToken ct) where T : class
     {

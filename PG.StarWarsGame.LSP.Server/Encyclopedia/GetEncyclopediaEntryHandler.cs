@@ -244,28 +244,6 @@ public sealed class GetEncyclopediaEntryHandler
     }
 
     /// <summary>
-    ///     The unit's active abilities, in document order.
-    /// </summary>
-    /// <remarks>
-    ///     Every <c>Unit_Ability</c> is returned, and deliberately so on both counts.
-    ///     <para>
-    ///         Not filtered to <c>GUI_Activated_Ability_Name</c>: the whole
-    ///         <c>Unit_Abilities_Data</c> list is what the unit shows as icons, and an entry lacking
-    ///         a command-bar binding is still one of them.
-    ///     </para>
-    ///     <para>
-    ///         Not truncated to the two the popup has room for either. Which ones get drawn is a
-    ///         display rule, and modders park abilities past the second slot on purpose - to keep an
-    ///         auto-activated one off the UI, or to drive tactical GUI grouping, which keys off
-    ///         ability type. Cutting the list here would erase intent the client may want to report.
-    ///     </para>
-    ///     <para>
-    ///         Read from the tag's verbatim fragment rather than its value, because
-    ///         <c>Unit_Abilities_Data</c> is a sub-object list - the children are the data and the
-    ///         value itself is only whitespace. Parsed with HAP, which lower-cases element names.
-    ///     </para>
-    /// </remarks>
-    /// <summary>
     ///     The card's own chrome from the atlas. Null throughout when icons are unavailable, and
     ///     null per field when that entry is absent - the client keeps its CSS rendition either way,
     ///     so this can only improve the card, never break it.
@@ -335,6 +313,28 @@ public sealed class GetEncyclopediaEntryHandler
         };
     }
 
+    /// <summary>
+    ///     The unit's active abilities, in document order.
+    /// </summary>
+    /// <remarks>
+    ///     Every <c>Unit_Ability</c> is returned, and deliberately so on both counts.
+    ///     <para>
+    ///         Not filtered to <c>GUI_Activated_Ability_Name</c>: the whole
+    ///         <c>Unit_Abilities_Data</c> list is what the unit shows as icons, and an entry lacking
+    ///         a command-bar binding is still one of them.
+    ///     </para>
+    ///     <para>
+    ///         Not truncated to the two the popup has room for either. Which ones get drawn is a
+    ///         display rule, and modders park abilities past the second slot on purpose - to keep an
+    ///         auto-activated one off the UI, or to drive tactical GUI grouping, which keys off
+    ///         ability type. Cutting the list here would erase intent the client may want to report.
+    ///     </para>
+    ///     <para>
+    ///         Read from the tag's verbatim fragment rather than its value, because
+    ///         <c>Unit_Abilities_Data</c> is a sub-object list - the children are the data and the
+    ///         value itself is only whitespace. Parsed with HAP, which lower-cases element names.
+    ///     </para>
+    /// </remarks>
     private static IReadOnlyList<EncyclopediaAbility> ResolveAbilities(
         EffectiveObject effective, IIconLookup? catalog)
     {

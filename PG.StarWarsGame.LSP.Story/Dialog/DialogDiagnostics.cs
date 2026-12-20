@@ -19,16 +19,16 @@ public sealed record DialogCommandFact(
     StoryDialogCommand Command,
     EnumValueDefinition? Def);
 
-/// <summary>A dialog diagnostic with its 0-based single-line range.</summary>
+/// <summary>
+///     One problem in a dialog script, on a 0-based single-line range. Its level is its id's default
+///     unless <see cref="Level" /> promotes or demotes it; the registry stamps the handler's id on a
+///     diagnostic without one.
+/// </summary>
 /// <param name="Id">
 ///     Overrides the reporting handler's <see cref="IDialogDiagnosticsHandler.DefaultId" />, for a
 ///     handler that reports more than one kind of problem. Null means "use the default", which is
 ///     the common case.
 /// </param>
-/// <summary>
-///     One problem in a dialog script. Its level is its id's default unless <see cref="Level" />
-///     promotes or demotes it; the registry stamps the handler's id on a diagnostic without one.
-/// </summary>
 public sealed record DialogDiagnostic(
     CatalogueText Message,
     int Line,

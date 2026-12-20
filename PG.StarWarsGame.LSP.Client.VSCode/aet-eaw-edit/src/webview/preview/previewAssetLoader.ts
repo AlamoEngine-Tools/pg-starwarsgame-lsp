@@ -201,8 +201,8 @@ export class PreviewAssetLoader {
      * Asks for one texture, once.
      *
      * The gate is the ledger's rather than a bare Set because the count and the deduplication have
-     * to agree: the host answers a repeat with nothing, so a name posted twice and counted twice
-     * would leave the cover waiting on a reply that is never coming.
+     * to agree: the cover waits for one reply per name the ledger counts, so a name has to be posted
+     * exactly when it is counted.
      */
     requestTexture(name: string): void {
         if (!this.textures.request(name)) {

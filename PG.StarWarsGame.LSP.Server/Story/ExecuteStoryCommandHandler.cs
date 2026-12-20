@@ -14,7 +14,7 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 ///     Executes a single story editor mutation: validates against the campaign model via
 ///     <see cref="StoryCommandExecutor" />, then applies the resulting edits through
 ///     <c>workspace/applyEdit</c> (undo/redo and open-editor sync come free). Non-project layers
-///     are read-only — mutations there are rejected with the override-copy guidance. Batched
+///     are read-only - mutations there are rejected with the override-copy guidance. Batched
 ///     edit-mode saves go through <see cref="StoryEditBatchComposer" />, which composes many
 ///     commands over one <see cref="WorkingTextSet" /> into a single edit.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class ExecuteStoryCommandHandler(
     ///     Sends <c>workspace/applyEdit</c> without awaiting it inside this request. The client
     ///     applying the edit sends <c>textDocument/didChange</c> back BEFORE answering, and
     ///     OmniSharp (content-modified support is on by default) cancels every in-flight request
-    ///     with <c>ContentModified</c> when content changes — awaiting the round-trip here would
+    ///     with <c>ContentModified</c> when content changes - awaiting the round-trip here would
     ///     kill our own response with the client's "Content Modified" error. Rejections are rare
     ///     (the client auto-applies well-formed edits) and get logged instead of surfaced.
     /// </summary>

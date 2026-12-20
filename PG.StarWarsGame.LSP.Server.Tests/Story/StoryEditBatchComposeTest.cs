@@ -55,7 +55,7 @@ public sealed class StoryEditBatchComposeTest
     {
         var result = await Composer().ComposeAsync(Subject, Staged(
                 Cmd("setPerpetual", eventName: "Start", flag: true), // valid
-                Cmd("deleteEvent", eventName: "Ghost")), // invalid → aborts the batch
+                Cmd("deleteEvent", eventName: "Ghost")), // invalid -> aborts the batch
             CancellationToken.None);
 
         Assert.False(result.Success);

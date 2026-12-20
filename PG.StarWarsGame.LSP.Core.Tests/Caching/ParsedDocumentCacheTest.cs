@@ -107,7 +107,7 @@ public sealed class ParsedDocumentCacheTest
 
         var a = cache.GetOrParse("file:///a.xml", "<A/>", 1, Parse);
         _ = cache.GetOrParse("file:///b.xml", "<B/>", 2, Parse);
-        _ = cache.GetOrParse("file:///a.xml", "<A/>", 1, Parse); // touch a → b becomes LRU
+        _ = cache.GetOrParse("file:///a.xml", "<A/>", 1, Parse); // touch a -> b becomes LRU
         _ = cache.GetOrParse("file:///c.xml", "<C/>", 3, Parse); // evicts b, not a
 
         Assert.Same(a, cache.GetOrParse("file:///a.xml", "<A/>", 1, Parse));
@@ -196,7 +196,7 @@ public sealed class ParsedDocumentCacheTest
             cache.GetOrParse("file:///a.xml", text, hash, Parse))));
 
         // Duplicate parses under contention are tolerated, but every caller must receive the same
-        // instance once one is stored — consumers may rely on artifact identity.
+        // instance once one is stored - consumers may rely on artifact identity.
         Assert.All(results, r => Assert.Same(results[0], r));
         Assert.Same(results[0], cache.GetOrParse("file:///a.xml", text, hash, Parse));
     }

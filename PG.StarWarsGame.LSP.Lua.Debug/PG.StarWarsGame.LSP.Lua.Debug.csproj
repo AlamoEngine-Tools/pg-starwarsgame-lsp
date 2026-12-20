@@ -21,8 +21,8 @@
     <ItemGroup>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Core\PG.StarWarsGame.LSP.Core.csproj"/>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Lua\PG.StarWarsGame.LSP.Lua.csproj"/>
-        <!-- The datagram CRC-32 comes from PG.Commons' hashing service, the same copy the server
-             already reaches through the localisation baseline. -->
+        <!-- PG.Commons' services, for the container a standalone adapter builds (LuaDebugAdapterHost).
+             The datagram CRC-32 does not come from it: the codec computes it. -->
         <ProjectReference Include="..\..\PetroglyphTools\PG.Commons\PG.Commons\PG.Commons.csproj"/>
     </ItemGroup>
 

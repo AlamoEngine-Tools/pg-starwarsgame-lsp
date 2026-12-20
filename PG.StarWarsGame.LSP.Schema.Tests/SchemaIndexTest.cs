@@ -200,7 +200,7 @@ public sealed class SchemaIndexTest
     [Fact]
     public void AllTags_AggregatesDistinctFirstDefinitions()
     {
-        // 2 types × 2 unique tags each = 4, but Text_ID appears in both → 3 distinct
+        // 2 types x 2 unique tags each = 4, but Text_ID appears in both -> 3 distinct
         var index = Build([
             ("TypeA", [Tag("Health"), Tag("Text_ID")]),
             ("TypeB", [Tag("Speed"), Tag("Text_ID")])

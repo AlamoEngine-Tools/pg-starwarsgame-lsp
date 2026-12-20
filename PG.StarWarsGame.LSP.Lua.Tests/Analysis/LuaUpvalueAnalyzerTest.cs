@@ -237,7 +237,7 @@ public sealed class LuaUpvalueAnalyzerTest
                             end
                             local count = 0
                             """;
-        // Note: 'x' is a global (no local), 'count' IS a file-level local → warning for count
+        // Note: 'x' is a global (no local), 'count' IS a file-level local -> warning for count
         var result = Analyze(text);
         var diag = Assert.Single(result);
         Assert.Contains("count", diag.Message.Text());

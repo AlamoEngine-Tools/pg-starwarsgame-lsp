@@ -3,7 +3,7 @@
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
-// ProjectName/Rank identify which .pgproj layer (root or dependency) this file belongs to —
+// ProjectName/Rank identify which .pgproj layer (root or dependency) this file belongs to -
 // Label alone can collide across layers (e.g. two projects both using "MasterTextFile.csv").
 // Category is LocCategory.Text or LocCategory.Credits; it decides which editing model the file
 // gets, since credits files are ordered and allow duplicate keys.

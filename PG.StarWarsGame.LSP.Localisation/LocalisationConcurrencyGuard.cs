@@ -13,6 +13,7 @@ public static class LocalisationConcurrencyGuard
 {
     /// <param name="currentContent">The file's text as it stands, which the batch is composed from.</param>
     /// <param name="expectedContentHash">The hash of the text the caller last read.</param>
+    /// <param name="messages">The catalogue the refusal is worded from.</param>
     /// <returns>Null when they agree; otherwise the refusal.</returns>
     public static LocalisationWriteResult? Check(
         string currentContent, string? expectedContentHash, IMessageCatalog messages)

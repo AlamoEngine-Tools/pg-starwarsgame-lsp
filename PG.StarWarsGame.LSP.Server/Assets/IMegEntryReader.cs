@@ -12,7 +12,7 @@ namespace PG.StarWarsGame.LSP.Server.Assets;
 /// <remarks>
 ///     A seam rather than a direct <see cref="IMegService" /> dependency, so the asset catalog's
 ///     merge rules can be tested against an in-memory file system that has no real archive in it.
-///     Separate from <see cref="IMegArchiveSet" /> because that one answers "give me these bytes"
+///     Separate from <see cref="Core.Assets.IMegArchiveSet" /> because that one answers "give me these bytes"
 ///     for the game directories and indexes lazily; this one answers "what names are in here" for a
 ///     named archive, which is the question the catalog asks once at startup.
 /// </remarks>

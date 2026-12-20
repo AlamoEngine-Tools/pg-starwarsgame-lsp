@@ -28,7 +28,7 @@ const WANTED = [".fx", ".fxh"];
  * Whether one archive entry may be written, and where.
  *
  * The important half is ZIP-SLIP. A zip entry names its own path, and nothing stops that path being
- * `../../…` or absolute - an archive can otherwise write anywhere the editor can. So the resolved
+ * `../../...` or absolute - an archive can otherwise write anywhere the editor can. So the resolved
  * destination is required to stay inside the target directory, and that check is done on the
  * RESOLVED path rather than by looking for `..` in the text, because `a/../../b` and backslash
  * separators both slip a naive scan.

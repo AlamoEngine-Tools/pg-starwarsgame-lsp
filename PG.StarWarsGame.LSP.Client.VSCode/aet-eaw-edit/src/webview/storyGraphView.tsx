@@ -480,7 +480,7 @@ export function StoryGraph(props: {
             if (!canEnter(modes, next)) {
                 return;
             }
-            // Leaving Edit with unsaved staged changes → ask (the panel shows the modal and replies with
+            // Leaving Edit with unsaved staged changes -> ask (the panel shows the modal and replies with
             // 'dirtyExitChoice'); the switch happens then. Simulate/View therefore run on committed text.
             if (
                 mode === "edit" &&
@@ -646,7 +646,7 @@ export function StoryGraph(props: {
             e.preventDefault();
             const drag = JSON.parse(raw) as PaletteDrag;
             // Types attach by dropping onto a node (data-node-id lookup, not geometry) - and only
-            // into an EMPTY slot: types are immutable, an occupied slot must be cleared (✕) first.
+            // into an EMPTY slot: types are immutable, an occupied slot must be cleared first.
             const targetId =
                 e.target instanceof HTMLElement
                     ? (e.target
@@ -968,10 +968,6 @@ export function StoryGraph(props: {
         });
     };
 
-    // Validate button reads out validation health (codicon name; coloured via sev-* class):
-    // unvalidated (stale/never run) beats error beats warning beats clean. The precedence and the
-    // glyph mapping are shared with the localisation editor's Validate tag so the two controls mean
-    // the same thing - two copies of this rule drifted apart once already.
     /**
      * What "in this view" means here: the node is in the graph the server sent back.
      *

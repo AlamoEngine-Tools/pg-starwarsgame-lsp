@@ -85,7 +85,7 @@ public sealed class UnitSpawnProbabilityTableHandlerTest
         var d = Assert.Single(results);
         Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal(2, d.OverrideLine);
-        Assert.Equal(10, d.OverrideColumn); // "  Unit_B, " → "1.5" starts at col 10
+        Assert.Equal(10, d.OverrideColumn); // "  Unit_B, " -> "1.5" starts at col 10
         Assert.Equal(3, d.OverrideLength);
     }
 

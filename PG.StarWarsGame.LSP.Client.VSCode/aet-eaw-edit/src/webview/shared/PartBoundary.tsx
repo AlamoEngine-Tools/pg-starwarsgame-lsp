@@ -13,6 +13,7 @@ import * as l10n from "@vscode/l10n";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { createGlobalStyle } from "styled-components";
 
+import type { PartFailed } from "../../protocol/panels/common";
 import { Button } from "./Button";
 import { SeverityMark } from "./Icon";
 import { tokensRootCss } from "./tokens";
@@ -46,6 +47,31 @@ const PartFailedStyles = createGlobalStyle`
     }
 `;
 
+/**
+ * What the extension's log is told about a part that failed: what it is, the error's message and
+ * every stack there is. A thrown value that is not an error is read as one.
+ */
+export function partFailure(
+    part: string,
+    error: unknown,
+    ...stacks: (string | null | undefined)[]
+): PartFailed {
+    const thrown = error instanceof Error ? error : new Error(String(error));
+    return {
+        type: "partFailed",
+        part,
+        message: thrown.message,
+        stack: [thrown.stack, ...stacks].filter(Boolean).join("\n"),
+    };
+}
+
+/** Sends a failure to the host, which writes it to the extension's log. */
+export function reportPartFailure(failure: PartFailed): void {
+    // Loaded here rather than at the top: the page's transport exists only in a webview, and a part
+    // is drawn in the unit tests too.
+    void import("./vscodeApi").then(({ transport }) => transport.post(failure));
+}
+
 export interface PartBoundaryProps {
     /** What the part is, for the log: a tile's or a section's title, `page` for a whole page. */
     part: string;
@@ -69,17 +95,8 @@ export class PartBoundary extends Component<
     }
 
     componentDidCatch(error: Error, info: ErrorInfo): void {
-        // Loaded here rather than at the top: the page's transport exists only in a webview, and
-        // a part is drawn in the unit tests too.
-        void import("./vscodeApi").then(({ transport }) =>
-            transport.post({
-                type: "partFailed",
-                part: this.props.part,
-                message: error.message,
-                stack: [error.stack, info.componentStack]
-                    .filter(Boolean)
-                    .join("\n"),
-            }),
+        reportPartFailure(
+            partFailure(this.props.part, error, info.componentStack),
         );
     }
 

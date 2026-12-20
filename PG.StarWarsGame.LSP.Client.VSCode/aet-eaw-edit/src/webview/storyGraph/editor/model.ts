@@ -243,7 +243,7 @@ export function createModel(
         return null;
     };
 
-    // Populate graphModel from stored positions without mounting anything. Returns false (→ slow
+    // Populate graphModel from stored positions without mounting anything. Returns false (-> slow
     // elk path) when any event lacks a saved position (first-ever open of this campaign).
     const buildModelFromLayout = (
         nodes: StoryGraphNodeDto[],

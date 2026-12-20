@@ -8,7 +8,7 @@ namespace PG.StarWarsGame.LSP.Story.Tests.Writer;
 
 /// <summary>
 ///     Round-trip fixtures: every test applies the writer's edits to the input and asserts the
-///     EXACT resulting text — the byte-identical-remainder guarantee is the whole point.
+///     EXACT resulting text - the byte-identical-remainder guarantee is the whole point.
 /// </summary>
 public sealed class StoryXmlWriterTest
 {
@@ -83,7 +83,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void SetTagValue_NewTag_InsertsAtCanonicalPosition()
     {
-        // Event_Filter ranks between Event_Param and Reward_Type — it must land after the params,
+        // Event_Filter ranks between Event_Param and Reward_Type - it must land after the params,
         // not at the end of the block.
         var edits = StoryXmlWriter.SetTagValue(Fixture, Event(Fixture, "Start"), "Event_Filter", "NONE");
 
@@ -217,7 +217,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void AddPrereq_FirstPrereq_LandsAtCanonicalPosition()
     {
-        // "Start" has Event_Type + Event_Param1 — the new Prereq belongs after the params.
+        // "Start" has Event_Type + Event_Param1 - the new Prereq belongs after the params.
         var edits = StoryXmlWriter.AddPrereq(Fixture, Event(Fixture, "Start"), null, "Next");
 
         Assert.Equal(Fixture.Replace(
@@ -226,7 +226,7 @@ public sealed class StoryXmlWriterTest
             Apply(Fixture, edits));
     }
 
-    // ── AddPrereqGroup — atomic multi-token new AND-line, for the AND-junction authoring gesture ─
+    // ── AddPrereqGroup - atomic multi-token new AND-line, for the AND-junction authoring gesture ─
 
     [Fact]
     public void AddPrereqGroup_MultipleTokens_JoinedIntoOneLine()
@@ -253,7 +253,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void AddPrereqGroup_FirstPrereq_LandsAtCanonicalPositionAndEscapes()
     {
-        // "Start" has no existing Prereq — same insertion-point rule as AddPrereq — and the joined
+        // "Start" has no existing Prereq - same insertion-point rule as AddPrereq - and the joined
         // value goes through XML escaping exactly once (not per-token then again on insert).
         var edits = StoryXmlWriter.AddPrereqGroup(Fixture, Event(Fixture, "Start"), ["Next", "A&B"]);
 
@@ -263,7 +263,7 @@ public sealed class StoryXmlWriterTest
             Apply(Fixture, edits));
     }
 
-    // ── ClearTypeBlock — atomic trigger/reward removal (immutable-type UI rule) ─
+    // ── ClearTypeBlock - atomic trigger/reward removal (immutable-type UI rule) ─
 
     [Fact]
     public void ClearTypeBlock_Event_RemovesTypeAndParamLines()
@@ -315,14 +315,14 @@ public sealed class StoryXmlWriterTest
         Assert.Empty(StoryXmlWriter.ClearTypeBlock(Event(bare, "B"), "Reward"));
     }
 
-    // ── AddPrereqAlternatives — one new OR-line per token, for the OR-junction authoring gesture ─
+    // ── AddPrereqAlternatives - one new OR-line per token, for the OR-junction authoring gesture ─
 
     [Fact]
     public void AddPrereqAlternatives_EachTokenGetsItsOwnLine_InOneMergedEdit()
     {
         var edits = StoryXmlWriter.AddPrereqAlternatives(Fixture, Event(Fixture, "Next"), ["AltC", "AltD"]);
 
-        // One merged insert — N sequential addPrereq commands would race the detached applyEdits.
+        // One merged insert - N sequential addPrereq commands would race the detached applyEdits.
         Assert.Single(edits);
         Assert.Equal(Fixture.Replace(
                 "\t\t<Prereq>AltA AltB</Prereq>\n",
@@ -333,7 +333,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void AddPrereqAlternatives_FirstPrereqs_LandAtCanonicalPositionAndEscape()
     {
-        // "Start" has no existing Prereq — the lines land after the params, each escaped once.
+        // "Start" has no existing Prereq - the lines land after the params, each escaped once.
         var edits = StoryXmlWriter.AddPrereqAlternatives(Fixture, Event(Fixture, "Start"), ["Next", "A&B"]);
 
         Assert.Equal(Fixture.Replace(
@@ -377,7 +377,7 @@ public sealed class StoryXmlWriterTest
     [Fact]
     public void RemovePrereq_NoGroupIndex_RemovesTheTokenFromEveryLine()
     {
-        // The edge-removal gesture doesn't know AND-line indices — the token goes everywhere.
+        // The edge-removal gesture doesn't know AND-line indices - the token goes everywhere.
         const string text =
             "<Story>\n" +
             "\t<Event Name=\"Multi\">\n" +

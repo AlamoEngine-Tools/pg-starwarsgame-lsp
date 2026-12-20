@@ -1,6 +1,11 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+/**
+ * The choices and the outcome wording for "Set Localisation Project Format" (#121), kept free of the
+ * VS Code API so the command, the Mod Browser's button that runs it, and the tests all read one thing.
+ */
+
 import * as l10n from "@vscode/l10n";
 import type { SetLocalisationProjectFormatResult } from "./protocol/localisation";
 import {
@@ -9,11 +14,6 @@ import {
     LOC_FORMATS,
 } from "./shared/localisationFormats";
 import { type MessageText, sentence } from "./shared/messageText";
-
-/**
- * The choices and the outcome wording for "Set Localisation Project Format" (#121), kept free of the
- * VS Code API so the command, the Mod Browser's button that runs it, and the tests all read one thing.
- */
 
 export interface FormatChoice extends FormatItem {
     /** Whether the project already declares this format. */

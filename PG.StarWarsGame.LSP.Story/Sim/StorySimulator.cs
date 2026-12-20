@@ -76,6 +76,18 @@ public sealed record StorySimIntervention(
 }
 
 /// <summary>
+///     How a session treats what the game decides on its own. <see cref="AssumeMediaCompletes" />:
+///     a speech or movie a reward starts is owed its completion on the next tick; off, the listener
+///     waits for the author, for stepping through media by hand. What the engine does on its own
+///     regardless - a new speech ending the one playing, a battle's end ending every speech - is
+///     not an assumption and happens either way.
+/// </summary>
+public sealed record StorySimOptions(bool AssumeMediaCompletes = true)
+{
+    public static readonly StorySimOptions Default = new();
+}
+
+/// <summary>
 ///     Semantic story simulation over <see cref="StoryEvaluator" /> - no game process, no DAP.
 ///     Deterministic by construction: state transitions are pure and every transition is a
 ///     <see cref="StorySimStep" /> in the snapshot's trace.
@@ -98,18 +110,6 @@ public sealed record StorySimIntervention(
 ///     LuaNotify for <c>STORY_AI_NOTIFICATION</c>, and tactical outcomes resolved by firing the
 ///     armed <c>STORY_VICTORY</c>/<c>STORY_MISSION_LOST</c>/<c>STORY_MISSION_FAILED</c> events.
 /// </summary>
-/// <summary>
-///     How a session treats what the game decides on its own. <see cref="AssumeMediaCompletes" />:
-///     a speech or movie a reward starts is owed its completion on the next tick; off, the listener
-///     waits for the author, for stepping through media by hand. What the engine does on its own
-///     regardless - a new speech ending the one playing, a battle's end ending every speech - is
-///     not an assumption and happens either way.
-/// </summary>
-public sealed record StorySimOptions(bool AssumeMediaCompletes = true)
-{
-    public static readonly StorySimOptions Default = new();
-}
-
 public sealed partial class StorySimulator
 {
     public const double ClockStepSeconds = 1;
@@ -131,7 +131,7 @@ public sealed partial class StorySimulator
     private const string SpeechDone = "STORY_SPEECH_DONE";
     private const string MovieDone = "STORY_MOVIE_DONE";
 
-    /// <summary>The listeners a battle's outcome fires when it is decided (see <c>WorldVerdict</c>).</summary>
+    /// <summary>The listeners a battle's outcome fires when it is decided (see <see cref="ResolveBattleOutcome" />).</summary>
     private static readonly HashSet<string> OutcomeEventTypes = new(StringComparer.OrdinalIgnoreCase)
         { "STORY_VICTORY", "STORY_MISSION_LOST", "STORY_MISSION_FAILED" };
 

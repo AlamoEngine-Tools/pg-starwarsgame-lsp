@@ -367,7 +367,7 @@ public sealed class XmlUtilityTest
     public void FindEnclosingElement_CursorInsideLeafElement_ReturnsLeaf()
     {
         // line 0: <Root>
-        // line 1: <Child>hello</Child>   ← cursor line
+        // line 1: <Child>hello</Child>   <- cursor line
         // line 2: </Root>
         var doc = XmlUtility.CreateHtmlDocument("<Root>\n<Child>hello</Child>\n</Root>");
         var node = XmlUtility.FindEnclosingElement(doc, 1);
@@ -380,7 +380,7 @@ public sealed class XmlUtilityTest
     {
         // line 0: <Root>
         // line 1:   <A>1</A>
-        // line 2:   ← cursor (between siblings, inside Root)
+        // line 2:   <- cursor (between siblings, inside Root)
         // line 3:   <B>2</B>
         // line 4: </Root>
         var doc = XmlUtility.CreateHtmlDocument("<Root>\n  <A>1</A>\n  \n  <B>2</B>\n</Root>");
@@ -394,7 +394,7 @@ public sealed class XmlUtilityTest
     {
         // line 0: <Outer>
         // line 1:   <Inner>
-        // line 2:     ← cursor
+        // line 2:     <- cursor
         // line 3:   </Inner>
         // line 4: </Outer>
         var doc = XmlUtility.CreateHtmlDocument("<Outer>\n  <Inner>\n    \n  </Inner>\n</Outer>");
@@ -428,11 +428,11 @@ public sealed class XmlUtilityTest
         //
         // line 0: <GameObjectFiles>
         // line 1:   <SpaceUnit Name="Unit1">
-        // line 2:     <Tactical_Build_Prerequisites />     ← self-closing; used to steal result
+        // line 2:     <Tactical_Build_Prerequisites />     <- self-closing; used to steal result
         // line 3:     <Tactical_Production_Queue>X</...>
         // line 4:   </SpaceUnit>
         // line 5:   <SpaceUnit Name="Unit2">
-        // line 6:     ← cursor (inside Unit2 but before any child starts)
+        // line 6:     <- cursor (inside Unit2 but before any child starts)
         // line 7:     <Max_Speed>100.0</Max_Speed>
         // line 8:   </SpaceUnit>
         // line 9: </GameObjectFiles>
@@ -466,9 +466,9 @@ public sealed class XmlUtilityTest
         // ever being considered (same depth, strict > comparison).
         //
         // line 0: <Root>
-        // line 1:   <p>leaf0  ← synthetic EndNode(Line=0) → int.MaxValue → steals cursor
-        // line 2:   <p>leaf1  ← same
-        // line 3:   <div>     ← depth=1 sibling; loses because depth not > 1
+        // line 1:   <p>leaf0  <- synthetic EndNode(Line=0) -> int.MaxValue -> steals cursor
+        // line 2:   <p>leaf1  <- same
+        // line 3:   <div>     <- depth=1 sibling; loses because depth not > 1
         // line 4:     (cursor - should return div, not p)
         // line 5:   </div>
         // line 6: </Root>
@@ -667,7 +667,7 @@ public sealed class XmlUtilityTest
     {
         // "ab\ncd\nef" - offset 7 = 'e' on line 2 at col 0... wait let's count:
         // 0:'a' 1:'b' 2:'\n' 3:'c' 4:'d' 5:'\n' 6:'e' 7:'f'
-        // offset 6 = 'e' → line 2, col 0
+        // offset 6 = 'e' -> line 2, col 0
         var (line, col) = XmlUtility.OffsetToPosition("ab\ncd\nef", 6);
         Assert.Equal(2, line);
         Assert.Equal(0, col);
@@ -704,7 +704,7 @@ public sealed class XmlUtilityTest
     [Fact]
     public void PositionToOffset_SecondLine_SkipsFirstLineAndNewline()
     {
-        // "ab\ncd" - line 1, char 1 = 'd' → offset 4
+        // "ab\ncd" - line 1, char 1 = 'd' -> offset 4
         var offset = XmlUtility.PositionToOffset("ab\ncd", 1, 1);
         Assert.Equal(4, offset);
     }
@@ -712,7 +712,7 @@ public sealed class XmlUtilityTest
     [Fact]
     public void PositionToOffset_ThirdLine_SkipsTwoNewlines()
     {
-        // "ab\ncd\nef" - line 2, char 0 = 'e' → offset 6
+        // "ab\ncd\nef" - line 2, char 0 = 'e' -> offset 6
         var offset = XmlUtility.PositionToOffset("ab\ncd\nef", 2, 0);
         Assert.Equal(6, offset);
     }

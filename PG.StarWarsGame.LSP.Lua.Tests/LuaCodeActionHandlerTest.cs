@@ -381,7 +381,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_SuppressAction_InsertsAnnotationAboveDeclaration()
     {
-        // local is on line 0 → annotation insert is (0,0)-(0,0) with "---@upvalue-ok\n"
+        // local is on line 0 -> annotation insert is (0,0)-(0,0) with "---@upvalue-ok\n"
         var diag = EngineUpvalueDiag(2, 11, 12, 0, 1);
         var request = ParamsWithDiagnostics("file:///s.lua", diag);
 
@@ -415,7 +415,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_TwoCapturingFunctions_NoMoveLocalAction()
     {
-        // Two separate diagnostics reference the same local (declLine 0) → captured by 2 functions
+        // Two separate diagnostics reference the same local (declLine 0) -> captured by 2 functions
         var diag1 = EngineUpvalueDiag(2, 11, 12, 0, 1);
         var diag2 = EngineUpvalueDiag(5, 11, 12, 0, 4);
         var request = ParamsWithDiagnostics("file:///s.lua", diag1, diag2);
@@ -443,7 +443,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_MoveAction_DeletesDeclarationLine()
     {
-        // local on line 0 → delete (0,0)-(1,0)
+        // local on line 0 -> delete (0,0)-(1,0)
         const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
         var host = new FakeGameWorkspaceHost();
         host.With("file:///s.lua", docText);
@@ -463,7 +463,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_MoveAction_InsertsDeclarationAtFunctionBodyStart()
     {
-        // function on line 1 → body starts at line 2 → insert at (2,0)
+        // function on line 1 -> body starts at line 2 -> insert at (2,0)
         const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
         var host = new FakeGameWorkspaceHost();
         host.With("file:///s.lua", docText);

@@ -208,7 +208,7 @@ export const EventBody = styled.div<{
         white-space: nowrap;
     }
 
-    /* The title is the node's drag handle - grab it to move the node (rename is the ✎ button). */
+    /* The title is the node's drag handle - grab it to move the node (rename is a button of its own). */
 
     .band .title {
         cursor: move;

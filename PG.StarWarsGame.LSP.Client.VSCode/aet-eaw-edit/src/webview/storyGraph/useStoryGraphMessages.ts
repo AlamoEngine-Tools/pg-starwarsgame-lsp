@@ -150,7 +150,7 @@ export function useStoryGraphMessages(
                 )) {
                     session.rewardTypeParams.set(name, params);
                 }
-                editorRef.current?.refreshMode(); // param schema changed → row counts may have too
+                editorRef.current?.refreshMode(); // param schema changed -> row counts may have too
                 break;
             }
             case "graph": {
@@ -314,7 +314,7 @@ export function useStoryGraphMessages(
                     doSwitchMode(pendingModeAfterSave.current ?? "view");
                     pendingModeAfterSave.current = null;
                 } else {
-                    pendingModeAfterSave.current = null; // save failed → stay in Edit to fix it
+                    pendingModeAfterSave.current = null; // save failed -> stay in Edit to fix it
                 }
                 break;
             case "dirtyExitChoice": {
@@ -331,7 +331,7 @@ export function useStoryGraphMessages(
                     });
                     doSwitchMode(next);
                 }
-                // 'cancel' → stay in Edit with the queue intact
+                // 'cancel' -> stay in Edit with the queue intact
                 break;
             }
             case "error":

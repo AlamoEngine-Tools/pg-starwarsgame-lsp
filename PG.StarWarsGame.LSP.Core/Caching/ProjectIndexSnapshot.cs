@@ -9,7 +9,7 @@ namespace PG.StarWarsGame.LSP.Core.Caching;
 public sealed class ProjectIndexSnapshot
 {
     // Bumped whenever the DTO layout changes OR the parser's output semantics change (new
-    // reference kinds, id scoping, group membership shapes, …); a mismatched snapshot is treated
+    // reference kinds, id scoping, group membership shapes, ...); a mismatched snapshot is treated
     // as a full miss. Content hashes cannot catch semantic staleness: a snapshot written by an
     // older parser replays its pre-fix output forever, file by file, until each file happens to
     // be edited - so any change to what XmlGameDocumentParser/LuaGameDocumentParser emit MUST

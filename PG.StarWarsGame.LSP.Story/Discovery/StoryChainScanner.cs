@@ -10,10 +10,10 @@ using PG.StarWarsGame.LSP.Core.Xml;
 namespace PG.StarWarsGame.LSP.Story.Discovery;
 
 /// <summary>
-///     Walks the campaign story chain: campaign registry (campaignfiles.xml) → campaign documents
+///     Walks the campaign story chain: campaign registry (campaignfiles.xml) -> campaign documents
 ///     (<c>*_Story_Name</c> tags, or the generic <c>Story_Name</c> tag whose value is
-///     <c>Faction, PlotFile</c>) → plot manifests (<c>Active_Plot</c>/<c>Suspended_Plot</c>/
-///     <c>Lua_Script</c>) → story thread files, recursing into tactical plot manifests referenced
+///     <c>Faction, PlotFile</c>) -> plot manifests (<c>Active_Plot</c>/<c>Suspended_Plot</c>/
+///     <c>Lua_Script</c>) -> story thread files, recursing into tactical plot manifests referenced
 ///     from thread events (STORY_LAND_TACTICAL / STORY_SPACE_TACTICAL event param 1, LINK_TACTICAL
 ///     reward param 7). Missing files that the shipped baseline knows are accepted silently
 ///     (registration only); anything else produces a <see cref="StoryChainProblem" /> anchored to

@@ -214,17 +214,6 @@ public sealed class XmlDocumentFactProducer(
     }
 
     /// <summary>
-    ///     Flags object elements that carry no usable name.
-    /// </summary>
-    /// <remarks>
-    ///     Deliberately mirrors <c>XmlGameDocumentParser.CollectSymbolsFromRegistry</c>: the first
-    ///     registered type that the schema resolves, the first element of the document as the
-    ///     container, and every ELEMENT child of it as an object. Walking a different shape here
-    ///     would report objects the parser never tried to index, or miss the ones it dropped. Only
-    ///     element children are considered, which is what keeps the 44 vanilla files whose
-    ///     <c>Name=""</c> sits inside a comment block silent.
-    /// </remarks>
-    /// <summary>
     ///     Reports a file nothing registers, anchored on its root element.
     ///     <para>
     ///         The root element is the one node whose HAP position can be trusted - the per-node
@@ -254,6 +243,17 @@ public sealed class XmlDocumentFactProducer(
             documentUri, XmlUtility.GetLine(rootNode), rootNode.LinePosition + 1, rootNode.Name.Length, fileName));
     }
 
+    /// <summary>
+    ///     Flags object elements that carry no usable name.
+    /// </summary>
+    /// <remarks>
+    ///     Deliberately mirrors <c>XmlGameDocumentParser.CollectSymbolsFromRegistry</c>: the first
+    ///     registered type that the schema resolves, the first element of the document as the
+    ///     container, and every ELEMENT child of it as an object. Walking a different shape here
+    ///     would report objects the parser never tried to index, or miss the ones it dropped. Only
+    ///     element children are considered, which is what keeps the 44 vanilla files whose
+    ///     <c>Name=""</c> sits inside a comment block silent.
+    /// </remarks>
     private void CollectUnnamedObjects(HtmlDocument doc, List<XmlFact> facts, string documentUri)
     {
         var typeDef = fileTypeRegistry.GetTypesForFile(fileHelper.NormalizeUri(documentUri))
@@ -427,7 +427,7 @@ public sealed class XmlDocumentFactProducer(
             var tagDef = ResolveTag(name, context);
 
             // AbilityDefinitionSubObjectList: each child element name IS the ability schema type (PascalCase).
-            // GuiActivatedAbilityDefinitionSubObjectList: all children are the same ability type (Unit_Ability → UnitAbility).
+            // GuiActivatedAbilityDefinitionSubObjectList: all children are the same ability type (Unit_Ability -> UnitAbility).
             if (tagDef?.ValueType is XmlValueType.AbilityDefinitionSubObjectList
                 or XmlValueType.GuiActivatedAbilityDefinitionSubObjectList)
             {

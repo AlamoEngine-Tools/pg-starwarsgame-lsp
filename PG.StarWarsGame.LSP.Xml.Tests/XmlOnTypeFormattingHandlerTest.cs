@@ -57,7 +57,7 @@ public sealed class XmlOnTypeFormattingHandlerTest
     {
         var handler = Build("<Root>\n<Foo Bar=\"x\">\n</Root>");
 
-        // line 1: <Foo Bar="x">  → '>' at col 12, cursor at col 13
+        // line 1: <Foo Bar="x">  -> '>' at col 12, cursor at col 13
         var result = await handler.Handle(At(1, 13), CancellationToken.None);
 
         Assert.NotNull(result);
@@ -85,7 +85,7 @@ public sealed class XmlOnTypeFormattingHandlerTest
     {
         var handler = Build("<Root>\n<Foo/>\n</Root>");
 
-        // line 1: <Foo/> → '>' at col 5, cursor at col 6
+        // line 1: <Foo/> -> '>' at col 5, cursor at col 6
         var result = await handler.Handle(At(1, 6), CancellationToken.None);
 
         Assert.Null(result);
@@ -97,7 +97,7 @@ public sealed class XmlOnTypeFormattingHandlerTest
         // '>' completing a closing tag </Foo> must not trigger another close.
         var handler = Build("<Foo>\n</Foo>");
 
-        // line 1: </Foo> → '>' at col 5, cursor at col 6
+        // line 1: </Foo> -> '>' at col 5, cursor at col 6
         var result = await handler.Handle(At(1, 6), CancellationToken.None);
 
         Assert.Null(result);

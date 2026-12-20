@@ -97,7 +97,7 @@ public sealed class DamageSectionBuilder(
     /// <summary>Whether any behaviour list names <c>SHIELDED</c>.</summary>
     /// <remarks>
     ///     <para>
-    ///         All THREE lists, unlike <see cref="HasWeaponBehavior" />, and the asymmetry is
+    ///         All THREE lists, unlike <c>WeaponSectionBuilder.HasWeaponBehavior</c>, and the asymmetry is
     ///         measured rather than assumed. Over foc, <c>SHIELDED</c> appears in
     ///         <c>SpaceBehavior</c> 98 times, in plain <c>Behavior</c> 32 and in <c>LandBehavior</c>
     ///         19; <c>WEAPON</c> never appears in plain <c>Behavior</c> at all. Reading only two

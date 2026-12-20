@@ -1050,7 +1050,7 @@ public sealed class XmlGameDocumentParserTest
     [Fact]
     public async Task ParseAsync_ContainerSharingReferenceTagName_DoesNotEmitWholeObjectAsReference()
     {
-        // A <Faction Name="X">…</Faction> object definition shares its tag name with the <Faction>
+        // A <Faction Name="X">...</Faction> object definition shares its tag name with the <Faction>
         // reference tag used elsewhere. Its InnerText (the entire object) must NOT be captured as one
         // giant bogus reference - only leaf elements are reference values.
         var schema = new SchemaProviderBuilder().Build();
@@ -1523,7 +1523,7 @@ public sealed class XmlGameDocumentParserTest
         Assert.Equal("Broadside_Class_Cruiser", sym.Id); // ID must not include ">
         var origin = Assert.IsType<FileOrigin>(sym.Origin);
         // Line 2 (0-based): "\t<SpaceUnit Name=\"Broadside_Class_Cruiser\">"
-        // \t(1) + <(1) + SpaceUnit(9) + space(1) + Name(4) + =(1) + "(1) = 18 → value at col 18
+        // \t(1) + <(1) + SpaceUnit(9) + space(1) + Name(4) + =(1) + "(1) = 18 -> value at col 18
         Assert.Equal(2, origin.Line);
         Assert.Equal(18, origin.Column);
     }
@@ -1557,7 +1557,7 @@ public sealed class XmlGameDocumentParserTest
         var registry = new FakeFileTypeRegistry();
         registry.Register("ships.xml", ["SpaceUnit"]);
 
-        // Line 1 (0-based): "    <SpaceUnit Name="SHIP_B">..." - 4-space indent → value at col 21
+        // Line 1 (0-based): "    <SpaceUnit Name="SHIP_B">..." - 4-space indent -> value at col 21
         var result = await Build(schema, registry).ParseAsync(
             "file:///ships.xml",
             "<GameObjectFiles>\n    <SpaceUnit Name=\"SHIP_B\"><Hp>50</Hp></SpaceUnit>\n</GameObjectFiles>",
@@ -1942,7 +1942,7 @@ public sealed class XmlGameDocumentParserTest
         schema.Add(Type("CombatBonusAbility"));
 
         // Line 2 (0-based): "<Combat_Bonus_Ability Name="MY_BONUS"/>"
-        // "<Combat_Bonus_Ability Name=\"" = 28 chars (0-27) → value at col 28
+        // "<Combat_Bonus_Ability Name=\"" = 28 chars (0-27) -> value at col 28
         var result = await BuildListed(schema).ParseAsync(
             "file:///f.xml",
             "<U>\n<Abilities SubObjectList=\"Yes\">\n<Combat_Bonus_Ability Name=\"MY_BONUS\"/>\n</Abilities>\n</U>",
@@ -2001,7 +2001,7 @@ public sealed class XmlGameDocumentParserTest
     [Fact]
     public async Task ParseAsync_AbilityOwner_ElementNameNotASchemaType_ScopesViaNameAttribute()
     {
-        // Real game files use concrete element names (<SpaceUnit>, <SpecialStructure>, …) that are
+        // Real game files use concrete element names (<SpaceUnit>, <SpecialStructure>, ...) that are
         // NOT schema object types - the schema models one umbrella GameObjectType. Owner scoping
         // must fall back to the nearest ancestor with a Name attribute, or every ability id stays
         // bare and cross-object duplicates fire (SD_Tractor_Beam_Attack_Ability, 2026-07-05).

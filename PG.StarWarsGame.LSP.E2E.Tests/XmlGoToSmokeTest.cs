@@ -62,7 +62,7 @@ public sealed class XmlGoToSmokeTest : IClassFixture<EawLspServerFixture>
     public async Task XmlGoTo_FrigateFromSpaceSeparatedEncyclopediaList_NeverOpenedTargetFile_Works()
     {
         // Exact user-reported scenario (2026-07-05): from an open Spaceunitsfighters.xml,
-        // <Encyclopedia_Good_Against> Calamari_Cruiser Alliance_Assault_Frigate Nebulon_B_Frigate …
+        // <Encyclopedia_Good_Against> Calamari_Cruiser Alliance_Assault_Frigate Nebulon_B_Frigate ...
         // (space-separated list) must navigate to Spaceunitsfrigates.xml even though that file
         // was never opened in the editor - its symbols come purely from the workspace scan.
         await RunGoToAsync(null, "Nebulon_B_Frigate", "Spaceunitsfrigates", FightersXmlRel);
@@ -72,8 +72,8 @@ public sealed class XmlGoToSmokeTest : IClassFixture<EawLspServerFixture>
     public async Task XmlGoTo_ShadowBlobMaterialReference_ReturnsShadowblobmaterialsDefinition()
     {
         // ShadowBlobMaterial is a first-class object type (2026-07-05):
-        // <Reinforcements_Shadow_Blob_Material_Name> Reinforcement_Overlay_Empire </…> in
-        // Factions.xml must navigate to the <Material name="…"> entry in Shadowblobmaterials.xml
+        // <Reinforcements_Shadow_Blob_Material_Name> Reinforcement_Overlay_Empire </...> in
+        // Factions.xml must navigate to the <Material name="..."> entry in Shadowblobmaterials.xml
         // (directContent-registered, lowercase `name` attribute).
         await RunGoToAsync(null, "Reinforcement_Overlay_Empire", "Shadowblobmaterials", FactionsXmlRel);
     }
@@ -96,7 +96,7 @@ public sealed class XmlGoToSmokeTest : IClassFixture<EawLspServerFixture>
         // positional completion and pair validation, but XmlGameDocumentParser emits no
         // GameReference for their elements - so go-to on the SFXEvent half silently does nothing
         // while the very same event name navigates fine from a plain SFXEventReference tag.
-        // <SFXEvent_Hardpoint_Destroyed> HARD_POINT_WEAPON_LASER, Unit_Lost_Laser_Calamari </…>
+        // <SFXEvent_Hardpoint_Destroyed> HARD_POINT_WEAPON_LASER, Unit_Lost_Laser_Calamari </...>
         await RunGoToAsync(null, "Unit_Lost_Laser_Calamari", "Sfxeventsunitscapital",
             "Data/Xml/Spaceunitscapital.xml");
     }
@@ -108,7 +108,7 @@ public sealed class XmlGoToSmokeTest : IClassFixture<EawLspServerFixture>
         // GameConstants name them bare - the engine accepts any object's ability of that name. The
         // bare name therefore matches no indexed id, and before ownerAgnosticReference these tags
         // had neither go-to nor unresolved-reference validation.
-        // <Activated_Slice_Ability_Names> Tani_Slicer,R2D2_Slicer </…> resolves to the
+        // <Activated_Slice_Ability_Names> Tani_Slicer,R2D2_Slicer </...> resolves to the
         // <..._Ability Name="R2D2_Slicer"> defined on R2-D2 in Namedherounits.xml.
         await RunGoToAsync(null, "R2D2_Slicer", "Namedherounits", "Data/Xml/Gameconstants.xml");
     }
@@ -165,7 +165,7 @@ public sealed class XmlGoToSmokeTest : IClassFixture<EawLspServerFixture>
     [Fact]
     public async Task XmlGoTo_CampaignStoryName_NavigatesToPlotManifestFile()
     {
-        // <Empire_Story_Name>Story_Plots_Campaign_Empire.xml</…> is a workspaceFile reference;
+        // <Empire_Story_Name>Story_Plots_Campaign_Empire.xml</...> is a workspaceFile reference;
         // go-to resolves it to the plot-manifest file it names.
         await RunGoToAsync("Empire_Story_Name", "Story_Plots_Campaign_Empire.xml",
             "Story_plots_campaign_empire.xml", "Data/Xml/Campaigns_Alpha.xml");

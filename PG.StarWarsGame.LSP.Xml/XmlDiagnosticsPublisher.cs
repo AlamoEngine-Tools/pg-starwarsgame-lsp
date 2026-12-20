@@ -141,7 +141,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     }
 
     /// <summary>
-    ///     The full pipeline for one document, publish-free (<see cref="IXmlDiagnosticsCollector" />) —
+    ///     The full pipeline for one document, publish-free (<see cref="IXmlDiagnosticsCollector" />) -
     ///     the push path below and on-demand consumers (story graph) share this body.
     /// </summary>
     public IReadOnlyList<Diagnostic> Collect(string uri, string text, GameIndex index)

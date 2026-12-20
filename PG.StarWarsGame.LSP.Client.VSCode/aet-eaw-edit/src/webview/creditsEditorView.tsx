@@ -591,11 +591,12 @@ export function CreditsEditor(): React.JSX.Element {
                     );
                 }}
                 // Offered when the file is empty, or when a second language is present to match
-                // lines by. Absent otherwise, which hides the Fill tile: credits are matched by
-                // text, so filling a language a populated file already has needs another language
-                // to identify each line by - the target's own text is what is being replaced. With
-                // one language and rows on screen it could never fill anything, and the dialog only
-                // said so after opening it: "there is nothing left to fill in", every time.
+                // lines by. Absent otherwise, which disables the game as a fill source, and the Fill
+                // tile with it when nothing else can fill: credits are matched by text, so filling
+                // a language a populated file already has needs another language to identify each
+                // line by - the target's own text is what is being replaced. With one language and
+                // rows on screen it could never fill anything, and the dialog only said so after
+                // opening it: "there is nothing left to fill in", every time.
                 onFillFromBaseline={
                     !isEmptyFile && languages.length < 2
                         ? undefined

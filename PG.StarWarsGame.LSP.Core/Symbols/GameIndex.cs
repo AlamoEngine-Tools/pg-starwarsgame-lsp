@@ -154,28 +154,28 @@ public sealed record GameIndex(
     public IEnumerable<GameSymbol> AllShippedSymbols => ShippedSymbols.Values.SelectMany(s => s);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) localisation key set. Used by
+    ///     Merged (baseline + workspace) localisation key set. Used by
     ///     <c>LocalisationKeyExistenceHandler</c> and <c>LocalisationKeyCompletionProvider</c>.
     /// </summary>
     public ILocalisationIndex Localisation { get; init; } = EmptyLocalisationIndex.Instance;
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) asset-file catalog. Used by <c>AssetFileExistenceHandler</c>
-    ///     and <c>AssetFileCompletionProvider</c> to validate and complete <c>textureFile</c>,
-    ///     <c>modelFile</c>, <c>audioFile</c> and <c>mapFile</c> references.
+    ///     Merged (baseline + workspace) asset-file catalog: the listing <see cref="IGameAssetResolver" />
+    ///     reads. The checks and completions of <c>textureFile</c>, <c>modelFile</c>, <c>audioFile</c>
+    ///     and <c>mapFile</c> references ask the resolver, never this.
     /// </summary>
     public IAssetFileIndex AssetFiles { get; init; } = EmptyAssetFileIndex.Instance;
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) bone-name catalog, keyed by normalised <c>.alo</c> model path
-    ///     (lowercase, forward-slash). Used by <c>BoneNameCompletionHelper</c> to complete
+    ///     Merged (baseline + workspace) bone-name catalog, keyed by the bare lowercased <c>.alo</c>
+    ///     file name (<see cref="ModelBoneKey" />). Used by <c>BoneNameCompletionHelper</c> to complete
     ///     <c>boneName</c> references against the model(s) referenced by sibling model tags.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<string>> ModelBones { get; init; } =
         ImmutableDictionary.Create<string, ImmutableArray<string>>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) catalog of the texture names each <c>.alo</c> carries
+    ///     Merged (baseline + workspace) catalog of the texture names each <c>.alo</c> carries
     ///     INSIDE itself, keyed like <see cref="ModelBones" />.
     /// </summary>
     /// <remarks>
@@ -187,7 +187,7 @@ public sealed record GameIndex(
         ImmutableDictionary.Create<string, ImmutableArray<string>>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) set of the <c>.alo</c> files that are particle systems, keyed
+    ///     Merged (baseline + workspace) set of the <c>.alo</c> files that are particle systems, keyed
     ///     like <see cref="ModelBones" /> (#270). Models and particle systems share the extension; the
     ///     catalog scan tells them apart from the root chunk. An <c>.alo</c> missing here is a model,
     ///     or one no scan has seen.
@@ -196,7 +196,7 @@ public sealed record GameIndex(
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) catalog of the particle names each model's proxies carry, as
+    ///     Merged (baseline + workspace) catalog of the particle names each model's proxies carry, as
     ///     the file spells them, keyed like <see cref="ModelBones" /> (#270). What lets a particle
     ///     system name the models that carry it without opening every model.
     /// </summary>
@@ -235,14 +235,14 @@ public sealed record GameIndex(
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) group memberships. Prefer this over
+    ///     Merged (baseline + workspace) group memberships. Prefer this over
     ///     <see cref="WorkspaceGroupMemberships" /> in LSP handlers so shipped-game members are included
     ///     alongside mod-workspace members when resolving group keys.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<GroupMembership>> AllGroupMemberships =>
         _allGroupMemberships ??= ComputeAllGroupMemberships();
 
-    // The highest LayerRank among all indexed documents; 0 when no documents exist. Memoized —
+    // The highest LayerRank among all indexed documents; 0 when no documents exist. Memoized -
     // callers use it per symbol in loops (IsLeafOwned, shadow facts) and the record is immutable.
     public int LeafLayerRank
     {

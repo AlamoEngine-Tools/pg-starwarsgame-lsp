@@ -123,7 +123,7 @@ public sealed class StoryManifestWriterTest
         var edits = StoryManifestWriter.AddCampaignStoryName(
             fixture, "GC", "Independent_Forces", "Story_Plots_Loader.xml");
 
-        // No existing story-name tag → anchored right below the campaign open tag.
+        // No existing story-name tag -> anchored right below the campaign open tag.
         Assert.Equal(
             fixture.Replace(
                 "\t<Campaign Name=\"GC\">\n",
@@ -145,7 +145,7 @@ public sealed class StoryManifestWriterTest
         var edits = StoryManifestWriter.AddCampaignStoryName(
             fixture, "GC", "Rebel", "Story_Plots_R.xml");
 
-        // No existing story-name tag → anchored right below the campaign open tag.
+        // No existing story-name tag -> anchored right below the campaign open tag.
         Assert.Equal(
             fixture.Replace(
                 "\t<Campaign Name=\"GC\">\n",

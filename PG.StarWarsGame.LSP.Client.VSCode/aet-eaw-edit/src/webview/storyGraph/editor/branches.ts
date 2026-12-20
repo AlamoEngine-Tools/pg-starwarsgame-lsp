@@ -48,7 +48,7 @@ export function createBranches(core: EditorCore) {
         );
     };
 
-    /** Event id → branch, for a whole incoming graph - one build, reused for every node and edge. */
+    /** Event id -> branch, for a whole incoming graph - one build, reused for every node and edge. */
     const branchIndex = (nodes: StoryGraphNodeDto[]): Map<string, string> => {
         const map = new Map<string, string>();
         for (const dto of nodes) {

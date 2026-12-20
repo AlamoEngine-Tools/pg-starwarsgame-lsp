@@ -14,7 +14,7 @@ public sealed record StoryGraphDiagnostic(
 
 /// <summary>
 ///     Supplies campaign-model diagnostics (dangling prereqs, cycles, ambiguity, unreachable
-///     events, …) for a document. Implemented server-side over the story model service; consumed
+///     events, ...) for a document. Implemented server-side over the story model service; consumed
 ///     by the XML diagnostics pipeline alongside the per-document facts.
 /// </summary>
 public interface IStoryGraphDiagnosticsSource

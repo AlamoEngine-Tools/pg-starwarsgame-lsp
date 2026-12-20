@@ -809,7 +809,7 @@ public sealed class LuaRenameHandlerTest
 
         Assert.NotNull(result);
         Assert.NotNull(result.Range);
-        // Zero-length [0:9,0:9] extended by "Foo".Length = 3 → [0:9, 0:12]
+        // Zero-length [0:9,0:9] extended by "Foo".Length = 3 -> [0:9, 0:12]
         Assert.Equal(0, result.Range!.Start.Line);
         Assert.Equal(9, result.Range.Start.Character);
         Assert.Equal(12, result.Range.End.Character);

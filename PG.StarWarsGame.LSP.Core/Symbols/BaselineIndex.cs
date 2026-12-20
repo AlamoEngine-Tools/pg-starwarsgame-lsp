@@ -62,8 +62,8 @@ public sealed record BaselineIndex(
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Bone names exposed by each shipped <c>.alo</c> model, keyed by normalised model path
-    ///     (lowercase, forward-slash, e.g. <c>data/art/models/unit.alo</c>). Built offline by the
+    ///     Bone names exposed by each shipped <c>.alo</c> model, keyed by the bare lowercased file name
+    ///     (<see cref="ModelBoneKey" />, e.g. <c>unit.alo</c>). Built offline by the
     ///     BaselineBuilder from the engine's ALO model loader; used together with the workspace
     ///     bone scan to complete <c>boneName</c> references. Case-insensitive lookup.
     /// </summary>

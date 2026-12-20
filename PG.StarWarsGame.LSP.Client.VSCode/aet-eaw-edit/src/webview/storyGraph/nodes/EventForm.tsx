@@ -288,7 +288,7 @@ export function EventForm(props: {
                             </>
                         ) : (
                             // NOT NoDrag-wrapped: the title is the node's drag handle (grab it to move the
-                            // node). Renaming is the explicit ✎ button below, so a drag never lands in the
+                            // node). Renaming is the explicit rename button below, so a drag never lands in the
                             // rename box by accident. (A plain onClick here wouldn't fire anyway - rete's
                             // simpleNodesOrder reparents the node on pointerdown and the browser drops the
                             // click; that's why rename is a dedicated NoDrag button.)

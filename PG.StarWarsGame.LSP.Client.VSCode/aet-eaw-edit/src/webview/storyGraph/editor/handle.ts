@@ -198,7 +198,7 @@ export interface EditorHandle {
         kind: "and" | "or",
     ): void;
 
-    /** Discards an unattached staging junction (its own "×" button) - never sent to the server. */
+    /** Discards an unattached staging junction (its own Discard button) - never sent to the server. */
     discardStagingJunction(nodeId: string): void;
 
     /**

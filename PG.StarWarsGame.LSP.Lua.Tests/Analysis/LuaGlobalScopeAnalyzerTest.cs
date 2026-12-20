@@ -264,7 +264,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             new FileOrigin(OtherUri, 0, null), null);
         var libDoc = new DocumentIndex(LibUri, 1, [symA], []);
         var otherDoc = new DocumentIndex(OtherUri, 1, [symB], []);
-        // plan_x.lua requires "other" → makes OtherUri a Dependency (Tier 2)
+        // plan_x.lua requires "other" -> makes OtherUri a Dependency (Tier 2)
         var requirerDoc = new DocumentIndex(requirer, 1, [], [], ImmutableArray.Create("other"));
         var index = GameIndex.Empty with
         {
@@ -366,7 +366,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_UnresolvedRequire_NoUnusedHint()
     {
-        // require of a file that doesn't exist in workspace → already flagged by LuaImportAnalyzer,
+        // require of a file that doesn't exist in workspace -> already flagged by LuaImportAnalyzer,
         // LuaGlobalScopeAnalyzer should not emit an additional unused-require hint.
         const string text = """require("nonexistent")""";
         var index = AddCurrentDoc(GameIndex.Empty);
@@ -393,7 +393,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_TransitiveRequire_GlobalFromTransitiveDep_NoDiagnostic()
     {
         // A requires B (in text), B.RequireArgs = ["c"] (so B transitively requires C),
-        // C defines Foo → A calls Foo() → no warning.
+        // C defines Foo -> A calls Foo() -> no warning.
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
@@ -423,12 +423,12 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_TransitiveRequire_GlobalFromUnreachableSharedFile_EmitsWarning()
     {
         // A does NOT require anything; OtherUri is a Dependency (required by LibUri via "other").
-        // A calls Foo() which is defined in OtherUri → warning because OtherUri is shared but not required by A.
+        // A calls Foo() which is defined in OtherUri -> warning because OtherUri is shared but not required by A.
         const string text = "Foo()";
         var symFoo = new GameSymbol("Foo", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(OtherUri, 0, null), null);
         var docB = new DocumentIndex(LibUri, 1, [], [],
-            ImmutableArray.Create("other")); // LibUri requires "other" → OtherUri becomes Dependency
+            ImmutableArray.Create("other")); // LibUri requires "other" -> OtherUri becomes Dependency
         var docC = new DocumentIndex(OtherUri, 1, [symFoo], []);
         var index = GameIndex.Empty with
         {
@@ -481,12 +481,12 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_DirectCycle_EmitsError()
     {
-        // A requires B (in text), B.RequireArgs = ["a"] → B transitively requires A back → cycle.
+        // A requires B (in text), B.RequireArgs = ["a"] -> B transitively requires A back -> cycle.
         const string uriA = "file:///mod/data/scripts/library/a.lua";
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string text = """require("b")""";
         var docB = new DocumentIndex(uriB, 1, [], [],
-            ImmutableArray.Create("a")); // B requires "a" → resolves back to uriA
+            ImmutableArray.Create("a")); // B requires "a" -> resolves back to uriA
         var index = GameIndex.Empty with
         {
             Documents = GameIndex.Empty.Documents
@@ -507,7 +507,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_IndirectCycle_EmitsError()
     {
-        // A requires B (text), B.RequireArgs = ["c"], C.RequireArgs = ["a"] → A→B→C→A cycle.
+        // A requires B (text), B.RequireArgs = ["c"], C.RequireArgs = ["a"] -> A->B->C->A cycle.
         const string uriA = "file:///mod/data/scripts/library/a.lua";
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string uriC = "file:///mod/data/scripts/library/c.lua";
@@ -812,7 +812,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_OverrideWarning_RangeCoversNameToken()
     {
         // Line 0: require("mylib")
-        // Line 1: function Foo() end  ← Foo starts at col 9
+        // Line 1: function Foo() end  <- Foo starts at col 9
         const string text = """
                             require("mylib")
                             function Foo() end
@@ -842,7 +842,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_RequiredFile_AlreadyTransitivelyRequired_EmitsRedundantWarning()
     {
-        // A requires both B and C; B transitively requires C → require("c") is redundant.
+        // A requires both B and C; B transitively requires C -> require("c") is redundant.
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
@@ -872,7 +872,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_RequiredFiles_NoTransitiveOverlap_NoRedundantWarning()
     {
-        // A requires B and C; neither requires the other → no redundant.
+        // A requires B and C; neither requires the other -> no redundant.
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string text = """
@@ -947,7 +947,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [Fact]
     public void Analyze_DeepTransitiveRedundant_EmitsWarning()
     {
-        // A requires B and D; B→C→D (deep chain) → require("d") is redundant.
+        // A requires B and D; B->C->D (deep chain) -> require("d") is redundant.
         const string uriB = "file:///mod/data/scripts/library/b.lua";
         const string uriC = "file:///mod/data/scripts/library/c.lua";
         const string uriD = "file:///mod/data/scripts/library/d.lua";
@@ -1124,7 +1124,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     {
         // PlanB is standalone (nobody requires it). CurrentUri uses "Definitions" which happens
         // to be defined in PlanB, but CurrentUri also defines its own Definitions.
-        // After sandbox isolation: PlanB's global is invisible → no missing-require warning.
+        // After sandbox isolation: PlanB's global is invisible -> no missing-require warning.
         const string planB = "file:///mod/data/scripts/ai/plan_b.lua";
         const string text = """
                             function Definitions() end
@@ -1152,7 +1152,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     public void Analyze_StandaloneGlobalUsedByAnotherStandalone_NoDiagnostic()
     {
         // PlanB defines UniqueHelper(). CurrentUri calls UniqueHelper() but doesn't define it.
-        // PlanB is standalone (nobody requires it) → UniqueHelper is invisible → no warning.
+        // PlanB is standalone (nobody requires it) -> UniqueHelper is invisible -> no warning.
         const string planB = "file:///mod/data/scripts/ai/plan_b.lua";
         const string text = "UniqueHelper()";
         var sym = new GameSymbol("UniqueHelper", GameSymbolKind.LuaGlobal, null,
@@ -1194,7 +1194,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string text = "StateMachineInit()";
         var sym = new GameSymbol("StateMachineInit", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(depUri, 0, null), null);
-        // plan_x requires pgstatemachine → depUri becomes Dependency (Tier 2)
+        // plan_x requires pgstatemachine -> depUri becomes Dependency (Tier 2)
         var requirerDoc = new DocumentIndex(requirer, 1, [], [], ImmutableArray.Create("pgstatemachine"));
         var index = GameIndex.Empty with
         {

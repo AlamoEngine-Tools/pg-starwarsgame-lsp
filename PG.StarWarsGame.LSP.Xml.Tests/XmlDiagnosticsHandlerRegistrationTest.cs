@@ -61,26 +61,26 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
     {
         // Authoritative count of concrete IXmlDiagnosticsHandler registrations. Update this
         // deliberately whenever a handler is added or removed so the change is reviewed.
-        // 100 → 99: StoryParamReferenceHandler retired - story object params are validated by
+        // 100 -> 99: StoryParamReferenceHandler retired - story object params are validated by
         // the generic reference pipeline since the collector emits GameReferences for them.
-        // 99 → 100: VariantAdditiveMergeHandler added - reports that an additive tag set on both a
+        // 99 -> 100: VariantAdditiveMergeHandler added - reports that an additive tag set on both a
         // variant and its base accumulates rather than replaces (#63).
-        // 100 → 101: PlanetModeExclusionListHandler added - validates the mode half and the pairing
+        // 100 -> 101: PlanetModeExclusionListHandler added - validates the mode half and the pairing
         // of Autoresolve_Exclusion_Locations.
-        // 101 → 102: HardpointMissingAttachmentBoneHandler added - a destroyable hardpoint with no
+        // 101 -> 102: HardpointMissingAttachmentBoneHandler added - a destroyable hardpoint with no
         // Attachment_Bone is indestructible (#53).
-        // 102 → 104: HardpointBoneNotOnModelHandler + HardpointModelBonesUnavailableHandler added -
+        // 102 -> 104: HardpointBoneNotOnModelHandler + HardpointModelBonesUnavailableHandler added -
         // hardpoint bones cross-checked against the models of the objects mounting them (#53).
-        // 104 → 105: HardpointAbilityNotOnOwnerHandler added - Special_Ability_Name must name an
+        // 104 -> 105: HardpointAbilityNotOnOwnerHandler added - Special_Ability_Name must name an
         // ability the mounting object actually has (#53).
-        // 105 → 106: VictoryConditionListHandler added - validates the Campaign victory-condition
+        // 105 -> 106: VictoryConditionListHandler added - validates the Campaign victory-condition
         // lists (EnumValueList) against the GalacticVictoryCondition enum (A5).
-        // 106 → 107: CampaignStoryAttachmentHandler added - validates how a <Campaign> attaches plot
+        // 106 -> 107: CampaignStoryAttachmentHandler added - validates how a <Campaign> attaches plot
         // manifests to factions across both *_Story_Name authoring forms.
-        // 107 → 108: IconAwaitingRepackHandler added - an Icon_Name whose art exists as a raw source
+        // 107 -> 108: IconAwaitingRepackHandler added - an Icon_Name whose art exists as a raw source
         // but is missing from the workspace mega texture, i.e. drawn but never repacked. Kept apart
         // from TextureFileExistenceHandler because the fix is a rebuild, not a drawing.
-        // 108 → 109: ModelTextureExistenceHandler added - the textures a model names INSIDE itself,
+        // 108 -> 109: ModelTextureExistenceHandler added - the textures a model names INSIDE itself,
         // which no XML tag mentions and nothing therefore validated. Reported against the tag that
         // pulls the model in, because that is the only place in the document it can be anchored.
         // 109 -> 110: DamageStageNotOnModelHandler added - Land_Damage_Alternates naming a damage

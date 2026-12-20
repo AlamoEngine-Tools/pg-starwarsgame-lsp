@@ -597,7 +597,7 @@ public sealed class XmlDiagnosticsPublisherTest
         Assert.Empty(published);
     }
 
-    // ── SuggestedFix → Diagnostic.Data pipeline ─────────────────────────────
+    // ── SuggestedFix -> Diagnostic.Data pipeline ─────────────────────────────
 
     [Fact]
     public void ToLspDiagnostic_WhenHandlerReturnsSuggestedFix_EmbedsFix_In_DiagnosticData()

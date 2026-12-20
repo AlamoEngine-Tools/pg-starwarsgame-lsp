@@ -175,8 +175,10 @@ internal static class StoryCommandTestFixtures
             TestCatalogues.English);
     }
 
-    /// <summary>The story command executor over the given services and the empty schema.</summary>
-    /// <param name="sides">The sides GameConstants names; the shipped ones when not given.</param>
+    /// <summary>
+    ///     The story command executor over the given services and the empty schema, with the sides
+    ///     GameConstants names when given and the shipped ones otherwise.
+    /// </summary>
     public static StoryCommandExecutor Executor(IStoryModelService modelService, IGameIndexService indexService,
         FileHelper fileHelper, IModProjectReloadService reload, IStorySideNamesSource? sides = null)
     {
@@ -253,7 +255,7 @@ internal static class StoryCommandTestFixtures
                         SourceFile = "campaigns_test.xml"
                     }
                 ],
-                // Enough for StoryCampaignAssembler to resolve GC → story_plots_r.xml → story_main.xml.
+                // Enough for StoryCampaignAssembler to resolve GC -> story_plots_r.xml -> story_main.xml.
                 Manifests = [new StoryManifestContents("story_plots_r.xml", ["story_main.xml"], [], [])]
             };
         }

@@ -14,8 +14,8 @@ namespace PG.StarWarsGame.LSP.Story.Graph;
 ///     Builds the campaign-wide story graph from parsed threads. Edge extraction is
 ///     schema-driven: which param slots produce which edges comes from the <c>referenceType</c>
 ///     annotations on the <c>StoryEventType</c>/<c>StoryRewardType</c> enums
-///     (<c>StoryEventName</c> → control, <c>StoryFlag</c> → flag, <c>StoryPlotFile</c> →
-///     tactical, <c>StoryBranch</c> → control to every branch member) - no hardcoded per-type
+///     (<c>StoryEventName</c> -> control, <c>StoryFlag</c> -> flag, <c>StoryPlotFile</c> ->
+///     tactical, <c>StoryBranch</c> -> control to every branch member) - no hardcoded per-type
 ///     switch.
 ///     <para>
 ///         Names resolve the way the engine resolves them (measured): a prerequisite, a branch, a
@@ -41,7 +41,7 @@ public sealed class StoryGraphBuilder(ISchemaProvider schema)
     /// <param name="threads">Every thread assembled into the campaign (main plots and tactical plots alike).</param>
     /// <param name="tacticalManifestThreads">
     ///     Manifest file (chain-scanner-canonical, e.g. <see cref="StoryReferenceTypes.NormalizeRelativePath" />)
-    ///     → the document URIs of the threads it includes. Drives the <see cref="StoryEdgeKind.TacticalEntry" />
+    ///     -> the document URIs of the threads it includes. Drives the <see cref="StoryEdgeKind.TacticalEntry" />
     ///     pass linking each tactical stub to its battle's own root events.
     /// </param>
     /// <param name="luaMachines">The Lua state machines attached to the plots, or none.</param>

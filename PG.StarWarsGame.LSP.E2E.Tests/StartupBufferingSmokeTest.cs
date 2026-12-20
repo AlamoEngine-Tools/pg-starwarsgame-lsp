@@ -10,7 +10,7 @@ namespace PG.StarWarsGame.LSP.E2E.Tests;
 
 // Reproduces the live editor ordering that the other smoke tests miss: a document is opened
 // (didOpen) WHILE the startup pipeline is still running, so the StartupGate buffers it and must
-// drain it when it opens. If draining a buffered thunk hangs or throws, the gate never opens —
+// drain it when it opens. If draining a buffered thunk hangs or throws, the gate never opens -
 // $/workspaceScanComplete never fires and the workspace host stays empty (hover dead).
 [Trait("Category", "E2E")]
 public sealed class StartupBufferingSmokeTest : IClassFixture<LspServerFixture>

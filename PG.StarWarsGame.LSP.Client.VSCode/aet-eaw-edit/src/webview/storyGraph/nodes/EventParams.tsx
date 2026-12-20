@@ -123,7 +123,7 @@ function RefValueInput(props: {
  * value present in the XML as a raw "Param N" row. Row count must match
  * `estimateEventNodeHeight`'s (`paramRowSpecs` is the shared source of truth for both).
  * Booleans render as checkboxes, enums as dropdowns from the schema's inline values,
- * reference-typed rows get server-backed suggestions and a ↗ go-to button. Rows carrying a
+ * reference-typed rows get server-backed suggestions and a go-to button. Rows carrying a
  * server diagnostic get a severity outline and the message in their tooltip.
  */
 export function EventParamRows(props: {
@@ -204,7 +204,7 @@ export function EventParamRows(props: {
                     row.value.split(/[\s,]+/).filter((t) => t)[0] ?? "";
                 if (isBoolean) {
                     // Checkbox-first layout with the FULL cleaned description as its label - the
-                    // checkbox already encodes the 0/1 mechanics, so the "1 = …" prefix goes and
+                    // checkbox already encodes the 0/1 mechanics, so the "1 = ..." prefix goes and
                     // the label is no longer squeezed into the 72px label column.
                     return (
                         <div className="row" key={row.position}>

@@ -16,6 +16,19 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessageCatalog messages)
 {
     /// <summary>
+    ///     The key the catalogue is derived under, kept on the index snapshot (#311), because
+    ///     finding it costs a parse of the whole workspace.
+    /// </summary>
+    /// <remarks>
+    ///     <c>TryGetTags</c> parses a document the first time anything asks about an object in it,
+    ///     so reading a behaviour off EVERY object pulls every XML file through the parser -
+    ///     measured at about 830ms on the eaw tree. Derived from the index instance, the cost is
+    ///     paid once rather than on every scene open. It should really move off the scene request
+    ///     altogether and onto one the panel makes when the attacker section first opens.
+    /// </remarks>
+    private const string ProjectileCatalogKey = "projectileCatalog";
+
+    /// <summary>
     ///     Every projectile the tree defines, resolved.
     /// </summary>
     /// <remarks>
@@ -31,19 +44,6 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
     ///         actually fires are already on the wire; the rest are fetched when one is picked.
     ///     </para>
     /// </remarks>
-    /// <summary>
-    ///     The key the catalogue is derived under, kept on the index snapshot (#311), because
-    ///     finding it costs a parse of the whole workspace.
-    /// </summary>
-    /// <remarks>
-    ///     <c>TryGetTags</c> parses a document the first time anything asks about an object in it,
-    ///     so reading a behaviour off EVERY object pulls every XML file through the parser -
-    ///     measured at about 830ms on the eaw tree. Derived from the index instance, the cost is
-    ///     paid once rather than on every scene open. It should really move off the scene request
-    ///     altogether and onto one the panel makes when the attacker section first opens.
-    /// </remarks>
-    private const string ProjectileCatalogKey = "projectileCatalog";
-
     public List<string> ProjectileCatalog(GameIndex index)
     {
         return index.Derived(ProjectileCatalogKey, BuildProjectileCatalog);

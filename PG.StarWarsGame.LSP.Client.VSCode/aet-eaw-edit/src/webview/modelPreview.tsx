@@ -227,7 +227,6 @@ function ModelPreview(): React.JSX.Element {
      * update would not be visible to the closure that is already running.
      */
     const refreshingRef = useRef(false);
-    /** The clip last handed to the viewport, for how long the switch to the next one takes. */
 
     const player = useAnimationTransport({
         scene,

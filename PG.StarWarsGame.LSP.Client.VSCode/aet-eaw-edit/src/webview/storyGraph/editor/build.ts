@@ -83,7 +83,7 @@ export function createBuild(
         core.lastEdges = edges;
 
         if (buildModelFromLayout(nodes, edges, layout)) {
-            // Stored layout exists → no elk. Fit it, then let cost decide whether to window and
+            // Stored layout exists -> no elk. Fit it, then let cost decide whether to window and
             // zoom decide whether to draw the overview. A failed fit only means the viewport was
             // never measured; `reconcileWindow` reads the zoom itself, so nothing here depends on
             // a fabricated one.

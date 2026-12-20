@@ -948,5 +948,3 @@ function docsOf(
     }
     return docs;
 }
-
-/** " (change N)" for the command the server refused, counted from one; empty when it named none. */

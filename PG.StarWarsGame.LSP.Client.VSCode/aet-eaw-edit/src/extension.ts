@@ -134,7 +134,11 @@ const REQUIRED_SERVER_VERSION = "0.5.2";
 /**
  * Forces every language-feature capability to be advertised STATICALLY (in the initialize response)
  * rather than via dynamic `registerCapability`.
- * 6
+ *
+ * Dynamic registrations arrive as one `client/registerCapability` batch, and the language client
+ * walks it in order and returns at the first registration that fails - one it has no feature for,
+ * or one whose feature throws - leaving every later one in the batch unregistered.
+ *
  * Reporting `dynamicRegistration = false` for each capability makes the server emit it in the static
  * initialize response instead. Static capabilities are wired up deterministically at connect time,
  * identically on every run, immune to the batch-abort. `executeCommand` is intentionally left dynamic
@@ -1186,8 +1190,8 @@ function startProjectClient(
     lspClient.onNotification("$/workspaceScanComplete", async () => {
         logLine(`${label}Workspace scan complete.`);
         // Only now does the server know which projects the workspace resolved to, so this is the
-        // first moment the dependency directories can be asked for. The notification fires on
-        // startup only, which is why a .pgproj change rebuilds them separately.
+        // first moment the dependency directories can be asked for. The server sends it after its
+        // startup scan and again after each project reload.
         void refreshDependencyWatchers(project);
         // The index is open, but the Mod Browser draws from feeds the server builds on request: the
         // campaigns, the translations, its own lists. The bar used to show its check mark here while

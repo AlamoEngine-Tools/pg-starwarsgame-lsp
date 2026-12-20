@@ -184,7 +184,7 @@ export function deltaE2000(first: Lab, second: Lab): number {
 /**
  * Dichromat simulation matrices, applied in linear RGB.
  *
- * Viénot, Brettel and Mollon's 1999 approach, in the widely used linear-RGB form. It is an
+ * Vienot, Brettel and Mollon's 1999 approach, in the widely used linear-RGB form. It is an
  * approximation of a dichromat's experience, not a claim about anyone's vision - what it is good for
  * is telling two colours apart, which is exactly the question here.
  */

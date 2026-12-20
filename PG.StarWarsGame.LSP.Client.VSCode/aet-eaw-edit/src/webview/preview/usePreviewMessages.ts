@@ -51,6 +51,7 @@ import {
     type Attacker,
     type AttackerPreset,
 } from "../../shared/projectSettings";
+import { partFailure, reportPartFailure } from "../shared/PartBoundary";
 import { useHostMessages } from "../shared/vscodeApi";
 import { writtenElsewhere } from "../../shared/messageText";
 
@@ -762,9 +763,12 @@ export function usePreviewMessages({
         });
     };
 
-    // Wrapped: the handler is async, and its rejection must not go unhandled.
+    // Wrapped: the handler is async and the channel takes a plain callback. A rejection is written to
+    // the extension's log, as a part that fails to draw is, rather than left unhandled.
     useHostMessages<ModelPreviewToWebview>((message) => {
-        void onMessage(message);
+        onMessage(message).catch((error: unknown) =>
+            reportPartFailure(partFailure("preview messages", error)),
+        );
     });
     // Once: 'ready' asks for the scene, so asking again for any change would ask again for ever.
     useEffect(() => {

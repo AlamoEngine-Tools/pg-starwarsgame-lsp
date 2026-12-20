@@ -706,7 +706,7 @@ public sealed class StoryProtocolHandlersTest
 
     private sealed class StubModelService : IStoryModelService
     {
-        // Active thread: Start → (prereq) Next[Branch=Act1]; suspended thread: Later[Branch=Act2].
+        // Active thread: Start -> (prereq) Next[Branch=Act1]; suspended thread: Later[Branch=Act2].
         private static readonly StoryCampaignModel Model = BuildModel();
         public IReadOnlyList<string> Invalidated { get; init; } = [];
 

@@ -139,7 +139,7 @@ public static class ReferenceResolutionEvaluator
 
     /// <summary>
     ///     Returns the user-visible portion of a symbol ID, stripping an owner prefix separated by
-    ///     <c>$</c> (e.g. <c>"MY_UNIT$Medic_Healing"</c> → <c>"Medic_Healing"</c>).
+    ///     <c>$</c> (e.g. <c>"MY_UNIT$Medic_Healing"</c> -> <c>"Medic_Healing"</c>).
     ///     IDs without a <c>$</c> are returned as-is.
     /// </summary>
     public static string StripOwnerPrefix(string id)

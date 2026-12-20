@@ -282,7 +282,7 @@ public sealed class LocalisationLoaderTest
     [Fact]
     public async Task LoadAsync_TextRootsPopulated_NoTextResourceType_FallsBackToUserResourceType()
     {
-        // TextRoots set but no TextResourceType → use locConfig.ResourceType for the extension filter.
+        // TextRoots set but no TextResourceType -> use locConfig.ResourceType for the extension filter.
         const string csvPath = "/mod/text/localisation.csv";
         const string csvContent = "key,ENGLISH\nTEXT_FALLBACK_TYPE,Hello";
 
@@ -307,7 +307,7 @@ public sealed class LocalisationLoaderTest
     [Fact]
     public async Task LoadAsync_TextRootsEmpty_IgnoresTextResourceType_UsesUserConfig()
     {
-        // Heuristic mode: TextRoots empty → user's SourcePaths and ResourceType apply unchanged.
+        // Heuristic mode: TextRoots empty -> user's SourcePaths and ResourceType apply unchanged.
         const string csvPath = "/mod/text/localisation.csv";
         const string csvContent = "key,ENGLISH\nTEXT_HEURISTIC_KEY,Hello";
 

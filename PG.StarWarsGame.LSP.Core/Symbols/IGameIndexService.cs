@@ -101,7 +101,7 @@ public interface IGameIndexService
     ///     Suppresses <see cref="IndexChanged" /> while the returned scope is alive.
     ///     Fires exactly one <see cref="IndexChanged" /> on <see cref="IDisposable.Dispose" />
     ///     if at least one update occurred. Used by the workspace scanner to avoid
-    ///     O(N²) diagnostic republishing during bulk initial indexing.
+    ///     O(N^2) diagnostic republishing during bulk initial indexing.
     /// </summary>
     IDisposable BeginBulkUpdate();
 
@@ -113,7 +113,7 @@ public interface IGameIndexService
     // subscribers that only care about localisation (e.g. the client-facing
     // aet/localisationIndexUpdated notification) avoid reacting to unrelated workspace churn.
     // Not suppressed by BeginBulkUpdate: localisation applies are coarse-grained (once per
-    // reload), so the O(N²) concern that suppression exists for doesn't apply here.
+    // reload), so the O(N^2) concern that suppression exists for doesn't apply here.
     event Action<ILocalisationIndex>? LocalisationChanged;
 
     // Fires only on ApplyBaseline and ApplyWorkspaceDynamicEnumValues - the two calls that can

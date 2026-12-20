@@ -30,11 +30,6 @@ public sealed class EncyclopediaLayoutResolver
     private const string CostComponent = "encyclopedia_cost_text";
 
     /// <summary>
-    ///     The values Empire at War ships in <c>Data/Xml/Commandbarcomponents.xml</c>. Kept as the
-    ///     last resort for workspaces with no indexed component - a preview that drew nothing
-    ///     because the file was absent would be less useful than one that draws the stock popup.
-    /// </summary>
-    /// <summary>
     ///     The faction frames <c>encyclopedia_back</c> ships, in slot order. Exactly two, and that
     ///     is the whole of the base game's faction awareness: the atlas carries no third frame, so
     ///     playing a faction past slot 1 draws none rather than falling back to another faction's.
@@ -42,6 +37,11 @@ public sealed class EncyclopediaLayoutResolver
     private static readonly string[] DefaultFactionFrames =
         ["i_tooltip_rebel_frame.tga", "i_tooltip_empire_frame.tga"];
 
+    /// <summary>
+    ///     The values Empire at War ships in <c>Data/Xml/Commandbarcomponents.xml</c>. Kept as the
+    ///     last resort for workspaces with no indexed component - a preview that drew nothing
+    ///     because the file was absent would be less useful than one that draws the stock popup.
+    /// </summary>
     public static readonly EncyclopediaLayout Defaults = new(
         262d, 14d, 5d, 2d, 0.75d, 0.66d,
         "e_background.tga",

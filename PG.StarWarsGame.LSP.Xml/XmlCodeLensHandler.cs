@@ -99,7 +99,7 @@ public sealed class XmlCodeLensHandler : CodeLensHandlerBase
     }
 
     // One lens per group-key tag occurrence in this document: "{n} {MemberType}s in this group",
-    // clickable to peek the co-members. Members are resolved workspace-wide (baseline ∪ workspace)
+    // clickable to peek the co-members. Members are resolved workspace-wide (baseline + workspace)
     // but only navigable origins are offered as peek targets.
     private IEnumerable<LspCodeLens> GroupMembershipLenses(
         string uri, DocumentIndex docIndex, GameIndex index)

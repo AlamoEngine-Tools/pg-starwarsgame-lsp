@@ -17,8 +17,7 @@ import { ValidationState } from "./useLocPanel";
  *
  * The same rule the story graph editor's Validate button uses, so the two controls mean the same
  * thing - error beats warning beats info beats clean. Shared rather than reimplemented, because
- * two copies of
- * a precedence rule drift and the whole point is that they match.
+ * two copies of a precedence rule drift and the whole point is that they match.
  *
  * An unrecognised severity is treated as a warning: a level this does not know about must still be
  * visible, and neither reading it as clean nor softening it to information would show it honestly.

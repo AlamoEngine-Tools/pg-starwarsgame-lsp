@@ -964,8 +964,8 @@ public sealed class DocumentIndexerTest
 
         await indexer.IndexAsync(config, CancellationToken.None);
 
-        Assert.Single(svc.Injected); // cache hit as usual …
-        Assert.Empty(cache.SavedPaths); // … and no redundant re-save
+        Assert.Single(svc.Injected); // cache hit as usual ...
+        Assert.Empty(cache.SavedPaths); // ... and no redundant re-save
     }
 
     private static WorkspaceConfiguration ConfigWithLayer(string xmlDir, string pgprojPath)

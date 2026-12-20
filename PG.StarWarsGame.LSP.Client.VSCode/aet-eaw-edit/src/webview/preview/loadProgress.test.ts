@@ -29,8 +29,9 @@ describe("AssetLedger", () => {
         assert.equal(ledger.requested, 1);
     });
 
-    // The host answers each name ONCE and drops repeats without a reply, so a second request that
-    // counted would be a reply this side waits for forever - and the cover would never lift.
+    // Every part reports the whole scene's textures, so a name comes back again and again. Asked for
+    // once, it is answered once; a repeat that counted would be a reply this side waits for forever -
+    // and the cover would never lift.
     it("does not count the same name twice", () => {
         const ledger = new AssetLedger();
 
@@ -40,8 +41,7 @@ describe("AssetLedger", () => {
         assert.equal(ledger.requested, 1);
     });
 
-    // Keyed exactly as the host keys it. Two parts naming the same texture in different casings is
-    // one request there, so it has to be one request here.
+    // Two parts naming the same texture in different casings name one file, so it is one request.
     it("treats a different casing as the same name", () => {
         const ledger = new AssetLedger();
 

@@ -38,7 +38,7 @@ public sealed record StoryEvent
     public required string Name { get; init; }
     public required StorySourceRange NameRange { get; init; }
 
-    /// <summary>Span of the whole <c>&lt;Event&gt;…&lt;/Event&gt;</c> element.</summary>
+    /// <summary>Span of the whole <c>&lt;Event&gt;...&lt;/Event&gt;</c> element.</summary>
     public required StorySourceRange Range { get; init; }
 
     public string? EventType { get; init; }

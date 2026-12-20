@@ -1,8 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// Fails the build on a non-ASCII character inside a string literal, and on a raw control character
-// anywhere, in either tree.
+// Fails the build on a non-ASCII character inside a string literal or a comment, and on a raw
+// control character anywhere, in either tree.
 //
 // The rules it enforces are in `asciiStringRules`, with their own tests. This is the walk: which files
 // are scanned, and which are deliberately not.
@@ -17,16 +17,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const {controlCharacters, stringOffences, LANGS} = require('./asciiStringRules');
+const {commentOffences, controlCharacters, stringOffences, LANGS} = require('./asciiStringRules');
+const {sources, SOURCE_EXTENSIONS} = require('./repoSources');
 
 const REPO = path.resolve(process.argv[2] ?? path.join(__dirname, '..', '..', '..'));
 const CLIENT = path.join(REPO, 'PG.StarWarsGame.LSP.Client.VSCode', 'aet-eaw-edit', 'src');
-
-/** Build output, dependencies, other checkouts, the game's own data and the vendored schema repository. */
-const SKIP_DIRS = new Set([
-    'node_modules', 'out', 'obj', 'bin', '.git', '.vs', 'dist', '.claude',
-    'schema', 'foc', 'eaw', 'logs', 'resources',
-]);
 
 /**
  * Test sources, where a non-ASCII literal is usually the point.
@@ -37,26 +32,6 @@ const SKIP_DIRS = new Set([
  */
 function isTest(file) {
     return /\.test\.tsx?$/.test(file) || /Test/.test(file);
-}
-
-function sources(dir, extensions, accept) {
-    let entries;
-
-    try {
-        entries = fs.readdirSync(dir, {withFileTypes: true});
-    } catch {
-        return [];
-    }
-
-    return entries.flatMap(entry => {
-        const full = path.join(dir, entry.name);
-
-        if (entry.isDirectory()) {
-            return SKIP_DIRS.has(entry.name) ? [] : sources(full, extensions, accept);
-        }
-
-        return extensions.some(ext => entry.name.endsWith(ext)) && accept(full) ? [full] : [];
-    });
 }
 
 const shown = file => !isTest(path.relative(REPO, file));
@@ -79,14 +54,25 @@ for (const [file, lang] of files) {
     }
 }
 
-// Every source file, the tests and the scripts with it: what makes git read a file as binary does so there
-// as well.
+// Every source file, the tests and the scripts with it: a comment is read in a test as much as
+// anywhere, and what makes git read a file as binary does so there as well.
+let commented = 0;
 let raw = 0;
 
-for (const file of sources(REPO, ['.cs', '.ts', '.tsx', '.js', '.mjs'], () => true)) {
-    for (const offence of controlCharacters(fs.readFileSync(file, 'utf8'))) {
-        console.error(
-            `${path.relative(REPO, file)}:${offence.line}  a raw control character - write ${offence.escape}`);
+for (const file of sources(REPO, SOURCE_EXTENSIONS)) {
+    const text = fs.readFileSync(file, 'utf8');
+    const where = path.relative(REPO, file);
+    const lang = file.endsWith('.cs') ? LANGS.cs : LANGS.ts;
+
+    for (const offence of commentOffences(text, {lang})) {
+        const hint = offence.suggestion === null ? '' : ` - write ${offence.suggestion}`;
+
+        console.error(`${where}:${offence.line}  '${offence.char}' in a comment${hint}`);
+        commented++;
+    }
+
+    for (const offence of controlCharacters(text)) {
+        console.error(`${where}:${offence.line}  a raw control character - write ${offence.escape}`);
         raw++;
     }
 }
@@ -94,7 +80,13 @@ for (const file of sources(REPO, ['.cs', '.ts', '.tsx', '.js', '.mjs'], () => tr
 if (failed > 0) {
     console.error(`\n${failed} non-ASCII character${failed === 1 ? '' : 's'} in strings a reader sees.`);
     console.error('Labels, tooltips, diagnostics, hover text and log messages are ASCII: use');
-    console.error("'-', '...' and '->'. Comments are not scanned, so a divider run is fine.");
+    console.error("'-', '...' and '->'.");
+}
+
+if (commented > 0) {
+    console.error(`\n${commented} non-ASCII character${commented === 1 ? '' : 's'} in comments. Comments are ASCII`);
+    console.error("too: use '-', '...' and '->', and name a glyph rather than quoting it. The section");
+    console.error('divider run is the one exception.');
 }
 
 if (raw > 0) {
@@ -102,6 +94,6 @@ if (raw > 0) {
     console.error('and shows no diff of it, and grep skips it. An escape has the same value.');
 }
 
-if (failed + raw > 0) {
+if (failed + commented + raw > 0) {
     process.exit(1);
 }

@@ -173,8 +173,8 @@ public sealed class WorkspaceVariantTagSource : IVariantTagSource, ICacheStatist
 
         var end = node.EndNode;
         var searchFrom = end is not null && !ReferenceEquals(end, node) && end.StreamPosition >= start
-            ? end.StreamPosition // closing tag start → find its '>'
-            : start; // self-closing / leaf without separate end node → find the opening tag's '>'
+            ? end.StreamPosition // closing tag start -> find its '>'
+            : start; // self-closing / leaf without separate end node -> find the opening tag's '>'
 
         var gt = text.IndexOf('>', Math.Min(searchFrom, text.Length - 1));
         var endOffset = gt >= 0 ? gt + 1 : start + node.OuterHtml.Length;

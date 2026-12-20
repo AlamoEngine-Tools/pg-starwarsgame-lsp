@@ -143,10 +143,10 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         var declLine = relInfoList[0].Location.Range.Start.Line;
         var funcDeclLine = relInfoList[1].Location.Range.Start.Line;
 
-        // "Suppress with ---@upvalue-ok" — always available
+        // "Suppress with ---@upvalue-ok" - always available
         yield return BuildSuppressUpvalueAction(docUri, d, declLine);
 
-        // "Move local inside function" — only when exactly one function captures this local
+        // "Move local inside function" - only when exactly one function captures this local
         var upvalueCode = DiagnosticIds.LuaEngineUpvalue.ToString();
         var sameDeclCount = allDiagnostics.Count(other =>
             other.Code?.String == upvalueCode &&

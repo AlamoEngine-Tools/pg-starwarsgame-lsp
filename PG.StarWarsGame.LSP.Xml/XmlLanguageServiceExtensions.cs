@@ -189,7 +189,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamValueNotesHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamValueHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamEnumHandler>();
-        // Story param object references (Planet, GameObjectType, …) are validated by the generic
+        // Story param object references (Planet, GameObjectType, ...) are validated by the generic
         // reference pipeline - the story symbol collector emits GameReferences for them.
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamUnknownSlotHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryDialogReferenceHandler>();

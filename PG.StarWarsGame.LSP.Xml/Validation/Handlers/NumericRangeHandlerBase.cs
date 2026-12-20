@@ -38,10 +38,9 @@ public abstract class NumericRangeHandlerBase : XmlDiagnosticsHandler<XmlTagValu
     protected virtual bool MaximumInclusive => true;
 
     /// <summary>
-    ///     The rule as a sentence fragment, phrased as the engine phrases it, completing
-    ///     "&lt;Tag&gt; ...".
+    ///     The catalogue key of what the value must be, phrased as the engine phrases it - "must be
+    ///     greater than zero".
     /// </summary>
-    /// <summary>The catalogue key of what the value must be - "must be greater than zero".</summary>
     protected abstract string ExpectationKey { get; }
 
     /// <summary>

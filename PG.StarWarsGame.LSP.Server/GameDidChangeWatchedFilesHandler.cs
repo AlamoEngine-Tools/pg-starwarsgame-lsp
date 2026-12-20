@@ -279,7 +279,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             _previewCache.FilesChanged(changedAssets);
     }
 
-    // Matches by filename only, same as DynamicEnumCatalogBuilder.Apply's file search —
+    // Matches by filename only, same as DynamicEnumCatalogBuilder.Apply's file search -
     // the schema's SourceFile carries an optional "$Element" anchor that isn't part of the path.
     private HashSet<string> BuildDynamicEnumSourceFileNames()
     {

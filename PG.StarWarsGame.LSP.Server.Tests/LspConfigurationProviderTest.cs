@@ -339,7 +339,7 @@ public sealed class LspConfigurationProviderTest : IDisposable
 
         var provider = new LspConfigurationProvider(new FileSystem(), NullLogger<LspConfigurationProvider>.Instance,
             new FakeInstalls(null, null));
-        // No locale in init options → overlay defaults to "en" → should not override file's "de"
+        // No locale in init options -> overlay defaults to "en" -> should not override file's "de"
         provider.LoadFrom(Json(new { workspaceRoot = _tempDir }));
 
         Assert.Equal("de", provider.Current.Locale);

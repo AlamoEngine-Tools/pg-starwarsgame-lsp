@@ -679,7 +679,7 @@ public sealed class XmlCompletionHandlerTest
     [Fact]
     public async Task StoryParser_RootElementMatchesTypeName_NotInRegistry_NoStoryCompletions()
     {
-        // Root element named "StoryParser" but the file is not registered → no story completions.
+        // Root element named "StoryParser" but the file is not registered -> no story completions.
         var (handler, host, schema, _) = Build();
         schema.Add(MakeType("StoryParser"));
         var xml = "<StoryParser>\n<Event>\n<Event_Type>STORY_ACCUMULATE</Event_Type>\n<\n</Event>\n</StoryParser>";
@@ -718,7 +718,7 @@ public sealed class XmlCompletionHandlerTest
         registry.Register("test.xml", ImmutableArray.Create("StoryParser"));
         var (handler, host, schema, _) = Build(registry);
         schema.Add(MakeType("StoryParser"));
-        // StoryEvent with no params → Params = null → unconstrained
+        // StoryEvent with no params -> Params = null -> unconstrained
         schema.Add(StoryEventTypeWith(StoryEvent("UNCONSTRAINED_EVENT")));
         var xml = "<StoryParser>\n<Event>\n<Event_Type>UNCONSTRAINED_EVENT</Event_Type>\n<\n</Event>\n</StoryParser>";
         host.AddOrUpdate(TestUri.ToString(), xml, 1);
@@ -831,7 +831,7 @@ public sealed class XmlCompletionHandlerTest
     [Fact]
     public async Task BuildStoryParamValueCompletions_ParamIndexExistsForOldTypeNotNew_ReturnsEmpty()
     {
-        // TYPE_B only defines param at position 0; doc has Event_Param2 (position 1) → no proposals.
+        // TYPE_B only defines param at position 0; doc has Event_Param2 (position 1) -> no proposals.
         var registry = new FakeFileTypeRegistry();
         registry.Register("test.xml", ImmutableArray.Create("StoryParser"));
         var (handler, host, schema, _) = Build(registry);
@@ -1115,14 +1115,14 @@ public sealed class XmlCompletionHandlerTest
         var (handler, host, schema, _) = Build(registry, completion: capturing);
 
         schema.Add(new GameObjectTypeDefinition { TypeName = "SpaceUnit", NameTag = "Name" });
-        // SpaceUnit.SFXEvent_Attack = XmlObject → SFXEvent (the correct def) - added first
+        // SpaceUnit.SFXEvent_Attack = XmlObject -> SFXEvent (the correct def) - added first
         schema.AddForType("SpaceUnit", new XmlTagDefinition
         {
             Tag = "SFXEvent_Attack", ValueType = XmlValueType.SFXEventReference,
             ReferenceKind = ReferenceKind.XmlObject,
             ObjectType = new GameObjectTypeDefinition { TypeName = "SFXEvent" }
         });
-        // OtherType.SFXEvent_Attack = XmlObject → GameObjectType (wrong def) - added last so flat lookup returns it
+        // OtherType.SFXEvent_Attack = XmlObject -> GameObjectType (wrong def) - added last so flat lookup returns it
         schema.AddForType("OtherType", new XmlTagDefinition
         {
             Tag = "SFXEvent_Attack", ValueType = XmlValueType.NameReference, ReferenceKind = ReferenceKind.XmlObject,

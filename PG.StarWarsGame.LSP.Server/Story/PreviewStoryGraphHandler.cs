@@ -36,7 +36,7 @@ public sealed class PreviewStoryGraphHandler(
             return Task.FromResult(new GetStoryGraphResult([], [],
                 messages.Format("StoryHandlers_CampaignWasNotFound", request.Campaign)));
 
-        // No staged commands → identical to the committed graph.
+        // No staged commands -> identical to the committed graph.
         if (request.Commands.Count == 0)
             return Task.FromResult(StoryGraphProjection.Project(
                 baseModel, request.NameFilter, request.Branch, request.Lifecycle, request.ReachableFrom,
@@ -51,7 +51,7 @@ public sealed class PreviewStoryGraphHandler(
                 messages.Format("StoryHandlers_ChangeCanTBeStaged", (failedIndex ?? 0) + 1,
                     request.Commands.Count, error)));
 
-        // Re-assemble the campaign over the composed working copy. The chain (campaign → manifest →
+        // Re-assemble the campaign over the composed working copy. The chain (campaign -> manifest ->
         // thread) comes from committed state; graph gestures only touch thread files, which the
         // reader serves from the working set (staged) or buffer (unchanged).
         var previewModel = new StoryCampaignAssembler(schema)

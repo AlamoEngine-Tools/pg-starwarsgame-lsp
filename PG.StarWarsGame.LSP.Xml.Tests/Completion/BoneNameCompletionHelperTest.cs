@@ -131,7 +131,7 @@ public sealed class BoneNameCompletionHelperTest
         Assert.DoesNotContain("root", labels);
     }
 
-    // ── multiple model tags → union ───────────────────────────────────────────
+    // ── multiple model tags -> union ───────────────────────────────────────────
 
     [Fact]
     public void GetProposals_MultipleModelTags_UnionsBones()

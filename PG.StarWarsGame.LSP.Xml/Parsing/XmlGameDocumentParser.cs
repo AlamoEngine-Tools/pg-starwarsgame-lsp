@@ -26,7 +26,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     private const string HumanControlKeyword = "Human";
 
     // Registered file-types that are referenced as workspace files by workspaceFile tags (campaign
-    // *_Story_Name → StoryPlotManifest; manifest Active_Plot/Suspended_Plot → StoryParser). A doc
+    // *_Story_Name -> StoryPlotManifest; manifest Active_Plot/Suspended_Plot -> StoryParser). A doc
     // typed one of these is indexed as a navigable file-symbol so those references resolve to it.
     private static readonly string[] WorkspaceFileTypes =
         [StoryReferenceTypes.PlotManifestFileTypeName, StoryReferenceTypes.ThreadFileTypeName];
@@ -450,7 +450,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (tagDef.SemanticType == TagSemanticType.VariantParent) continue;
                 // A reference value is leaf text. An element that itself contains child elements is an
                 // object definition whose tag name collides with a reference tag (e.g. the
-                // <Faction Name="X">…</Faction> container vs. a <Faction>X</Faction> reference) - using
+                // <Faction Name="X">...</Faction> container vs. a <Faction>X</Faction> reference) - using
                 // its InnerText would capture the whole object as one bogus reference.
                 if (HasChildElement(child)) continue;
 
@@ -877,7 +877,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     // that ancestor's name-attribute value. Used for owner-scoped ability symbols and
     // OwnerScopedReference tags. An ancestor qualifies when its element name is a registered
     // object type (whose NameTag then applies) OR when it simply carries a Name attribute - real
-    // game files use concrete element names (<SpaceUnit>, <SpecialStructure>, …) that are NOT
+    // game files use concrete element names (<SpaceUnit>, <SpecialStructure>, ...) that are NOT
     // schema object types (the schema models one umbrella GameObjectType), so without the
     // Name-attribute fallback every owner lookup fails and ability ids collide across objects.
     private string? FindEnclosingObjectId(HtmlNode node)

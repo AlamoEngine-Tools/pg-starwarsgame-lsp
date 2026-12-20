@@ -194,11 +194,6 @@ public class LspServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    ///     Returns a task that completes with the first <c>publishDiagnostics</c> notification
-    ///     for <paramref name="uri" />, or faults with <see cref="TaskCanceledException" />
-    ///     after <paramref name="timeout" />.
-    /// </summary>
-    /// <summary>
     ///     The diagnostics a document ENDS UP with: the last publish after they stop arriving for
     ///     <paramref name="quiet" />, or null if none arrived at all.
     /// </summary>
@@ -232,6 +227,11 @@ public class LspServerFixture : IAsyncLifetime
             uri, quiet, timeout, after);
     }
 
+    /// <summary>
+    ///     Returns a task that completes with the first <c>publishDiagnostics</c> notification
+    ///     for <paramref name="uri" />, or faults with <see cref="TaskCanceledException" />
+    ///     after <paramref name="timeout" />.
+    /// </summary>
     public Task<PublishDiagnosticsParams> WaitForDiagnosticsAsync(DocumentUri uri, TimeSpan timeout)
     {
         var tcs = new TaskCompletionSource<PublishDiagnosticsParams>(

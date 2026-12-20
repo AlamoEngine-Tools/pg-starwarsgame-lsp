@@ -55,7 +55,7 @@ public sealed class LuaFileClassifierTest
     [Fact]
     public void GetTier_LibraryUri_IsLibraryEvenIfOthersAlsoRequireIt()
     {
-        // Library path takes precedence over "required by others" → still Library
+        // Library path takes precedence over "required by others" -> still Library
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA, "pgstatemachine")));

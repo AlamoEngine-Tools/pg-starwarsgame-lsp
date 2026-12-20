@@ -39,7 +39,7 @@ public enum StoryEdgeKind
     Tactical,
     Flag,
 
-    /// <summary>Reserved: XML ↔ Lua couplings; produced once the Lua artifacts exist (Issue 3).</summary>
+    /// <summary>Reserved: the couplings between XML and Lua; produced once the Lua artifacts exist (Issue 3).</summary>
     LuaLink,
 
     /// <summary>

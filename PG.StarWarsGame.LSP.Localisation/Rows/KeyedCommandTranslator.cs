@@ -24,16 +24,16 @@ namespace PG.StarWarsGame.LSP.Localisation.Rows;
 public static class KeyedCommandTranslator
 {
     /// <summary>
-    ///     A blank key is a row the game can never look up. Credits files use blank rows as spacers;
-    ///     a lookup table has no such concept, so one is refused outright rather than written and
-    ///     reported as a problem afterwards.
-    /// </summary>
-    /// <summary>
     ///     Translates a whole batch, or fails without producing anything.
     ///     <para>
     ///         Keys resolve against the document <em>as of all preceding commands</em>, matching how
     ///         a positional batch already composes: adding an entry and then filling it in is a
     ///         normal thing to stage, and the second command has to see the first.
+    ///     </para>
+    ///     <para>
+    ///         A blank key is a row the game can never look up. Credits files use blank rows as
+    ///         spacers; a lookup table has no such concept, so one is refused outright rather than
+    ///         written and reported as a problem afterwards.
     ///     </para>
     /// </summary>
     public static KeyedTranslationResult Translate(

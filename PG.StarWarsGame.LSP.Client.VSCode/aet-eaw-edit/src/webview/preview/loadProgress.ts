@@ -158,14 +158,13 @@ export function nothingDrawn(
 /**
  * The assets asked for, and the ones answered.
  *
- * Its own object because the counting has a trap in it. The host answers each name ONCE - it keys
- * `requestedTextures` by the lower-cased name and returns early on a repeat, without replying - and
- * every part that loads reports the whole scene's texture list. So a ten-part unit posts its shared
- * hull texture ten times and gets one reply. Counting the posts would leave nine replies
+ * Its own object because the counting has a trap in it. Every part that loads reports the whole
+ * scene's texture list, so a ten-part unit names its shared hull texture ten times. The ledger asks
+ * for each name ONCE, by its lower-cased name, and the host answers every request it gets, so one
+ * name asked for is one reply. Counting the parts' reports instead would leave nine replies
  * outstanding forever, and the cover would never lift.
  *
- * The rules here mirror `ModelPreviewPanel.sendTexture` exactly, including the empty name it drops
- * in silence. If that method's keying ever changes, this has to change with it.
+ * An empty name is never asked for: `ModelPreviewPanel.sendTexture` drops it without a reply.
  */
 export class AssetLedger {
     private readonly asked = new Set<string>();
@@ -189,8 +188,8 @@ export class AssetLedger {
     /**
      * Records a request.
      *
-     * @returns Whether this is a name worth posting - false for a repeat or an empty name, both of
-     *     which the host would answer with nothing.
+     * @returns Whether this is a name worth posting - false for a name already asked for, whose
+     *     reply is already counted, and for an empty name, which the host answers with nothing.
      */
     request(name: string): boolean {
         const key = name.toLowerCase();

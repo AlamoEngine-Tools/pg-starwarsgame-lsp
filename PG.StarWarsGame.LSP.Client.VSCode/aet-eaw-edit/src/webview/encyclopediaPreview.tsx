@@ -90,9 +90,6 @@ const clampZoom = (z: number): number =>
         Math.max(ZOOM_MIN, Math.round(z / ZOOM_STEP) * ZOOM_STEP),
     );
 
-// Module-level so a remount - the webview reloads when its tab is restored - keeps the dock width,
-// the same way the localisation grid does.
-
 const Shell = styled.div`
     ${dockChromeCss}
     ${rightDockCss}

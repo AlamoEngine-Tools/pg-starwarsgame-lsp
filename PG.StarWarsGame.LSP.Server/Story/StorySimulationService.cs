@@ -590,7 +590,6 @@ public sealed class StorySimulationService(
         return session is null ? null : new StorySimOptions(session.Snapshot.AssumeMediaCompletes);
     }
 
-    /// <summary>The battles a galactic log has resolved, last word per battle. </summary>
     /// <summary>
     ///     The battles the galaxy has an outcome on the books for, from its world: a resolution
     ///     records it, a seek replays it, and a new link of the same mission clears it.

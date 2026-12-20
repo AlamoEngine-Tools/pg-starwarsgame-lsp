@@ -14,7 +14,7 @@ namespace PG.StarWarsGame.LSP.Xml.Parsing;
 ///     defines a <c>StoryEvent</c>, <c>SET_FLAG</c> param 1 defines a <c>StoryFlag</c>; prereq
 ///     tokens and reference-typed params emit column-accurate <see cref="GameReference" />s
 ///     (rename needs exact spans). Story references are exempt from index-wide existence and
-///     duplicate validation — that stays campaign-scoped in the story graph diagnostics.
+///     duplicate validation - that stays campaign-scoped in the story graph diagnostics.
 /// </summary>
 internal static class StoryDocumentSymbolCollector
 {
@@ -95,10 +95,10 @@ internal static class StoryDocumentSymbolCollector
                 return;
             }
 
-            // Other story-scoped refs (branches) are not index symbols — nothing to navigate to.
+            // Other story-scoped refs (branches) are not index symbols - nothing to navigate to.
             if (StoryReferenceTypes.IsStoryScoped(refType)) return;
 
-            // Object-typed params (Planet, Faction, GameObjectType, …) navigate and validate
+            // Object-typed params (Planet, Faction, GameObjectType, ...) navigate and validate
             // through the ordinary index pipeline: typed when the schema knows the object type
             // (type-mismatch checks apply), untyped for umbrella names like GameObjectType where
             // any concrete unit/structure type is a valid target.

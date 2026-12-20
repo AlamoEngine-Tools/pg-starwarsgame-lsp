@@ -18,9 +18,10 @@ public sealed class PgNetDatagramCodec : IPgNetDatagramCodec
 
     // The checksum is computed here rather than through PG.Commons' ICrc32HashingService.
     //
-    // As of the 4.1.4 packages there is no way for a consumer to obtain one: PetroglyphCommons's
-    // ContributeServices is an empty method, and both Crc32HashingService and its CRC32
-    // IHashAlgorithmProvider are internal, visible only to that repository's own test projects.
+    // Since PG.Commons 5 the library registers no such service and keeps its own implementation
+    // internal: the host supplies one. The server's is AddPetroglyphHashing, in the Assets project,
+    // which the debug adapter does not reference, and the adapter would need a registration of its
+    // own for this one checksum.
     //
     // Nothing about the datagram changes. PG.Commons' provider is a thin wrapper over
     // System.IO.Hashing.Crc32, and its Crc32 struct reads those four bytes little-endian into the

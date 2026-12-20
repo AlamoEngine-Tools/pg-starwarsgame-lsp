@@ -109,7 +109,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
         if (enumDef is null)
             return [];
 
-        // SchemaFixed: known at compile time — unknown value is an Error.
+        // SchemaFixed: known at compile time - unknown value is an Error.
         if (enumDef.Kind == EnumKind.SchemaFixed)
         {
             var valid = GetValidValues(enumDef, ctx);
@@ -125,7 +125,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
                         ];
         }
 
-        // DynamicXml: defined in data files — unknown value is a Warning (baseline may be incomplete).
+        // DynamicXml: defined in data files - unknown value is a Warning (baseline may be incomplete).
         if (enumDef.Kind == EnumKind.DynamicXml)
         {
             var valid = GetValidValues(enumDef, ctx);

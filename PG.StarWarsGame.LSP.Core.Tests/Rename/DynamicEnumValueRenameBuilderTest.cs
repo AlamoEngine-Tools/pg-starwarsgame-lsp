@@ -65,7 +65,7 @@ public sealed class DynamicEnumValueRenameBuilderTest
     [Fact]
     public void Build_AnchorFormat_RenamesDefinitionToken()
     {
-        // path$Element format (e.g. gameconstants.xml's <Armor_Types>...</Armor_Types> text list) —
+        // path$Element format (e.g. gameconstants.xml's <Armor_Types>...</Armor_Types> text list) -
         // the value is a plain text token at an exact (line, column).
         var host = new FakeGameWorkspaceHost();
         host.AddOrUpdate(DefUri, "<GameConstants><Armor_Types>Armor_Structure Armor_Wall</Armor_Types></GameConstants>",
@@ -89,7 +89,7 @@ public sealed class DynamicEnumValueRenameBuilderTest
     [Fact]
     public void Build_BareEnumDefinitionFormat_RenamesOpenAndCloseTag()
     {
-        // Bare <EnumDefinition> format (e.g. gameobjectcategorytype.xml) — the value IS the XML
+        // Bare <EnumDefinition> format (e.g. gameobjectcategorytype.xml) - the value IS the XML
         // element name; Column is null (see DynamicEnumExtractor.ParseEnumDefinitionFileWithLocations).
         var host = new FakeGameWorkspaceHost();
         host.AddOrUpdate(EnumFileUri,
@@ -106,7 +106,7 @@ public sealed class DynamicEnumValueRenameBuilderTest
         var edits = result.Changes![DocumentUri.From(EnumFileUri)].OrderBy(e => e.Range.Start.Character).ToList();
         Assert.Equal(2, edits.Count);
         Assert.All(edits, e => Assert.Equal("Building", e.NewText));
-        // "\t<Structure>\t0x00000400\t</Structure>" — opening name starts right after '<' at col 2,
+        // "\t<Structure>\t0x00000400\t</Structure>" - opening name starts right after '<' at col 2,
         // closing name starts right after "</" at col 26.
         Assert.Equal(2, edits[0].Range.Start.Character);
         Assert.Equal(2 + "Structure".Length, edits[0].Range.End.Character);
@@ -204,7 +204,7 @@ public sealed class DynamicEnumValueRenameBuilderTest
     public void Build_OriginInLeafLayer_Allowed()
     {
         // Same value, but this time the leaf project's own gameconstants.xml (also rank 1, the
-        // highest rank) defines it — rename must proceed.
+        // highest rank) defines it - rename must proceed.
         var host = new FakeGameWorkspaceHost();
         host.AddOrUpdate(DefUri, "<GameConstants><Armor_Types>Armor_Structure</Armor_Types></GameConstants>", 1);
         var defs = ImmutableDictionary<string, ImmutableDictionary<string, FileOrigin>>.Empty
