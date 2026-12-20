@@ -26,97 +26,41 @@ import { PartBoundary } from "./shared/PartBoundary";
 import {
     GET_SYMBOL_NODE,
     GET_SYMBOL_OUTLINE,
-    GET_SYMBOL_PAGE,
-    GET_SYMBOL_PREVIEW,
-    SET_TILE_LAYOUT,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
-    GetSymbolPageParams,
-    GetSymbolPreviewResult,
-    SymbolFactionCount,
-    SymbolKindCount,
     SymbolOutline,
     SymbolPageSummary,
-    SymbolRelation,
     SymbolRow,
-    TileLayout,
 } from "../protocol/modBrowser";
-import { ColumnFilter } from "./shared/DataTable";
 import { TabStrip } from "./shared/TabStrip";
 import {
     actionChoices,
-    arrangeGroups,
     campaignSetMenu,
-    branchesOf,
-    ColumnFilters,
     columnFiltersActive,
     columnTable,
-    filterActive,
     filteredRows,
     groupColumnLabel,
-    groupIcon,
-    groupSummary,
-    isGenericRelation,
-    isReference,
     keptOnRefresh,
-    kindChoices,
-    factionChoices,
     listColumns,
     isLocalisationList,
     isTextList,
     LANGUAGE_FILES,
     languageAbove,
     listedInPlace,
-    loadedKindCounts,
-    loadedFactionCounts,
-    MAX_TREE_DEPTH,
     menuChoices,
-    nextOffset,
     NO_COLUMN_FILTERS,
-    NO_FILTER,
-    ORIGIN_PIN_PATH,
-    KINDS_PIN_PATH,
-    FACTIONS_PIN_PATH,
-    originsOfPin,
-    pinnedOrigins,
-    restingFilter,
-    restsAt,
     opensOutline,
-    originChoices,
-    originLabel,
     pageLabel,
-    pinnedLevels,
-    pinnedTop,
-    RailBranch,
-    railRelations,
-    reasonLabel,
     rowInertReason,
     rowValueLabel,
-    sameId,
-    SearchFilter,
-    ungroupedLabel,
     valueColumnLabel,
-    walkRail,
-    newTilesNotice,
     pageDefinitionLabel,
-    withoutTile,
 } from "./modBrowserModel";
 import { LocalisationPage } from "./loc/LocalisationPage";
-import {
-    closeTab,
-    NO_TABS,
-    openPreview,
-    pinTab,
-    showTable,
-    Tabs,
-} from "./shared/editorTabs";
+import { closeTab, openPreview, pinTab, showTable } from "./shared/editorTabs";
 import { IconButton } from "./shared/Button";
 import { Icon } from "./shared/Icon";
-import { LIST_SEARCH_DEBOUNCE_MS } from "./shared/useDebounced";
-import { readPanelSize, writePanelSize } from "../shared/panelLayout";
-import { DEFAULT_MAX_ROWS } from "../shared/modBrowserRows";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
-import { treeStep } from "./shared/rovingFocus";
 import {
     moveColumn,
     readColumnLayout,
@@ -124,40 +68,29 @@ import {
     writeColumnWidth,
 } from "./shared/tableColumns";
 import { whenCurrent } from "./shared/whenCurrent";
-import type { SortState } from "./shared/tableSort";
-import { useEdgeResize } from "./shared/useEdgeResize";
 import { useViewPinStore, ViewPinsProvider } from "./shared/viewPins";
 import { useHostMessages, vscodeApi } from "./shared/vscodeApi";
 import { Shell } from "./modBrowser/shell";
 import { ListSearch } from "./modBrowser/ListSearch";
-import { ListPage, NameFilter } from "./modBrowser/ListPage";
+import { columnFilterOf, ListPage } from "./modBrowser/ListPage";
 import { EntryMenu, TabContent } from "./modBrowser/EntryPage";
 import { post, readings, request } from "./modBrowser/host";
+import { RailTree } from "./modBrowser/RailTree";
+import { useBrowserList } from "./modBrowser/useBrowserList";
+import { useBrowserRail } from "./modBrowser/useBrowserRail";
+import { useEntryTabs } from "./modBrowser/useEntryTabs";
 import {
     entryOf,
     type EntryNode,
-    foldKey,
-    type FoldNode,
     groupKey,
     type GroupNode,
     kindOf,
     type ListNode,
-    type Loaded,
-    nodeIcon,
     nodeName,
     onlyFolds,
-    pageRequest,
-    pathOf,
-    pathOfList,
-    railName,
-    type RailItem,
     type RailNode,
-    type RailRow,
-    railTitle,
     relationOf,
     tabKey,
-    toggled,
-    ungroupedKey,
 } from "./modBrowser/railModel";
 import type {
     ModBrowserToWebview,
@@ -166,9 +99,6 @@ import type {
     ModBrowserTarget,
 } from "../protocol/panels/modBrowser";
 initPanelLayout(vscodeApi);
-
-/** The rail's remembered width, as every panel keeps its own. */
-const RAIL_WIDTH_KEY = "modBrowser.rail";
 
 /** An open context menu of a campaign set (#386). */
 interface SetMenu {
@@ -195,165 +125,27 @@ interface Menu {
 
 // ── state ──────────────────────────────────────────────────────────────────
 
-type Filter = SearchFilter;
-
 function App(): React.JSX.Element {
     const [outline, setOutline] = useState<SymbolOutline | null>(null);
     /** The outline shown, for the message handler, which outlives every render. */
     const shownOutline = useRef<SymbolOutline | null>(null);
     const [summary, setSummary] = useState<GetSymbolOutlineResult | null>(null);
-    /**
-     * The pills' pins, as the project's view state keeps them (#381): the Origin pill's projects by
-     * name, the Behaves like pill's kinds, the Affiliation pill's factions (#286). Every list without
-     * a pick of its own starts at them.
-     */
+    /** The pills' pins, as the project's view state keeps them (#381). */
     const pins = useViewPinStore(request);
-    const originPin = pins.at(ORIGIN_PIN_PATH);
-    const kindsPin = pins.at(KINDS_PIN_PATH);
-    const factionsPin = pins.at(FACTIONS_PIN_PATH);
     /** The outline the summary is of: a target waits for its own outline's (#386). */
     const [summaryOf, setSummaryOf] = useState<SymbolOutline | null>(null);
     /** An entry a command asked the browser to go to, until the outline it is in is listed. */
     const [target, setTarget] = useState<ModBrowserTarget | null>(null);
-    /** What is selected - in the rail and, when it is one of its rows, in the table. */
-    const [current, setCurrent] = useState<RailNode | null>(null);
-    /** The list the table's tab shows. */
-    const [tableList, setTableList] = useState<ListNode | null>(null);
-    const [tabs, setTabs] = useState<Tabs<EntryNode>>(NO_TABS);
-    /** The language each open grid shows alone (#386): the one its file was opened beneath, or none. */
-    const [gridLanguage, setGridLanguage] = useState<
-        Record<string, string | null>
-    >({});
-    const [expanded, setExpanded] = useState<Set<string>>(new Set());
-    /**
-     * Every list's loaded rows, the table's among them. The rail draws a list's children from here,
-     * so a list keeps its rows - searched and paged as the table left them - after the table moves
-     * on to one of its entries or their relations.
-     */
-    const [loaded, setLoaded] = useState<Record<string, Loaded>>({});
-    const [nodes, setNodes] = useState<Record<string, GetSymbolNodeResult>>({});
-    /** Each opened entry's preview, by its tab. */
-    const [previews, setPreviews] = useState<
-        Record<string, GetSymbolPreviewResult>
-    >({});
-    /** Whether the open entry's page is being arranged (#347); left when another tab opens. */
-    const [arranging, setArranging] = useState(false);
-    /** The latest layout save: an answer to an older one never overwrites what was changed since. */
-    const layoutSaves = useRef(0);
-    // Arranging is of the entry on screen: another tab leaves it.
-    useEffect(() => setArranging(false), [tabs.active]);
-    const [kinds, setKinds] = useState<SymbolKindCount[]>([]);
-    const [factions, setFactions] = useState<SymbolFactionCount[]>([]);
-    const [loading, setLoading] = useState(false);
-    /**
-     * Each list's search, by its key: going back to a list finds it as it was left, with the same
-     * rows the rail draws for it.
-     */
-    const [filters, setFilters] = useState<Record<string, Filter>>({});
-    /** A list's pattern as typed, by its key, until the typing settles and it is the search's. */
-    const [drafts, setDrafts] = useState<Record<string, string>>({});
-    const typing = useRef(new Map<string, number>());
-    /** Each table's column filters, by its list's key: over the rows it has loaded (#387). */
-    const [columnFilters, setColumnFilters] = useState<
-        Record<string, ColumnFilters>
-    >({});
-    const [searchOpen, setSearchOpen] = useState(false);
-    /** The last request for each list's rows, by its key: an answer overtaken by another is dropped. */
-    const asked = useRef(new Map<string, number>());
-    /** The list the table shows, by its key: what another list's answer must not touch. */
-    const shownList = useRef<string | null>(null);
-    /**
-     * How many rows a list opens with and one request asks for, as the setting says; null loads every
-     * list whole (#378).
-     */
-    const [maxRows, setMaxRows] = useState<number | null>(DEFAULT_MAX_ROWS);
-    /** It as a request's limit, which a list loaded whole goes without. */
-    const limit = useRef<number>(undefined);
-    limit.current = maxRows ?? undefined;
-    /**
-     * The most rows each list has had loaded, by its key: a search that holds fewer takes rows away, and
-     * once it is cleared they are loaded again (#379).
-     */
-    const mostRows = useRef(new Map<string, number>());
-    /** Set by a changed setting: the next load starts over at the new number instead of keeping the rows (#379). */
-    const startOver = useRef(false);
-    /** Each list's sort, by its key, as its header was last clicked; sorted on the server. */
-    const [sorts, setSorts] = useState<Record<string, SortState>>({});
-    /** Bumped when a table's columns are sized or moved: the layout is read from the size store. */
-    const [, setColumnsMoved] = useState(0);
     const [refreshed, setRefreshed] = useState(0);
     const [menu, setMenu] = useState<Menu | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
     const [setMenuAt, setSetMenuAt] = useState<SetMenu | null>(null);
     const closeSetMenu = useCallback(() => setSetMenuAt(null), []);
-    /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
-    const [focusKey, setFocusKey] = useState<string | null>(null);
-    const railRef = useRef<HTMLElement>(null);
     // What the editor's Go to Definition command does here, as the browser stands at the last draw.
     const definitionAtKeys = useRef<() => void>(() => undefined);
-    /** How many levels of the topmost row's path the rail pins, by its height. */
-    const [pinned, setPinned] = useState(0);
-    /** The node to be brought into sight once the rail lists it, by its key. */
-    const [revealing, setRevealing] = useState<string | null>(null);
-    /** The rail's visible rows, as they were last drawn. */
-    const shownRows = useRef<RailRow[]>([]);
-    // The rail is dragged by its right edge, and its width is kept.
-    const railWidth = useEdgeResize(
-        readPanelSize(RAIL_WIDTH_KEY, 260),
-        160,
-        640,
-        "e",
-        (width) => writePanelSize(RAIL_WIDTH_KEY, width),
-    );
-
-    useHostMessages<ModBrowserToWebview>((msg) => {
-        if (
-            msg.type === "outline" &&
-            msg.outline &&
-            opensOutline(shownOutline.current, msg.outline)
-        ) {
-            shownOutline.current = msg.outline;
-            setOutline(msg.outline);
-            setCurrent(null);
-            setTableList(null);
-            setTabs(NO_TABS);
-            setExpanded(new Set());
-            setLoaded({});
-            setNodes({});
-            setPreviews({});
-            setFilters({});
-            setColumnFilters({});
-            setSorts({});
-            setDrafts({});
-            typing.current.forEach((timer) => window.clearTimeout(timer));
-            typing.current.clear();
-            mostRows.current.clear();
-        }
-        // The index changed: what was loaded may be stale, so it is asked again.
-        if (msg.type === "refresh") {
-            readings.forget();
-            setRefreshed((n) => n + 1);
-        }
-        // The setting changed: what was loaded is asked for again by its new number. The first
-        // one comes before the outline, with nothing loaded.
-        if (msg.type === "maxRows") {
-            setMaxRows(msg.maxRows);
-            if (shownOutline.current !== null) {
-                startOver.current = true;
-                setRefreshed((n) => n + 1);
-            }
-        }
-        if (msg.type === "goTo" && msg.target) {
-            setTarget(msg.target);
-        }
-        if (msg.type === "definition") {
-            definitionAtKeys.current();
-        }
-    });
-    useEffect(() => {
-        post({ type: "ready" });
-    }, []);
-
+    const layers = summary?.layers ?? [];
+    const lists = useBrowserList({ pins, layers, refreshed });
+    const list = lists.list;
     const tops = useMemo<ListNode[]>(
         () =>
             (summary?.pages ?? []).map((p) => ({
@@ -367,6 +159,70 @@ function App(): React.JSX.Element {
             })),
         [summary],
     );
+    // The rail is there once something is listed.
+    const rail = useBrowserRail({
+        tops,
+        listed: outline !== null && summary !== null && list !== null,
+        lists,
+        later: () => ({ select, openEntry, showList }),
+    });
+    const {
+        tabs,
+        setTabs,
+        gridLanguage,
+        setGridLanguage,
+        previews,
+        setPreviews,
+        arranging,
+        setArranging,
+        fetchPreview,
+        removeTile,
+        activeTab,
+        activePreview,
+        newTiles,
+        arrangement,
+        reset: closeTabs,
+    } = useEntryTabs();
+
+    const { setCurrent, setExpanded } = rail;
+    const { setList } = lists;
+
+    useHostMessages<ModBrowserToWebview>((msg) => {
+        if (
+            msg.type === "outline" &&
+            msg.outline &&
+            opensOutline(shownOutline.current, msg.outline)
+        ) {
+            shownOutline.current = msg.outline;
+            setOutline(msg.outline);
+            lists.reset();
+            rail.reset();
+            closeTabs();
+        }
+        // The index changed: what was loaded may be stale, so it is asked again.
+        if (msg.type === "refresh") {
+            readings.forget();
+            setRefreshed((n) => n + 1);
+        }
+        // The setting changed: what was loaded is asked for again by its new number. The first
+        // one comes before the outline, with nothing loaded.
+        if (msg.type === "maxRows") {
+            lists.setMaxRows(msg.maxRows);
+            if (shownOutline.current !== null) {
+                lists.restartRows();
+                setRefreshed((n) => n + 1);
+            }
+        }
+        if (msg.type === "goTo" && msg.target) {
+            setTarget(msg.target);
+        }
+        if (msg.type === "definition") {
+            definitionAtKeys.current();
+        }
+    });
+    useEffect(() => {
+        post({ type: "ready" });
+    }, []);
 
     useEffect(() => {
         if (outline === null) {
@@ -393,371 +249,24 @@ function App(): React.JSX.Element {
                         trail: [],
                     };
                     setCurrent((open) => open ?? firstList);
-                    setTableList((open) => open ?? firstList);
+                    setList((open) => open ?? firstList);
                     setExpanded((open) => new Set(open).add(first.page));
                 }
             },
         );
-    }, [outline, refreshed]);
-
-    const list = tableList;
-    shownList.current = list?.key ?? null;
-
-    /**
-     * Scrolls the rail until a row stands in its own place in sight, below what is pinned above it. From
-     * under the pinned rows (`above`), from past either edge (`nearest`), or into the middle where it is
-     * past one (`centre`).
-     */
-    const bringIntoSight = (
-        index: number,
-        depth: number,
-        from: "above" | "nearest" | "centre",
-    ): void => {
-        const rail = railRef.current;
-        const row = rail?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-        if (!rail || !row?.parentElement) {
-            return;
-        }
-        // Its branch's place: the row's own is where it is pinned.
-        const top =
-            row.parentElement.getBoundingClientRect().top -
-            rail.getBoundingClientRect().top;
-        const first = pinnedTop(Math.min(depth, pinned));
-        const last = rail.clientHeight - row.offsetHeight;
-        if (top >= first && (top <= last || from === "above")) {
-            return;
-        }
-        rail.scrollTop +=
-            top - (from === "centre" ? last / 2 : top < first ? first : last);
-    };
-
-    // The rail is there once something is listed, and pins as many levels as its height has room for.
-    const listed = outline !== null && summary !== null && list !== null;
-    useEffect(() => {
-        const rail = railRef.current;
-        if (!rail || typeof ResizeObserver === "undefined") {
-            return;
-        }
-        const observer = new ResizeObserver(() =>
-            setPinned(pinnedLevels(rail.clientHeight)),
-        );
-        observer.observe(rail);
-        return () => observer.disconnect();
-    }, [listed]);
-
-    // What led to the node is loaded as it unfolds, so the row may come some renders later.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- Looked for after every render until the row is there; finding it ends the search, so it cannot chain.
-    useEffect(() => {
-        const index = shownRows.current.findIndex((r) => r.key === revealing);
-        if (revealing === null || index < 0) {
-            return;
-        }
-        setRevealing(null);
-        bringIntoSight(index, shownRows.current[index].depth, "centre");
-    });
-    /** The pinned origins, as the pill's values; null while nothing is pinned. */
-    const originsPinned = originsOfPin(originPin, summary?.layers ?? []);
-    /** The search a list without one of its own is at, and the plate's reset goes back to. */
-    const restingOf = (node: ListNode | null): Filter =>
-        restsAt(
-            restingFilter(originsPinned, kindsPin, factionsPin),
-            node?.parent !== undefined,
-        );
-    const resting = restingOf(list);
-    const filter = (list && filters[list.key]) ?? resting;
-    const sort = list ? sorts[list.key] : undefined;
-    const columnFilter = (list && columnFilters[list.key]) ?? NO_COLUMN_FILTERS;
-    // What the search asks the server for; the mode is no part of it without a pattern.
-    const searched = JSON.stringify([
-        filter.query,
-        filter.query === "" ? "" : filter.mode,
-        filter.kinds,
-        filter.factions,
-        filter.origins,
-    ]);
-
-    const load = useCallback(
-        /** Loads a page from `offset`, and on page by page until `upTo` rows are there: no end for Load all. */
-        async (
-            node: ListNode,
-            applied: Filter,
-            sorted: SortState | undefined,
-            offset: number,
-            upTo = 0,
-        ) => {
-            setLoading(true);
-            const turn = (asked.current.get(node.key) ?? 0) + 1;
-            asked.current.set(node.key, turn);
-            let at: number | null = offset;
-            while (at !== null) {
-                const from: number = at;
-                const result = await request(
-                    GET_SYMBOL_PAGE,
-                    pageRequest(node, applied, sorted, limit.current, from),
-                );
-                // The search, the sort or the index has moved on while this was on its way.
-                if (asked.current.get(node.key) !== turn) {
-                    return;
-                }
-                const rows = result?.rows ?? [];
-                const total = result?.total ?? 0;
-                mostRows.current.set(
-                    node.key,
-                    Math.max(
-                        mostRows.current.get(node.key) ?? 0,
-                        from + rows.length,
-                    ),
-                );
-                setLoaded((known) => ({
-                    ...known,
-                    [node.key]: {
-                        rows:
-                            from === 0
-                                ? rows
-                                : [...(known[node.key]?.rows ?? []), ...rows],
-                        total,
-                    },
-                }));
-                // Another list is on the table: the kinds, the factions and the waiting are its own,
-                // and what is left of this one is not asked for.
-                if (shownList.current !== node.key) {
-                    return;
-                }
-                setKinds(result?.kinds ?? []);
-                setFactions(result?.factions ?? []);
-                at = nextOffset(from, rows.length, total, upTo);
-            }
-            setLoading(false);
-        },
-        [],
-    );
-
-    useEffect(() => {
-        if (list !== null) {
-            // As many rows as the list ever had come back, those Load more added included, unless the
-            // setting changed (#379).
-            if (startOver.current) {
-                mostRows.current.clear();
-                startOver.current = false;
-            }
-            const keep = mostRows.current.get(list.key) ?? 0;
-            void load(list, filter, sort, 0, keep);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- The list by its key and the filter by what it asks the server for: a new object for the same list must not reload it.
-    }, [list?.key, searched, sort, refreshed, load]);
-
-    const shownOf = (node: ListNode): Loaded =>
-        loaded[node.key] ?? { rows: [], total: 0 };
-    const { rows, total } = list ? shownOf(list) : { rows: [], total: 0 };
-
-    /**
-     * A part of an entry in its relation's place: its one entry, named for what it is to its owner,
-     * once it is loaded. Until then, and for a part with nothing in it, the relation itself.
-     */
-    const partOr = (relation: ListNode): RailNode => {
-        const row = relation.part ? shownOf(relation).rows[0] : undefined;
-        return row
-            ? { ...entryOf(relation, row), as: relation.label }
-            : relation;
-    };
-
-    const childrenOf = (node: RailItem): RailItem[] => {
-        if (node.kind === "group") {
-            return node.rows.map((row) => entryOf(node.list, row));
-        }
-        // What a relation listed in place holds is the entry's own: its rows come first, with no
-        // node of the relation between. Until they are loaded, and for what is left once more rows
-        // exist than the rail holds, the relation's own node stands.
-        const held = (entry: EntryNode, relations: SymbolRelation[]) =>
-            relations.flatMap((r): RailItem[] => {
-                const relation = relationOf(entry, r);
-                if (!listedInPlace(r) || !loaded[relation.key]) {
-                    return [partOr(relation)];
-                }
-                const rows = shownOf(relation).rows.map((row) =>
-                    entryOf(relation, row),
-                );
-                return moreOf(relation) > 0 ? [...rows, relation] : rows;
-            });
-        if (node.kind === "fold") {
-            return held(node.entry, node.relations);
-        }
-        if (node.kind === "entry") {
-            // The entry's dossier first; what every entry has, folded into Relations, last.
-            const { dossier, relations, count } = railRelations(
-                nodes[node.key]?.relations ?? [],
-            );
-            const fold: FoldNode[] =
-                relations.length > 0
-                    ? [
-                          {
-                              kind: "fold",
-                              key: foldKey(node),
-                              label: l10n.t("Relations"),
-                              count,
-                              entry: node,
-                              relations,
-                          },
-                      ]
-                    : [];
-            return [...held(node, dossier), ...fold];
-        }
-        // A list whose rows come in groups lists the groups, each with its rows beneath it. The
-        // rows of no group stay at the list's own level, unless the list gives them a node of
-        // their own - the campaigns of no campaign set.
-        const shown = shownOf(node).rows;
-        const groups = arrangeGroups(node.page, node.parent?.relation, shown);
-        const ungrouped = ungroupedLabel(node.page, node.parent?.relation);
-        const groupOf = (
-            key: string,
-            label: string,
-            members: SymbolRow[],
-            /** Whether the group is a named one; false for the rows of no group. */
-            named: boolean,
-        ): GroupNode => ({
-            kind: "group",
-            key,
-            label,
-            count: members.length,
-            summary: groupSummary(
-                node.page,
-                node.parent?.relation,
-                members,
-                named,
-            ),
-            title: named ? undefined : l10n.t("No Campaign_Set"),
-            named,
-            icon: groupIcon(node.page, node.parent?.relation, named),
-            list: node,
-            rows: members,
-        });
-        return groups.length === 0
-            ? shown.map((row) => entryOf(node, row))
-            : groups.flatMap((group): RailItem[] =>
-                  group.name !== null
-                      ? [
-                            groupOf(
-                                groupKey(node, group.name),
-                                group.name,
-                                group.rows,
-                                true,
-                            ),
-                        ]
-                      : ungrouped === undefined
-                        ? group.rows.map((row) => entryOf(node, row))
-                        : [
-                              groupOf(
-                                  ungroupedKey(node),
-                                  ungrouped,
-                                  group.rows,
-                                  false,
-                              ),
-                          ],
-              );
-    };
-
-    const moreOf = (node: ListNode): number => {
-        const shown = shownOf(node);
-        return Math.max(0, shown.total - shown.rows.length);
-    };
-
-    /** A list's pattern as typed is dropped: what is shown is its search's. */
-    const dropDraft = (key: string): void => {
-        window.clearTimeout(typing.current.get(key));
-        typing.current.delete(key);
-        setDrafts((known) => {
-            const rest = { ...known };
-            delete rest[key];
-            return rest;
-        });
-    };
-
-    /** The entry opened on the server - its relations and actions - asked for once per path. */
-    const fetchNode = async (
-        node: EntryNode,
-        again = false,
-    ): Promise<GetSymbolNodeResult | null> => {
-        if (!node.row.page) {
-            return null;
-        }
-        const known = nodes[node.key];
-        if (known && !again) {
-            return known;
-        }
-        const result = await request(GET_SYMBOL_NODE, {
-            page: node.page,
-            id: node.row.id,
-            path: pathOf(node),
-        });
-        if (result) {
-            setNodes((known) => ({ ...known, [node.key]: result }));
-            // A part stands in its relation's place, and so do the rows of a relation listed in
-            // place: both are asked for with their owner.
-            for (const relation of result.relations) {
-                if (
-                    (relation.part && relation.count) ||
-                    listedInPlace(relation)
-                ) {
-                    void fetchList(relationOf(node, relation), again);
-                }
-            }
-        }
-        return result;
-    };
-
-    const fetchList = async (node: ListNode, again = false): Promise<void> => {
-        if (loaded[node.key] && !again) {
-            return;
-        }
-        const result = await request(
-            GET_SYMBOL_PAGE,
-            pageRequest(
-                node,
-                filters[node.key] ?? restingOf(node),
-                sorts[node.key],
-                limit.current,
-            ),
-        );
-        setLoaded((known) => ({
-            ...known,
-            [node.key]: {
-                rows: result?.rows ?? [],
-                total: result?.total ?? 0,
-            },
-        }));
-    };
-
-    const expand = (node: { key: string }, open: boolean) =>
-        setExpanded((keys) => {
-            const next = new Set(keys);
-            if (open) {
-                next.add(node.key);
-            } else {
-                next.delete(node.key);
-            }
-            return next;
-        });
-
-    const toggle = (node: RailItem) => {
-        const open = !expanded.has(node.key);
-        expand(node, open);
-        if (open && node.kind === "entry") {
-            void fetchNode(node);
-        } else if (open && node.kind === "list") {
-            void fetchList(node);
-        }
-    };
+        // The hooks hand out their state setters, which never change.
+    }, [outline, refreshed, setCurrent, setList, setExpanded]);
 
     /** The table's tab shows a list, with the search that list was left with. */
     const showList = (list: ListNode) => {
-        setTableList(list);
+        lists.setList(list);
         setTabs((open) => showTable(open));
     };
 
     const select = (node: RailNode) => {
         if (node.kind === "list") {
             showList(node);
-            expand(node, true);
+            rail.expand(node, true);
         } else {
             // The file of the grid that is open, picked beneath another of its languages: the grid is
             // re-aimed where it stands, with what is staged in it, instead of being left (#386).
@@ -765,7 +274,7 @@ function App(): React.JSX.Element {
             if (
                 open !== undefined &&
                 tabKey(open) === tabKey(node) &&
-                nodes[open.key]?.grid
+                rail.nodes[open.key]?.grid
             ) {
                 void openEntry(node);
                 return;
@@ -777,12 +286,12 @@ function App(): React.JSX.Element {
                 showList(home);
                 // A row of a group is under its group in the rail, which opens to show it.
                 if (node.row.group) {
-                    expand({ key: groupKey(home, node.row.group) }, true);
+                    rail.expand({ key: groupKey(home, node.row.group) }, true);
                 }
             }
-            void fetchNode(node);
+            void rail.fetchNode(node);
         }
-        setCurrent(node);
+        rail.setCurrent(node);
     };
 
     /** Goes to where a row's definition is, for one that names a place rather than a page. */
@@ -805,7 +314,7 @@ function App(): React.JSX.Element {
             goToRow(node.row);
             return;
         }
-        const opened = await fetchNode(node);
+        const opened = await rail.fetchNode(node);
         if (opened?.open?.reason) {
             select(node);
             return;
@@ -813,13 +322,13 @@ function App(): React.JSX.Element {
         if (opened?.opens) {
             const held = await heldBy(node, opened, opened.opens.id);
             if (held) {
-                expand(node, true);
+                rail.expand(node, true);
                 await openEntry(held);
             }
             return;
         }
-        expand(node, true);
-        setCurrent(node);
+        rail.expand(node, true);
+        rail.setCurrent(node);
         setTabs((known) => openPreview(known, tabKey(node), node));
         // A localisation file's tab is the grid, which reads the file itself.
         if (opened?.grid) {
@@ -842,132 +351,12 @@ function App(): React.JSX.Element {
     ): Promise<EntryNode | undefined> => {
         for (const relation of opened.relations.filter(listedInPlace)) {
             const list = relationOf(node, relation);
-            const row = await rowOf(list, id);
+            const row = await lists.rowOf(list, id);
             if (row) {
                 return entryOf(list, row);
             }
         }
         return undefined;
-    };
-
-    /** The entry's preview, asked for once per entry, and again when the index has changed (`again`). */
-    const fetchPreview = async (
-        node: EntryNode,
-        again = false,
-    ): Promise<void> => {
-        const key = tabKey(node);
-        if (previews[key] && !again) {
-            return;
-        }
-        const result = await request(GET_SYMBOL_PREVIEW, {
-            page: node.page,
-            id: node.row.id,
-        });
-        setPreviews((known) => ({
-            ...known,
-            [key]: result ?? { adapter: null, tiles: [] },
-        }));
-    };
-
-    /**
-     * Takes a removed tile out of the page's saved layout (#347). The layout is the page's, so every
-     * open entry of that page is asked for again; the one on screen first.
-     */
-    /**
-     * Keeps a layout as the page's, or resets the page with none (#347). The open preview takes it
-     * at once; the layout is the page's, so every open entry of that page is then asked for again,
-     * the one on screen first.
-     */
-    const saveLayout = async (
-        node: EntryNode,
-        preview: GetSymbolPreviewResult,
-        layout: TileLayout | null,
-    ): Promise<void> => {
-        if (!preview.page) {
-            return;
-        }
-        const key = tabKey(node);
-        const save = ++layoutSaves.current;
-        if (layout) {
-            setPreviews((known) => ({
-                ...known,
-                [key]: {
-                    ...(known[key] ?? preview),
-                    layout,
-                    columns: layout.columns,
-                    saved: true,
-                },
-            }));
-        }
-        await request(SET_TILE_LAYOUT, { page: preview.page, layout });
-        if (save !== layoutSaves.current) {
-            return;
-        }
-        setPreviews((known) =>
-            Object.fromEntries(
-                Object.entries(known).filter(
-                    ([k, p]) => k === key || p.page !== preview.page,
-                ),
-            ),
-        );
-        await fetchPreview(node, true);
-    };
-
-    /** Takes a removed tile out of the page's saved layout (#347). */
-    const removeTile = (
-        node: EntryNode,
-        preview: GetSymbolPreviewResult,
-        id: string,
-    ): Promise<void> =>
-        preview.layout
-            ? saveLayout(node, preview, withoutTile(preview.layout, id))
-            : Promise.resolve();
-
-    /**
-     * A row of a list by its id, with the rows it was found among loaded as the list's (#386). A long
-     * list at the top is searched for it by name, as a reader would, and keeps that search.
-     */
-    const rowOf = async (
-        node: ListNode,
-        id: string,
-    ): Promise<SymbolRow | undefined> => {
-        const asked: GetSymbolPageParams = {
-            page: node.page,
-            parent: node.parent,
-            path: pathOfList(node),
-            limit: limit.current,
-        };
-        let result = await request(GET_SYMBOL_PAGE, asked);
-        let row = result?.rows.find((r) => sameId(r.id, id));
-        if (row === undefined && result !== null && node.parent === undefined) {
-            const searched: Filter = { ...NO_FILTER, query: id };
-            result = await request(GET_SYMBOL_PAGE, { ...asked, query: id });
-            row = result?.rows.find((r) => sameId(r.id, id));
-            if (row !== undefined) {
-                setFilters((known) => ({ ...known, [node.key]: searched }));
-                dropDraft(node.key);
-            }
-        } else if (
-            row !== undefined &&
-            filterActive(filters[node.key] ?? restingOf(node))
-        ) {
-            // Found among all the rows: a search left on the list, or the pin, would list others.
-            setFilters((known) => ({ ...known, [node.key]: NO_FILTER }));
-            dropDraft(node.key);
-        }
-        if (row !== undefined && result) {
-            const found = result;
-            // A column filter would hide the entry gone to.
-            setColumnFilters((known) => ({
-                ...known,
-                [node.key]: NO_COLUMN_FILTERS,
-            }));
-            setLoaded((known) => ({
-                ...known,
-                [node.key]: { rows: found.rows, total: found.total },
-            }));
-        }
-        return row;
     };
 
     /**
@@ -1016,22 +405,22 @@ function App(): React.JSX.Element {
         let entry: EntryNode | undefined;
         for (const [at, step] of to.steps.entries()) {
             if (entry !== undefined) {
-                const held = (await fetchNode(entry))?.relations.find(
+                const held = (await rail.fetchNode(entry))?.relations.find(
                     (r) => r.relation === step.relation,
                 );
                 if (held === undefined) {
                     break;
                 }
-                expand(entry, true);
+                rail.expand(entry, true);
                 list = relationOf(entry, held);
             }
-            const row = await rowOf(list, step.id);
+            const row = await lists.rowOf(list, step.id);
             if (row === undefined) {
                 break;
             }
-            expand(list, true);
+            rail.expand(list, true);
             if (row.group) {
-                expand({ key: groupKey(list, row.group) }, true);
+                rail.expand({ key: groupKey(list, row.group) }, true);
             }
             entry = entryOf(list, row);
             if (at === to.steps.length - 1) {
@@ -1041,43 +430,6 @@ function App(): React.JSX.Element {
             }
         }
         select(entry ?? list);
-    };
-
-    /**
-     * Goes to a node in the rail: what led to it unfolds, and it is selected and brought into sight.
-     * The page keeps what it shows.
-     */
-    const revealInTree = async (node: RailNode): Promise<void> => {
-        for (const [at, step] of node.trail.entries()) {
-            const next = node.trail[at + 1] ?? node;
-            if (step.kind === "entry") {
-                await fetchNode(step);
-                if (
-                    next.kind === "list" &&
-                    next.parent &&
-                    isGenericRelation(next.parent.relation)
-                ) {
-                    expand({ key: foldKey(step) }, true);
-                }
-            } else if (next.kind === "entry") {
-                const { row } = next;
-                if (!shownOf(step).rows.some((r) => sameId(r.id, row.id))) {
-                    await rowOf(step, row.id);
-                }
-                expand(
-                    {
-                        key: row.group
-                            ? groupKey(step, row.group)
-                            : ungroupedKey(step),
-                    },
-                    true,
-                );
-            }
-            expand(step, true);
-        }
-        setCurrent(node);
-        setFocusKey(node.key);
-        setRevealing(node.key);
     };
 
     useEffect(() => {
@@ -1108,12 +460,12 @@ function App(): React.JSX.Element {
         if (action === "open") {
             await openEntry(node);
         } else if (action === "reveal") {
-            const file = (await fetchNode(node))?.file;
+            const file = (await rail.fetchNode(node))?.file;
             if (file) {
                 post({ type: "reveal", path: file });
             }
         } else if (action === "definition") {
-            const location = (await fetchNode(node))?.location;
+            const location = (await rail.fetchNode(node))?.location;
             if (location) {
                 post({
                     type: "openLocation",
@@ -1123,7 +475,7 @@ function App(): React.JSX.Element {
             }
         } else if (FILE_ACTIONS.has(action)) {
             // Of a set of language files, the one in the language the entry is listed under.
-            const path = node.row.file ?? (await fetchNode(node))?.file;
+            const path = node.row.file ?? (await rail.fetchNode(node))?.file;
             if (path) {
                 post({ type: "runFile", action, path });
             }
@@ -1135,7 +487,7 @@ function App(): React.JSX.Element {
                 name: node.row.name,
                 objectType: node.row.type,
                 // A story's graph is opened for the story the entry is, which its node says.
-                story: (await fetchNode(node))?.story,
+                story: (await rail.fetchNode(node))?.story,
             });
         }
     };
@@ -1147,162 +499,7 @@ function App(): React.JSX.Element {
         anchor: number,
     ) => {
         setMenu({ x, y, node, anchor });
-        void fetchNode(node);
-    };
-
-    const layers = summary?.layers ?? [];
-
-    /**
-     * A column's filter in the table's header: over the loaded rows, applied at once and without
-     * asking the server (#387). The type has none: a list holds one type, or its entries' types are
-     * what the relation is.
-     */
-    const filterOfColumn = (
-        column: string,
-        applied: ColumnFilters,
-        apply: (next: ColumnFilters) => void,
-    ): ColumnFilter | undefined => {
-        switch (column) {
-            case "name":
-                return {
-                    active: applied.name !== "",
-                    content: (
-                        <NameFilter
-                            value={applied.name}
-                            onApply={(name) => apply({ ...applied, name })}
-                        />
-                    ),
-                };
-            case "kinds": {
-                const choices = kindChoices(
-                    loadedKindCounts(rows, kinds),
-                    applied.kinds,
-                );
-                return {
-                    active: applied.kinds.length > 0,
-                    reason:
-                        choices.length === 0
-                            ? l10n.t("Only a game object behaves like a kind")
-                            : undefined,
-                    content: (
-                        <span className="tag-row">
-                            {choices.map((k) => (
-                                <button
-                                    key={k.kind}
-                                    type="button"
-                                    className="tag"
-                                    aria-pressed={applied.kinds.includes(
-                                        k.kind,
-                                    )}
-                                    disabled={k.disabled}
-                                    title={
-                                        k.disabled
-                                            ? l10n.t("None loaded")
-                                            : undefined
-                                    }
-                                    onClick={() =>
-                                        apply({
-                                            ...applied,
-                                            kinds: toggled(
-                                                applied.kinds,
-                                                k.kind,
-                                            ),
-                                        })
-                                    }
-                                >
-                                    {k.label}
-                                </button>
-                            ))}
-                        </span>
-                    ),
-                };
-            }
-            case "factions": {
-                const choices = factionChoices(
-                    loadedFactionCounts(rows, factions),
-                    applied.factions,
-                );
-                return {
-                    active: applied.factions.length > 0,
-                    reason:
-                        choices.length === 0
-                            ? l10n.t("No affiliations loaded")
-                            : undefined,
-                    content: (
-                        <span className="tag-row">
-                            {choices.map((f) => (
-                                <button
-                                    key={f.faction}
-                                    type="button"
-                                    className="tag"
-                                    aria-pressed={applied.factions.includes(
-                                        f.faction,
-                                    )}
-                                    disabled={f.disabled}
-                                    title={
-                                        f.disabled
-                                            ? l10n.t("None loaded")
-                                            : undefined
-                                    }
-                                    onClick={() =>
-                                        apply({
-                                            ...applied,
-                                            factions: toggled(
-                                                applied.factions,
-                                                f.faction,
-                                            ),
-                                        })
-                                    }
-                                >
-                                    {f.label}
-                                </button>
-                            ))}
-                        </span>
-                    ),
-                };
-            }
-            case "origin":
-                return {
-                    active: applied.origins.length > 0,
-                    content: (
-                        <span className="tag-row">
-                            {originChoices(layers).map((o) => (
-                                <button
-                                    key={o}
-                                    type="button"
-                                    className="tag"
-                                    aria-pressed={applied.origins.includes(o)}
-                                    onClick={() =>
-                                        apply({
-                                            ...applied,
-                                            origins: toggled(
-                                                applied.origins,
-                                                o,
-                                            ),
-                                        })
-                                    }
-                                >
-                                    {originLabel(o, null, layers)}
-                                </button>
-                            ))}
-                        </span>
-                    ),
-                };
-            case "type":
-                return {
-                    active: false,
-                    reason: l10n.t("No filter for the type"),
-                    content: null,
-                };
-            case "value":
-                return {
-                    active: false,
-                    reason: l10n.t("No filter for the value"),
-                    content: null,
-                };
-            default:
-                return undefined;
-        }
+        void rail.fetchNode(node);
     };
 
     // The index changed: what the rail shows is asked for again in its place, so the tree keeps
@@ -1312,7 +509,7 @@ function App(): React.JSX.Element {
         if (refreshed === 0) {
             return;
         }
-        const open = shownRows.current.filter(
+        const open = rail.shownRows.current.filter(
             (row) => row.open && row.more === undefined && !onlyFolds(row.node),
         );
         const shown = open.flatMap((row) =>
@@ -1320,14 +517,14 @@ function App(): React.JSX.Element {
                 ? [
                       row.node.key,
                       // What stands in a relation's place is loaded under the relation's own key.
-                      ...(nodes[row.node.key]?.relations ?? []).map(
+                      ...(rail.nodes[row.node.key]?.relations ?? []).map(
                           (r) => relationOf(row.node as EntryNode, r).key,
                       ),
                   ]
                 : [row.node.key],
         );
-        if (tableList) {
-            shown.push(tableList.key);
+        if (list) {
+            shown.push(list.key);
         }
         // An entry open in a tab keeps what it shows, and is asked for again in its place: its
         // preview used to be dropped here and never asked for again, which left the tab on
@@ -1338,21 +535,21 @@ function App(): React.JSX.Element {
         // file changes the index, and the next menu used to lose its items under the pointer.
         if (menu) {
             shown.push(menu.node.key);
-            void fetchNode(menu.node, true);
+            void rail.fetchNode(menu.node, true);
         }
-        setLoaded((known) => keptOnRefresh(known, shown));
-        setNodes((known) => keptOnRefresh(known, shown));
+        lists.setLoaded((known) => keptOnRefresh(known, shown));
+        rail.setNodes((known) => keptOnRefresh(known, shown));
         setPreviews((known) => keptOnRefresh(known, opened.map(tabKey)));
         for (const { node } of open) {
             if (node.kind === "entry") {
-                void fetchNode(node, true);
+                void rail.fetchNode(node, true);
             } else if (node.kind === "list") {
-                void fetchList(node, true);
+                void lists.fetchList(node, true);
             }
         }
         for (const entry of opened) {
-            void fetchNode(entry, true);
-            if (!nodes[entry.key]?.grid) {
+            void rail.fetchNode(entry, true);
+            if (!rail.nodes[entry.key]?.grid) {
                 void fetchPreview(entry, true);
             }
         }
@@ -1367,344 +564,19 @@ function App(): React.JSX.Element {
         );
     }
 
-    /** The list's search, changed: the server is asked again. */
-    const applySearch = (key: string, patch: Partial<Filter>): void =>
-        setFilters((known) => ({
-            ...known,
-            [key]: { ...(known[key] ?? resting), ...patch },
-        }));
+    const { rows, total, filter, sort, resting, columnFilter } = lists;
 
-    /** The pattern as typed, and the search's once the typing settles. */
-    const typePattern = (query: string): void => {
-        const { key } = list;
-        dropDraft(key);
-        setDrafts((known) => ({ ...known, [key]: query }));
-        typing.current.set(
-            key,
-            window.setTimeout(() => {
-                applySearch(key, { query });
-                dropDraft(key);
-            }, LIST_SEARCH_DEBOUNCE_MS),
-        );
-    };
-
-    /** The list's search back to where it rests: nothing, or the pin. The mode stays: it narrows nothing by itself. */
-    const resetSearch = (): void => {
-        dropDraft(list.key);
-        applySearch(list.key, { ...resting, mode: filter.mode });
-    };
-
-    /** Keeps the list's origins as the project's pin, or lets the pin go and the list with it (#381). */
-    const setPin = (origins: readonly string[] | null): void => {
-        const values = origins === null ? null : pinnedOrigins(origins, layers);
-        if (origins === null) {
-            applySearch(list.key, { origins: [] });
-        }
-        pins.set(ORIGIN_PIN_PATH, values);
-    };
-
-    /** Keeps the list's kinds as the project's pin, or lets the pin go and the list with it (#381). */
-    const setKindsPin = (kinds: readonly string[] | null): void => {
-        if (kinds === null) {
-            applySearch(list.key, { kinds: [] });
-        }
-        pins.set(KINDS_PIN_PATH, kinds);
-    };
-
-    /** Keeps the list's factions as the project's pin, or lets the pin go and the list with it (#286). */
-    const setFactionsPin = (picked: readonly string[] | null): void => {
-        if (picked === null) {
-            applySearch(list.key, { factions: [] });
-        }
-        pins.set(FACTIONS_PIN_PATH, picked);
-    };
-
-    const applyColumnFilters = (next: ColumnFilters): void =>
-        setColumnFilters((known) => ({ ...known, [list.key]: next }));
-
-    // The rail, as VS Code's tree: its visible rows in order, one of them focused, keys moving the
-    // focus and the selection with it. It stops at its depth limit: the tree is recursive.
-    const railRows: RailRow[] = walkRail<RailItem>(tops, {
-        isOpen: (node) => expanded.has(node.key),
-        // A group is never without rows: it is there because rows are listed under it.
-        isInert: (node) =>
-            node.kind === "entry"
-                ? rowInertReason(node.row) !== undefined
-                : node.kind === "list" && node.count === 0,
-        children: childrenOf,
-        more: (node) => (node.kind === "list" ? moreOf(node) : 0),
-    }).map((row) => ({
-        ...row,
-        key: row.more === undefined ? row.node.key : `${row.node.key}\nmore`,
-    }));
-    shownRows.current = railRows;
-    const expandable = (row: RailRow): boolean =>
-        row.more === undefined && !row.inert && !row.atLimit;
-    const focused =
-        railRows.find((row) => row.key === focusKey) ??
-        railRows.find((row) => row.key === current?.key) ??
-        railRows[0];
-
-    /** A pinned row, gone to its own place: what folds beneath it leaves the rail there. */
-    const unpin = (row: RailRow): void => {
-        if (row.open && row.depth < pinned) {
-            bringIntoSight(railRows.indexOf(row), row.depth, "above");
-        }
-    };
-
-    /** A row chosen: a list shows in the table - the more row its own list - and an entry is selected. */
-    const chooseRow = (row: RailRow): void => {
-        setFocusKey(row.key);
-        setRevealing(null);
-        unpin(row);
-        if (onlyFolds(row.node)) {
-            // A group and the Relations fold have no page to show: choosing one folds or unfolds it.
-            toggle(row.node);
-        } else if (!row.inert) {
-            select(row.node);
-        }
-    };
-
-    /**
-     * A row the keys moved to: the selection follows, as in VS Code's tree, but walking past a list
-     * shows it without unfolding it, and the more row waits for Enter.
-     */
-    const focusRow = (row: RailRow): void => {
-        setFocusKey(row.key);
-        if (row.inert || row.more !== undefined || onlyFolds(row.node)) {
-            return;
-        }
-        if (row.node.kind === "list") {
-            showList(row.node);
-            setCurrent(row.node);
-        } else {
-            select(row.node);
-        }
-    };
-
-    const onRailKey = (e: React.KeyboardEvent): void => {
-        const at = railRows.indexOf(focused);
-        if (at < 0) {
-            return;
-        }
-        const node = focused.node;
-        if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            if (e.key === "Enter" && node.kind === "entry" && !focused.more) {
-                // Enter opens; a click and the space bar only select.
-                void openEntry(node);
-            } else {
-                chooseRow(focused);
-            }
-            return;
-        }
-        const page = Math.max(
-            1,
-            Math.floor((railRef.current?.clientHeight ?? 240) / 24) - 1,
-        );
-        const step = treeStep(
-            railRows.map((row) => ({
-                depth: row.depth,
-                expandable: expandable(row),
-                expanded: row.open,
-            })),
-            at,
-            e.key,
-            page,
-        );
-        if (step === undefined) {
-            return;
-        }
-        e.preventDefault();
-        if ("to" in step) {
-            focusRow(railRows[step.to]);
-            railRef.current
-                ?.querySelector<HTMLElement>(`[data-index="${step.to}"]`)
-                ?.focus({ preventScroll: true });
-            bringIntoSight(step.to, railRows[step.to].depth, "nearest");
-        } else {
-            unpin(focused);
-            toggle(node);
-        }
-    };
-
-    const renderRow = (row: RailRow, index: number): React.JSX.Element => {
-        const { node } = row;
-        const canOpen = expandable(row);
-        // On the last level the rail shows, the twisty stays, disabled, and says why.
-        const stopped = row.atLimit && row.more === undefined && !row.inert;
-        const named = railName(node);
-        const selected =
-            row.more === undefined &&
-            !onlyFolds(node) &&
-            current?.key === node.key;
-        const reference =
-            node.kind === "list" &&
-            node.parent !== undefined &&
-            isReference(node.role);
-        // A list of an outline is a band of its own. The row of what is left of a list carries the
-        // list as its node and is none.
-        const top =
-            row.more === undefined &&
-            node.kind === "list" &&
-            node.parent === undefined;
-        return (
-            <div
-                key={row.key}
-                role="treeitem"
-                data-index={index}
-                className={
-                    "node" +
-                    (selected ? " selected" : "") +
-                    (row.open && row.depth < pinned ? " pins" : "") +
-                    (row.more !== undefined ? " more" : "") +
-                    (row.inert ? " inert" : "") +
-                    (node.kind === "group" ? " group" : "") +
-                    (top ? " top" : "") +
-                    (node.kind === "fold" ? " fold" : "")
-                }
-                style={
-                    {
-                        "--depth": row.depth,
-                        "--pinned-top": `${pinnedTop(row.depth)}px`,
-                    } as React.CSSProperties
-                }
-                tabIndex={row === focused ? 0 : -1}
-                aria-level={row.depth + 1}
-                aria-expanded={canOpen ? row.open : undefined}
-                aria-selected={selected}
-                aria-disabled={row.inert || undefined}
-                title={
-                    row.inert && !onlyFolds(node)
-                        ? inertReason(node)
-                        : railTitle(node)
-                }
-                onFocus={() => setFocusKey(row.key)}
-                onClick={() => chooseRow(row)}
-                onDoubleClick={() =>
-                    node.kind === "entry" &&
-                    row.more === undefined &&
-                    void openEntry(node)
-                }
-                onContextMenu={(e) => {
-                    if (node.kind === "entry" && row.more === undefined) {
-                        e.preventDefault();
-                        openMenu(e.clientX, e.clientY, node, -1);
-                    } else if (
-                        node.kind === "group" &&
-                        ungroupedLabel(
-                            node.list.page,
-                            node.list.parent?.relation,
-                        ) !== undefined
-                    ) {
-                        e.preventDefault();
-                        setSetMenuAt({ x: e.clientX, y: e.clientY, node });
-                    }
-                }}
-            >
-                {Array.from({ length: row.depth }, (_, level) => (
-                    <span
-                        key={level}
-                        className="guide"
-                        style={{ "--level": level } as React.CSSProperties}
-                    />
-                ))}
-                <span
-                    className={"twisty" + (stopped ? " at-limit" : "")}
-                    title={
-                        canOpen
-                            ? row.open
-                                ? l10n.t("Collapse")
-                                : l10n.t("Expand")
-                            : stopped
-                              ? l10n.t(
-                                    "Depth limit of {0} levels reached",
-                                    MAX_TREE_DEPTH.toLocaleString(),
-                                )
-                              : undefined
-                    }
-                    aria-disabled={stopped || undefined}
-                    onClick={(e) => {
-                        // The twisty only folds; the row around it selects.
-                        e.stopPropagation();
-                        if (canOpen) {
-                            unpin(row);
-                            toggle(node);
-                        }
-                    }}
-                >
-                    {(canOpen || stopped) && (
-                        <Icon
-                            name={row.open ? "expanded" : "collapsed"}
-                            size={16}
-                        />
-                    )}
-                </span>
-                {row.more === undefined ? (
-                    <span className="node-icon">
-                        <Icon name={nodeIcon(node)} size={16} />
-                    </span>
-                ) : (
-                    <span />
-                )}
-                {row.more !== undefined ? (
-                    <span className="label">
-                        {l10n.t("{0} more", row.more.toLocaleString())}
-                    </span>
-                ) : named.aside ? (
-                    <span className="named">
-                        <span className="label">{named.label}</span>
-                        <span className="aside">{named.aside}</span>
-                    </span>
-                ) : (
-                    <span className="label">{named.label}</span>
-                )}
-                {node.kind !== "entry" && row.more === undefined ? (
-                    <span className="count">
-                        {reference && (
-                            <span
-                                className="reference-mark"
-                                title={l10n.t("Reference")}
-                            >
-                                <Icon name="references" size={12} />
-                            </span>
-                        )}
-                        {(node.kind === "group" ? node.summary : undefined) ??
-                            node.count?.toLocaleString() ??
-                            ""}
-                    </span>
-                ) : (
-                    <span />
-                )}
-            </div>
-        );
-    };
-
-    const activeTab =
-        tabs.previews.find((t) => t.key === tabs.active)?.item ?? null;
     const shown: RailNode = activeTab ?? list;
-    const activePreview = activeTab ? previews[tabKey(activeTab)] : undefined;
-
-    /** A row of the rail with those beneath it: an open row stays in view as long as its branch does. */
-    const renderBranch = (branch: RailBranch<RailRow>): React.JSX.Element => (
-        <div key={branch.row.key} role="none" className="branch">
-            {renderRow(branch.row, branch.index)}
-            {branch.children.map(renderBranch)}
-        </div>
-    );
     // A part's relation is the entry that stands in its place: it is no step of its own.
     const crumbs = [...shown.trail, shown].filter(
         (node) => !(node.kind === "list" && node.part),
     );
-    // The tiles the open entry's page gained since its layout was saved (#347).
-    const newTiles = activeTab
-        ? newTilesNotice(previews[tabKey(activeTab)]?.newTiles ?? [])
-        : null;
     // A localisation file's page is the grid (#384, #386).
-    const grid = activeTab ? nodes[activeTab.key]?.grid : undefined;
+    const grid = activeTab ? rail.nodes[activeTab.key]?.grid : undefined;
     const selectedRow =
-        current?.kind === "entry" && current.key.startsWith(`${list.key}\n`)
-            ? current.row.id
+        rail.current?.kind === "entry" &&
+        rail.current.key.startsWith(`${list.key}\n`)
+            ? rail.current.row.id
             : null;
 
     // The command is for the row the keys are on: the rail's focused entry, or a row of the list's
@@ -1715,9 +587,10 @@ function App(): React.JSX.Element {
         if (at === null) {
             return;
         }
-        if (railRef.current?.contains(at)) {
+        if (rail.railRef.current?.contains(at)) {
+            const { focused } = rail;
             if (
-                railRows.includes(focused) &&
+                rail.rows.includes(focused) &&
                 focused.node.kind === "entry" &&
                 !focused.more
             ) {
@@ -1737,26 +610,16 @@ function App(): React.JSX.Element {
             <Shell
                 style={
                     {
-                        "--rail-width": `${railWidth.size}px`,
+                        "--rail-width": `${rail.railWidth.size}px`,
                     } as React.CSSProperties
                 }
             >
-                <div className="rail-frame">
-                    <nav
-                        ref={railRef}
-                        className="rail"
-                        role="tree"
-                        aria-label={l10n.t("Lists")}
-                        onKeyDown={onRailKey}
-                    >
-                        {branchesOf(railRows).map(renderBranch)}
-                    </nav>
-                    <div
-                        className="resize-handle-e"
-                        title={l10n.t("Drag to resize")}
-                        {...railWidth.handleProps}
-                    />
-                </div>
+                <RailTree
+                    rail={rail}
+                    onOpen={(node) => void openEntry(node)}
+                    onMenu={(x, y, node) => openMenu(x, y, node, -1)}
+                    onSetMenu={(x, y, node) => setSetMenuAt({ x, y, node })}
+                />
                 <main className="page">
                     <TabStrip
                         label={l10n.t("Open entries")}
@@ -1781,10 +644,10 @@ function App(): React.JSX.Element {
                             icon="revealInTree"
                             title={l10n.t("Reveal in tree")}
                             onClick={() =>
-                                void revealInTree(
+                                void rail.revealInTree(
                                     activeTab ??
-                                        (selectedRow !== null && current
-                                            ? current
+                                        (selectedRow !== null && rail.current
+                                            ? rail.current
                                             : list),
                                 )
                             }
@@ -1922,42 +785,14 @@ function App(): React.JSX.Element {
                         <TabContent
                             node={activeTab}
                             preview={previews[tabKey(activeTab)]}
-                            result={nodes[activeTab.key] ?? null}
+                            result={rail.nodes[activeTab.key] ?? null}
                             layers={layers}
                             onOpen={(entry) => void openEntry(entry)}
                             onAct={(action) => void act(action, activeTab)}
                             onRemoveTile={(preview, id) =>
                                 void removeTile(activeTab, preview, id)
                             }
-                            arranging={
-                                arranging &&
-                                activePreview?.layout &&
-                                activePreview.page
-                                    ? {
-                                          layout: activePreview.layout,
-                                          defaults:
-                                              activePreview.defaultLayout ??
-                                              activePreview.layout,
-                                          newTiles:
-                                              activePreview.newTiles ?? [],
-                                          saved: activePreview.saved ?? false,
-                                          page: activePreview.page,
-                                          onChange: (layout) =>
-                                              void saveLayout(
-                                                  activeTab,
-                                                  activePreview,
-                                                  layout,
-                                              ),
-                                          onReset: () =>
-                                              void saveLayout(
-                                                  activeTab,
-                                                  activePreview,
-                                                  null,
-                                              ),
-                                          onDone: () => setArranging(false),
-                                      }
-                                    : undefined
-                            }
+                            arranging={arrangement}
                         />
                     ) : (
                         <ListPage
@@ -1965,12 +800,12 @@ function App(): React.JSX.Element {
                             rows={filteredRows(rows, columnFilter)}
                             loaded={rows.length}
                             total={total}
-                            loading={loading}
+                            loading={lists.loading}
                             layers={layers}
                             selectedId={selectedRow}
-                            nodeOf={(row) => nodes[entryOf(list, row).key]}
+                            nodeOf={(row) => rail.nodes[entryOf(list, row).key]}
                             onHover={(row) =>
-                                void fetchNode(entryOf(list, row))
+                                void rail.fetchNode(entryOf(list, row))
                             }
                             onSelect={(row, via) => {
                                 const entry = entryOf(list, row);
@@ -1979,7 +814,7 @@ function App(): React.JSX.Element {
                                 // the rail; the keys only pass over rows, and opening every one they pass
                                 // would unfold the whole list.
                                 if (via === "click") {
-                                    expand(entry, true);
+                                    rail.expand(entry, true);
                                 }
                             }}
                             onAct={(action, row) =>
@@ -1989,10 +824,10 @@ function App(): React.JSX.Element {
                                 openMenu(x, y, entryOf(list, row), index)
                             }
                             onMore={() =>
-                                void load(list, filter, sort, rows.length)
+                                void lists.load(list, filter, sort, rows.length)
                             }
                             onAll={() =>
-                                void load(
+                                void lists.load(
                                     list,
                                     filter,
                                     sort,
@@ -2000,17 +835,9 @@ function App(): React.JSX.Element {
                                     Infinity,
                                 )
                             }
-                            whole={maxRows === null}
+                            whole={lists.maxRows === null}
                             sort={sort ?? null}
-                            onSort={(next) =>
-                                setSorts((known) => {
-                                    const rest = { ...known };
-                                    delete rest[list.key];
-                                    return next
-                                        ? { ...rest, [list.key]: next }
-                                        : rest;
-                                })
-                            }
+                            onSort={lists.sortBy}
                             columnKeys={listColumns(
                                 kindOf(list),
                                 list.parent?.relation,
@@ -2042,7 +869,7 @@ function App(): React.JSX.Element {
                                         width,
                                     );
                                 }
-                                setColumnsMoved((n) => n + 1);
+                                lists.columnsMoved();
                             }}
                             onMove={(from, to) => {
                                 const table = columnTable(kindOf(list));
@@ -2061,24 +888,32 @@ function App(): React.JSX.Element {
                                         to,
                                     ),
                                 );
-                                setColumnsMoved((n) => n + 1);
+                                lists.columnsMoved();
                             }}
                             filter={(column) =>
-                                filterOfColumn(
+                                columnFilterOf(
                                     column,
                                     columnFilter,
-                                    applyColumnFilters,
+                                    lists.applyColumnFilters,
+                                    {
+                                        rows,
+                                        kinds: lists.kinds,
+                                        factions: lists.factions,
+                                        layers,
+                                    },
                                 )
                             }
                             filtered={columnFiltersActive(columnFilter)}
                             onClearFilters={() =>
-                                applyColumnFilters(NO_COLUMN_FILTERS)
+                                lists.applyColumnFilters(NO_COLUMN_FILTERS)
                             }
                             search={
                                 <ListSearch
-                                    open={searchOpen}
-                                    onOpen={setSearchOpen}
-                                    pattern={drafts[list.key] ?? filter.query}
+                                    open={lists.searchOpen}
+                                    onOpen={lists.setSearchOpen}
+                                    pattern={
+                                        lists.drafts[list.key] ?? filter.query
+                                    }
                                     search={filter}
                                     resting={resting}
                                     pinReason={
@@ -2088,27 +923,35 @@ function App(): React.JSX.Element {
                                               )
                                             : undefined
                                     }
-                                    pinned={list.parent ? null : originsPinned}
-                                    kindsPinned={list.parent ? null : kindsPin}
-                                    kinds={kinds}
+                                    pinned={
+                                        list.parent ? null : lists.originsPinned
+                                    }
+                                    kindsPinned={
+                                        list.parent ? null : lists.kindsPin
+                                    }
+                                    kinds={lists.kinds}
                                     factionsPinned={
-                                        list.parent ? null : factionsPin
+                                        list.parent ? null : lists.factionsPin
                                     }
-                                    factions={factions}
+                                    factions={lists.factions}
                                     layers={layers}
-                                    onPattern={typePattern}
+                                    onPattern={lists.typePattern}
                                     onChange={(patch) =>
-                                        applySearch(list.key, patch)
+                                        lists.applySearch(list.key, patch)
                                     }
-                                    onPin={() => setPin(filter.origins)}
-                                    onUnpin={() => setPin(null)}
-                                    onPinKinds={() => setKindsPin(filter.kinds)}
-                                    onUnpinKinds={() => setKindsPin(null)}
+                                    onPin={() => lists.setPin(filter.origins)}
+                                    onUnpin={() => lists.setPin(null)}
+                                    onPinKinds={() =>
+                                        lists.setKindsPin(filter.kinds)
+                                    }
+                                    onUnpinKinds={() => lists.setKindsPin(null)}
                                     onPinFactions={() =>
-                                        setFactionsPin(filter.factions)
+                                        lists.setFactionsPin(filter.factions)
                                     }
-                                    onUnpinFactions={() => setFactionsPin(null)}
-                                    onReset={resetSearch}
+                                    onUnpinFactions={() =>
+                                        lists.setFactionsPin(null)
+                                    }
+                                    onReset={lists.resetSearch}
                                 />
                             }
                         />
@@ -2152,8 +995,8 @@ function App(): React.JSX.Element {
                         choices={menuChoices(
                             actionChoices(
                                 !!menu.node.row.page,
-                                nodes[menu.node.key]?.actions,
-                                nodes[menu.node.key]?.open,
+                                rail.nodes[menu.node.key]?.actions,
+                                rail.nodes[menu.node.key]?.open,
                             ),
                         )}
                         onAct={(action) => void act(action, menu.node)}
@@ -2171,17 +1014,6 @@ function Separator(): React.JSX.Element {
             <Icon name="collapsed" size={12} />
         </span>
     );
-}
-
-/**
- * Why a node opens nothing: an empty list's reason, or the row's own - the table's rule, so a packed
- * definition reads the same in the rail as in the table.
- */
-function inertReason(node: RailNode): string {
-    if (node.kind === "list") {
-        return reasonLabel(node.reason);
-    }
-    return rowInertReason(node.row) ?? "";
 }
 
 createRoot(document.getElementById("root")!).render(

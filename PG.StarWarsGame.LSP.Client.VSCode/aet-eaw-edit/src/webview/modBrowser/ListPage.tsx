@@ -1,14 +1,16 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// A list's rows as the Mod Browser's table: the page, the actions a row offers, and the filter on
-// the name column.
+// A list's rows as the Mod Browser's table: the page, the actions a row offers, and the filters in
+// its header.
 
 import * as l10n from "@vscode/l10n";
 import { useEffect, useRef, useState } from "react";
 import {
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
+    SymbolFactionCount,
+    SymbolKindCount,
     SymbolRow,
 } from "../../protocol/modBrowser";
 import {
@@ -19,7 +21,13 @@ import {
 } from "../shared/DataTable";
 import {
     actionItems,
+    ColumnFilters,
+    factionChoices,
     footLabel,
+    kindChoices,
+    loadedFactionCounts,
+    loadedKindCounts,
+    originChoices,
     originLabel,
     rowInertReason,
     rowTypeLabel,
@@ -28,12 +36,13 @@ import { ACTION_ICONS } from "../modBrowserPreview";
 import { Button, IconButton } from "../shared/Button";
 import type { ColumnLayout } from "../shared/tableColumns";
 import type { SortState } from "../shared/tableSort";
+import { toggled } from "./railModel";
 
 /** How long the pointer rests on a row before its actions are asked for. */
 const HOVER_DELAY_MS = 250;
 
 /** The name column's filter: what to match, applied on Enter or its button, cleared by its other. */
-export function NameFilter({
+function NameFilter({
     value,
     onApply,
 }: {
@@ -71,6 +80,159 @@ export function NameFilter({
             </Button>
         </form>
     );
+}
+
+/**
+ * A column's filter in the table's header: over the loaded rows, applied at once and without
+ * asking the server (#387). The type has none: a list holds one type, or its entries' types are
+ * what the relation is.
+ */
+export function columnFilterOf(
+    column: string,
+    applied: ColumnFilters,
+    apply: (next: ColumnFilters) => void,
+    loaded: {
+        /** The rows loaded, before the column filters narrow them. */
+        rows: SymbolRow[];
+        kinds: SymbolKindCount[];
+        factions: SymbolFactionCount[];
+        layers: GetSymbolOutlineResult["layers"];
+    },
+): ColumnFilter | undefined {
+    const { rows, kinds, factions, layers } = loaded;
+    switch (column) {
+        case "name":
+            return {
+                active: applied.name !== "",
+                content: (
+                    <NameFilter
+                        value={applied.name}
+                        onApply={(name) => apply({ ...applied, name })}
+                    />
+                ),
+            };
+        case "kinds": {
+            const choices = kindChoices(
+                loadedKindCounts(rows, kinds),
+                applied.kinds,
+            );
+            return {
+                active: applied.kinds.length > 0,
+                reason:
+                    choices.length === 0
+                        ? l10n.t("Only a game object behaves like a kind")
+                        : undefined,
+                content: (
+                    <span className="tag-row">
+                        {choices.map((k) => (
+                            <button
+                                key={k.kind}
+                                type="button"
+                                className="tag"
+                                aria-pressed={applied.kinds.includes(k.kind)}
+                                disabled={k.disabled}
+                                title={
+                                    k.disabled
+                                        ? l10n.t("None loaded")
+                                        : undefined
+                                }
+                                onClick={() =>
+                                    apply({
+                                        ...applied,
+                                        kinds: toggled(applied.kinds, k.kind),
+                                    })
+                                }
+                            >
+                                {k.label}
+                            </button>
+                        ))}
+                    </span>
+                ),
+            };
+        }
+        case "factions": {
+            const choices = factionChoices(
+                loadedFactionCounts(rows, factions),
+                applied.factions,
+            );
+            return {
+                active: applied.factions.length > 0,
+                reason:
+                    choices.length === 0
+                        ? l10n.t("No affiliations loaded")
+                        : undefined,
+                content: (
+                    <span className="tag-row">
+                        {choices.map((f) => (
+                            <button
+                                key={f.faction}
+                                type="button"
+                                className="tag"
+                                aria-pressed={applied.factions.includes(
+                                    f.faction,
+                                )}
+                                disabled={f.disabled}
+                                title={
+                                    f.disabled
+                                        ? l10n.t("None loaded")
+                                        : undefined
+                                }
+                                onClick={() =>
+                                    apply({
+                                        ...applied,
+                                        factions: toggled(
+                                            applied.factions,
+                                            f.faction,
+                                        ),
+                                    })
+                                }
+                            >
+                                {f.label}
+                            </button>
+                        ))}
+                    </span>
+                ),
+            };
+        }
+        case "origin":
+            return {
+                active: applied.origins.length > 0,
+                content: (
+                    <span className="tag-row">
+                        {originChoices(layers).map((o) => (
+                            <button
+                                key={o}
+                                type="button"
+                                className="tag"
+                                aria-pressed={applied.origins.includes(o)}
+                                onClick={() =>
+                                    apply({
+                                        ...applied,
+                                        origins: toggled(applied.origins, o),
+                                    })
+                                }
+                            >
+                                {originLabel(o, null, layers)}
+                            </button>
+                        ))}
+                    </span>
+                ),
+            };
+        case "type":
+            return {
+                active: false,
+                reason: l10n.t("No filter for the type"),
+                content: null,
+            };
+        case "value":
+            return {
+                active: false,
+                reason: l10n.t("No filter for the value"),
+                content: null,
+            };
+        default:
+            return undefined;
+    }
 }
 
 /** A list's rows as the shared table: a click selects, a double click or Enter opens. */
