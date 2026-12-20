@@ -49,7 +49,8 @@ describe("Mod Browser go to definition", () => {
     });
 
     it("is never a key the webview reads", () => {
-        for (const file of ["src/webview/modBrowser.tsx", "src/webview/modBrowserModel.ts", "src/webview/shared/DataTable.tsx"]) {
+        const parts = fs.readdirSync(path.join(root, "src/webview/modBrowser")).map((name) => `src/webview/modBrowser/${name}`);
+        for (const file of ["src/webview/modBrowser.tsx", ...parts, "src/webview/modBrowserModel.ts", "src/webview/shared/DataTable.tsx"]) {
             assert.doesNotMatch(read(file), /"F12"/, `${file} names the key`);
         }
     });
