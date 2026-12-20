@@ -85,11 +85,16 @@ public static class LuaGlobalRenameBuilder
         };
     }
 
-    /// <summary>Every definition in scope is a file in the leaf layer - the project's own to edit.</summary>
+    /// <summary>
+    ///     Every definition in scope is a file in the leaf layer - the project's own to edit. A Lua global
+    ///     counts under its own case only, as Lua compares names; an XML object in any case, as the game
+    ///     finds it.
+    /// </summary>
     public static bool IsLeafOwned(string id, GameIndex index, Func<string, bool> inScope)
     {
         if (!index.WorkspaceDefinitions.TryGetValue(id, out var defs)) return false;
-        var mine = defs.Where(s => IsNamed(s.Id, id) && (s.Origin is not FileOrigin fo || inScope(fo.Uri))).ToList();
+        var mine = defs.Where(s => (s.Kind != GameSymbolKind.LuaGlobal || IsNamed(s.Id, id)) &&
+                                   (s.Origin is not FileOrigin fo || inScope(fo.Uri))).ToList();
         return mine.Count > 0 && mine.All(s => s.Origin is FileOrigin && index.IsLeafSymbol(s));
     }
 

@@ -847,6 +847,30 @@ public sealed class LuaRenameHandlerTest
         Assert.Equal(13, result.Range.End.Character);
     }
 
+    /// <summary>
+    ///     A script names an XML object in any case, as the game finds it: a tagged argument written
+    ///     <c>probe_cruiser</c> is the object defined as <c>Probe_Cruiser</c>, and renaming from it is
+    ///     offered as renaming from the XML is. Only a Lua global is compared with its case.
+    /// </summary>
+    [Fact]
+    public void HandlePrepare_TaggedArgumentInAnotherCase_ReturnsItsRange()
+    {
+        var sym = XmlSymbolAt("Probe_Cruiser", XmlUri, 1);
+        var luaDoc = MakeDoc(LuaUri, r: LuaRef("probe_cruiser", LuaUri, 0, 7, 13));
+        var host = new FakeGameWorkspaceHost();
+        host.AddOrUpdate(LuaUri, "Spawn(\"probe_cruiser\")", 1);
+
+        var defs = ImmutableDictionary.Create<string, ImmutableArray<GameSymbol>>(StringComparer.OrdinalIgnoreCase)
+            .Add("Probe_Cruiser", [sym]);
+        var index = BuildIndex(ImmutableDictionary<string, DocumentIndex>.Empty.Add(LuaUri, luaDoc), defs);
+
+        var result = MakeHandler(host).HandlePrepare(LuaUri, 0, 10, index);
+
+        Assert.NotNull(result);
+        Assert.Equal(7, result.Range!.Start.Character);
+        Assert.Equal(20, result.Range.End.Character);
+    }
+
     [Fact]
     public void HandlePrepare_CursorOnXmlObjectString_ArchiveDefinition_ReturnsNull()
     {
