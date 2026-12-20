@@ -16,12 +16,7 @@ import { Field } from "../../shared/Field";
 import { ViewRow } from "../../shared/ViewRow";
 import { post } from "../previewPost";
 import { Icon } from "../../shared/Icon";
-import {
-    armorFactor,
-    attackerFromProjectile,
-    damageSwitches,
-    projectileChoices,
-} from "../attacker";
+import { armorFactor, damageSwitches, projectileChoices } from "../attacker";
 
 export interface AttackerSectionProps {
     combat: CombatLens;
@@ -275,14 +270,7 @@ export function AttackerSection({
                         );
 
                         if (bolt !== undefined) {
-                            // A COPY. Edits afterwards stick.
-                            combat.setAttacker(
-                                attackerFromProjectile(bolt, combat.attacker),
-                            );
-                            // Except the blast area, which has no field to edit
-                            // and is read off the bolt when the shot resolves.
-                            combat.setAttackerProjectile(bolt.id);
-                            combat.setProjectileNote(null);
+                            combat.fillAttackerFrom(bolt);
                         } else if (picked !== "") {
                             // Everything the subject does not fire is a NAME
                             // until it is fetched. It used to stop here and say

@@ -19,6 +19,7 @@ import {
     type PreviewScene,
     type AlamoParticleContent,
     type PreviewParticle,
+    type PreviewProjectile,
 } from "../../protocol/modelPreview";
 import { type ModelPreviewToWebview } from "../../protocol/panels/modelPreview";
 import { modelNeeds, sceneWreckModels } from "./effectNeeds";
@@ -39,7 +40,6 @@ import { BREAKOFF_ATTACHMENT, type PreviewViewport } from "./viewport";
 import { type PreviewAssetLoader } from "./previewAssetLoader";
 import { rulesFor } from "./unitRules";
 import { type SubjectViewHandle } from "./subjectView";
-import { attackerFromProjectile } from "./attacker";
 import { type BreakoffAnchor } from "./breakoff";
 import { type SubjectState, subjectStateFrom } from "../../shared/subjectState";
 import {
@@ -96,6 +96,8 @@ export interface HostMessagesInputs {
     restoredRef: RefObject<boolean>;
     sceneRef: RefObject<PreviewScene | null>;
     setAttacker: Dispatch<SetStateAction<Attacker>>;
+    /** Fills the attacker from a projectile, as the panel's own pick does. See `useAttackerBench`. */
+    fillAttackerFrom: (bolt: PreviewProjectile) => void;
     setAttackerPresets: Dispatch<SetStateAction<AttackerPreset[]>>;
     setDetailsRow: Dispatch<SetStateAction<string | null>>;
     setEnergyPool: Dispatch<SetStateAction<boolean>>;
@@ -139,6 +141,7 @@ export function usePreviewMessages({
     restoredRef,
     sceneRef,
     setAttacker,
+    fillAttackerFrom,
     setAttackerPresets,
     setDetailsRow,
     setEnergyPool,
@@ -160,7 +163,6 @@ export function usePreviewMessages({
         emitters: setEmitters,
         customColour: setCustomColour,
         projectileNote: setProjectileNote,
-        attackerProjectile: setAttackerProjectile,
     } = subject.set;
 
     // ── messages from the host ────────────────────────────────────────────────
@@ -726,7 +728,7 @@ export function usePreviewMessages({
             projectile: (message) => {
                 // The answer to a "fill from a projectile" pick the scene could not resolve.
                 //
-                // Applied through `attackerFromProjectile`, the SAME reader the resolved ones go
+                // Applied through `fillAttackerFrom`, the SAME fill the panel's own pick goes
                 // through, so a bolt fetched on demand and one that came with the scene fill the
                 // panel identically. The bolt itself is not kept in `scene.projectiles`: the fill is
                 // a copy and the reader's edits afterwards have to stick.
@@ -738,11 +740,7 @@ export function usePreviewMessages({
                             l10n.t("{0} could not be read.", message.name),
                     );
                 } else {
-                    setAttacker((current) =>
-                        attackerFromProjectile(bolt, current),
-                    );
-                    setAttackerProjectile(bolt.id);
-                    setProjectileNote(null);
+                    fillAttackerFrom(bolt);
                 }
             },
             shader: (message) => {
