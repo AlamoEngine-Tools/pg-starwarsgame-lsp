@@ -5,7 +5,7 @@ import path from "node:path";
 
 export const client = path.resolve(import.meta.dirname, "..");
 export const repo = path.resolve(client, "..", "..");
-export const protocolDir = path.join(repo, "test-protocol", "0.5.0");
+export const protocolDir = path.join(repo, "test-protocol", "0.6.0");
 
 /** The settings Start-ProtocolTest.ps1 -DryRun wrote for the test's profile. */
 export function userSettingsFile(id: string): string {
@@ -45,7 +45,7 @@ export function uiOpen(launch: { open?: string | null }): string | null {
 export function localValues<T = Record<string, any>>(id: string): T {
     const local = readJson(path.join(protocolDir, "local.json"));
     if (!local[id]) {
-        throw new Error(`test-protocol/0.5.0/local.json has no "${id}" entry for the mod-bound test.`);
+        throw new Error(`test-protocol/0.6.0/local.json has no "${id}" entry for the mod-bound test.`);
     }
     return { ...local[id], mod: local.mod, modLeaf: local.modLeaf } as T;
 }

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Starts one test of the 0.5.0 protocol: its files written clean, a fresh VS Code profile with the test's
+    Starts one test of the 0.6.0 protocol: its files written clean, a fresh VS Code profile with the test's
     settings, the extension under development, and the folder or workspace the test opens.
 
 .DESCRIPTION
@@ -29,8 +29,8 @@
     Prepare the files and the profile, print the command line, and start nothing.
 
 .EXAMPLE
-    pwsh ./test-protocol/0.5.0/Start-ProtocolTest.ps1 PRJ-24
-    pwsh ./test-protocol/0.5.0/Start-ProtocolTest.ps1 SET-01 -Build
+    pwsh ./test-protocol/0.6.0/Start-ProtocolTest.ps1 PRJ-24
+    pwsh ./test-protocol/0.6.0/Start-ProtocolTest.ps1 SET-01 -Build
 #>
 param(
     [Parameter(Mandatory, Position = 0)] [string] $Test,

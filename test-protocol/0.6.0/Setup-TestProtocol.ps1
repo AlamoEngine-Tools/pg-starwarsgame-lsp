@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Creates every file and folder the 0.5.0 test protocol's setups name, so no test needs one made by hand.
+    Creates every file and folder the 0.6.0 test protocol's setups name, so no test needs one made by hand.
 
 .DESCRIPTION
     fixtures\<TEST-ID>\<ROOT>\... holds each test's files, ROOT being C or D (that drive) or REPO (this
@@ -32,8 +32,8 @@
     The Empire at War install's GameData folder, for the archives PRJ-18 copies.
 
 .EXAMPLE
-    pwsh ./test-protocol/0.5.0/Setup-TestProtocol.ps1
-    pwsh ./test-protocol/0.5.0/Setup-TestProtocol.ps1 -Test LUA-27
+    pwsh ./test-protocol/0.6.0/Setup-TestProtocol.ps1
+    pwsh ./test-protocol/0.6.0/Setup-TestProtocol.ps1 -Test LUA-27
 #>
 param(
     [string] $Test,

@@ -26,7 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const launcher = path.resolve(here, "..", "..", "..", "test-protocol", "0.5.0", "Start-ProtocolTest.ps1");
+const launcher = path.resolve(here, "..", "..", "..", "test-protocol", "0.6.0", "Start-ProtocolTest.ps1");
 const wdio = path.resolve(here, "..", "node_modules", "@wdio", "cli", "bin", "wdio.js");
 const specs = fs.readdirSync(path.join(here, "specs")).filter((f) => f.endsWith(".spec.ts"));
 const partsOf = (id) =>
