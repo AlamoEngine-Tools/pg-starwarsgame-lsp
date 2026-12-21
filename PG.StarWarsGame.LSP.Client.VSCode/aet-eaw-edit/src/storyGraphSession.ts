@@ -449,7 +449,7 @@ export class StoryGraphSession {
         // server keeps it behind that feature's flag. The caller-side handling is identical, so
         // only the method name differs.
         await revealDefinition(
-            this._owner.project.gateway,
+            this._owner.project,
             value,
             referenceType,
             "aet/resolveStoryReference",
@@ -877,11 +877,8 @@ export class StoryGraphSession {
             return;
         }
         try {
-            const doc = await vscode.workspace.openTextDocument(
-                vscode.Uri.parse(threadUri),
-            );
             const position = new vscode.Position(Math.max(0, line ?? 0), 0);
-            await vscode.window.showTextDocument(doc, {
+            await this._owner.project.show(vscode.Uri.parse(threadUri), {
                 viewColumn: vscode.ViewColumn.Beside,
                 selection: new vscode.Range(position, position),
             });

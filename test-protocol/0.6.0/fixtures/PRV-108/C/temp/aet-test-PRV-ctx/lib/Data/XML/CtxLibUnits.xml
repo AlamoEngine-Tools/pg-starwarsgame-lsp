@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<SpaceUnits>
+<Squadron Name="Prv_Ctx_Squadron">
+    <Squadron_Units>Prv_Ctx_Child_Fighter</Squadron_Units>
+    <Prv_Ctx_Unknown_Tag>1</Prv_Ctx_Unknown_Tag>
+</Squadron>
+</SpaceUnits>

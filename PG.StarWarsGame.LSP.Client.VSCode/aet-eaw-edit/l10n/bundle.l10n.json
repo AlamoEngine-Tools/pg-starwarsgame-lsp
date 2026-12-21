@@ -63,6 +63,7 @@
   "EaWEdit: Could not save change {0} of the closed story graph - {1}": "EaWEdit: Could not save change {0} of the closed story graph - {1}",
   "Cannot open the definition of '{0}'": "Cannot open the definition of '{0}'",
   "Cannot resolve '{0}'.": "Cannot resolve '{0}'.",
+  "EaWEdit: Failed to read '{0}' - {1}": "EaWEdit: Failed to read '{0}' - {1}",
   "Starting...": "Starting...",
   "Indexing symbols...": "Indexing symbols...",
   "Loading translations...": "Loading translations...",

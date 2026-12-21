@@ -10,12 +10,13 @@
 
 import * as vscode from "vscode";
 
-import { LspGateway } from "./lsp/lspGateway";
 import { notifyError, notifyWarning } from "./notify";
+import type { PanelProject } from "./panelProject";
 import { sentence } from "./shared/messageText";
 
 /**
- * Resolves `value` and opens its definition beside the panel.
+ * Resolves `value` in the panel's project and opens its definition beside the panel, as that
+ * project sees the file.
  *
  * Failures are reported to the reader rather than swallowed: a value that does not resolve and one
  * that lives in the base game look identical from the panel, and only the first is theirs to fix.
@@ -24,7 +25,7 @@ import { sentence } from "./shared/messageText";
  *     own so the lookup stays behind that feature's flag where the feature owns it.
  */
 export async function revealDefinition(
-    lsp: LspGateway,
+    project: Pick<PanelProject, "gateway" | "show">,
     value: string,
     referenceType?: string,
     method:
@@ -35,7 +36,7 @@ export async function revealDefinition(
         return;
     }
 
-    const result = await lsp.requestOrReport(
+    const result = await project.gateway.requestOrReport(
         method,
         { value, referenceType },
         vscode.l10n.t("Cannot open the definition of '{0}'", value),
@@ -58,14 +59,11 @@ export async function revealDefinition(
     }
 
     try {
-        const doc = await vscode.workspace.openTextDocument(
-            vscode.Uri.parse(result.uri),
-        );
         const position = new vscode.Position(
             Math.max(0, result.line),
             Math.max(0, result.column),
         );
-        await vscode.window.showTextDocument(doc, {
+        await project.show(vscode.Uri.parse(result.uri), {
             viewColumn: vscode.ViewColumn.Beside,
             selection: new vscode.Range(position, position),
         });

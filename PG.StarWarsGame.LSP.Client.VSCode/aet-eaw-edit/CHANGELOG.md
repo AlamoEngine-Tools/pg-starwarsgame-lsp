@@ -342,6 +342,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Problem links at the start of the line** - a problem in a Mod Browser page's Problems tile was placed at
   column 1, and its link opened the file at the start of the line. Each problem names its own column, and its
   link opens the file there
+- **A referenced project's file checked in the project that opens it** - with several projects open, a file of a
+  referenced project opened from another project's Mod Browser, panels or Go to Definition was checked as the
+  referenced project on its own, with errors for names only the other project defines. It opens as that
+  project's read-only view, named "<project> - <file>", and is checked in that project
 - **Blurred story graph cards** - zoomed in, a card's text was a stretched picture of the card drawn at
   another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))

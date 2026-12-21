@@ -281,7 +281,9 @@ export class ModBrowserPanel extends WebviewPanelHost<
                 msg.line,
                 typeof msg.column === "number" ? msg.column : 0,
             );
-            await vscode.window.showTextDocument(vscode.Uri.parse(msg.uri), {
+            // As this panel's project sees the file: a file another project owns opens as this
+            // project's view, checked by this project's server.
+            await this.project.show(vscode.Uri.parse(msg.uri), {
                 selection: new vscode.Range(position, position),
             });
         }

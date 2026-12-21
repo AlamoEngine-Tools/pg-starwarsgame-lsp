@@ -380,7 +380,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
                 // it to run textDocument/definition against, because the server assembled the row
                 // out of several files.
                 await revealDefinition(
-                    this.project.gateway,
+                    this.project,
                     message.value,
                     message.referenceType,
                 );

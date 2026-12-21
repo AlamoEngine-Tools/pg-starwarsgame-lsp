@@ -64,6 +64,13 @@ import { LspGateway } from "./lsp/lspGateway";
 import { RouteChanges, RoutedLspGateway } from "./lsp/routedLspGateway";
 import { stopClient } from "./lsp/stopClient";
 import { discoverProjects } from "./projectDiscovery";
+import { PROJECT_VIEW_SCHEME, projectViewSelector } from "./projectView";
+import {
+    ProjectViewContentProvider,
+    inProject,
+    projectViewConverters,
+    viewProject,
+} from "./projectViewDocuments";
 import { isModFolder, projectOfferDue } from "./modLayout";
 import {
     type ClientSpec,
@@ -304,6 +311,12 @@ class EffectiveObjectContentProvider
 /** The running clients, in discovery order. */
 const clients = new Map<string, ProjectClient>();
 
+/**
+ * Every project of the window, as the last discovery found them. A project's views are named and
+ * selected among all of them, so it is set before any client of a discovery starts.
+ */
+let windowSpecs: readonly ClientSpec[] = [];
+
 /** The first project in discovery order. */
 function primaryClient(): ProjectClient | undefined {
     return clients.values().next().value;
@@ -333,6 +346,10 @@ function activeEditorProject(): ProjectClient | undefined {
         input instanceof vscode.TabInputText
             ? input.uri
             : undefined);
+    if (uri?.scheme === PROJECT_VIEW_SCHEME) {
+        const key = viewProject(uri);
+        return key === undefined ? undefined : clients.get(key);
+    }
     return uri?.scheme === "file" ? ownerOf(uri.fsPath) : undefined;
 }
 
@@ -462,6 +479,11 @@ function panelProject(key: string | undefined): PanelProject {
         name: clients.get(resolved)?.spec.name ?? "",
         gateway: resolved ? gatewayFor(resolved) : pendingProjectGateway,
         edits: editWorkspace,
+        show: (uri: vscode.Uri, options?: vscode.TextDocumentShowOptions) =>
+            vscode.window.showTextDocument(
+                inProject(windowSpecs, resolved, uri),
+                options,
+            ),
     };
     return { ...bound, stores: stores.project(resolved, bound.gateway) };
 }
@@ -979,7 +1001,12 @@ function startProjectClient(
         synchronize: multi ? {} : { fileEvents },
         // Story-dialog scripts open as plaintext; the server gates all work on the pgproj
         // storyDialog registry scope, so other .txt files stay untouched.
-        documentSelector: documentSelectorFor(spec),
+        // A project's own documents, and its views of files other projects of the window own.
+        documentSelector: [
+            ...documentSelectorFor(spec),
+            ...projectViewSelector(windowSpecs, spec.key),
+        ],
+        uriConverters: projectViewConverters(spec.key, () => windowSpecs),
         diagnosticCollectionName: diagnosticCollectionNameFor(CLIENT_ID, spec),
         outputChannel: serverChannel,
         traceOutputChannel: trace,
@@ -1480,6 +1507,7 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     const running = new Map(
         [...clients].map(([key, project]) => [key, project.spec.signature]),
     );
+    windowSpecs = specs;
     const plan = planChanges(running, specs);
     for (const key of plan.stop) {
         const project = clients.get(key);
@@ -1690,6 +1718,7 @@ export async function activate(
 
     effectiveObjectProvider = new EffectiveObjectContentProvider();
     pgprojProposedProvider = new PgprojProposedContentProvider();
+    const projectViews = new ProjectViewContentProvider();
     context.subscriptions.push(
         vscode.workspace.registerTextDocumentContentProvider(
             EFFECTIVE_SCHEME,
@@ -1698,6 +1727,11 @@ export async function activate(
         vscode.workspace.registerTextDocumentContentProvider(
             PGPROJ_PROPOSED_SCHEME,
             pgprojProposedProvider,
+        ),
+        projectViews,
+        vscode.workspace.registerTextDocumentContentProvider(
+            PROJECT_VIEW_SCHEME,
+            projectViews,
         ),
     );
 
