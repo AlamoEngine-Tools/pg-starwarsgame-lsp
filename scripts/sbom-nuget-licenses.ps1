@@ -139,8 +139,11 @@ foreach ($package in $packages) {
             $comment = 'licenseDeclared read from the license expression in the package .nuspec.'
         }
         'file' {
+            # Both through GetFullPath: on Windows it expands an 8.3 short name (RUNNER~1 on the
+            # Actions runner), so only two paths it produced compare.
+            $packageDir = [System.IO.Path]::GetFullPath($dir) + [System.IO.Path]::DirectorySeparatorChar
             $filePath = [System.IO.Path]::GetFullPath((Join-Path $dir $value))
-            if (-not $filePath.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) -or
+            if (-not $filePath.StartsWith($packageDir, [System.StringComparison]::OrdinalIgnoreCase) -or
                 -not (Test-Path -LiteralPath $filePath -PathType Leaf)) {
                 throw "$id $version names the licence file '$value', which is not in $dir"
             }
