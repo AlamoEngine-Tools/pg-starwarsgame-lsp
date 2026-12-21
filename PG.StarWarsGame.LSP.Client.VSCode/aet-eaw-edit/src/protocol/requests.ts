@@ -44,6 +44,8 @@ import type {
     GetSymbolPageParams,
     GetSymbolPageResult,
     GetSymbolPreviewResult,
+    GetSymbolPreviewTileParams,
+    GetSymbolPreviewTileResult,
     SetTileLayoutParams,
     SetTileLayoutResult,
 } from "./modBrowser";
@@ -224,6 +226,10 @@ interface NamedRequests {
     "aet/getSymbolPreview": Request<
         { page: string; id: string },
         GetSymbolPreviewResult
+    >;
+    "aet/getSymbolPreviewTile": Request<
+        GetSymbolPreviewTileParams,
+        GetSymbolPreviewTileResult
     >;
     "aet/setTileLayout": Request<SetTileLayoutParams, SetTileLayoutResult>;
     "aet/getEncyclopediaEntry": Request<

@@ -57,11 +57,13 @@ export interface ModBrowserRenameSet {
     at: SymbolSpot;
 }
 
-/** Opens a file at a line: a row's definition, or a place a preview names. */
+/** Opens a file at a line and a column: a row's definition, or a place a preview names. */
 export interface ModBrowserOpenLocation {
     type: "openLocation";
     uri: string;
     line: number;
+    /** Zero-based; 0 for a definition, which starts its line. */
+    column: number;
 }
 
 /** Copies an entry's name. */

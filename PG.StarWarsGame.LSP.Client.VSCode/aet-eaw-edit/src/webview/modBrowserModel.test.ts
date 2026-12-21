@@ -37,6 +37,7 @@ import {
     nextOffset,
     NO_COLUMN_FILTERS,
     NO_FILTER,
+    openLocationMessage,
     problemMessage,
     locationLabel,
     menuChoices,
@@ -2285,5 +2286,27 @@ describe("languageAbove", () => {
             ]),
             null,
         );
+    });
+});
+
+describe("opening a location", () => {
+    const uri = "file:///c%3A/mod/Data/XML/Units.xml";
+
+    it("opens a problem at its line and its column", () => {
+        assert.deepEqual(openLocationMessage({ uri, line: 3, column: 4 }), {
+            type: "openLocation",
+            uri,
+            line: 3,
+            column: 4,
+        });
+    });
+
+    it("opens a definition at the start of its line", () => {
+        assert.deepEqual(openLocationMessage({ uri, line: 3 }), {
+            type: "openLocation",
+            uri,
+            line: 3,
+            column: 0,
+        });
     });
 });

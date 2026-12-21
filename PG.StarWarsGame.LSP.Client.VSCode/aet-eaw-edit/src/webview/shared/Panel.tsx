@@ -30,6 +30,7 @@ export function Panel({
     foot,
     className,
     style,
+    busy,
     children,
 }: {
     title: string;
@@ -44,6 +45,8 @@ export function Panel({
     className?: string;
     /** For a panel a grid places. */
     style?: React.CSSProperties;
+    /** Its content is still being asked for. */
+    busy?: boolean;
     children: ReactNode;
 }): React.JSX.Element {
     const chrome = useContext(PanelChrome);
@@ -52,6 +55,7 @@ export function Panel({
             className={className === undefined ? "panel" : `panel ${className}`}
             style={chrome?.overlay ? { ...style, position: "relative" } : style}
             aria-label={title}
+            aria-busy={busy === true ? true : undefined}
         >
             <div className="dock-section-title">
                 {chrome?.start}

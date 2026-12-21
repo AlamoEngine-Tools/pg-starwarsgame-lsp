@@ -22,6 +22,7 @@ import {
 
 import type {
     GetSymbolOutlineResult,
+    GetSymbolPreviewTileResult,
     PreviewEntry,
     PreviewTile,
     SymbolAction,
@@ -50,6 +51,7 @@ import {
 } from "./modBrowserModel";
 import { treeItemsFromDetail } from "./preview/modelTreeItems";
 import { ArrangeGrid, ArrangePanel, Arranging } from "./modBrowserArrange";
+import { askTile, settledTile } from "./modBrowser/tileAnswers";
 import {
     buildTree,
     defaultCollapsed,
@@ -91,6 +93,11 @@ export interface PreviewHandlers {
     sound: (path: string) => Promise<SoundReading>;
     /** Takes a removed tile out of the page's saved layout (#347). */
     onRemoveTile: (id: string) => void;
+    /**
+     * A tile the page left pending, by its id, filled by a request of its own; null when the server
+     * did not answer in time.
+     */
+    tile: (tileId: string) => Promise<GetSymbolPreviewTileResult | null>;
 }
 
 /** The icon each action shows. */
@@ -168,6 +175,7 @@ export function PreviewPage({
                     renderTile={(tile, place) => (
                         <Tile
                             tile={tile}
+                            pageTiles={tiles}
                             layers={layers}
                             handlers={handlers}
                             width={
@@ -212,6 +220,7 @@ export function PreviewPage({
                             `${tile.kind}-${tile.relation ?? ""}-${i}`
                         }
                         tile={tile}
+                        pageTiles={tiles}
                         layers={layers}
                         handlers={handlers}
                         width={across(tile.width)}
@@ -238,18 +247,33 @@ export function PreviewPage({
 
 function Tile({
     tile,
+    pageTiles,
     layers,
     handlers,
     width,
     place,
 }: {
     tile: PreviewTile;
+    /** The page's tiles as the server answered them: a pending tile asks again for each new page. */
+    pageTiles: readonly PreviewTile[];
     layers: GetSymbolOutlineResult["layers"];
     handlers: PreviewHandlers;
     /** The tile's width in pixels, for what has to fit it. */
     width: number;
     place: React.CSSProperties;
 }): React.JSX.Element | null {
+    if (tile.state === "pending") {
+        return (
+            <PendingTile
+                tile={tile}
+                pageTiles={pageTiles}
+                layers={layers}
+                handlers={handlers}
+                width={width}
+                place={place}
+            />
+        );
+    }
     if ((tile.state ?? "content") !== "content") {
         return (
             <StateTile
@@ -426,6 +450,86 @@ function Tile({
 /** Whether a relation lists a unit's abilities, which are named rather than opened (#347). */
 function isAbilityList(relation: string | null | undefined): boolean {
     return relation === "activeAbilities" || relation === "passiveAbilities";
+}
+
+/**
+ * A tile the page left pending, filled by a request of its own: a definition's problems take its
+ * whole file's diagnostics, and the page is drawn without waiting for them. Asked for once per page
+ * (tileAnswers), however often the tile is drawn. Until the answer the tile stands in its place,
+ * busy; an answer that never comes, or an entry the server no longer holds, is said inside the tile,
+ * and the page around it stays.
+ */
+function PendingTile({
+    tile,
+    pageTiles,
+    layers,
+    handlers,
+    width,
+    place,
+}: {
+    tile: PreviewTile;
+    pageTiles: readonly PreviewTile[];
+    layers: GetSymbolOutlineResult["layers"];
+    handlers: PreviewHandlers;
+    width: number;
+    place: React.CSSProperties;
+}): React.JSX.Element {
+    const id = tile.id ?? tile.kind;
+    const load = handlers.tile;
+    // A page's tile drawn again - in the arrange grid, or back out of it - has its answer at once.
+    const [answer, setAnswer] = useState<
+        GetSymbolPreviewTileResult | null | undefined
+    >(() => settledTile(pageTiles, id)?.value);
+    useEffect(() => {
+        let live = true;
+        const asked = askTile(pageTiles, id, load);
+        if (asked.settled) {
+            setAnswer(asked.settled.value);
+            return;
+        }
+        setAnswer(undefined);
+        void asked.answer.then((result) => {
+            if (live) {
+                setAnswer(result);
+            }
+        });
+        return () => {
+            live = false;
+        };
+    }, [pageTiles, id, load]);
+
+    const filled = answer?.tile;
+    if (filled) {
+        // In the pending tile's cells: the answer is the tile unplaced.
+        return (
+            <Tile
+                tile={{
+                    ...filled,
+                    id: tile.id,
+                    x: tile.x,
+                    y: tile.y,
+                    width: tile.width,
+                    height: tile.height,
+                }}
+                pageTiles={pageTiles}
+                layers={layers}
+                handlers={handlers}
+                width={width}
+                place={place}
+            />
+        );
+    }
+    return (
+        <Panel title={tileLabel(id)} busy={answer === undefined} style={place}>
+            <p className="empty">
+                {answer === undefined
+                    ? l10n.t("Loading...")
+                    : answer === null
+                      ? l10n.t("No answer in time")
+                      : l10n.t("Not found")}
+            </p>
+        </Panel>
+    );
 }
 
 /**
@@ -697,7 +801,9 @@ function Problems({
             message: problemMessage(e),
             source: diagnostic ? SERVER_SOURCE : null,
             code: diagnostic ? (e.detail ?? null) : null,
-            place: location ? lineAndColumn(location.line, 0) : null,
+            place: location
+                ? lineAndColumn(location.line, location.column ?? 0)
+                : null,
             file: location ? fileOf(location.uri) : null,
             open: location ? () => onOpen(location) : null,
         };

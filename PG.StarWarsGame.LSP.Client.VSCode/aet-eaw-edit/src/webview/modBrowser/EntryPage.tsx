@@ -5,10 +5,11 @@
 // rail and the list.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { GET_ENCYCLOPEDIA_ENTRY } from "../../protocol/encyclopedia";
 import type { GetEncyclopediaEntryResult } from "../../protocol/encyclopedia";
 import {
+    GET_SYMBOL_PREVIEW_TILE,
     GetSymbolNodeResult,
     GetSymbolOutlineResult,
     GetSymbolPreviewResult,
@@ -18,7 +19,7 @@ import { pickShipName } from "../../shipNamePick";
 import { EncyclopediaCard } from "../encyclopediaCard";
 import { factionModes, factionSlotOf } from "../encyclopediaModes";
 import { menuAction, RowMenuFrame } from "../shared/RowMenu";
-import { ActionChoice } from "../modBrowserModel";
+import { ActionChoice, openLocationMessage } from "../modBrowserModel";
 import type { Arranging } from "../modBrowserArrange";
 import { PreviewPage } from "../modBrowserPreview";
 import { Field } from "../shared/Field";
@@ -117,6 +118,18 @@ export function TabContent({
         row,
         trail: [...node.trail, node],
     });
+    // A tile the page left pending, asked for by its id; a new page of the entry asks again.
+    const entryPage = node.page;
+    const entryId = node.row.id;
+    const loadTile = useCallback(
+        (tile: string) =>
+            request(GET_SYMBOL_PREVIEW_TILE, {
+                page: entryPage,
+                id: entryId,
+                tile,
+            }),
+        [entryPage, entryId],
+    );
     const openBase = (base: string) =>
         onOpen(
             reached({
@@ -146,11 +159,7 @@ export function TabContent({
                 onOpenRow: (row) => onOpen(reached(row)),
                 onOpenBase: openBase,
                 onOpenLocation: (location) =>
-                    post({
-                        type: "openLocation",
-                        uri: location.uri,
-                        line: location.line,
-                    }),
+                    post(openLocationMessage(location)),
                 onAct,
                 card: (objectId, width) => (
                     <CardSection objectId={objectId} fitWidth={width} />
@@ -159,6 +168,7 @@ export function TabContent({
                 texture: readings.texture,
                 sound: readings.sound,
                 onRemoveTile: (id) => onRemoveTile(preview, id),
+                tile: loadTile,
             }}
             arranging={arranging}
         />

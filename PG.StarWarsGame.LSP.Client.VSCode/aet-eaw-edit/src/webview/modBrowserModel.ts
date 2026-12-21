@@ -20,6 +20,7 @@ import type {
     PreviewTile,
     TileLayout,
 } from "../protocol/modBrowser";
+import type { ModBrowserOpenLocation } from "../protocol/panels/modBrowser";
 import type { IconName } from "./shared/Icon";
 import type { SearchMode } from "./shared/searchPattern";
 
@@ -1642,6 +1643,18 @@ export function previewLayout(width: number, columns: number): PreviewLayout {
 /** A page's tiles in reading order (#347): top to bottom, then left to right - the order a stack shows. */
 export function stackOrder(tiles: readonly PreviewTile[]): PreviewTile[] {
     return [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/** The host's message that opens a file at a location: a problem at its own column, a definition at the start of its line. */
+export function openLocationMessage(
+    location: SymbolLocation,
+): ModBrowserOpenLocation {
+    return {
+        type: "openLocation",
+        uri: location.uri,
+        line: location.line,
+        column: location.column ?? 0,
+    };
 }
 
 /**

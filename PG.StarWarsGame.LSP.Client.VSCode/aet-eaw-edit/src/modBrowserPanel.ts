@@ -277,7 +277,10 @@ export class ModBrowserPanel extends WebviewPanelHost<
             typeof msg.uri === "string" &&
             typeof msg.line === "number"
         ) {
-            const position = new vscode.Position(msg.line, 0);
+            const position = new vscode.Position(
+                msg.line,
+                typeof msg.column === "number" ? msg.column : 0,
+            );
             await vscode.window.showTextDocument(vscode.Uri.parse(msg.uri), {
                 selection: new vscode.Range(position, position),
             });

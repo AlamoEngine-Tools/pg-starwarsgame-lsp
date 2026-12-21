@@ -713,13 +713,16 @@ export async function panels(): Promise<string[]> {
 
 /**
  * What a preview tile with nothing to show says, and whether it is out of scope (#347); null while the
- * tile shows content. Waited for: the page draws after the entry opens.
+ * tile shows content. Waited for: the page draws after the entry opens, and a pending tile is filled
+ * after the page.
  */
 export async function tileFace(panel: string): Promise<{ face: string; outOfScope: boolean } | null> {
     await browser.waitUntil(
         async () =>
             browser.execute(
-                (name) => document.querySelector(`section.preview section.panel[aria-label="${name}"]`) !== null,
+                (name) =>
+                    document.querySelector(`section.preview section.panel[aria-label="${name}"]:not([aria-busy="true"])`) !==
+                    null,
                 panel,
             ),
         { timeout: 30_000, timeoutMsg: `No ${panel} tile drew` },

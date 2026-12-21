@@ -337,6 +337,11 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `EaWEdit: Go to Definition in Mod Browser`, with `F12` as its default key
 - **Slow Mod Browser on a large mod** - with a list of thousands of rows open, every click in the tree or the
   list lagged while both drew each of those rows again. The tree and the list draw only the rows in view
+- **Mod Browser page waiting for its problems** - an entry's page opened only once every problem in its
+  definition's file had been checked. The page opens without them, and its Problems tile fills after it
+- **Problem links at the start of the line** - a problem in a Mod Browser page's Problems tile was placed at
+  column 1, and its link opened the file at the start of the line. Each problem names its own column, and its
+  link opens the file there
 - **Blurred story graph cards** - zoomed in, a card's text was a stretched picture of the card drawn at
   another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))

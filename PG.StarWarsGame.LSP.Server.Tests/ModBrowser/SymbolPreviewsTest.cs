@@ -162,8 +162,12 @@ public sealed class SymbolPreviewsTest
     // One problem inside Star_Destroyer's definition (line 4), one inside the SFX event (line 11).
     private sealed class Diagnostics : IXmlDiagnosticsCollector
     {
+        /// <summary>How often a document's diagnostics were run.</summary>
+        public int Calls { get; private set; }
+
         public IReadOnlyList<Diagnostic> Collect(string uri, string text, GameIndex index)
         {
+            Calls++;
             return
             [
                 Problem(4, "Max_Speed is out of range", DiagnosticSeverity.Error),
@@ -203,7 +207,7 @@ public sealed class SymbolPreviewsTest
     }
 
     // The previews, with the layouts a person saved, by page; none by default.
-    private static SymbolPreviews Previews(Func<string, TileLayout?>? saved = null)
+    private static SymbolPreviews Previews(Func<string, TileLayout?>? saved = null, Diagnostics? diagnostics = null)
     {
         GameSymbol[] symbols =
         [
@@ -273,7 +277,7 @@ public sealed class SymbolPreviewsTest
                 _ => null
             });
         // The model file's own skeleton: three bones.
-        return new SymbolPreviews(index, relations, tags, new Texts(), new Diagnostics(), Disk(),
+        return new SymbolPreviews(index, relations, tags, new Texts(), diagnostics ?? new Diagnostics(), Disk(),
             id => id == Model ? 3 : null, schema, saved);
     }
 
@@ -357,17 +361,25 @@ public sealed class SymbolPreviewsTest
 
         Assert.Equal(
             [
-                ("identity", "content", null), ("problems", "empty", "noProblems"),
+                ("identity", "content", null), ("problems", "pending", null),
                 ("encyclopedia", "content", null), ("relations", "content", null), ("references", "empty", "none")
             ],
             States(previews.Preview(Page, "Star_Destroyer_Mk2")));
         Assert.Equal(
             [
-                ("identity", "content", null), ("problems", "outOfScope", "notInProject"),
+                ("identity", "content", null), ("problems", "pending", null),
                 ("encyclopedia", "empty", "noEncyclopedia"), ("relations", "empty", "notInModFiles"),
                 ("references", "empty", "none")
             ],
             States(previews.Preview(Page, "Shipped_Only")));
+        // The problems, filled by a request of their own: none, and none for a definition no file holds.
+        Assert.Equal(("empty", "noProblems"), StateOf(previews.Tile(Page, "Star_Destroyer_Mk2", "problems")));
+        Assert.Equal(("outOfScope", "notInProject"), StateOf(previews.Tile(Page, "Shipped_Only", "problems")));
+    }
+
+    private static (string State, string? Reason) StateOf(PreviewTile? tile)
+    {
+        return tile is null ? default : (tile.State, tile.Reason);
     }
 
     // The baseline holds no game object's tags: what a definition only the game holds names is not
@@ -550,10 +562,35 @@ public sealed class SymbolPreviewsTest
     {
         var previews = Previews();
 
-        var problems = previews.Preview(Page, "Star_Destroyer").Tiles.Single(t => t.Kind == "problems");
+        var problems = previews.Tile(Page, "Star_Destroyer", "problems")!;
 
         Assert.Equal(["Max_Speed is out of range"], problems.Entries.Select(e => e.Name));
-        Assert.Equal(new SymbolLocation(Units, 4), problems.Entries[0].Location);
+    }
+
+    // A link to a problem goes where the problem starts, as the editor's Problems view does: at its
+    // column too, not at the start of its line.
+    [Fact]
+    public void AProblemsPlace_IsWhereItStarts_ItsLineAndItsColumn()
+    {
+        var problems = Previews().Tile(Page, "Star_Destroyer", "problems")!;
+
+        Assert.Equal(new SymbolLocation(Units, 4) { Column = 4 }, problems.Entries[0].Location);
+    }
+
+    // The problems of a definition are its whole file's diagnostics, which can take seconds on a large
+    // file: the page is answered without them, and the tile asks for them once the page is drawn.
+    [Fact]
+    public void APagesProblems_AreFilledByARequestOfTheirOwn_SoTheDiagnosticsNeverHoldThePageUp()
+    {
+        var diagnostics = new Diagnostics();
+        var previews = Previews(diagnostics: diagnostics);
+
+        var pending = previews.Preview(Page, "Star_Destroyer").Tiles.Single(t => t.Kind == "problems");
+
+        Assert.Equal((PreviewTileStates.Pending, 0), (pending.State, diagnostics.Calls));
+        Assert.Equal(["Max_Speed is out of range"],
+            previews.Tile(Page, "Star_Destroyer", "problems")!.Entries.Select(e => e.Name));
+        Assert.Equal(1, diagnostics.Calls);
     }
 
     [Fact]
@@ -561,8 +598,8 @@ public sealed class SymbolPreviewsTest
     {
         var previews = Previews();
 
-        var error = previews.Preview(Page, "Star_Destroyer").Tiles.Single(t => t.Kind == "problems");
-        var warning = previews.Preview("xml:SFXEvent", "Unit_Select_SD").Tiles.Single(t => t.Kind == "problems");
+        var error = previews.Tile(Page, "Star_Destroyer", "problems")!;
+        var warning = previews.Tile("xml:SFXEvent", "Unit_Select_SD", "problems")!;
 
         Assert.Equal("error", error.Entries.Single().Severity);
         Assert.Equal("warning", warning.Entries.Single().Severity);

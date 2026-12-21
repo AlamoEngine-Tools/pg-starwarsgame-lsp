@@ -192,7 +192,11 @@ public sealed record SymbolStoryTarget(string Campaign, string Faction)
 
 /// <param name="Uri">The defining document.</param>
 /// <param name="Line">The zero-based line the definition starts on.</param>
-public sealed record SymbolLocation(string Uri, int Line);
+public sealed record SymbolLocation(string Uri, int Line)
+{
+    /// <summary>The zero-based column a problem starts at; 0 for a definition, which its line names.</summary>
+    public int Column { get; init; }
+}
 
 /// <summary>A value in a document, zero-based: where a rename of it is asked.</summary>
 public sealed record SymbolSpot(string Uri, int Line, int Column);
@@ -215,6 +219,20 @@ public sealed record SymbolAction(string Action, string? Reason)
 /// <summary>Asks for an entry's preview: the tiles its type's adapter shows (#270).</summary>
 [Method("aet/getSymbolPreview", Direction.ClientToServer)]
 public sealed record GetSymbolPreviewParams(string Page, string Id) : IRequest<GetSymbolPreviewResult>;
+
+/// <summary>
+///     Asks for one tile of an entry's page, filled: one the page answered
+///     <see cref="PreviewTileStates.Pending" />, which costs more than the page around it.
+/// </summary>
+/// <param name="Page">The entry's page, as <see cref="GetSymbolPreviewParams.Page" />.</param>
+/// <param name="Id">The entry, as <see cref="GetSymbolPreviewParams.Id" />.</param>
+/// <param name="Tile">The tile's id in the page's layout: <c>problems</c>.</param>
+[Method("aet/getSymbolPreviewTile", Direction.ClientToServer)]
+public sealed record GetSymbolPreviewTileParams(string Page, string Id, string Tile)
+    : IRequest<GetSymbolPreviewTileResult>;
+
+/// <param name="Tile">The tile, filled and unplaced; null for an entry with no preview.</param>
+public sealed record GetSymbolPreviewTileResult(PreviewTile? Tile);
 
 /// <param name="Adapter">
 ///     Which adapter answered - <c>gameObject</c>, <c>xmlObject</c>; null when the entry's type has
@@ -331,6 +349,12 @@ public static class PreviewTileStates
     public const string Content = "content";
     public const string Empty = "empty";
     public const string OutOfScope = "outOfScope";
+
+    /// <summary>
+    ///     A tile the page is answered without, because it costs more than the page around it: the client
+    ///     asks for it once the page is drawn (<see cref="GetSymbolPreviewTileParams" />).
+    /// </summary>
+    public const string Pending = "pending";
 
     /// <summary>A saved layout's tile whose kind the page no longer has: its cells, with a placeholder naming it.</summary>
     public const string Removed = "removed";

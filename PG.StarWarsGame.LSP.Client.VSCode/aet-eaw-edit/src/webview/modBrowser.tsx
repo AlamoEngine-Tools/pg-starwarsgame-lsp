@@ -49,6 +49,7 @@ import {
     listedInPlace,
     menuChoices,
     NO_COLUMN_FILTERS,
+    openLocationMessage,
     opensOutline,
     pageLabel,
     rowInertReason,
@@ -297,11 +298,7 @@ function App(): React.JSX.Element {
     /** Goes to where a row's definition is, for one that names a place rather than a page. */
     const goToRow = (row: SymbolRow): void => {
         if (row.location) {
-            post({
-                type: "openLocation",
-                uri: row.location.uri,
-                line: row.location.line,
-            });
+            post(openLocationMessage(row.location));
         }
     };
 
@@ -467,11 +464,7 @@ function App(): React.JSX.Element {
         } else if (action === "definition") {
             const location = (await rail.fetchNode(node))?.location;
             if (location) {
-                post({
-                    type: "openLocation",
-                    uri: location.uri,
-                    line: location.line,
-                });
+                post(openLocationMessage(location));
             }
         } else if (FILE_ACTIONS.has(action)) {
             // Of a set of language files, the one in the language the entry is listed under.
