@@ -125,7 +125,9 @@ jobs:
     # so describes what ships rather than the whole build closure. Installed clean into a separate
     # directory because the build itself needs its dev dependencies - scanning the extension folder
     # would sweep in esbuild, typescript and eslint, and a scanner reading that would flag CVEs in
-    # build tooling no user ever receives.
+    # build tooling no user ever receives. The .github folders some packages publish go too: Syft
+    # reads their workflow files as GitHub Actions dependencies (14, all from @vscode/codicons),
+    # and none of them ships.
     - name: Prepare the extension's production dependencies for SBOM scanning
       if: matrix.os == 'ubuntu-latest'
       run: |
@@ -133,6 +135,7 @@ jobs:
         cp PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/package.json sbom-extension/
         cp PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/package-lock.json sbom-extension/
         cd sbom-extension && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+        find node_modules -type d -name .github -prune -exec rm -rf {} +
 
     # Action inputs resolve against the workspace root, not the default working directory above,
     # hence the PG.StarWarsGame.LSP/ prefix on these paths. The server SBOM is uploaded by its own
