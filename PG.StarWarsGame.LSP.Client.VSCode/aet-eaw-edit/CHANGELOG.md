@@ -329,8 +329,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 
 ### Fixes
 
-- **Context menu losing its items in the Mod Browser** - a change of the index while a context menu was open,
-  such as the one Export to DAT causes, removed the entry's own actions from it. The menu keeps its items
+- **Context menu losing its items in the Mod Browser** - a change of the index while a context menu was open
+  or opening, such as the one Export to DAT causes, removed the entry's own actions from it. The menu keeps
+  its items
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **Fixed `F12` in the Mod Browser** - the Mod Browser handled `F12` itself, whatever the editor's keys were
   set to, and Keyboard Shortcuts did not list it. Going to the definition of the selected row is the command

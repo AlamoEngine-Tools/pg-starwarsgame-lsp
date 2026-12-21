@@ -81,6 +81,10 @@ export function useBrowserRail({
     const [current, setCurrent] = useState<RailNode | null>(null);
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [nodes, setNodes] = useState<Record<string, GetSymbolNodeResult>>({});
+    /** The entries being asked for, by key: a second ask for one waits on the first. */
+    const asking = useRef(
+        new Map<string, Promise<GetSymbolNodeResult | null>>(),
+    );
     /** The rail row the keys act on, as VS Code's tree focuses one; the selection follows it. */
     const [focusKey, setFocusKey] = useState<string | null>(null);
     const railRef = useRef<HTMLElement>(null);
@@ -269,25 +273,39 @@ export function useBrowserRail({
         if (known && !again) {
             return known;
         }
-        const result = await request(GET_SYMBOL_NODE, {
-            page: node.page,
-            id: node.row.id,
-            path: pathOf(node),
-        });
-        if (result) {
-            setNodes((known) => ({ ...known, [node.key]: result }));
-            // A part stands in its relation's place, and so do the rows of a relation listed in
-            // place: both are asked for with their owner.
-            for (const relation of result.relations) {
-                if (
-                    (relation.part && relation.count) ||
-                    listedInPlace(relation)
-                ) {
-                    void lists.fetchList(relationOf(node, relation), again);
+        const flying = asking.current.get(node.key);
+        if (flying && !again) {
+            return flying;
+        }
+        const asked = (async () => {
+            const result = await request(GET_SYMBOL_NODE, {
+                page: node.page,
+                id: node.row.id,
+                path: pathOf(node),
+            });
+            if (result) {
+                setNodes((known) => ({ ...known, [node.key]: result }));
+                // A part stands in its relation's place, and so do the rows of a relation listed in
+                // place: both are asked for with their owner.
+                for (const relation of result.relations) {
+                    if (
+                        (relation.part && relation.count) ||
+                        listedInPlace(relation)
+                    ) {
+                        void lists.fetchList(relationOf(node, relation), again);
+                    }
                 }
             }
-        }
-        return result;
+            return result;
+        })();
+        asking.current.set(node.key, asked);
+        const answered = () => {
+            if (asking.current.get(node.key) === asked) {
+                asking.current.delete(node.key);
+            }
+        };
+        asked.then(answered, answered);
+        return asked;
     };
 
     const expand = (node: { key: string }, open: boolean) =>
@@ -470,6 +488,7 @@ export function useBrowserRail({
         setCurrent(null);
         setExpanded(new Set());
         setNodes({});
+        asking.current.clear();
     };
 
     return {

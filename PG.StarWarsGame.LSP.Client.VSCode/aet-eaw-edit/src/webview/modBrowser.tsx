@@ -549,6 +549,16 @@ function App(): React.JSX.Element {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- Only a change of the index asks again: the rows are read as they are at that moment.
     }, [refreshed]);
 
+    // The open menu's entry is asked for while it is not loaded. Asked for only as the menu opened, a
+    // change of the index landing between the press and the drawing let it go, and the menu stood
+    // without the entry's actions until it was opened again.
+    useEffect(() => {
+        if (menu && !rail.nodes[menu.node.key]) {
+            void rail.fetchNode(menu.node);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rail's functions are new each time it draws; what decides is the menu and what is loaded.
+    }, [menu, rail.nodes]);
+
     if (outline === null || summary === null || list === null) {
         return (
             <Shell>
