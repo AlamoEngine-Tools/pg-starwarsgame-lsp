@@ -6,6 +6,12 @@
 //                                     the test's files as the test before it left them
 //   npm run test:ui -- --visible PRV-01
 //                                     on the desktop in use, to watch the window
+//   npm run test:ui -- --seed 1234    the order a run printed, again
+//
+// The tests that read the clipboard run first, and the run says when they are done: a locked desktop
+// has no clipboard, so from then on the machine can be locked. Within each group the order is
+// shuffled by a seed the run prints, so a test that leans on what another left behind fails instead
+// of passing by alphabetical luck (see specOrder.mjs).
 //
 // The VS Code windows open on a desktop of their own (see offDesktop.ps1), so a run never takes the
 // foreground from whoever is at the machine. --visible puts them on the desktop in use, where every new
@@ -24,6 +30,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { newSeed, readsClipboard, runOrder, takeSeed } from "./specOrder.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const launcher = path.resolve(here, "..", "..", "..", "test-protocol", "0.6.0", "Start-ProtocolTest.ps1");
@@ -35,21 +42,42 @@ const partsOf = (id) =>
         .sort((a, b) => a.length - b.length || a.localeCompare(b));
 const available = [...new Set(specs.map((f) => f.split(".")[0]))].sort();
 
-const keepFiles = process.argv.includes("--keep-files");
-const visible = process.argv.includes("--visible") || process.platform !== "win32";
+let taken;
+try {
+    taken = takeSeed(process.argv.slice(2));
+} catch (error) {
+    console.error(error.message);
+    process.exit(2);
+}
+const { seed: askedSeed, rest: args } = taken;
+const seed = askedSeed ?? newSeed();
+const keepFiles = args.includes("--keep-files");
+const visible = args.includes("--visible") || process.platform !== "win32";
 const offDesktop = path.join(here, "offDesktop.ps1");
-const asked = process.argv
-    .slice(2)
-    .filter((a) => !a.startsWith("--"))
-    .map((a) => a.toUpperCase());
+const asked = args.filter((a) => !a.startsWith("--")).map((a) => a.toUpperCase());
 const unknown = asked.filter((a) => !available.includes(a));
 if (unknown.length > 0) {
     console.error(`No UI spec for ${unknown.join(", ")}. Available: ${available.join(", ")}`);
     process.exit(2);
 }
 
+const read = (name) => {
+    try {
+        return fs.readFileSync(path.join(here, "specs", name), "utf8");
+    } catch {
+        return undefined;
+    }
+};
+const chosen = asked.length > 0 ? asked : available;
+const clipboard = new Set(chosen.filter((id) => readsClipboard(partsOf(id), read)));
+const queue = runOrder(chosen, (id) => clipboard.has(id), seed);
+console.log(`Seed ${seed} - npm run test:ui -- --seed ${seed} runs this order again.`);
+
 const results = [];
-for (const id of asked.length > 0 ? asked : available) {
+for (const [n, id] of queue.entries()) {
+    if (n > 0 && n === clipboard.size) {
+        console.log(`\nThe tests that read the clipboard are done (${clipboard.size}); the machine can be locked now.\n`);
+    }
     const prepared = spawnSync(
         "pwsh",
         ["-NoProfile", "-File", launcher, id, "-DryRun", ...(keepFiles ? ["-KeepFiles"] : [])],
@@ -90,6 +118,7 @@ for (const id of asked.length > 0 ? asked : available) {
 }
 
 console.log("");
+console.log(`Seed ${seed}`);
 for (const [id, outcome] of results) {
     console.log(`${id}  ${outcome}`);
 }
