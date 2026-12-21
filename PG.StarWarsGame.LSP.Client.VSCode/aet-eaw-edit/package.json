@@ -43,6 +43,50 @@
   "main": "./out/extension.js",
   "l10n": "./l10n",
   "contributes": {
+    "icons": {
+      "aet-eaw-edit-game-data": {
+        "description": "%icon.gameData.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "aet-eaw-edit-story": {
+        "description": "%icon.story.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "aet-eaw-edit-scripts": {
+        "description": "%icon.scripts.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "aet-eaw-edit-assets": {
+        "description": "%icon.assets.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "aet-eaw-edit-localisation": {
+        "description": "%icon.localisation.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "aet-eaw-edit-schema": {
+        "description": "%icon.schema.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E005"
+        }
+      }
+    },
     "languages": [
       {
         "id": "jsonc",
@@ -856,6 +900,7 @@
     "check-types": "tsc -p ./ --noEmit && tsc -p ./src/shared --noEmit && tsc -p ./src/webview --noEmit && tsc -p ./src/webview/tsconfig.test.json --noEmit && tsc -p ./ui-test --noEmit",
     "watch": "node esbuild.js --watch",
     "watch:tsc": "tsc -p ./ --noEmit --watch",
+    "icons": "node scripts/icon-font.js",
     "test:unit": "node esbuild.test.js && node --test \"out/test-unit/**/*.test.js\" && node --test \"scripts/**/*.test.js\"",
     "test:ui": "node ui-test/run.mjs",
     "captures:docs": "node ui-test/doc-captures/run.mjs",
@@ -885,6 +930,7 @@
     "serialize-javascript": "^7.0.5"
   },
   "devDependencies": {
+    "@tabler/icons": "^3.52.0",
     "@types/markdown-it": "^14.2.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.6",
@@ -903,12 +949,17 @@
     "@wdio/local-runner": "^9.32.0",
     "@wdio/mocha-framework": "^9.32.0",
     "@wdio/spec-reporter": "^9.32.0",
+    "@xmldom/xmldom": "^0.9.12",
     "dompurify": "^3.4.17",
     "esbuild": "^0.28.1",
     "eslint": "^10.5.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "markdown-it": "^15.0.3",
+    "paper": "^0.17.0",
+    "paperjs-offset": "^2.2.2",
     "prettier": "3.10.1",
+    "svg2ttf": "^6.1.0",
+    "ttf2woff": "^3.0.0",
     "typescript": "^6.0.0",
     "wdio-vscode-service": "^8.0.0",
     "webdriverio": "^9.32.0"

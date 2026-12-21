@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { client } from "../paths.js";
-import { serverReady, settingsFound, tabLabels, viewIconColours, viewItems } from "../protocol.js";
+import { serverReady, settingsFound, tabLabels, viewIconColours, viewIconGlyphs, viewItems } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import {
     columns,
@@ -90,6 +90,17 @@ describe("PRV-20", () => {
         const colours = await viewIconColours("Mod Browser");
         expect(colours).toHaveLength(6);
         expect([...new Set(colours)]).toHaveLength(1);
+    });
+
+    // The outlines' icons are glyphs of the extension's own font, which VS Code paints in the theme's icon colour.
+    it("draws every outline's icon from the extension's own font", async () => {
+        const glyphs = await viewIconGlyphs("Mod Browser");
+        expect(glyphs.map((g) => g.icon)).toEqual(
+            ["game-data", "story", "scripts", "assets", "localisation", "schema"].map((id) => `aet-eaw-edit-${id}`),
+        );
+        expect(glyphs.map((g) => g.content)).toEqual(["\uE000", "\uE001", "\uE002", "\uE003", "\uE004", "\uE005"].map((c) => `"${c}"`));
+        expect([...new Set(glyphs.map((g) => g.family))]).toHaveLength(1);
+        expect(glyphs[0].family).not.toMatch(/codicon/);
     });
 
     it("opens one panel on Game Data and pages the game objects", async () => {

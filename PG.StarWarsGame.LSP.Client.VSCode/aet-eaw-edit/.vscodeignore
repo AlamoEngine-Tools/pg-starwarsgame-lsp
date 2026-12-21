@@ -14,6 +14,8 @@ out/test/**
 out/test-unit/**
 **/tsconfig.json
 **/eslint.config.mjs
+resources/icons/font/glyphs.json
+resources/icons/font/src/**
 **/*.map
 **/*.ts
 **/*.tsx

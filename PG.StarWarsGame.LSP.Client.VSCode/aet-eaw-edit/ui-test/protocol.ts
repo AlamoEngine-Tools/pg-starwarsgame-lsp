@@ -706,3 +706,22 @@ export async function viewIconColours(section: string): Promise<string[]> {
         root,
     );
 }
+
+/** Each row's icon in a sidebar view: the icon it names, and the font and character VS Code draws it with. */
+export async function viewIconGlyphs(section: string): Promise<{ icon: string; family: string; content: string }[]> {
+    const pane = await paneOf(section);
+    await browser.waitUntil(async () => (await pane.getVisibleItems()).length > 0, { timeout: 60_000 });
+    const root = (await pane.elem) as unknown as HTMLElement;
+    return browser.execute(
+        (pane: HTMLElement) =>
+            Array.from(pane.querySelectorAll<HTMLElement>(".monaco-list-row .custom-view-tree-node-item-icon")).map((icon) => {
+                const glyph = getComputedStyle(icon, "::before");
+                return {
+                    icon: Array.from(icon.classList).find((c) => c.startsWith("codicon-"))?.slice("codicon-".length) ?? "",
+                    family: glyph.fontFamily,
+                    content: glyph.content,
+                };
+            }),
+        root,
+    );
+}

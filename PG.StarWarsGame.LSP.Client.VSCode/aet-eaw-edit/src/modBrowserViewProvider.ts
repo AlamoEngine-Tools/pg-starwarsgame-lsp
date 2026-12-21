@@ -34,23 +34,42 @@ export class ModBrowserOutlineItem extends vscode.TreeItem {
  * An outline's name and picture in the view. The server names the outlines by key (#383); the words
  * are the client's, and an outline it has none for is listed by its key.
  *
- * No picture is one of VS Code's symbol icons: it paints those in the colour of their symbol kind, and
- * an outline in a colour among plain ones reads as marked.
+ * The pictures are glyphs of the extension's own icon font (resources/icons/font), which VS Code paints in
+ * the theme's icon colour. None is one of VS Code's symbol icons: it paints those in the colour of their
+ * symbol kind, and an outline in a colour among plain ones reads as marked.
  */
 function outlineLook(outline: SymbolOutline): { label: string; icon: string } {
     switch (outline) {
         case "gameData":
-            return { label: vscode.l10n.t("Game Data"), icon: "database" };
+            return {
+                label: vscode.l10n.t("Game Data"),
+                icon: "aet-eaw-edit-game-data",
+            };
         case "assets":
-            return { label: vscode.l10n.t("Assets"), icon: "file-media" };
+            return {
+                label: vscode.l10n.t("Assets"),
+                icon: "aet-eaw-edit-assets",
+            };
         case "scripts":
-            return { label: vscode.l10n.t("Scripts"), icon: "file-code" };
+            return {
+                label: vscode.l10n.t("Scripts"),
+                icon: "aet-eaw-edit-scripts",
+            };
         case "schema":
-            return { label: vscode.l10n.t("Schema"), icon: "book" };
+            return {
+                label: vscode.l10n.t("Schema"),
+                icon: "aet-eaw-edit-schema",
+            };
         case "localisation":
-            return { label: vscode.l10n.t("Localisation"), icon: "table" };
+            return {
+                label: vscode.l10n.t("Localisation"),
+                icon: "aet-eaw-edit-localisation",
+            };
         case "story":
-            return { label: vscode.l10n.t("Story"), icon: "type-hierarchy" };
+            return {
+                label: vscode.l10n.t("Story"),
+                icon: "aet-eaw-edit-story",
+            };
         default:
             return { label: outline, icon: "list-unordered" };
     }
