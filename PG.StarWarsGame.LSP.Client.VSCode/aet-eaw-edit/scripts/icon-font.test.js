@@ -10,7 +10,7 @@ const { describe, it } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { FONT_FILE, FONT_PATH, ICON_PREFIX, buildFont, readGlyphs } = require("./icon-font");
+const { FONT_FILE, FONT_PATH, GLYPH_MODULE, ICON_PREFIX, buildFont, glyphModule, readGlyphs } = require("./icon-font");
 const { sources } = require("./repoSources");
 
 const CLIENT = path.join(__dirname, "..");
@@ -47,6 +47,14 @@ describe("icon font", () => {
         assert.ok(
             buildFont().equals(fs.readFileSync(FONT_FILE)),
             "resources/icons/font/aet-icons.woff is not built from the glyph list: run npm run icons",
+        );
+    });
+
+    it("holds the glyph module the panels draw from, built from the same list", async () => {
+        assert.equal(
+            fs.readFileSync(GLYPH_MODULE, "utf8"),
+            await glyphModule(),
+            "src/webview/shared/iconGlyphs.ts is not built from the glyph list: run npm run icons",
         );
     });
 });

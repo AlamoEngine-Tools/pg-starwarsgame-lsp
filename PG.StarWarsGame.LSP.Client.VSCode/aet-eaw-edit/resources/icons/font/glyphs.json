@@ -6,6 +6,12 @@
         { "id": "scripts", "codepoint": "E002", "source": "tabler:script" },
         { "id": "assets", "codepoint": "E003", "source": "tabler:photo-video" },
         { "id": "localisation", "codepoint": "E004", "source": "tabler:language" },
-        { "id": "schema", "codepoint": "E005", "source": "tabler:book" }
+        { "id": "schema", "codepoint": "E005", "source": "tabler:book" },
+        { "id": "game-objects", "codepoint": "E006", "source": "src/death-star.svg" },
+        { "id": "faction", "codepoint": "E007", "source": "src/empire-rebel-split.svg" },
+        { "id": "dynamic-tracks", "codepoint": "E008", "source": "src/tire-tracks.svg" },
+        { "id": "hero-clash", "codepoint": "E009", "source": "src/light-sabers.svg" },
+        { "id": "weather", "codepoint": "E00A", "source": "src/weather-partly-snowy-rainy.svg" },
+        { "id": "particles", "codepoint": "E00B", "source": "src/laser-sparks.svg" }
     ]
 }

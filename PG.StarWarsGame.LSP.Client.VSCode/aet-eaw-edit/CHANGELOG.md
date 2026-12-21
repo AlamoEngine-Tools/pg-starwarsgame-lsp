@@ -218,6 +218,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   every icon and focus mark of at least 3:1. A selected or hovered row draws its content in a colour that
   reads on that row, and whatever is switched on has a border
   ([#488](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/488))
+- **One icon per type** - every type of game data, asset, and script folder has one icon wherever it is
+  drawn: its list in the Mod Browser, a relation that holds it, the previews, and the story graph. Game
+  objects, factions, particle systems, hero clashes, weather, and dynamic tracks are glyphs of the
+  extension's own icon font
 - **Story event cards** - an event card opens with a header in the colour of its trigger, with the trigger's
   icon and type above the event's name. The trigger's parameters follow, then the reward as a row in its own
   colour with its icon, its name, and its remove button. Every reward type has an icon

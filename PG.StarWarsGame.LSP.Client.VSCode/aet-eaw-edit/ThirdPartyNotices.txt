@@ -32,9 +32,9 @@ SOFTWARE.
 resources/icons/font/aet-icons.woff and the icons of the panels
 ---------------------------------------------------------------
 
-The extension's own icon font. Its glyphs are drawn from the two icon sets below,
-their strokes outlined into filled shapes. The panels draw their icons from Tabler
-Icons as well.
+The extension's own icon font, whose glyphs the panels draw as well. Its glyphs are
+drawn from the icon sets below, their strokes outlined into filled shapes. The
+panels draw their other icons from Tabler Icons.
 
 Tabler Icons 3.52.0: database, script, photo-video, language, book.
 https://tabler.io/icons
@@ -62,7 +62,18 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Font Awesome Free 7.3.1 by Fonticons, Inc.: book-journal-whills, changed - its
-book drawn as lines and its emblem filled.
+book drawn as lines and its emblem filled; empire and rebel, changed - the left
+half of the one joined to the right half of the other.
 https://fontawesome.com
 Licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
 https://creativecommons.org/licenses/by/4.0/
+
+Material Design Icons by Pictogrammers: death-star, weather-partly-snowy-rainy.
+https://pictogrammers.com/library/mdi/
+Licensed under the Apache License, Version 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+
+game-icons.net: light-sabers and tire-tracks by Delapouite, laser-sparks by Lorc.
+https://game-icons.net
+Licensed under the Creative Commons Attribution 3.0 Unported License (CC BY 3.0).
+https://creativecommons.org/licenses/by/3.0/

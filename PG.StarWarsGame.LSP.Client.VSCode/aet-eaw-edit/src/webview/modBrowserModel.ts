@@ -697,6 +697,43 @@ export function pageLabel(page: string): string {
     }
 }
 
+/** An XML type's list and its entries, pictured as the type; a type not named here is a game object's. */
+const XML_TYPE_ICONS: Record<string, IconName> = {
+    BinkMovie: "binkMovie",
+    CommandBarComponent: "commandBarComponent",
+    DynamicTrackFX: "dynamicTrack",
+    Faction: "faction",
+    GameConstants: "gameConstants",
+    HardPoint: "hardpoint",
+    HeroClashType: "heroClash",
+    LightningTypeManager: "lightning",
+    LightSource: "lightSource",
+    MousePointerData: "mousePointer",
+    MusicEvent: "musicEvent",
+    RadarMap: "radarMap",
+    SFXEvent: "sfxEvent",
+    ShadowBlobMaterial: "shadowBlob",
+    SpeechEvent: "speech",
+    TargetingPrioritySet: "targetingPriority",
+    TerrainDecalFX: "terrainDecal",
+    TradeRoute: "tradeRoute",
+    TradeRouteLines: "tradeRouteLines",
+    WeatherPattern: "weather",
+};
+
+/** A scripts folder's list, by what its scripts do; a folder not named here holds plain scripts. */
+const SCRIPT_FOLDER_ICONS: Record<string, IconName> = {
+    GameObject: "script",
+    Library: "scriptLibrary",
+    Story: "storyScripts",
+    AI: "aiScripts",
+    Evaluators: "evaluatorScripts",
+    FreeStore: "freeStoreScripts",
+    Interventions: "interventionScripts",
+    Miscellaneous: "miscScripts",
+    Other: "otherScripts",
+};
+
 /** A list's and an entry's picture in the rail, by the type it holds or is. */
 export function pageIcon(page: string): IconName {
     switch (page) {
@@ -726,20 +763,24 @@ export function pageIcon(page: string): IconName {
             return "map";
         case CAMPAIGN_LIST:
             return "campaign";
-        case "xml:Faction":
-            return "flag";
         case TEXT_LIST:
         case CREDITS_LIST:
         case LOCALISATION_FILES:
             return "localisation";
         default:
             if (page.startsWith(SCRIPTS_PREFIX)) {
-                return "script";
+                return (
+                    SCRIPT_FOLDER_ICONS[page.slice(SCRIPTS_PREFIX.length)] ??
+                    "script"
+                );
             }
             if (page.startsWith(STORY_PREFIX)) {
                 return "campaign";
             }
-            return "gameObject";
+            return page.startsWith(XML_PREFIX)
+                ? (XML_TYPE_ICONS[page.slice(XML_PREFIX.length)] ??
+                      "gameObject")
+                : "gameObject";
     }
 }
 
@@ -753,12 +794,13 @@ export function relationIcon(relation: string): IconName {
         case "particles":
             return "effects";
         case "sfxEvents":
+            return "sfxEvent";
         case "samples":
             return "audio";
         case "speechEvents":
             return "speech";
         case "hardpoints":
-            return "target";
+            return "hardpoint";
         case "textures":
             return "texture";
         case "animations":
@@ -784,7 +826,7 @@ export function relationIcon(relation: string): IconName {
         case "battles":
             return "tactical";
         case "factions":
-            return "flag";
+            return "faction";
         case CAMPAIGNS_PAGE:
             return "campaign";
         case "map":

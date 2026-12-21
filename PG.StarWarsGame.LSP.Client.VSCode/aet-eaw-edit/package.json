@@ -85,6 +85,48 @@
           "fontPath": "./resources/icons/font/aet-icons.woff",
           "fontCharacter": "\\E005"
         }
+      },
+      "aet-eaw-edit-game-objects": {
+        "description": "%icon.gameObjects.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "aet-eaw-edit-faction": {
+        "description": "%icon.faction.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "aet-eaw-edit-dynamic-tracks": {
+        "description": "%icon.dynamicTracks.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "aet-eaw-edit-hero-clash": {
+        "description": "%icon.heroClash.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "aet-eaw-edit-weather": {
+        "description": "%icon.weather.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "aet-eaw-edit-particles": {
+        "description": "%icon.particles.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E00B"
+        }
       }
     },
     "languages": [
