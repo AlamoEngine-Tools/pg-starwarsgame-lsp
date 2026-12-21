@@ -146,6 +146,12 @@ export interface DataTableProps<R> {
     reveal?: string | null;
     onRevealed?: () => void;
     /**
+     * The key of a row to bring into view without moving the caret: one chosen outside the table, such
+     * as in a tree beside it. Cleared through {@link onSighted}.
+     */
+    sight?: string | null;
+    onSighted?: () => void;
+    /**
      * What a row shows in place of its cells, across the whole row: a row that marks something
      * rather than holding a record. Undefined for a row drawn cell by cell.
      */
@@ -211,6 +217,8 @@ export function DataTable<R>({
     onEmptyMenu,
     reveal,
     onRevealed,
+    sight,
+    onSighted,
     spanning,
     drop,
 }: DataTableProps<R>): React.JSX.Element {
@@ -290,6 +298,34 @@ export function DataTable<R>({
         // through onRevealed once the row was found, so it is never brought into view twice.
         // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
     }, [reveal, rows]);
+
+    // Brings a row chosen outside the table into view and leaves the caret where it is: the keys
+    // walking a tree beside the table stay in the tree. Where only the rows in view are drawn, the
+    // row is scrolled into range first, then shown whole below the header.
+    useEffect(() => {
+        if (sight === null || sight === undefined) {
+            return;
+        }
+        const position = rows.findIndex((r) => rowKey(r) === sight);
+        if (position < 0) {
+            return;
+        }
+        if (virtual) {
+            virtualizer.scrollToIndex(position, { align: "auto" });
+        }
+        const timer = window.setTimeout(() => {
+            body.current
+                ?.querySelector<HTMLTableRowElement>(
+                    `tr[data-row-index="${position}"]`,
+                )
+                ?.scrollIntoView({ block: "nearest" });
+            onSighted?.();
+        }, 0);
+        return () => window.clearTimeout(timer);
+        // Looked for again whenever the rows change, as a row to reveal is: the row chosen may be of a
+        // list that is still loading.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
+    }, [sight, rows]);
     // Never sized to the rows: a filter or a sort that changes what is shown must not move the
     // columns. Until the reader drags one, each keeps its share of the table's width.
     const width = (c: DataColumn<R>): string | number | undefined =>

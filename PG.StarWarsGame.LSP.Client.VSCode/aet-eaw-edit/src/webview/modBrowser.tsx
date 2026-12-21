@@ -139,6 +139,8 @@ function App(): React.JSX.Element {
     const [target, setTarget] = useState<ModBrowserTarget | null>(null);
     const [refreshed, setRefreshed] = useState(0);
     const [menu, setMenu] = useState<Menu | null>(null);
+    /** The row of an entry chosen in the tree, until the table has brought it into sight. */
+    const [sight, setSight] = useState<string | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
     const [setMenuAt, setSetMenuAt] = useState<SetMenu | null>(null);
     const closeSetMenu = useCallback(() => setSetMenuAt(null), []);
@@ -165,7 +167,7 @@ function App(): React.JSX.Element {
         tops,
         listed: outline !== null && summary !== null && list !== null,
         lists,
-        later: () => ({ select, openEntry, showList }),
+        later: () => ({ select: chooseInTree, openEntry, showList }),
     });
     const {
         tabs,
@@ -293,6 +295,14 @@ function App(): React.JSX.Element {
             void rail.fetchNode(node);
         }
         rail.setCurrent(node);
+    };
+
+    /** An entry chosen in the tree: selected, and its row brought into sight in the table beside it. */
+    const chooseInTree = (node: RailNode) => {
+        select(node);
+        if (node.kind === "entry") {
+            setSight(node.row.id);
+        }
     };
 
     /** Goes to where a row's definition is, for one that names a place rather than a page. */
@@ -806,12 +816,16 @@ function App(): React.JSX.Element {
                             loading={lists.loading}
                             layers={layers}
                             selectedId={selectedRow}
+                            sightId={sight}
+                            onSighted={() => setSight(null)}
                             nodeOf={(row) => rail.nodes[entryOf(list, row).key]}
                             onHover={(row) =>
                                 void rail.fetchNode(entryOf(list, row))
                             }
                             onSelect={(row, via) => {
                                 const entry = entryOf(list, row);
+                                // Chosen in the table itself, which keeps it in sight as it is chosen.
+                                setSight(null);
                                 select(entry);
                                 // A click is a choice of that entry, so its relations open beneath it in
                                 // the rail; the keys only pass over rows, and opening every one they pass

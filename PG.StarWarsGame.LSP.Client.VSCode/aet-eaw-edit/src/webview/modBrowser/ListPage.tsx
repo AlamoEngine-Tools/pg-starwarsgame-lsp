@@ -249,6 +249,8 @@ export function ListPage({
     loading,
     layers,
     selectedId,
+    sightId,
+    onSighted,
     nodeOf,
     onHover,
     onSelect,
@@ -282,6 +284,9 @@ export function ListPage({
     layers: GetSymbolOutlineResult["layers"];
     /** The selected row's id, when the selection is one of this list's rows. */
     selectedId: string | null;
+    /** A row chosen in the tree, to bring into sight in the table until {@link onSighted} clears it. */
+    sightId: string | null;
+    onSighted: () => void;
     /** The row's entry as the server opened it, once it has. */
     nodeOf: (row: SymbolRow) => GetSymbolNodeResult | undefined;
     onHover: (row: SymbolRow) => void;
@@ -406,6 +411,8 @@ export function ListPage({
             rowKey={(r) => r.id}
             virtual={{ rowHeight: ROW_HEIGHT }}
             selected={selectedId}
+            sight={sightId}
+            onSighted={onSighted}
             sortable={columnKeys}
             sort={sort}
             onSort={onSort}
