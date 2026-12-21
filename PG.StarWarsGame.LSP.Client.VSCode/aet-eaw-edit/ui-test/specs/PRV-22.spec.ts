@@ -162,6 +162,9 @@ describe("PRV-22", () => {
             const at = relations.findIndex((n) => n.label === "Nebulon_B_Frigate");
             expect(relations[at].selected).toBe(true);
             expect(relations[at + 1].depth).toBeGreaterThan(relations[at].depth);
+            // The entry is pictured by the list it is under; what it holds is pictured row by row.
+            expect(relations[at].icon).toBe(false);
+            expect(relations[at + 1].icon).toBe(true);
 
             await openRow("Nebulon_B_Frigate");
             await browser.waitUntil(async () => (await tabs()).length === 2, { timeout: 30_000 });

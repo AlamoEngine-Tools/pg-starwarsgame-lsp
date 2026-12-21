@@ -300,6 +300,24 @@ export function isOutlineList(row: RailRow): boolean {
     );
 }
 
+/**
+ * Whether a row draws no picture of its own. An entry right under an outline's list draws none: the
+ * list's picture is its type's and covers every entry beneath it, and the row of what is left of
+ * such a list goes with them. Below an entry the rows are of several types, and each says which by
+ * its own.
+ */
+export function unpictured(row: RailRow): boolean {
+    const { node } = row;
+    if (row.more !== undefined) {
+        return node.kind === "list" && node.parent === undefined;
+    }
+    if (node.kind !== "entry") {
+        return false;
+    }
+    const home = node.trail[node.trail.length - 1];
+    return home?.kind === "list" && home.parent === undefined;
+}
+
 /** A row of the rail as its styles draw it, at its place in the rail. */
 export function railRowSpan(row: RailRow, index: number): RailSpan {
     return railSpan(

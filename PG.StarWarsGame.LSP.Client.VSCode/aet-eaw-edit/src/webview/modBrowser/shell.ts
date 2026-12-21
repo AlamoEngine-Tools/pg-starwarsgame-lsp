@@ -115,6 +115,10 @@ export const Shell = styled.div`
     .node.more {
         color: var(--colour-link);
     }
+    /* An entry right under an outline's list draws no icon: its name follows its chevron. */
+    .node.no-icon {
+        grid-template-columns: var(--icon-size-16) minmax(0, 1fr) auto;
+    }
     /* A list of an outline: a band a shade off the rail, a size up, with rail between bands. */
     .node.top {
         height: 32px;

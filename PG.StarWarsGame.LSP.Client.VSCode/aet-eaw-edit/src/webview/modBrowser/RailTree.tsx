@@ -25,6 +25,7 @@ import {
     type GroupNode,
     isOutlineList,
     nodeIcon,
+    unpictured,
     onlyFolds,
     railName,
     type RailNode,
@@ -161,6 +162,7 @@ function railItem({
         node.parent !== undefined &&
         isReference(node.role);
     const top = isOutlineList(row);
+    const bare = unpictured(row);
     return (
         <div
             role="treeitem"
@@ -174,7 +176,8 @@ function railItem({
                 (node.kind === "group" ? " group" : "") +
                 (top ? " top" : "") +
                 (node.kind === "fold" ? " fold" : "") +
-                (setOff ? " set-off" : "")
+                (setOff ? " set-off" : "") +
+                (bare ? " no-icon" : "")
             }
             style={
                 {
@@ -253,7 +256,7 @@ function railItem({
                     />
                 )}
             </span>
-            {row.more === undefined ? (
+            {bare ? null : row.more === undefined ? (
                 <span className="node-icon">
                     <Icon name={nodeIcon(node)} size={16} />
                 </span>
