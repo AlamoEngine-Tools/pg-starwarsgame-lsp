@@ -902,7 +902,7 @@
     "@typescript-eslint/parser": "^8.50.0",
     "@vscode/l10n-dev": "0.0.35",
     "@vscode/test-cli": "^0.0.15",
-    "@vscode/test-electron": "^3.0.0",
+    "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "@wdio/cli": "^9.32.0",
     "@wdio/local-runner": "^9.32.0",
