@@ -66,9 +66,9 @@ jobs:
       run: node scripts/setup-scripts-changed.js >> "$GITHUB_OUTPUT"
 
     # The workspace setup scripts (both, on both operating systems, against local throwaway
-    # repositories), the release version helper and the project file guard. Runs before the real
-    # setup so a broken script fails here, with a scenario name, rather than as a build error
-    # further down. The setup scripts' scenarios report as skipped when the step above says so.
+    # repositories), the release version helper, the project file guard and the server SBOM's
+    # licence step. Runs before the real setup so a broken script fails here, with a scenario name,
+    # rather than as a build error further down. The setup scripts' scenarios report as skipped when the step above says so.
     - name: Test the repo scripts
       env:
         SETUP_SCRIPTS_CHANGED: ${{ steps.setup-scripts.outputs.changed }}
@@ -135,15 +135,33 @@ jobs:
         cd sbom-extension && npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
     # Action inputs resolve against the workspace root, not the default working directory above,
-    # hence the PG.StarWarsGame.LSP/ prefix on these paths.
+    # hence the PG.StarWarsGame.LSP/ prefix on these paths. The server SBOM is uploaded by its own
+    # step below, after its licences are filled in, so the action does not upload it.
     - name: Generate server SBOM
       if: matrix.os == 'ubuntu-latest'
       uses: anchore/sbom-action@v0
       with:
         path: PG.StarWarsGame.LSP/PG.StarWarsGame.LSP.Server/bin/Release
         format: spdx-json
-        artifact-name: server.sbom.spdx.json
         output-file: server.sbom.spdx.json
+        upload-artifact: false
+
+    # deps.json carries no licence, so Syft writes NOASSERTION for every NuGet package, and no Syft
+    # release reads NuGet licences (anchore/syft PR 3946 is open). The script reads each package's
+    # .nuspec from the package cache this build restored into - no network - and sets
+    # licenseDeclared; it fails if a package the build used is not in the cache.
+    - name: Add NuGet licences to the server SBOM
+      if: matrix.os == 'ubuntu-latest'
+      shell: pwsh
+      run: ./scripts/sbom-nuget-licenses.ps1 -Sbom "$env:GITHUB_WORKSPACE/server.sbom.spdx.json" -BuildOutput PG.StarWarsGame.LSP.Server/bin/Release
+
+    - name: Upload server SBOM
+      if: matrix.os == 'ubuntu-latest'
+      uses: actions/upload-artifact@v7
+      with:
+        name: server.sbom.spdx.json
+        path: server.sbom.spdx.json
+        if-no-files-found: error
 
     - name: Generate extension SBOM
       if: matrix.os == 'ubuntu-latest'
