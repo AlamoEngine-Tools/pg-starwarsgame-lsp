@@ -116,15 +116,14 @@ public sealed class StartupPipeline
 
         // Diagnose the whole indexed workspace, behind the open gate - OFF unless asked for.
         //
-        // What it is for: the server sometimes starts in a state where the XML sync handler never
-        // receives didOpen (7 of 8 starts in one batch on the eaw workspace, 1 of 4 in another).
-        // Since didOpen is the only other path to a published diagnostic, such a session publishes
-        // nothing for ANY file until it is restarted. The sweep covers that, because the publishers
-        // read a closed document's text from disk and need no editor buffer.
+        // What it is for: the problems of every file, the ones nobody opened included. The
+        // publishers read a closed document's text from disk and need no editor buffer. It was
+        // once the way out of a start in which no open reached the server; counted on 2026-12-22,
+        // the open of a file that was on screen at the start arrived in 20 of 20 starts.
         //
         // Why it is not the default: measured on eaw - the BASE game, 580 files, smaller than any
         // real mod - the sweep is 18,281 diagnostics and 21.8 MiB over 11s, on top of a 2s scan.
-        // Doing that on every start, for files nobody opened, is worse than the fault it covers.
+        // Doing that on every start, for files nobody opened, costs more than it gives.
         //
         // After the gate on purpose: it touches every indexed document, and holding the gate for it
         // would put that work in front of the editor becoming usable.
@@ -135,7 +134,7 @@ public sealed class StartupPipeline
                 "Diagnosing the whole workspace on startup. This publishes a diagnostic for every " +
                 "indexed file - on the base game that is 18,281 of them and 21.8 MiB - and the " +
                 "editor holds all of it. Turn aet-eaw-edit.diagnostics.workspaceOnStartup off " +
-                "unless a start has left the session with no diagnostics at all.");
+                "unless the problems of every file are wanted before any of them is opened.");
 
             foreach (var republisher in _republishers)
                 try

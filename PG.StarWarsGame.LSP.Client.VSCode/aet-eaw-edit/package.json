@@ -955,6 +955,7 @@
     "themes:capture": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/theme-colours/wdio.conf.ts",
     "audit:contrast": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/contrast-audit/wdio.conf.ts",
     "timing:mod-browser": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/mod-browser-timing/wdio.conf.ts",
+    "rig:open-at-start": "node ui-test/open-at-start/run.mjs",
     "rig:translate": "node scripts/shader-rig/translate.js",
     "rig:glcheck": "node scripts/shader-rig/translate.js > scripts/shader-rig/out/translate.txt && node scripts/shader-rig/glcheck.js",
     "rig:render": "node scripts/shader-rig/render.js",
