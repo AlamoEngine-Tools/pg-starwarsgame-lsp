@@ -61,6 +61,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
     private readonly IFileHelper _fileHelper;
     private readonly IMegArchiveSet _archives;
     private readonly IReadOnlyList<IAssetFileCache> _fileCaches;
+    private readonly ParseableFiles _files;
     private readonly IGameIndexService _indexService;
     private readonly IWorkspaceIndexer _indexer;
     private readonly ILogger<GameDidChangeWatchedFilesHandler> _logger;
@@ -85,7 +86,8 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         IPreviewCacheBuilder previewCache,
         IMegArchiveSet archives,
         IEnumerable<IAssetFileCache> fileCaches,
-        ILogger<GameDidChangeWatchedFilesHandler> logger)
+        ILogger<GameDidChangeWatchedFilesHandler> logger,
+        ParseableFiles files)
     {
         _startupGate = startupGate;
         _previewAssets = previewAssets;
@@ -98,6 +100,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         _fileHelper = fileHelper;
         _indexer = indexer;
         _reloadService = reloadService;
+        _files = files;
         _schema = schema;
         _logger = logger;
     }
@@ -140,6 +143,9 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // Built on first use so the schema's enum list is walked once per notification, not once
         // per changed file.
         HashSet<string>? enumSourceFileNames = null;
+
+        // The folders the loaded project reads its documents from, for the scan's question below.
+        var loaded = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
 
         using (_indexService.BeginBulkUpdate())
         {
@@ -219,6 +225,10 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
                 // Opened documents are kept in sync by didOpen/didChange - skip them.
                 if (_workspaceHost.TryGet(uri, out _)) continue;
+
+                // The scan's own question: a file a fresh start would not read does not enter the index
+                // because it was saved. Opening it in an editor still indexes it, through the open.
+                if (!_files.Takes(path, loaded.XmlDirectories, loaded.ScriptRoots)) continue;
 
                 if (!_fileHelper.FileSystem.File.Exists(path)) continue;
 

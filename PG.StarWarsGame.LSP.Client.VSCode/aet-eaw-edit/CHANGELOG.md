@@ -754,6 +754,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   a localisation project each loaded the project a second time for the project file they had written,
   and a checkout could load it once for every file it created or deleted. A change loads the project
   once, and two loads never run at the same time
+- **Files outside the project in Find All References** - an XML or script file saved anywhere in the
+  folder, an editor's own settings file for one, was read as one of the project's, and its references
+  were listed and counted until the server stopped. A saved file is read only where a start reads it
 
 ### Diagnostic IDs
 

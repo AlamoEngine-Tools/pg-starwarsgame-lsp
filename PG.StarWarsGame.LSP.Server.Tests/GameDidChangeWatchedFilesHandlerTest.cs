@@ -78,6 +78,9 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         var schemaProvider = schema ?? new SchemaProviderBuilder().Build();
         var registry = new FileTypeRegistry();
         var context = new EaWXmlContext(fileHelper);
+        var reloadService = reload ?? new FakeReloadService();
+        // As a load leaves it: the XML context knows the project's XML directories.
+        context.SetDirectories(reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);
         var walkStore = walks ?? new RegistryWalkStore();
         var indexer = new WorkspaceIndexer(
             idx,
@@ -99,7 +102,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             host ?? new FakeGameWorkspaceHost(),
             fileHelper,
             workspaceIndexer ?? indexer,
-            reload ?? new FakeReloadService(),
+            reloadService,
             schemaProvider,
             walkStore,
             new OpenStartupGate(),
@@ -107,7 +110,32 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             previewCache ?? new ToldBuilder(),
             archives ?? EmptyArchives.Instance,
             fileCache is null ? [] : [fileCache],
-            logger ?? NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
+            logger ?? NullLogger<GameDidChangeWatchedFilesHandler>.Instance,
+            new ParseableFiles(fileHelper, [new ByExtension(".xml"), new ByExtension(".lua")], context));
+    }
+
+    /// <summary>A parser that says which files it takes and parses none: the index double records the text.</summary>
+    private sealed class ByExtension(string extension) : IGameDocumentParser
+    {
+        public bool CanParse(string fileExtension)
+        {
+            return fileExtension.Equals(extension, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public ValueTask<DocumentIndex> ParseAsync(string documentUri, string text, int version,
+            CancellationToken ct)
+        {
+            throw new NotSupportedException("Nothing is parsed in this test.");
+        }
+    }
+
+    /// <summary>A project whose XML is below <c>c:\data</c> and whose scripts are below <c>c:\scripts</c>.</summary>
+    private static FakeReloadService Project()
+    {
+        return new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/data"], ["c:/scripts"], [], [], null)
+        };
     }
 
     /// <summary>A cache of what files hold, as a record of the files the handler said had changed.</summary>
@@ -433,10 +461,46 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         });
         var spy = new FakeGameIndexService();
 
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(Changed(XmlUri), CancellationToken.None);
 
         Assert.Contains(spy.Updates, u => u is { Uri: "file:///c:/data/units.xml", Text: freshContent });
+    }
+
+    // ── the scan's question ────────────────────────────────────────────────────
+    //
+    // The client watches every XML and script file of the folder. A changed file a fresh start would
+    // not read entered the index all the same, and its references counted until the server stopped.
+
+    [Theory]
+    [InlineData(@"c:\.idea\workspace.xml", "file:///c:/.idea/workspace.xml")] // an editor's own file
+    [InlineData(@"c:\data\ai\goals.xml", "file:///c:/data/ai/goals.xml")] // the scan leaves the AI files out
+    [InlineData(@"c:\tools\build.lua", "file:///c:/tools/build.lua")] // a script outside the script roots
+    public async Task Handle_ChangedFileTheScanWouldNotTake_IsNotIndexed(string path, string uri)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [path] = new("<a/>") });
+        var spy = new FakeGameIndexService();
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed(uri), CancellationToken.None);
+        await handler.Handle(Created(uri), CancellationToken.None);
+
+        Assert.Empty(spy.Updates);
+    }
+
+    [Fact]
+    public async Task Handle_ChangedFileBelowAnXmlDirectory_IsIndexed()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\data\units\fighters.xml"] = new("<a/>")
+        });
+        var spy = new FakeGameIndexService();
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed("file:///c:/data/units/fighters.xml"), CancellationToken.None);
+
+        Assert.Equal("file:///c:/data/units/fighters.xml", Assert.Single(spy.Updates).Uri);
     }
 
     [Fact]
@@ -505,7 +569,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
                 new FileEvent { Uri = DocumentUri.From(XmlUri), Type = FileChangeType.Changed },
                 new FileEvent { Uri = DocumentUri.From(LuaUri), Type = FileChangeType.Changed })
         };
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(request, CancellationToken.None);
 
         Assert.Equal(2, spy.Updates.Count);
@@ -576,7 +640,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         });
         var spy = new FakeGameIndexService();
 
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(Changed(LuaUri), CancellationToken.None);
 
         Assert.Single(spy.Updates);

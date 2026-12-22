@@ -989,8 +989,9 @@ function startProjectClient(
     // Keep this list in step with the server's registration options.
     //
     // With several projects each server hears only the changes under its own directories, through
-    // the shared workspace watchers (see forwardWorkspaceChange): a server re-indexes any changed
-    // file it is told about, so one told about another project's files would index them as its own.
+    // the shared workspace watchers (see forwardWorkspaceChange). A server indexes a changed document
+    // only below its own project's directories, whoever tells it; an asset, an archive or an enum
+    // source it is told about still makes it read its own catalogues again, whoever's file it was.
     const fileEvents = multi
         ? []
         : // The project owns them, so its stop disposes them on every path: the client disposes
