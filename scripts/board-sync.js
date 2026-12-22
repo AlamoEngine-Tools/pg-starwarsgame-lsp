@@ -7,9 +7,21 @@
 //   node scripts/board-sync.js apply   makes the changes plan lists, after writing a snapshot of
 //                                      the board and the labels to --snapshot (default: a file in
 //                                      the temp folder); refuses a blocked plan
+//   node scripts/board-sync.js migrate the one-off data work .github/board/migration.json
+//                                      describes, nothing written; with --apply it is done,
+//                                      after a snapshot as for apply
 //
 //   --project <n>   work on another project of the owner, such as a copy for a rehearsal
-//   --no-labels     leave the repository labels out; a copy of the board shares them
+//   --board-only    leave out everything outside the project (labels, milestones, issue
+//                   labels); a copy of the board shares them with the real one
+//
+// migration.json takes three keys, each a selector rather than a list of issues, so a second
+// run finds nothing left to do:
+//   milestonesToDelete         milestones to take off their open issues and then delete;
+//                              blocked while one holds a closed issue or a scheduled one
+//   labelsOffIssues            labels to take off every issue that carries them; pull
+//                              requests keep them
+//   archiveClosedPullRequests  archive the board items of closed and merged pull requests
 //
 // It reads through the gh CLI, so a local run uses the local gh login. Output is English and
 // stays outside the catalogues: it is read by the maintainers.
@@ -22,6 +34,7 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 const MANIFEST = '.github/board/board.json';
+const MIGRATION_FILE = '.github/board/migration.json';
 const OPTION_COLORS = ['GRAY', 'BLUE', 'GREEN', 'YELLOW', 'ORANGE', 'RED', 'PINK', 'PURPLE'];
 const REPORTED_IN = /^Reported in /;
 
@@ -331,11 +344,16 @@ function planChanges(manifest, readme, live) {
 
 // ---- issue rules ----------------------------------------------------------------------------
 
-function checkIssues(manifest, live) {
+// The position of a Status name in the manifest's order. An item may still carry an option's old
+// name until the rename is applied.
+function statusIndex(manifest) {
     const status = manifest.fields.Status;
+    return name => status.findIndex(o => o.name === name || o.renamedFrom === name);
+}
+
+function checkIssues(manifest, live) {
     const rules = manifest.rules;
-    // An item may still carry an option's old name until the rename is applied.
-    const indexOf = name => status.findIndex(o => o.name === name || o.renamedFrom === name);
+    const indexOf = statusIndex(manifest);
     const triaged = indexOf(rules.firstTriaged);
     const scheduled = indexOf(rules.firstScheduled);
 
@@ -466,6 +484,15 @@ function pages(gh, query, variables, connection) {
     return result;
 }
 
+function restPages(gh, endpoint) {
+    const result = [];
+    for (let page = 1; ; page++) {
+        const batch = JSON.parse(gh(['api', `${endpoint}${endpoint.includes('?') ? '&' : '?'}per_page=100&page=${page}`]));
+        result.push(...batch);
+        if (batch.length < 100) return result;
+    }
+}
+
 function fetchState(manifest, gh) {
     const {owner, number, repository} = manifest.project;
     const [repoOwner, repoName] = repository.split('/');
@@ -474,12 +501,7 @@ function fetchState(manifest, gh) {
     const openIssues = pages(gh, OPEN_ISSUES_QUERY, {repoOwner, repoName}, p => p.data.repository.issues)
         .flatMap(p => p.data.repository.issues.nodes).map(i => ({number: i.number}));
 
-    const rawLabels = [];
-    for (let page = 1; ; page++) {
-        const batch = JSON.parse(gh(['api', `repos/${repository}/labels?per_page=100&page=${page}`]));
-        rawLabels.push(...batch);
-        if (batch.length < 100) break;
-    }
+    const rawLabels = restPages(gh, `repos/${repository}/labels`);
     // Every release so far is a prerelease, so releases/latest answers 404: take the newest that
     // is not a draft.
     const releases = JSON.parse(gh(['api', `repos/${repository}/releases?per_page=20`]));
@@ -517,6 +539,18 @@ const UPDATE_FIELD = `mutation($input: UpdateProjectV2FieldInput!) {
   updateProjectV2Field(input: $input) { projectV2Field { ... on ProjectV2SingleSelectField { options { id name } } } }
 }`;
 const UPDATE_VIEW = 'mutation($input: UpdateProjectV2ViewInput!) { updateProjectV2View(input: $input) { clientMutationId } }';
+const ARCHIVE_ITEM = 'mutation($input: ArchiveProjectV2ItemInput!) { archiveProjectV2Item(input: $input) { item { id } } }';
+
+// Runs one write per entry of a grouped change and names the entry a failure stopped at.
+function forEach(list, write) {
+    list.forEach((entry, done) => {
+        try {
+            write(entry);
+        } catch (error) {
+            fail(`${error.message} (at #${entry.number ?? entry}, after ${done} of ${list.length} in this change)`);
+        }
+    });
+}
 
 function mutate(gh, query, input) {
     const response = JSON.parse(gh(['api', 'graphql', '--input', '-'], JSON.stringify({query, variables: {input}})));
@@ -562,6 +596,18 @@ function applyOne(change, gh, repository) {
         case 'label-delete':
             gh(['api', '-X', 'DELETE', labelPath(repository, change.name)]);
             return;
+        case 'milestone-clear':
+            forEach(change.numbers, n => gh(['api', '-X', 'PATCH', `repos/${repository}/issues/${n}`, '--input', '-'], JSON.stringify({milestone: null})));
+            return;
+        case 'milestone-delete':
+            gh(['api', '-X', 'DELETE', `repos/${repository}/milestones/${change.number}`]);
+            return;
+        case 'issue-labels-remove':
+            forEach(change.numbers, n => gh(['api', '-X', 'DELETE', `repos/${repository}/issues/${n}/labels/${encodeURIComponent(change.label)}`]));
+            return;
+        case 'items-archive':
+            forEach(change.items, item => mutate(gh, ARCHIVE_ITEM, {projectId: change.projectId, itemId: item.id}));
+            return;
         default:
             fail(`Unknown change "${change.kind}".`);
     }
@@ -587,17 +633,138 @@ function forProject(manifest, number) {
     return number ? {...manifest, project: {...manifest.project, number}} : manifest;
 }
 
-function selectChanges(plan, {labels}) {
-    return labels ? plan : {...plan, changes: plan.changes.filter(c => !c.kind.startsWith('label-'))};
+// Labels and milestones belong to the repository, which a copy of the board shares.
+const OUTSIDE_THE_BOARD = /^(label|milestone|issue-labels)-/;
+
+function selectChanges(plan, {repository}) {
+    return repository ? plan : {...plan, changes: plan.changes.filter(c => !OUTSIDE_THE_BOARD.test(c.kind))};
 }
 
-function runApply(manifest, readme, gh, {labels = true, project = null, snapshotPath, write = fs.writeFileSync, log = console.log}) {
+function runApply(manifest, readme, gh, {repository = true, project = null, snapshotPath, write = fs.writeFileSync, log = console.log}) {
     const target = forProject(manifest, project);
     const live = fetchState(target, gh);
-    const plan = selectChanges(planChanges(target, readme, live), {labels});
+    const plan = selectChanges(planChanges(target, readme, live), {repository});
     if (plan.findings.some(f => f.level === 'blocked')) return {...plan, applied: []};
     assertGuards(plan, live);
     write(snapshotPath, JSON.stringify(live, null, 2));
+    log(`snapshot: ${snapshotPath}`);
+    const applied = applyChanges(plan.changes, {gh, repository: target.project.repository, log});
+    return {...plan, applied};
+}
+
+// ---- migrate --------------------------------------------------------------------------------
+
+const MIGRATION_KEYS = {milestonesToDelete: 'names', labelsOffIssues: 'names', archiveClosedPullRequests: 'flag'};
+
+function validateMigration(migration) {
+    for (const [key, value] of Object.entries(migration)) {
+        const kind = MIGRATION_KEYS[key] ?? fail(`The migration has an unknown key "${key}"; use ${Object.keys(MIGRATION_KEYS).join(', ')}.`);
+        if (kind === 'names' && !(Array.isArray(value) && value.every(isString))) fail(`${key} must list names.`);
+        if (kind === 'flag' && typeof value !== 'boolean') fail(`${key} must be true or false.`);
+    }
+    return migration;
+}
+
+const restIssue = i => ({number: i.number, state: i.state.toUpperCase(), pullRequest: Boolean(i.pull_request)});
+const byNumber = (a, b) => a - b;
+const numbered = numbers => numbers.map(n => `#${n}`).join(' ');
+
+function fetchMigrationState(manifest, migration, gh, {repository}) {
+    const live = fetchState(manifest, gh);
+    const state = {live, milestones: [], milestoneIssues: {}, labelIssues: {}};
+    if (!repository) return state;
+    const repo = manifest.project.repository;
+    if (migration.milestonesToDelete?.length) {
+        state.milestones = restPages(gh, `repos/${repo}/milestones?state=all`)
+            .map(m => ({number: m.number, title: m.title, state: m.state, openIssues: m.open_issues, closedIssues: m.closed_issues}));
+        for (const title of migration.milestonesToDelete) {
+            const milestone = state.milestones.find(m => m.title === title);
+            if (milestone) state.milestoneIssues[title] = restPages(gh, `repos/${repo}/issues?milestone=${milestone.number}&state=all`).map(restIssue);
+        }
+    }
+    for (const label of migration.labelsOffIssues ?? []) {
+        state.labelIssues[label] = restPages(gh, `repos/${repo}/issues?labels=${encodeURIComponent(label)}&state=all`).map(restIssue);
+    }
+    return state;
+}
+
+// Open issues whose board Status is the first scheduled one or later: they keep their milestone.
+function scheduledOn(manifest, state, numbers) {
+    const indexOf = statusIndex(manifest);
+    const scheduled = indexOf(manifest.rules.firstScheduled);
+    const issues = new Map(state.live.items.filter(i => i.type === 'ISSUE').map(i => [i.number, i]));
+    return numbers
+        .map(number => ({number, status: issues.get(number)?.values.Status?.name}))
+        .filter(({status}) => status && indexOf(status) >= scheduled);
+}
+
+function planMigration(manifest, migration, state, {repository = true} = {}) {
+    const changes = [];
+    const findings = [];
+
+    for (const title of repository ? migration.milestonesToDelete ?? [] : []) {
+        const milestone = state.milestones.find(m => m.title === title);
+        if (!milestone) {
+            findings.push({level: 'note', text: `Milestone "${title}" does not exist; nothing to delete`});
+            continue;
+        }
+        const entries = state.milestoneIssues[title] ?? [];
+        const closed = entries.filter(e => e.state !== 'OPEN').map(e => e.number).sort(byNumber);
+        const open = entries.filter(e => e.state === 'OPEN').map(e => e.number).sort(byNumber);
+        const scheduled = scheduledOn(manifest, state, open).map(s => s.number);
+        if (closed.length) findings.push({level: 'blocked', text: `Milestone "${title}" holds closed issues or pull requests; deleting it would take their history`, numbers: closed});
+        if (scheduled.length) findings.push({level: 'blocked', text: `Open issues on milestone "${title}" are at ${manifest.rules.firstScheduled} or later and keep it`, numbers: scheduled});
+        if (closed.length || scheduled.length) continue;
+        if (open.length) changes.push({kind: 'milestone-clear', milestone: title, numbers: open, lines: [`milestone "${title}": take off ${open.length} open issues - ${numbered(open)}`]});
+        changes.push({kind: 'milestone-delete', title, number: milestone.number, lines: [`milestone "${title}": delete milestone ${milestone.number}`]});
+    }
+
+    for (const label of repository ? migration.labelsOffIssues ?? [] : []) {
+        const numbers = (state.labelIssues[label] ?? []).filter(i => !i.pullRequest).map(i => i.number).sort(byNumber);
+        if (numbers.length) changes.push({kind: 'issue-labels-remove', label, numbers, lines: [`label "${label}": take off ${numbers.length} issues - ${numbered(numbers)}`]});
+    }
+
+    if (migration.archiveClosedPullRequests) {
+        const pullRequests = state.live.items.filter(i => i.type === 'PULL_REQUEST' && !i.archived).sort((a, b) => a.number - b.number);
+        const closed = pullRequests.filter(i => i.state !== 'OPEN');
+        const open = pullRequests.filter(i => i.state === 'OPEN').map(i => i.number);
+        if (closed.length) {
+            changes.push({
+                kind: 'items-archive',
+                projectId: state.live.project.id,
+                items: closed.map(({id, number}) => ({id, number})),
+                lines: [`archive ${closed.length} closed pull request items - ${numbered(closed.map(i => i.number))}`],
+            });
+        }
+        if (open.length) findings.push({level: 'note', text: 'Open pull request items stay on the board until they close', numbers: open});
+    }
+    return {changes, findings};
+}
+
+// The plan already blocks these; checking again against the state the apply read means an edit
+// to the planner cannot delete history or unschedule an issue without failing here first.
+function assertMigrationGuards(manifest, plan, state) {
+    for (const change of plan.changes) {
+        if (change.kind === 'milestone-delete') {
+            const closed = (state.milestoneIssues[change.title] ?? []).filter(e => e.state !== 'OPEN').map(e => e.number);
+            if (closed.length) fail(`Milestone "${change.title}" holds ${numbered(closed)}, which are closed; deleting it would take their history.`);
+        }
+        if (change.kind === 'milestone-clear') {
+            for (const {number, status} of scheduledOn(manifest, state, change.numbers)) {
+                fail(`#${number} is at ${status}, so it keeps milestone "${change.milestone}".`);
+            }
+        }
+    }
+}
+
+function runMigrate(manifest, migration, gh, {repository = true, project = null, apply = false, snapshotPath, write = fs.writeFileSync, log = console.log}) {
+    const target = forProject(manifest, project);
+    const state = fetchMigrationState(target, migration, gh, {repository});
+    const plan = planMigration(target, migration, state, {repository});
+    if (!apply) return plan;
+    if (plan.findings.some(f => f.level === 'blocked')) return {...plan, applied: []};
+    assertMigrationGuards(target, plan, state);
+    write(snapshotPath, JSON.stringify(state, null, 2));
     log(`snapshot: ${snapshotPath}`);
     const applied = applyChanges(plan.changes, {gh, repository: target.project.repository, log});
     return {...plan, applied};
@@ -645,15 +812,17 @@ function runGh(args, input) {
 }
 
 function parseArgs(argv) {
-    const args = {mode: 'plan', project: null, labels: true, snapshot: null};
+    const args = {mode: 'plan', project: null, repository: true, snapshot: null, apply: false};
     let modeSeen = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === '--project') {
             args.project = Number.parseInt(argv[++i], 10);
             if (!Number.isInteger(args.project)) fail('--project needs a project number.');
-        } else if (arg === '--no-labels') {
-            args.labels = false;
+        } else if (arg === '--board-only') {
+            args.repository = false;
+        } else if (arg === '--apply') {
+            args.apply = true;
         } else if (arg === '--snapshot') {
             args.snapshot = argv[++i] ?? fail('--snapshot needs a file.');
         } else if (arg.startsWith('--') || modeSeen) {
@@ -663,25 +832,32 @@ function parseArgs(argv) {
             modeSeen = true;
         }
     }
+    if (args.apply && args.mode !== 'migrate') fail('--apply belongs to migrate; the apply mode writes by itself.');
     return args;
+}
+
+function snapshotFile(args) {
+    return args.snapshot ?? path.join(os.tmpdir(), `board-snapshot-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
 }
 
 function main(argv) {
     const args = parseArgs(argv);
-    if (!['plan', 'check', 'apply'].includes(args.mode)) fail(`Unknown mode "${args.mode}"; use plan, check or apply.`);
+    if (!['plan', 'check', 'apply', 'migrate'].includes(args.mode)) fail(`Unknown mode "${args.mode}"; use plan, check, apply or migrate.`);
     const root = path.resolve(__dirname, '..');
     const manifestPath = path.join(root, MANIFEST);
     const manifest = validateManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
     const readme = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.project.readme), 'utf8');
 
     let report;
-    if (args.mode === 'apply') {
-        const snapshotPath = args.snapshot ?? path.join(os.tmpdir(), `board-snapshot-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-        report = runApply(manifest, readme, runGh, {labels: args.labels, project: args.project, snapshotPath});
+    if (args.mode === 'migrate') {
+        const migration = validateMigration(JSON.parse(fs.readFileSync(path.join(root, MIGRATION_FILE), 'utf8')));
+        report = runMigrate(manifest, migration, runGh, {repository: args.repository, project: args.project, apply: args.apply, snapshotPath: snapshotFile(args)});
+    } else if (args.mode === 'apply') {
+        report = runApply(manifest, readme, runGh, {repository: args.repository, project: args.project, snapshotPath: snapshotFile(args)});
     } else {
         const target = forProject(manifest, args.project);
         const live = fetchState(target, runGh);
-        report = selectChanges(planChanges(target, readme, live), {labels: args.labels});
+        report = selectChanges(planChanges(target, readme, live), {repository: args.repository});
         if (args.mode === 'check') report.findings.push(...checkIssues(target, live));
     }
 
@@ -715,4 +891,9 @@ module.exports = {
     applyChanges,
     runApply,
     parseArgs,
+    MIGRATION_FILE,
+    validateMigration,
+    planMigration,
+    assertMigrationGuards,
+    runMigrate,
 };

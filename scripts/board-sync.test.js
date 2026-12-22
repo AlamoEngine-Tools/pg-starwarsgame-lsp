@@ -23,7 +23,11 @@ const {
     applyChanges,
     runApply,
     parseArgs,
+    validateMigration,
+    runMigrate,
+    assertMigrationGuards,
     MANIFEST,
+    MIGRATION_FILE,
 } = require('./board-sync');
 
 // ---- recorded responses ---------------------------------------------------------------------
@@ -525,7 +529,7 @@ function boardGh({items = [], labels = rawLabels(), failOn} = {}) {
 const mutationsOf = calls => calls.filter(c => c.includes('--input')).map(c => JSON.parse(c.input));
 const restWritesOf = calls => calls.filter(c => c[1] === '-X');
 
-function apply({gh, labels = true, project} = {}) {
+function apply({gh, repository = true, project} = {}) {
     const written = [];
     const order = [];
     const tracked = (args, input) => {
@@ -533,7 +537,7 @@ function apply({gh, labels = true, project} = {}) {
         return gh(args, input);
     };
     const result = runApply(manifest(), '# Board\n\nNew\n', tracked, {
-        labels,
+        repository,
         project,
         snapshotPath: 'snap.json',
         write: (file, text) => {
@@ -592,16 +596,16 @@ test('apply writes labels through REST with the name encoded', () => {
     assert.ok(writes.some(w => w.startsWith('api -X POST repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels -f name=Cross-Language Support -f color=b48bee')));
 });
 
-test('apply without labels leaves the repository labels alone', () => {
+test('apply on the board only leaves the repository labels alone', () => {
     const {gh, calls} = boardGh();
-    const {result} = apply({gh, labels: false});
+    const {result} = apply({gh, repository: false});
     assert.deepEqual(restWritesOf(calls), []);
     assert.ok(!result.applied.some(c => c.kind.startsWith('label-')));
 });
 
 test('apply against another project number reads that project', () => {
     const {gh, calls} = boardGh();
-    apply({gh, labels: false, project: 9});
+    apply({gh, repository: false, project: 9});
     assert.ok(calls.filter(c => /projectV2\(number/.test(c.join(' '))).every(c => c.includes('number=9')));
 });
 
@@ -638,10 +642,203 @@ test('applyChanges checks that the options kept their ids after the update', () 
     assert.throws(() => applyChanges(fieldChange, {gh, repository: 'o/r', log: () => {}}), /Status.*e5632651.*lost/s);
 });
 
-test('parseArgs reads the mode, a project number, --no-labels and --snapshot', () => {
-    assert.deepEqual(parseArgs(['apply', '--project', '7', '--no-labels', '--snapshot', 'x.json']), {mode: 'apply', project: 7, labels: false, snapshot: 'x.json'});
-    assert.deepEqual(parseArgs([]), {mode: 'plan', project: null, labels: true, snapshot: null});
+test('parseArgs reads the mode, a project number, --board-only, --snapshot and --apply', () => {
+    assert.deepEqual(parseArgs(['apply', '--project', '7', '--board-only', '--snapshot', 'x.json']), {mode: 'apply', project: 7, repository: false, snapshot: 'x.json', apply: false});
+    assert.deepEqual(parseArgs(['migrate', '--apply']), {mode: 'migrate', project: null, repository: true, snapshot: null, apply: true});
+    assert.deepEqual(parseArgs([]), {mode: 'plan', project: null, repository: true, snapshot: null, apply: false});
     assert.throws(() => parseArgs(['apply', '--force']), /--force/);
+    assert.throws(() => parseArgs(['apply', '--no-labels']), /--no-labels/);
+    assert.throws(() => parseArgs(['plan', '--apply']), /--apply.*migrate/s);
+});
+
+// ---- migrate --------------------------------------------------------------------------------
+
+const MIGRATION = {milestonesToDelete: ['Backlog'], labelsOffIssues: ['.NET'], archiveClosedPullRequests: true};
+
+function migrationItems() {
+    return [
+        rawItem({number: 75, status: STATUS.Backlog, milestone: 'Backlog'}),
+        rawItem({number: 76, status: STATUS.Triage, milestone: 'Backlog'}),
+        rawItem({number: 169, status: STATUS.Planned, milestone: 'Release 0.7.0'}),
+        rawItem({number: 232, type: 'PULL_REQUEST', state: 'MERGED'}),
+        rawItem({number: 233, type: 'PULL_REQUEST', state: 'CLOSED'}),
+        rawItem({number: 234, type: 'PULL_REQUEST', state: 'OPEN'}),
+        rawItem({number: 235, type: 'PULL_REQUEST', state: 'MERGED', archived: true}),
+    ];
+}
+
+const backlogMilestone = (overrides = {}) => ({number: 1, title: 'Backlog', state: 'open', open_issues: 2, closed_issues: 0, ...overrides});
+const restIssue = (number, state = 'open', pull = false) => ({number, state, ...(pull ? {pull_request: {url: `pulls/${number}`}} : {})});
+
+// The REST answers come first: "issues?labels=" would otherwise match the labels listing.
+function migrateGh({
+    items = migrationItems(),
+    milestones = [backlogMilestone()],
+    milestoneIssues = [restIssue(75), restIssue(76)],
+    labelIssues = [restIssue(169), restIssue(424), restIssue(240, 'closed', true)],
+    failOn,
+} = {}) {
+    let writes = 0;
+    const written = value => () => {
+        writes += 1;
+        if (failOn === writes) throw new Error('HTTP 502');
+        return value;
+    };
+    const firstPage = list => joined => (/page=1\b/.test(joined) ? list : []);
+    return fakeGh([
+        [/graphql --input/, written({data: {archiveProjectV2Item: {item: {id: 'x'}}}})],
+        [/-X (PATCH|DELETE)/, written({})],
+        [/milestones\?state=all/, milestones],
+        [/issues\?milestone=/, firstPage(milestoneIssues)],
+        [/issues\?labels=/, firstPage(labelIssues)],
+        [/items\(first/, itemsPage(items)],
+        [/projectV2\(number/, rawProject()],
+        [/issues\(first/, {data: {repository: {issues: {pageInfo: {hasNextPage: false, endCursor: null}, nodes: []}}}}],
+        [/labels/, firstPage(rawLabels())],
+        [/releases/, [{tag_name: 'v0.5.2', draft: false}]],
+    ]);
+}
+
+function migrate({gh, repository = true, project, apply = true} = {}) {
+    const written = [];
+    const order = [];
+    const tracked = (args, input) => {
+        if (args.includes('--input') || args[1] === '-X') order.push('write');
+        return gh(args, input);
+    };
+    const result = runMigrate(manifest(), MIGRATION, tracked, {
+        repository,
+        project,
+        apply,
+        snapshotPath: 'snap.json',
+        write: (file, text) => {
+            order.push('snapshot');
+            written.push([file, JSON.parse(text)]);
+        },
+        log: () => {},
+    });
+    return {result, written, order};
+}
+
+const REPO = 'repos/AlamoEngine-Tools/pg-starwarsgame-lsp';
+
+test('validateMigration refuses lists that are not names, a flag that is not a boolean and unknown keys', () => {
+    assert.throws(() => validateMigration({milestonesToDelete: 'Backlog'}), /milestonesToDelete/);
+    assert.throws(() => validateMigration({labelsOffIssues: [3]}), /labelsOffIssues/);
+    assert.throws(() => validateMigration({archiveClosedPullRequests: 'yes'}), /archiveClosedPullRequests/);
+    assert.throws(() => validateMigration({milestones: []}), /milestones/);
+    assert.deepEqual(validateMigration(MIGRATION), MIGRATION);
+});
+
+test('migrate plans taking the milestone off its open issues, then deleting it', () => {
+    const {result, order} = migrate({gh: migrateGh().gh, apply: false});
+    assert.deepEqual(order, []);
+    assert.deepEqual(result.changes.map(c => c.kind), ['milestone-clear', 'milestone-delete', 'issue-labels-remove', 'items-archive']);
+    assert.deepEqual(result.changes[0].numbers, [75, 76]);
+    assert.equal(result.changes[1].number, 1);
+    const text = formatReport(result);
+    assert.match(text, /milestone "Backlog": take off 2 open issues - #75 #76/);
+    assert.match(text, /milestone "Backlog": delete milestone 1/);
+});
+
+test('a milestone that holds a closed issue is blocked and neither cleared nor deleted', () => {
+    const {result} = migrate({gh: migrateGh({milestoneIssues: [restIssue(75), restIssue(100, 'closed')]}).gh, apply: false});
+    assert.ok(!result.changes.some(c => c.kind.startsWith('milestone-')));
+    const blocked = result.findings.find(f => f.level === 'blocked');
+    assert.match(blocked.text, /Backlog/);
+    assert.deepEqual(blocked.numbers, [100]);
+});
+
+test('an issue on the milestone from the first scheduled Status on is blocked', () => {
+    const items = [rawItem({number: 75, status: STATUS.Planned, milestone: 'Backlog'}), rawItem({number: 76, status: STATUS.Triage, milestone: 'Backlog'})];
+    const {result} = migrate({gh: migrateGh({items}).gh, apply: false});
+    assert.ok(!result.changes.some(c => c.kind.startsWith('milestone-')));
+    const blocked = result.findings.find(f => f.level === 'blocked');
+    assert.match(blocked.text, /Backlog.*Planned/s);
+    assert.deepEqual(blocked.numbers, [75]);
+});
+
+test('a milestone that is already gone plans nothing and is a note', () => {
+    const {result} = migrate({gh: migrateGh({milestones: []}).gh, apply: false});
+    assert.ok(!result.changes.some(c => c.kind.startsWith('milestone-')));
+    assert.ok(result.findings.some(f => f.level === 'note' && /Backlog/.test(f.text)));
+});
+
+test('a label comes off issues only, never off pull requests', () => {
+    const {result} = migrate({gh: migrateGh().gh, apply: false});
+    const change = result.changes.find(c => c.kind === 'issue-labels-remove');
+    assert.equal(change.label, '.NET');
+    assert.deepEqual(change.numbers, [169, 424]);
+});
+
+test('closed and merged pull request items are archived, open ones are a note', () => {
+    const {result} = migrate({gh: migrateGh().gh, apply: false});
+    const change = result.changes.find(c => c.kind === 'items-archive');
+    assert.deepEqual(change.items.map(i => i.number), [232, 233]);
+    const note = result.findings.find(f => f.level === 'note' && /pull request/i.test(f.text));
+    assert.deepEqual(note.numbers, [234]);
+});
+
+test('migrate --apply writes the snapshot first, then the REST writes and the archive mutations', () => {
+    const {gh, calls} = migrateGh();
+    const {order, written} = migrate({gh});
+    assert.equal(order[0], 'snapshot');
+    assert.deepEqual(written[0][1].milestones.map(m => m.title), ['Backlog']);
+    assert.deepEqual(written[0][1].milestoneIssues.Backlog.map(i => i.number), [75, 76]);
+    assert.deepEqual(restWritesOf(calls).map(c => [c.join(' '), c.input]), [
+        [`api -X PATCH ${REPO}/issues/75 --input -`, '{"milestone":null}'],
+        [`api -X PATCH ${REPO}/issues/76 --input -`, '{"milestone":null}'],
+        [`api -X DELETE ${REPO}/milestones/1`, undefined],
+        [`api -X DELETE ${REPO}/issues/169/labels/.NET`, undefined],
+        [`api -X DELETE ${REPO}/issues/424/labels/.NET`, undefined],
+    ]);
+    const archived = mutationsOf(calls).filter(b => /archiveProjectV2Item/.test(b.query ?? '')).map(b => b.variables.input);
+    assert.deepEqual(archived, [
+        {projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_232'},
+        {projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_233'},
+    ]);
+});
+
+test('migrate --apply refuses a blocked plan and writes nothing', () => {
+    const {gh, calls} = migrateGh({milestoneIssues: [restIssue(75), restIssue(100, 'closed')]});
+    const {result, written} = migrate({gh});
+    assert.deepEqual(result.applied, []);
+    assert.deepEqual(written, []);
+    assert.deepEqual(restWritesOf(calls), []);
+    assert.deepEqual(mutationsOf(calls), []);
+});
+
+test('migrate on the board only neither reads nor writes milestones or issue labels', () => {
+    const {gh, calls} = migrateGh();
+    const {result} = migrate({gh, repository: false});
+    assert.deepEqual(restWritesOf(calls), []);
+    assert.ok(!calls.some(c => /milestones|issues\?/.test(c.join(' '))));
+    assert.deepEqual(result.applied.map(c => c.kind), ['items-archive']);
+    // Unread is not missing: no note may claim the milestone is gone.
+    assert.ok(!result.findings.some(f => /Milestone/.test(f.text)));
+});
+
+test('migrate stops at the first failed write and names the issue', () => {
+    const {gh, calls} = migrateGh({failOn: 2});
+    assert.throws(() => migrate({gh}), error => /HTTP 502/.test(error.message) && /#76/.test(error.message) && error.applied.length === 0);
+    assert.equal(restWritesOf(calls).length, 2);
+});
+
+test('assertMigrationGuards refuses deleting a milestone that holds a closed issue', () => {
+    const plan = {changes: [{kind: 'milestone-delete', title: 'Backlog', number: 1}], findings: []};
+    const state = {live: live(), milestoneIssues: {Backlog: [{number: 100, state: 'CLOSED', pullRequest: false}]}};
+    assert.throws(() => assertMigrationGuards(manifest(), plan, state), /Backlog.*#100/s);
+});
+
+test('assertMigrationGuards refuses taking the milestone off a scheduled issue', () => {
+    const plan = {changes: [{kind: 'milestone-clear', milestone: 'Backlog', numbers: [169]}], findings: []};
+    const state = {live: live({items: [rawItem({number: 169, status: STATUS.Planned, milestone: 'Backlog'})]}), milestoneIssues: {Backlog: []}};
+    assert.throws(() => assertMigrationGuards(manifest(), plan, state), /#169.*Planned/s);
+});
+
+test('migrate fails only on a blocked finding', () => {
+    assert.equal(exitCode('migrate', {changes: [{kind: 'items-archive'}], findings: [{level: 'note', text: 'x'}]}), 0);
+    assert.equal(exitCode('migrate', {changes: [], findings: [{level: 'blocked', text: 'x'}]}), 1);
 });
 
 // ---- report ---------------------------------------------------------------------------------
@@ -678,4 +875,9 @@ test('the repository manifest is valid and its README exists', () => {
     const root = path.resolve(__dirname, '..');
     const parsed = validateManifest(JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8')));
     assert.ok(fs.existsSync(path.join(root, path.dirname(MANIFEST), parsed.project.readme)));
+});
+
+test('the repository migration file is valid', () => {
+    const root = path.resolve(__dirname, '..');
+    validateMigration(JSON.parse(fs.readFileSync(path.join(root, MIGRATION_FILE), 'utf8')));
 });
