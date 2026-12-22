@@ -19,6 +19,10 @@ const {
     fetchState,
     formatReport,
     exitCode,
+    assertGuards,
+    applyChanges,
+    runApply,
+    parseArgs,
     MANIFEST,
 } = require('./board-sync');
 
@@ -26,6 +30,7 @@ const {
 
 const STATUS_ID = 'PVTSSF_lADOA7mztc4BlpSBzhkVT-I';
 const PRIORITY_ID = 'PVTSSF_lADOA7mztc4BlpSBzhkVuNk';
+const EFFORT_ID = 'PVTSSF_lADOA7mztc4BlpSBzhkVxwc';
 
 function rawStatusOptions() {
     return [
@@ -38,7 +43,7 @@ function rawStatusOptions() {
     ];
 }
 
-function rawProject({statusOptions = rawStatusOptions(), priorityOptions = [], views, workflows, readme = '# Board\n'} = {}) {
+function rawProject({statusOptions = rawStatusOptions(), priorityOptions = [], effortOptions = ['1', '2'], views, workflows, readme = '# Board\n'} = {}) {
     return {
         data: {
             organization: {
@@ -53,7 +58,13 @@ function rawProject({statusOptions = rawStatusOptions(), priorityOptions = [], v
                         nodes: [
                             {__typename: 'ProjectV2Field', id: 'PVTF_lADOA7mztc4BlpSBzhkVT-A', name: 'Title', dataType: 'TITLE'},
                             {__typename: 'ProjectV2SingleSelectField', id: STATUS_ID, name: 'Status', dataType: 'SINGLE_SELECT', options: statusOptions},
-                            {__typename: 'ProjectV2SingleSelectField', id: PRIORITY_ID, name: 'Priority', dataType: 'SINGLE_SELECT', options: priorityOptions},
+                            {__typename: 'ProjectV2SingleSelectField', id: PRIORITY_ID, name: 'Priority', dataType: 'SINGLE_SELECT', isIssueField: false, options: priorityOptions, issueField: null},
+                            // An organization issue field: its options live on the issue field, so
+                            // the project field lists none.
+                            {
+                                __typename: 'ProjectV2SingleSelectField', id: EFFORT_ID, name: 'Effort', dataType: 'SINGLE_SELECT', isIssueField: true, options: [],
+                                issueField: {__typename: 'IssueFieldSingleSelect', name: 'Effort', options: effortOptions.map(name => ({name}))},
+                            },
                         ],
                     },
                     views: {
@@ -82,10 +93,17 @@ function rawProject({statusOptions = rawStatusOptions(), priorityOptions = [], v
     };
 }
 
-function rawItem({id, type = 'ISSUE', archived = false, number, state = 'OPEN', issueType = 'Feature', milestone = null, status, priority}) {
+function rawItem({id, type = 'ISSUE', archived = false, number, state = 'OPEN', issueType = 'Feature', milestone = null, status, priority, effort}) {
     const values = [{__typename: 'ProjectV2ItemFieldTextValue', text: `Item ${number}`, field: {id: 'PVTF_lADOA7mztc4BlpSBzhkVT-A', name: 'Title'}}];
     if (status) values.push({__typename: 'ProjectV2ItemFieldSingleSelectValue', optionId: status[0], name: status[1], field: {id: STATUS_ID, name: 'Status'}});
     if (priority) values.push({__typename: 'ProjectV2ItemFieldSingleSelectValue', optionId: priority[0], name: priority[1], field: {id: PRIORITY_ID, name: 'Priority'}});
+    if (effort) {
+        values.push({
+            __typename: 'ProjectV2ItemIssueFieldValue',
+            field: {id: EFFORT_ID, name: 'Effort'},
+            issueFieldValue: {__typename: 'IssueFieldSingleSelectValue', optionId: effort[0], name: effort[1]},
+        });
+    }
     const content = type === 'PULL_REQUEST'
         ? {__typename: 'PullRequest', number, state}
         : {__typename: 'Issue', number, state, issueType: issueType ? {name: issueType} : null, milestone: milestone ? {number: 2, title: milestone} : null};
@@ -137,6 +155,7 @@ function manifest(overrides = {}) {
             {name: 'Cross-Language Support', color: 'b48bee', description: 'The XML and Lua sides interact'},
         ],
         deleted: ['question'],
+        issueFields: {Effort: ['1', '2']},
         rules: {firstTriaged: 'Backlog', firstScheduled: 'Planned', prioritised: ['Feature', 'Bug']},
         ...overrides,
     });
@@ -253,9 +272,43 @@ test('a rename whose old and new names both exist is refused', () => {
 });
 
 test('a field the board does not have is reported, not created', () => {
+    const fields = {...manifest().fields, Size: [{name: 'S', color: 'GRAY', description: 'Small'}]};
+    const plan = planChanges(manifest({fields}), '# Board\n', live());
+    assert.ok(plan.findings.some(f => f.level === 'blocked' && /Size/.test(f.text)));
+});
+
+// ---- organization issue fields --------------------------------------------------------------
+
+test('normalizeProject marks an issue field and reads its options from the issue field', () => {
+    const effort = normalizeProject(rawProject()).fields.find(f => f.name === 'Effort');
+    assert.equal(effort.isIssueField, true);
+    assert.deepEqual(effort.issueFieldOptions, ['1', '2']);
+    assert.equal(normalizeProject(rawProject()).fields.find(f => f.name === 'Status').isIssueField, false);
+});
+
+test('normalizeItems reads an issue field value by the field name', () => {
+    const [item] = normalizeItems([itemsPage([rawItem({number: 1, effort: ['IFSSO_1', '5']})])]);
+    assert.deepEqual(item.values.Effort, {optionId: 'IFSSO_1', name: '5'});
+});
+
+test('project options for an organization issue field are refused', () => {
     const fields = {...manifest().fields, Effort: [{name: '1', color: 'GRAY', description: 'Almost none'}]};
     const plan = planChanges(manifest({fields}), '# Board\n', live());
-    assert.ok(plan.findings.some(f => f.level === 'blocked' && /Effort/.test(f.text)));
+    assert.ok(!plan.changes.some(c => c.field === 'Effort'));
+    assert.ok(plan.findings.some(f => f.level === 'blocked' && /Effort.*organization issue field/s.test(f.text)));
+});
+
+test('issue field options are compared, and a difference is drift for the organization settings', () => {
+    assert.ok(!planChanges(manifest(), '# Board\n', live()).findings.some(f => /Effort/.test(f.text)));
+    const plan = planChanges(manifest(), '# Board\n', live({project: rawProject({effortOptions: ['1', '3']})}));
+    const drift = plan.findings.find(f => f.level === 'drift' && /Effort/.test(f.text));
+    assert.match(drift.text, /"1, 3".*"1, 2".*organization/s);
+    assert.ok(!plan.changes.some(c => c.field === 'Effort'));
+});
+
+test('an issue field the manifest names but the board shows as a project field is drift', () => {
+    const plan = planChanges(manifest({issueFields: {Priority: ['P0 - Critical']}}), '# Board\n', live());
+    assert.ok(plan.findings.some(f => f.level === 'drift' && /Priority.*not an organization issue field/s.test(f.text)));
 });
 
 test('a field that already matches plans nothing', () => {
@@ -416,12 +469,12 @@ test('closed issues are not held to the rules', () => {
 
 function fakeGh(responses) {
     const calls = [];
-    const gh = args => {
-        calls.push(args);
+    const gh = (args, input) => {
+        calls.push(Object.assign([...args], {input}));
         const joined = args.join(' ');
         const match = responses.find(([pattern]) => pattern.test(joined));
         if (!match) throw new Error(`no recorded response for: gh ${joined}`);
-        const value = typeof match[1] === 'function' ? match[1](joined) : match[1];
+        const value = typeof match[1] === 'function' ? match[1](joined, input) : match[1];
         return JSON.stringify(value);
     };
     return {gh, calls};
@@ -445,6 +498,152 @@ test('fetchState pages the items with endCursor until the last page', () => {
     assert.deepEqual(state.openIssues, [{number: 1}, {number: 2}]);
 });
 
+// ---- apply ----------------------------------------------------------------------------------
+
+// The board as the API reads it, for a whole apply run. A mutation answers with the options the
+// field holds afterwards, as the real API does when asked for them.
+function boardGh({items = [], labels = rawLabels(), failOn} = {}) {
+    let mutations = 0;
+    return fakeGh([
+        [/graphql --input/, (joined, input) => {
+            mutations += 1;
+            if (failOn === mutations) throw new Error('HTTP 502');
+            const {query, variables} = JSON.parse(input);
+            if (!/updateProjectV2Field/.test(query)) return {data: {}};
+            const options = variables.input.singleSelectOptions.map((o, i) => ({id: o.id ?? `made${i}`, name: o.name}));
+            return {data: {updateProjectV2Field: {projectV2Field: {options}}}};
+        }],
+        [/-X (POST|PATCH|DELETE)/, {}],
+        [/items\(first/, itemsPage(items)],
+        [/projectV2\(number/, rawProject()],
+        [/issues\(first/, {data: {repository: {issues: {pageInfo: {hasNextPage: false, endCursor: null}, nodes: []}}}}],
+        [/labels/, joined => (/page=1\b/.test(joined) ? labels : [])],
+        [/releases/, [{tag_name: 'v0.5.2', draft: false}]],
+    ]);
+}
+
+const mutationsOf = calls => calls.filter(c => c.includes('--input')).map(c => JSON.parse(c.input));
+const restWritesOf = calls => calls.filter(c => c[1] === '-X');
+
+function apply({gh, labels = true, project} = {}) {
+    const written = [];
+    const order = [];
+    const tracked = (args, input) => {
+        if (args.includes('--input') || args[1] === '-X') order.push('mutation');
+        return gh(args, input);
+    };
+    const result = runApply(manifest(), '# Board\n\nNew\n', tracked, {
+        labels,
+        project,
+        snapshotPath: 'snap.json',
+        write: (file, text) => {
+            order.push('snapshot');
+            written.push([file, JSON.parse(text)]);
+        },
+        log: () => {},
+    });
+    return {result, written, order};
+}
+
+test('apply refuses a blocked plan and writes nothing', () => {
+    const {gh, calls} = boardGh({items: [rawItem({number: 300, status: ['17c1bc00', 'Approved']})]});
+    const {result, written} = apply({gh});
+    assert.equal(result.applied.length, 0);
+    assert.ok(result.findings.some(f => f.level === 'blocked'));
+    assert.deepEqual(mutationsOf(calls), []);
+    assert.deepEqual(restWritesOf(calls), []);
+    assert.deepEqual(written, []);
+});
+
+test('apply writes the snapshot before the first mutation', () => {
+    const {gh} = boardGh();
+    const {order, written} = apply({gh});
+    assert.equal(order[0], 'snapshot');
+    assert.ok(order.length > 1);
+    assert.equal(written[0][0], 'snap.json');
+    assert.ok(Array.isArray(written[0][1].items) && Array.isArray(written[0][1].labels));
+});
+
+test('apply sends the Status options with the ids of the options they keep', () => {
+    const {gh, calls} = boardGh();
+    apply({gh});
+    const body = mutationsOf(calls).find(b => /updateProjectV2Field/.test(b.query));
+    assert.equal(body.variables.input.fieldId, STATUS_ID);
+    assert.deepEqual(body.variables.input.singleSelectOptions.map(o => o.id), ['e5632651', '2f7ee079', 'bdf92ec6', 'f75ad846', '98236657']);
+});
+
+test('apply sends a view filter and the README', () => {
+    const {gh, calls} = boardGh();
+    apply({gh});
+    const bodies = mutationsOf(calls);
+    const view = bodies.find(b => /updateProjectV2View/.test(b.query));
+    assert.deepEqual(view.variables.input, {viewId: 'PVTV_lADOA7mztc4BlpSBzgL6Ds4', filter: 'is:issue has:milestone'});
+    const project = bodies.find(b => /updateProjectV2\(/.test(b.query));
+    assert.deepEqual(project.variables.input, {projectId: 'PVT_kwDOA7mztc4BlpSB', readme: '# Board\n\nNew\n'});
+});
+
+test('apply writes labels through REST with the name encoded', () => {
+    const {gh, calls} = boardGh({labels: rawLabels().map(l => (l.name === 'Reported in 0.3.0' ? {...l, archived_at: null} : l))});
+    apply({gh});
+    const writes = restWritesOf(calls).map(c => c.join(' '));
+    assert.ok(writes.includes('api -X DELETE repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels/question'));
+    assert.ok(writes.includes('api -X PATCH repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels/Reported%20in%200.3.0 -f description=Reported against the 0.3.0 release'));
+    assert.ok(writes.includes('api -X PATCH repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels/Reported%20in%200.3.0 -F archived=true'));
+    assert.ok(writes.some(w => w.startsWith('api -X POST repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels -f name=Cross-Language Support -f color=b48bee')));
+});
+
+test('apply without labels leaves the repository labels alone', () => {
+    const {gh, calls} = boardGh();
+    const {result} = apply({gh, labels: false});
+    assert.deepEqual(restWritesOf(calls), []);
+    assert.ok(!result.applied.some(c => c.kind.startsWith('label-')));
+});
+
+test('apply against another project number reads that project', () => {
+    const {gh, calls} = boardGh();
+    apply({gh, labels: false, project: 9});
+    assert.ok(calls.filter(c => /projectV2\(number/.test(c.join(' '))).every(c => c.includes('number=9')));
+});
+
+test('apply stops at the first failed mutation and names what was applied', () => {
+    const {gh, calls} = boardGh({failOn: 2});
+    assert.throws(() => apply({gh}), error => /HTTP 502/.test(error.message) && error.applied.length === 1);
+    // The README went through, the Status update was sent and failed, nothing after it was sent.
+    assert.equal(mutationsOf(calls).length, 2);
+    assert.deepEqual(restWritesOf(calls), []);
+});
+
+test('assertGuards refuses an option sent without the id of its live namesake', () => {
+    const plan = planChanges(manifest(), '# Board\n', live());
+    const change = plan.changes.find(c => c.kind === 'field-options' && c.field === 'Status');
+    delete change.options.find(o => o.name === 'Done').id;
+    assert.throws(() => assertGuards(plan, live()), /Status.*Done.*id 98236657/s);
+});
+
+test('assertGuards refuses dropping an option that holds items', () => {
+    const state = live({items: [rawItem({number: 300, status: ['17c1bc00', 'Approved']})]});
+    const plan = planChanges(manifest(), '# Board\n', live());
+    assert.throws(() => assertGuards(plan, state), /Status.*Approved.*1 items/s);
+});
+
+test('assertGuards refuses deleting a Reported in label', () => {
+    const plan = {changes: [{kind: 'label-delete', name: 'Reported in 0.5.2'}], findings: []};
+    assert.throws(() => assertGuards(plan, live()), /Reported in 0\.5\.2.*never deleted/s);
+});
+
+test('applyChanges checks that the options kept their ids after the update', () => {
+    const plan = planChanges(manifest(), '# Board\n', live());
+    const fieldChange = plan.changes.filter(c => c.kind === 'field-options' && c.field === 'Status');
+    const gh = () => JSON.stringify({data: {updateProjectV2Field: {projectV2Field: {options: [{id: 'new1', name: 'New'}]}}}});
+    assert.throws(() => applyChanges(fieldChange, {gh, repository: 'o/r', log: () => {}}), /Status.*e5632651.*lost/s);
+});
+
+test('parseArgs reads the mode, a project number, --no-labels and --snapshot', () => {
+    assert.deepEqual(parseArgs(['apply', '--project', '7', '--no-labels', '--snapshot', 'x.json']), {mode: 'apply', project: 7, labels: false, snapshot: 'x.json'});
+    assert.deepEqual(parseArgs([]), {mode: 'plan', project: null, labels: true, snapshot: null});
+    assert.throws(() => parseArgs(['apply', '--force']), /--force/);
+});
+
 // ---- report ---------------------------------------------------------------------------------
 
 test('the report names every change and finding', () => {
@@ -454,6 +653,12 @@ test('the report names every change and finding', () => {
     assert.match(text, /Status: remove "Approved"/);
     assert.match(text, /label: delete "question"/);
     assert.match(text, /Made in the UI/);
+});
+
+test('after an apply the report heads the changes as applied', () => {
+    const change = {kind: 'label-delete', name: 'x', lines: ['label: delete "x"']};
+    assert.match(formatReport({changes: [change], findings: [], applied: [change]}), /^Applied:\n {2}label: delete "x"/);
+    assert.match(formatReport({changes: [change], findings: []}), /^Changes:\n/);
 });
 
 test('plan fails only on a blocked change, check on any change or finding but a note', () => {

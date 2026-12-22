@@ -16,23 +16,11 @@
       { "name": "In Progress", "color": "YELLOW", "description": "Being built" },
       { "name": "In Review", "color": "BLUE", "description": "A pull request is ready for review" },
       { "name": "Done", "color": "PURPLE", "description": "Closed" }
-    ],
-    "Priority": [
-      { "name": "P0 - Critical", "color": "RED", "description": "Blocks modding, loses data, or the release is pointless without it" },
-      { "name": "P1 - High", "color": "ORANGE", "description": "A wrong result the author cannot see, or asked for repeatedly with no workaround" },
-      { "name": "P2 - Medium", "color": "YELLOW", "description": "Wrong but visible with a workaround, or planned without pressure" },
-      { "name": "P3 - Low", "color": "GRAY", "description": "Cosmetic, or nice to have" }
-    ],
-    "Effort": [
-      { "name": "1", "color": "GREEN", "description": "Almost no effort required" },
-      { "name": "2", "color": "GREEN", "description": "Low-hanging fruit" },
-      { "name": "3", "color": "GREEN", "description": "A small, contained change" },
-      { "name": "5", "color": "YELLOW", "description": "A small change with average impact" },
-      { "name": "8", "color": "YELLOW", "description": "A larger, complex change" },
-      { "name": "13", "color": "ORANGE", "description": "A complex change that needs foundational work or is hard to diagnose" },
-      { "name": "21", "color": "ORANGE", "description": "The biggest change possible in a single release cycle" },
-      { "name": "34", "color": "RED", "description": "Too much for a single release cycle; divided into at least two" }
     ]
+  },
+  "issueFields": {
+    "Priority": ["P0 - Critical", "P1 - High", "P2 - Medium", "P3 - Low"],
+    "Effort": ["1", "2", "3", "5", "8", "13", "21", "34"]
   },
   "views": [
     {

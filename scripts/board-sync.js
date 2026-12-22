@@ -4,6 +4,12 @@
 //   node scripts/board-sync.js plan    every change the manifest asks for, nothing written
 //   node scripts/board-sync.js check   the same, plus drift only the UI can fix and the issue
 //                                      rules; exits 1 when anything is off
+//   node scripts/board-sync.js apply   makes the changes plan lists, after writing a snapshot of
+//                                      the board and the labels to --snapshot (default: a file in
+//                                      the temp folder); refuses a blocked plan
+//
+//   --project <n>   work on another project of the owner, such as a copy for a rehearsal
+//   --no-labels     leave the repository labels out; a copy of the board shares them
 //
 // It reads through the gh CLI, so a local run uses the local gh login. Output is English and
 // stays outside the catalogues: it is read by the maintainers.
@@ -11,6 +17,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
@@ -43,6 +50,10 @@ function validateManifest(manifest) {
             if (!OPTION_COLORS.includes(option.color)) fail(`${field} option "${option.name}" has no color from ${OPTION_COLORS.join(', ')}.`);
             if (!isString(option.description)) fail(`${field} option "${option.name}" has no description.`);
         }
+    }
+
+    for (const [field, options] of Object.entries(manifest.issueFields ?? {})) {
+        if (!Array.isArray(options) || !options.every(isString)) fail(`issueFields.${field} must list option names.`);
     }
 
     for (const view of manifest.views ?? []) {
@@ -92,6 +103,10 @@ function normalizeProject(response) {
             name: f.name,
             dataType: f.dataType,
             options: f.options ? f.options.map(({id, name, color, description}) => ({id, name, color, description: description ?? ''})) : null,
+            isIssueField: Boolean(f.isIssueField),
+            // An organization issue field keeps its options on the issue field; the project field
+            // lists none.
+            issueFieldOptions: f.issueField?.options ? f.issueField.options.map(o => o.name) : null,
         })),
         views: p.views.nodes.map(v => ({
             id: v.id,
@@ -113,6 +128,9 @@ function normalizeItems(pages) {
         const values = {};
         for (const value of node.fieldValues.nodes) {
             if (value.__typename === 'ProjectV2ItemFieldSingleSelectValue') values[value.field.name] = {optionId: value.optionId, name: value.name};
+            if (value.__typename === 'ProjectV2ItemIssueFieldValue' && value.issueFieldValue?.name) {
+                values[value.field.name] = {optionId: value.issueFieldValue.optionId, name: value.issueFieldValue.name};
+            }
         }
         return {
             id: node.id,
@@ -160,6 +178,10 @@ function planProject(manifest, readme, project, changes) {
 
 function planField(field, wanted, live, items, changes, findings) {
     const liveField = live.fields.find(f => f.name === field);
+    if (liveField?.isIssueField) {
+        findings.push({level: 'blocked', text: `Field "${field}" is an organization issue field; its options belong to the organization settings and are listed under issueFields.`});
+        return;
+    }
     if (!liveField || !liveField.options) {
         findings.push({level: 'blocked', text: `Field "${field}" is not a single-select field on the board; create it in the project settings.`});
         return;
@@ -202,6 +224,19 @@ function planField(field, wanted, live, items, changes, findings) {
     const liveOrder = liveField.options.filter(o => kept.has(o.id)).map(o => o.id).join();
     if (!lines.length && order !== liveOrder) lines.push(`${field}: reorder options`);
     if (lines.length) changes.push({kind: 'field-options', field, fieldId: liveField.id, options, lines});
+}
+
+// Read only: changing an issue field's options changes it for every repository of the
+// organization, so a difference is drift for the organization settings.
+function planIssueFields(manifest, project, findings) {
+    for (const [field, wanted] of Object.entries(manifest.issueFields ?? {})) {
+        const liveField = project.fields.find(f => f.name === field);
+        if (!liveField?.isIssueField) {
+            findings.push({level: 'drift', text: `Field "${field}" is not an organization issue field on the board.`});
+        } else if (!sameList(liveField.issueFieldOptions ?? [], wanted)) {
+            findings.push({level: 'drift', text: `Issue field "${field}": options are "${(liveField.issueFieldOptions ?? []).join(', ')}", expected "${wanted.join(', ')}"; change them in the organization settings.`});
+        }
+    }
 }
 
 function sameList(a, b) {
@@ -287,6 +322,7 @@ function planChanges(manifest, readme, live) {
     const findings = [];
     planProject(manifest, readme, live.project, changes);
     for (const [field, wanted] of Object.entries(manifest.fields ?? {})) planField(field, wanted, live.project, live.items, changes, findings);
+    planIssueFields(manifest, live.project, findings);
     planViews(manifest, live.project, changes, findings);
     planWorkflows(manifest, live.project, findings);
     planLabels(manifest, live.labels, changes, findings);
@@ -350,8 +386,11 @@ const PROJECT_QUERY = `query($owner: String!, $number: Int!) {
       id title shortDescription readme
       fields(first: 50) {
         nodes {
-          ... on ProjectV2FieldCommon { id name dataType }
-          ... on ProjectV2SingleSelectField { options { id name color description } }
+          ... on ProjectV2FieldCommon { id name dataType isIssueField }
+          ... on ProjectV2SingleSelectField {
+            options { id name color description }
+            issueField { ... on IssueFieldSingleSelect { name options { name } } }
+          }
         }
       }
       views(first: 30) {
@@ -378,6 +417,10 @@ const ITEMS_QUERY = `query($owner: String!, $number: Int!, $endCursor: String) {
             nodes {
               __typename
               ... on ProjectV2ItemFieldSingleSelectValue { optionId name field { ... on ProjectV2FieldCommon { name } } }
+              ... on ProjectV2ItemIssueFieldValue {
+                field { ... on ProjectV2FieldCommon { name } }
+                issueFieldValue { ... on IssueFieldSingleSelectValue { optionId name } }
+              }
             }
           }
           content {
@@ -444,17 +487,135 @@ function fetchState(manifest, gh) {
     return {project, items, openIssues, labels: normalizeLabels(rawLabels), latestRelease: latest ? latest.tag_name.replace(/^v/, '') : null};
 }
 
+// ---- apply ----------------------------------------------------------------------------------
+
+// The plan already keeps these; checking again against the state the apply read means an edit
+// to the planner cannot clear the board's values without failing here first.
+function assertGuards(plan, live) {
+    for (const change of plan.changes) {
+        if (change.kind === 'label-delete' && REPORTED_IN.test(change.name)) {
+            fail(`Label "${change.name}" is a Reported in label: it is archived, never deleted.`);
+        }
+        if (change.kind !== 'field-options') continue;
+        const liveField = live.project.fields.find(f => f.name === change.field);
+        for (const option of change.options) {
+            const namesake = liveField.options.find(o => o.name === option.name);
+            if (namesake && option.id !== namesake.id) {
+                fail(`${change.field} option "${option.name}" would be sent without id ${namesake.id}, and its items would lose their value.`);
+            }
+        }
+        const sent = new Set(change.options.map(o => o.id).filter(Boolean));
+        for (const option of liveField.options.filter(o => !sent.has(o.id))) {
+            const holding = itemsHolding(live.items, change.field, option.id);
+            if (holding.length) fail(`${change.field} option "${option.name}" holds ${holding.length} items and is missing from the update.`);
+        }
+    }
+}
+
+const UPDATE_PROJECT = 'mutation($input: UpdateProjectV2Input!) { updateProjectV2(input: $input) { clientMutationId } }';
+const UPDATE_FIELD = `mutation($input: UpdateProjectV2FieldInput!) {
+  updateProjectV2Field(input: $input) { projectV2Field { ... on ProjectV2SingleSelectField { options { id name } } } }
+}`;
+const UPDATE_VIEW = 'mutation($input: UpdateProjectV2ViewInput!) { updateProjectV2View(input: $input) { clientMutationId } }';
+
+function mutate(gh, query, input) {
+    const response = JSON.parse(gh(['api', 'graphql', '--input', '-'], JSON.stringify({query, variables: {input}})));
+    if (response.errors?.length) fail(`GraphQL: ${response.errors.map(e => e.message).join('; ')}`);
+    return response.data;
+}
+
+function labelPath(repository, name) {
+    return `repos/${repository}/labels/${encodeURIComponent(name)}`;
+}
+
+function applyOne(change, gh, repository) {
+    switch (change.kind) {
+        case 'project':
+            mutate(gh, UPDATE_PROJECT, {projectId: change.projectId, ...change.set});
+            return;
+        case 'field-options': {
+            const data = mutate(gh, UPDATE_FIELD, {fieldId: change.fieldId, singleSelectOptions: change.options});
+            const after = new Set((data?.updateProjectV2Field?.projectV2Field?.options ?? []).map(o => o.id));
+            for (const option of change.options.filter(o => o.id && !after.has(o.id))) {
+                fail(`${change.field}: option id ${option.id} ("${option.name}") was lost in the update; restore from the snapshot.`);
+            }
+            return;
+        }
+        case 'view-filter':
+            mutate(gh, UPDATE_VIEW, {viewId: change.viewId, filter: change.to});
+            return;
+        case 'label-create':
+            gh(['api', '-X', 'POST', `repos/${repository}/labels`, '-f', `name=${change.name}`, '-f', `color=${change.color}`, '-f', `description=${change.description}`]);
+            if (change.archived) gh(['api', '-X', 'PATCH', labelPath(repository, change.name), '-F', 'archived=true']);
+            return;
+        case 'label-update': {
+            const fields = [];
+            if (change.color !== undefined) fields.push('-f', `color=${change.color}`);
+            if (change.description !== undefined) fields.push('-f', `description=${change.description}`);
+            gh(['api', '-X', 'PATCH', labelPath(repository, change.name), ...fields]);
+            return;
+        }
+        case 'label-archive':
+        case 'label-unarchive':
+            gh(['api', '-X', 'PATCH', labelPath(repository, change.name), '-F', `archived=${change.kind === 'label-archive'}`]);
+            return;
+        case 'label-delete':
+            gh(['api', '-X', 'DELETE', labelPath(repository, change.name)]);
+            return;
+        default:
+            fail(`Unknown change "${change.kind}".`);
+    }
+}
+
+function applyChanges(changes, {gh, repository, log}) {
+    const applied = [];
+    for (const change of changes) {
+        try {
+            applyOne(change, gh, repository);
+        } catch (error) {
+            const stopped = new Error(`${error.message} (stopped after ${applied.length} of ${changes.length} changes)`);
+            stopped.applied = applied;
+            throw stopped;
+        }
+        applied.push(change);
+        for (const line of change.lines) log(`applied: ${line}`);
+    }
+    return applied;
+}
+
+function forProject(manifest, number) {
+    return number ? {...manifest, project: {...manifest.project, number}} : manifest;
+}
+
+function selectChanges(plan, {labels}) {
+    return labels ? plan : {...plan, changes: plan.changes.filter(c => !c.kind.startsWith('label-'))};
+}
+
+function runApply(manifest, readme, gh, {labels = true, project = null, snapshotPath, write = fs.writeFileSync, log = console.log}) {
+    const target = forProject(manifest, project);
+    const live = fetchState(target, gh);
+    const plan = selectChanges(planChanges(target, readme, live), {labels});
+    if (plan.findings.some(f => f.level === 'blocked')) return {...plan, applied: []};
+    assertGuards(plan, live);
+    write(snapshotPath, JSON.stringify(live, null, 2));
+    log(`snapshot: ${snapshotPath}`);
+    const applied = applyChanges(plan.changes, {gh, repository: target.project.repository, log});
+    return {...plan, applied};
+}
+
 // ---- report ---------------------------------------------------------------------------------
 
 const HEADINGS = {blocked: 'Blocked', invariant: 'Issue rules', drift: 'Drift the API cannot fix', note: 'Notes'};
 
-function formatReport({changes, findings}) {
+function formatReport({changes, findings, applied}) {
     const out = [];
-    if (changes.length) {
-        out.push('Changes:');
-        for (const change of changes) for (const line of change.lines) out.push(`  ${line}`);
+    const listed = applied ?? changes;
+    const heading = applied ? 'Applied' : 'Changes';
+    if (listed.length) {
+        out.push(`${heading}:`);
+        for (const change of listed) for (const line of change.lines) out.push(`  ${line}`);
     } else {
-        out.push('Changes: none');
+        out.push(`${heading}: none`);
     }
     for (const [level, heading] of Object.entries(HEADINGS)) {
         const group = findings.filter(f => f.level === level);
@@ -476,29 +637,58 @@ function exitCode(mode, {changes, findings}) {
 
 // ---- command line ---------------------------------------------------------------------------
 
-function runGh(args) {
-    const result = spawnSync('gh', args, {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
+function runGh(args, input) {
+    const result = spawnSync('gh', args, {encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, input});
     if (result.error) throw result.error;
-    if (result.status !== 0) fail(`gh ${args.slice(0, 2).join(' ')} failed: ${result.stderr.trim()}`);
+    if (result.status !== 0) fail(`gh ${args.slice(0, 4).join(' ')} failed: ${result.stderr.trim()}`);
     return result.stdout;
 }
 
+function parseArgs(argv) {
+    const args = {mode: 'plan', project: null, labels: true, snapshot: null};
+    let modeSeen = false;
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '--project') {
+            args.project = Number.parseInt(argv[++i], 10);
+            if (!Number.isInteger(args.project)) fail('--project needs a project number.');
+        } else if (arg === '--no-labels') {
+            args.labels = false;
+        } else if (arg === '--snapshot') {
+            args.snapshot = argv[++i] ?? fail('--snapshot needs a file.');
+        } else if (arg.startsWith('--') || modeSeen) {
+            fail(`Unknown option "${arg}".`);
+        } else {
+            args.mode = arg;
+            modeSeen = true;
+        }
+    }
+    return args;
+}
+
 function main(argv) {
-    const mode = argv[0] ?? 'plan';
-    if (!['plan', 'check'].includes(mode)) fail(`Unknown mode "${mode}"; use plan or check.`);
+    const args = parseArgs(argv);
+    if (!['plan', 'check', 'apply'].includes(args.mode)) fail(`Unknown mode "${args.mode}"; use plan, check or apply.`);
     const root = path.resolve(__dirname, '..');
     const manifestPath = path.join(root, MANIFEST);
     const manifest = validateManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
     const readme = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.project.readme), 'utf8');
 
-    const live = fetchState(manifest, runGh);
-    const report = planChanges(manifest, readme, live);
-    if (mode === 'check') report.findings.push(...checkIssues(manifest, live));
+    let report;
+    if (args.mode === 'apply') {
+        const snapshotPath = args.snapshot ?? path.join(os.tmpdir(), `board-snapshot-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+        report = runApply(manifest, readme, runGh, {labels: args.labels, project: args.project, snapshotPath});
+    } else {
+        const target = forProject(manifest, args.project);
+        const live = fetchState(target, runGh);
+        report = selectChanges(planChanges(target, readme, live), {labels: args.labels});
+        if (args.mode === 'check') report.findings.push(...checkIssues(target, live));
+    }
 
     const text = formatReport(report);
     process.stdout.write(text);
-    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### board-sync ${mode}\n\n\`\`\`\n${text}\`\`\`\n`);
-    return exitCode(mode, report);
+    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### board-sync ${args.mode}\n\n\`\`\`\n${text}\`\`\`\n`);
+    return exitCode(args.mode, report);
 }
 
 if (require.main === module) {
@@ -521,4 +711,8 @@ module.exports = {
     fetchState,
     formatReport,
     exitCode,
+    assertGuards,
+    applyChanges,
+    runApply,
+    parseArgs,
 };
