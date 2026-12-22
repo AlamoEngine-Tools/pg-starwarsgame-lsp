@@ -484,8 +484,49 @@ function fakeGh(responses) {
     return {gh, calls};
 }
 
+// The project's items connection leaves archived items out; they are read through the
+// projectItems of each issue and pull request. A page of either, as the API answers it.
+function archivedPage(kind, nodes = []) {
+    return {data: {repository: {[kind]: {pageInfo: {hasNextPage: false, endCursor: null}, nodes}}}};
+}
+
+const noArchivedItems = [/projectItems/, joined => archivedPage(/pullRequests\(first/.test(joined) ? 'pullRequests' : 'issues')];
+
+function archivedParent(number, items, {state = 'CLOSED', type = 'ISSUE'} = {}) {
+    const content = rawItem({number, state, type}).content;
+    return {...content, projectItems: {nodes: items.map(i => ({...i, type}))}};
+}
+
+test('fetchState adds the archived items of the project, which its items connection leaves out', () => {
+    const approved = rawItem({id: 'PVTI_arch61', number: 61, archived: true, status: ['17c1bc00', 'Approved']});
+    const {gh} = fakeGh([
+        [/projectItems/, joined => (/pullRequests\(first/.test(joined)
+            ? archivedPage('pullRequests', [archivedParent(240, [{...rawItem({id: 'PVTI_arch240', number: 240, archived: true}), project: {number: 4}}], {state: 'MERGED', type: 'PULL_REQUEST'})])
+            : archivedPage('issues', [
+                archivedParent(61, [{...approved, project: {number: 4}}, {...approved, id: 'PVTI_other', project: {number: 9}}]),
+                archivedParent(62, [{...rawItem({number: 62, status: STATUS.New}), project: {number: 4}}], {state: 'OPEN'}),
+            ]))],
+        [/items\(first/, itemsPage([rawItem({number: 62, status: STATUS.New})])],
+        [/projectV2\(number/, rawProject()],
+        [/issues\(first/, {data: {repository: {issues: {pageInfo: {hasNextPage: false, endCursor: null}, nodes: [{number: 62}]}}}}],
+        [/labels/, joined => (/page=1\b/.test(joined) ? rawLabels() : [])],
+        [/releases/, [{tag_name: 'v0.5.2', draft: false}]],
+    ]);
+    const state = fetchState(manifest(), gh);
+    assert.deepEqual(state.items.map(i => [i.id, i.number, i.type, i.archived]), [
+        ['PVTI_62', 62, 'ISSUE', false],
+        ['PVTI_arch61', 61, 'ISSUE', true],
+        ['PVTI_arch240', 240, 'PULL_REQUEST', true],
+    ]);
+    assert.equal(state.items[1].values.Status.name, 'Approved');
+    // So an option an archived item holds is never removed.
+    const plan = planChanges(manifest(), '# Board\n', state);
+    assert.ok(plan.findings.some(f => f.level === 'blocked' && /Approved/.test(f.text)));
+});
+
 test('fetchState pages the items with endCursor until the last page', () => {
     const {gh, calls} = fakeGh([
+        noArchivedItems,
         [/items\(first/, joined => (/endCursor=c1/.test(joined)
             ? itemsPage([rawItem({number: 2, status: STATUS.New})])
             : itemsPage([rawItem({number: 1, status: STATUS.New})], 'c1'))],
@@ -509,6 +550,7 @@ test('fetchState pages the items with endCursor until the last page', () => {
 function boardGh({items = [], labels = rawLabels(), failOn} = {}) {
     let mutations = 0;
     return fakeGh([
+        noArchivedItems,
         [/graphql --input/, (joined, input) => {
             mutations += 1;
             if (failOn === mutations) throw new Error('HTTP 502');
@@ -686,6 +728,7 @@ function migrateGh({
     };
     const firstPage = list => joined => (/page=1\b/.test(joined) ? list : []);
     return fakeGh([
+        noArchivedItems,
         [/graphql --input/, written({data: {archiveProjectV2Item: {item: {id: 'x'}}}})],
         [/-X (PATCH|DELETE)/, written({})],
         [/milestones\?state=all/, milestones],

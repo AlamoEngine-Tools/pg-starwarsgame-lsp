@@ -135,27 +135,36 @@ function normalizeProject(response) {
     };
 }
 
-function normalizeItems(pages) {
-    return pages.flatMap(page => page.data.organization.projectV2.items.nodes).map(node => {
-        const content = node.content ?? {};
-        const values = {};
-        for (const value of node.fieldValues.nodes) {
-            if (value.__typename === 'ProjectV2ItemFieldSingleSelectValue') values[value.field.name] = {optionId: value.optionId, name: value.name};
-            if (value.__typename === 'ProjectV2ItemIssueFieldValue' && value.issueFieldValue?.name) {
-                values[value.field.name] = {optionId: value.issueFieldValue.optionId, name: value.issueFieldValue.name};
-            }
+function normalizeItem(node, content = node.content ?? {}) {
+    const values = {};
+    for (const value of node.fieldValues.nodes) {
+        if (value.__typename === 'ProjectV2ItemFieldSingleSelectValue') values[value.field.name] = {optionId: value.optionId, name: value.name};
+        if (value.__typename === 'ProjectV2ItemIssueFieldValue' && value.issueFieldValue?.name) {
+            values[value.field.name] = {optionId: value.issueFieldValue.optionId, name: value.issueFieldValue.name};
         }
-        return {
-            id: node.id,
-            type: node.type,
-            archived: node.isArchived,
-            number: content.number ?? null,
-            state: content.state ?? null,
-            issueType: content.issueType?.name ?? null,
-            milestone: content.milestone?.title ?? null,
-            values,
-        };
-    });
+    }
+    return {
+        id: node.id,
+        type: node.type,
+        archived: node.isArchived,
+        number: content.number ?? null,
+        state: content.state ?? null,
+        issueType: content.issueType?.name ?? null,
+        milestone: content.milestone?.title ?? null,
+        values,
+    };
+}
+
+function normalizeItems(pages) {
+    return pages.flatMap(page => page.data.organization.projectV2.items.nodes).map(node => normalizeItem(node));
+}
+
+// The archived items of one project, read from the projectItems of issues or pull requests. The
+// item's content is the issue or pull request it hangs under.
+function normalizeArchivedItems(pages, kind, projectNumber) {
+    return pages.flatMap(page => page.data.repository[kind].nodes).flatMap(parent => parent.projectItems.nodes
+        .filter(item => item.isArchived && item.project?.number === projectNumber)
+        .map(item => normalizeItem(item, parent)));
 }
 
 function normalizeLabels(labels) {
@@ -424,14 +433,7 @@ const PROJECT_QUERY = `query($owner: String!, $number: Int!) {
   }
 }`;
 
-const ITEMS_QUERY = `query($owner: String!, $number: Int!, $endCursor: String) {
-  organization(login: $owner) {
-    projectV2(number: $number) {
-      items(first: 100, after: $endCursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id isArchived type
-          fieldValues(first: 30) {
+const FIELD_VALUES = `fieldValues(first: 30) {
             nodes {
               __typename
               ... on ProjectV2ItemFieldSingleSelectValue { optionId name field { ... on ProjectV2FieldCommon { name } } }
@@ -440,7 +442,36 @@ const ITEMS_QUERY = `query($owner: String!, $number: Int!, $endCursor: String) {
                 issueFieldValue { ... on IssueFieldSingleSelectValue { optionId name } }
               }
             }
-          }
+          }`;
+
+// The project's items connection leaves archived items out, and its query argument does not
+// bring them back (measured on project 4, 2026-12-22). An option an archived item holds still
+// must not be removed, so they are read through each issue's and pull request's projectItems.
+function archivedItemsQuery(kind) {
+    const content = kind === 'issues' ? 'number state issueType { name } milestone { number title }' : 'number state';
+    return `query($repoOwner: String!, $repoName: String!, $endCursor: String) {
+  repository(owner: $repoOwner, name: $repoName) {
+    ${kind}(first: 50, after: $endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        ${content}
+        projectItems(first: 10, includeArchived: true) {
+          nodes { id isArchived type project { number } ${FIELD_VALUES} }
+        }
+      }
+    }
+  }
+}`;
+}
+
+const ITEMS_QUERY = `query($owner: String!, $number: Int!, $endCursor: String) {
+  organization(login: $owner) {
+    projectV2(number: $number) {
+      items(first: 100, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id isArchived type
+          ${FIELD_VALUES}
           content {
             __typename
             ... on Issue { number state issueType { name } milestone { number title } }
@@ -498,6 +529,10 @@ function fetchState(manifest, gh) {
     const [repoOwner, repoName] = repository.split('/');
     const project = normalizeProject(graphql(gh, PROJECT_QUERY, {owner, number}));
     const items = normalizeItems(pages(gh, ITEMS_QUERY, {owner, number}, p => p.data.organization.projectV2.items));
+    for (const kind of ['issues', 'pullRequests']) {
+        const found = pages(gh, archivedItemsQuery(kind), {repoOwner, repoName}, p => p.data.repository[kind]);
+        items.push(...normalizeArchivedItems(found, kind, number));
+    }
     const openIssues = pages(gh, OPEN_ISSUES_QUERY, {repoOwner, repoName}, p => p.data.repository.issues)
         .flatMap(p => p.data.repository.issues.nodes).map(i => ({number: i.number}));
 
