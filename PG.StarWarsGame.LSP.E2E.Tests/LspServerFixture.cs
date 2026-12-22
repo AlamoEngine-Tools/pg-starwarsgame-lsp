@@ -27,6 +27,7 @@ public class LspServerFixture : IAsyncLifetime
     private LanguageClient? _client;
 
     private Process? _process;
+    private int _scansCompleted;
     private TcpClient? _tcpClient;
 
     public LanguageClient Client => _client!;
@@ -44,6 +45,12 @@ public class LspServerFixture : IAsyncLifetime
     ///     <see cref="ScanStarted" /> when tests depend on the complete index.
     /// </summary>
     public Task ScanCompleted => _scanCompleteTcs.Task;
+
+    /// <summary>
+    ///     How often the server has sent <c>$/workspaceScanComplete</c>: once for the startup, and once
+    ///     more for every reload of the project.
+    /// </summary>
+    public int ScansCompleted => Volatile.Read(ref _scansCompleted);
 
     public virtual async ValueTask InitializeAsync()
     {
@@ -341,6 +348,7 @@ public class LspServerFixture : IAsyncLifetime
         // The typed overload fails to deserialize absent params; use the parameterless one.
         options.OnNotification("$/workspaceScanComplete", () =>
         {
+            Interlocked.Increment(ref _scansCompleted);
             _scanStartedTcs.TrySetResult();
             _scanCompleteTcs.TrySetResult();
         });

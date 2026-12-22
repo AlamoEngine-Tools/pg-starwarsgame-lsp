@@ -750,6 +750,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   list of releases before it used what it had, fetched the baseline again on every start, and read the
   default branch of the baseline whenever the list could not be had. The list gets 10 seconds, a release
   that was fetched before is read without a request, and a start without the list keeps the release it has
+- **A project loaded twice for one change** - converting the localisation format, setting it and creating
+  a localisation project each loaded the project a second time for the project file they had written,
+  and a checkout could load it once for every file it created or deleted. A change loads the project
+  once, and two loads never run at the same time
 
 ### Diagnostic IDs
 

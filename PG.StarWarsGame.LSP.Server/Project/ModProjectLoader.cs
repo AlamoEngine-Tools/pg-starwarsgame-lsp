@@ -188,7 +188,10 @@ public sealed class ModProjectLoader
             references.Add(new ProjectReference(NormalizePath(raw)));
         }
 
-        return new ModProjectFile(name, modinfo, directories, references, game, localisation, icons);
+        return new ModProjectFile(name, modinfo, directories, references, game, localisation, icons)
+        {
+            TextHash = ContentHasher.Hash(text)
+        };
     }
 
     // Required: the migration writes it into every older file, and a file that predates the version

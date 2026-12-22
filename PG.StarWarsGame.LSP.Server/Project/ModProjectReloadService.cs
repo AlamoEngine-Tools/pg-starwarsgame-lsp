@@ -20,11 +20,18 @@ namespace PG.StarWarsGame.LSP.Server.Project;
 ///     drives the <see cref="IWorkspaceIndexer" /> stages in a fixed order. No <c>.pgproj</c> means
 ///     no directories to index - the resolver returns null and this becomes a no-op.
 /// </summary>
+/// <remarks>
+///     One load runs at a time. A load replaces the file-type registry, the layer map and four
+///     catalogs, and two that overlap replace them under each other's indexing. Everything asked for
+///     while a load runs becomes ONE more reload: it starts after all of them asked, so it reads what
+///     each of them changed.
+/// </remarks>
 public sealed class ModProjectReloadService : IModProjectReloadService
 {
     private readonly IHeapTrimmer _heapTrimmer;
 
     private readonly IBaselineBootstrapper _baseline;
+    private readonly IFileHelper _fileHelper;
     private readonly IIconCatalogProvider _icons;
     private readonly IGameIndexService _index;
     private readonly IWorkspaceIndexer _indexer;
@@ -39,7 +46,21 @@ public sealed class ModProjectReloadService : IModProjectReloadService
     private readonly IProjectConfigurationResolver _resolver;
     private readonly IStartupNotifier _scans;
     private readonly ServerStatusRecorder _status;
+
+    // Held by the one load, reload or localisation reload that runs.
+    private readonly SemaphoreSlim _turn = new(1, 1);
+
+    // Guards _waiting and the request it points to while that request can still be joined.
+    private readonly object _waitingGate = new();
     private List<string>? _lastRoots;
+
+    // The text of each project file as the last load that went through read it, by the path's key. Empty
+    // after a load that was refused or found no project: saving the project file again is how that is
+    // retried, so nothing may read as unchanged then.
+    private IReadOnlyDictionary<string, long> _loadedProjectFiles = new Dictionary<string, long>();
+
+    // The reload that waits for its turn, until it takes it.
+    private WaitingReload? _waiting;
 
     // Every dependency is REQUIRED: an optional parameter is the one shape the container can
     // silently skip. The index and the notifier are what the baseline gate below reads and speaks
@@ -63,8 +84,10 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         ILuaAnalyzerStarter luaAnalyzer,
         IMessageCatalog messages,
         IBaselineBootstrapper baseline,
-        IStartupNotifier scans)
+        IStartupNotifier scans,
+        IFileHelper fileHelper)
     {
+        _fileHelper = fileHelper;
         _scans = scans;
         _baseline = baseline;
         _messages = messages;
@@ -91,6 +114,122 @@ public sealed class ModProjectReloadService : IModProjectReloadService
 
     public async Task LoadAsync(IEnumerable<string> workspaceRoots, CancellationToken ct)
     {
+        await _turn.WaitAsync(ct);
+        try
+        {
+            await LoadInTurnAsync(workspaceRoots, ct);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    public Task ReloadAsync(CancellationToken ct)
+    {
+        return RequestReload(null).WaitAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ReloadIfProjectFilesChangedAsync(IReadOnlyCollection<string> projectFiles,
+        CancellationToken ct)
+    {
+        return RequestReload(projectFiles).WaitAsync(ct);
+    }
+
+    public async Task ReloadLocalisationAsync(CancellationToken ct)
+    {
+        // In turn like a load: it reads the configuration a load replaces, and runs the loader a load
+        // ends with.
+        await _turn.WaitAsync(ct);
+        try
+        {
+            await ReloadLocalisationInTurnAsync(ct);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    /// <summary>
+    ///     Joins the reload that waits for its turn, or becomes it.
+    /// </summary>
+    /// <param name="projectFiles">
+    ///     The project files whose change is the only reason to reload, or null for a reload that runs
+    ///     whatever they hold.
+    /// </param>
+    /// <remarks>
+    ///     The caller's token ends the caller's wait and nothing else: several callers share the run, so
+    ///     one of them must not be able to abort it for the others, and a load that stops half way
+    ///     leaves an index of two states.
+    /// </remarks>
+    private Task<bool> RequestReload(IReadOnlyCollection<string>? projectFiles)
+    {
+        lock (_waitingGate)
+        {
+            var waiting = _waiting ??= new WaitingReload();
+            if (projectFiles is null)
+                waiting.Whatever = true;
+            else
+                waiting.ProjectFiles.UnionWith(projectFiles);
+
+            // Started on the pool, never on this stack: with the turn free the run would otherwise go
+            // straight into the load while this lock is held.
+            return waiting.Run ??= Task.Run(() => RunInTurnAsync(waiting));
+        }
+    }
+
+    private async Task<bool> RunInTurnAsync(WaitingReload request)
+    {
+        bool reloaded;
+        await _turn.WaitAsync();
+        try
+        {
+            // From here on a request needs a reload of its own: this one is about to read the files.
+            lock (_waitingGate)
+            {
+                _waiting = null;
+            }
+
+            // Compared now and not when the watcher asked: the event of a command's write arrives while
+            // that command's reload still runs, before it has recorded what it read.
+            var wanted = request.Whatever || request.ProjectFiles.Any(file => !HoldsWhatWasLoaded(file));
+            if (!wanted)
+                _logger.LogDebug("The changed project files hold the text the last load read; no reload");
+            reloaded = wanted && await ReloadInTurnAsync();
+        }
+        finally
+        {
+            _turn.Release();
+        }
+
+        // After the turn rather than inside it: the question is the same one startup asks, and the
+        // next reload must not wait while a diff is read. Whoever asked for this reload waits for the
+        // answer, as a single caller always did.
+        if (reloaded)
+            await _migrationOffer.OfferPendingAsync(CancellationToken.None);
+        return reloaded;
+    }
+
+    /// <summary>Whether a project file on disk holds the text the last load read from it.</summary>
+    private bool HoldsWhatWasLoaded(string path)
+    {
+        if (!_loadedProjectFiles.TryGetValue(GamePaths.Key(path), out var loaded)) return false;
+
+        try
+        {
+            return ContentHasher.Hash(_fileHelper.FileSystem.File.ReadAllText(path)) == loaded;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Deleted, or still being written: the reload reads it and says what is wrong with it.
+            return false;
+        }
+    }
+
+    private async Task LoadInTurnAsync(IEnumerable<string> workspaceRoots, CancellationToken ct)
+    {
         try
         {
             await LoadCoreAsync(workspaceRoots, ct);
@@ -104,18 +243,19 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         }
     }
 
-    public async Task ReloadAsync(CancellationToken ct)
+    /// <returns>Whether a reload ran: false before the first load, when there is nothing to load again.</returns>
+    private async Task<bool> ReloadInTurnAsync()
     {
         var roots = _lastRoots;
         if (roots is null)
         {
             _logger.LogWarning("ReloadAsync called before LoadAsync; ignoring reload request.");
-            return;
+            return false;
         }
 
         try
         {
-            await LoadAsync(roots, ct);
+            await LoadInTurnAsync(roots, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -126,14 +266,10 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         // indexing state and rebuilds what it took from the old index - watchers, navigators, panels.
         // Startup's own load is followed by the same notification from the startup pipeline.
         _scans.NotifyScanComplete();
-
-        // After the reload rather than inside the load: the question is the same one startup asks,
-        // and it must not hold the index path open while the user reads a diff. A reload has no
-        // gate in front of it, so this is simply the first moment the workspace is settled again.
-        await _migrationOffer.OfferPendingAsync(ct);
+        return true;
     }
 
-    public async Task ReloadLocalisationAsync(CancellationToken ct)
+    private async Task ReloadLocalisationInTurnAsync(CancellationToken ct)
     {
         var config = LastWorkspaceConfig;
         if (config is null)
@@ -163,6 +299,7 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         var roots = workspaceRoots.ToList();
         _lastRoots = roots;
         LastWorkspaceRoots = roots;
+        _loadedProjectFiles = new Dictionary<string, long>();
 
         var config = _resolver.Resolve(roots);
         if (config is null)
@@ -188,6 +325,10 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         }
 
         LastWorkspaceConfig = config;
+        _loadedProjectFiles = config.Layers
+            .Where(layer => layer is { ProjectPath: not null, ProjectFileHash: not null })
+            .GroupBy(layer => GamePaths.Key(layer.ProjectPath!), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().ProjectFileHash!.Value, StringComparer.Ordinal);
         // The icon catalog is keyed on the project roots it was built from and cached, so one built
         // before this point - by any preview that asked for an icon while the scan was still
         // running - was built from the fallback workspace root with no layers at all and would
@@ -222,7 +363,20 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         // been read as its current shape; whether to write that down is a QUESTION, and this method
         // is awaited by the startup pipeline before it opens the gate. Asked from here it stopped
         // the whole server until the user answered. The startup path asks once the gate is open;
-        // ReloadAsync asks after the reload. Anything still queued waits for the next of those.
+        // a reload asks after its turn. Anything still queued waits for the next of those.
+    }
+
+    /// <summary>A reload that waits for its turn, with what everything that joined it asked for.</summary>
+    private sealed class WaitingReload
+    {
+        /// <summary>The project files whose change is the reason to reload, when no request is unconditional.</summary>
+        public HashSet<string> ProjectFiles { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The run every request that joined awaits; set by the first of them.</summary>
+        public Task<bool>? Run { get; set; }
+
+        /// <summary>A request asked for a reload whatever the project files hold.</summary>
+        public bool Whatever { get; set; }
     }
 
     // A failed analyzer start must never fail the project load it rides along with.

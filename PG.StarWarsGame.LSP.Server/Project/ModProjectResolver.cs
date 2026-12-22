@@ -80,7 +80,8 @@ public sealed class ModProjectResolver
             {
                 StoryDialogRoots = layerStoryDialog,
                 Credits = file.Localisation?.Credits,
-                Icons = file.Icons
+                Icons = file.Icons,
+                ProjectFileHash = file.TextHash
             });
         }
 

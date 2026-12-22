@@ -28,6 +28,18 @@ public sealed class ModProjectLoaderTest
         Assert.Equal("Mod", loader.Load(ProjectPath).Name);
     }
 
+    // A watched change of the project file is compared against this: the hash is of the one read the
+    // loader makes, never of a second read that a write could have slipped in front of.
+    [Fact]
+    public void Load_CarriesTheHashOfTheTextItRead()
+    {
+        const string text = """{ "name": "Mod" }""";
+        var loader = Build(text, out _);
+
+        Assert.Equal(ContentHasher.Hash(text), loader.Load(ProjectPath).TextHash);
+        Assert.Equal(ContentHasher.Hash(text), loader.LoadDependency(ProjectPath).TextHash);
+    }
+
     [Fact]
     public void Load_CurrentIdentity_Loads()
     {

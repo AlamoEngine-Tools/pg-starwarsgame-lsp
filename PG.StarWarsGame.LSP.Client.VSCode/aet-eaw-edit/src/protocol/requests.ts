@@ -315,10 +315,6 @@ interface NamedRequests {
         { command: string; arguments: readonly unknown[] },
         unknown
     >;
-    "workspace/didChangeWatchedFiles": Request<
-        { changes: readonly { uri: string; type: 1 | 2 | 3 }[] },
-        unknown
-    >;
 }
 
 /** Every request by its method. */
@@ -341,3 +337,24 @@ export type RequestResult<M extends RequestMethod> = RequestMap[M]["result"];
 export type ParamlessMethod = {
     [M in RequestMethod]: RequestParams<M> extends NoParams ? M : never;
 }[RequestMethod];
+
+/** One watched file's event as the protocol spells it: 1 created, 2 changed, 3 deleted. */
+export interface FileChange {
+    readonly uri: string;
+    readonly type: 1 | 2 | 3;
+}
+
+/**
+ * Every notification the client sends by hand, by its method, with its params. A notification has no
+ * answer, so the server is free to refuse a request for one of these methods.
+ */
+export interface NotificationMap {
+    // ── The language server protocol's own ───────────────────────────────────
+    "workspace/didChangeWatchedFiles": { changes: readonly FileChange[] };
+}
+
+export type NotificationMethod = keyof NotificationMap;
+
+/** What a notification carries. */
+export type NotificationParams<M extends NotificationMethod> =
+    NotificationMap[M];

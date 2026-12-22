@@ -1132,12 +1132,90 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         Assert.Equal(0, reload.LocalisationReloadCount);
     }
 
+    // The watcher's reload names the project files that changed, so the service can tell the echo of a
+    // write it has already loaded from a change.
+    [Fact]
+    public async Task Handle_PgprojChanged_AsksWithTheProjectFilesThatChanged()
+    {
+        var reload = new FakeReloadService();
+        var handler = BuildHandler(reload: reload);
+
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/mods/dep/dep.pgproj"), CancellationToken.None);
+
+        var asked = Assert.Single(reload.ProjectFilesAsked);
+        Assert.Equal(["c:/mods/dep/dep.pgproj", "c:/mods/mymod/mymod.pgproj"], asked.Select(GamePaths.Key).Order());
+    }
+
+    // A project file that holds what was loaded asks for no reload, and the other changes of the same
+    // notification are still handled: the reload that would have covered them did not run.
+    [Fact]
+    public async Task Handle_PgprojHoldsWhatWasLoaded_StillHandlesTheOtherChanges()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\mymod.pgproj"] = new("{}"),
+            [@"c:\data\art\textures\a.tga"] = new(""),
+            [@"c:\mods\mymod\data\text\mastertextfile.csv"] = new("key,ENGLISH")
+        });
+        var spy = new FakeGameIndexService();
+        var reload = new FakeReloadService
+        {
+            ProjectFilesChanged = false,
+            LastWorkspaceConfig = new WorkspaceConfiguration([], [], ["c:/mods/mymod/data/text"], [], "csv")
+        };
+
+        var handler = BuildHandler(spy, fs: fs, reload: reload);
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/data/art/textures/a.tga",
+            "file:///c:/mods/mymod/data/text/mastertextfile.csv"), CancellationToken.None);
+
+        Assert.Equal(0, reload.ReloadCount);
+        Assert.Equal(1, spy.AssetApplications);
+        Assert.Equal(1, reload.LocalisationReloadCount);
+    }
+
+    // A change to the load order reloads whatever the project file holds: only a project file's own
+    // change is a question.
+    [Fact]
+    public async Task Handle_RegistryAndPgprojChanged_ReloadsWithoutAsking()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\mymod.pgproj"] = new("{}"),
+            [ModXml + @"\GameObjectFiles.xml"] = new("<Game_Object_Files/>")
+        });
+        var reload = new FakeReloadService
+        {
+            ProjectFilesChanged = false,
+            LastWorkspaceConfig = new WorkspaceConfiguration([ModXml], [], [], [], null)
+        };
+        var handler = BuildHandler(fs: fs, reload: reload, schema: ObjectRegistrySchema());
+
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/mods/mymod/data/xml/GameObjectFiles.xml"), CancellationToken.None);
+
+        Assert.Equal(1, reload.ReloadCount);
+        Assert.Empty(reload.ProjectFilesAsked);
+    }
+
     // ── fakes ─────────────────────────────────────────────────────────────────
 
     private sealed class FakeReloadService : IModProjectReloadService
     {
+        /// <summary>The reloads that ran, the watcher's included when the files had changed.</summary>
         public int ReloadCount { get; private set; }
+
         public int LocalisationReloadCount { get; private set; }
+
+        /// <summary>What the watcher's reload finds: whether a project file no longer holds what was loaded.</summary>
+        public bool ProjectFilesChanged { get; init; } = true;
+
+        /// <summary>The project files of each of the watcher's reloads.</summary>
+        public List<IReadOnlyCollection<string>> ProjectFilesAsked { get; } = [];
 
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
@@ -1151,6 +1229,14 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         {
             ReloadCount++;
             return Task.CompletedTask;
+        }
+
+        public Task<bool> ReloadIfProjectFilesChangedAsync(IReadOnlyCollection<string> projectFiles,
+            CancellationToken ct)
+        {
+            ProjectFilesAsked.Add(projectFiles);
+            if (ProjectFilesChanged) ReloadCount++;
+            return Task.FromResult(ProjectFilesChanged);
         }
 
         public Task ReloadLocalisationAsync(CancellationToken ct)

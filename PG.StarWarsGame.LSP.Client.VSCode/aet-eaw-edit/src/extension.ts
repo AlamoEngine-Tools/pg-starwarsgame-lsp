@@ -60,6 +60,7 @@ import { RestartCoordinator } from "./restartCoordinator";
 import { type Stores, createStores } from "./stores";
 import { logLine, setLogChannel, withoutHome } from "./log";
 import { directoriesNeedingOwnWatcher } from "./dependencyWatchers";
+import { FileChangeBatch } from "./lsp/fileChangeBatch";
 import { LspGateway } from "./lsp/lspGateway";
 import { RouteChanges, RoutedLspGateway } from "./lsp/routedLspGateway";
 import { stopClient } from "./lsp/stopClient";
@@ -665,9 +666,7 @@ function forwardFileChange(
     uri: vscode.Uri,
     type: 1 | 2 | 3,
 ): void {
-    void project.gateway.notify("workspace/didChangeWatchedFiles", {
-        changes: [{ uri: uri.toString(), type }],
-    });
+    project.fileChanges.add({ uri: uri.toString(), type });
 }
 
 /** A log line's prefix naming the project, when the window runs more than one. */
@@ -895,8 +894,15 @@ function startProjectClient(
         ),
         state: "starting",
         dependencyWatchers: [],
+        fileChanges: new FileChangeBatch((changes) => {
+            void project.gateway.sendNotification(
+                "workspace/didChangeWatchedFiles",
+                { changes },
+            );
+        }),
         owned: [],
     };
+    project.owned.push(project.fileChanges);
     clients.set(spec.key, project);
     const label = projectLabel(project);
 

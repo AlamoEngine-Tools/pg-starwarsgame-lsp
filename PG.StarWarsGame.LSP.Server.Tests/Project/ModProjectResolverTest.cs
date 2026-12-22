@@ -164,6 +164,30 @@ public sealed class ModProjectResolverTest
         Assert.Equal(new ProjectDependencyShape(1, 1, 1, 0), config.Dependencies);
     }
 
+    // A watched change of a project file is compared against what the layer was read from.
+    [Fact]
+    public void Resolve_StampsEachLayerWithWhatItsProjectFileHeld()
+    {
+        const string depJson = """{ "modinfo": { "name": "Dep" } }""";
+        const string rootJson = """
+                                {
+                                  "modinfo": { "name": "Root" },
+                                  "projectReferences": [ { "path": "../dep/dep.pgproj" } ]
+                                }
+                                """;
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [RootPath] = new(rootJson),
+            [DepPath] = new(depJson)
+        });
+        var (resolver, root) = Build(fs);
+
+        var config = resolver.Resolve(RootPath, root);
+
+        Assert.Equal([ContentHasher.Hash(depJson), ContentHasher.Hash(rootJson)],
+            config.Layers.Select(layer => layer.ProjectFileHash));
+    }
+
     [Fact]
     public void Resolve_StoryDialogRoots_ResolvedPerLayer_AndUnionedDependencyFirst()
     {

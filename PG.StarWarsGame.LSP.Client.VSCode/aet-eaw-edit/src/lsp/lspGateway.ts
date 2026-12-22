@@ -15,6 +15,8 @@
 import * as l10n from "@vscode/l10n";
 
 import type {
+    NotificationMethod,
+    NotificationParams,
     ParamlessMethod,
     RequestMethod,
     RequestParams,
@@ -55,6 +57,8 @@ export interface LspMessageSink {
 /** The slice of `LanguageClient` this needs - so a test can supply a function. */
 export interface LspRequestSender {
     sendRequest<T>(method: string, params: unknown): Promise<T>;
+
+    sendNotification(method: string, params: unknown): Promise<void>;
 }
 
 /** What a request says while no server runs. Read per call, so it follows the catalogue. */
@@ -267,6 +271,32 @@ export class LspGateway {
         ...params: ParamsOf<M>
     ): Promise<boolean> {
         return (await this.requestRaw(method, params[0] ?? {})).ok;
+    }
+
+    /**
+     * Sends a notification: a message the protocol defines no answer for. Never throws.
+     *
+     * Not {@link notify}, which is a request whose answer nobody reads. A file change sent that way
+     * arrived only as long as the server answered a request for a method the protocol defines as a
+     * notification.
+     *
+     * @returns whether it was handed to the connection.
+     */
+    async sendNotification<M extends NotificationMethod>(
+        method: M,
+        params: NotificationParams<M>,
+    ): Promise<boolean> {
+        const client = this._resolve();
+        if (client === undefined) {
+            return false;
+        }
+
+        try {
+            await client.sendNotification(method, params);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**

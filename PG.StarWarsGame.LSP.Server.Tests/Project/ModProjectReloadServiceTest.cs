@@ -3,6 +3,8 @@
 
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.IO.Abstractions;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Icons;
@@ -45,13 +47,15 @@ public sealed class ModProjectReloadServiceTest
         IHeapTrimmer? heapTrimmer = null,
         ILuaAnalyzerStarter? luaAnalyzer = null,
         IBaselineBootstrapper? baseline = null,
-        IStartupNotifier? scans = null)
+        IStartupNotifier? scans = null,
+        IFileHelper? fileHelper = null,
+        PgprojMigrationOffer? migrationOffer = null)
     {
-        var fileHelper = new FileHelper(new MockFileSystem());
+        fileHelper ??= new FileHelper(new MockFileSystem());
         return new ModProjectReloadService(
             resolver, indexer, localisation, layerMap, index, notifier, logger,
             refresh ?? new RecordingClientRefreshNotifier(),
-            new PgprojMigrationOffer(fileHelper, new DecliningPrompt(), notifier,
+            migrationOffer ?? new PgprojMigrationOffer(fileHelper, new DecliningPrompt(), notifier,
                 NullLogger<PgprojMigrationOffer>.Instance, ResxMessageCatalog.Server("en")),
             icons ?? new CountingIconCatalogProvider(),
             status ?? new ServerStatusRecorder(),
@@ -59,7 +63,8 @@ public sealed class ModProjectReloadServiceTest
             luaAnalyzer ?? new RecordingAnalyzerStarter(),
             ResxMessageCatalog.Server("en"),
             baseline ?? new RecordingBaselineBootstrapper(),
-            scans ?? new RecordingStartupNotifier());
+            scans ?? new RecordingStartupNotifier(),
+            fileHelper);
     }
 
     private sealed class DecliningPrompt : IPgprojMigrationPrompt
@@ -334,6 +339,389 @@ public sealed class ModProjectReloadServiceTest
         public void NotifyScanComplete()
         {
             CallCount++;
+        }
+    }
+
+    // ── One load at a time ─────────────────────────────────────────────────────
+    //
+    // A load replaces the file-type registry, the layer map and four catalogs. Two that overlap replace
+    // them under each other's indexing, and one after the other for a single change pays twice for the
+    // slowest thing the server does.
+
+    private const string ProjectFile = "/ws/mod.pgproj";
+
+    private sealed record Rig(
+        ModProjectReloadService Service,
+        MockFileSystem Files,
+        ProjectFileResolver Resolver,
+        RecordingLocalisationLoader Localisation,
+        PgprojMigrationOffer Offer)
+    {
+        /// <summary>The service as the watcher holds it.</summary>
+        public IModProjectReloadService Watched => Service;
+    }
+
+    /// <summary>
+    ///     The service over a project file on a file system the test can write to, resolved by reading
+    ///     that file, as the real resolver does.
+    /// </summary>
+    private static Rig OverProjectFile(IWorkspaceIndexer indexer, bool baselineLoaded = true,
+        IPgprojMigrationPrompt? prompt = null)
+    {
+        var files = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [ProjectFile] = new("{ \"name\": \"mod\" }")
+        });
+        var fileHelper = new FileHelper(files);
+        var notifier = new RecordingUserNotifier();
+        var offer = new PgprojMigrationOffer(fileHelper, prompt ?? new DecliningPrompt(), notifier,
+            NullLogger<PgprojMigrationOffer>.Instance, ResxMessageCatalog.Server("en"));
+        var resolver = new ProjectFileResolver(files);
+        var localisation = new RecordingLocalisationLoader();
+        var service = Create(resolver, indexer, localisation, new RecordingLayerMap(),
+            new FakeGameIndexService(IndexWithBaseline(baselineLoaded)), notifier, new ListLogger(),
+            fileHelper: fileHelper, migrationOffer: offer);
+        return new Rig(service, files, resolver, localisation, offer);
+    }
+
+    /// <summary>The first load, let through the indexer's gate.</summary>
+    private static async Task LoadThroughAsync(ModProjectReloadService service, GatedIndexer indexer)
+    {
+        indexer.Release();
+        await service.LoadAsync(["/ws"], CancellationToken.None);
+        await indexer.EnteredAsync();
+    }
+
+    [Fact]
+    public async Task ReloadAsync_WhileAReloadRuns_WaitsForItsTurn()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        await LoadThroughAsync(rig.Service, indexer);
+
+        var first = rig.Service.ReloadAsync(CancellationToken.None);
+        await indexer.EnteredAsync();
+        var second = rig.Service.ReloadAsync(CancellationToken.None);
+
+        Assert.Equal(2, indexer.Started);
+        indexer.Release(2);
+        await Task.WhenAll(first, second);
+        Assert.Equal(3, indexer.Started);
+        Assert.Equal(1, indexer.MostInside);
+    }
+
+    // The reload that waits starts after everything asked for it, so it reads what each of them changed.
+    [Fact]
+    public async Task ReloadAsync_AskedThreeTimesWhileOneRuns_RunsOnceMore()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        await LoadThroughAsync(rig.Service, indexer);
+        var running = rig.Service.ReloadAsync(CancellationToken.None);
+        await indexer.EnteredAsync();
+
+        var asked = new[]
+        {
+            rig.Service.ReloadAsync(CancellationToken.None),
+            rig.Service.ReloadAsync(CancellationToken.None),
+            rig.Service.ReloadAsync(CancellationToken.None)
+        };
+        indexer.Release(4);
+        await running;
+        await Task.WhenAll(asked);
+
+        Assert.Equal(3, indexer.Started);
+    }
+
+    // The load of the startup is a load like any other.
+    [Fact]
+    public async Task ReloadAsync_WhileTheFirstLoadRuns_WaitsForItsTurn()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        var load = rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+        await indexer.EnteredAsync();
+
+        var reload = rig.Service.ReloadAsync(CancellationToken.None);
+
+        Assert.Equal(1, indexer.Started);
+        indexer.Release(2);
+        await Task.WhenAll(load, reload);
+        Assert.Equal(2, indexer.Started);
+        Assert.Equal(1, indexer.MostInside);
+    }
+
+    // It reads the configuration a load replaces, and runs the loader that load ends with.
+    [Fact]
+    public async Task ReloadLocalisationAsync_WhileAReloadRuns_WaitsForItsTurn()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        await LoadThroughAsync(rig.Service, indexer);
+        var reload = rig.Service.ReloadAsync(CancellationToken.None);
+        await indexer.EnteredAsync();
+
+        var texts = rig.Service.ReloadLocalisationAsync(CancellationToken.None);
+
+        Assert.Equal(1, rig.Localisation.LoadCallCount);
+        indexer.Release();
+        await Task.WhenAll(reload, texts);
+        Assert.Equal(3, rig.Localisation.LoadCallCount);
+    }
+
+    // A command that writes the project file reloads itself, and the watcher reports the same write.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_FileHoldsWhatWasLoaded_DoesNotReload()
+    {
+        var indexer = new RecordingIndexer();
+        var rig = OverProjectFile(indexer);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.False(reloaded);
+        Assert.Equal(1, indexer.IndexCallCount);
+    }
+
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_FileChangedSinceTheLoad_Reloads()
+    {
+        var indexer = new RecordingIndexer();
+        var rig = OverProjectFile(indexer);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+        rig.Files.File.WriteAllText(ProjectFile, "{ \"name\": \"renamed\" }");
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.True(reloaded);
+        Assert.Equal(2, indexer.IndexCallCount);
+    }
+
+    // The reload it runs records what it read, so the next event for that text asks for nothing again.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_SecondEventForTheSameChange_DoesNotReloadAgain()
+    {
+        var indexer = new RecordingIndexer();
+        var rig = OverProjectFile(indexer);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+        rig.Files.File.WriteAllText(ProjectFile, "{ \"name\": \"renamed\" }");
+        await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        var again = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.False(again);
+        Assert.Equal(2, indexer.IndexCallCount);
+    }
+
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_FileIsGone_Reloads()
+    {
+        var rig = OverProjectFile(new RecordingIndexer());
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+        rig.Files.File.Delete(ProjectFile);
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.True(reloaded);
+        Assert.Equal(2, rig.Resolver.ResolveCount);
+    }
+
+    // A project file the load did not read may be one it would read now: a dependency that was missing.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_FileOfNoLayer_Reloads()
+    {
+        var indexer = new RecordingIndexer();
+        var rig = OverProjectFile(indexer);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync(
+            [ProjectFile, "/ws/library/library.pgproj"], CancellationToken.None);
+
+        Assert.True(reloaded);
+        Assert.Equal(2, indexer.IndexCallCount);
+    }
+
+    // A load that was refused indexed nothing, and saving the project file again is how it is retried.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_AfterALoadThatWasRefused_Reloads()
+    {
+        var rig = OverProjectFile(new RecordingIndexer(), false);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.True(reloaded);
+        Assert.Equal(2, rig.Resolver.ResolveCount);
+    }
+
+    // The event of a command's write arrives while the reload that command asked for still runs, before
+    // that reload has recorded what it read. The comparison waits for its turn.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_AskedWhileTheReloadOfThatWriteRuns_DoesNotReload()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        await LoadThroughAsync(rig.Service, indexer);
+
+        rig.Files.File.WriteAllText(ProjectFile, "{ \"name\": \"renamed\" }");
+        var command = rig.Service.ReloadAsync(CancellationToken.None);
+        await indexer.EnteredAsync();
+        var watcher = rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+        indexer.Release(2);
+        await command;
+
+        Assert.False(await watcher);
+        Assert.Equal(2, indexer.Started);
+    }
+
+    // A command's reload is never the watcher's question: it joins the reload that waits and makes it run.
+    [Fact]
+    public async Task ReloadAsync_AskedWhileTheWatchersRequestWaits_Reloads()
+    {
+        var indexer = new GatedIndexer();
+        var rig = OverProjectFile(indexer);
+        await LoadThroughAsync(rig.Service, indexer);
+        var running = rig.Service.ReloadAsync(CancellationToken.None);
+        await indexer.EnteredAsync();
+
+        var watcher = rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+        var command = rig.Service.ReloadAsync(CancellationToken.None);
+        indexer.Release(3);
+        await Task.WhenAll(running, command);
+
+        Assert.True(await watcher);
+        Assert.Equal(3, indexer.Started);
+    }
+
+    // The question whether to update an older project file stays open until it is answered. It is asked
+    // after the load's turn has ended, so the next reload does not wait for the answer.
+    [Fact]
+    public async Task ReloadAsync_WhileTheUpdateQuestionIsOpen_TheNextReloadRuns()
+    {
+        var prompt = new WaitingPrompt();
+        var indexer = new RecordingIndexer();
+        var rig = OverProjectFile(indexer, prompt: prompt);
+        await rig.Service.LoadAsync(["/ws"], CancellationToken.None);
+        rig.Offer.Migrated(ProjectFile, JsonNode.Parse("{}")!, []);
+
+        var asking = rig.Service.ReloadAsync(CancellationToken.None);
+        await prompt.Asked.WaitAsync(TimeSpan.FromSeconds(30));
+        await rig.Service.ReloadAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(3, indexer.IndexCallCount);
+        prompt.Answer(false);
+        await asking;
+    }
+
+    /// <summary>Resolves the configuration by reading the project file, stamping the layer with what it read.</summary>
+    private sealed class ProjectFileResolver(IFileSystem files) : IProjectConfigurationResolver
+    {
+        public int ResolveCount { get; private set; }
+
+        public WorkspaceConfiguration? Resolve(IReadOnlyList<string> roots)
+        {
+            ResolveCount++;
+            if (!files.File.Exists(ProjectFile)) return null;
+
+            var text = files.File.ReadAllText(ProjectFile);
+            return SampleConfig with
+            {
+                Layers =
+                [
+                    new ProjectLayer(0, "mod", SampleConfig.XmlDirectories, SampleConfig.ScriptRoots, [],
+                        SampleConfig.AssetRoots, null, ProjectFile)
+                    {
+                        ProjectFileHash = ContentHasher.Hash(text)
+                    }
+                ]
+            };
+        }
+    }
+
+    /// <summary>
+    ///     Holds each load inside its indexing until the test lets it go, and counts the loads that were
+    ///     inside at once.
+    /// </summary>
+    private sealed class GatedIndexer : IWorkspaceIndexer
+    {
+        private readonly SemaphoreSlim _entered = new(0);
+        private readonly SemaphoreSlim _released = new(0);
+        private int _inside;
+        private int _mostInside;
+        private int _started;
+
+        public int Started => Volatile.Read(ref _started);
+        public int MostInside => Volatile.Read(ref _mostInside);
+
+        public void PreScanMetafiles(WorkspaceConfiguration config, IReadOnlyList<string> roots)
+        {
+        }
+
+        public async Task<int> IndexDocumentsAsync(WorkspaceConfiguration config, CancellationToken ct,
+            Action<int, int>? progress = null)
+        {
+            Interlocked.Increment(ref _started);
+            var inside = Interlocked.Increment(ref _inside);
+            int seen;
+            do
+            {
+                seen = Volatile.Read(ref _mostInside);
+            } while (inside > seen && Interlocked.CompareExchange(ref _mostInside, inside, seen) != seen);
+
+            _entered.Release();
+            await _released.WaitAsync(CancellationToken.None);
+            Interlocked.Decrement(ref _inside);
+            return 0;
+        }
+
+        public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
+        {
+        }
+
+        public void ApplyAssetCatalog(WorkspaceConfiguration config)
+        {
+        }
+
+        public void ApplyModelBoneCatalog(WorkspaceConfiguration config)
+        {
+        }
+
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+        }
+
+        /// <summary>Waits until one more load has entered its indexing.</summary>
+        public async Task EnteredAsync()
+        {
+            Assert.True(await _entered.WaitAsync(TimeSpan.FromSeconds(30)), "No load entered its indexing.");
+        }
+
+        /// <summary>Lets that many loads leave their indexing, now or when they get there.</summary>
+        public void Release(int loads = 1)
+        {
+            _released.Release(loads);
+        }
+    }
+
+    /// <summary>A question that stays open until the test answers it.</summary>
+    private sealed class WaitingPrompt : IPgprojMigrationPrompt
+    {
+        private readonly TaskCompletionSource<bool> _answer =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Asked => _asked.Task;
+
+        public Task<bool> ProposeAsync(PgprojMigrationProposal proposal, CancellationToken ct)
+        {
+            _asked.TrySetResult();
+            return _answer.Task;
+        }
+
+        public void Answer(bool accepted)
+        {
+            _answer.TrySetResult(accepted);
         }
     }
 

@@ -119,12 +119,16 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // reload) are batched: the loop only sets flags and each reaction runs at most once per
         // notification - a git checkout can deliver hundreds of changes in a single request.
         // Per-document updates/removals stay per-change inside one bulk scope.
-        var projectChanged = false;
+        var loadOrderChanged = false;
         var assetsChanged = false;
         var archivesChanged = false;
         var dynamicEnumsChanged = false;
         var localisationTextChanged = false;
         HashSet<string>? listedKeys = null;
+
+        // The project files reported. Whether one of them is a change is the reload service's to say: a
+        // command that writes the project file reloads itself, and its write is reported here afterwards.
+        List<string>? projectFiles = null;
 
         // Every model, clip, texture and archive reported, whatever happened to it. The preview
         // forgets what it knew of each BY PATH: a file copied over another keeps the source's write
@@ -142,15 +146,18 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             foreach (var change in request.Changes)
             {
                 var uri = _fileHelper.NormalizeUri(change.Uri.ToString());
+                var path = _fileHelper.FileUriToPath(uri);
 
                 // A changed/created/deleted .pgproj re-derives the whole workspace configuration.
                 if (uri.EndsWith(".pgproj", StringComparison.OrdinalIgnoreCase))
                 {
-                    projectChanged = true;
+                    // An address that names no path cannot be compared with what was loaded.
+                    if (path is null)
+                        loadOrderChanged = true;
+                    else
+                        (projectFiles ??= []).Add(path);
                     continue;
                 }
-
-                var path = _fileHelper.FileUriToPath(uri);
 
                 // An archive is no document and holds assets: what it packs is catalogued again, the
                 // next read opens it again, and the preview treats it as a change to every model in it.
@@ -164,7 +171,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
                 // The change still goes on to be indexed or removed below; the reload runs once after.
                 if (path is not null && ChangesTheLoadOrder(path, change.Type, ref listedKeys))
-                    projectChanged = true;
+                    loadOrderChanged = true;
 
                 // A changed/created/deleted file under any project layer's text root (csv/properties/
                 // loc-xml) needs a scoped localisation reload, never document indexing - no
@@ -243,12 +250,13 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // Run after the bulk scope has closed so the reload's own indexing (and its project-cache
         // snapshots, which read Current after their inner scope) see the merged index rather than
         // still-deferred operations.
-        if (projectChanged)
+        //
+        // The full reload re-resolves the configuration and re-runs every catalog (assets, dynamic
+        // enums, model bones, localisation) - the scoped reloads below would be redundant work
+        // against the outdated configuration. A project file that holds what was loaded reloads
+        // nothing, and the scoped reloads then run as for any other notification.
+        if (await ReloadedAsync(loadOrderChanged, projectFiles, ct))
         {
-            // The full reload re-resolves the configuration and re-runs every catalog (assets,
-            // dynamic enums, model bones, localisation) - the scoped reloads below would be
-            // redundant work against the outdated configuration.
-            await _reloadService.ReloadAsync(ct);
             Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
             return;
         }
@@ -270,6 +278,23 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             await _reloadService.ReloadLocalisationAsync(ct);
 
         Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
+    }
+
+    /// <summary>
+    ///     Runs the one reload a notification asks for, and says whether it ran. A change to the load
+    ///     order reloads whatever the project files hold; project files alone reload only when one of
+    ///     them no longer holds what was loaded.
+    /// </summary>
+    private async Task<bool> ReloadedAsync(bool loadOrderChanged, List<string>? projectFiles, CancellationToken ct)
+    {
+        if (loadOrderChanged)
+        {
+            await _reloadService.ReloadAsync(ct);
+            return true;
+        }
+
+        return projectFiles is not null &&
+               await _reloadService.ReloadIfProjectFilesChangedAsync(projectFiles, ct);
     }
 
     /// <summary>

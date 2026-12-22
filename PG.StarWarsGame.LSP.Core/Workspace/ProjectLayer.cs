@@ -28,6 +28,13 @@ public sealed record ProjectLayer(
     public IReadOnlyList<string> StoryDialogRoots { get; init; } = [];
 
     /// <summary>
+    ///     The hash of the text this layer's <c>.pgproj</c> was read from (see
+    ///     <see cref="ModProjectFile.TextHash" />), or null when the layer was not read from a file. A
+    ///     watched change of the project file is compared against it: the same text asks for no reload.
+    /// </summary>
+    public long? ProjectFileHash { get; init; }
+
+    /// <summary>
     ///     The directory holding this layer's <c>.pgproj</c>, forward-slashed, or null when the
     ///     layer has none.
     /// </summary>
