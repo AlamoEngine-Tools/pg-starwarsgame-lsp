@@ -460,6 +460,7 @@ static (List<(string megName, IEnumerable<string> entryPaths)> MegEntries, Func<
         }
         catch
         {
+            // An entry the archive cannot hand out counts as missing, and the build goes on without it.
             return null;
         }
     }
@@ -608,6 +609,7 @@ static BaselineIndex WithAssetCatalog(BaselineIndex baseline, IStarWarsGameEngin
         }
         catch
         {
+            // A mega texture that cannot be parsed names no icons, and the build goes on without them.
             return [];
         }
     }

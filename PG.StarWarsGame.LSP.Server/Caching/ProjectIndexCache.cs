@@ -106,13 +106,25 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     public void EnsureGitHygiene(string pgprojPath)
     {
         var aetswgDir = ProjectIndexLocator.GetAetswgDirectory(pgprojPath);
-        _fileHelper.FileSystem.Directory.CreateDirectory(aetswgDir);
-
-        // Read-compare-write: without the lock two servers both read "missing" and both append.
-        using (_lock.Acquire(aetswgDir))
+        try
         {
-            EnsureIgnored(aetswgDir + "/.gitignore");
-            WriteIfAbsent(aetswgDir + "/.gitattributes", GitattributesContent);
+            _fileHelper.FileSystem.Directory.CreateDirectory(aetswgDir);
+
+            // Read-compare-write: without the lock two servers both read "missing" and both append.
+            using (_lock.Acquire(aetswgDir))
+            {
+                EnsureIgnored(aetswgDir + "/.gitignore");
+                WriteIfAbsent(aetswgDir + "/.gitattributes", GitattributesContent);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A project on a read-only share, or a checkout without write permission. The two files
+            // keep generated data out of a commit and are no part of the load. Left to escape, the
+            // failure ended the load after indexing: no enum catalog, no asset catalog, no model
+            // catalog and no texts.
+            _logger.LogWarning(ex,
+                "Could not write the git housekeeping files in '{Path}'; the load goes on without them", aetswgDir);
         }
     }
 

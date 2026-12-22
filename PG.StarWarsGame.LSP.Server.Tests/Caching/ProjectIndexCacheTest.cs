@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -20,10 +21,11 @@ public sealed class ProjectIndexCacheTest
     private static readonly string IndicesDir = "/projects/mymod/.aetswg/indices";
     private static readonly string AetswgDir = "/projects/mymod/.aetswg";
 
-    private static ProjectIndexCache Build(MockFileSystem fs, ICrossProcessLock? processLock = null)
+    private static ProjectIndexCache Build(MockFileSystem fs, ICrossProcessLock? processLock = null,
+        ILogger<ProjectIndexCache>? logger = null)
     {
         return new ProjectIndexCache(new FileHelper(fs), processLock ?? new NullCrossProcessLock(),
-            NullLogger<ProjectIndexCache>.Instance);
+            logger ?? NullLogger<ProjectIndexCache>.Instance);
     }
 
     private static ProjectIndexSnapshot MakeSnapshot(string overallHash = "abc123")
@@ -249,6 +251,29 @@ public sealed class ProjectIndexCacheTest
 
         Assert.True(fs.File.Exists(AetswgDir + "/.gitignore"));
         Assert.True(fs.File.Exists(AetswgDir + "/.gitattributes"));
+    }
+
+    /// <summary>
+    ///     The two housekeeping files are no more needed than the snapshot beside them. On a checkout
+    ///     without write permission their write failed unguarded and ended the load after indexing:
+    ///     no enum catalog, no asset catalog, no model catalog, no texts.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_WhenTheFolderRefusesWrites_DoesNotThrow_AndLogsThePath()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [AetswgDir + "/.gitignore"] = new("") { Attributes = FileAttributes.ReadOnly }
+        });
+        var logger = new RecordingLogger<ProjectIndexCache>();
+        var cache = Build(fs, logger: logger);
+
+        var ex = Record.Exception(() => cache.EnsureGitHygiene(PgprojPath));
+
+        Assert.Null(ex);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains(".aetswg", line.Message);
+        Assert.IsType<UnauthorizedAccessException>(line.Exception);
     }
 
     /// <summary>The preview cache (#436) is generated like the index caches, and ignored like them.</summary>

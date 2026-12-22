@@ -98,6 +98,7 @@ public static class IconPackSerializer
         }
         catch
         {
+            // A damaged file, or one of another format, is no icon pack. IconPackLoader logs it with its path.
             return null;
         }
     }

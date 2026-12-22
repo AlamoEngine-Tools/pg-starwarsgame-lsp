@@ -12,6 +12,7 @@ using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Lua.Schema;
+using PG.StarWarsGame.LSP.Server.Caching;
 using PG.StarWarsGame.LSP.Server.Indexing;
 using PG.StarWarsGame.LSP.Server.Startup;
 using PG.StarWarsGame.LSP.Testing;
@@ -208,6 +209,32 @@ public sealed class DocumentIndexerTest
 
 
     // ── IndexDocumentsAsync with cache ──────────────────────────────────────
+
+    [Fact]
+    public async Task IndexAsync_WhenTheProjectFolderRefusesTheHousekeepingFiles_StillIndexes()
+    {
+        var root = Root("ws");
+        var xmlDir = Path.Combine(root, "data", "xml");
+        var pgproj = Path.Combine(root, "mod.pgproj").Replace('\\', '/').ToLowerInvariant();
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [Path.Combine(xmlDir, "units.xml")] = new("<Root/>"),
+            // A checkout without write permission: the ignore file is there and cannot be changed.
+            [Path.Combine(root, ".aetswg", ".gitignore")] = new("") { Attributes = FileAttributes.ReadOnly }
+        });
+        var svc = new FakeGameIndexService();
+        var cache = new ProjectIndexCache(new FileHelper(fs), new NullCrossProcessLock(),
+            NullLogger<ProjectIndexCache>.Instance);
+        var config = ConfigWithLayer(xmlDir, pgproj);
+        var (indexer, registrar) = Build(fs, svc, new FileTypeRegistry(), new SchemaProviderBuilder().Build(), cache,
+            new FakeParser());
+        registrar.Register(config, [root], svc.Current.Baseline);
+
+        // What runs after this call in a load: the enum, asset and model catalogs and the texts.
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Single(svc.Updates);
+    }
 
     [Fact]
     public async Task IndexAsync_WithLayers_NoSnapshot_ParsesNormally()

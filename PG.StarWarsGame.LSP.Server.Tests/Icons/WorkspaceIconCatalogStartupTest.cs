@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Project;
@@ -51,7 +52,7 @@ public sealed class WorkspaceIconCatalogStartupTest
     private static WorkspaceIconCatalog Catalog(LoadingProjects projects, RecordingIcons icons)
     {
         return new WorkspaceIconCatalog(
-            new StubConfig(Root), icons, projects);
+            new StubConfig(Root), icons, projects, NullLogger<WorkspaceIconCatalog>.Instance);
     }
 
     /// <summary>

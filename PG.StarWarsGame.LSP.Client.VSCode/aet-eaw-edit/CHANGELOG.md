@@ -740,6 +740,12 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   of an opened file failed while the project was still loading, the server took every later open and edit
   and checked none of them: no problems for any file, and a status that stayed at indexing until a restart.
   The failure goes to the log, and everything after it is handled
+- **A project in a folder without write permission** - a project or a dependency in a folder that refuses
+  writes, a read-only share for one, ended its load after indexing, and every asset, enum value and text
+  key read as missing. The load goes on, and the log names the folder
+- **Failures that left no line in the log** - a server settings file that could not be read became the
+  defaults, an icon catalogue that could not be built became a mod without icons, and an unreadable entry
+  of an archive was skipped, each without a word. Each is logged with its path
 
 ### Diagnostic IDs
 

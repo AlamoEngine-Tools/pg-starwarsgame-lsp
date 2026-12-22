@@ -221,6 +221,8 @@ public sealed class GetEncyclopediaEntryHandler
         }
         catch
         {
+            // One icon that cannot be resolved or decoded must not cost the caller the whole entry: the
+            // card shows without its portrait.
             return null;
         }
     }

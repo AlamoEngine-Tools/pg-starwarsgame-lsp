@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Diagnostics;
+using System.IO.Abstractions;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
@@ -108,16 +109,8 @@ if (tcpPortArg is not null && int.TryParse(tcpPortArg["--tcp=".Length..], out va
 
 static ServerOptions LoadServerOptions()
 {
-    var settingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-    if (!File.Exists(settingsPath))
-        return ServerOptions.Default;
-
-    try
-    {
-        return ServerOptions.FromJson(File.ReadAllText(settingsPath));
-    }
-    catch
-    {
-        return ServerOptions.Default;
-    }
+    // The warning goes where the other lines of the start go: the client shows the error stream in
+    // the project's output channel.
+    return ServerOptions.Load(new FileSystem(), Path.Combine(AppContext.BaseDirectory, "appsettings.json"),
+        warning => Console.Error.WriteLine(HomePath.AsTilde($"[LSP] {warning}")));
 }

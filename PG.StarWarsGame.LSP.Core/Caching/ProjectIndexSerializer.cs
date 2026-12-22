@@ -36,6 +36,7 @@ public static class ProjectIndexSerializer
         }
         catch
         {
+            // A damaged snapshot is a miss: ProjectIndexCache logs it with its path and the project is indexed again.
             return null;
         }
     }

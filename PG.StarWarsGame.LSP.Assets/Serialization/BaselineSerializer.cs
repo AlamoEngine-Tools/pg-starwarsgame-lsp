@@ -75,6 +75,7 @@ public static class BaselineSerializer
         }
         catch
         {
+            // A damaged file, or one of another format, is no baseline. BaselineLoader logs it with its path.
             return null;
         }
     }

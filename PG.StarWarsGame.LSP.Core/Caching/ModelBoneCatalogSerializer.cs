@@ -41,6 +41,7 @@ public static class ModelBoneCatalogSerializer
         }
         catch
         {
+            // A damaged snapshot is a miss: ModelBoneCatalogCache logs it with its path and reads the models again.
             return null;
         }
     }

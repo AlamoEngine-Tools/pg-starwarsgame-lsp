@@ -82,6 +82,7 @@ public static class LooseIconDecoder
         }
         catch
         {
+            // An icon that cannot be read or decoded is the same to the caller as one that is not there.
             return null;
         }
     }
