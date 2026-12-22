@@ -782,6 +782,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Cache files read without a limit** - a mod's folder can bring cache files along, and one made to
   inflate to gigabytes was read in full. A cache file and a baseline are read up to a limit, and reading
   one takes about a third less memory
+- **A mod in a folder named with `#`** - below a folder whose name holds `#` or `%`, a file's problems
+  were shown on no file and go to definition opened nothing. A file is found whatever its folders are
+  called, and the path of a project on a network share keeps its server
 
 ### Diagnostic IDs
 

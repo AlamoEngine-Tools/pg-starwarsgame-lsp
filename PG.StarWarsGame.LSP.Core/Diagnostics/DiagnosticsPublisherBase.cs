@@ -348,7 +348,9 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         {
             string[] sent;
             lock (_sent)
-                sent = [.. _sent.Values.Select(p => p.Uri.ToUnencodedString())];
+                // In the server's own form: these are compared with the open documents and handed
+                // back to the protocol, and its unencoded spelling has a bare # where a folder has one.
+                sent = [.. _sent.Values.Select(p => DocumentUris.Normalize(p.Uri.ToString()))];
 
             var open = new HashSet<string>(_workspaceHost.All.Select(d => d.Uri), DocumentUris.Comparer);
             foreach (var uri in sent)
