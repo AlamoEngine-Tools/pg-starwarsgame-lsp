@@ -3,6 +3,7 @@
 
 using System.IO.Abstractions.TestingHelpers;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -19,6 +20,7 @@ using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Indexing;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Project;
+using PG.StarWarsGame.LSP.Server.Startup;
 
 namespace PG.StarWarsGame.LSP.Server.Tests;
 
@@ -66,7 +68,9 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         IPreviewAssetFingerprints? previewAssets = null,
         IPreviewCacheBuilder? previewCache = null,
         IMegArchiveSet? archives = null,
-        IAssetFileCache? fileCache = null)
+        IAssetFileCache? fileCache = null,
+        IWorkspaceIndexer? workspaceIndexer = null,
+        ILogger<GameDidChangeWatchedFilesHandler>? logger = null)
     {
         var fileSystem = fs ?? new MockFileSystem();
         var fileHelper = new FileHelper(fileSystem);
@@ -94,7 +98,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             idx,
             host ?? new FakeGameWorkspaceHost(),
             fileHelper,
-            indexer,
+            workspaceIndexer ?? indexer,
             reload ?? new FakeReloadService(),
             schemaProvider,
             walkStore,
@@ -103,7 +107,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             previewCache ?? new ToldBuilder(),
             archives ?? EmptyArchives.Instance,
             fileCache is null ? [] : [fileCache],
-            NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
+            logger ?? NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
     }
 
     /// <summary>A cache of what files hold, as a record of the files the handler said had changed.</summary>
@@ -1156,6 +1160,144 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         }
     }
 
+    // ── a step of the replay that fails ──────────────────────────
+
+    private static readonly string[] ReplayChanges =
+    [
+        "file:///c:/mods/mymod/data/art/models/hull.alo",
+        "file:///c:/mods/mymod/data/xml/gameconstants.xml",
+        "file:///c:/mods/mymod/data/text/mastertextfile.csv"
+    ];
+
+    /// <summary>A workspace where one notification reaches every step of the replay: a model, an enum source and a text file.</summary>
+    private static (MockFileSystem Files, ISchemaProvider Schema, FakeReloadService Reload) ReplayWorkspace()
+    {
+        var files = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\art\models\hull.alo"] = new(""),
+            [@"c:\mods\mymod\data\xml\gameconstants.xml"] = new("<GameConstants/>"),
+            [@"c:\mods\mymod\data\text\mastertextfile.csv"] = new("")
+        });
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml,
+            SourceFile = "data/xml/gameconstants.xml$Armor_Types", Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(
+                ["c:/mods/mymod/data/xml"], [], ["c:/mods/mymod/data/text"], ["c:/mods/mymod/data/art"], "csv")
+        };
+        return (files, schema, reload);
+    }
+
+    /// <summary>
+    ///     A step of the replay that fails does not take the steps after it along. A model folder that
+    ///     could not be listed left the enum catalog, the texts and the preview's conversion as they
+    ///     were, and during startup the failure went on into the gate's drain.
+    /// </summary>
+    [Theory]
+    [InlineData("assets")]
+    [InlineData("models")]
+    [InlineData("enums")]
+    public async Task Handle_WhenAStepOfTheReplayFails_TheOtherStepsStillRun_AndTheFailureIsLogged(string failing)
+    {
+        var (files, schema, reload) = ReplayWorkspace();
+        var indexer = new FaultyIndexer(failing);
+        var preview = new ToldBuilder();
+        var logger = new RecordingLogger<GameDidChangeWatchedFilesHandler>();
+        var handler = BuildHandler(fs: files, reload: reload, schema: schema, previewCache: preview,
+            workspaceIndexer: indexer, logger: logger);
+
+        await handler.Handle(Changed(ReplayChanges), CancellationToken.None);
+
+        string[] steps = ["assets", "models", "enums"];
+        Assert.Equal(steps.Where(step => step != failing), indexer.Ran);
+        Assert.Equal(1, reload.LocalisationReloadCount);
+        Assert.Single(preview.Calls);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains(failing, Assert.IsType<IOException>(line.Exception).Message);
+    }
+
+    [Fact]
+    public async Task Handle_WhenThePreviewConversionFails_TheNotificationStillEnds_AndTheFailureIsLogged()
+    {
+        var (files, schema, reload) = ReplayWorkspace();
+        var indexer = new FaultyIndexer(null);
+        var logger = new RecordingLogger<GameDidChangeWatchedFilesHandler>();
+        var handler = BuildHandler(fs: files, reload: reload, schema: schema, previewCache: new FaultyBuilder(),
+            workspaceIndexer: indexer, logger: logger);
+
+        await handler.Handle(Changed(ReplayChanges), CancellationToken.None);
+
+        Assert.Equal(["assets", "models", "enums"], indexer.Ran);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.IsType<IOException>(line.Exception);
+    }
+
+    /// <summary>An indexer that keeps the steps of the replay that ran, and fails in the one it is told to.</summary>
+    private sealed class FaultyIndexer(string? failing) : IWorkspaceIndexer
+    {
+        public List<string> Ran { get; } = [];
+
+        public void PreScanMetafiles(WorkspaceConfiguration config, IReadOnlyList<string> roots)
+        {
+        }
+
+        public Task<int> IndexDocumentsAsync(WorkspaceConfiguration config, CancellationToken ct,
+            Action<int, int>? progress = null)
+        {
+            return Task.FromResult(0);
+        }
+
+        public void ApplyAssetCatalog(WorkspaceConfiguration config)
+        {
+            Step("assets");
+        }
+
+        public void ApplyModelBoneCatalog(WorkspaceConfiguration config)
+        {
+        }
+
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+            Step("models");
+        }
+
+        public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
+        {
+            Step("enums");
+        }
+
+        private void Step(string step)
+        {
+            if (step == failing)
+                throw new IOException($"The {step} step cannot read its folder.");
+            Ran.Add(step);
+        }
+    }
+
+    /// <summary>A preview cache builder that cannot take a changed file.</summary>
+    private sealed class FaultyBuilder : IPreviewCacheBuilder
+    {
+        public void StartUnlessBuilt()
+        {
+        }
+
+        public void Prioritise(IReadOnlyList<PreviewBuildItem> items)
+        {
+        }
+
+        public void FilesChanged(IReadOnlyCollection<string> paths)
+        {
+            throw new IOException("The preview cache folder cannot be written.");
+        }
+
+        public void Cancel()
+        {
+        }
+    }
+
     /// <summary>
     ///     A gate that is already open, so a change is handled on the spot. The buffering path is the
     ///     startup pipeline's own concern and is covered by <c>StartupGateTest</c>.
@@ -1170,7 +1312,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             remove { }
         }
 
-        public Task RunOrBufferAsync(Func<CancellationToken, Task> action, CancellationToken ct)
+        public Task RunOrBufferAsync(string name, Func<CancellationToken, Task> action, CancellationToken ct)
         {
             return action(ct);
         }

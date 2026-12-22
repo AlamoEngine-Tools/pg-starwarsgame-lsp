@@ -44,7 +44,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var version = request.TextDocument.Version ?? 0;
 
         // Buffered during startup; replayed once the Lua schema and index are ready.
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidOpen, async token =>
         {
             _workspaceHost.AddOrUpdate(uri, text, version);
             // Open (not Update): client versions restart at 1 per open session, while the didClose
@@ -62,7 +62,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var text = request.ContentChanges.LastOrDefault()?.Text ?? string.Empty;
         var version = request.TextDocument.Version ?? 0;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidChange, async token =>
         {
             _workspaceHost.AddOrUpdate(uri, text, version);
             await _indexService.UpdateDocumentAsync(uri, text, version, token);
@@ -76,7 +76,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var uri = _fileHelper.NormalizeUri(request.TextDocument.Uri.ToString());
         if (!IsLuaDocument(uri)) return Unit.Value;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidClose, async token =>
         {
             _workspaceHost.Remove(uri);
             _analyzer.DidClose(uri);

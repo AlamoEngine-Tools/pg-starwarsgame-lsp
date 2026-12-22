@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
@@ -21,7 +22,8 @@ public sealed class StartupPipelineTest
         bool workspaceDiagnosticsOnStartup = false,
         ServerStatusRecorder? status = null,
         RecordingBaselineBootstrapper? baseline = null,
-        TargetGame probedGame = TargetGame.FOC)
+        TargetGame probedGame = TargetGame.FOC,
+        ILogger<StartupPipeline>? logger = null)
     {
         return new StartupPipeline(
             new RecordingSchemaBootstrapper(log),
@@ -30,7 +32,7 @@ public sealed class StartupPipelineTest
             gate,
             new RecordingProgress(log),
             new RecordingNotifier(log),
-            NullLogger<StartupPipeline>.Instance,
+            logger ?? NullLogger<StartupPipeline>.Instance,
             migrationOffer ?? new RecordingMigrationOffer(log),
             republishers ?? [],
             new StubConfigurationProvider(workspaceDiagnosticsOnStartup),
@@ -216,6 +218,46 @@ public sealed class StartupPipelineTest
 
         Assert.Contains("gate.open", log.Entries);
         Assert.True(gate.IsOpen);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenOpeningTheGateFails_StillEndsTheProgress_ReportsTheScan_AndOffersTheMigration()
+    {
+        // The gate guards each buffered action, not what a subscriber of its Opened event does. A
+        // failure there left the progress running and the client waiting for the end of the scan.
+        var log = new Log();
+        var logger = new RecordingLogger<StartupPipeline>();
+        var pipeline = Build(log, new RecordingReloadService(log), new FailingGate(),
+            new RecordingMigrationOffer(log), logger: logger);
+
+        await pipeline.RunAsync(["/ws"], CancellationToken.None);
+
+        Assert.Contains("progress.complete", log.Entries);
+        Assert.Contains("notify", log.Entries);
+        Assert.Contains("migration.offer", log.Entries);
+        Assert.Contains(logger.Lines,
+            line => line.Level == LogLevel.Error && line.Exception is InvalidOperationException);
+    }
+
+    private sealed class FailingGate : IStartupGate
+    {
+        public bool IsOpen => false;
+
+        public event Action? Opened
+        {
+            add { }
+            remove { }
+        }
+
+        public Task RunOrBufferAsync(string name, Func<CancellationToken, Task> action, CancellationToken ct)
+        {
+            return action(ct);
+        }
+
+        public Task OpenAsync()
+        {
+            return Task.FromException(new InvalidOperationException("a subscriber failed"));
+        }
     }
 
     [Fact]
@@ -410,7 +452,7 @@ public sealed class StartupPipelineTest
 
         public event Action? Opened;
 
-        public Task RunOrBufferAsync(Func<CancellationToken, Task> action, CancellationToken ct)
+        public Task RunOrBufferAsync(string name, Func<CancellationToken, Task> action, CancellationToken ct)
         {
             return action(ct);
         }

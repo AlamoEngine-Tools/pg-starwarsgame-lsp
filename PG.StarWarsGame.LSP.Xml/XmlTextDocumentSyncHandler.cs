@@ -45,7 +45,7 @@ public sealed class XmlTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         // While the startup pipeline runs, the gate buffers this open and replays it after the
         // index is built and the EaW directories are known. The IsEaWXmlFile gate is evaluated
         // inside the thunk so it sees the populated context at run time.
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidOpen, async token =>
         {
             if (!_eaWXmlContext.IsEaWXmlFile(uri))
             {
@@ -67,7 +67,7 @@ public sealed class XmlTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var text = request.ContentChanges.LastOrDefault()?.Text ?? string.Empty;
         var version = request.TextDocument.Version ?? 0;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidChange, async token =>
         {
             if (!_eaWXmlContext.IsEaWXmlFile(uri)) return;
             _workspaceHost.AddOrUpdate(uri, text, version);
@@ -80,7 +80,7 @@ public sealed class XmlTextDocumentSyncHandler : TextDocumentSyncHandlerBase
     {
         var uri = _fileHelper.NormalizeUri(request.TextDocument.Uri.ToString());
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidClose, async token =>
         {
             if (!_eaWXmlContext.IsEaWXmlFile(uri)) return;
 

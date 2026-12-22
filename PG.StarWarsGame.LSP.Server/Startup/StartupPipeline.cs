@@ -97,7 +97,18 @@ public sealed class StartupPipeline
             // Before the gate opens, so a status read the moment it opens sees the outcome.
             _status.RecordIndexFinished(failed, clock.Elapsed);
             _progress.Report(_messages.Format("StartupPipeline_Finalising"), 95);
-            await _gate.OpenAsync();
+            try
+            {
+                await _gate.OpenAsync();
+            }
+            catch (Exception ex)
+            {
+                // The gate guards each buffered action; what can still fail is a subscriber of its
+                // Opened event. The progress ends and the scan is reported all the same, or the
+                // client's status stays in indexing for the session.
+                _logger.LogError(ex, "Opening the startup gate failed; the scan is reported as finished all the same");
+            }
+
             _progress.Complete();
             _notifier.NotifyScanComplete();
             _logger.LogInformation("Startup pipeline finished");

@@ -3,6 +3,7 @@
 
 using MediatR;
 using Microsoft.Extensions.Logging;
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
@@ -107,7 +108,8 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // nothing can be classified as being under a text root and every change was silently dropped -
         // the startup load covers most of that by reading the disk afterwards, but a change landing
         // between its enumeration and its completion was lost outright.
-        await _startupGate.RunOrBufferAsync(token => HandleChangesAsync(request, token), ct);
+        await _startupGate.RunOrBufferAsync(WorkspaceNames.DidChangeWatchedFiles,
+            token => HandleChangesAsync(request, token), ct);
         return Unit.Value;
     }
 
@@ -247,26 +249,44 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             // dynamic enums, model bones, localisation) - the scoped reloads below would be
             // redundant work against the outdated configuration.
             await _reloadService.ReloadAsync(ct);
-            ConvertChangedModels(changedAssets);
+            Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
             return;
         }
 
         var config = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
         if (assetsChanged)
-            _indexer.ApplyAssetCatalog(config);
+            Attempt("apply the asset catalog", () => _indexer.ApplyAssetCatalog(config));
 
         // The bones, parts, proxies and textures the checks read come from the model catalog, which only a
         // full reload rebuilt: a changed model is read again on its own.
         if (changedAssets is not null)
-            _indexer.RefreshModels(changedAssets, config);
+            Attempt("read the changed models again", () => _indexer.RefreshModels(changedAssets, config));
 
         if (dynamicEnumsChanged)
-            _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);
+            Attempt("apply the dynamic enum catalog",
+                () => _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []));
 
         if (localisationTextChanged)
             await _reloadService.ReloadLocalisationAsync(ct);
 
-        ConvertChangedModels(changedAssets);
+        Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
+    }
+
+    /// <summary>
+    ///     Runs one step of the replay under the guard the index update of a single file has: a step
+    ///     that fails is logged, and the steps after it still run. An unreadable model folder would
+    ///     otherwise leave the enum catalog, the texts and the preview's conversion as they were.
+    /// </summary>
+    private void Attempt(string step, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to {Step} after a watched-file change", step);
+        }
     }
 
     /// <summary>

@@ -736,6 +736,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   attached to a bone, and armour was spelled two ways. The playback controls and the ability rows say
   animation, a mesh's row reads Bone and a particle system's reads Anchor bone, and the damage log says
   armour
+- **No problems for any file after a failure during the start** - when the handling of a file change or
+  of an opened file failed while the project was still loading, the server took every later open and edit
+  and checked none of them: no problems for any file, and a status that stayed at indexing until a restart.
+  The failure goes to the log, and everything after it is handled
 
 ### Diagnostic IDs
 
