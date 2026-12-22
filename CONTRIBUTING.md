@@ -30,9 +30,28 @@ dotnet build PG.StarWarsGame.LSP.slnx
 4. **Release** - Actions tab, on `master`; tests and builds, then waits
 5. **Approve** - one approval in the `release` environment publishes everything: GitHub release with the changelog section as notes, tag, Marketplace
    - All or nothing: a draft release first, the Marketplace next, the draft made public last; a failure removes the draft
+6. **Board** - the same run, once the release is public: milestone `Release <version>` closed, its open issues moved to the next release milestone or back to Backlog, the label `Reported in <version>` created; it needs the `BOARD_TOKEN` secret
 
 - **Schema first** - the schema version the server is built against must already be released; eaw-schema releases the same way, Prepare Release then Release, and nothing publishes on a merge
 - **Nothing automatic** - no step starts the next; the release branch reaches `master` only through the merge
+
+## Issues and the board
+
+**One board, one status per issue.** The project board
+[EaWEdit - PG.StarWarsGame.LSP](https://github.com/orgs/AlamoEngine-Tools/projects/4) holds every
+open issue.
+
+- **Status** - where an issue stands: New, In Triage, Backlog, Planned, In Progress, In Review, Done
+- **Milestone** - the release that ships it, set from Planned on; an issue without a release has none
+- **Type** - Bug, Feature or Task; a Task is a sub-issue of a Feature or a chore of its own
+- **Priority and Effort** - set at triage; Effort only on Features and Bugs
+- **Labels** - the area, `Reported in x.y.z` for the release a report came from, and
+  `Waiting for Feedback` while the reporter has the next move
+- **Closing without a fix** - the close reason Not planned or Duplicate
+- **Asking for an issue** - a thumbs-up reaction; the issue list sorts by reactions
+- **Board setup** - statuses, views, labels and the board README live in `.github/board/`;
+  `scripts/board-sync.js` applies them on every push to `master`, and an edit made in the board's
+  settings is overwritten
 
 ## Documentation
 
