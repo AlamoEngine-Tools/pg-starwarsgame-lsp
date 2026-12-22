@@ -9,8 +9,24 @@ using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
 
+/// <summary>
+///     The loose file a hash was taken of: its path as it was asked for, the file that resolved to,
+///     and that file's size and write time when it was read. Enough to say later, without reading
+///     anything, whether the path still means that file.
+/// </summary>
+/// <param name="Path">The game-relative path that was resolved.</param>
+/// <param name="File">The file it resolved to.</param>
+/// <param name="Length">The file's size in bytes.</param>
+/// <param name="Modified">The file's write time, in UTC ticks.</param>
+/// <param name="Hash">The hash of the file's bytes.</param>
+public sealed record PreviewAssetOrigin(string Path, string File, long Length, long Modified, string Hash);
+
 /// <summary>One resolved asset: where it is, the hash of its bytes, and how to get them.</summary>
-public sealed record PreviewAssetIdentity(GameAssetLocation Location, string Hash, Func<byte[]?> Bytes);
+public sealed record PreviewAssetIdentity(GameAssetLocation Location, string Hash, Func<byte[]?> Bytes)
+{
+    /// <summary>The loose file the hash was taken of. Null for an archive's entry, which has no stamp of its own.</summary>
+    public PreviewAssetOrigin? Origin { get; init; }
+}
 
 /// <summary>
 ///     What the preview knows about the files it has served, so an unchanged one is neither read
@@ -29,6 +45,13 @@ public interface IPreviewAssetFingerprints
     ///     this does not resolve it twice. Null when it can no longer be read.
     /// </summary>
     PreviewAssetIdentity? Identify(GameAssetLocation location);
+
+    /// <summary>
+    ///     Whether an origin's path still resolves to the file the hash was taken of, with those
+    ///     bytes. No file is read to say so: a file read this session answers by its hash, any other
+    ///     by its size and write time.
+    /// </summary>
+    bool Stands(PreviewAssetOrigin origin);
 
     /// <summary>
     ///     Drops everything remembered about these files, whatever their timestamps say. Called
@@ -85,27 +108,62 @@ public sealed class PreviewAssetFingerprints(IGameAssetResolver assets, IFileHel
 
     public PreviewAssetIdentity? Identify(GameAssetLocation location)
     {
-        var stamp = StampOf(location);
-        if (stamp is not null
+        var stamp = Stamp(location);
+        if (stamp is { } standing
             && _hashes.TryGetValue(Key(location.ResolvedPath), out var known)
-            && known.Stamp == stamp)
-            return new PreviewAssetIdentity(location, known.Hash, () => assets.Read(location));
+            && known.Stamp == standing.Text)
+            return new PreviewAssetIdentity(location, known.Hash, () => assets.Read(location))
+            {
+                Origin = OriginOf(location, standing, known.Hash)
+            };
 
         var bytes = assets.Read(location);
         if (bytes is null)
             return null;
 
         var hash = HashOf(bytes);
-        if (stamp is not null)
-            // The stamp taken BEFORE the read: a file written in between has another stamp on the
-            // next request and is read again, where the other order could pin old bytes' hash to
-            // the new stamp.
-            _hashes[Key(location.ResolvedPath)] = new Fingerprint(stamp, hash);
+        if (stamp is not { } taken)
+            return new PreviewAssetIdentity(location, hash, () => bytes);
 
-        return new PreviewAssetIdentity(location, hash, () => bytes);
+        // The stamp taken BEFORE the read: a file written in between has another stamp on the
+        // next request and is read again, where the other order could pin old bytes' hash to
+        // the new stamp.
+        _hashes[Key(location.ResolvedPath)] = new Fingerprint(taken.Text, hash);
+        return new PreviewAssetIdentity(location, hash, () => bytes) { Origin = OriginOf(location, taken, hash) };
+    }
+
+    public bool Stands(PreviewAssetOrigin origin)
+    {
+        // Gone, or the path means another file now: a lower layer's or an archive's shows through
+        // where the file was deleted, a higher layer's covers it where one was added.
+        if (assets.Locate(origin.Path) is not { IsFile: true } location
+            || !string.Equals(Key(location.ResolvedPath), Key(origin.File), StringComparison.OrdinalIgnoreCase)
+            || Stamp(location) is not { } stamp)
+            return false;
+
+        // Read this session under the stamp it has now: the hash says it, and says it of a file
+        // replaced under the same size and write time too.
+        if (_hashes.TryGetValue(Key(location.ResolvedPath), out var known) && known.Stamp == stamp.Text)
+            return known.Hash == origin.Hash;
+
+        return stamp.Length == origin.Length && stamp.Modified == origin.Modified;
     }
 
     public string? StampOf(GameAssetLocation location)
+    {
+        return Stamp(location)?.Text;
+    }
+
+    private static PreviewAssetOrigin OriginOf(GameAssetLocation location,
+        (string Text, long Length, long Modified) stamp, string hash)
+    {
+        return new PreviewAssetOrigin(location.RequestedPath, location.ResolvedPath, stamp.Length, stamp.Modified,
+            hash);
+    }
+
+    // The stamp a hash is kept under - with how often the file was reported changed - and the size
+    // and write time it is made of.
+    private (string Text, long Length, long Modified)? Stamp(GameAssetLocation location)
     {
         if (!location.IsFile)
             return null;
@@ -117,8 +175,9 @@ public sealed class PreviewAssetFingerprints(IGameAssetResolver assets, IFileHel
                 return null;
 
             var reported = _reported.GetValueOrDefault(Key(location.ResolvedPath));
-            return string.Create(CultureInfo.InvariantCulture,
-                $"{info.LastWriteTimeUtc.Ticks:x}-{info.Length:x}-{reported:x}");
+            var modified = info.LastWriteTimeUtc.Ticks;
+            return (string.Create(CultureInfo.InvariantCulture, $"{modified:x}-{info.Length:x}-{reported:x}"),
+                info.Length, modified);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
                                       or NotSupportedException)

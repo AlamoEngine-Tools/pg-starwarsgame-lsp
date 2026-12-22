@@ -239,6 +239,11 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             return null;
         }
 
+        public bool Stands(PreviewAssetOrigin origin)
+        {
+            return true;
+        }
+
         public void Forget(IReadOnlyCollection<string> paths)
         {
             Calls.Add(paths);

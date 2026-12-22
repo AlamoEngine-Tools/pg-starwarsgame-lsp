@@ -686,9 +686,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   ([#440](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/440))
 - **Slow opening of large models** - a model and its textures reached the preview as text inside a JSON reply,
   and the model was converted on every open and on every edit that changed the scene. They now travel as
-  bytes, and a converted model is kept in the project's `.aetswg/preview/` folder, which Git ignores. The
-  project's models are converted in the background after the first index, and `EaWEdit: Clear Preview Cache`
-  empties the folder ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
+  bytes, and a converted model is kept in the project's `.aetswg/preview/` folder, which Git ignores, until
+  its model or one of its animations changes or is deleted. The project's models are converted in the
+  background after the first index, and `EaWEdit: Clear Preview Cache` empties the folder
+  ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
 - **Unit opening at the lowest detail level** - a unit whose parts arrive one by one could open at LOD 0, the
   lowest detail in the Alamo engine, and the next open in the window restored that level. The level follows
   the geometry as it arrives until one is picked by hand, and only a picked level is kept
@@ -807,6 +808,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Many open Lua scripts used up memory** - every open script kept a Lua analyzer running, about 90 MB
   each, however many were open. Eight run at most, and a script that lost its analyzer gets one again
   when it is edited or shown again
+- **A failed localisation conversion left files behind** - a conversion to another format that failed
+  half-way kept the files it had already written, and the next try was refused because they existed. A
+  conversion that fails removes what it wrote
 
 ### Diagnostic IDs
 

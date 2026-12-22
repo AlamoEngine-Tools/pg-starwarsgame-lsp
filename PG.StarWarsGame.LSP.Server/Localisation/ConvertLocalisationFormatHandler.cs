@@ -23,6 +23,11 @@ namespace PG.StarWarsGame.LSP.Server.Localisation;
 ///     encoding stays on disk as the fallback. The loader picks files by the project's declared
 ///     format, so the leftover is inert rather than ambiguous - but it is still listed, which is why
 ///     the result says how many files were left in the old format.
+///     <para>
+///         A conversion that fails leaves nothing of its own: the files it wrote are removed when a
+///         later write fails, the project file's included. A file left behind would refuse the next
+///         try, which checks that no target exists.
+///     </para>
 /// </remarks>
 public sealed class ConvertLocalisationFormatHandler
     : IJsonRpcRequestHandler<ConvertLocalisationFormatParams, ConvertLocalisationFormatResult>
@@ -130,18 +135,63 @@ public sealed class ConvertLocalisationFormatHandler
         foreach (var existing in targets.Where(fs.File.Exists))
             return Fail(_messages.Format("LocConvert_TargetExists", existing));
 
-        foreach (var target in targets)
-            if (!await _exporter.WriteAsync(db, targetFormat, target, ct))
-                return Fail(
-                    _messages.Format("LocConvert_NotFormatCanBeWritten",
-                        request.TargetFormat));
+        if (await WriteTargetsAsync(request, db, targetFormat, targets, ct) is { } writeError)
+            return Fail(writeError);
 
         _logger.LogInformation(
-            "aet/convertLocalisationFormat: wrote {Count} file(s) from '{Source}': {Targets}.",
+            "aet/convertLocalisationFormat: wrote {Count} file(s) from '{Source}': {Targets}",
             targets.Count, request.ProjectFilePath, string.Join(", ", targets));
 
-        var (changed, leftBehind) = await RepointProjectAsync(sourceFormat, targetFormat, ct);
-        return new ConvertLocalisationFormatResult(targets, changed, leftBehind);
+        var (changed, leftBehind, repointError) =
+            await RepointProjectAsync(request.ProjectFilePath, sourceFormat, targetFormat, targets, ct);
+        return repointError is null
+            ? new ConvertLocalisationFormatResult(targets, changed, leftBehind)
+            : Fail(repointError);
+    }
+
+    /// <summary>
+    ///     Writes every target or none: returns why a write failed, with what was written until then
+    ///     removed.
+    /// </summary>
+    private async Task<string?> WriteTargetsAsync(ConvertLocalisationFormatParams request, ITranslationDatabase db,
+        LocalisationFormat format, IReadOnlyList<string> targets, CancellationToken ct)
+    {
+        var current = targets[0];
+        try
+        {
+            foreach (var target in targets)
+            {
+                current = target;
+                if (await _exporter.WriteAsync(db, format, target, ct)) continue;
+                Remove(targets);
+                return _messages.Format("LocConvert_NotFormatCanBeWritten", request.TargetFormat);
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Remove(targets);
+            if (ex is OperationCanceledException) throw;
+            _logger.LogWarning(ex, "aet/convertLocalisationFormat: failed to write '{Path}'", current);
+            return _messages.Format("LocConvert_CouldNotBeWritten", request.ProjectFilePath, current, ex.Message);
+        }
+    }
+
+    // None of the targets was there before the conversion, so each that is there now is its own.
+    private void Remove(IEnumerable<string> targets)
+    {
+        var fs = _fileHelper.FileSystem;
+        foreach (var target in targets)
+            try
+            {
+                if (fs.File.Exists(target)) fs.File.Delete(target);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex,
+                    "aet/convertLocalisationFormat: '{Path}' of the failed conversion not removed", target);
+            }
     }
 
     /// <summary>
@@ -191,7 +241,7 @@ public sealed class ConvertLocalisationFormatHandler
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "aet/convertLocalisationFormat: failed to read '{Path}'.", path);
+            _logger.LogWarning(ex, "aet/convertLocalisationFormat: failed to read '{Path}'", path);
             return _messages.Format("LocConvert_CannotConvertCouldNotBe", path, ex.Message);
         }
     }
@@ -203,10 +253,12 @@ public sealed class ConvertLocalisationFormatHandler
     /// <remarks>
     ///     Converting a file that is *not* in the project's format - a stray .properties in a CSV
     ///     project - must not drag the whole project across with it. In that case the new file is
-    ///     written and the project is left exactly as it was.
+    ///     written and the project is left exactly as it was. A project file that cannot be written
+    ///     is an error, and the <paramref name="targets" /> just written are removed for it.
     /// </remarks>
-    private async Task<(bool Changed, int LeftBehind)> RepointProjectAsync(
-        LocalisationFormat sourceFormat, LocalisationFormat targetFormat, CancellationToken ct)
+    private async Task<(bool Changed, int LeftBehind, string? Error)> RepointProjectAsync(
+        string source, LocalisationFormat sourceFormat, LocalisationFormat targetFormat,
+        IReadOnlyList<string> targets, CancellationToken ct)
     {
         var fs = _fileHelper.FileSystem;
         var rootLayer = _reloadService.LastWorkspaceConfig?.Layers
@@ -215,18 +267,30 @@ public sealed class ConvertLocalisationFormatHandler
         if (rootLayer?.ProjectPath is not { } pgprojPath ||
             rootLayer.TextResourceType is not { } declaredFormat ||
             rootLayer.TextRoots.Count == 0)
-            return (false, 0);
+            return (false, 0, null);
 
         // DAT is on the list of formats though no text format, so a DAT project recognises its own
         // files and its .pgproj follows the conversion.
         if (LocalisationFormat.FromId(declaredFormat) != sourceFormat)
-            return (false, 0);
+            return (false, 0, null);
 
         var relative = fs.Path.GetRelativePath(fs.Path.GetDirectoryName(pgprojPath)!, rootLayer.TextRoots[0]);
-        if (fs.Path.IsPathRooted(relative)) return (false, 0);
+        if (fs.Path.IsPathRooted(relative)) return (false, 0, null);
 
-        await _fileWriter.SetLocalisationAsync(
-            pgprojPath, targetFormat.Id.ToUpperInvariant(), GamePaths.Key(relative), ct);
+        try
+        {
+            await _fileWriter.SetLocalisationAsync(
+                pgprojPath, targetFormat.Id.ToUpperInvariant(), GamePaths.Key(relative), ct);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Remove(targets);
+            if (ex is OperationCanceledException) throw;
+            _logger.LogWarning(ex, "aet/convertLocalisationFormat: failed to write '{Path}'", pgprojPath);
+            return (false, 0,
+                _messages.Format("LocConvert_ProjectFileCouldNotBeWritten", source, pgprojPath, ex.Message));
+        }
+
         await _reloadService.ReloadAsync(ct);
 
         // Everything still in the old format is now inert: the loader reads the declared format
@@ -234,7 +298,7 @@ public sealed class ConvertLocalisationFormatHandler
         var leftBehind =
             _projectRegistry.Projects.Count(p => LocalisationFormat.FromId(p.ResourceType) == sourceFormat) - 1;
 
-        return (true, Math.Max(0, leftBehind));
+        return (true, Math.Max(0, leftBehind), null);
     }
 
     private ConvertLocalisationFormatResult Fail(string message)

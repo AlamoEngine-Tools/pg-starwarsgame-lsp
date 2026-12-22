@@ -98,6 +98,13 @@ public interface IPreviewCacheBuilder
 ///         start, skipping what is already there; a model saved after the cancel is converted like
 ///         any other save and ends no build. Clearing the cache removes the marker with it.
 ///     </para>
+///     <para>
+///         <strong>What it leaves behind goes.</strong> A model converted again is another entry, and
+///         the one of its old bytes stays in the folder. The cache is pruned
+///         (<see cref="IPreviewModelCache.Prune" />) at a session's first start, for what changed or
+///         went while no server ran - before a build, so the entries of another converter version
+///         are gone before they are made again - and whenever the queue has been worked off.
+///     </para>
 /// </remarks>
 public sealed class PreviewCacheBuilder(
     IGameIndexService index,
@@ -113,12 +120,21 @@ public sealed class PreviewCacheBuilder(
     /// <summary>The marker a finished build leaves in the cache folder.</summary>
     public const string MarkerFileName = ".complete";
 
+    /// <summary>What the marker of a build by this server says.</summary>
+    internal static string MarkerText => MarkerContent();
+
     private readonly Lock _gate = new();
     private readonly LinkedList<PreviewBuildItem> _queue = [];
     private readonly HashSet<string> _queued = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
     private int _done;
     private bool _fullBuild;
+
+    /// <summary>Whether this session's first prune was started. Under the gate.</summary>
+    private bool _pruned;
+
+    /// <summary>Completes when a prune that runs with no worker is done. Under the gate.</summary>
+    private TaskCompletionSource _pruning = Completed();
 
     /// <summary>
     ///     True from a worker deciding that another must take the queue up until that other is
@@ -132,14 +148,17 @@ public sealed class PreviewCacheBuilder(
     private int _total;
     private Thread? _worker;
 
-    /// <summary>Completes when the worker has emptied its queue or was cancelled. For tests.</summary>
+    /// <summary>
+    ///     Completes when the worker has emptied its queue or was cancelled, and no prune is under
+    ///     way. For tests.
+    /// </summary>
     public Task Idle
     {
         get
         {
             lock (_gate)
             {
-                return _idle.Task;
+                return Task.WhenAll(_idle.Task, _pruning.Task);
             }
         }
     }
@@ -149,14 +168,22 @@ public sealed class PreviewCacheBuilder(
     public void StartUnlessBuilt()
     {
         var directory = cacheLocation.Directory;
-        if (directory is null || MarkerStands(directory))
+        if (directory is null)
             return;
+
+        if (MarkerStands(directory))
+        {
+            // Nothing to build. What changed or went while no server ran goes all the same.
+            PruneWithNoWorker();
+            return;
+        }
 
         var items = OwnModels();
         if (items.Count == 0)
         {
             // Nothing to convert is a build that ran to its end.
             WriteMarker();
+            PruneWithNoWorker();
             return;
         }
 
@@ -366,22 +393,81 @@ public sealed class PreviewCacheBuilder(
         _worker.Start();
     }
 
+    /// <summary>
+    ///     The session's first prune, on a thread of its own where no worker is started to do it. It
+    ///     is no worker: nothing is queued behind it, and <see cref="Prioritise" /> still finds no
+    ///     build under way.
+    /// </summary>
+    private void PruneWithNoWorker()
+    {
+        TaskCompletionSource done;
+        CancellationToken stop;
+        lock (_gate)
+        {
+            if (_pruned || _worker is not null || _stop.IsCancellationRequested)
+                return;
+
+            _pruned = true;
+            stop = _stop.Token;
+            done = _pruning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        new Thread(() =>
+        {
+            try
+            {
+                Prune(stop);
+            }
+            finally
+            {
+                done.TrySetResult();
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Preview cache prune",
+            Priority = ThreadPriority.BelowNormal
+        }.Start();
+    }
+
+    private void Prune(CancellationToken stop)
+    {
+        try
+        {
+            cache.Prune(stop);
+        }
+        catch (Exception e)
+        {
+            // Housekeeping: it never costs a model its conversion.
+            logger.LogWarning(e, "The preview cache was not pruned");
+        }
+    }
+
     private void Work()
     {
         using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         IPreviewBuildProgressRun? shown = null;
         var finished = false;
         var fullBuild = false;
+        var converted = 0;
 
         try
         {
             int total;
+            bool first;
             lock (_gate)
             {
                 total = _total;
                 fullBuild = _fullBuild;
                 _run = cancelled;
+                first = !_pruned;
+                _pruned = true;
             }
+
+            // Before anything is converted: a cache left by another converter version is gone
+            // before this run fills the folder again.
+            if (first)
+                Prune(cancelled.Token);
 
             // The reader's Cancel empties nothing: the worker stops, and what is left is converted
             // on demand or by the next start. Only the build of every model is shown: a file saved
@@ -406,6 +492,7 @@ public sealed class PreviewCacheBuilder(
                 }
 
                 Convert(item);
+                converted++;
 
                 lock (_gate)
                 {
@@ -413,6 +500,11 @@ public sealed class PreviewCacheBuilder(
                     shown?.Report(_done, _total);
                 }
             }
+
+            // The queue is worked off: what each model converted again was before is an entry
+            // nothing asks for now.
+            if (finished && converted > 0)
+                Prune(cancelled.Token);
         }
         catch (Exception e)
         {
@@ -558,9 +650,13 @@ public sealed class PreviewCacheBuilder(
     }
 
     /// <summary>A build under another converter version is not this build.</summary>
+    /// <remarks>
+    ///     Neither is one whose entries do not say what they were made from: the prune cannot check
+    ///     those and removes them, so their marker, which names no origins, stands for nothing.
+    /// </remarks>
     private static string MarkerContent()
     {
-        return "converter " + PreviewModelCache.ConverterVersion;
+        return "converter " + PreviewModelCache.ConverterVersion + ", origins";
     }
 
     private static TaskCompletionSource Completed()

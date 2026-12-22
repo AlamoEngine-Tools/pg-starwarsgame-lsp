@@ -353,6 +353,11 @@ public sealed class PreviewHandlersTest
             return 0;
         }
 
+        public int Prune(CancellationToken ct = default)
+        {
+            return 0;
+        }
+
         public void Release()
         {
             _release.Set();
