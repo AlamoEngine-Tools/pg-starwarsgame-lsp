@@ -40,11 +40,11 @@ public sealed record SchemaLocation(string BaseUrl, string? Tag, SchemaOrigin Or
 /// </summary>
 public sealed class SchemaLocationResolver
 {
-    private readonly SchemaHttpCache _cache;
+    private readonly SchemaCacheStore _cache;
     private readonly ILogger<SchemaLocationResolver> _logger;
     private readonly SchemaReleaseResolver _releases;
 
-    public SchemaLocationResolver(SchemaReleaseResolver releases, SchemaHttpCache cache,
+    public SchemaLocationResolver(SchemaReleaseResolver releases, SchemaCacheStore cache,
         ILogger<SchemaLocationResolver> logger)
     {
         _releases = releases;
@@ -73,9 +73,11 @@ public sealed class SchemaLocationResolver
         if (await _releases.ResolveAsync(repository, ct: ct) is { } release)
             return new SchemaLocation(TagUrl(repository, release.Tag), release.Tag, SchemaOrigin.Release);
 
-        // A cached release outside the range was left by a server of another range. This one would
+        // Every release this repository was read from keeps its folder, so the newest one inside the
+        // range is taken. One outside the range was left by a server of another range. This one would
         // refuse it, where the default branch can be read.
-        if (_cache.CachedTag is { } cached && SchemaReleaseResolver.InRange(cached))
+        var held = _cache.CachedTags(tag => TagUrl(repository, tag));
+        if (SchemaReleaseResolver.NewestInRange(held) is { } cached)
         {
             _logger.LogWarning("Schema releases unavailable; using cached release {Tag}", cached);
             return new SchemaLocation(TagUrl(repository, cached), cached, SchemaOrigin.CachedRelease);
@@ -83,7 +85,7 @@ public sealed class SchemaLocationResolver
 
         _logger.LogWarning(
             "No schema release inside {Range} available or cached (cached: {Cached}); using the default branch of {Repository}",
-            SchemaVersionGate.SupportedRange, _cache.CachedTag ?? "none", repository);
+            SchemaVersionGate.SupportedRange, held.Count == 0 ? "none" : string.Join(", ", held), repository);
         return new SchemaLocation(BranchUrl(repository), null, SchemaOrigin.Branch);
     }
 }

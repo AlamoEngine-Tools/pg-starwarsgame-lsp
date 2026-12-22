@@ -1,42 +1,57 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Yaml;
 
 namespace PG.StarWarsGame.LSP.Schema.Cache;
 
+/// <summary>
+///     The files of one schema source on disk: a release, a branch or an address of the user's. Opened
+///     through <see cref="SchemaCacheStore.For" />, which gives every source a folder of its own.
+/// </summary>
+/// <remarks>
+///     The files are kept as the source served them, byte for byte, because those bytes are what the
+///     manifest's hash covers. Every load hashes them again, so a file changed after the download is
+///     found. No name from outside is joined to the folder unchecked: see <see cref="PathOf" />.
+/// </remarks>
 public sealed class SchemaHttpCache
 {
+    /// <summary>The file that names the release a folder holds whole.</summary>
+    internal const string ReleaseMarker = "_release";
+
     private readonly string _dir;
     private readonly IFileHelper _fileHelper;
     private readonly ICrossProcessLock _lock;
-    private readonly ILogger<SchemaHttpCache> _logger;
+    private readonly ILogger _logger;
 
-    public SchemaHttpCache(IFileHelper fileHelper, ICrossProcessLock processLock, ILogger<SchemaHttpCache> logger)
+    internal SchemaHttpCache(string dir, string? tag, IFileHelper fileHelper, ICrossProcessLock processLock,
+        ILogger logger)
     {
         _fileHelper = fileHelper;
-        // The mirror under ~/.aetswg/schema is shared by every server process on the machine -
-        // one per open project - and several start at the same moment. Every write here runs
-        // under the lock, and each file is written atomically.
+        // The folder is shared by every server process on the machine that reads this source - one
+        // per open project - and several start at the same moment. Every write here runs under the
+        // lock, and each file is written atomically.
         _lock = processLock;
         _logger = logger;
-        _dir = UserHome.SharedCache("schema");
+        _dir = dir;
+        Tag = tag;
     }
+
+    /// <summary>The release this folder is for, or null for a branch or an address of the user's.</summary>
+    public string? Tag { get; }
 
     private string ChecksumPath => _fileHelper.FileSystem.Path.Combine(_dir, "_index.sha256");
 
     private string IndexPath => _fileHelper.FileSystem.Path.Combine(_dir, "_index.json");
 
-    private string TagPath => _fileHelper.FileSystem.Path.Combine(_dir, "_release");
+    private string TagPath => _fileHelper.FileSystem.Path.Combine(_dir, ReleaseMarker);
 
     /// <summary>
-    ///     The release tag the cached schema was downloaded from, or null when it came from a branch
-    ///     or an explicit URL, or nothing is cached. A tag never moves, so a cache holding the
-    ///     resolved tag IS that release and needs no request.
+    ///     The release tag the folder holds whole, or null: a branch or an explicit URL, nothing cached,
+    ///     or a write that ended half-way. A tag never moves, so a folder holding its tag IS that release
+    ///     and needs no request.
     /// </summary>
     public string? CachedTag
     {
@@ -74,9 +89,11 @@ public sealed class SchemaHttpCache
     }
 
     /// <summary>
-    ///     Returns true and populates <paramref name="index" /> when the stored checksum matches
-    ///     the manifest's <see cref="SchemaManifest.BaselineHash" /> (fast path) or the
-    ///     SHA-256 of every file listed in the manifest (slow path).
+    ///     Returns true and populates <paramref name="index" /> when every listed file is here and their
+    ///     bytes hash to the manifest's <see cref="SchemaManifest.BaselineHash" />, or, for a manifest
+    ///     without one, to the hash kept when they were written. The files are hashed on every load: they
+    ///     are read for the index anyway, and a comparison of two stored hashes would trust a file
+    ///     changed since.
     /// </summary>
     /// <param name="manifest">The manifest the cached files must match.</param>
     /// <param name="logger">Where a problem in a cached file is reported.</param>
@@ -86,32 +103,36 @@ public sealed class SchemaHttpCache
         index = SchemaIndex.Empty;
         try
         {
-            if (!_fileHelper.FileSystem.File.Exists(ChecksumPath))
+            var fs = _fileHelper.FileSystem;
+            var stored = fs.File.Exists(ChecksumPath) ? fs.File.ReadAllText(ChecksumPath).Trim() : null;
+            var expected = manifest.BaselineHash ?? stored;
+            if (expected is null)
                 return false;
 
-            var stored = _fileHelper.FileSystem.File.ReadAllText(ChecksumPath).Trim();
-            var allRels = manifest.ListedFiles();
-
-            foreach (var rel in allRels)
-                if (!_fileHelper.FileSystem.File.Exists(PathOf(rel)))
-                    return false;
-
-            if (manifest.BaselineHash is not null)
+            var listed = manifest.ListedFiles();
+            var contents = new Dictionary<string, byte[]>(listed.Count, StringComparer.Ordinal);
+            foreach (var rel in listed)
             {
-                // Fast path: the manifest carries a pre-computed hash - compare directly.
-                if (!string.Equals(stored, manifest.BaselineHash, StringComparison.OrdinalIgnoreCase))
+                var path = PathOf(rel);
+                if (!fs.File.Exists(path))
                     return false;
-            }
-            else
-            {
-                // Slow path: re-hash every file from disk.
-                var contents = allRels.Select(rel => _fileHelper.FileSystem.File.ReadAllText(PathOf(rel))).ToList();
-                if (!string.Equals(stored, ComputeYamlHash(contents), StringComparison.OrdinalIgnoreCase))
-                    return false;
+                contents[rel] = fs.File.ReadAllBytes(path);
             }
 
-            index = SchemaBuilder.Build(manifest, rel => _fileHelper.FileSystem.File.ReadAllText(PathOf(rel)),
-                logger);
+            var found = SchemaContent.Hash(listed.Select(rel => contents[rel]));
+            if (!string.Equals(found, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                // Files that still hash to what was kept at their download are whole and belong to
+                // another state of the source, which is the usual end of a branch's cache. Anything
+                // else was changed here.
+                if (!string.Equals(found, stored, StringComparison.OrdinalIgnoreCase))
+                    _logger.LogWarning(
+                        "Cached schema files in {Folder} were changed after their download (expected {Expected}, found {Found}); fetching them again",
+                        _dir, expected, found);
+                return false;
+            }
+
+            index = SchemaBuilder.Build(manifest, rel => SchemaContent.Text(contents[rel]), logger);
             return true;
         }
         catch (Exception ex)
@@ -122,16 +143,16 @@ public sealed class SchemaHttpCache
     }
 
     /// <summary>
-    ///     Writes <paramref name="indexJson" />, all YAML files, and the checksum to disk.
-    ///     When <paramref name="baselineHash" /> is supplied it is stored directly; otherwise
-    ///     the checksum is computed as SHA-256 of all YAML file contents in order.
-    ///     <paramref name="tag" /> records the release the files came from; null clears an earlier
-    ///     one, so content from a branch or an explicit URL is never taken for a release.
+    ///     Writes <paramref name="indexJson" />, the files as they were downloaded and their hash to
+    ///     disk, and for a release its tag. <paramref name="files" /> are in manifest order, the order
+    ///     the hash covers. A name that leads out of the folder fails the whole call before the first
+    ///     write.
     /// </summary>
-    public void Update(string indexJson, IReadOnlyList<(string relativePath, string content)> yamlFiles,
-        string? baselineHash = null, string? tag = null)
+    /// <exception cref="SchemaCachePathException">A file's name leads out of the folder.</exception>
+    public void Update(string indexJson, IReadOnlyList<(string relativePath, byte[] content)> files)
     {
         var fs = _fileHelper.FileSystem;
+        var targets = files.Select(file => PathOf(file.relativePath)).ToList();
         fs.Directory.CreateDirectory(_dir);
 
         using (_lock.Acquire(_dir))
@@ -143,51 +164,64 @@ public sealed class SchemaHttpCache
                 fs.File.Delete(TagPath);
             AtomicFile.WriteAllText(fs, IndexPath, indexJson);
 
-            foreach (var (rel, content) in yamlFiles)
-                AtomicFile.WriteAllText(fs, fs.Path.Combine(_dir, rel), content);
+            for (var i = 0; i < files.Count; i++)
+                AtomicFile.WriteAllBytes(fs, targets[i], files[i].content);
 
-            var hash = baselineHash ?? ComputeYamlHash(yamlFiles.Select(f => f.content));
-            AtomicFile.WriteAllText(fs, ChecksumPath, hash);
+            AtomicFile.WriteAllText(fs, ChecksumPath, SchemaContent.Hash(files.Select(file => file.content)));
 
-            if (tag is not null)
-                AtomicFile.WriteAllText(fs, TagPath, tag);
+            if (Tag is not null)
+                AtomicFile.WriteAllText(fs, TagPath, Tag);
         }
     }
 
     /// <summary>
-    ///     Re-labels a cache whose files are already current: writes the manifest that was just
-    ///     fetched and the tag it came from (null clears it). Two releases can share every YAML
-    ///     file, and the cached manifest and tag must still name the one actually in use.
+    ///     Labels a folder whose files are already current: writes the manifest that was just fetched
+    ///     and, for a release, its tag. Two states of a branch can share every YAML file, and the cached
+    ///     manifest must still be the one in use; a release's folder gets its tag back after a write
+    ///     that ended before it.
     /// </summary>
-    public void RecordRelease(string indexJson, string? tag)
+    public void RecordRelease(string indexJson)
     {
         var fs = _fileHelper.FileSystem;
         fs.Directory.CreateDirectory(_dir);
         using (_lock.Acquire(_dir))
         {
             AtomicFile.WriteAllText(fs, IndexPath, indexJson);
-            if (tag is null)
-            {
-                if (fs.File.Exists(TagPath))
-                    fs.File.Delete(TagPath);
-            }
-            else
-            {
-                AtomicFile.WriteAllText(fs, TagPath, tag);
-            }
+            if (Tag is not null)
+                AtomicFile.WriteAllText(fs, TagPath, Tag);
         }
     }
 
-    /// <summary>Where <paramref name="relativePath" /> is kept on disk, whether or not it is cached yet.</summary>
+    /// <summary>
+    ///     Where <paramref name="relativePath" /> is kept on disk, whether or not it is cached yet. Every
+    ///     read and write of this class goes through here, so none reaches a file outside the folder.
+    /// </summary>
+    /// <exception cref="SchemaCachePathException">The name is rooted or leads out of the folder.</exception>
     public string PathOf(string relativePath)
     {
-        return _fileHelper.FileSystem.Path.Combine(_dir, relativePath);
+        var path = _fileHelper.FileSystem.Path;
+        var full = path.GetFullPath(path.Combine(_dir, relativePath));
+        var below = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return full.StartsWith(_dir + path.DirectorySeparatorChar, below)
+            ? full
+            : throw new SchemaCachePathException(relativePath);
     }
 
+    /// <summary>The text of a cached file. False when it is not cached, or its name leads out of the folder.</summary>
     public bool TryLoadText(string relativePath, out string content)
     {
         content = "";
-        var fullPath = _fileHelper.FileSystem.Path.Combine(_dir, relativePath);
+        string fullPath;
+        try
+        {
+            fullPath = PathOf(relativePath);
+        }
+        catch (SchemaCachePathException ex)
+        {
+            _logger.LogWarning(ex, "Not read from the schema cache");
+            return false;
+        }
+
         if (!_fileHelper.FileSystem.File.Exists(fullPath))
             return false;
         content = _fileHelper.FileSystem.File.ReadAllText(fullPath);
@@ -198,23 +232,19 @@ public sealed class SchemaHttpCache
     ///     Writes <paramref name="content" /> to <paramref name="relativePath" /> inside
     ///     the cache directory, creating any intermediate directories as needed.
     /// </summary>
+    /// <exception cref="SchemaCachePathException">The name leads out of the folder.</exception>
     public void UpdateText(string relativePath, string content)
     {
         var fs = _fileHelper.FileSystem;
+        var target = PathOf(relativePath);
         fs.Directory.CreateDirectory(_dir);
         using (_lock.Acquire(_dir))
         {
-            AtomicFile.WriteAllText(fs, fs.Path.Combine(_dir, relativePath), content);
+            AtomicFile.WriteAllText(fs, target, content);
         }
     }
-
-    // Hashes each YAML file's content in manifest order - indexJson is excluded so
-    // the formula is compatible with the pre-computed baselineHash in _index.json.
-    private static string ComputeYamlHash(IEnumerable<string> fileContents)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var content in fileContents)
-            hash.AppendData(Encoding.UTF8.GetBytes(content));
-        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
-    }
 }
+
+/// <summary>A file name that leads out of the schema cache's folder.</summary>
+public sealed class SchemaCachePathException(string relativePath)
+    : IOException($"'{relativePath}' is not a file of the schema cache.");

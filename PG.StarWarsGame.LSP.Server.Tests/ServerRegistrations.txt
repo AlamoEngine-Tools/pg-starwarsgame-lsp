@@ -175,8 +175,8 @@ PG.StarWarsGame.LSP.Lua.Schema.LuaApiSchemaProxy
     Singleton PG.StarWarsGame.LSP.Lua.Schema.LuaApiSchemaProxy
 PG.StarWarsGame.LSP.Preview.PreviewSceneBuilder
     Singleton PG.StarWarsGame.LSP.Preview.PreviewSceneBuilder
-PG.StarWarsGame.LSP.Schema.Cache.SchemaHttpCache
-    Singleton PG.StarWarsGame.LSP.Schema.Cache.SchemaHttpCache
+PG.StarWarsGame.LSP.Schema.Cache.SchemaCacheStore
+    Singleton PG.StarWarsGame.LSP.Schema.Cache.SchemaCacheStore
 PG.StarWarsGame.LSP.Schema.Providers.SchemaLocationResolver
     Singleton PG.StarWarsGame.LSP.Schema.Providers.SchemaLocationResolver
 PG.StarWarsGame.LSP.Schema.SchemaProviderProxy

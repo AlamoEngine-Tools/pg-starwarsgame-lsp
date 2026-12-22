@@ -5,6 +5,7 @@ using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -104,32 +105,42 @@ public sealed class SchemaSourcesAgreementTest : IDisposable
         using var local = new LocalFileSchemaProvider(root, new FileSystem(),
             new TypedLog<LocalFileSchemaProvider>(folderLog));
 
-        var schemaCache = new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
+        var schemaCache = new SchemaCacheStore(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
+            NullLogger<SchemaCacheStore>.Instance).For(Release, BaseUrl);
 
         var webLog = new WarningLog();
         var fromWeb = new HttpSchemaProvider(
             new HttpClient(new FakeHttpMessageHandler(request => Serve(root, request))),
-            BaseUrl, schemaCache, new TypedLog<HttpSchemaProvider>(webLog), Release);
+            BaseUrl, schemaCache, new TypedLog<HttpSchemaProvider>(webLog));
         await fromWeb.LoadAsync(TestContext.Current.CancellationToken);
         Assert.False(fromWeb.LastLoadFromCache);
 
         var cacheLog = new WarningLog();
         var fromCache = new HttpSchemaProvider(
             new HttpClient(new FakeFailingHttpHandler(new HttpRequestException("offline"))),
-            BaseUrl, schemaCache, new TypedLog<HttpSchemaProvider>(cacheLog), Release);
+            BaseUrl, schemaCache, new TypedLog<HttpSchemaProvider>(cacheLog));
         await fromCache.LoadAsync(TestContext.Current.CancellationToken);
         Assert.True(fromCache.LastLoadFromCache);
 
         return (Snapshot(local, folderLog), Snapshot(fromWeb, webLog), Snapshot(fromCache, cacheLog));
     }
 
+    // The files are served as they lie in the folder, byte order mark included, as a source serves
+    // them. The manifest goes out without its hash: the hash covers the files as committed, and a
+    // working copy's line endings are the checkout's. What a download does with a hash that does not
+    // match is HttpSchemaProviderTest's.
     private static HttpResponseMessage Serve(string root, HttpRequestMessage request)
     {
         var path = Path.Combine(root, Uri.UnescapeDataString(request.RequestUri!.AbsolutePath.TrimStart('/')));
-        return File.Exists(path)
-            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(File.ReadAllText(path)) }
-            : new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (!File.Exists(path))
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (!path.EndsWith("_index.json", StringComparison.Ordinal))
+            return new HttpResponseMessage(HttpStatusCode.OK)
+                { Content = new ByteArrayContent(File.ReadAllBytes(path)) };
+
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        manifest.Remove("baselineHash");
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest.ToJsonString()) };
     }
 
     // Each list is compared as a set of serialised entries: the folder is walked, the web and the cache

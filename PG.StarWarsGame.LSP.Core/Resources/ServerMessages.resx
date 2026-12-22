@@ -1975,6 +1975,9 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SchemaBootstrapper_ManifestUnreadable" xml:space="preserve">
     <value>The game schema manifest at '{0}' could not be read, so the schema cannot be checked for compatibility. XML support is disabled.</value>
   </data>
+  <data name="SchemaBootstrapper_ContentMismatch" xml:space="preserve">
+    <value>The downloaded game schema does not match its checksum. XML support is disabled.</value>
+  </data>
   <data name="SchemaBootstrapper_VersionTooNew" xml:space="preserve">
     <value>The game schema is version {0}, which this version of aet-eaw-edit does not support (it understands {1}). XML support is disabled until the extension is updated - loading it anyway would report problems that are not real.</value>
   </data>

@@ -44,7 +44,13 @@ public enum SchemaVersionCompatibility
     /// <summary>
     ///     A manifest that is there and cannot be read, so no version can be checked. Refuses to load.
     /// </summary>
-    ManifestUnreadable
+    ManifestUnreadable,
+
+    /// <summary>
+    ///     Downloaded files that do not hash to what their manifest declares: another state of the source
+    ///     than the manifest, or a download cut short. Refuses to load.
+    /// </summary>
+    ContentMismatch
 }
 
 /// <summary>
@@ -66,7 +72,8 @@ public sealed record SchemaVersionCheck(
     /// <summary>False only where loading would produce results the server cannot stand behind.</summary>
     public bool CanLoad =>
         Compatibility is not (SchemaVersionCompatibility.Unsupported or SchemaVersionCompatibility.Malformed
-            or SchemaVersionCompatibility.Retired or SchemaVersionCompatibility.ManifestUnreadable);
+            or SchemaVersionCompatibility.Retired or SchemaVersionCompatibility.ManifestUnreadable
+            or SchemaVersionCompatibility.ContentMismatch);
 
     /// <summary>Writes the check to the log: a refusal as an error, an older schema as a warning.</summary>
     public void WriteTo(ILogger logger)

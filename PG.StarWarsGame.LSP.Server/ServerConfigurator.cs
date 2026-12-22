@@ -393,7 +393,7 @@ public static class ServerConfigurator
         services.AddSingleton<IMessageCatalog, ConfiguredMessageCatalog>();
         services.AddSingleton<IFileSystem, FileSystem>();
         services.AddSingleton<IFileHelper, FileHelper>();
-        services.AddSingleton<SchemaHttpCache>();
+        services.AddSingleton<SchemaCacheStore>();
         // One release lookup per start; the client is taken from the factory then, so
         // holding it in a singleton costs no handler rotation that matters.
         services.AddSingleton(sp => new SchemaReleaseResolver(

@@ -37,17 +37,32 @@ public sealed class SchemaManifest
     public List<string> References { get; set; } = [];
 
     /// <summary>
-    ///     SHA-256 of all YAML file contents listed in this manifest, as committed (in declaration order:
-    ///     Tags, Types, Kinds, Enums, Meta, References). When present,
-    ///     <see cref="Cache.SchemaHttpCache" /> uses this value for a fast single-compare cache validation
-    ///     instead of re-reading every cached YAML file from disk.
+    ///     SHA-256 of the bytes of all YAML files listed in this manifest, as committed (in declaration
+    ///     order: Tags, Types, Kinds, Enums, Meta, References). When present, a download that does not hash
+    ///     to it is refused, and <see cref="Cache.SchemaHttpCache" /> checks the cached files against it on
+    ///     every load.
     /// </summary>
     public string? BaselineHash { get; set; }
 
-    /// <summary>Reads an <c>_index.json</c>. Throws <see cref="JsonException" /> on text that is no manifest.</summary>
+    /// <summary>
+    ///     Reads an <c>_index.json</c>. Throws <see cref="JsonException" /> on text that is no manifest, and
+    ///     its <see cref="SchemaManifestException" /> on a manifest that lists a file its folder cannot
+    ///     hold: see <see cref="ListedSchemaFile.Refusal" />.
+    /// </summary>
     public static SchemaManifest? Parse(string indexJson)
     {
-        return JsonSerializer.Deserialize<SchemaManifest>(indexJson, JsonOptions);
+        var manifest = JsonSerializer.Deserialize<SchemaManifest>(indexJson, JsonOptions);
+        if (manifest is null)
+            return null;
+
+        // A category written as null leaves its list null, and every reader below takes a list.
+        List<string>?[] categories =
+            [manifest.Tags, manifest.Types, manifest.Kinds, manifest.Enums, manifest.Meta, manifest.References];
+        if (categories.Contains(null))
+            throw new SchemaManifestException("The manifest holds a category that is no list.");
+
+        ListedSchemaFile.RequireAll(manifest.ListedFiles(), ListedSchemaFile.SchemaExtensions);
+        return manifest;
     }
 
     /// <summary>Every listed file, in the order <see cref="BaselineHash" /> hashes them.</summary>

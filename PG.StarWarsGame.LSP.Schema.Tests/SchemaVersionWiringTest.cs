@@ -105,8 +105,8 @@ public sealed class SchemaVersionWiringTest : IDisposable
 
     private static SchemaHttpCache NoOpCache()
     {
-        return new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
+        return new SchemaCacheStore(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
+            NullLogger<SchemaCacheStore>.Instance).For(null, "https://schema.test/eaw/");
     }
 
     private static HttpSchemaProvider CreateHttp(string indexJson)

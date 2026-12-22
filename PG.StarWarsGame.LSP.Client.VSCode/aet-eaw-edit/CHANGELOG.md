@@ -774,6 +774,11 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Checks that ran on values they do not read** - every value of a file went through every check,
   whatever its type, so the problems of a file took longer to find than they had to. A value goes through
   the checks of its type, and the checks of a workspace take about a quarter less time
+- **A schema download that could write outside its folder** - a schema's list of files could name a file
+  anywhere on the disk, a download that did not match its checksum was loaded all the same, and two
+  installed versions of the extension downloaded over each other's schema. Such a list and such a
+  download are refused, the kept files are checked again on every start, and each release keeps a folder
+  of its own
 
 ### Diagnostic IDs
 

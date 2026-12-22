@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Cache;
 using PG.StarWarsGame.LSP.Schema.Providers;
+using PG.StarWarsGame.LSP.Schema.Versioning;
 
 namespace PG.StarWarsGame.LSP.Schema.Tests;
 
@@ -36,10 +37,16 @@ public sealed class HttpSchemaProviderTest
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(yaml) };
     }
 
+    private static SchemaCacheStore NewStore(MockFileSystem? fs = null)
+    {
+        return new SchemaCacheStore(new FileHelper(fs ?? new MockFileSystem()), new NullCrossProcessLock(),
+            NullLogger<SchemaCacheStore>.Instance);
+    }
+
+    /// <summary>An empty cache of a source that is no release.</summary>
     private static SchemaHttpCache NoOpCache()
     {
-        return new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
+        return NewStore().For(null, BaseUrl);
     }
 
     private static (HttpSchemaProvider provider, FakeHttpMessageHandler fake) Build(
@@ -304,11 +311,11 @@ public sealed class HttpSchemaProviderTest
         return JsonSerializer.Serialize(new { schemaVersion, tags = new[] { "tags/Unit.yaml" } });
     }
 
-    private static SchemaHttpCache CacheHolding(string tag, string schemaVersion = "3.1.0")
+    private static SchemaHttpCache CacheHolding(string tag, string schemaVersion = "3.1.0",
+        SchemaCacheStore? store = null)
     {
-        var cache = new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
-        cache.Update(ManifestJson(schemaVersion), [("tags/Unit.yaml", MassYaml)], tag: tag);
+        var cache = (store ?? NewStore()).For(tag, BaseUrl);
+        cache.Update(ManifestJson(schemaVersion), [("tags/Unit.yaml", Encoding.UTF8.GetBytes(MassYaml))]);
         return cache;
     }
 
@@ -320,7 +327,7 @@ public sealed class HttpSchemaProviderTest
         var cache = CacheHolding("v3.1.0");
         var provider = new HttpSchemaProvider(
             new HttpClient(new FakeFailingHttpHandler(new HttpRequestException("offline"))),
-            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance, "v3.1.0");
+            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance);
 
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
@@ -329,28 +336,35 @@ public sealed class HttpSchemaProviderTest
         Assert.True(provider.ReadyAsync.IsCompleted);
     }
 
+    // Every release has a folder of its own: a newer one is fetched into its folder, and the older
+    // one stays whole for the server that still reads it.
     [Fact]
-    public async Task LoadAsync_CachedTagDiffers_FetchesAndRecordsTheNewTag()
+    public async Task LoadAsync_AnotherReleaseCached_FetchesIntoItsOwnFolderAndLeavesTheOther()
     {
-        var cache = CacheHolding("v3.1.0");
+        var store = NewStore();
+        var older = CacheHolding("v3.1.0", store: store);
+        var cache = store.For("v3.2.0", BaseUrl);
         var fake = new FakeHttpMessageHandler(req =>
             req.RequestUri!.AbsolutePath.EndsWith("_index.json")
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("3.2.0")) }
                 : YamlResponse(MassYaml));
         var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
-            NullLogger<HttpSchemaProvider>.Instance, "v3.2.0");
+            NullLogger<HttpSchemaProvider>.Instance);
 
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(fake.Requests);
         Assert.Equal("v3.2.0", cache.CachedTag);
+        Assert.Equal("v3.1.0", older.CachedTag);
         Assert.Equal("3.2.0", provider.LastVersionCheck?.DeclaredVersion);
     }
 
     [Fact]
-    public async Task LoadAsync_WithoutATag_LeavesNoTagInTheCache()
+    public async Task LoadAsync_WithoutATag_LeavesNoTagInItsCacheAndTheReleasesAlone()
     {
-        var cache = CacheHolding("v3.1.0");
+        var store = NewStore();
+        var release = CacheHolding("v3.1.0", store: store);
+        var cache = store.For(null, BaseUrl);
         var fake = new FakeHttpMessageHandler(req =>
             req.RequestUri!.AbsolutePath.EndsWith("_index.json")
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ManifestJson("3.3.0")) }
@@ -361,6 +375,7 @@ public sealed class HttpSchemaProviderTest
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(cache.CachedTag);
+        Assert.Equal("v3.1.0", release.CachedTag);
     }
 
     // The cache shortcut must not become a way around the gate.
@@ -370,11 +385,144 @@ public sealed class HttpSchemaProviderTest
         var cache = CacheHolding("v9.0.0", "9.0.0");
         var provider = new HttpSchemaProvider(
             new HttpClient(new FakeFailingHttpHandler(new HttpRequestException("offline"))),
-            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance, "v9.0.0");
+            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance);
 
         await provider.LoadAsync(TestContext.Current.CancellationToken);
 
         Assert.False(provider.LastVersionCheck?.CanLoad);
         Assert.Null(provider.GetTag("Mass"));
+    }
+
+    // ── what comes from outside ──────────────────────────────────────────────
+
+    private static HttpResponseMessage BytesResponse(byte[] bytes)
+    {
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+    }
+
+    private static string ManifestWithHash(string baselineHash)
+    {
+        return JsonSerializer.Serialize(new
+            { schemaVersion = "3.1.0", tags = new[] { "tags/Unit.yaml" }, baselineHash });
+    }
+
+    [Theory]
+    [InlineData("../x.yaml")]
+    [InlineData("C:/x.yaml")]
+    [InlineData("/x.yaml")]
+    [InlineData("a.exe")]
+    public async Task LoadAsync_AManifestThatListsAFileItsFolderCannotHold_IsRefusedAndFetchesNothing(string entry)
+    {
+        var fs = new MockFileSystem();
+        var manifest = JsonSerializer.Serialize(new
+            { schemaVersion = "3.1.0", tags = new[] { "tags/Unit.yaml", entry } });
+        var fake = new FakeHttpMessageHandler(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest) }
+                : YamlResponse(MassYaml));
+        var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, NewStore(fs).For("v3.1.0", BaseUrl),
+            NullLogger<HttpSchemaProvider>.Instance);
+
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(fake.Requests);
+        Assert.Equal(SchemaVersionCompatibility.ManifestUnreadable, provider.LastVersionCheck?.Compatibility);
+        Assert.Empty(provider.AllTags);
+        Assert.Empty(fs.AllFiles);
+        Assert.True(provider.ReadyAsync.IsCompleted);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AManifestThatIsNoManifest_IsRefusedAndReleasesItsAwaiters()
+    {
+        var fake = new FakeHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{ this is not json") });
+        var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, NoOpCache(),
+            NullLogger<HttpSchemaProvider>.Instance);
+
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SchemaVersionCompatibility.ManifestUnreadable, provider.LastVersionCheck?.Compatibility);
+        Assert.True(provider.ReadyAsync.IsCompleted);
+    }
+
+    // Files that do not hash to what the manifest declares are not the schema it describes.
+    [Fact]
+    public async Task LoadAsync_FilesThatDoNotHashToTheManifests_AreRefusedAndNotKept()
+    {
+        var fs = new MockFileSystem();
+        var manifest = ManifestWithHash(SchemaContent.Hash(["another state of the source"u8.ToArray()]));
+        var fake = new FakeHttpMessageHandler(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest) }
+                : YamlResponse(MassYaml));
+        var cache = NewStore(fs).For("v3.1.0", BaseUrl);
+        var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
+            NullLogger<HttpSchemaProvider>.Instance);
+
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(SchemaVersionCompatibility.ContentMismatch, provider.LastVersionCheck?.Compatibility);
+        Assert.False(provider.LastVersionCheck?.CanLoad);
+        Assert.Null(provider.GetTag("Mass"));
+        Assert.Empty(fs.AllFiles);
+        Assert.Null(cache.CachedTag);
+        Assert.True(provider.ReadyAsync.IsCompleted);
+    }
+
+    // Measured on schema 3.0.0: its hash covers the committed bytes, and 150 of 188 files start with a
+    // byte order mark. A download as text drops the mark, and a hash over that text never matched.
+    [Fact]
+    public async Task LoadAsync_FilesThatHashToTheManifests_ByteOrderMarkIncluded_LoadAndAreTrustedOffline()
+    {
+        byte[] served = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(MassYaml)];
+        var manifest = ManifestWithHash(SchemaContent.Hash([served]));
+        var fake = new FakeHttpMessageHandler(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest) }
+                : BytesResponse(served));
+        var cache = NewStore().For("v3.1.0", BaseUrl);
+        var online = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
+            NullLogger<HttpSchemaProvider>.Instance);
+
+        await online.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(online.GetTag("Mass"));
+        Assert.Equal(SchemaVersionCompatibility.Supported, online.LastVersionCheck?.Compatibility);
+
+        var offline = new HttpSchemaProvider(
+            new HttpClient(new FakeFailingHttpHandler(new HttpRequestException("offline"))),
+            BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance);
+        await offline.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(offline.GetTag("Mass"));
+        Assert.True(offline.LastLoadFromCache);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ACachedFileChangedAfterTheDownload_IsFetchedAgain()
+    {
+        var fs = new MockFileSystem();
+        var served = Encoding.UTF8.GetBytes(MassYaml);
+        var manifest = ManifestWithHash(SchemaContent.Hash([served]));
+        var fake = new FakeHttpMessageHandler(req =>
+            req.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(manifest) }
+                : BytesResponse(served));
+        var cache = NewStore(fs).For("v3.1.0", BaseUrl);
+        await new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache, NullLogger<HttpSchemaProvider>.Instance)
+            .LoadAsync(TestContext.Current.CancellationToken);
+        fake.Requests.Clear();
+
+        fs.File.WriteAllText(cache.PathOf("tags/Unit.yaml"), "tags:\n  - tag: Speed\n    type: Float\n");
+        var provider = new HttpSchemaProvider(new HttpClient(fake), BaseUrl, cache,
+            NullLogger<HttpSchemaProvider>.Instance);
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(provider.LastLoadFromCache);
+        Assert.Equal(2, fake.Requests.Count);
+        Assert.NotNull(provider.GetTag("Mass"));
+        Assert.Null(provider.GetTag("Speed"));
+        Assert.Equal(served, fs.File.ReadAllBytes(cache.PathOf("tags/Unit.yaml")));
     }
 }
