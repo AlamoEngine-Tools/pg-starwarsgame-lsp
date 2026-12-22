@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SpaceUnit_Objects>
+	<!-- The library's company refers to this unit. -->
+	<SpaceUnit Name="E2E_Reload_Target">
+		<Max_Speed>1</Max_Speed>
+	</SpaceUnit>
+
+	<!-- Expected while E2E_Reload_Unlisted.xml is not in GameObjectFiles.xml: aetswg-001-0021 on
+	     E2E_Reload_Unlisted_Unit. Expected once it is listed: no diagnostic here. -->
+	<GroundCompany Name="E2E_Reload_Probe">
+		<Company_Units>E2E_Reload_Unlisted_Unit</Company_Units>
+	</GroundCompany>
+
+	<!-- Expected while E2E_Reload_Listed.xml is in GameObjectFiles.xml: no diagnostic here. Expected
+	     once its line is taken out: aetswg-001-0021 on E2E_Reload_Listed_Unit. -->
+	<GroundCompany Name="E2E_Reload_Second_Probe">
+		<Company_Units>E2E_Reload_Listed_Unit</Company_Units>
+	</GroundCompany>
+</SpaceUnit_Objects>

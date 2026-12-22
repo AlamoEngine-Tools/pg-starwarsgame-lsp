@@ -24,9 +24,11 @@ public sealed class DocumentIndexer
     private readonly IndexFingerprints _fingerprints;
     private readonly IGameIndexService _indexService;
     private readonly ILogger<DocumentIndexer> _logger;
+    private readonly IGameWorkspaceHost _workspaceHost;
 
     public DocumentIndexer(IFileHelper fileHelper, IGameIndexService indexService, IProjectIndexCache cache,
-        ParseableFiles files, IndexFingerprints fingerprints, ILogger<DocumentIndexer> logger)
+        ParseableFiles files, IndexFingerprints fingerprints, ILogger<DocumentIndexer> logger,
+        IGameWorkspaceHost workspaceHost)
     {
         _fileHelper = fileHelper;
         _indexService = indexService;
@@ -34,6 +36,7 @@ public sealed class DocumentIndexer
         _files = files;
         _fingerprints = fingerprints;
         _logger = logger;
+        _workspaceHost = workspaceHost;
     }
 
     /// <summary>How the last scan used the index snapshots. Null before the first scan.</summary>
@@ -48,14 +51,51 @@ public sealed class DocumentIndexer
     public async Task<int> IndexAsync(WorkspaceConfiguration config, CancellationToken ct,
         Action<int, int>? progress = null)
     {
+        // What the index holds before this load reads a file: only these can have left the project.
+        IReadOnlyCollection<string> before = [.. _indexService.Current.Documents.Keys];
         return config.Layers.Count > 0
-            ? await IndexByLayerAsync(config, progress, ct)
-            : await IndexFlatAsync(config, progress, ct);
+            ? await IndexByLayerAsync(config, before, progress, ct)
+            : await IndexFlatAsync(config, before, progress, ct);
+    }
+
+    /// <summary>
+    ///     Removes the documents a load no longer reads: those the index held when the load began that
+    ///     are not among the files it collected and are not open in an editor. Called inside the load's
+    ///     bulk scope, so the index changes once, to what a fresh start would build.
+    /// </summary>
+    /// <remarks>
+    ///     A load only ever added. A project file that dropped a dependency or named another XML
+    ///     directory left the old folder's documents, with their definitions and references, in the
+    ///     index until the server stopped.
+    ///     <para>
+    ///         Only what was there BEFORE the load: a document that arrives while it runs - a file
+    ///         created, an editor opened - was not there when the load decided what it reads. An open
+    ///         document stays as well: the editor keeps it in step, and its close puts the saved file
+    ///         back or removes it.
+    ///     </para>
+    /// </remarks>
+    private void RemoveWhatLeft(IReadOnlyCollection<string> before, IEnumerable<string> collected)
+    {
+        var read = new HashSet<string>(
+            collected.Select(file => _fileHelper.NormalizeUri(_fileHelper.PathToFileUri(file))),
+            DocumentUris.Comparer);
+        var removed = 0;
+        foreach (var uri in before)
+        {
+            if (read.Contains(uri) || _workspaceHost.TryGet(uri, out _)) continue;
+
+            _indexService.RemoveDocument(uri);
+            removed++;
+        }
+
+        if (removed > 0 && _logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Document indexer: {Count} document(s) the project no longer reads removed",
+                removed);
     }
 
     // Original flat scan used when there is no pgproj dependency graph.
     private async Task<int> IndexFlatAsync(WorkspaceConfiguration config,
-        Action<int, int>? progress, CancellationToken ct)
+        IReadOnlyCollection<string> before, Action<int, int>? progress, CancellationToken ct)
     {
         var files = _files.Collect(config.XmlDirectories, config.ScriptRoots);
         if (_logger.IsEnabled(LogLevel.Information))
@@ -74,6 +114,8 @@ public sealed class DocumentIndexer
                 var done = Interlocked.Increment(ref indexed);
                 progress?.Invoke(done, files.Count);
             });
+
+            RemoveWhatLeft(before, files);
         }
 
         // No layers means no snapshots: everything was parsed.
@@ -85,7 +127,7 @@ public sealed class DocumentIndexer
 
     // Per-layer scan with project index cache support.
     private async Task<int> IndexByLayerAsync(WorkspaceConfiguration config,
-        Action<int, int>? progress, CancellationToken ct)
+        IReadOnlyCollection<string> before, Action<int, int>? progress, CancellationToken ct)
     {
         // Build per-layer file lists (dependencies first - ordered by rank).
         var layerFileLists = config.Layers
@@ -228,6 +270,8 @@ public sealed class DocumentIndexer
 
                 layerResults.Add((layer, [.. layerEntries]));
             }
+
+            RemoveWhatLeft(before, layerFileLists.SelectMany(l => l.Files));
         } // fires one IndexChanged with the complete final state
 
         LastIndexCache = new IndexCacheStats(

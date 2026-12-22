@@ -760,6 +760,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Problems that lagged behind a change** - two changes that reached the index at the same moment could
   leave the problems of the older state on screen until the next edit. The problems shown are those of
   the latest state
+- **A file listed in a registry stayed unknown** - an XML file that was in the folder before a registry
+  listed it went on defining nothing until it was edited or the server restarted, a file taken off a
+  registry kept its definitions, and a project that no longer built on a library kept the library's
+  files. A change to a registry or to the project file leaves what a start would read
 
 ### Diagnostic IDs
 

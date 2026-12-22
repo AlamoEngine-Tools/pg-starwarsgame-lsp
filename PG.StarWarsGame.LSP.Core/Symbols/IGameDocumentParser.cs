@@ -14,6 +14,22 @@ public interface IGameDocumentParser
         CancellationToken ct);
 
     /// <summary>
+    ///     What the parse of a document reads besides its text, as one number: a second parse of the
+    ///     same text gives the same document for as long as this is the same. Zero for a parser that
+    ///     reads the text alone.
+    /// </summary>
+    /// <remarks>
+    ///     The index skips the parse of a document whose text it already holds. The XML parser also
+    ///     reads the types a registry gives the file and where the file lies below the XML roots, and
+    ///     a reload changes both without touching the file. Compared by its text alone, a file listed
+    ///     in a registry after it had been indexed went on defining nothing until it was edited.
+    /// </remarks>
+    long ParseInputs(string documentUri)
+    {
+        return 0;
+    }
+
+    /// <summary>
     ///     Anything <see cref="ParseAsync" /> published OUTSIDE its returned
     ///     <see cref="DocumentIndex" />, in a form that can be persisted beside the document's
     ///     cached index and handed back to <see cref="RestoreParserState" /> later. Null when the

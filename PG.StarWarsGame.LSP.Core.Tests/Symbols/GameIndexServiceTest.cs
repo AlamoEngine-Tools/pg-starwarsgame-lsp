@@ -641,6 +641,95 @@ public sealed class GameIndexServiceTest
         Assert.Equal(2, parser.ParseCount);
     }
 
+    // What a document defines depends on its text and on what its parser reads besides: for XML, the
+    // types a registry gives the file. A reload changes those and leaves the text as it was.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherParseInputs_ParsesAgain()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, parser.ParseCount);
+    }
+
+    // As a reload indexes: every file inside one bulk scope.
+    [Fact]
+    public async Task UpdateDocument_InBulk_SameContentOtherParseInputs_ParsesAgain()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        using (svc.BeginBulkUpdate())
+        {
+            await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, parser.ParseCount);
+        Assert.Equal(7, svc.Current.Documents["file:///f.xml"].ParseInputs);
+    }
+
+    [Fact]
+    public async Task UpdateDocument_SameContentSameParseInputs_SkipsTheParse()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")])) { Inputs = 7 };
+        var svc = Build(parser);
+
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, parser.ParseCount);
+    }
+
+    // The skip returned before the layer was stamped: after a project file gained or lost a dependency, a
+    // document that had not changed kept the rank of the old order.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherLayer_TakesTheNewLayerWithoutAParse()
+    {
+        var rank = 0;
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        // ReSharper disable once AccessToModifiedClosure - the test moves the layer between two updates
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()), [parser],
+            NullLogger<GameIndexService>.Instance,
+            new StubLayerMap(_ => rank, r => r == 0 ? "Alone" : "Over a library"), DistinctObjectNameHash.Instance);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        rank = 1;
+        using (svc.BeginBulkUpdate())
+        {
+            await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        }
+
+        var document = svc.Current.Documents["file:///f.xml"];
+        Assert.Equal((1, "Over a library"), (document.LayerRank, document.LayerName));
+        Assert.Equal(1, parser.ParseCount);
+    }
+
+    // A reload indexes at version 0, and a document that was opened and edited holds a higher one: the
+    // new layer must not be dropped as an older parse, nor the version lost.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherLayer_KeepsTheVersionTheDocumentHas()
+    {
+        var rank = 0;
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        // ReSharper disable once AccessToModifiedClosure - the test moves the layer between two updates
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()), [parser],
+            NullLogger<GameIndexService>.Instance, new StubLayerMap(_ => rank), DistinctObjectNameHash.Instance);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 5, TestContext.Current.CancellationToken);
+
+        rank = 1;
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        var document = svc.Current.Documents["file:///f.xml"];
+        Assert.Equal(1, document.LayerRank);
+        Assert.Equal(5, document.Version);
+    }
+
     // ── Layer rank stamping ──────────────────────────────────────────────────
 
     [Fact]
@@ -1182,9 +1271,17 @@ public sealed class GameIndexServiceTest
 
         public int ParseCount { get; private set; }
 
+        /// <summary>What this parser reads besides the text; a test changes it as a reload changes a file's types.</summary>
+        public long Inputs { get; set; }
+
         public bool CanParse(string ext)
         {
             return ext == ".xml";
+        }
+
+        public long ParseInputs(string documentUri)
+        {
+            return Inputs;
         }
 
         public ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version, CancellationToken ct)

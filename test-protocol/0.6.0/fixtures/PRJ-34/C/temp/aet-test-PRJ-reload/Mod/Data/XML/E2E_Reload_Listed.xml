@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GameObjectFiles.xml lists this file when the test starts. -->
+<SpaceUnit_Objects>
+	<SpaceUnit Name="E2E_Reload_Listed_Unit">
+		<Max_Speed>3</Max_Speed>
+	</SpaceUnit>
+</SpaceUnit_Objects>

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using System.Text;
 using HtmlAgilityPack;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Schema;
@@ -69,6 +70,25 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     public bool CanParse(string fileExtension)
     {
         return fileExtension.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     The two things <see cref="ParseAsync" /> reads that a reload changes under an unchanged file:
+    ///     the types a registry gives it, which decide whether its objects are symbols at all, and its
+    ///     path below the XML roots, which a story file is indexed under. They are the inputs the
+    ///     snapshot's key names too (<c>CrossLayerInputFingerprint</c>). The types are taken in the
+    ///     order the registry gives them: the first that is an object type decides the parse, and a
+    ///     parse too many costs less than one too few.
+    /// </remarks>
+    public long ParseInputs(string documentUri)
+    {
+        var canonicalUri = _fileHelper.NormalizeUri(documentUri);
+        var inputs = new StringBuilder();
+        foreach (var type in _fileTypeRegistry.GetTypesForFile(canonicalUri))
+            inputs.Append(type).Append('|');
+        inputs.Append('\n').Append(_eaWXmlContext.TryGetXmlRelativePath(canonicalUri) ?? "\n");
+        return ContentHasher.Hash(inputs.ToString());
     }
 
     public ValueTask<DocumentIndex> ParseAsync(

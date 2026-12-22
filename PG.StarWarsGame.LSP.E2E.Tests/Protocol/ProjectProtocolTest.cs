@@ -1,8 +1,10 @@
 ﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
+using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using PG.StarWarsGame.LSP.Assets.Serialization;
@@ -70,6 +72,108 @@ internal static class ProjectProtocol
     {
         var match = Regex.Match(catalogLine ?? "", @"\((\d+) from MEG archives\)");
         return match.Success ? int.Parse(match.Groups[1].Value) : -1;
+    }
+}
+
+/// <summary>PRJ-34 on the setup script's reload mod and the library it builds on.</summary>
+[Trait("Category", "E2E")]
+[Trait("Category", "Protocol")]
+public sealed class ReloadProtocolTest(ReloadFixture fixture) : IClassFixture<ReloadFixture>
+{
+    private static readonly TimeSpan Within = TimeSpan.FromSeconds(30);
+
+    private string Mod(params string[] parts)
+    {
+        return Path.Combine(
+            [ProjectProtocol.Required(fixture.Root ?? @"C:\temp\aet-test-PRJ-reload\Mod"), .. parts]);
+    }
+
+    private static bool Unresolves(IReadOnlyList<Diagnostic> diagnostics, string name)
+    {
+        return diagnostics.Any(d => d.Code?.String == "aetswg-001-0021" && d.Message.Text().Contains($"'{name}'"));
+    }
+
+    private static string Said(ProtocolDocument document)
+    {
+        return string.Join("; ", document.Diagnostics.Select(d => d.Message));
+    }
+
+    // Three changes that each reload the project, and what the index must hold after each. Every one
+    // is checked whatever the others did, so one run says which of the three hold.
+    [Fact]
+    public async Task PRJ_34_AReload_ReadsAgainWhatChangedItsRegistration_AndRemovesWhatLeft()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var registry = Mod("Data", "XML", "GameObjectFiles.xml");
+        var project = Mod("reload.pgproj");
+        var refers = await ProtocolDocument.OpenAsync(fixture, Mod("Data", "XML", "E2E_Reload_Refers.xml"));
+        Assert.True(Unresolves(refers.Diagnostics, "E2E_Reload_Unlisted_Unit"),
+            "Before any change the unit of the file no registry lists resolves: " + Said(refers));
+        Assert.False(Unresolves(refers.Diagnostics, "E2E_Reload_Listed_Unit"),
+            "Before any change the unit of the listed file is unknown: " + Said(refers));
+        var failed = new List<string>();
+
+        // A file that was in the folder all along is listed: the game loads it now.
+        var listing = await File.ReadAllTextAsync(registry, ct);
+        var both = listing.Replace("</Game_Object_Files>",
+            "\t<File>E2E_Reload_Unlisted.xml</File>\n</Game_Object_Files>");
+        Assert.NotEqual(listing, both);
+        await File.WriteAllTextAsync(registry, both, ct);
+        ProjectProtocol.Watched(fixture, registry, FileChangeType.Changed);
+        if (!await refers.UntilAsync(ds => !Unresolves(ds, "E2E_Reload_Unlisted_Unit"), Within))
+            failed.Add("Listed in GameObjectFiles.xml, E2E_Reload_Unlisted_Unit is still unknown: " + Said(refers));
+
+        // A listed file is taken off the list: the game no longer loads it.
+        var without = both.Replace("\t<File>E2E_Reload_Listed.xml</File>\r\n", "")
+            .Replace("\t<File>E2E_Reload_Listed.xml</File>\n", "");
+        Assert.NotEqual(both, without);
+        await File.WriteAllTextAsync(registry, without, ct);
+        ProjectProtocol.Watched(fixture, registry, FileChangeType.Changed);
+        if (!await refers.UntilAsync(ds => Unresolves(ds, "E2E_Reload_Listed_Unit"), Within))
+            failed.Add("Taken off GameObjectFiles.xml, E2E_Reload_Listed_Unit still resolves: " + Said(refers));
+
+        // The project no longer builds on the library: nothing of the library is in the index.
+        var target = refers.At(
+            refers.Lines.Select((l, i) => (l, i)).First(x => x.l.Contains("Name=\"E2E_Reload_Target\"")).i + 1,
+            "E2E_Reload_Target", 1, 2);
+        var before = await ReferencesAsync(refers, target);
+        Assert.True(before.Any(FromTheLibrary),
+            "While the mod builds on the library, no reference from it is listed: " + string.Join("; ", before));
+        var standalone = JsonNode.Parse(await File.ReadAllTextAsync(project, ct))!;
+        standalone["projectReferences"] = new JsonArray();
+        await File.WriteAllTextAsync(project, standalone.ToJsonString(), ct);
+        ProjectProtocol.Watched(fixture, project, FileChangeType.Changed);
+        var deadline = DateTime.UtcNow + Within;
+        var after = await ReferencesAsync(refers, target);
+        while (after.Any(FromTheLibrary) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(250, ct);
+            after = await ReferencesAsync(refers, target);
+        }
+
+        if (after.Any(FromTheLibrary))
+            failed.Add("Without the reference to the library, Find References still lists: " +
+                       string.Join("; ", after.Where(FromTheLibrary)));
+
+        refers.Close();
+        Assert.True(failed.Count == 0, string.Join("\n", failed));
+    }
+
+    private static bool FromTheLibrary(string uri)
+    {
+        return uri.Contains("/Library/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<List<string>> ReferencesAsync(ProtocolDocument document, Position position)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var found = await fixture.Client.RequestReferences(new ReferenceParams
+        {
+            TextDocument = new TextDocumentIdentifier { Uri = document.Uri },
+            Position = position,
+            Context = new ReferenceContext { IncludeDeclaration = false }
+        }, cts.Token);
+        return found is null ? [] : [.. found.Select(l => l.Uri.ToString())];
     }
 }
 

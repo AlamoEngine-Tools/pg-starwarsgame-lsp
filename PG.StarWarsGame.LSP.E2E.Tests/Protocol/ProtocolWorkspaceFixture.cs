@@ -165,3 +165,13 @@ public sealed class LoadOrderCopyFixture : ProtocolWorkspaceFixture
     protected override string Workspace => @"C:\temp\aet-test-load-order";
     protected override string SetupTest => "PRJ-24";
 }
+
+/// <summary>
+///     PRJ-34's mod, <c>C:\temp\aet-test-PRJ-reload\Mod</c>, which builds on the library beside it. Written
+///     clean for every run: the test edits its registry and its project file.
+/// </summary>
+public sealed class ReloadFixture : ProtocolWorkspaceFixture
+{
+    protected override string Workspace => @"C:\temp\aet-test-PRJ-reload\Mod";
+    protected override string SetupTest => "PRJ-34";
+}

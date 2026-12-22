@@ -89,7 +89,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             new DocumentIndexer(fileHelper, idx, new NullProjectIndexCache(),
                 new ParseableFiles(fileHelper, [], context),
                 new IndexFingerprints(schemaProvider, new LuaApiSchemaProvider([]), registry, fileHelper),
-                NullLogger<DocumentIndexer>.Instance),
+                NullLogger<DocumentIndexer>.Instance, new FakeGameWorkspaceHost()),
             new AssetCatalogBuilder(fileHelper, idx, new FakeLspConfigurationProvider(), NoMegEntries.Instance,
                 NoMegaTextureNames.Instance,
                 new MegArchiveLoadOrder(fileHelper), NullLogger<AssetCatalogBuilder>.Instance),

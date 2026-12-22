@@ -294,16 +294,37 @@ public sealed class GameIndexService : IGameIndexService
         var parser = _parsers.FirstOrDefault(p => p.CanParse(Path.GetExtension(uri)));
         if (parser is null) return;
 
-        // Fast path: identical content is already indexed (re-opening or closing an unedited file).
-        // Skip the expensive re-parse, but still notify so diagnostics re-publish for the document.
+        // Fast path: the index already holds what a parse would give - the same text, read with the
+        // same inputs (re-opening or closing an unedited file, a reload over a file nothing changed
+        // for). Skip the expensive re-parse, but still notify so diagnostics re-publish for the
+        // document.
         // Not taken while an operation for this URI is queued in a bulk scope: a pending removal
         // followed by this re-add would otherwise merge to "removed" and drop the document.
+        //
+        // The text alone does not say what a parse gives: the XML parser also reads the types a
+        // registry gives the file, and a reload changes those without touching the file. Compared by
+        // text alone, a file listed in a registry after it was indexed kept defining nothing, and one
+        // taken off the list kept its definitions, until the file was edited or the server restarted.
+        //
+        // The parser's inputs and the layer are read HERE, before the parse, and stamped on its
+        // result: a registry or a layer map replaced while the parse runs leaves the document with
+        // the older stamp, and the next load parses it once more. Read after the parse, a stamp could
+        // be newer than the parse it describes, and the document stale for good.
         var contentHash = ContentHasher.Hash(text);
+        var parseInputs = parser.ParseInputs(uri);
+        var (layerRank, layerName) = _layerMap.GetLayer(uri);
         if (!_pendingUris.ContainsKey(uri)
             && Volatile.Read(ref _current).Documents.GetValueOrDefault(uri) is { } indexed
-            && indexed.ContentHash == contentHash)
+            && indexed.ContentHash == contentHash
+            && indexed.ParseInputs == parseInputs)
         {
-            if (!force || indexed.Version == version)
+            // Two things a document is stamped with can change while it stays what a parse would
+            // give. Its version: an open starts a new epoch. Its layer: a project file that gains or
+            // loses a dependency moves every document's rank, and the skip used to return before the
+            // layer was looked at, so an unchanged document kept the rank of the old order.
+            var newEpoch = force && indexed.Version != version;
+            var layerMoved = indexed.LayerRank != layerRank || indexed.LayerName != layerName;
+            if (!newEpoch && !layerMoved)
             {
                 _logger.LogDebug("Skipping re-parse of {Uri}: content unchanged", uri);
                 RaiseIndexChanged(Volatile.Read(ref _current));
@@ -313,10 +334,11 @@ public sealed class GameIndexService : IGameIndexService
             // Unchanged-content open: no re-parse needed, but the stored version must still be
             // re-stamped to the new session's client version - otherwise its subsequent
             // didChanges (v2, v3, ...) are dropped as stale against the previous session's version.
-            if (TryRestampVersion(uri, contentHash, version))
+            if (TryRestamp(uri, contentHash, parseInputs, newEpoch ? version : null, layerRank, layerName))
             {
-                _logger.LogDebug("Re-opened {Uri} unchanged; version epoch reset to v{Version}",
-                    uri, version);
+                _logger.LogDebug(
+                    "{Uri} unchanged; stamped again (new version epoch: {NewEpoch}, layer moved: {LayerMoved})",
+                    uri, newEpoch, layerMoved);
                 RaiseIndexChanged(Volatile.Read(ref _current));
                 return;
             }
@@ -360,15 +382,14 @@ public sealed class GameIndexService : IGameIndexService
         }
 
         // Stamp the owning project layer's precedence (and name) so same-id overrides resolve by
-        // rank and the override hint can name the shadowed layer, plus the content hash for the
-        // unchanged-content fast path above. Rank and name in one read: two lookups can straddle a
-        // reload.
-        var (layerRank, layerName) = _layerMap.GetLayer(uri);
+        // rank and the override hint can name the shadowed layer, plus what the fast path above
+        // compares: the text's hash and the parser's inputs, both as read before the parse.
         newDoc = newDoc with
         {
             LayerRank = layerRank,
             LayerName = layerName,
-            ContentHash = contentHash
+            ContentHash = contentHash,
+            ParseInputs = parseInputs
         };
 
         if (TryDeferToBulk(new PendingOp(newDoc, null, force)))
@@ -403,22 +424,29 @@ public sealed class GameIndexService : IGameIndexService
         RaiseIndexChanged(Volatile.Read(ref _current));
     }
 
-    // CAS-replaces only the stored version of an unchanged document (didOpen epoch reset).
-    // Returns false when the document disappeared or its content changed concurrently, in which
+    // CAS-replaces what is stamped on an unchanged document: its version (a didOpen resets the
+    // epoch; null keeps the one it has) and its layer (a reload moved it). The layer is read per
+    // lookup from the Documents entry, so replacing the entry is all a moved layer needs.
+    // Returns false when the document disappeared or was parsed again concurrently, in which
     // case the caller falls back to a full parse.
-    private bool TryRestampVersion(string uri, long contentHash, int version)
+    private bool TryRestamp(string uri, long contentHash, long parseInputs, int? version, int layerRank,
+        string? layerName)
     {
         GameIndex snapshot, updated;
         do
         {
             snapshot = Volatile.Read(ref _current);
             if (snapshot.Documents.GetValueOrDefault(uri) is not { } current
-                || current.ContentHash != contentHash)
+                || current.ContentHash != contentHash
+                || current.ParseInputs != parseInputs)
                 return false;
-            if (current.Version == version) return true;
+            var stampedVersion = version ?? current.Version;
+            if (current.Version == stampedVersion && current.LayerRank == layerRank && current.LayerName == layerName)
+                return true;
             updated = snapshot with
             {
-                Documents = snapshot.Documents.SetItem(uri, current with { Version = version })
+                Documents = snapshot.Documents.SetItem(uri,
+                    current with { Version = stampedVersion, LayerRank = layerRank, LayerName = layerName })
             };
         } while (Interlocked.CompareExchange(ref _current, updated, snapshot) != snapshot);
 

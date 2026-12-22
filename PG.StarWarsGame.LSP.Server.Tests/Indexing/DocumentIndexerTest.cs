@@ -37,19 +37,20 @@ public sealed class DocumentIndexerTest
         IProjectIndexCache? cache = null,
         params IGameDocumentParser[] parsers)
     {
-        return Build(fs, svc, registry, schema, cache, new LuaApiSchemaProvider([]), parsers);
+        return Build(fs, svc, registry, schema, cache, new LuaApiSchemaProvider([]), null, parsers);
     }
 
     private static (DocumentIndexer Indexer, MetafileRegistrar Registrar) Build(
         MockFileSystem fs, IGameIndexService svc, IFileTypeRegistry registry, ISchemaProvider schema,
         params IGameDocumentParser[] parsers)
     {
-        return Build(fs, svc, registry, schema, null, new LuaApiSchemaProvider([]), parsers);
+        return Build(fs, svc, registry, schema, null, new LuaApiSchemaProvider([]), null, parsers);
     }
 
     private static (DocumentIndexer Indexer, MetafileRegistrar Registrar) Build(
         MockFileSystem fs, IGameIndexService svc, IFileTypeRegistry registry, ISchemaProvider schema,
-        IProjectIndexCache? cache, ILuaApiSchemaProvider luaSchema, params IGameDocumentParser[] parsers)
+        IProjectIndexCache? cache, ILuaApiSchemaProvider luaSchema, IGameWorkspaceHost? host,
+        params IGameDocumentParser[] parsers)
     {
         var fh = new FileHelper(fs);
         var ctx = new EaWXmlContext(fh);
@@ -57,7 +58,7 @@ public sealed class DocumentIndexerTest
             new RegistryWalkStore(), NullLogger<MetafileRegistrar>.Instance);
         var indexer = new DocumentIndexer(fh, svc, cache ?? new NullProjectIndexCache(),
             new ParseableFiles(fh, parsers, ctx), new IndexFingerprints(schema, luaSchema, registry, fh),
-            NullLogger<DocumentIndexer>.Instance);
+            NullLogger<DocumentIndexer>.Instance, host ?? new FakeGameWorkspaceHost());
         return (indexer, registrar);
     }
 
@@ -520,7 +521,7 @@ public sealed class DocumentIndexerTest
         });
         var cache = new FakeProjectIndexCache();
         var (indexer, registrar) = Build(fs, new FakeGameIndexService(), new FileTypeRegistry(),
-            new SchemaProviderBuilder().Build(), cache, new LuaApiSchemaProvider([luaStub]), new FakeParser());
+            new SchemaProviderBuilder().Build(), cache, new LuaApiSchemaProvider([luaStub]), null, new FakeParser());
         var config = ConfigWithLayer(xmlDir, pgproj);
         registrar.Register(config, [root], BaselineIndex.Empty);
 
@@ -999,6 +1000,94 @@ public sealed class DocumentIndexerTest
     {
         var layer = new ProjectLayer(0, "TestMod", [xmlDir], [], [], [], null, pgprojPath);
         return new WorkspaceConfiguration([xmlDir], [], [], [], null) { Layers = [layer] };
+    }
+
+    // ── what left the project ─────────────────────────────────────────────────
+    //
+    // A load only ever added. A project file that dropped a dependency, or named another XML directory,
+    // left the old folder's documents in the index with their definitions and references until the
+    // server stopped.
+
+    private static string UriOf(string path)
+    {
+        return new FileHelper(new MockFileSystem()).PathToFileUri(path);
+    }
+
+    private static GameIndex Holding(params string[] paths)
+    {
+        return GameIndex.Empty with
+        {
+            Documents = paths.Select(UriOf).ToImmutableDictionary(
+                uri => uri,
+                uri => new DocumentIndex(uri, 0, ImmutableArray<GameSymbol>.Empty,
+                    ImmutableArray<GameReference>.Empty))
+        };
+    }
+
+    /// <summary>A project that reads <c>ws/data/xml</c>, where one file is, and an indexer over it.</summary>
+    private static (DocumentIndexer Indexer, WorkspaceConfiguration Config, string Kept, string Left) OverOneFolder(
+        FakeGameIndexService svc, bool layered, IGameWorkspaceHost? host = null)
+    {
+        var root = Root("ws");
+        var xmlDir = Path.Combine(root, "data", "xml");
+        var kept = Path.Combine(xmlDir, "kept.xml");
+        var left = Path.Combine(Root("library"), "data", "xml", "left.xml");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [kept] = new("<Root/>"),
+            // Still on disk: the project stopped reading its folder, nobody deleted the file.
+            [left] = new("<Root/>")
+        });
+        var config = layered
+            ? ConfigWithLayer(xmlDir, Path.Combine(root, "mod.pgproj").Replace('\\', '/'))
+            : new WorkspaceConfiguration([xmlDir], [], [], [], null);
+        var (indexer, registrar) = Build(fs, svc, new FileTypeRegistry(), new SchemaProviderBuilder().Build(),
+            null, new LuaApiSchemaProvider([]), host, new FakeParser());
+        registrar.Register(config, [root], BaselineIndex.Empty);
+        return (indexer, config, kept, left);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexAsync_RemovesADocumentTheProjectNoLongerReads(bool layered)
+    {
+        var svc = new FakeGameIndexService();
+        var (indexer, config, kept, left) = OverOneFolder(svc, layered);
+        svc.Current = Holding(kept, left);
+
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Equal([UriOf(left)], svc.Removals);
+    }
+
+    // The editor keeps an open document in step, and its close puts the saved file back or removes it.
+    [Fact]
+    public async Task IndexAsync_KeepsADocumentThatIsOpenInAnEditor()
+    {
+        var svc = new FakeGameIndexService();
+        var host = new FakeGameWorkspaceHost();
+        var (indexer, config, kept, left) = OverOneFolder(svc, true, host);
+        host.AddOrUpdate(UriOf(left), "<Root/>", 1);
+        svc.Current = Holding(kept, left);
+
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Empty(svc.Removals);
+    }
+
+    // A file created or opened while the load runs is not this load's to judge: it was not there when
+    // the load decided what it reads.
+    [Fact]
+    public async Task IndexAsync_KeepsADocumentThatArrivedWhileTheLoadRan()
+    {
+        var arrived = Path.Combine(Root("elsewhere"), "arrived.xml");
+        var svc = new FakeGameIndexService(GameIndex.Empty, Holding(arrived));
+        var (indexer, config, _, _) = OverOneFolder(svc, true);
+
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Empty(svc.Removals);
     }
 
     // ── WorkspaceHost stays open-documents-only ───────────────────────────────
