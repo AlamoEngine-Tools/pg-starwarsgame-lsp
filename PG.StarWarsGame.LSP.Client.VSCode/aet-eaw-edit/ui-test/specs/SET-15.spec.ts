@@ -15,14 +15,32 @@ import {
 } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 
+/** Whether the extension's status item says how far the validation of the workspace is. */
+async function validationShown(): Promise<boolean> {
+    const texts: string[] = await browser.execute(() =>
+        Array.from(document.querySelectorAll(".statusbar-item")).map((item) => (item.textContent ?? "").trim()),
+    );
+    return texts.some((text) => /EaWEdit LSP: Validating \d+ of \d+ files/.test(text));
+}
+
 describe("SET-15", () => {
     before(async () => {
         await serverReady();
     });
 
-    it("re-validates the workspace with no error", async () => {
+    // The command answers once the validation has started, so the status item is all that says it runs.
+    it("re-validates the workspace with no error, and shows that it runs", async () => {
         await browser.executeWorkbench((vscode) => vscode.commands.executeCommand("aet-eaw-edit.lsp.revalidateWorkspace"));
-        await browser.pause(3_000);
+        await browser.waitUntil(validationShown, {
+            timeout: 30_000,
+            interval: 100,
+            timeoutMsg: "The status bar never showed the validation of the workspace",
+        });
+        await browser.waitUntil(async () => !(await validationShown()), {
+            timeout: 240_000,
+            interval: 1000,
+            timeoutMsg: "The validation of the workspace stayed in the status bar",
+        });
         expect((await notifications()).filter((n) => n.type === "error")).toEqual([]);
     });
 

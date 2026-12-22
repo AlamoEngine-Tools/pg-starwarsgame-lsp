@@ -81,6 +81,7 @@ import {
 import {
     type ClientSpec,
     type LoadingPhase,
+    type WorkspaceValidationProgress,
     clientSpecs,
     diagnosticCollectionNameFor,
     documentSelectorFor,
@@ -92,6 +93,8 @@ import {
     serverLogArgs,
     serverWorkDoneProgress,
     statusText,
+    validationFrom,
+    validationText,
 } from "./projectClientPlan";
 import { isInside, pathKey } from "./pathKey";
 import { onDiskSpelling } from "./onDiskSpelling";
@@ -1360,10 +1363,21 @@ function startProjectClient(
         "aet/previewCacheBuild",
         (progress: PreviewCacheBuildProgress) => cacheBuild.update(progress),
     );
+    // A validation of this project's whole workspace: the status item says how far it is for as
+    // long as the server says it runs.
+    lspClient.onNotification(
+        "aet/workspaceValidation",
+        (progress: WorkspaceValidationProgress) => {
+            project.validation = validationFrom(progress);
+            updateStatus();
+        },
+    );
     lspClient.onDidChangeState((event) => {
         // A server that stopped will send no "ended".
         if (event.newState === State.Stopped) {
             cacheBuild.end();
+            project.validation = undefined;
+            updateStatus();
         }
     });
 
@@ -1438,6 +1452,7 @@ function updateStatus(): void {
             state: p.state,
             phase: p.phase,
             gag: p.gag,
+            validation: p.validation,
         })),
         noProjectFile,
     );
@@ -1470,7 +1485,12 @@ function updateStatus(): void {
         statusItem.tooltip = running
             .map(
                 (p) =>
-                    `${p.spec.name} - ${phaseText({ state: p.state, phase: p.phase }) ?? p.state}`,
+                    `${p.spec.name} - ${
+                        phaseText({ state: p.state, phase: p.phase }) ??
+                        (p.state === "ready" && p.validation !== undefined
+                            ? validationText(p.validation)
+                            : p.state)
+                    }`,
             )
             .join("\n");
     }

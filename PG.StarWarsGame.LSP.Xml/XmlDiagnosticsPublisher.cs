@@ -56,6 +56,11 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     private readonly IAnimationTrackIndex _animationTracks;
     private readonly ITargetGameSource _game;
     private readonly IXmlParseCache _parseCache;
+    private readonly IWorkspaceValidationProgress _progress;
+
+    // One validation of the workspace at a time. The command and the startup setting can both start
+    // one, and two at once would clear each other's results half way.
+    private readonly SemaphoreSlim _sweepTurn = new(1, 1);
 
     /// <summary>
     ///     Every fact source, in registration order - which is the order the facts, and so the
@@ -105,9 +110,11 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         IGameAssetResolver assets,
         IMessageCatalog messages,
         IAnimationTrackIndex animationTracks,
-        ITargetGameSource game)
+        ITargetGameSource game,
+        IWorkspaceValidationProgress progress)
         : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
+        _progress = progress;
         _iconRepack = iconRepack;
         _modelTextures = modelTextures;
         _animationTracks = animationTracks;
@@ -134,7 +141,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
     /// <inheritdoc />
     protected override bool PublishesClosedDocuments => true;
 
-    /// <summary>Documents with a fix-token map; never pruned, so a workspace sweep fills it for every file.</summary>
+    /// <summary>Documents with a fix to offer. A document whose last publish had none holds no entry.</summary>
     public CacheStatistics Snapshot()
     {
         return new CacheStatistics("xml-fixes", _fixCache.Count);
@@ -237,12 +244,35 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
     public async Task RevalidateWorkspaceAsync(CancellationToken ct)
     {
+        await _sweepTurn.WaitAsync(ct);
+        try
+        {
+            ValidateWorkspace(ct);
+        }
+        finally
+        {
+            _sweepTurn.Release();
+        }
+    }
+
+    private void ValidateWorkspace(CancellationToken ct)
+    {
         // Every early return below used to be silent, which is why "no diagnostics anywhere" was
         // indistinguishable from "a handler that did not fire" and took a day of inference from
         // timestamps. Whatever else is true, the log should be able to answer "did it publish?".
         ClearAllPublished();
-        var index = _indexService.Current;
-        _logger.LogInformation("Revalidating {Count} indexed document(s)", index.Documents.Count);
+
+        // The documents as the index holds them now. The index each is validated against is read
+        // when its turn comes: this runs for 11 s to 83 s (measured), long enough for an edit to be
+        // indexed and published under it.
+        //
+        // The index holds every language's documents; reading a Lua script as XML put "No XML
+        // declaration" on each of them.
+        var uris = _indexService.Current.Documents.Keys
+            .Where(uri => Path.GetExtension(uri).Equals(FileExtension, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        _logger.LogInformation("Revalidating {Count} indexed document(s)", uris.Count);
+        using var shown = _progress.Begin(uris.Count);
 
         // Timed by phase, because "the sweep stalls" is not actionable and the three candidates
         // look identical from outside: reading a closed document's text (disk), analysing it
@@ -253,18 +283,21 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
         var swPhase = new Stopwatch();
         long textTicks = 0, publishTicks = 0;
         var done = 0;
+        var visited = 0;
+        var shownPercent = 0;
         var slowestTicks = 0L;
         string? slowestUri = null;
         var published = new HashSet<string>(DocumentUris.Comparer);
 
-        foreach (var uri in index.Documents.Keys)
+        foreach (var uri in uris)
         {
             ct.ThrowIfCancellationRequested();
 
-            // The index holds every language's documents; reading a Lua script as XML put "No XML
-            // declaration" on each of them.
-            if (!Path.GetExtension(uri).Equals(FileExtension, StringComparison.OrdinalIgnoreCase))
-                continue;
+            // Shown by the whole percent, so a workspace of ten thousand files sends a hundred
+            // reports and not ten thousand.
+            var percent = ++visited * 100 / uris.Count;
+            var report = percent > shownPercent;
+            shownPercent = Math.Max(shownPercent, percent);
 
             swPhase.Restart();
             var text = _textSource.GetText(_fileHelper.NormalizeUri(uri))?.Text;
@@ -273,13 +306,15 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             if (text is null)
             {
                 _logger.LogDebug("Revalidate {Uri} skipped: no text available", uri);
+                if (report) shown.Report(visited);
                 continue;
             }
 
             swPhase.Restart();
-            PublishForDocument(uri, text, index);
+            PublishAgainstCurrent(uri, text);
             publishTicks += swPhase.ElapsedTicks;
             published.Add(uri);
+            if (report) shown.Report(visited);
 
             if (swPhase.ElapsedTicks > slowestTicks)
             {
@@ -292,7 +327,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             if (++done % 250 == 0)
                 _logger.LogInformation(
                     "Revalidate progress: {Done}/{Total} document(s) after {Elapsed}ms",
-                    done, index.Documents.Count, swTotal.ElapsedMilliseconds);
+                    done, uris.Count, swTotal.ElapsedMilliseconds);
         }
 
         // A closed file a validation found problems in may be gone since: what this one did not reach
@@ -306,13 +341,10 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             (long)TimeSpan.FromTicks(textTicks).TotalMilliseconds,
             (long)TimeSpan.FromTicks(publishTicks).TotalMilliseconds,
             slowestUri, (long)TimeSpan.FromTicks(slowestTicks).TotalMilliseconds);
-
-        await Task.CompletedTask;
     }
 
     public Task RevalidateDocumentAsync(string uri, CancellationToken ct)
     {
-        var index = _indexService.Current;
         var text = _textSource.GetText(_fileHelper.NormalizeUri(uri))?.Text;
         if (text is null)
         {
@@ -322,7 +354,7 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             return Task.CompletedTask;
         }
 
-        PublishForDocument(uri, text, index);
+        PublishAgainstCurrent(uri, text);
         return Task.CompletedTask;
     }
 
@@ -371,7 +403,12 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
                 fixes[(d.Range.Start.Line, d.Range.Start.Character)] = fixToken;
         }
 
-        _fixCache[normalizedUri] = fixes;
+        // Kept only where there is a fix to offer. A validation of the workspace publishes every
+        // file, and an entry for each stayed for the session, most of them empty.
+        if (fixes.Count > 0)
+            _fixCache[normalizedUri] = fixes;
+        else
+            _fixCache.TryRemove(normalizedUri, out _);
 
         _logger.LogDebug("Publishing {Count} diagnostic(s) for {Uri}", allDiags.Count, uri);
 

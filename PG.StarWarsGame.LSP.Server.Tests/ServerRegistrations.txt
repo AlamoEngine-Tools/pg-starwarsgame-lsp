@@ -74,6 +74,8 @@ PG.StarWarsGame.LSP.Core.Diagnostics.IStoryChainProblemStore
     Singleton factory PG.StarWarsGame.LSP.Server.LiveStoryChainProblemStore
 PG.StarWarsGame.LSP.Core.Diagnostics.IStoryGraphDiagnosticsSource
     Singleton PG.StarWarsGame.LSP.Server.StoryGraphDiagnosticsService
+PG.StarWarsGame.LSP.Core.Diagnostics.IWorkspaceValidationProgress
+    Singleton factory PG.StarWarsGame.LSP.Server.Notifications.NotifiedValidationProgress
 PG.StarWarsGame.LSP.Core.Diagnostics.Suppression.IGlobalSuppressionStore
     Singleton PG.StarWarsGame.LSP.Server.Suppression.GlobalSuppressionStore
 PG.StarWarsGame.LSP.Core.Features.IHoverProvider

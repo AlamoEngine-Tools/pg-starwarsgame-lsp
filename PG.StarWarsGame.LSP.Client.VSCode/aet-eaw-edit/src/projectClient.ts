@@ -11,6 +11,7 @@ import type {
     ClientSpec,
     ClientState,
     LoadingPhase,
+    WorkspaceValidation,
 } from "./projectClientPlan";
 
 /**
@@ -36,6 +37,8 @@ export interface ProjectClient {
     phase?: LoadingPhase;
     /** The line the bar shows in place of the phase for a moment, when a phase drew one. */
     gag?: string;
+    /** How far this server is with a validation of its whole workspace, while one runs. */
+    validation?: WorkspaceValidation;
     /**
      * This server's watchers over directories outside the workspace folders.
      *

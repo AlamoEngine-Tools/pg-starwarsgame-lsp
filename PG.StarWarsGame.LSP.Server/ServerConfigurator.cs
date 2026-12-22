@@ -47,6 +47,7 @@ using PG.StarWarsGame.LSP.Server.Indexing;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
 using PG.StarWarsGame.LSP.Server.Localisation;
 using PG.StarWarsGame.LSP.Server.Localisation.Rows;
+using PG.StarWarsGame.LSP.Server.Notifications;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Project;
 using PG.StarWarsGame.LSP.Core.Project;
@@ -511,6 +512,10 @@ public static class ServerConfigurator
         services.AddSingleton<ISchemaBootstrapper, SchemaBootstrapper>();
         services.AddSingleton<IBaselineBootstrapper, BaselineBootstrapper>();
         services.AddSingleton<IStartupProgress, StartupProgress>();
+        services.AddSingleton<IWorkspaceValidationProgress>(sp => new NotifiedValidationProgress(
+            progress => sp.GetRequiredService<ILanguageServerFacade>()
+                .SendNotification(NotifiedValidationProgress.Notification, progress),
+            sp.GetRequiredService<ILogger<NotifiedValidationProgress>>()));
         services.AddSingleton<IClientRefreshNotifier, ClientRefreshNotifier>();
         services.AddSingleton<IStartupNotifier, StartupNotifier>();
         services.AddSingleton<IUserNotifier, WindowUserNotifier>();

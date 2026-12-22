@@ -764,6 +764,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   listed it went on defining nothing until it was edited or the server restarted, a file taken off a
   registry kept its definitions, and a project that no longer built on a library kept the library's
   files. A change to a registry or to the project file leaves what a start would read
+- **Re-validate Workspace showed nothing while it ran** - the command gave no sign of running for as
+  long as it took, a check that failed on one file ended it for every file after, and a file edited
+  meanwhile could get the problems of its older text back. It shows its progress in the status bar,
+  passes over a file that fails, and validates each file as it is when its turn comes
 
 ### Diagnostic IDs
 

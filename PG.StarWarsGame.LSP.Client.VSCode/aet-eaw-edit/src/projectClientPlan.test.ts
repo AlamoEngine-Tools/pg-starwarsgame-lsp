@@ -17,6 +17,7 @@ import {
     serverLogArgs,
     serverWorkDoneProgress,
     statusText,
+    validationFrom,
     type ClientSpec,
 } from "./projectClientPlan";
 
@@ -686,6 +687,90 @@ describe("statusText", () => {
         );
     });
 
+    // A validation of the whole workspace runs in the background and its command answers at once:
+    // the bar is where the reader sees that it runs, and how far it is.
+    it("says how far a validation of the workspace is", () => {
+        assert.equal(
+            statusText([
+                {
+                    name: "M",
+                    state: "ready",
+                    validation: { done: 120, total: 566 },
+                },
+            ]),
+            "$(loading~spin) EaWEdit LSP: Validating 120 of 566 files",
+        );
+        // In a folder without a project file too: the validation was asked for there as well.
+        assert.equal(
+            statusText(
+                [
+                    {
+                        name: "M",
+                        state: "ready",
+                        validation: { done: 1, total: 2 },
+                    },
+                ],
+                true,
+            ),
+            "$(loading~spin) EaWEdit LSP: Validating 1 of 2 files",
+        );
+        // A server that is not ready says what it is doing first.
+        assert.equal(
+            statusText([
+                {
+                    name: "M",
+                    state: "indexing",
+                    validation: { done: 1, total: 2 },
+                },
+            ]),
+            "$(loading~spin) EaWEdit LSP: Indexing symbols...",
+        );
+    });
+
+    // Every project's server validates its own files: the bar has one item, so it adds them up.
+    it("adds up the validations of several projects", () => {
+        assert.equal(
+            statusText([
+                {
+                    name: "A",
+                    state: "ready",
+                    validation: { done: 10, total: 40 },
+                },
+                {
+                    name: "B",
+                    state: "ready",
+                    validation: { done: 5, total: 60 },
+                },
+                { name: "C", state: "ready" },
+            ]),
+            "$(loading~spin) EaWEdit LSP: Validating 15 of 100 files",
+        );
+        // A project still starting is named first.
+        assert.equal(
+            statusText([
+                {
+                    name: "A",
+                    state: "ready",
+                    validation: { done: 10, total: 40 },
+                },
+                { name: "B", state: "indexing" },
+            ]),
+            "$(loading~spin) EaWEdit LSP: 1 of 2 projects ready - Indexing symbols...",
+        );
+        // One that failed stays named.
+        assert.equal(
+            statusText([
+                {
+                    name: "A",
+                    state: "ready",
+                    validation: { done: 10, total: 40 },
+                },
+                { name: "B", state: "failed" },
+            ]),
+            "$(error) EaWEdit LSP: Validating 10 of 40 files, 1 failed",
+        );
+    });
+
     // The bar showed its check mark the moment the index gate opened, while the campaigns,
     // the translations and the Mod Browser's lists were still being built -
     // two minutes apart on a large mod. A project is ready when those feeds have answered, and
@@ -828,5 +913,20 @@ describe("serverWorkDoneProgress", () => {
         let ended = false;
         serverWorkDoneProgress({ kind: "end" }, () => (ended = true));
         assert.equal(ended, true);
+    });
+});
+
+describe("validationFrom", () => {
+    // The server says how far its validation is with aet/workspaceValidation, and says when it has
+    // ended: a project holds the count only between the two.
+    it("holds the count while the validation runs and lets go when it has ended", () => {
+        assert.deepEqual(
+            validationFrom({ state: "running", done: 3, total: 9 }),
+            { done: 3, total: 9 },
+        );
+        assert.equal(
+            validationFrom({ state: "ended", done: 9, total: 9 }),
+            undefined,
+        );
     });
 });

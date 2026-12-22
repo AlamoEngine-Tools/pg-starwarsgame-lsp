@@ -287,9 +287,48 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
 
     protected void ClearAllPublished()
     {
-        foreach (var uri in _lastPublishedUris)
+        // Under the lock the publish run holds while it reads and replaces this record: cleared
+        // beside a run, the two left it holding what one of them had just emptied.
+        lock (_publishLock)
+        {
+            foreach (var uri in _lastPublishedUris)
+                Publish(EmptyParams(uri));
+            _lastPublishedUris = [];
+        }
+    }
+
+    /// <summary>
+    ///     Publishes one document as a publish run does: under the publish lock, against the index as
+    ///     it is now, and with a failure logged and answered by empty diagnostics. For a publisher that
+    ///     walks the documents itself, as a validation of the whole workspace does.
+    /// </summary>
+    /// <remarks>
+    ///     A walk over every document takes long enough for the index to change under it. Against one
+    ///     snapshot taken at its start, a document edited meanwhile and published against the newer
+    ///     index was overwritten with the result for the older one; outside the lock, the two could
+    ///     publish the same document at once; and without the guard one failing document ended the
+    ///     walk for all that followed.
+    /// </remarks>
+    protected void PublishAgainstCurrent(string uri, string text)
+    {
+        lock (_publishLock)
+        {
+            PublishGuarded(uri, text, _indexService.Current);
+        }
+    }
+
+    private void PublishGuarded(string uri, string text, GameIndex index)
+    {
+        try
+        {
+            PublishForDocument(uri, text, index);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled exception publishing diagnostics for {Uri}; sending empty diagnostics",
+                uri);
             Publish(EmptyParams(uri));
-        _lastPublishedUris = [];
+        }
     }
 
     /// <summary>
@@ -408,16 +447,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 && !related!.Contains(doc.Uri))
                 continue;
 
-            try
-            {
-                PublishForDocument(doc.Uri, doc.Text, index);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Unhandled exception publishing diagnostics for {Uri}; sending empty diagnostics",
-                    doc.Uri);
-                Publish(EmptyParams(doc.Uri));
-            }
+            PublishGuarded(doc.Uri, doc.Text, index);
         }
 
         foreach (var uri in _lastPublishedUris)

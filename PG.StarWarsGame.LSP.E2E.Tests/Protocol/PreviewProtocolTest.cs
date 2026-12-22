@@ -36,7 +36,11 @@ public static class ProblemsView
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            var log = ServerLogMark.Now();
             await fixture.Client.ExecuteCommand(new ExecuteCommandParams { Command = RevalidateWorkspace }, cts.Token);
+            // The command answers once the validation has started; its end is a line in the log.
+            Assert.True(await log.WroteWithinAsync(ServerLogMark.ValidationEnded, TimeSpan.FromMinutes(4), cts.Token),
+                "The validation of the workspace did not end within four minutes.");
             var deadline = DateTime.UtcNow.AddMinutes(4);
             while (DateTime.UtcNow - last < TimeSpan.FromSeconds(5) && DateTime.UtcNow < deadline)
                 await Task.Delay(250, cts.Token);
