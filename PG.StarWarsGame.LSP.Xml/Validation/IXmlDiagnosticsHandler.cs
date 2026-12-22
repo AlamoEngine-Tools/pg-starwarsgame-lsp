@@ -33,7 +33,8 @@ public interface IXmlDiagnosticsHandler
     ///     Most handlers report a single kind of problem and declare it here. A handler that reports
     ///     several distinct kinds sets <see cref="XmlDiagnosticResult.Id" /> per result and declares
     ///     none: there is no one kind it reports, and a default no result uses is a rule that never
-    ///     fires. A result with neither is refused in debug builds (#68).
+    ///     fires. A result with neither is refused wherever <see cref="XmlResultChecks" /> is on: a
+    ///     Debug build and every test project (#68).
     /// </summary>
     DiagnosticId? DefaultId => null;
 

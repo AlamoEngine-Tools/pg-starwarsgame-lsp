@@ -55,7 +55,7 @@ public sealed class XmlDiagnosticsHandlerRegistry : IXmlDiagnosticsHandlerRegist
         {
             return handler.Handle(fact, ctx).Select(r =>
             {
-                XmlResultIdCheck.ThrowIfIdless(handler, r);
+                XmlResultChecks.ThrowIfIdless(handler, r);
                 return r.Id is null && handler.DefaultId is { } id ? r with { Id = id } : r;
             });
         }
