@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Keeps the public project board in step with .github/board/board.json.
 //
-//   node scripts/board-sync.js plan    every change the manifest asks for, nothing written
+//   node scripts/board-sync.js plan    every change the manifest asks for, nothing written; the
+//                                      board is issue-only, so the items of closed pull requests
+//                                      are archived as well
 //   node scripts/board-sync.js check   the same, plus drift only the UI can fix and the issue
 //                                      rules; exits 1 when anything is off
 //   node scripts/board-sync.js apply   makes the changes plan lists, after writing a snapshot of
@@ -339,6 +341,23 @@ function planLabels(manifest, labels, changes, findings) {
     }
 }
 
+// The board is issue-only: a pull request shows through the issue it links. The item of a closed
+// or merged one is archived; an open one stays until it closes.
+function planPullRequestArchive(live) {
+    const pullRequests = live.items.filter(i => i.type === 'PULL_REQUEST' && !i.archived).sort((a, b) => a.number - b.number);
+    const closed = pullRequests.filter(i => i.state !== 'OPEN');
+    const open = pullRequests.filter(i => i.state === 'OPEN').map(i => i.number);
+    const change = closed.length
+        ? {
+            kind: 'items-archive',
+            projectId: live.project.id,
+            items: closed.map(({id, number}) => ({id, number})),
+            lines: [`archive ${closed.length} closed pull request items - ${closed.map(i => `#${i.number}`).join(' ')}`],
+        }
+        : null;
+    return {change, open};
+}
+
 function planChanges(manifest, readme, live) {
     const changes = [];
     const findings = [];
@@ -348,6 +367,8 @@ function planChanges(manifest, readme, live) {
     planViews(manifest, live.project, changes, findings);
     planWorkflows(manifest, live.project, findings);
     planLabels(manifest, live.labels, changes, findings);
+    const archive = planPullRequestArchive(live);
+    if (archive.change) changes.push(archive.change);
     return {changes, findings};
 }
 
@@ -760,17 +781,8 @@ function planMigration(manifest, migration, state, {repository = true} = {}) {
     }
 
     if (migration.archiveClosedPullRequests) {
-        const pullRequests = state.live.items.filter(i => i.type === 'PULL_REQUEST' && !i.archived).sort((a, b) => a.number - b.number);
-        const closed = pullRequests.filter(i => i.state !== 'OPEN');
-        const open = pullRequests.filter(i => i.state === 'OPEN').map(i => i.number);
-        if (closed.length) {
-            changes.push({
-                kind: 'items-archive',
-                projectId: state.live.project.id,
-                items: closed.map(({id, number}) => ({id, number})),
-                lines: [`archive ${closed.length} closed pull request items - ${numbered(closed.map(i => i.number))}`],
-            });
-        }
+        const {change, open} = planPullRequestArchive(state.live);
+        if (change) changes.push(change);
         if (open.length) findings.push({level: 'note', text: 'Open pull request items stay on the board until they close', numbers: open});
     }
     return {changes, findings};

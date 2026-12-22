@@ -638,6 +638,26 @@ test('apply writes labels through REST with the name encoded', () => {
     assert.ok(writes.some(w => w.startsWith('api -X POST repos/AlamoEngine-Tools/pg-starwarsgame-lsp/labels -f name=Cross-Language Support -f color=b48bee')));
 });
 
+test('the plan archives the items of closed and merged pull requests, never an open one', () => {
+    const items = [
+        rawItem({number: 232, type: 'PULL_REQUEST', state: 'MERGED'}),
+        rawItem({number: 233, type: 'PULL_REQUEST', state: 'CLOSED'}),
+        rawItem({number: 234, type: 'PULL_REQUEST', state: 'OPEN'}),
+        rawItem({number: 235, type: 'PULL_REQUEST', state: 'MERGED', archived: true}),
+        rawItem({number: 75, status: STATUS.Backlog}),
+    ];
+    const change = planChanges(manifest(), '# Board\n', live({items})).changes.find(c => c.kind === 'items-archive');
+    assert.deepEqual(change.items, [{id: 'PVTI_232', number: 232}, {id: 'PVTI_233', number: 233}]);
+    assert.equal(change.projectId, 'PVT_kwDOA7mztc4BlpSB');
+});
+
+test('apply archives a closed pull request item through the archive mutation', () => {
+    const {gh, calls} = boardGh({items: [rawItem({number: 232, type: 'PULL_REQUEST', state: 'MERGED'})]});
+    apply({gh, repository: false});
+    const archived = mutationsOf(calls).filter(b => /archiveProjectV2Item/.test(b.query ?? '')).map(b => b.variables.input);
+    assert.deepEqual(archived, [{projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_232'}]);
+});
+
 test('apply on the board only leaves the repository labels alone', () => {
     const {gh, calls} = boardGh();
     const {result} = apply({gh, repository: false});
