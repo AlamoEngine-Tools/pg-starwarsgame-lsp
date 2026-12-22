@@ -25,6 +25,7 @@ const {
     parseArgs,
     validateMigration,
     runMigrate,
+    runRelease,
     assertMigrationGuards,
     MANIFEST,
     MIGRATION_FILE,
@@ -705,9 +706,9 @@ test('applyChanges checks that the options kept their ids after the update', () 
 });
 
 test('parseArgs reads the mode, a project number, --board-only, --snapshot and --apply', () => {
-    assert.deepEqual(parseArgs(['apply', '--project', '7', '--board-only', '--snapshot', 'x.json']), {mode: 'apply', project: 7, repository: false, snapshot: 'x.json', apply: false});
-    assert.deepEqual(parseArgs(['migrate', '--apply']), {mode: 'migrate', project: null, repository: true, snapshot: null, apply: true});
-    assert.deepEqual(parseArgs([]), {mode: 'plan', project: null, repository: true, snapshot: null, apply: false});
+    assert.deepEqual(parseArgs(['apply', '--project', '7', '--board-only', '--snapshot', 'x.json']), {mode: 'apply', project: 7, repository: false, snapshot: 'x.json', apply: false, version: null});
+    assert.deepEqual(parseArgs(['migrate', '--apply']), {mode: 'migrate', project: null, repository: true, snapshot: null, apply: true, version: null});
+    assert.deepEqual(parseArgs([]), {mode: 'plan', project: null, repository: true, snapshot: null, apply: false, version: null});
     assert.throws(() => parseArgs(['apply', '--force']), /--force/);
     assert.throws(() => parseArgs(['apply', '--no-labels']), /--no-labels/);
     assert.throws(() => parseArgs(['plan', '--apply']), /--apply.*migrate/s);
@@ -897,6 +898,104 @@ test('assertMigrationGuards refuses taking the milestone off a scheduled issue',
     const plan = {changes: [{kind: 'milestone-clear', milestone: 'Backlog', numbers: [169]}], findings: []};
     const state = {live: live({items: [rawItem({number: 169, status: STATUS.Planned, milestone: 'Backlog'})]}), milestoneIssues: {Backlog: []}};
     assert.throws(() => assertMigrationGuards(manifest(), plan, state), /#169.*Planned/s);
+});
+
+// ---- release --------------------------------------------------------------------------------
+
+const releaseMilestone = (number, version, state = 'open') => ({number, title: `Release ${version}`, state, open_issues: 0, closed_issues: 0});
+
+function releaseGh({
+    items = [rawItem({number: 470, status: STATUS.Planned, milestone: 'Release 0.6.0'})],
+    milestones = [releaseMilestone(12, '0.6.0'), releaseMilestone(16, '0.10.0'), releaseMilestone(14, '0.7.0'), releaseMilestone(15, '0.5.2', 'closed')],
+    leftovers = [restIssue(470), restIssue(555, 'open', true)],
+    labels = rawLabels(),
+} = {}) {
+    const firstPage = list => joined => (/page=1\b/.test(joined) ? list : []);
+    return fakeGh([
+        noArchivedItems,
+        [/graphql --input/, {data: {updateProjectV2ItemFieldValue: {projectV2Item: {id: 'x'}}}}],
+        [/-X (POST|PATCH|DELETE)/, {}],
+        [/milestones\?state=all/, milestones],
+        [/issues\?milestone=/, firstPage(leftovers)],
+        [/items\(first/, itemsPage(items)],
+        [/projectV2\(number/, rawProject()],
+        [/issues\(first/, {data: {repository: {issues: {pageInfo: {hasNextPage: false, endCursor: null}, nodes: []}}}}],
+        [/labels/, firstPage(labels)],
+        [/releases/, [{tag_name: 'v0.5.2', draft: false}]],
+    ]);
+}
+
+function release(version, {gh, apply = false} = {}) {
+    const written = [];
+    const result = runRelease(manifest(), version, gh, {apply, snapshotPath: 'snap.json', write: (file, text) => written.push([file, JSON.parse(text)]), log: () => {}});
+    return {result, written};
+}
+
+test('release creates the Reported in label, moves the leftovers to the next release by version and closes the milestone', () => {
+    const {result} = release('0.6.0', {gh: releaseGh().gh});
+    assert.deepEqual(result.changes.map(c => c.kind), ['label-create', 'milestone-move', 'milestone-close']);
+    const [label, move, close] = result.changes;
+    assert.deepEqual([label.name, label.color, label.description], ['Reported in 0.6.0', 'e99695', 'Reported against the 0.6.0 release']);
+    assert.deepEqual([move.numbers, move.to, move.title], [[470, 555], 14, 'Release 0.7.0']);
+    assert.equal(close.number, 12);
+    assert.match(formatReport(result), /milestone "Release 0\.6\.0": move 2 open issues to "Release 0\.7\.0" - #470 #555/);
+});
+
+test('the next release is compared as a version: 0.10.0 follows 0.9.0', () => {
+    const {result} = release('0.9.0', {gh: releaseGh({milestones: [releaseMilestone(20, '0.9.0'), releaseMilestone(21, '0.10.0')]}).gh});
+    const move = result.changes.find(c => c.kind === 'milestone-move');
+    assert.deepEqual([move.to, move.title], [21, 'Release 0.10.0']);
+});
+
+test('with no later release milestone the leftovers lose the milestone and their issues go back to Backlog', () => {
+    // An open pull request item still on the board keeps its Status.
+    const items = [rawItem({number: 470, status: STATUS.Planned, milestone: 'Release 0.6.0'}), rawItem({number: 555, type: 'PULL_REQUEST', state: 'OPEN', status: STATUS.Planned})];
+    const {result} = release('0.6.0', {gh: releaseGh({items, milestones: [releaseMilestone(12, '0.6.0'), releaseMilestone(15, '0.5.2', 'closed')]}).gh});
+    assert.deepEqual(result.changes.map(c => c.kind), ['label-create', 'milestone-clear', 'items-status', 'milestone-close']);
+    assert.deepEqual(result.changes[1].numbers, [470, 555]);
+    const status = result.changes[2];
+    assert.deepEqual(status.items, [{id: 'PVTI_470', number: 470}]);
+    assert.deepEqual([status.fieldId, status.optionId, status.optionName], [STATUS_ID, 'bdf92ec6', 'Backlog']);
+});
+
+test('a release whose label exists and whose milestone is closed plans nothing', () => {
+    const labels = [...rawLabels(), {name: 'Reported in 0.6.0', color: 'e99695', description: 'Reported against the 0.6.0 release', archived_at: null}];
+    const {result} = release('0.6.0', {gh: releaseGh({labels, milestones: [releaseMilestone(12, '0.6.0', 'closed')], leftovers: []}).gh});
+    assert.deepEqual(result.changes, []);
+});
+
+test('a release without a milestone is a note and still gets its label', () => {
+    const {result} = release('0.6.0', {gh: releaseGh({milestones: [], leftovers: []}).gh});
+    assert.deepEqual(result.changes.map(c => c.kind), ['label-create']);
+    assert.ok(result.findings.some(f => f.level === 'note' && /Release 0\.6\.0/.test(f.text)));
+});
+
+test('release refuses a version that is not x.y.z', () => {
+    assert.throws(() => release('v0.6.0', {gh: releaseGh().gh}), /v0\.6\.0/);
+});
+
+test('release --apply writes the snapshot, then moves, closes and sets the Status', () => {
+    const {gh, calls} = releaseGh({milestones: [releaseMilestone(12, '0.6.0')]});
+    const {written} = release('0.6.0', {gh, apply: true});
+    assert.deepEqual(written[0][1].leftovers.map(i => i.number), [470, 555]);
+    const writes = restWritesOf(calls).map(c => [c.join(' '), c.input]);
+    assert.ok(writes.some(([w]) => w.startsWith(`api -X POST ${REPO}/labels -f name=Reported in 0.6.0 -f color=e99695`)));
+    assert.ok(writes.some(([w, input]) => w === `api -X PATCH ${REPO}/issues/470 --input -` && input === '{"milestone":null}'));
+    assert.ok(writes.some(([w]) => w === `api -X PATCH ${REPO}/milestones/12 -f state=closed`));
+    const status = mutationsOf(calls).filter(b => /updateProjectV2ItemFieldValue/.test(b.query ?? '')).map(b => b.variables.input);
+    assert.deepEqual(status, [{projectId: 'PVT_kwDOA7mztc4BlpSB', itemId: 'PVTI_470', fieldId: STATUS_ID, value: {singleSelectOptionId: 'bdf92ec6'}}]);
+});
+
+test('release --apply moves the leftovers with the number of the next milestone', () => {
+    const {gh, calls} = releaseGh();
+    release('0.6.0', {gh, apply: true});
+    const moves = restWritesOf(calls).filter(c => /issues\/\d+ --input/.test(c.join(' '))).map(c => c.input);
+    assert.deepEqual(moves, ['{"milestone":14}', '{"milestone":14}']);
+});
+
+test('parseArgs reads release with --version and --apply', () => {
+    assert.deepEqual(parseArgs(['release', '--version', '0.6.0', '--apply']), {mode: 'release', project: null, repository: true, snapshot: null, apply: true, version: '0.6.0'});
+    assert.throws(() => parseArgs(['release', '--version']), /--version/);
 });
 
 test('migrate fails only on a blocked finding', () => {

@@ -12,6 +12,11 @@
 //   node scripts/board-sync.js migrate the one-off data work .github/board/migration.json
 //                                      describes, nothing written; with --apply it is done,
 //                                      after a snapshot as for apply
+//   node scripts/board-sync.js release --version <x.y.z>
+//                                      after a release: the label "Reported in <x.y.z>", the open
+//                                      leftovers of milestone "Release <x.y.z>" moved to the next
+//                                      release milestone (or, without one, to no milestone and
+//                                      back to Backlog), the milestone closed; --apply does it
 //
 //   --project <n>   work on another project of the owner, such as a copy for a rehearsal
 //   --board-only    leave out everything outside the project (labels, milestones, issue
@@ -595,7 +600,10 @@ const UPDATE_FIELD = `mutation($input: UpdateProjectV2FieldInput!) {
   updateProjectV2Field(input: $input) { projectV2Field { ... on ProjectV2SingleSelectField { options { id name } } } }
 }`;
 const UPDATE_VIEW = 'mutation($input: UpdateProjectV2ViewInput!) { updateProjectV2View(input: $input) { clientMutationId } }';
-const ARCHIVE_ITEM = 'mutation($input: ArchiveProjectV2ItemInput!) { archiveProjectV2Item(input: $input) { item { id } } }';
+const UPDATE_ITEM_FIELD = `mutation($input: UpdateProjectV2ItemFieldValueInput!) {
+  updateProjectV2ItemFieldValue(input: $input) { projectV2Item { id } }
+}`;
+const ARCHIVE_ITEM ='mutation($input: ArchiveProjectV2ItemInput!) { archiveProjectV2Item(input: $input) { item { id } } }';
 
 // Runs one write per entry of a grouped change and names the entry a failure stopped at.
 function forEach(list, write) {
@@ -654,6 +662,15 @@ function applyOne(change, gh, repository) {
             return;
         case 'milestone-clear':
             forEach(change.numbers, n => gh(['api', '-X', 'PATCH', `repos/${repository}/issues/${n}`, '--input', '-'], JSON.stringify({milestone: null})));
+            return;
+        case 'milestone-move':
+            forEach(change.numbers, n => gh(['api', '-X', 'PATCH', `repos/${repository}/issues/${n}`, '--input', '-'], JSON.stringify({milestone: change.to})));
+            return;
+        case 'milestone-close':
+            gh(['api', '-X', 'PATCH', `repos/${repository}/milestones/${change.number}`, '-f', 'state=closed']);
+            return;
+        case 'items-status':
+            forEach(change.items, item => mutate(gh, UPDATE_ITEM_FIELD, {projectId: change.projectId, itemId: item.id, fieldId: change.fieldId, value: {singleSelectOptionId: change.optionId}}));
             return;
         case 'milestone-delete':
             gh(['api', '-X', 'DELETE', `repos/${repository}/milestones/${change.number}`]);
@@ -725,14 +742,18 @@ const restIssue = i => ({number: i.number, state: i.state.toUpperCase(), pullReq
 const byNumber = (a, b) => a - b;
 const numbered = numbers => numbers.map(n => `#${n}`).join(' ');
 
+function fetchMilestones(gh, repo) {
+    return restPages(gh, `repos/${repo}/milestones?state=all`)
+        .map(m => ({number: m.number, title: m.title, state: m.state, openIssues: m.open_issues, closedIssues: m.closed_issues}));
+}
+
 function fetchMigrationState(manifest, migration, gh, {repository}) {
     const live = fetchState(manifest, gh);
     const state = {live, milestones: [], milestoneIssues: {}, labelIssues: {}};
     if (!repository) return state;
     const repo = manifest.project.repository;
     if (migration.milestonesToDelete?.length) {
-        state.milestones = restPages(gh, `repos/${repo}/milestones?state=all`)
-            .map(m => ({number: m.number, title: m.title, state: m.state, openIssues: m.open_issues, closedIssues: m.closed_issues}));
+        state.milestones = fetchMilestones(gh, repo);
         for (const title of migration.milestonesToDelete) {
             const milestone = state.milestones.find(m => m.title === title);
             if (milestone) state.milestoneIssues[title] = restPages(gh, `repos/${repo}/issues?milestone=${milestone.number}&state=all`).map(restIssue);
@@ -817,6 +838,96 @@ function runMigrate(manifest, migration, gh, {repository = true, project = null,
     return {...plan, applied};
 }
 
+// ---- release --------------------------------------------------------------------------------
+
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const RELEASE_MILESTONE = /^Release (\d+\.\d+\.\d+)$/;
+
+function compareVersions(a, b) {
+    const [x, y] = [a, b].map(v => v.match(VERSION).slice(1).map(Number));
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
+function fetchReleaseState(manifest, version, gh) {
+    const live = fetchState(manifest, gh);
+    const repo = manifest.project.repository;
+    const milestones = fetchMilestones(gh, repo);
+    const milestone = milestones.find(m => m.title === `Release ${version}`);
+    const leftovers = milestone ? restPages(gh, `repos/${repo}/issues?milestone=${milestone.number}&state=open`).map(restIssue) : [];
+    return {live, milestones, leftovers};
+}
+
+// After a release: its Reported in label, its open leftovers moved to the next release milestone
+// (or to no milestone with the Status before the first scheduled one), and its milestone closed.
+function planRelease(manifest, version, state) {
+    const changes = [];
+    const findings = [];
+
+    const name = `Reported in ${version}`;
+    if (!state.live.labels.some(l => l.name === name)) {
+        const color = (manifest.labels ?? []).find(l => REPORTED_IN.test(l.name))?.color ?? 'e99695';
+        changes.push({kind: 'label-create', name, color, description: `Reported against the ${version} release`, archived: false, lines: [`label: create "${name}"`]});
+    }
+
+    const title = `Release ${version}`;
+    const milestone = state.milestones.find(m => m.title === title);
+    if (!milestone) {
+        findings.push({level: 'note', text: `Milestone "${title}" does not exist; nothing to close`});
+        return {changes, findings};
+    }
+
+    const numbers = state.leftovers.map(i => i.number).sort(byNumber);
+    const next = state.milestones
+        .filter(m => m.state === 'open' && RELEASE_MILESTONE.test(m.title))
+        .map(m => ({...m, version: m.title.match(RELEASE_MILESTONE)[1]}))
+        .filter(m => compareVersions(m.version, version) > 0)
+        .sort((a, b) => compareVersions(a.version, b.version))[0];
+    if (numbers.length && next) {
+        changes.push({kind: 'milestone-move', numbers, to: next.number, title: next.title, lines: [`milestone "${title}": move ${numbers.length} open issues to "${next.title}" - ${numbered(numbers)}`]});
+    } else if (numbers.length) {
+        changes.push({kind: 'milestone-clear', milestone: title, numbers, lines: [`milestone "${title}": take off ${numbers.length} open issues - ${numbered(numbers)}`]});
+        const statusChange = planBackToBacklog(manifest, state, numbers);
+        if (statusChange) changes.push(statusChange);
+    }
+    if (milestone.state === 'open') changes.push({kind: 'milestone-close', number: milestone.number, title, lines: [`milestone "${title}": close milestone ${milestone.number}`]});
+    return {changes, findings};
+}
+
+// The Status an unscheduled issue goes back to: the one just before the first scheduled one.
+function planBackToBacklog(manifest, state, numbers) {
+    const status = manifest.fields.Status;
+    const wanted = status[statusIndex(manifest)(manifest.rules.firstScheduled) - 1];
+    const field = state.live.project.fields.find(f => f.name === 'Status');
+    const option = field.options.find(o => o.name === wanted.name || o.name === wanted.renamedFrom);
+    const issues = new Set(state.leftovers.filter(i => !i.pullRequest).map(i => i.number));
+    const items = state.live.items
+        .filter(i => i.type === 'ISSUE' && !i.archived && issues.has(i.number) && numbers.includes(i.number))
+        .sort((a, b) => a.number - b.number)
+        .map(({id, number}) => ({id, number}));
+    if (!items.length) return null;
+    return {
+        kind: 'items-status',
+        projectId: state.live.project.id,
+        fieldId: field.id,
+        optionId: option.id,
+        optionName: wanted.name,
+        items,
+        lines: [`Status: ${items.length} issues back to ${wanted.name} - ${numbered(items.map(i => i.number))}`],
+    };
+}
+
+function runRelease(manifest, version, gh, {apply = false, project = null, snapshotPath, write = fs.writeFileSync, log = console.log}) {
+    if (!VERSION.test(version ?? '')) fail(`Release version "${version}" is not x.y.z.`);
+    const target = forProject(manifest, project);
+    const state = fetchReleaseState(target, version, gh);
+    const plan = planRelease(target, version, state);
+    if (!apply) return plan;
+    write(snapshotPath, JSON.stringify(state, null, 2));
+    log(`snapshot: ${snapshotPath}`);
+    const applied = applyChanges(plan.changes, {gh, repository: target.project.repository, log});
+    return {...plan, applied};
+}
+
 // ---- report ---------------------------------------------------------------------------------
 
 const HEADINGS = {blocked: 'Blocked', invariant: 'Issue rules', drift: 'Drift the API cannot fix', note: 'Notes'};
@@ -859,7 +970,7 @@ function runGh(args, input) {
 }
 
 function parseArgs(argv) {
-    const args = {mode: 'plan', project: null, repository: true, snapshot: null, apply: false};
+    const args = {mode: 'plan', project: null, repository: true, snapshot: null, apply: false, version: null};
     let modeSeen = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
@@ -868,6 +979,8 @@ function parseArgs(argv) {
             if (!Number.isInteger(args.project)) fail('--project needs a project number.');
         } else if (arg === '--board-only') {
             args.repository = false;
+        } else if (arg === '--version') {
+            args.version = argv[++i] ?? fail('--version needs a release version.');
         } else if (arg === '--apply') {
             args.apply = true;
         } else if (arg === '--snapshot') {
@@ -879,7 +992,7 @@ function parseArgs(argv) {
             modeSeen = true;
         }
     }
-    if (args.apply && args.mode !== 'migrate') fail('--apply belongs to migrate; the apply mode writes by itself.');
+    if (args.apply && !['migrate', 'release'].includes(args.mode)) fail('--apply belongs to migrate and release; the apply mode writes by itself.');
     return args;
 }
 
@@ -889,14 +1002,16 @@ function snapshotFile(args) {
 
 function main(argv) {
     const args = parseArgs(argv);
-    if (!['plan', 'check', 'apply', 'migrate'].includes(args.mode)) fail(`Unknown mode "${args.mode}"; use plan, check, apply or migrate.`);
+    if (!['plan', 'check', 'apply', 'migrate', 'release'].includes(args.mode)) fail(`Unknown mode "${args.mode}"; use plan, check, apply, migrate or release.`);
     const root = path.resolve(__dirname, '..');
     const manifestPath = path.join(root, MANIFEST);
     const manifest = validateManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
     const readme = fs.readFileSync(path.join(path.dirname(manifestPath), manifest.project.readme), 'utf8');
 
     let report;
-    if (args.mode === 'migrate') {
+    if (args.mode === 'release') {
+        report = runRelease(manifest, args.version, runGh, {apply: args.apply, project: args.project, snapshotPath: snapshotFile(args)});
+    } else if (args.mode === 'migrate') {
         const migration = validateMigration(JSON.parse(fs.readFileSync(path.join(root, MIGRATION_FILE), 'utf8')));
         report = runMigrate(manifest, migration, runGh, {repository: args.repository, project: args.project, apply: args.apply, snapshotPath: snapshotFile(args)});
     } else if (args.mode === 'apply') {
@@ -939,6 +1054,8 @@ module.exports = {
     runApply,
     parseArgs,
     MIGRATION_FILE,
+    planRelease,
+    runRelease,
     validateMigration,
     planMigration,
     assertMigrationGuards,
