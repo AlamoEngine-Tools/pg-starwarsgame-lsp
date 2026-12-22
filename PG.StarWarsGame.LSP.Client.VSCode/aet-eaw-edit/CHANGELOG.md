@@ -798,6 +798,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A damaged model file that named no cause** - a model, animation or particle file with a part declared
   close to 2 GB long failed to load with an error that did not say what was wrong with the file. It is
   refused like any other damaged file, with the part and its place in the file
+- **The Lua debugger's port was open to the network** - the debugger's connection to the game listened on
+  every network interface, though it takes only what the game itself sends. For a game on this machine
+  it listens on the loopback address alone
 
 ### Diagnostic IDs
 

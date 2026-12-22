@@ -83,19 +83,19 @@ if (tcpPortArg is not null && int.TryParse(tcpPortArg["--tcp=".Length..], out va
     Console.Error.WriteLine(
         $"[LSP] PID {Environment.ProcessId} listening on TCP port {tcpPort} - connect your LSP client now");
 
-    // Accept one connection at a time; loop so multiple sequential test fixtures can reuse this server process.
-    while (true)
+    // One connection at a time, one after another, so several test fixtures in a row can use this
+    // server process. Runs until the process ends.
+    await TcpSessions.ServeAsync(listener, async (stream, gone) =>
     {
-        var tcpClient = await listener.AcceptTcpClientAsync();
-        Console.Error.WriteLine($"[LSP] Client connected from {tcpClient.Client.RemoteEndPoint}");
-        var stream = tcpClient.GetStream();
-        var server = await LanguageServer.From(options =>
+        // Disposed with its session: the next client gets a server of its own, and this one's
+        // services and the programs it started do not stay behind.
+        using var server = await LanguageServer.From(options =>
             ServerConfigurator.Apply(options
                 .WithInput(stream)
-                .WithOutput(stream), serverOptions, logLevel, fileLogLevel));
-        await server.WaitForExit;
-        Console.Error.WriteLine("[LSP] Client disconnected - waiting for next connection");
-    }
+                .WithOutput(stream), serverOptions, logLevel, fileLogLevel), gone);
+        await server.WaitForExit.WaitAsync(gone);
+    }, Console.Error.WriteLine);
+    return;
 }
 
 {
