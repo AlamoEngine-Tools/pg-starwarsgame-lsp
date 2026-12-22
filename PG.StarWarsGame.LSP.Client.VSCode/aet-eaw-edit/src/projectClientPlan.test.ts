@@ -624,6 +624,24 @@ describe("ownerKey", () => {
 });
 
 describe("statusText", () => {
+    // A mod opened without a project file: the status bar says so for as long as it lasts, since the
+    // offer's notification leaves the screen by itself.
+    it("says a ready server's folder has no project file", () => {
+        assert.equal(
+            statusText([{ name: "M", state: "ready" }], true),
+            "$(warning) EaWEdit LSP: No project file",
+        );
+        // What the server is doing comes first: the folder's state is read once it is ready.
+        assert.equal(
+            statusText([{ name: "M", state: "indexing" }], true),
+            "$(loading~spin) EaWEdit LSP: Indexing symbols...",
+        );
+        assert.equal(
+            statusText([{ name: "M", state: "failed" }], true),
+            "$(error) EaWEdit LSP: Failed to start",
+        );
+    });
+
     // The status bar reads in the editor's language: its texts come from the catalogue.
     it("reads its texts from the catalogue", () => {
         l10n.config({

@@ -410,6 +410,10 @@
         "title": "%command.lsp.newModProject.title%"
       },
       {
+        "command": "aet-eaw-edit.lsp.createProjectFile",
+        "title": "%command.lsp.createProjectFile.title%"
+      },
+      {
         "command": "aet-eaw-edit.lsp.reloadProject",
         "title": "%command.lsp.reloadProject.title%"
       },

@@ -1,6 +1,7 @@
 {
   "command.copyBugReportInfo.title": "EaWEdit: Copy Bug Report Info",
   "command.lsp.convertLocalisationFormat.title": "EaWEdit: Convert Localisation File to Another Format",
+  "command.lsp.createProjectFile.title": "EaWEdit: Create Project File from Folder",
   "command.lsp.debug.forceStartup.title": "EaWEdit: Force LSP Startup",
   "command.lsp.exportLocalisationToDat.title": "EaWEdit: Export Localisation to DAT",
   "command.lsp.importLocalisationProject.title": "EaWEdit: Import Existing Localisation Files",

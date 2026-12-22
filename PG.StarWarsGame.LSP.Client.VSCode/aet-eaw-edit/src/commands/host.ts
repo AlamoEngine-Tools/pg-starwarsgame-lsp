@@ -66,4 +66,11 @@ export interface HostDeps {
     restartServer(): Promise<void>;
     /** Redraws the status bar from the servers' states. */
     updateStatus(): void;
+    /**
+     * Offers a project file to the mod folder the window stands on without one, whatever was
+     * answered earlier this session: what the status bar item does while it says the file is missing.
+     */
+    offerProjectFileAgain(): Promise<void>;
+    /** Writes the project file of the window's first folder from what it holds, without asking. */
+    createProjectFileFromFolder(): Promise<void>;
 }

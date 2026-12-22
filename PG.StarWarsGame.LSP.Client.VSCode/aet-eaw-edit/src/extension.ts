@@ -71,7 +71,12 @@ import {
     projectViewConverters,
     viewProject,
 } from "./projectViewDocuments";
-import { isModFolder, projectOfferDue } from "./modLayout";
+import {
+    isModFolder,
+    offersProject,
+    projectFileMissing,
+    projectOfferDue,
+} from "./modLayout";
 import {
     type ClientSpec,
     type LoadingPhase,
@@ -559,6 +564,15 @@ function viewKey(project: ProjectClient): string {
     return clients.size <= 1 ? "" : project.spec.key;
 }
 let statusItem: vscode.StatusBarItem | undefined;
+
+/** The window's first folder while no project file was found in it: the offer and its command are for it. */
+let projectlessFolder: string | undefined;
+
+/**
+ * The mod folder the window stands on without a project file, unless it was declined for good: what
+ * the status bar says once the server is ready.
+ */
+let folderWithoutProject: string | undefined;
 
 /**
  * The globs the server reacts to on disk. Kept in one place because two watcher sets are built
@@ -1404,6 +1418,13 @@ function updateStatus(): void {
         return;
     }
 
+    // A mod folder without a project file: said here once its server is ready, for as long as it
+    // lasts, and the item offers the file again - the offer's notification leaves the screen by
+    // itself. In every other state the item is where a bug report starts.
+    const noProjectFile =
+        folderWithoutProject !== undefined &&
+        running.length === 1 &&
+        running[0].state === "ready";
     statusItem.text = statusText(
         running.map((p) => ({
             name: p.spec.name,
@@ -1411,7 +1432,20 @@ function updateStatus(): void {
             phase: p.phase,
             gag: p.gag,
         })),
+        noProjectFile,
     );
+    statusItem.backgroundColor = noProjectFile
+        ? new vscode.ThemeColor("statusBarItem.warningBackground")
+        : undefined;
+    statusItem.command = noProjectFile
+        ? {
+              command: projectCommands.OFFER_PROJECT_FILE,
+              title: vscode.l10n.t("Offer a project file"),
+          }
+        : {
+              command: "aet-eaw-edit.copyBugReportInfo",
+              title: vscode.l10n.t("Copy bug report info"),
+          };
     if (running.length === 1) {
         const state = running[0].state;
         if (state === "indexing" || state === "loading") {
@@ -1419,7 +1453,11 @@ function updateStatus(): void {
                 "The server is connected. Language features and the views become complete when loading finishes.",
             );
         } else if (state === "ready") {
-            statusItem.tooltip = undefined;
+            statusItem.tooltip = noProjectFile
+                ? vscode.l10n.t(
+                      "Mod without a project file. Pressing the item offers to create one.",
+                  )
+                : undefined;
         }
     } else {
         statusItem.tooltip = running
@@ -1531,10 +1569,30 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     routeChanges.fire();
     WebviewPanelHost.setProjectCount(clients.size);
     modBrowserProvider?.projectsChanged();
-    updateStatus();
-    if (discovery.projects.length === 0 && folders.length > 0) {
-        void offerProjectFile(folders[0]);
+    projectlessFolder =
+        discovery.projects.length === 0 ? folders[0] : undefined;
+    noteProjectFileState();
+    if (projectlessFolder !== undefined) {
+        void offerProjectFile(projectlessFolder);
     }
+}
+
+/**
+ * Reads again whether the window stands on a mod folder without a project file - after a discovery,
+ * and after the offer was declined for good - and redraws the status bar.
+ */
+function noteProjectFileState(): void {
+    folderWithoutProject =
+        projectlessFolder !== undefined &&
+        projectFileMissing(
+            projectlessFolder,
+            subdirectories,
+            files,
+            stores.projectOfferDeclined.read(),
+        )
+            ? projectlessFolder
+            : undefined;
+    updateStatus();
 }
 
 /** Folders offered a project file this session, so a rediscovery does not ask again. */
@@ -1549,10 +1607,15 @@ function askedAboutProject(): string[] {
  * Offers a project file for a mod opened without one (#295), once: the server writes it from what
  * the folder holds and it opens, so what was guessed is in front of the reader. Its creation
  * restarts the servers like any new `.pgproj`.
+ *
+ * @param again Asked for from the status bar: the offer comes whatever was answered this session.
  */
-async function offerProjectFile(folder: string): Promise<void> {
+async function offerProjectFile(folder: string, again = false): Promise<void> {
     const key = pathKey(folder);
-    if (!projectOfferDue(folder, subdirectories, files, askedAboutProject())) {
+    const due = again
+        ? offersProject(folder, subdirectories, files)
+        : projectOfferDue(folder, subdirectories, files, askedAboutProject());
+    if (!due) {
         return;
     }
     projectOffered.add(key);
@@ -1569,16 +1632,22 @@ async function offerProjectFile(folder: string): Promise<void> {
         never,
     );
     if (choice === never) {
-        stores.projectOfferDeclined.save([
-            ...stores.projectOfferDeclined.read(),
-            key,
-        ]);
+        const declined = stores.projectOfferDeclined.read();
+        if (!declined.includes(key)) {
+            stores.projectOfferDeclined.save([...declined, key]);
+        }
+        // The folder is left without a project file on purpose: the status bar stops saying so.
+        noteProjectFileState();
         return;
     }
     if (choice !== create) {
         return;
     }
+    await createProjectFile(folder);
+}
 
+/** Writes a mod folder's project file from what the folder holds and opens it, or says why not. */
+async function createProjectFile(folder: string): Promise<void> {
     const outcome = await lsp.request("aet/adoptModProject", {
         directory: folder,
     } satisfies AdoptModProjectParams);
@@ -1607,6 +1676,27 @@ async function offerProjectFile(folder: string): Promise<void> {
     await vscode.window.showTextDocument(
         vscode.Uri.file(outcome.value.projectFile),
     );
+}
+
+/**
+ * The command Create Project File from Folder: the window's first folder gets its project file
+ * without being asked first. A folder that has one, the game's folder and a folder that is no mod are
+ * refused by the server, which says why.
+ */
+async function createProjectFileFromFolder(): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (folder === undefined) {
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    vscode.l10n.t("No folder is open"),
+                ),
+            ),
+        );
+        return;
+    }
+    await createProjectFile(folder);
 }
 
 /** The subdirectories of a directory, or undefined when it cannot be read. */
@@ -1887,6 +1977,11 @@ export async function activate(
         stopAllClients,
         restartServer,
         updateStatus,
+        offerProjectFileAgain: () =>
+            projectlessFolder === undefined
+                ? Promise.resolve()
+                : offerProjectFile(projectlessFolder, true),
+        createProjectFileFromFolder,
     };
     whatsNewCommands.register(context, deps);
     luaDebugCommands.register(context, deps);

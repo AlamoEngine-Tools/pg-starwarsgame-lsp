@@ -373,6 +373,9 @@ export function serverWorkDoneProgress(
 /**
  * The status bar text. One client names its own phase; several count the projects ready, name
  * the phase of the first one still busy, and name any that failed or stopped.
+ *
+ * @param noProjectFile The one client serves a mod folder without a project file: once it is
+ * ready the text says so, for as long as that lasts.
  */
 export function statusText(
     clients: readonly {
@@ -381,6 +384,7 @@ export function statusText(
         phase?: LoadingPhase;
         gag?: string;
     }[],
+    noProjectFile = false,
 ): string {
     if (clients.length === 1) {
         switch (clients[0].state) {
@@ -401,7 +405,9 @@ export function statusText(
             case "stopped":
                 return "$(circle-slash) " + l10n.t("EaWEdit LSP: Stopped");
             default:
-                return "$(check) EaWEdit LSP";
+                return noProjectFile
+                    ? "$(warning) " + l10n.t("EaWEdit LSP: No project file")
+                    : "$(check) EaWEdit LSP";
         }
     }
 
