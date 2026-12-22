@@ -11,6 +11,13 @@ namespace PG.StarWarsGame.LSP.Core.Caching;
 
 public static class ProjectIndexSerializer
 {
+    /// <summary>
+    ///     The most a snapshot may inflate to. Measured on 2026-12-22: the largest snapshot of a large mod
+    ///     inflates to 117 MB from 8.7 MB on disk, the game's to 20 MB. The cap is four times the largest,
+    ///     rounded up.
+    /// </summary>
+    public const int InflatedCap = 512 * 1024 * 1024;
+
     public static byte[] Serialize(ProjectIndexSnapshot snapshot)
     {
         var msgpack = MessagePackSerializer.Serialize(snapshot);
@@ -23,18 +30,23 @@ public static class ProjectIndexSerializer
         return ms.ToArray();
     }
 
-    public static ProjectIndexSnapshot? Deserialize(byte[] data)
+    /// <summary>
+    ///     Returns the snapshot, or <see langword="null" /> when it cannot be read or is of another
+    ///     version. The file lies in the project's folder, so it is read as untrusted: see
+    ///     <see cref="UntrustedSnapshot" />.
+    /// </summary>
+    /// <exception cref="SnapshotTooLargeException">
+    ///     The file inflates past <paramref name="cap" />. Thrown where every other damage is a quiet miss:
+    ///     no file this server wrote comes near the cap, so <c>ProjectIndexCache</c> logs it as a warning.
+    /// </exception>
+    public static ProjectIndexSnapshot? Deserialize(byte[] data, int cap = InflatedCap)
     {
         try
         {
-            using var ms = new MemoryStream(data);
-            using var gz = new GZipStream(ms, CompressionMode.Decompress);
-            using var decompressed = new MemoryStream();
-            gz.CopyTo(decompressed);
-            var snapshot = MessagePackSerializer.Deserialize<ProjectIndexSnapshot>(decompressed.ToArray());
+            var snapshot = UntrustedSnapshot.Read<ProjectIndexSnapshot>(data, cap);
             return snapshot.SchemaVersion != ProjectIndexSnapshot.CurrentSchemaVersion ? null : snapshot;
         }
-        catch
+        catch (Exception ex) when (ex is not SnapshotTooLargeException)
         {
             // A damaged snapshot is a miss: ProjectIndexCache logs it with its path and the project is indexed again.
             return null;

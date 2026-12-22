@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers.Binary;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -40,6 +41,23 @@ public sealed class ProjectIndexCacheTest
     }
 
     // ── TryLoad ──────────────────────────────────────────────────────────────
+
+    // A snapshot in a project's folder may have come with a downloaded mod. One that would inflate past
+    // the cap is not read, and the log says so: no snapshot this server wrote comes near the cap.
+    [Fact]
+    public void TryLoad_ASnapshotThatInflatesPastTheCap_GivesNoSnapshotAndAWarning()
+    {
+        var bytes = ProjectIndexSerializer.Serialize(MakeSnapshot());
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^4), ProjectIndexSerializer.InflatedCap + 1u);
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [IndexFile] = new(bytes) });
+        var logger = new RecordingLogger<ProjectIndexCache>();
+
+        Assert.Null(Build(fs, logger: logger).TryLoad(PgprojPath, Key));
+
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains("mymod.01234567.msgpack", line.Message);
+        Assert.IsType<SnapshotTooLargeException>(line.Exception);
+    }
 
     [Fact]
     public void TryLoad_IndexFileMissing_ReturnsNull()

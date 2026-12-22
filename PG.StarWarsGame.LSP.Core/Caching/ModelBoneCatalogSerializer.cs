@@ -12,6 +12,13 @@ namespace PG.StarWarsGame.LSP.Core.Caching;
 /// </summary>
 public static class ModelBoneCatalogSerializer
 {
+    /// <summary>
+    ///     The most a snapshot may inflate to. Measured on 2026-12-22: the largest bone snapshot of a
+    ///     large mod inflates to 4.4 MB, the game's to 1.4 MB. The cap is four times the largest, rounded
+    ///     up.
+    /// </summary>
+    public const int InflatedCap = 32 * 1024 * 1024;
+
     public static byte[] Serialize(ModelBoneCatalogSnapshot snapshot)
     {
         var msgpack = MessagePackSerializer.Serialize(snapshot);
@@ -26,20 +33,20 @@ public static class ModelBoneCatalogSerializer
 
     /// <summary>
     ///     Returns the snapshot, or <see langword="null" /> when it cannot be read or was written
-    ///     by a different extractor version. A miss is never an error - it just means re-extract.
+    ///     by a different extractor version. A miss is never an error - it just means re-extract. The file
+    ///     lies in the project's folder, so it is read as untrusted: see <see cref="UntrustedSnapshot" />.
     /// </summary>
-    public static ModelBoneCatalogSnapshot? Deserialize(byte[] data)
+    /// <exception cref="SnapshotTooLargeException">
+    ///     The file inflates past <paramref name="cap" />; <c>ModelBoneCatalogCache</c> logs it as a warning.
+    /// </exception>
+    public static ModelBoneCatalogSnapshot? Deserialize(byte[] data, int cap = InflatedCap)
     {
         try
         {
-            using var ms = new MemoryStream(data);
-            using var gz = new GZipStream(ms, CompressionMode.Decompress);
-            using var decompressed = new MemoryStream();
-            gz.CopyTo(decompressed);
-            var snapshot = MessagePackSerializer.Deserialize<ModelBoneCatalogSnapshot>(decompressed.ToArray());
+            var snapshot = UntrustedSnapshot.Read<ModelBoneCatalogSnapshot>(data, cap);
             return snapshot.SchemaVersion != ModelBoneCatalogSnapshot.CurrentSchemaVersion ? null : snapshot;
         }
-        catch
+        catch (Exception ex) when (ex is not SnapshotTooLargeException)
         {
             // A damaged snapshot is a miss: ModelBoneCatalogCache logs it with its path and reads the models again.
             return null;

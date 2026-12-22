@@ -1,7 +1,9 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers.Binary;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -22,9 +24,10 @@ public sealed class ModelBoneCatalogCacheTest
     private const string PgprojPath = "/projects/mymod/mymod.pgproj";
     private const string BonesFile = "/projects/mymod/.aetswg/bones/mymod.msgpack";
 
-    private static ModelBoneCatalogCache Build(MockFileSystem fs)
+    private static ModelBoneCatalogCache Build(MockFileSystem fs, ILogger<ModelBoneCatalogCache>? logger = null)
     {
-        return new ModelBoneCatalogCache(new FileHelper(fs), NullLogger<ModelBoneCatalogCache>.Instance);
+        return new ModelBoneCatalogCache(new FileHelper(fs),
+            logger ?? NullLogger<ModelBoneCatalogCache>.Instance);
     }
 
     private static Dictionary<string, ModelCatalogEntry> Bones()
@@ -170,6 +173,27 @@ public sealed class ModelBoneCatalogCacheTest
         });
 
         Assert.Null(Build(fs).TryLoad(PgprojPath, "fp-1"));
+    }
+
+    // A snapshot in a project's folder may have come with a downloaded mod. One that would inflate past
+    // the cap is not read, and the log says so.
+    [Fact]
+    public void TryLoad_ASnapshotThatInflatesPastTheCap_GivesNoSnapshotAndAWarning()
+    {
+        var bytes = ModelBoneCatalogSerializer.Serialize(new ModelBoneCatalogSnapshot
+        {
+            SchemaVersion = ModelBoneCatalogSnapshot.CurrentSchemaVersion,
+            Fingerprint = "fp-1"
+        });
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^4), ModelBoneCatalogSerializer.InflatedCap + 1u);
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [BonesFile] = new(bytes) });
+        var logger = new RecordingLogger<ModelBoneCatalogCache>();
+
+        Assert.Null(Build(fs, logger).TryLoad(PgprojPath, "fp-1"));
+
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains("mymod.msgpack", line.Message);
+        Assert.IsType<SnapshotTooLargeException>(line.Exception);
     }
 
     [Fact]

@@ -1,10 +1,12 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.IO.Compression;
 using MessagePack;
 using PG.StarWarsGame.LSP.Assets.Serialization;
+using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 // ReSharper disable SuggestVarOrType_Elsewhere
@@ -616,6 +618,38 @@ public sealed class BaselineSerializerTest
         var result = BaselineSerializer.Deserialize([]);
 
         Assert.Null(result);
+    }
+
+    // ── a baseline this server did not write ─────────────────────────────────
+    // A baseline comes from a path or an address a setting names, and a workspace may set the path.
+
+    [Fact]
+    public void Deserialize_ABaselineThatInflatesPastTheCap_IsRefused_AndOneWithinItIsRead()
+    {
+        var data = BaselineSerializer.Serialize(BaselineIndex.Empty);
+
+        Assert.NotNull(BaselineSerializer.Deserialize(data, 64 * 1024));
+        Assert.Throws<SnapshotTooLargeException>(() => BaselineSerializer.Deserialize(data, 4));
+    }
+
+    [Fact]
+    public void Deserialize_ABaselineThatDeclaresMoreThanTheCap_IsRefusedBeforeItIsInflated()
+    {
+        var data = BaselineSerializer.Serialize(BaselineIndex.Empty);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(^4), BaselineSerializer.InflatedCap + 1u);
+
+        Assert.Throws<SnapshotTooLargeException>(() => BaselineSerializer.Deserialize(data));
+    }
+
+    [Fact]
+    public void SerializeOver_APreviousFileTooLargeToRead_IsANewBuild()
+    {
+        var previous = BaselineSerializer.Serialize(BaselineIndex.Empty);
+        BinaryPrimitives.WriteUInt32LittleEndian(previous.AsSpan(^4), BaselineSerializer.InflatedCap + 1u);
+
+        var written = BaselineSerializer.SerializeOver(BaselineIndex.Empty, previous);
+
+        Assert.NotNull(BaselineSerializer.Deserialize(written));
     }
 
     // ── Reproducible output ──────────────────────────────────────────────────

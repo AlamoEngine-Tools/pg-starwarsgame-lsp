@@ -779,6 +779,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   installed versions of the extension downloaded over each other's schema. Such a list and such a
   download are refused, the kept files are checked again on every start, and each release keeps a folder
   of its own
+- **Cache files read without a limit** - a mod's folder can bring cache files along, and one made to
+  inflate to gigabytes was read in full. A cache file and a baseline are read up to a limit, and reading
+  one takes about a third less memory
 
 ### Diagnostic IDs
 
