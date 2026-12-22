@@ -789,6 +789,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   unreadable, by a merge conflict for one, was written over with defaults and the one new change at the
   next save. Such a file is kept as it is, nothing is saved to it until it is repaired, and a message
   says so once
+- **A damaged model file that named no cause** - a model, animation or particle file with a part declared
+  close to 2 GB long failed to load with an error that did not say what was wrong with the file. It is
+  refused like any other damaged file, with the part and its place in the file
 
 ### Diagnostic IDs
 
