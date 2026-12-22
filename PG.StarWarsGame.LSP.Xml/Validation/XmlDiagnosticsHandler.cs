@@ -30,7 +30,12 @@ public abstract class XmlDiagnosticsHandler<TFact> : IXmlDiagnosticsHandler
     /// </summary>
     public IEnumerable<XmlDiagnosticResult> Handle(XmlFact fact, DiagnosticsContext ctx)
     {
-        return fact is TFact typed ? Handle(typed, ctx).Select(Stamped) : [];
+        if (fact is not TFact typed) return [];
+
+        // Most calls find nothing: an empty array or list goes back as it is, with no iterator and
+        // no delegate made for it.
+        var results = Handle(typed, ctx);
+        return results is ICollection<XmlDiagnosticResult> { Count: 0 } ? results : results.Select(Stamped);
     }
 
     protected abstract IEnumerable<XmlDiagnosticResult> Handle(TFact fact, DiagnosticsContext ctx);

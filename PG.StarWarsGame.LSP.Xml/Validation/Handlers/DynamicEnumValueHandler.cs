@@ -25,7 +25,9 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.DynamicEnumValue;
 
-    public override XmlValueType? HandledValueType => XmlValueType.DynamicEnumValue;
+    // Every type it reads: a value of a type not named here never reaches this handler.
+    public override IEnumerable<XmlValueType> HandledValueTypes =>
+        [XmlValueType.DynamicEnumValue, .. EnumTokens.ValueTypes];
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {

@@ -771,6 +771,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Problems that waited for the icons of the game** - while the game's icons were fetched, after a start
   or a reload, no file's problems were updated, and a reload of the project waited as well. Neither
   waits for the icons
+- **Checks that ran on values they do not read** - every value of a file went through every check,
+  whatever its type, so the problems of a file took longer to find than they had to. A value goes through
+  the checks of its type, and the checks of a workspace take about a quarter less time
 
 ### Diagnostic IDs
 

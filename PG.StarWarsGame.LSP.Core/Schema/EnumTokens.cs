@@ -20,15 +20,18 @@ public static class EnumTokens
     /// <summary>The separators of a list: the behaviour tags take commas and white space alike.</summary>
     private static readonly char[] ListSeparators = [',', ' ', '\t', '\r', '\n'];
 
+    /// <summary>
+    ///     The value types a tag checked token by token can have. A handler of these checks names them,
+    ///     since a value is offered only to the handlers that name its type.
+    /// </summary>
+    public static IReadOnlyList<XmlValueType> ValueTypes { get; } =
+        [XmlValueType.NameReference, XmlValueType.NameReferenceList, XmlValueType.TypeReferenceList];
+
     /// <summary>Whether the tag's value names members of a schema-fixed enum, token by token.</summary>
     public static bool Applies(XmlTagDefinition tag)
     {
-        return tag is
-        {
-            ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.SchemaFixed,
-            ValueType: XmlValueType.NameReference or XmlValueType.NameReferenceList
-            or XmlValueType.TypeReferenceList
-        };
+        return tag is { ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.SchemaFixed }
+               && ValueTypes.Contains(tag.ValueType);
     }
 
     /// <summary>
