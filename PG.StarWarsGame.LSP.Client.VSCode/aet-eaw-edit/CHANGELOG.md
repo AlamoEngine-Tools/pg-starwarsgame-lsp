@@ -768,6 +768,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   long as it took, a check that failed on one file ended it for every file after, and a file edited
   meanwhile could get the problems of its older text back. It shows its progress in the status bar,
   passes over a file that fails, and validates each file as it is when its turn comes
+- **Problems that waited for the icons of the game** - while the game's icons were fetched, after a start
+  or a reload, no file's problems were updated, and a reload of the project waited as well. Neither
+  waits for the icons
 
 ### Diagnostic IDs
 

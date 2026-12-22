@@ -44,4 +44,9 @@
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Testing\PG.StarWarsGame.LSP.Testing.csproj"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The builders of a mega texture's two files, shared with the tests of the catalogue itself. -->
+        <Compile Include="..\PG.StarWarsGame.LSP.Assets.Tests\Icons\MegaTextureFixture.cs" Link="Icons\MegaTextureFixture.cs"/>
+    </ItemGroup>
+
 </Project>
