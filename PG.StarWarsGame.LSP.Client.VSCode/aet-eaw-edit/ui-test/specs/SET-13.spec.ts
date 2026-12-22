@@ -1,7 +1,10 @@
-// SET-13: an unreachable baseline source falls back to the cached copy; with none cached, the baseline
-// is empty and the bug report says so first. Changing the source restarts the server (#395); a local
-// type with no path yet stops no server - it is reported, the server goes on answering, and the path
-// restarts it on the local copy.
+// SET-13: an unreachable baseline source falls back to the cached copy of that address; with none cached,
+// the baseline is empty and the bug report says so first. Changing the source restarts the server (#395);
+// a local type with no path yet stops no server - it is reported, the server goes on answering, and the
+// path restarts it on the local copy.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { repo } from "../paths.js";
@@ -22,6 +25,18 @@ const type = "aet-eaw-edit.lsp.source.baseline.type";
 const localPath = "aet-eaw-edit.lsp.source.baseline.localPath";
 const INCOMPLETE =
     'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".';
+const UNREACHABLE = "http://127.0.0.1:9/aet-pg-swg-lsp-eaw-baseline.aet";
+
+/**
+ * Where the copy of the file at an address is kept: under the file's name with eight hex digits of the
+ * address's hash before the extension, so that two addresses never share a copy.
+ */
+function cachedCopy(address: string): string {
+    const name = path.basename(new URL(address).pathname);
+    const dot = name.lastIndexOf(".");
+    const key = crypto.createHash("sha256").update(address, "utf8").digest("hex").slice(0, 8);
+    return path.join(os.homedir(), ".aetswg", "baselines", `${name.slice(0, dot)}.${key}${name.slice(dot)}`);
+}
 
 describe("SET-13", () => {
     let logged = 0;
@@ -29,12 +44,14 @@ describe("SET-13", () => {
     before(async () => {
         await serverReady();
         logged = extensionLog().length;
+        // What an earlier start left when the address still answered.
+        fs.mkdirSync(path.dirname(cachedCopy(UNREACHABLE)), { recursive: true });
+        fs.copyFileSync(path.join(repo, "baseline", "eaw", "aet-pg-swg-lsp-eaw-baseline.aet"), cachedCopy(UNREACHABLE));
     });
 
     it("reads the cached copy when the source cannot be reached", async () => {
-        const cached = "http://127.0.0.1:9/aet-pg-swg-lsp-foc-baseline.aet";
-        await setStartupSettings({ [url]: cached });
-        expect(extensionLog()).toContain(`Failed to download baseline from '${cached}'; trying cache`);
+        await setStartupSettings({ [url]: UNREACHABLE });
+        expect(extensionLog()).toContain(`Failed to download baseline from '${UNREACHABLE}'; trying cache`);
         expect(await copyBugReport()).toContain("- Baseline: Cache, custom");
     });
 
@@ -68,5 +85,6 @@ describe("SET-13", () => {
 
     after(async () => {
         await setSettings({ [url]: undefined, [type]: undefined, [localPath]: undefined });
+        fs.rmSync(cachedCopy(UNREACHABLE), { force: true });
     });
 });

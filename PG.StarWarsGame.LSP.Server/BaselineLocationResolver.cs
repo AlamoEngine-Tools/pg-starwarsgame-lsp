@@ -6,7 +6,9 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Assets.Serialization;
 using PG.StarWarsGame.LSP.Core.Configuration;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Versioning;
+using PG.StarWarsGame.LSP.Server.Caching;
 
 namespace PG.StarWarsGame.LSP.Server;
 
@@ -31,7 +33,8 @@ public sealed record BaselineLocation(string Url, string? Tag, BaselineOrigin Or
 
 /// <summary>
 ///     Decides where the baseline comes from, in order: an explicit URL; the newest release inside
-///     the DTO version this server reads; the default branch.
+///     the DTO version this server reads; when the releases cannot be listed, the newest such
+///     release an earlier start has cached; the default branch.
 ///     <para>
 ///         A merge to the baseline repository's <c>main</c> used to publish to every installed
 ///         client, because the server downloaded from <c>refs/heads/main</c>. Released servers now
@@ -52,13 +55,19 @@ public sealed class BaselineLocationResolver
     public static readonly string SupportedRange =
         $">={SerializedBaseline.CurrentSchemaVersion}.0.0 <{SerializedBaseline.CurrentSchemaVersion + 1}.0.0";
 
+    /// <summary>The folder every server of the machine keeps its downloaded baselines and icon packs in.</summary>
+    public static string CacheDir => UserHome.SharedCache("baselines");
+
     private readonly ILogger<BaselineLocationResolver> _logger;
+    private readonly IFileHelper _fileHelper;
     private readonly SchemaReleaseResolver _releases;
     private readonly ConcurrentDictionary<BaselineSourceConfig, Task<BaselineLocation>> _resolved = new();
 
-    public BaselineLocationResolver(SchemaReleaseResolver releases, ILogger<BaselineLocationResolver> logger)
+    public BaselineLocationResolver(SchemaReleaseResolver releases, IFileHelper fileHelper,
+        ILogger<BaselineLocationResolver> logger)
     {
         _releases = releases;
+        _fileHelper = fileHelper;
         _logger = logger;
     }
 
@@ -99,9 +108,34 @@ public sealed class BaselineLocationResolver
             return new BaselineLocation(TagUrl(source.Repository, release.Tag, source.FilePath), release.Tag,
                 BaselineOrigin.Release);
 
+        // No listing - a rate limit, no network - is no reason to read another file than the last
+        // start did: the release it cached is still the release.
+        if (CachedRelease(source) is { } cached)
+        {
+            _logger.LogWarning(
+                "No baseline release of {Repository} could be listed; using the cached release {Tag}",
+                source.Repository, cached);
+            return new BaselineLocation(TagUrl(source.Repository, cached, source.FilePath), cached,
+                BaselineOrigin.Release);
+        }
+
         _logger.LogWarning(
             "No baseline release of {Repository} inside {Range} available; using its default branch",
             source.Repository, SupportedRange);
         return new BaselineLocation(BranchUrl(source.Repository, source.FilePath), null, BaselineOrigin.Branch);
+    }
+
+    /// <summary>
+    ///     The newest release inside the supported range of which the shared cache holds this source's
+    ///     file. A copy counts only under the name its own address gives it, so the same tag of another
+    ///     repository is not taken for it.
+    /// </summary>
+    private string? CachedRelease(BaselineSourceConfig source)
+    {
+        var fs = _fileHelper.FileSystem;
+        var held = DownloadCacheFile.ReleasesOf(fs, CacheDir, DownloadCacheFile.UnkeyedNameFor(source.FilePath))
+            .Where(tag => fs.File.Exists(fs.Path.Combine(CacheDir,
+                DownloadCacheFile.NameFor(TagUrl(source.Repository, tag, source.FilePath), tag))));
+        return SchemaReleaseResolver.NewestInRange(held, SupportedRange);
     }
 }

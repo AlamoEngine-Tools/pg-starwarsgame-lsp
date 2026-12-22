@@ -17,6 +17,12 @@ namespace PG.StarWarsGame.LSP.Schema.Providers;
 /// </summary>
 public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSchemaProvider
 {
+    /// <summary>
+    ///     How many schema files are fetched at once when the cache holds none: about 180 of them,
+    ///     which one after another each waited for the one before it.
+    /// </summary>
+    private const int FetchesAtOnce = 8;
+
     private readonly string _baseUrl;
     private readonly SchemaHttpCache _cache;
     private readonly HttpClient _http;
@@ -133,8 +139,9 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
 
     /// <summary>
     ///     Fetches every listed file, builds the index from them and keeps them in the cache. The files
-    ///     are fetched in <see cref="SchemaManifest.ListedFiles" /> order, the order the cache hashes them
-    ///     in when the manifest carries no hash of its own.
+    ///     are fetched <see cref="FetchesAtOnce" /> at a time and kept in
+    ///     <see cref="SchemaManifest.ListedFiles" /> order, the order the cache hashes them in when the
+    ///     manifest carries no hash of its own.
     /// </summary>
     private async Task FetchAndBuildAsync(SchemaManifest manifest, string indexJson, CancellationToken ct)
     {
@@ -142,13 +149,19 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
             "Building schema index: {TagFileCount} tag files, {TypeFileCount} type files, {EnumFileCount} enum files",
             manifest.Tags.Count, manifest.Types.Count, manifest.Enums.Count);
 
-        var fetchedFiles = new List<(string relativePath, string content)>();
+        var paths = manifest.ListedFiles().ToList();
+        var contents = new string[paths.Count];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, paths.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = FetchesAtOnce, CancellationToken = ct },
+            async (i, token) => contents[i] = await _http.GetStringAsync(_baseUrl + paths[i], token));
+
+        var fetchedFiles = new List<(string relativePath, string content)>(paths.Count);
         var byPath = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var path in manifest.ListedFiles())
+        for (var i = 0; i < paths.Count; i++)
         {
-            var content = await _http.GetStringAsync(_baseUrl + path, ct);
-            fetchedFiles.Add((path, content));
-            byPath[path] = content;
+            fetchedFiles.Add((paths[i], contents[i]));
+            byPath[paths[i]] = contents[i];
         }
 
         Publish(SchemaBuilder.Build(manifest, path => byPath[path], _logger));

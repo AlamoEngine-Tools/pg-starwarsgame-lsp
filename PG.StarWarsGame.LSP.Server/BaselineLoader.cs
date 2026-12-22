@@ -29,7 +29,7 @@ public sealed class BaselineLoader
         _status = status;
     }
 
-    private static string CacheDir => UserHome.SharedCache("baselines");
+    private static string CacheDir => BaselineLocationResolver.CacheDir;
 
     public async Task<BaselineIndex> LoadAsync(BaselineSourceConfig config, CancellationToken ct)
     {
@@ -100,8 +100,8 @@ public sealed class BaselineLoader
         if (location.Tag is { } tag)
             _logger.LogInformation("Baseline release {Tag} of {Repository} resolved", tag, config.Repository);
 
-        return await _download.FetchAsync(url, CacheDir, BaselineSerializer.Deserialize, "baseline", LogLevel.Warning,
-                   ct)
+        return await _download.FetchAsync(url, location.Tag, CacheDir, BaselineSerializer.Deserialize, "baseline",
+                   LogLevel.Warning, ct)
                ?? (BaselineIndex.Empty, StatusAssetSource.Empty);
     }
 }

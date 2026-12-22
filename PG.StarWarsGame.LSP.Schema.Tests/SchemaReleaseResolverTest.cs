@@ -164,6 +164,41 @@ public sealed class SchemaReleaseResolverTest
             resolver.ResolveAsync(Repository, Range, cts.Token));
     }
 
+    /// <summary>The client's timeout ends a listing that never answers, and the caller goes on to what it has cached.</summary>
+    [Fact]
+    public async Task AListingThatNeverAnswers_ResolvesNothing_OnceTheClientsTimeoutIsOver()
+    {
+        var client = new HttpClient(new NeverAnsweringHandler()) { Timeout = TimeSpan.FromMilliseconds(100) };
+        var resolver = new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance);
+
+        Assert.Null(await resolver.ResolveAsync(Repository, ct: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void TheLookupTimeout_IsTenSeconds()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(10), SchemaReleaseResolver.LookupTimeout);
+    }
+
+    [Fact]
+    public void NewestInRange_IsTheHighestVersionInsideTheRange_AndNothingWhenNoneIs()
+    {
+        string[] tags = ["v3.1.0", "v3.4.0", "v4.0.0", "v3.9.0-rc.1", "main"];
+
+        Assert.Equal("v3.4.0", SchemaReleaseResolver.NewestInRange(tags, ">=3.0.0 <4.0.0"));
+        Assert.Null(SchemaReleaseResolver.NewestInRange(tags, ">=5.0.0 <6.0.0"));
+    }
+
+    private sealed class NeverAnsweringHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken ct)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            throw new InvalidOperationException("The delay only ends by cancellation.");
+        }
+    }
+
     // ── the request ──────────────────────────────────────────────────────────
 
     [Fact]

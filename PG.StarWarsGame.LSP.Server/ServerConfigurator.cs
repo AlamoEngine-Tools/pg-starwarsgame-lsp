@@ -542,7 +542,10 @@ public static class ServerConfigurator
                 sp.GetRequiredService<ICrossProcessLock>()));
 
         services.AddHttpClient(nameof(HttpSchemaProvider));
-        services.AddHttpClient(nameof(SchemaReleaseResolver));
+        // A start waits for this listing before it indexes; the downloads keep the client's default,
+        // and a release that is cached is read without one.
+        services.AddHttpClient(nameof(SchemaReleaseResolver),
+            client => client.Timeout = SchemaReleaseResolver.LookupTimeout);
         services.AddHttpClient(nameof(BaselineLoader));
         services.AddHttpClient(nameof(IconPackLoader));
         services.AddHttpClient("LuaSchema");

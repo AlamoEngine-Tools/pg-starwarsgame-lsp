@@ -746,6 +746,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Failures that left no line in the log** - a server settings file that could not be read became the
   defaults, an icon catalogue that could not be built became a mod without icons, and an unreadable entry
   of an archive was skipped, each without a word. Each is logged with its path
+- **A start that stood still on a network without an answer** - a start waited up to 100 seconds for the
+  list of releases before it used what it had, fetched the baseline again on every start, and read the
+  default branch of the baseline whenever the list could not be had. The list gets 10 seconds, a release
+  that was fetched before is read without a request, and a start without the list keeps the release it has
 
 ### Diagnostic IDs
 

@@ -14,6 +14,7 @@ using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Versioning;
+using PG.StarWarsGame.LSP.Server.Caching;
 using PG.StarWarsGame.LSP.Server.Status;
 
 namespace PG.StarWarsGame.LSP.Server.Tests;
@@ -34,6 +35,12 @@ public sealed class BaselineLoaderTest
     private static string CacheDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ".aetswg", "baselines");
+
+    /// <summary>Where the copy of the file at an address is kept.</summary>
+    private static string CacheFile(string url, string? release = null)
+    {
+        return Path.Combine(CacheDir, DownloadCacheFile.NameFor(url, release));
+    }
 
     private static BaselineIndex MakeBaseline()
     {
@@ -200,7 +207,7 @@ public sealed class BaselineLoaderTest
 
         await loader.LoadAsync(config, CancellationToken.None);
 
-        var cacheFile = Path.Combine(CacheDir, "foc-baseline.bin");
+        var cacheFile = CacheFile("https://example.com/foc-baseline.bin");
         Assert.True(fs.File.Exists(cacheFile));
     }
 
@@ -209,7 +216,7 @@ public sealed class BaselineLoaderTest
     {
         var baseline = MakeBaseline();
         var bytes = Serialize(baseline);
-        var cacheFile = Path.Combine(CacheDir, "foc-baseline.bin");
+        var cacheFile = CacheFile("https://example.com/foc-baseline.bin");
         var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [cacheFile] = new(bytes) });
         var handler = new FakeHttpHandler(_ => throw new HttpRequestException("network error"));
         var loader = Build(fs, handler);
@@ -268,7 +275,7 @@ public sealed class BaselineLoaderTest
             { SchemaVersion = SerializedBaseline.CurrentSchemaVersion + 99 });
         var cachedBaseline = MakeBaseline();
         var cachedBytes = Serialize(cachedBaseline);
-        var cacheFile = Path.Combine(CacheDir, "foc-baseline.bin");
+        var cacheFile = CacheFile("https://example.com/foc-baseline.bin");
         var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [cacheFile] = new(cachedBytes) });
         var handler = new FakeHttpHandler(_ =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(staleBytes) });
@@ -301,7 +308,7 @@ public sealed class BaselineLoaderTest
     public async Task LoadAsync_Http_DownloadFails_CacheExists_RecordsCache()
     {
         var recorder = new ServerStatusRecorder();
-        var cacheFile = Path.Combine(CacheDir, "foc-baseline.bin");
+        var cacheFile = CacheFile("https://example.com/foc-baseline.bin");
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
             { [cacheFile] = new(Serialize(MakeBaseline())) });
         var loader = Build(fs, new FakeHttpHandler(_ => throw new HttpRequestException("network error")),
@@ -362,7 +369,7 @@ public sealed class BaselineLoaderTest
         var client = new HttpClient(handler);
         // The same fake answers the release listing; an explicit URL never asks for one.
         var locations = new BaselineLocationResolver(
-            new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance),
+            new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance), new FileHelper(fs),
             NullLogger<BaselineLocationResolver>.Instance);
         return new BaselineLoader(client, locations, new FileHelper(fs),
             logger ?? NullLogger<BaselineLoader>.Instance, recorder ?? new ServerStatusRecorder(),
@@ -370,6 +377,83 @@ public sealed class BaselineLoaderTest
     }
 
     // ── the official source is the newest release ────────────────────────────
+
+    private static HttpResponseMessage Ok(byte[] bytes)
+    {
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+    }
+
+    /// <summary>A release is one file for good: its copy is read, and nothing is asked of the network for it.</summary>
+    [Fact]
+    public async Task Http_ACachedRelease_LoadsWithoutADownload()
+    {
+        var tag = $"v{SerializedBaseline.CurrentSchemaVersion}.1.0";
+        var tagUrl = $"https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-baseline/refs/tags/{tag}/" +
+                     "foc/aet-pg-swg-lsp-foc-baseline.aet";
+        var releases = JsonSerializer.Serialize(new[] { new { tag_name = tag, draft = false, prerelease = false } });
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [CacheFile(tagUrl, tag)] = new(Serialize(MakeBaseline()))
+        });
+        var downloads = 0;
+        var handler = new FakeHttpHandler(request =>
+        {
+            if (request.RequestUri!.ToString().Contains("/releases"))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(releases) };
+            downloads++;
+            return Ok(Serialize(MakeBaseline()));
+        });
+        var recorder = new ServerStatusRecorder();
+
+        var baseline = await Build(fs, handler, recorder: recorder)
+            .LoadAsync(new BaselineSourceConfig(), CancellationToken.None);
+
+        Assert.True(baseline.Symbols.ContainsKey("UNIT_A"));
+        Assert.Equal(0, downloads);
+        Assert.Equal(StatusAssetSource.Cache, recorder.BaselineSource);
+    }
+
+    /// <summary>Two addresses that end in one file name used to share one copy, and the last read answered for both.</summary>
+    [Fact]
+    public async Task Http_TwoAddressesWithOneFileName_KeepTwoCopies()
+    {
+        var fs = new MockFileSystem();
+        var loader = Build(fs, new FakeHttpHandler(_ => Ok(Serialize(MakeBaseline()))));
+
+        foreach (var host in new[] { "one.example.com", "two.example.com" })
+            await loader.LoadAsync(
+                new BaselineSourceConfig { Type = BaselineSourceType.Http, Url = $"https://{host}/foc-baseline.bin" },
+                CancellationToken.None);
+
+        Assert.Equal(2, fs.Directory.GetFiles(CacheDir).Length);
+    }
+
+    [Fact]
+    public async Task Http_DownloadFails_ACopyUnderTheNameOfEarlierVersions_StillLoads()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [Path.Combine(CacheDir, "foc-baseline.bin")] = new(Serialize(MakeBaseline()))
+        });
+        var loader = Build(fs, new FakeHttpHandler(_ => throw new HttpRequestException("network error")));
+
+        var baseline = await loader.LoadAsync(HttpSource, CancellationToken.None);
+
+        Assert.True(baseline.Symbols.ContainsKey("UNIT_A"));
+    }
+
+    [Fact]
+    public async Task Http_Success_ReplacesTheCopyUnderTheNameOfEarlierVersions()
+    {
+        var earlier = Path.Combine(CacheDir, "foc-baseline.bin");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [earlier] = new([0x00]) });
+        var loader = Build(fs, new FakeHttpHandler(_ => Ok(Serialize(MakeBaseline()))));
+
+        await loader.LoadAsync(HttpSource, CancellationToken.None);
+
+        Assert.False(fs.File.Exists(earlier));
+        Assert.True(fs.File.Exists(CacheFile("https://example.com/foc-baseline.bin")));
+    }
 
     [Fact]
     public async Task Http_EmptyUrl_LoadsTheFileAtTheNewestReleasesTag()

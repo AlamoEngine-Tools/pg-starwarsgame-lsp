@@ -44,7 +44,7 @@ public sealed class IconPackLoader
         _status = status;
     }
 
-    private static string CacheDir => UserHome.SharedCache("baselines");
+    private static string CacheDir => BaselineLocationResolver.CacheDir;
 
     public async Task<IconPack> LoadAsync(BaselineSourceConfig config, CancellationToken ct)
     {
@@ -90,12 +90,12 @@ public sealed class IconPackLoader
     {
         // Beside the baseline, at the same release tag the baseline loader resolved - one lookup
         // serves both.
-        var baselineUrl = (await _locations.ResolveAsync(config, ct)).Url;
-        var url = IconPackSerializer.SidecarPathFor(baselineUrl);
+        var location = await _locations.ResolveAsync(config, ct);
+        var url = IconPackSerializer.SidecarPathFor(location.Url);
 
         // A failed download includes the 404 for a baseline published without a sidecar - expected, not
         // alarming, so it is logged quietly.
-        return await _download.FetchAsync(url, CacheDir, IconPackSerializer.Deserialize, "icon pack",
+        return await _download.FetchAsync(url, location.Tag, CacheDir, IconPackSerializer.Deserialize, "icon pack",
                    LogLevel.Debug, ct)
                ?? (IconPack.Empty, StatusAssetSource.Empty);
     }

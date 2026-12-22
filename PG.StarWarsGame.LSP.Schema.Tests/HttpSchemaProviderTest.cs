@@ -69,6 +69,57 @@ public sealed class HttpSchemaProviderTest
         Assert.Equal(3, fake.Requests.Count);
     }
 
+    /// <summary>
+    ///     An empty cache means about 180 files. Fetched one after another, each waited for the one
+    ///     before it; eight at a time is what the host serves without holding a request back.
+    /// </summary>
+    [Fact]
+    public async Task LoadAsync_AnEmptyCache_FetchesItsFilesEightAtATime()
+    {
+        var files = Enumerable.Range(0, 24).Select(i => $"tags/T{i}.yaml").ToArray();
+        var manifest = JsonSerializer.Serialize(new { tags = files, types = Array.Empty<string>() });
+        var handler = new SlowHandler(path => path.EndsWith("_index.json")
+            ? manifest
+            : $"tags:\n  - tag: {Path.GetFileNameWithoutExtension(path)}\n    type: Float\n");
+        var provider = new HttpSchemaProvider(new HttpClient(handler), BaseUrl, NoOpCache(),
+            NullLogger<HttpSchemaProvider>.Instance);
+
+        await provider.LoadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(24, provider.AllTags.Count);
+        Assert.InRange(handler.MostAtOnce, 2, 8);
+    }
+
+    /// <summary>Answers after a short wait, and keeps how many requests were open at once.</summary>
+    private sealed class SlowHandler(Func<string, string> body) : HttpMessageHandler
+    {
+        private int _open;
+        private int _mostAtOnce;
+
+        public int MostAtOnce => _mostAtOnce;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+            CancellationToken ct)
+        {
+            var open = Interlocked.Increment(ref _open);
+            int seen;
+            while (open > (seen = Volatile.Read(ref _mostAtOnce)))
+                Interlocked.CompareExchange(ref _mostAtOnce, open, seen);
+            try
+            {
+                await Task.Delay(20, ct);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(body(request.RequestUri!.AbsolutePath))
+                };
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _open);
+            }
+        }
+    }
+
     [Fact]
     public async Task LoadAsync_AllTagsIndexed()
     {
