@@ -22,14 +22,17 @@ const BASELINE = "aet-pg-swg-lsp-eaw-baseline.aet";
 function copies(name: string, tag: string | null): string[] {
     const dot = name.lastIndexOf(".");
     const [stem, extension] = [name.slice(0, dot), name.slice(dot)];
-    const key = tag === null ? /^[0-9a-f]{8}$/ : new RegExp(`^${tag.replace(/\./g, "\\.")}\\.[0-9a-f]{8}$`);
+    const hash = /^[0-9a-f]{8}$/;
+    // The tag is compared as text, so a release's tag is never read as a pattern.
+    const keyed = (key: string): boolean =>
+        tag === null ? hash.test(key) : key.startsWith(`${tag}.`) && hash.test(key.slice(tag.length + 1));
     if (!fs.existsSync(cacheDir)) {
         return [];
     }
     return fs
         .readdirSync(cacheDir)
         .filter((f) => f.startsWith(`${stem}.`) && f.endsWith(extension))
-        .filter((f) => key.test(f.slice(stem.length + 1, f.length - extension.length)))
+        .filter((f) => keyed(f.slice(stem.length + 1, f.length - extension.length)))
         .map((f) => path.join(cacheDir, f));
 }
 

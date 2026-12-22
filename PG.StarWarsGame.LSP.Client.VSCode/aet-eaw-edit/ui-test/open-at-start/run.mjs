@@ -61,8 +61,10 @@ function writtenSince(before) {
 }
 
 // The line the server writes at Debug level when an open reaches it: the file's address, its version,
-// and whether the load was still running.
-const opened = new RegExp(`didOpen \\S*/${path.basename(file).replace(/\./g, "\\.")} v\\d+: gate (\\w+)`, "i");
+// and whether the load was still running. The pattern is fixed and the name is compared afterwards, so a
+// file's name is never read as a pattern.
+const openLine = /didOpen \S*\/(\S+) v\d+: gate (\w+)/g;
+const openedName = path.basename(file).toLowerCase();
 const results = [];
 for (let start = 1; start <= starts; start++) {
     const storage = path.join(root, String(start));
@@ -77,13 +79,13 @@ for (let start = 1; start <= starts; start++) {
         { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, AET_OPEN_STORAGE: storage }, timeout: 360_000 },
     );
     const log = writtenSince(before);
-    const open = opened.exec(log);
+    const open = [...log.matchAll(openLine)].find((line) => line[1].toLowerCase() === openedName) ?? null;
     const result = {
         start,
         ready: run.status === 0,
         logFound: log.length > 0,
         opened: open !== null,
-        gate: open?.[1] ?? null,
+        gate: open?.[2] ?? null,
     };
     results.push(result);
     console.log(
