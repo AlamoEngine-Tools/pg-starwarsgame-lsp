@@ -615,6 +615,17 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   without their end tags wrote every end tag before the parent's, so each element ended up inside the one
   before it. Each is closed where its indentation shows it ends, or before the next element of its name
   ([#543](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/543))
+- **Unused `require` of a library** - a script that requires a library and the files that library requires
+  itself, and uses only those files, got no finding on the library, and its own `require` of those files was
+  called redundant instead. A used global counts for the `require` that reaches its file in the fewest steps,
+  so the library is reported as unused and the other `require` stays. An unused `require` is faded, and
+  Remove unused require deletes it
+  ([#557](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/557))
+- **A library's tables and variables** - a name a file assigns at its top level, such as a library's table,
+  was not a global of that file. Using one without its `require` got no finding, and a `require` needed only
+  for one could be reported as unused. A loop variable, or a global the script assigns itself, is the
+  script's own and never a library's
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Diagnostic IDs
 

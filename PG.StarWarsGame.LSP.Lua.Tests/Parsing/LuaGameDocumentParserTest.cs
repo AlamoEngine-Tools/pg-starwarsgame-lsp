@@ -188,7 +188,7 @@ public sealed class LuaGameDocumentParserTest
 
         var result = await Build().ParseAsync("file:///s.lua", text, 1, TestContext.Current.CancellationToken);
 
-        var force = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        var force = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal && s.Id != "TaskForce");
         Assert.Equal("MainForce", force.Id);
     }
 
@@ -198,7 +198,7 @@ public sealed class LuaGameDocumentParserTest
         var result = await Build().ParseAsync("file:///s.lua", """Forces = { { "MainForce" } }""", 1,
             TestContext.Current.CancellationToken);
 
-        Assert.DoesNotContain(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        Assert.Equal(["Forces"], result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
     }
 
     private static LuaGameDocumentParser Build()
@@ -260,6 +260,84 @@ public sealed class LuaGameDocumentParserTest
     public async Task ParseAsync_LocalFunction_EmitsNoSymbol()
     {
         var result = await Build().ParseAsync("file:///s.lua", "local function Helper() end", 1,
+            TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+    }
+
+    // ── global assignments (#556) ────────────────────────────────────────────
+
+    /// <summary>
+    ///     A library's table, <c>MissionUtil = {}</c>, is a global the file defines, as much as a
+    ///     global function is: a script using it needs the file required.
+    /// </summary>
+    [Fact]
+    public async Task ParseAsync_TopLevelGlobalAssignment_EmitsLuaGlobalSymbol()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "\nAetUtil = {}", 1,
+            TestContext.Current.CancellationToken);
+
+        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        Assert.Equal("AetUtil", sym.Id);
+        Assert.Null(sym.TypeName);
+        var origin = (FileOrigin)sym.Origin;
+        Assert.Equal((1, (int?)0), (origin.Line, origin.Column));
+    }
+
+    [Fact]
+    public async Task ParseAsync_MultipleAssignment_EmitsOneSymbolPerName()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "First, Second = 1, 2", 1,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["First", "Second"],
+            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task ParseAsync_NameAssignedTwice_EmitsOneSymbolAtTheFirst()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "AetUtil = nil\nAetUtil = {}", 1,
+            TestContext.Current.CancellationToken);
+
+        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        Assert.Equal(0, ((FileOrigin)sym.Origin).Line);
+    }
+
+    [Fact]
+    public async Task ParseAsync_AssignmentToAGlobalFunctionsName_EmitsOnlyTheFunction()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "function Helper() end\nHelper = nil", 1,
+            TestContext.Current.CancellationToken);
+
+        var sym = Assert.Single(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);
+        Assert.Equal(0, ((FileOrigin)sym.Origin).Line);
+    }
+
+    [Fact]
+    public async Task ParseAsync_AssignmentInsideAFunction_EmitsNoSymbol()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "function Definitions()\n  Counter = 1\nend", 1,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Definitions"],
+            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task ParseAsync_FieldAssignment_EmitsNoSymbol()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "AetUtil = {}\nAetUtil.Count = 1\nAetUtil[1] = 2",
+            1, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["AetUtil"],
+            result.Symbols.Where(s => s.Kind == GameSymbolKind.LuaGlobal).Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task ParseAsync_AssignmentToATopLevelLocal_EmitsNoSymbol()
+    {
+        var result = await Build().ParseAsync("file:///s.lua", "local Cache\nCache = {}", 1,
             TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(result.Symbols, s => s.Kind == GameSymbolKind.LuaGlobal);

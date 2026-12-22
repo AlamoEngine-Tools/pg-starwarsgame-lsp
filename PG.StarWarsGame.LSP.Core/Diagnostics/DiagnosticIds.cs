@@ -1714,8 +1714,13 @@ public static class DiagnosticIds
     // Two more that carried no id, missed when 19 and 20 were added: the coverage check skipped
     // every diagnostic built as an argument.
 
-    /// <summary>A <c>require</c> whose file, and every file it requires, defines no global the script uses.</summary>
-    /// <remarks>A hint, since the file may be required for what it does when it runs.</remarks>
+    /// <summary>A <c>require</c> no global the script uses needs.</summary>
+    /// <remarks>
+    ///     A used global counts for the <c>require</c> that reaches a file defining it in the fewest
+    ///     steps, the file required counting as one step and each file it requires in turn as one more,
+    ///     and for each of them on a tie. A hint, since the file may be required for what it does when
+    ///     it runs.
+    /// </remarks>
     [DefaultLevel(DiagnosticLevel.Hint)]
     public static readonly DiagnosticId LuaUnusedRequire = new(DiagnosticGroup.Structure, 21);
 

@@ -89,6 +89,8 @@ public sealed class LuaGameDocumentParser : IGameDocumentParser
                 description));
         }
 
+        CollectGlobalAssignments(root, documentUri, symbols);
+
         // A plan's task forces are globals the engine creates from the TaskForce table, each a
         // TaskForce wrapper, so each name is a symbol defined at the string that declares it.
         foreach (var (name, token) in LuaTaskForceTable.Forces(root))
@@ -103,6 +105,44 @@ public sealed class LuaGameDocumentParser : IGameDocumentParser
         }
 
         return symbols;
+    }
+
+    // A name the file's top level assigns, a library's table such as MissionUtil = {}, is a global the
+    // file defines once it has run. One symbol per name, at its first assignment, and none for a name
+    // a global function or an earlier top-level local already holds. An assignment inside a function
+    // defines the name only when that function runs, so it is not indexed.
+    private static void CollectGlobalAssignments(SyntaxNode root, string documentUri, List<GameSymbol> symbols)
+    {
+        if (root is not CompilationUnitSyntax unit) return;
+        var taken = new HashSet<string>(symbols.Select(s => s.Id), StringComparer.Ordinal);
+
+        foreach (var statement in unit.Statements.Statements)
+        {
+            if (statement is LocalVariableDeclarationStatementSyntax local)
+            {
+                foreach (var name in local.Names) taken.Add(name.Name);
+                continue;
+            }
+
+            if (statement is LocalFunctionDeclarationStatementSyntax localFunction)
+            {
+                taken.Add(localFunction.Name.Name);
+                continue;
+            }
+
+            if (statement is not AssignmentStatementSyntax assignment) continue;
+            foreach (var variable in assignment.Variables)
+            {
+                if (variable is not IdentifierNameSyntax identifier || !taken.Add(identifier.Name)) continue;
+                var position = identifier.GetLocation().GetLineSpan().StartLinePosition;
+                symbols.Add(new GameSymbol(
+                    identifier.Name,
+                    GameSymbolKind.LuaGlobal,
+                    null,
+                    new FileOrigin(documentUri, position.Line, position.Character),
+                    null));
+            }
+        }
     }
 
     private List<GameReference> CollectReferences(SyntaxNode root, string documentUri)

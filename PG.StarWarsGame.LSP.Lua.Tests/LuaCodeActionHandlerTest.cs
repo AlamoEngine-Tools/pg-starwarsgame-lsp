@@ -508,5 +508,29 @@ public sealed class LuaCodeActionHandlerTest
         Assert.Contains(result!, a => a.CodeAction?.Title.Contains("inside") == true);
     }
 
+    // ── unused require quick-fix (#557) ──────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_UnusedRequire_RemovesTheLine()
+    {
+        var diag = new Diagnostic
+        {
+            Code = new DiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
+            Range = new LspRange(new Position(3, 0), new Position(3, 14)),
+            Severity = DiagnosticSeverity.Hint,
+            Message = "require(\"x\") is unused.",
+            Source = AppProperties.LspServerId
+        };
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var action = result!.Single().CodeAction!;
+        Assert.Equal("Remove unused require", action.Title);
+        Assert.True(action.IsPreferred);
+        var edit = action.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new LspRange(new Position(3, 0), new Position(4, 0)), edit.Range);
+        Assert.Equal("", edit.NewText);
+    }
+
     // ── fakes ────────────────────────────────────────────────────────────────
 }

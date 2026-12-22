@@ -645,6 +645,33 @@ public sealed class LuaGlobalScopeAnalyzerTest
         Assert.Empty(result);
     }
 
+    // A library's global that a script names for a value of its own (#556): once a library's table
+    // or variable is a symbol, a loop variable or a script's own global of that name is no use of it.
+    [Theory]
+    [InlineData("for i, planet in pairs(list) do Use(planet) end")]
+    [InlineData("for planet = 1, 3 do Use(planet) end")]
+    [InlineData("function Evaluate()\n  planet = Target.Get_Game_Object()\n  return planet\nend")]
+    public void Analyze_ScriptBindsTheLibraryGlobalsNameItself_NoWarning(string text)
+    {
+        var index = AddCurrentDoc(IndexWithLibGlobal("planet"));
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema, s_fileHelper,
+            TestCatalogues.English);
+
+        Assert.DoesNotContain(result, d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+    }
+
+    [Fact]
+    public void Analyze_ScriptReadsTheLibraryGlobal_StillWarns()
+    {
+        var index = AddCurrentDoc(IndexWithLibGlobal("planet"));
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, "function Evaluate()\n  return planet\nend", index,
+            EmptySchema, s_fileHelper, TestCatalogues.English);
+
+        Assert.Single(result, d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+    }
+
     [Fact]
     public void Analyze_FunctionParameter_SameNameAsOtherFileGlobal_NoWarning()
     {
@@ -1351,4 +1378,118 @@ public sealed class LuaGlobalScopeAnalyzerTest
 
         Assert.Equal(2, result.Count(d => d.Code?.String == DiagnosticIds.LuaRequiredUnderTwoSpellings.ToString()));
     }
+
+    // ── a require only another require's files answer for (#557) ────────────
+
+    private const string BaseUri = "file:///mod/data/scripts/library/aetbase.lua";
+    private const string UtilUri = "file:///mod/data/scripts/library/util/aetutil.lua";
+    private const string SecondUtilUri = "file:///mod/data/scripts/library/util/aetsecond.lua";
+
+    // Base defines Helper. Util defines the table AetUtil and requires base, as does a second utility.
+    private static GameIndex IndexWithUtilOverBase(params DocumentIndex[] more)
+    {
+        var helper = new GameSymbol("Helper", GameSymbolKind.LuaGlobal, null, new FileOrigin(BaseUri, 0, null), null);
+        var util = new GameSymbol("AetUtil", GameSymbolKind.LuaGlobal, null, new FileOrigin(UtilUri, 0, null), null);
+        var documents = GameIndex.Empty.Documents
+            .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
+            .Add(BaseUri, new DocumentIndex(BaseUri, 1, [helper], []))
+            .Add(UtilUri, new DocumentIndex(UtilUri, 1, [util], [], ImmutableArray.Create("aetbase")))
+            .Add(SecondUtilUri, new DocumentIndex(SecondUtilUri, 1, [], [], ImmutableArray.Create("aetbase")));
+        foreach (var doc in more) documents = documents.Add(doc.DocumentUri, doc);
+        return GameIndex.Empty with
+        {
+            Documents = documents,
+            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions
+                .Add("Helper", [helper]).Add("AetUtil", [util])
+        };
+    }
+
+    private static IReadOnlyList<Diagnostic> AnalyzeOverBase(string text, GameIndex? index = null)
+    {
+        return LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index ?? IndexWithUtilOverBase(), EmptySchema,
+            s_fileHelper, TestCatalogues.English);
+    }
+
+    [Fact]
+    public void Analyze_LibraryWhoseNamesTheScriptRequiresDirectly_IsUnused()
+    {
+        const string text = """
+                            require("aetbase")
+                            require("util/aetutil")
+                            Helper()
+                            """;
+
+        var result = AnalyzeOverBase(text);
+
+        var unused = Assert.Single(result);
+        Assert.Equal(DiagnosticIds.LuaUnusedRequire.ToString(), unused.Code?.String);
+        Assert.Equal(1, unused.Range.Start.Line);
+        Assert.Contains("util/aetutil", unused.Message.Text());
+    }
+
+    [Fact]
+    public void Analyze_UnusedLibrary_DoesNotMakeTheDirectRequireRedundant()
+    {
+        const string text = """
+                            require("aetbase")
+                            require("util/aetutil")
+                            Helper()
+                            """;
+
+        var result = AnalyzeOverBase(text);
+
+        Assert.DoesNotContain(result, d => d.Code?.String == DiagnosticIds.LuaRedundantRequire.ToString());
+    }
+
+    [Fact]
+    public void Analyze_NameReachedOnlyThroughALibrary_KeepsItsRequire()
+    {
+        const string text = """
+                            require("util/aetutil")
+                            Helper()
+                            """;
+
+        Assert.Empty(AnalyzeOverBase(text));
+    }
+
+    [Fact]
+    public void Analyze_NameReachedAsCloselyThroughTwoLibraries_KeepsBoth()
+    {
+        const string text = """
+                            require("util/aetutil")
+                            require("util/aetsecond")
+                            Helper()
+                            """;
+
+        Assert.DoesNotContain(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaUnusedRequire.ToString());
+    }
+
+    [Fact]
+    public void Analyze_UsedLibrary_StillMakesTheDirectRequireRedundant()
+    {
+        const string text = """
+                            require("aetbase")
+                            require("util/aetutil")
+                            AetUtil.Do_Thing()
+                            """;
+
+        var result = AnalyzeOverBase(text);
+
+        var redundant = Assert.Single(result, d => d.Code?.String == DiagnosticIds.LuaRedundantRequire.ToString());
+        Assert.Equal(0, redundant.Range.Start.Line);
+    }
+
+    [Fact]
+    public void Analyze_UnusedRequire_IsMarkedUnnecessary()
+    {
+        const string text = """
+                            require("aetbase")
+                            local x = 1
+                            """;
+
+        var unused = Assert.Single(AnalyzeOverBase(text));
+        Assert.Equal([DiagnosticTag.Unnecessary], unused.Tags!);
+    }
+
 }

@@ -371,6 +371,9 @@
   "LUA-37": {
     "open": "{repo}\\eaw"
   },
+  "LUA-38": {
+    "open": "C:\\temp\\aet-test-lua38"
+  },
   "LUA-34": {
     "open": null,
     "extension": false

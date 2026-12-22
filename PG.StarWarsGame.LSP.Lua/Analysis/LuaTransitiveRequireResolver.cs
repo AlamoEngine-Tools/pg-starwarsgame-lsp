@@ -33,4 +33,31 @@ internal static class LuaTransitiveRequireResolver
 
         return visited;
     }
+
+    /// <summary>
+    ///     The file a <c>require</c> loads and every file it requires in turn, each with the number of
+    ///     <c>require</c> steps to it: the file itself 0, what it requires 1, and on.
+    /// </summary>
+    public static IReadOnlyDictionary<string, int> GetDistances(
+        string requiredUri, IReadOnlyDictionary<string, DocumentIndex> allDocuments)
+    {
+        var distances = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [requiredUri] = 0 };
+        var queue = new Queue<string>([requiredUri]);
+
+        while (queue.Count > 0)
+        {
+            var uri = queue.Dequeue();
+            if (!allDocuments.TryGetValue(uri, out var doc) || doc.RequireArgs.IsDefaultOrEmpty) continue;
+
+            foreach (var arg in doc.RequireArgs)
+            {
+                var resolved = LuaRequireResolver.Resolve(arg, allDocuments);
+                if (resolved is null || distances.ContainsKey(resolved)) continue;
+                distances[resolved] = distances[uri] + 1;
+                queue.Enqueue(resolved);
+            }
+        }
+
+        return distances;
+    }
 }

@@ -77,6 +77,9 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         else if (id == DiagnosticIds.LuaDuplicateRequire)
             yield return BuildDeleteLineAction(docUri, d,
                 _messages.Format("LuaCodeAction_RemoveDuplicateRequire"));
+        else if (id == DiagnosticIds.LuaUnusedRequire)
+            yield return BuildDeleteLineAction(docUri, d,
+                _messages.Format("LuaCodeAction_RemoveUnusedRequire"));
         else if (id == DiagnosticIds.LuaEngineUpvalue)
             foreach (var a in BuildUpvalueActions(docUri, d, allDiagnostics))
                 yield return a;
