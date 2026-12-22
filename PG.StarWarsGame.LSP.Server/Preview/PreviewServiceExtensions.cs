@@ -26,6 +26,11 @@ public static class PreviewServiceExtensions
         services.AddSingleton<IDiagnosticsRepublisher>(sp =>
             sp.GetRequiredService<ParticleFileDiagnosticsPublisher>());
 
+        // The model the inspector asks about, parsed once for its detail and every page of its tables.
+        services.AddSingleton<IInspectedModels>(sp => new InspectedModels(
+            sp.GetRequiredService<IGameAssetResolver>(),
+            sp.GetRequiredService<IPreviewAssetFingerprints>()));
+
         // What the preview knows of the files it has served (#436). A watched-file event
         // forgets a file here, and every open preview is then told to ask for its assets
         // again: the ones that did not change come back as "still yours", without bytes.

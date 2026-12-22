@@ -104,99 +104,96 @@ public sealed class GetModelGlbHandler(
 ///     so a matrix taken from it is not a matrix the author has ever seen.
 /// </remarks>
 public sealed class GetModelDetailHandler(
+    IInspectedModels models,
     IGameAssetResolver assets,
     IMessageCatalog messages,
     ILogger<GetModelDetailHandler> logger)
     : IJsonRpcRequestHandler<GetModelDetailParams, GetModelDetailResult>
 {
-    public Task<GetModelDetailResult> Handle(
+    public async Task<GetModelDetailResult> Handle(
         GetModelDetailParams request, CancellationToken cancellationToken)
     {
         var reference = PreviewModelReference.Normalise(request.ModelReference);
         if (string.IsNullOrEmpty(reference))
-            return Task.FromResult(new GetModelDetailResult(null,
-                messages.Format("PreviewHandlers_NoModelWasNamed")));
-
-        var bytes = assets.Read(assets.ModelPath(reference));
-        if (bytes is null)
-            return Task.FromResult(new GetModelDetailResult(null,
-                messages.Format("PreviewHandlers_ModelWasNotFound", reference,
-                    assets.Tiers.Explain(messages))));
+            return new GetModelDetailResult(null, messages.Format("PreviewHandlers_NoModelWasNamed"));
 
         try
         {
-            // Geometry included: the mesh panel reports vertex and triangle counts per mesh, and
-            // SkipGeometry would leave every one of them at zero.
-            var model = AloModelReader.Read(bytes);
+            // Not on the thread the request arrived on: reading and parsing a large model takes a
+            // tenth of a second, and every other request waited for it.
+            var detail = await Task.Run(
+                () => models.Read(reference) is { } model ? PreviewModelDetail.From(reference, model) : null,
+                CancellationToken.None);
 
-            return Task.FromResult(new GetModelDetailResult(PreviewModelDetail.From(reference, model)));
+            return detail is null
+                ? new GetModelDetailResult(null,
+                    messages.Format("PreviewHandlers_ModelWasNotFound", reference, assets.Tiers.Explain(messages)))
+                : new GetModelDetailResult(detail);
         }
         catch (AloFormatException e)
         {
-            return Task.FromResult(new GetModelDetailResult(null,
-                messages.Format("PreviewHandlers_CouldNotBeRead", reference, e.Message)));
+            return new GetModelDetailResult(null,
+                messages.Format("PreviewHandlers_CouldNotBeRead", reference, e.Message));
         }
         catch (Exception e)
         {
             logger.LogWarning(e, "Unexpected failure reading detail for {Model}", reference);
-            return Task.FromResult(new GetModelDetailResult(null,
-                messages.Format("PreviewHandlers_CouldNotBeInspected", reference,
-                    e.Message)));
+            return new GetModelDetailResult(null,
+                messages.Format("PreviewHandlers_CouldNotBeInspected", reference, e.Message));
         }
     }
 }
 
 /// <summary>Serves one page of one sub-mesh's vertices, faces or bone mapping.</summary>
 /// <remarks>
-///     Read fresh from the file on every request rather than cached. The alternative is holding a
-///     parsed model per open preview for a table almost nobody opens, and the read is a few
-///     milliseconds against a memory cost that would last as long as the panel does.
+///     Every page comes off the one parse <see cref="IInspectedModels" /> keeps while a table is paged
+///     through. A model per open preview is not held: one model, let go when nothing asks for it.
 /// </remarks>
 public sealed class GetSubMeshGeometryHandler(
+    IInspectedModels models,
     IGameAssetResolver assets,
     IMessageCatalog messages,
     ILogger<GetSubMeshGeometryHandler> logger)
     : IJsonRpcRequestHandler<GetSubMeshGeometryParams, GetSubMeshGeometryResult>
 {
-    public Task<GetSubMeshGeometryResult> Handle(
+    public async Task<GetSubMeshGeometryResult> Handle(
         GetSubMeshGeometryParams request, CancellationToken cancellationToken)
     {
         var reference = PreviewModelReference.Normalise(request.ModelReference);
         if (string.IsNullOrEmpty(reference))
-            return Task.FromResult(new GetSubMeshGeometryResult(null,
-                messages.Format("PreviewHandlers_NoModelWasNamed")));
-
-        var bytes = assets.Read(assets.ModelPath(reference));
-        if (bytes is null)
-            return Task.FromResult(new GetSubMeshGeometryResult(null,
-                messages.Format("PreviewHandlers_ModelWasNotFound", reference,
-                    assets.Tiers.Explain(messages))));
+            return new GetSubMeshGeometryResult(null, messages.Format("PreviewHandlers_NoModelWasNamed"));
 
         try
         {
-            var model = AloModelReader.Read(bytes);
+            // Not on the thread the request arrived on, like the detail.
+            var page = await Task.Run(
+                () => models.Read(reference) is { } model
+                    ? PreviewSubMeshGeometry.From(reference, model, request.MeshIndex, request.SubMeshIndex,
+                        request.Table, request.Offset, request.Count, messages)
+                    : null,
+                CancellationToken.None);
 
-            return Task.FromResult(new GetSubMeshGeometryResult(PreviewSubMeshGeometry.From(
-                reference, model, request.MeshIndex, request.SubMeshIndex, request.Table,
-                request.Offset, request.Count, messages)));
+            return page is null
+                ? new GetSubMeshGeometryResult(null,
+                    messages.Format("PreviewHandlers_ModelWasNotFound", reference, assets.Tiers.Explain(messages)))
+                : new GetSubMeshGeometryResult(page);
         }
         catch (ArgumentOutOfRangeException e)
         {
             // The panel asked about something this model does not have - a stale request after a
             // reload, most likely. Its own words say which part did not add up.
-            return Task.FromResult(new GetSubMeshGeometryResult(null, e.Message));
+            return new GetSubMeshGeometryResult(null, e.Message);
         }
         catch (AloFormatException e)
         {
-            return Task.FromResult(new GetSubMeshGeometryResult(null,
-                messages.Format("PreviewHandlers_CouldNotBeRead", reference, e.Message)));
+            return new GetSubMeshGeometryResult(null,
+                messages.Format("PreviewHandlers_CouldNotBeRead", reference, e.Message));
         }
         catch (Exception e)
         {
             logger.LogWarning(e, "Unexpected failure reading geometry for {Model}", reference);
-            return Task.FromResult(new GetSubMeshGeometryResult(null,
-                messages.Format("PreviewHandlers_CouldNotBeInspected", reference,
-                    e.Message)));
+            return new GetSubMeshGeometryResult(null,
+                messages.Format("PreviewHandlers_CouldNotBeInspected", reference, e.Message));
         }
     }
 }

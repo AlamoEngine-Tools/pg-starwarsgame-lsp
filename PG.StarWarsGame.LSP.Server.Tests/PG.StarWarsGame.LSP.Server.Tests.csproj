@@ -47,6 +47,8 @@
     <ItemGroup>
         <!-- The builders of a mega texture's two files, shared with the tests of the catalogue itself. -->
         <Compile Include="..\PG.StarWarsGame.LSP.Assets.Tests\Icons\MegaTextureFixture.cs" Link="Icons\MegaTextureFixture.cs"/>
+        <!-- The builders of a model file, shared with the tests of the model reader itself. -->
+        <Compile Include="..\PG.StarWarsGame.LSP.Assets.Tests\Models\AloChunkFixture.cs" Link="Preview\AloChunkFixture.cs"/>
     </ItemGroup>
 
 </Project>

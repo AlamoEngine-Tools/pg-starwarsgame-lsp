@@ -801,6 +801,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **The Lua debugger's port was open to the network** - the debugger's connection to the game listened on
   every network interface, though it takes only what the game itself sends. For a game on this machine
   it listens on the loopback address alone
+- **The model inspector held up the editor on a large model** - the inspector and each page of a mesh's
+  table read the whole model while every other request waited, and a table read it again for every page.
+  A table's pages come from one read, and other requests go on in the meantime
 
 ### Diagnostic IDs
 

@@ -266,6 +266,8 @@ PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserOutlines
     Singleton PG.StarWarsGame.LSP.Server.ModBrowser.ModBrowserOutlines
 PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
     Singleton PG.StarWarsGame.LSP.Server.ModBrowser.StoryOutlineSource
+PG.StarWarsGame.LSP.Server.Preview.IInspectedModels
+    Singleton factory PG.StarWarsGame.LSP.Server.Preview.InspectedModels
 PG.StarWarsGame.LSP.Server.Preview.IModelGlbConverter
     Singleton PG.StarWarsGame.LSP.Server.Preview.ModelGlbConverter
 PG.StarWarsGame.LSP.Server.Preview.IPreviewAssetFingerprints
