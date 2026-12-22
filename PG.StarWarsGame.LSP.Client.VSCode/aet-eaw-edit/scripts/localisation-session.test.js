@@ -11,14 +11,12 @@
 
 const assert = require("node:assert/strict");
 const { describe, it } = require("node:test");
-const fs = require("node:fs");
 const path = require("node:path");
 
+const { sourceText } = require("./sourceText");
+
 const src = path.join(__dirname, "..", "src");
-const read = (name) => {
-    const file = path.join(src, name);
-    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-};
+const read = (name) => sourceText(path.join(src, name));
 
 const session = read("localisationSession.ts");
 const panel = read("modBrowserPanel.ts");

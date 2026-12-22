@@ -16,10 +16,12 @@ const { describe, it } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { sourceText } = require("./sourceText");
+
 const webview = path.join(__dirname, "..", "src", "webview");
 const graphDir = path.join(webview, "storyGraph");
 
-const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+const read = sourceText;
 
 /** Every module of the graph, the editor's included, tests left out. */
 function graphModules(dir = graphDir) {
