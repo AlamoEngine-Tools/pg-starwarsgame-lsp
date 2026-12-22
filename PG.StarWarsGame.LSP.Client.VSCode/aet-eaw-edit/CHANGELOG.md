@@ -322,6 +322,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `.aetswg/local/view.state.json`, which the generated `.aetswg/.gitignore` excludes. Values stored by an
   earlier version are carried over on the first start
   ([#505](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/505))
+- **Add a missing `require`** - a global used from a library the script does not require offers Add require,
+  which writes the `require` after the script's last one. The name is the spelling the project's scripts
+  already require the file by, since the game loads a file once per spelling
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Fixes
 

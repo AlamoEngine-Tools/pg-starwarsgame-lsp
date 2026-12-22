@@ -4,6 +4,7 @@
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
+using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
@@ -62,7 +63,7 @@ internal static class LuaGlobalScopeAnalyzer
         EmitMissingRequireDiagnostics(
             root, documentUri, index, schemaProvider,
             locallyBound, transitiveRequiredUris, sharedUris, new Requirers(index.Documents),
-            diagnostics, messages);
+            InsertionPoint(tree, requireCalls), diagnostics, messages);
 
         // Phase 4: unused-require diagnostics (each used global counts for its closest require).
         var unusedUris = EmitUnusedRequireDiagnostics(requireCalls, usedIdentifiers, index, diagnostics, messages);
@@ -125,6 +126,7 @@ internal static class LuaGlobalScopeAnalyzer
         IReadOnlySet<string> requiredUris,
         IReadOnlySet<string> sharedUris,
         Requirers requirers,
+        RequireInsertion insertAt,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
         // Build a map from LuaGlobal name → defining URIs (library/dependency files only).
@@ -167,11 +169,58 @@ internal static class LuaGlobalScopeAnalyzer
                 Range = new LspRange(
                     new LspPosition(start.Line, start.Character),
                     new LspPosition(end.Line, end.Character)),
-                Source = AppProperties.LspServerId
+                Source = AppProperties.LspServerId,
+                Data = AddRequireData(defUris, index, insertAt)
             });
         }
     }
 
+    /// <summary>
+    ///     Where a new <c>require</c> goes: on the line after the script's last top-level
+    ///     <c>require</c>, at the end of that line behind a line break when nothing follows it, and at
+    ///     the top of a script that has none.
+    /// </summary>
+    private static RequireInsertion InsertionPoint(SyntaxTree tree, List<RequireCall> requireCalls)
+    {
+        var ends = requireCalls
+            .Select(r => r.Node.Ancestors().OfType<StatementSyntax>().FirstOrDefault())
+            .Where(statement => statement?.Parent?.Parent is CompilationUnitSyntax)
+            .Select(statement => statement!.GetLocation().GetLineSpan().EndLinePosition)
+            .ToList();
+        if (ends.Count == 0) return new RequireInsertion(0, 0, "");
+
+        var last = ends.MaxBy(end => end.Line);
+        return last.Line + 1 < tree.GetText().Lines.Count
+            ? new RequireInsertion(last.Line + 1, 0, "")
+            : new RequireInsertion(last.Line, last.Character, "\n");
+    }
+
+    /// <summary>
+    ///     The quick fix's data: where the <c>require</c> goes and, for each file defining the global,
+    ///     the name to require it by. Null when no defining file has a name the game loads it by.
+    /// </summary>
+    private static JObject? AddRequireData(List<string> definingUris, GameIndex index, RequireInsertion insertAt)
+    {
+        var names = definingUris
+            .Select(uri => LuaRequireResolver.SpellingFor(uri, index.Documents))
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.Count == 0) return null;
+
+        return new JObject
+        {
+            ["addRequire"] = new JObject
+            {
+                ["line"] = insertAt.Line,
+                ["character"] = insertAt.Character,
+                ["prefix"] = insertAt.Prefix,
+                ["names"] = new JArray(names.Cast<object>().ToArray())
+            }
+        };
+    }
+
+    private readonly record struct RequireInsertion(int Line, int Character, string Prefix);
 
     /// <summary>The Lua globals the given files define, whether shared or not.</summary>
     private static HashSet<string> NamesDefinedIn(GameIndex index, HashSet<string> files)

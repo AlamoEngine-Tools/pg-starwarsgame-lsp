@@ -55,6 +55,26 @@ internal static class LuaRequireResolver
             string.Equals(Resolve(name, documents), documentUri, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>
+    ///     The name to write in a new <c>require</c> of <paramref name="documentUri" />: the spelling
+    ///     the project's scripts already require it by, the most used first, else
+    ///     <see cref="NameFor" />. The game loads a file once per spelling, so a second spelling would
+    ///     run it again.
+    /// </summary>
+    public static string? SpellingFor(string documentUri, IReadOnlyDictionary<string, DocumentIndex> documents)
+    {
+        var used = documents.Values
+            .Where(doc => !doc.RequireArgs.IsDefaultOrEmpty)
+            .SelectMany(doc => doc.RequireArgs)
+            .Where(arg => string.Equals(Resolve(arg, documents), documentUri, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(arg => arg, StringComparer.Ordinal)
+            .OrderByDescending(spelling => spelling.Count())
+            .ThenBy(spelling => spelling.Key, StringComparer.Ordinal)
+            .Select(spelling => spelling.Key)
+            .FirstOrDefault();
+        return used ?? NameFor(documentUri, documents);
+    }
+
     private static Dictionary<string, List<DocumentIndex>> Index(IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var byGamePath = new Dictionary<string, List<DocumentIndex>>(StringComparer.OrdinalIgnoreCase);

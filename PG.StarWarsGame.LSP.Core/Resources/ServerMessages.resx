@@ -1149,6 +1149,9 @@
   <data name="LuaAnalyzerRename_RenameRefusedEditsWhichNot" xml:space="preserve">
     <value>Rename refused: It edits {0}, which is not one of this project's scripts.</value>
   </data>
+  <data name="LuaCodeAction_AddRequire" xml:space="preserve">
+    <value>Add require("{0}")</value>
+  </data>
   <data name="LuaCodeAction_FunctionTarget" xml:space="preserve">
     <value>function</value>
   </data>

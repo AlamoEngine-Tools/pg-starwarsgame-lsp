@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -1492,4 +1493,64 @@ public sealed class LuaGlobalScopeAnalyzerTest
         Assert.Equal([DiagnosticTag.Unnecessary], unused.Tags!);
     }
 
+    // ── the require a missing-require finding adds (#556) ───────────────────
+
+    private static (int Line, int Character, string Prefix, string Names) AddRequire(Diagnostic d)
+    {
+        var add = (JObject)d.Data!["addRequire"]!;
+        return ((int)add["line"]!, (int)add["character"]!, (string)add["prefix"]!,
+            string.Join(",", add["names"]!.Select(n => (string)n!)));
+    }
+
+    [Fact]
+    public void Analyze_MissingRequire_NamesTheRequireToAdd_AfterTheLastRequire()
+    {
+        const string text = """
+                            require("aetbase")
+                            Helper()
+                            AetUtil.Do_Thing()
+                            """;
+
+        var missing = Assert.Single(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+
+        Assert.Equal((1, 0, "", "util/aetutil"), AddRequire(missing));
+    }
+
+    [Fact]
+    public void Analyze_MissingRequire_InAScriptWithoutRequires_AddsAtTheTop()
+    {
+        const string text = """
+                            -- header
+                            AetUtil.Do_Thing()
+                            """;
+
+        var missing = Assert.Single(AnalyzeOverBase(text));
+
+        Assert.Equal((0, 0, "", "util/aetutil"), AddRequire(missing));
+    }
+
+    [Fact]
+    public void Analyze_MissingRequire_AfterARequireOnTheLastLine_StartsANewLine()
+    {
+        const string text = "function Run() AetUtil.Do_Thing() Helper() end\nrequire(\"aetbase\")";
+
+        var missing = Assert.Single(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+
+        Assert.Equal((1, 18, "\n", "util/aetutil"), AddRequire(missing));
+    }
+
+    [Fact]
+    public void Analyze_MissingRequire_TakesTheSpellingOtherScriptsUse()
+    {
+        // The game loads a file once per spelling, so the fix writes the one the mod already uses.
+        const string otherUri = "file:///mod/data/scripts/gameobject/other.lua";
+        var other = new DocumentIndex(otherUri, 1, [], [], ImmutableArray.Create("Util/AetUtil"));
+        const string text = "AetUtil.Do_Thing()";
+
+        var missing = Assert.Single(AnalyzeOverBase(text, IndexWithUtilOverBase(other)));
+
+        Assert.Equal("Util/AetUtil", AddRequire(missing).Names);
+    }
 }
