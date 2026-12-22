@@ -85,9 +85,10 @@ public sealed class GameIndexService : IGameIndexService
 
         // Snapshots persist the LayerRank at write time; if the dependency graph changed between
         // sessions the ranks renumber, and a stale rank silently breaks the leaf-ownership gates
-        // (IsLeafOwned, LayerRankOfUri == LeafLayerRank). Re-stamp from the live layer map.
-        var layerRank = _layerMap.GetRank(uri);
-        document = document with { LayerRank = layerRank, LayerName = _layerMap.GetLayerName(layerRank) };
+        // (IsLeafOwned, LayerRankOfUri == LeafLayerRank). Re-stamp from the live layer map, rank and
+        // name in one read.
+        var (layerRank, layerName) = _layerMap.GetLayer(uri);
+        document = document with { LayerRank = layerRank, LayerName = layerName };
 
         if (TryDeferToBulk(new PendingOp(document, null)))
         {
@@ -322,10 +323,12 @@ public sealed class GameIndexService : IGameIndexService
             // The document changed concurrently - fall through to the full parse.
         }
 
-        // Cancel any in-flight parse for this URI and register the new one.
-        // AddOrUpdate is atomic: the prior CTS is cancelled before the new one is stored. Both
-        // lambdas run inside AddOrUpdate, before the dispose in the finally block below, so the
-        // "captured variable is disposed" warning does not apply.
+        // Cancel any in-flight parse for this URI and register the new one. AddOrUpdate is NOT one
+        // step: it reads the entry, runs the delegate outside the dictionary's lock, and runs it
+        // again when another writer got in between. So the prior source may be cancelled twice,
+        // which is harmless, and may already be disposed by its own parse's finally below, which a
+        // plain Cancel throws on. Both lambdas run inside AddOrUpdate, before this parse's own
+        // dispose, so the "captured variable is disposed" warning does not apply.
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _inflightCts.AddOrUpdate(
             uri,
@@ -333,7 +336,7 @@ public sealed class GameIndexService : IGameIndexService
             _ => cts,
             (_, prior) =>
             {
-                prior.Cancel();
+                prior.CancelUnlessDisposed();
                 // ReSharper disable once AccessToDisposedClosure
                 return cts;
             });
@@ -358,12 +361,13 @@ public sealed class GameIndexService : IGameIndexService
 
         // Stamp the owning project layer's precedence (and name) so same-id overrides resolve by
         // rank and the override hint can name the shadowed layer, plus the content hash for the
-        // unchanged-content fast path above.
-        var layerRank = _layerMap.GetRank(uri);
+        // unchanged-content fast path above. Rank and name in one read: two lookups can straddle a
+        // reload.
+        var (layerRank, layerName) = _layerMap.GetLayer(uri);
         newDoc = newDoc with
         {
             LayerRank = layerRank,
-            LayerName = _layerMap.GetLayerName(layerRank),
+            LayerName = layerName,
             ContentHash = contentHash
         };
 

@@ -37,13 +37,13 @@ public sealed class EditBatchLayerGuard(IProjectLayerMap layers, IFileHelper fil
             if (target is null) continue;
 
             var uri = fileHelper.NormalizeUri(target.ToString());
-            var rank = layers.GetRank(uri);
+            var (rank, name) = layers.GetLayer(uri);
             if (rank >= leaf) continue;
 
             return messages.Format(
                 "EditBatch_ReadOnlyLayer",
                 fileHelper.FileUriToPath(uri) ?? uri,
-                layers.GetLayerName(rank) ?? messages.Format("EditBatch_ALowerLayer"));
+                name ?? messages.Format("EditBatch_ALowerLayer"));
         }
 
         return null;

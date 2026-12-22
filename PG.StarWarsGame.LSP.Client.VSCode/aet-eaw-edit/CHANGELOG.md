@@ -757,6 +757,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Files outside the project in Find All References** - an XML or script file saved anywhere in the
   folder, an editor's own settings file for one, was read as one of the project's, and its references
   were listed and counted until the server stopped. A saved file is read only where a start reads it
+- **Problems that lagged behind a change** - two changes that reached the index at the same moment could
+  leave the problems of the older state on screen until the next edit. The problems shown are those of
+  the latest state
 
 ### Diagnostic IDs
 

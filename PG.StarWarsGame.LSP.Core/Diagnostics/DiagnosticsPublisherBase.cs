@@ -227,9 +227,9 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
 
             // Unencoded: the layer map's prefixes come from PathToFileUri ("file:///c:/..."), and
             // the encoded form ("c%3A") would match nothing and read as the top layer.
-            var rank = _layerMap.GetRank(p.Uri.ToUnencodedString());
+            var (rank, name) = _layerMap.GetLayer(p.Uri.ToUnencodedString());
             if (rank < topRank)
-                layerName = _layerMap.GetLayerName(rank);
+                layerName = name;
         }
 
         var layerLabel = layerName is null ? null : _messages.Format("Diagnostics_Layer", layerName);
@@ -340,7 +340,10 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         }
 
         // Assign a version to this change. Only the highest version (the latest
-        // IndexChanged after the debounce window) actually runs diagnostics.
+        // IndexChanged after the debounce window) actually runs diagnostics. It runs them against
+        // the index as it is by then, not against the snapshot it was handed: a writer reads the
+        // index and then raises the event, and another writer can do both in between, so the
+        // snapshot handed over last can be the older one.
         var version = Interlocked.Increment(ref _pendingVersion);
         _ = Task.Run(async () =>
         {
@@ -349,7 +352,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
             lock (_publishLock)
             {
                 if (Volatile.Read(ref _pendingVersion) != version) return;
-                RunPublish(newIndex);
+                RunPublish(_indexService.Current);
             }
         });
     }

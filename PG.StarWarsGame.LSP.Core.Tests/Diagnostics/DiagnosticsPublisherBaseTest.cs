@@ -281,6 +281,26 @@ public sealed class DiagnosticsPublisherBaseTest
         Assert.Single(published); // published after debounce
     }
 
+    // A writer reads the index and then raises the event, and another writer can do both in between: the
+    // snapshot handed over last is then the older one. The delayed run reads the index as it is by then.
+    [Fact]
+    public async Task OnIndexChanged_HandedAnOlderIndexLast_TheDelayedRunPublishesAgainstTheCurrentOne()
+    {
+        var (publisher, _, indexService, workspaceHost) = Build(debounceMs: 20);
+        workspaceHost.With("file:///a.xml", "content");
+        var older = IndexWithDoc("file:///a.xml");
+        var newer = IndexWithDoc("file:///a.xml");
+        indexService.Current = newer;
+
+        indexService.Raise(newer);
+        indexService.Raise(older);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (publisher.Analysed == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+
+        Assert.Same(newer, publisher.LastIndex);
+    }
+
     [Fact]
     public void OnIndexChanged_DiagnosticsDisabled_PublishesNothing()
     {
@@ -691,8 +711,12 @@ public sealed class DiagnosticsPublisherBaseTest
         /// <summary>How many times a document was analysed - the work a suppression must not repeat.</summary>
         public int Analysed { get; private set; }
 
+        /// <summary>The index the last analysis was handed.</summary>
+        public GameIndex? LastIndex { get; private set; }
+
         protected override void PublishForDocument(string uri, string text, GameIndex index)
         {
+            LastIndex = index;
             Analysed++;
             // Where a real publisher applies it: with the diagnostics and the parsed document it
             // built them from both in hand.

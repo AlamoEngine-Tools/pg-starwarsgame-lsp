@@ -30,11 +30,11 @@ public static class LocalisationLayerGuard
             return null;
 
         var leaf = layers.Layers.Max(l => l.Rank);
-        var rank = layers.GetRank(fileHelper.NormalizeUri(filePath));
+        var (rank, name) = layers.GetLayer(fileHelper.NormalizeUri(filePath));
         if (rank >= leaf)
             return null;
 
-        var layer = layers.GetLayerName(rank) ?? messages.Format("LocLayer_ADependency");
+        var layer = name ?? messages.Format("LocLayer_ADependency");
         return messages.Format("LocLayer_ReadOnly", filePath, layer);
     }
 }

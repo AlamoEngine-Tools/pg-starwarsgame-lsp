@@ -26,4 +26,15 @@ public interface IProjectLayerMap
 
     /// <summary>Display name of the layer with the given rank, or <see langword="null" />.</summary>
     string? GetLayerName(int rank);
+
+    /// <summary>
+    ///     The rank of the layer a file belongs to and that layer's name, both of ONE load. Asked for in
+    ///     two calls - <see cref="GetRank" />, then <see cref="GetLayerName" /> - a reload between them
+    ///     pairs the rank of the old layers with a name of the new.
+    /// </summary>
+    (int Rank, string? Name) GetLayer(string fileUri)
+    {
+        var rank = GetRank(fileUri);
+        return (rank, GetLayerName(rank));
+    }
 }

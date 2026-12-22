@@ -709,6 +709,46 @@ public sealed class GameIndexServiceTest
         Assert.Equal("Leaf", svc.Current.Documents["file:///f.xml"].LayerName);
     }
 
+    // A rank and its name are one read of the layer map: two lookups can straddle a reload.
+    [Fact]
+    public async Task TheLayerStamp_IsOneReadOfTheLayerMap()
+    {
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()),
+            [new FakeParser(Doc("", 0))], NullLogger<GameIndexService>.Instance, new PairedLayerMap(),
+            DistinctObjectNameHash.Instance);
+
+        await svc.UpdateDocumentAsync("file:///parsed.xml", "<a/>", 1, CancellationToken.None);
+        svc.InjectDocument(Doc("file:///injected.xml", 0));
+
+        foreach (var document in svc.Current.Documents.Values)
+            Assert.Equal((2, "one read"), (document.LayerRank, document.LayerName));
+    }
+
+    /// <summary>A layer map whose single read answers differently from its two lookups.</summary>
+    private sealed class PairedLayerMap : IProjectLayerMap
+    {
+        public IReadOnlyList<ProjectLayer> Layers => [];
+
+        public void SetLayers(IReadOnlyList<ProjectLayer> layers)
+        {
+        }
+
+        public int GetRank(string fileUri)
+        {
+            return 1;
+        }
+
+        public string? GetLayerName(int rank)
+        {
+            return "two lookups";
+        }
+
+        public (int Rank, string? Name) GetLayer(string fileUri)
+        {
+            return (2, "one read");
+        }
+    }
+
     [Fact]
     public void InjectDocument_InBulk_WithLiveLayerMap_RestampsLayerRank()
     {
