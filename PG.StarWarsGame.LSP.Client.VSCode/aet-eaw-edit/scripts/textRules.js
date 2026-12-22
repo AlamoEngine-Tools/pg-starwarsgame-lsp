@@ -9,8 +9,12 @@
 // Code is not text: a span in backticks, a quoted value and a `{0}` placeholder are replaced before
 // the word rules run, so `yourSetting` or 'aet-eaw-edit.lsp.locale' never trips them.
 
-/** Code spans, quoted values, placeholders and link targets, which carry no prose of their own. */
-const CODE = /`[^`]*`|'[^']*'|"[^"]*"|\{\d+[^}]*\}|\]\([^)]*\)|https?:\/\/\S+/g;
+/**
+ * Code spans, quoted values, placeholders and link targets, which carry no prose of their own. A
+ * quote opens after anything but a letter: the apostrophe of "the game's" is a possessive, and two
+ * of those used to pair up as one quoted value and hide every rule's view of the text between them.
+ */
+const CODE = /`[^`]*`|(?<![A-Za-z])'[^']*'|"[^"]*"|\{\d+[^}]*\}|\]\([^)]*\)|https?:\/\/\S+/g;
 
 /** The reader addressed directly. */
 const SECOND_PERSON = /\b(you|your|yours|yourself|yourselves)\b/i;
@@ -49,6 +53,44 @@ const PART_AFTER_STOP = /\.\s?(?:\{\d+(?:[,:][^{}]*)?\})+$/;
  */
 const COUNT =
     /(?<![\w.])(\d{1,3}(?:,\d{3})+|\d+ (?:files|objects|units|entries|scripts|models|particles|emitters|diagnostics|declarations|tags|types|events|threads|plots))\b/;
+
+/** A clip, where the reader's word is animation. */
+const CLIP = /\bclips?\b/i;
+
+/** A part of a model, which belongs to, is skinned to or is anchored on something - never "attached to". */
+const PART = /\b(?:bones?|mesh(?:es)?|sub-mesh(?:es)?|hardpoints?|parts?|models?)\b/i;
+
+/** The phrase that says so. A debugger attached to the game or a plot attached to a campaign names no part. */
+const ATTACHED_TO = /\battach(?:ed|es) to\b/i;
+
+/** The American spelling in prose. A tag or type name of the game's is one word and never matches. */
+const ARMOR = /\barmor\b/i;
+
+/**
+ * Words of the tool's inside, which a reader of the interface never meets: the process, its
+ * protocol, its caches and its type names. Each has a word of the reader's - the game, the project,
+ * loaded, EaWEdit. `catalogue-texts.js` holds the catalogues to this list through a recorded list of
+ * the texts that still carry one.
+ */
+const TOOL_WORDS = [
+    ["LSP", /\bLSP\b/],
+    ["server", /\bservers?\b/i],
+    ["aet-eaw-edit", /\baet-eaw-edit\b/],
+    ["baseline", /\bbaselines?\b/i],
+    ["index", /\bindex(?:ed|ing|es)?\b/i],
+    ["layer", /\blayers?\b/i],
+    ["data channel", /\bdata channel\b/i],
+    ["content hash", /\bcontent hash\b/i],
+    ["handshake", /\bhandshake\b/i],
+    ["adapter", /\badapters?\b/i],
+    ["sync handler", /\bsync handler\b/i],
+    ["packet", /\bpackets?\b/i],
+    ["archetype", /\barchetypes?\b/i],
+    ["sampler", /\bsamplers?\b/i],
+    ["Float", /\bFloat[234]\b/],
+    // A name in camel case outside code: a field of a request, never a word.
+    ["request field", /\b[a-z]+(?:[A-Z][a-z0-9]+)+\b/],
+];
 
 /**
  * The rules a text breaks.
@@ -106,7 +148,32 @@ function textProblems(text, options = {}) {
         problems.push({rule: "corpus-count", detail: `'${count[1]}' counts the game's data`});
     }
 
+    const clip = CLIP.exec(prose);
+    if (clip) {
+        problems.push({rule: "animation-term", detail: `'${clip[0]}' names an animation`});
+    }
+
+    if (PART.test(prose) && ATTACHED_TO.test(prose)) {
+        problems.push({rule: "attached-part", detail: "a part or bone is said to be attached to something"});
+    }
+
+    const armor = ARMOR.exec(prose);
+    if (armor) {
+        problems.push({rule: "spelling", detail: `'${armor[0]}' is written armour in prose`});
+    }
+
     return problems;
 }
 
-module.exports = {textProblems};
+/**
+ * The tool words a text holds, by the names `TOOL_WORDS` gives them.
+ *
+ * @param {string} text The text as the catalogue holds it.
+ * @returns {string[]} One name per word found, in the list's order.
+ */
+function toolWords(text) {
+    const prose = text.replace(CODE, "X");
+    return TOOL_WORDS.filter(([, pattern]) => pattern.test(prose)).map(([name]) => name);
+}
+
+module.exports = {textProblems, toolWords};

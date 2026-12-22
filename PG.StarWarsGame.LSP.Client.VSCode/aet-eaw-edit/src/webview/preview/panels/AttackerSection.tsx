@@ -59,7 +59,7 @@ export function AttackerSection({
             <Field
                 label={l10n.t("Damage type")}
                 valueTitle={l10n.t(
-                    "What the damage table says against this target's armor. A pair the table does not name is 1.0, which is over half of them.",
+                    "What the damage table says against this target's armour. A pair the table does not name is 1.0, which is over half of them.",
                 )}
                 value={
                     <>

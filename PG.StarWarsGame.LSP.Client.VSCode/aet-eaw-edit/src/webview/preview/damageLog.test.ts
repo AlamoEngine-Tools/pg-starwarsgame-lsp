@@ -194,7 +194,7 @@ describe("unitShotLines", () => {
             shot,
             { shield: 100, energy: 50, hull: 1000 },
             { shield: 60, energy: 50, hull: 1000 },
-            ["Armor factor 0.5"],
+            ["Armour factor 0.5"],
         );
 
         assert.deepEqual(lines, [
@@ -214,7 +214,7 @@ describe("unitShotLines", () => {
                 armor: "Armor_Star_Destroyer",
                 pool: "hull",
                 destroyed: false,
-                workings: ["Armor factor 0.5"],
+                workings: ["Armour factor 0.5"],
             },
         ]);
     });

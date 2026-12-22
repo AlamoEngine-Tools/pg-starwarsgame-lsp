@@ -201,7 +201,7 @@ describe("PRV-102", () => {
                 running: (window as Debug).aetDebugViewport.animation.animationProgress().running as boolean,
                 readout: (document.querySelector(".player-section .section-count")?.textContent ?? "").trim(),
             }));
-            expect(playing).toEqual({ active: ["Rest pose"], running: false, readout: "no clip" });
+            expect(playing).toEqual({ active: ["Rest pose"], running: false, readout: "no animation" });
         });
     });
 

@@ -229,7 +229,7 @@ export function geometryTable(page: SubMeshGeometryPage): GeometryTableView {
             note:
                 page.boneMapping.length === 0
                     ? l10n.t(
-                          "This sub-mesh is not skinned, so it has no bone mapping - every vertex rides the bone the mesh is attached to.",
+                          "This sub-mesh is not skinned, so it has no bone mapping - every vertex rides the bone the mesh belongs to.",
                       )
                     : undefined,
         };
@@ -294,7 +294,7 @@ function meshPanel(
     const mesh: InspectorRow[] = [
         text(l10n.t("Name"), source.name),
         text(
-            l10n.t("Attached to bone"),
+            l10n.t("Bone"),
             source.boneName === "" ? l10n.t("none") : source.boneName,
         ),
         text(l10n.t("Drawn"), drawnValue(source, spec.hidden)),
@@ -517,7 +517,7 @@ function particlePanel(source: ParticleInspection): InspectorPanel {
                 rows: [
                     text(l10n.t("Name"), source.name),
                     text(
-                        l10n.t("Attached to bone"),
+                        l10n.t("Anchor bone"),
                         source.boneName === ""
                             ? l10n.t("none")
                             : source.boneName,

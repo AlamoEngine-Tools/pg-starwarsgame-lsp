@@ -1316,7 +1316,7 @@ describe("the arithmetic the log shows", () => {
 
         assert.match(
             workings.join(" | "),
-            /Armor factor: 100 x 4 = 400 - Damage_Ion vs Armor_Star_Destroyer/,
+            /Armour factor: 100 x 4 = 400 - Damage_Ion vs Armor_Star_Destroyer/,
         );
     });
 

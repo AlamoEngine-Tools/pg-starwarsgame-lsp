@@ -731,6 +731,11 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   without their end tags wrote every end tag before the parent's, so each element ended up inside the one
   before it. Each is closed where its indentation shows it ends, or before the next element of its name
   ([#543](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/543))
+- **Animation, bone and armour named one way** - eleven texts of the model preview and one of its problems
+  said clip where every other text says animation, the inspector said a mesh and a particle system were
+  attached to a bone, and armour was spelled two ways. The playback controls and the ability rows say
+  animation, a mesh's row reads Bone and a particle system's reads Anchor bone, and the damage log says
+  armour
 
 ### Diagnostic IDs
 

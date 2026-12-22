@@ -152,7 +152,7 @@ describe("AnimationTile", () => {
         assert.match(over, /anim-take active" title="Probe_DIE_01"/);
         assert.match(
             over,
-            /title="Play Die over the current clip, as the game does"/,
+            /title="Play Die over the current animation, as the game does"/,
         );
         // Pressing it starts it again, so the glyph stays.
         assert.match(over, /player-play/);

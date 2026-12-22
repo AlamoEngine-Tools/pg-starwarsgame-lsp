@@ -4,7 +4,14 @@
 const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
 
-const {resxEntries, manifestEntries, bundleEntries, problemsIn} = require("./catalogue-texts");
+const {
+    resxEntries,
+    manifestEntries,
+    bundleEntries,
+    problemsIn,
+    ratchetProblems,
+    pruned,
+} = require("./catalogue-texts");
 
 const data = (key, value) => `<data name="${key}" xml:space="preserve"><value>${value}</value></data>`;
 
@@ -106,5 +113,36 @@ describe("catalogue texts", () => {
             {source: "s", key: "ok", text: "Fine.", label: false},
         ]);
         assert.deepEqual(found, ["s k: second-person - 'your' addresses the reader"]);
+    });
+
+    // The recorded list is a ratchet: it holds the texts that carry a tool word today, and shrinks.
+    it("reports a tool word in a text that is not recorded with it", () => {
+        const entries = [{source: "s", key: "k", text: "LSP server is not running."}];
+        assert.deepEqual(ratchetProblems(entries, {s: {k: ["LSP"]}}), [
+            "s k: tool-word - 'server' is a word of the tool's inside",
+        ]);
+        assert.deepEqual(ratchetProblems(entries, {s: {k: ["LSP", "server"]}}), []);
+        assert.deepEqual(ratchetProblems(entries, {}), [
+            "s k: tool-word - 'LSP' is a word of the tool's inside",
+            "s k: tool-word - 'server' is a word of the tool's inside",
+        ]);
+    });
+
+    it("reports a record whose text lost the word, or is gone", () => {
+        const entries = [{source: "s", key: "k", text: "EaWEdit is not running."}];
+        assert.deepEqual(ratchetProblems(entries, {s: {k: ["LSP"], gone: ["baseline"]}}), [
+            "s k: stale-record - 'LSP' is recorded and no longer in the text",
+            "s gone: stale-record - the text is gone",
+        ]);
+    });
+
+    it("prunes the records down and never up", () => {
+        const entries = [
+            {source: "s", key: "k", text: "LSP server is not running."},
+            {source: "s", key: "new", text: "The baseline is missing."},
+        ];
+        assert.deepEqual(pruned(entries, {s: {k: ["LSP", "server", "layer"], gone: ["baseline"]}}), {
+            s: {k: ["LSP", "server"]},
+        });
     });
 });

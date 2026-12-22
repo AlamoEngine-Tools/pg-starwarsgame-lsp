@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
 
-const {textProblems} = require("./textRules");
+const {textProblems, toolWords} = require("./textRules");
 
 const rules = (text, options) => textProblems(text, options).map((p) => p.rule);
 
@@ -110,5 +110,56 @@ describe("text rules", () => {
         assert.deepEqual(rules("The first free port from 1234 upward."), []);
         assert.deepEqual(rules("Expected [0, 360] against a 600-line reference."), []);
         assert.deepEqual(rules("Used by the [Text Editor](https://example.org/mods/1859)."), []);
+    });
+
+    // Two possessives used to pair up as one quoted value and hide the sentence between them.
+    it("finds a last sentence without a full stop between two possessives", () => {
+        assert.deepEqual(
+            rules("Maps the game's script paths, mod first. Defaults to every layer's script directories"),
+            ["final-stop"],
+        );
+        assert.deepEqual(rules("The game's own 'Default' is the layer's value."), []);
+    });
+
+    it("finds clip where an animation is meant", () => {
+        assert.deepEqual(rules("Previous clip", {label: true}), ["animation-term"]);
+        assert.deepEqual(rules("The clips play, bound by bone index."), ["animation-term"]);
+        assert.deepEqual(rules("Copies the name to the clipboard."), []);
+        assert.deepEqual(rules("Reads `clip` from the file."), []);
+    });
+
+    it("finds a part said to be attached to something", () => {
+        assert.deepEqual(rules("Hardpoint '{0}' attaches to bone '{1}'."), ["attached-part"]);
+        assert.deepEqual(rules("Every vertex rides the bone the mesh is attached to."), ["attached-part"]);
+        assert.deepEqual(rules("Attached to bone", {label: true}), ["attached-part"]);
+    });
+
+    it("leaves a debugger attached to the game and a plot attached to a campaign alone", () => {
+        assert.deepEqual(rules("Not attached to the game."), []);
+        assert.deepEqual(rules("The {0} faction is attached to '{1}' more than once."), []);
+        assert.deepEqual(rules("'{0}' is not attached to campaign '{1}'."), []);
+    });
+
+    it("finds armor in prose and leaves the game's own names alone", () => {
+        assert.deepEqual(rules("Armor factor: {0}"), ["spelling"]);
+        assert.deepEqual(rules("Damage to a type that sets no <Armor_Type> is not modified by armour."), []);
+        assert.deepEqual(rules("Expected: DamageType, ArmorType, Float."), []);
+    });
+});
+
+describe("tool words", () => {
+    it("finds the words of the tool's inside", () => {
+        assert.deepEqual(toolWords("EaWEdit LSP: Server is not running."), ["LSP", "server"]);
+        assert.deepEqual(toolWords("The baseline holds the game's names only."), ["baseline"]);
+        assert.deepEqual(toolWords("Nothing has been indexed."), ["index"]);
+        assert.deepEqual(toolWords("setThreadState needs flag (true = suspended)."), ["request field"]);
+        assert.deepEqual(toolWords("'{0}' is not a valid Float3 for <{1}>."), ["Float"]);
+    });
+
+    it("leaves code, quoted values and the reader's own words alone", () => {
+        assert.deepEqual(toolWords('Fix "aet-eaw-edit.lua.analyzerPath", or clear it.'), []);
+        assert.deepEqual(toolWords("Set `aet-eaw-edit.lsp.locale`."), []);
+        assert.deepEqual(toolWords("The project file was not found."), []);
+        assert.deepEqual(toolWords("EaWEdit: Restart"), []);
     });
 });

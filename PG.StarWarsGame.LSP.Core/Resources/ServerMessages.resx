@@ -295,7 +295,7 @@
     <value>'{0}' is not a known DamageType value.</value>
   </data>
   <data name="DamageToArmorMod_IsNotAValidDamage" xml:space="preserve">
-    <value>'{0}' is not a valid damage-to-armor modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
+    <value>'{0}' is not a valid damage-to-armour modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
   </data>
   <data name="DamageTypes_BuiltInNotListed" xml:space="preserve">
     <value>Built-in damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
@@ -1790,7 +1790,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>{0} of {1} animation files of '{2}' are in the game data but could not be read: {3}. {4}</value>
   </data>
   <data name="PreviewScene_AnimationSkeletonDiffers" xml:space="preserve">
-    <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The clips play, bound by bone index - where the two skeletons disagree, a clip drives whatever bone sits at that index.</value>
+    <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The animations play, bound by bone index - where the two skeletons disagree, an animation drives whatever bone sits at that index.</value>
   </data>
   <data name="PreviewScene_BreakoffPropNotDefined" xml:space="preserve">
     <value>Breakoff prop '{0}' is not defined in this project.</value>
@@ -1814,7 +1814,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Hardpoint '{0}' attaches model '{1}', which was not found.</value>
   </data>
   <data name="PreviewScene_HardpointBoneMissing" xml:space="preserve">
-    <value>Hardpoint '{0}' attaches to bone '{1}', which model '{2}' does not have.</value>
+    <value>Hardpoint '{0}' names bone '{1}', which model '{2}' does not have.</value>
   </data>
   <data name="PreviewScene_HardpointMountedButNotDefined" xml:space="preserve">
     <value>Hardpoint '{0}' is mounted but not defined in this project.</value>

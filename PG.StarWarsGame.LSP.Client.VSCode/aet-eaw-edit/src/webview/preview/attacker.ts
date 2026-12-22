@@ -264,7 +264,7 @@ function applyHit(
                       defence.shieldArmorType,
                   )
                 : l10n.t(
-                      "Shield factor: {0} x {1} = {2} - {3} vs no shield armor",
+                      "Shield factor: {0} x {1} = {2} - {3} vs no shield armour",
                       round(attacker.damage),
                       round(shieldFactor),
                       round(scaled),
@@ -304,7 +304,7 @@ function applyHit(
                               defence.armorType,
                           )
                         : l10n.t(
-                              "Spare through the shield: {0} x {1} = {2} - vs no armor",
+                              "Spare through the shield: {0} x {1} = {2} - vs no armour",
                               round(spare),
                               round(hullFactor),
                               round(spare * hullFactor),
@@ -338,7 +338,7 @@ function applyHit(
         workings.push(
             defence.armorType
                 ? l10n.t(
-                      "Armor factor: {0} x {1} = {2} - {3} vs {4}",
+                      "Armour factor: {0} x {1} = {2} - {3} vs {4}",
                       round(attacker.damage),
                       round(hullFactor),
                       round(scaled),
@@ -346,7 +346,7 @@ function applyHit(
                       defence.armorType,
                   )
                 : l10n.t(
-                      "Armor factor: {0} x {1} = {2} - {3} vs no armor",
+                      "Armour factor: {0} x {1} = {2} - {3} vs no armour",
                       round(attacker.damage),
                       round(hullFactor),
                       round(scaled),
@@ -607,7 +607,7 @@ export function poolRows(
                 round(pools.energy),
                 round(defence.energyCapacity ?? 0),
             ),
-            title: l10n.t("Energy_Capacity - never scaled by an armor factor"),
+            title: l10n.t("Energy_Capacity - never scaled by an armour factor"),
             fraction: fractionOf(pools.energy, defence.energyCapacity ?? 0),
             colour: ENERGY_COLOUR,
         });

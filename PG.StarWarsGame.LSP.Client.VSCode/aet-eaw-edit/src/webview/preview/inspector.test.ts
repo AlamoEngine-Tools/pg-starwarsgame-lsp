@@ -116,7 +116,7 @@ describe("inspectPanel for a mesh", () => {
         const rows = rowsOf(inspectPanel(mesh()), "Mesh");
 
         assert.equal(rows.Name, "hull");
-        assert.equal(rows["Attached to bone"], "Root");
+        assert.equal(rows.Bone, "Root");
     });
 
     it("reports geometry counts", () => {
@@ -309,7 +309,7 @@ describe("inspectPanel for a particle system", () => {
 
         assert.equal(rows.Name, "p_hp_imperial_damage");
         assert.equal(rows.Emitters, "4");
-        assert.equal(rows["Attached to bone"], "HP_F-L_EmitDamage");
+        assert.equal(rows["Anchor bone"], "HP_F-L_EmitDamage");
     });
 });
 

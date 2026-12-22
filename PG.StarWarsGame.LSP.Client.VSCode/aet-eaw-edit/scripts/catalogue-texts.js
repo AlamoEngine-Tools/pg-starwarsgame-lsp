@@ -6,11 +6,17 @@
 // told from a message by where it is used - the manifest field, the place in the code a bundle text
 // is passed, the key's family in the resx - because only a label loses its full stop. Run directly,
 // it fails `npm run lint` on any text that breaks a rule.
+//
+// The tool's own words (`toolWords` in `textRules.js`) are held by a ratchet: `tool-words.recorded.json`
+// lists the texts that carry one today. A text with a word it is not recorded with fails, and so does
+// a record whose text lost the word - `--prune` drops those, and nothing ever adds one. A bundle
+// text's key is the text itself, so an edited text is a new one: it leaves its record behind and has
+// to pass without the word.
 
 const fs = require("node:fs");
 const path = require("node:path");
 
-const {textProblems} = require("./textRules");
+const {textProblems, toolWords} = require("./textRules");
 const {userFacingStrings} = require("./manifest-strings");
 
 /** Manifest fields that name a thing rather than describe it. */
@@ -164,7 +170,49 @@ function problemsIn(entries) {
     );
 }
 
-module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn};
+/**
+ * One line per text that holds a tool word it is not recorded with, and per record that no longer
+ * holds: its text lost the word, or is gone.
+ *
+ * @param {{source: string, key: string, text: string}[]} entries The catalogues' texts.
+ * @param {Record<string, Record<string, string[]>>} recorded The words each text is known to hold, by source and key.
+ */
+function ratchetProblems(entries, recorded) {
+    const problems = [];
+    const met = new Set();
+    for (const e of entries) {
+        const words = toolWords(e.text);
+        const known = recorded[e.source]?.[e.key] ?? [];
+        met.add(`${e.source}\n${e.key}`);
+        for (const word of words.filter((w) => !known.includes(w))) {
+            problems.push(`${e.source} ${e.key}: tool-word - '${word}' is a word of the tool's inside`);
+        }
+        for (const word of known.filter((w) => !words.includes(w))) {
+            problems.push(`${e.source} ${e.key}: stale-record - '${word}' is recorded and no longer in the text`);
+        }
+    }
+    for (const [source, keys] of Object.entries(recorded)) {
+        for (const key of Object.keys(keys)) {
+            if (!met.has(`${source}\n${key}`)) problems.push(`${source} ${key}: stale-record - the text is gone`);
+        }
+    }
+    return problems;
+}
+
+/** The records that still hold: a word leaves with its text, and none is ever added. */
+function pruned(entries, recorded) {
+    const kept = {};
+    for (const e of entries) {
+        const known = recorded[e.source]?.[e.key];
+        if (known === undefined) continue;
+        const words = toolWords(e.text);
+        const still = known.filter((w) => words.includes(w));
+        if (still.length > 0) (kept[e.source] ??= {})[e.key] = still;
+    }
+    return kept;
+}
+
+module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn, ratchetProblems, pruned};
 
 if (require.main === module) {
     const client = path.join(__dirname, "..");
@@ -186,10 +234,22 @@ if (require.main === module) {
             read(path.join(repo, "PG.StarWarsGame.LSP.Core", "Resources", "ServerMessages.resx")),
         ),
     ];
-    const found = problemsIn(entries);
+    const recordedFile = path.join(__dirname, "tool-words.recorded.json");
+    const recorded = JSON.parse(read(recordedFile));
+    if (process.argv.includes("--prune")) {
+        const kept = pruned(entries, recorded);
+        fs.writeFileSync(recordedFile, `${JSON.stringify(kept, null, 2)}\n`);
+        const count = (list) => Object.values(list).reduce((sum, keys) => sum + Object.keys(keys).length, 0);
+        console.log(`tool words: ${count(recorded)} recorded text(s) pruned to ${count(kept)}`);
+        process.exit(0);
+    }
+    const found = [...problemsIn(entries), ...ratchetProblems(entries, recorded)];
     for (const line of found) console.error(line);
     if (found.length > 0) {
         console.error(`${found.length} catalogue text(s) break the text rules (CLAUDE.md, User-facing text)`);
+        if (found.some((line) => line.includes(": stale-record - "))) {
+            console.error("node scripts/catalogue-texts.js --prune drops the stale records");
+        }
         process.exit(1);
     }
     console.log(`catalogue texts: ${entries.length} checked against the text rules`);
