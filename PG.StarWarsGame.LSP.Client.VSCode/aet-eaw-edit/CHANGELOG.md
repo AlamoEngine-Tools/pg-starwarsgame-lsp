@@ -112,6 +112,12 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **No bloom without shader sources** - the preview's bloom takes its values from the game's own effect.
   Without the `.fx` sources it is off, and its checkbox is disabled with the reason
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
+- **Programs and download addresses are set per machine** - `aet-eaw-edit.lsp.executable`,
+  `aet-eaw-edit.lua.analyzerPath`, `aet-eaw-edit.lsp.devMode.enabled`, `aet-eaw-edit.lsp.devMode.projectPath`,
+  `aet-eaw-edit.tools.aloViewerExecutable`, `aet-eaw-edit.tools.particleEditorExecutable`,
+  `aet-eaw-edit.lsp.schema.url`, and `aet-eaw-edit.lsp.source.baseline.url` are read from the user settings
+  only. A value in a workspace's or a folder's settings is ignored, so a downloaded mod cannot name the
+  program the extension starts
 
 ### Features
 

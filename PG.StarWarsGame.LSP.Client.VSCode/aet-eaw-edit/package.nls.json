@@ -1,4 +1,5 @@
 {
+  "capabilities.untrustedWorkspaces.description": "EaWEdit starts programs on the files of a workspace. It runs only in a trusted workspace.",
   "command.copyBugReportInfo.title": "EaWEdit: Copy Bug Report Info",
   "command.lsp.convertLocalisationFormat.title": "EaWEdit: Convert Localisation File to Another Format",
   "command.lsp.createProjectFile.title": "EaWEdit: Create Project File from Folder",

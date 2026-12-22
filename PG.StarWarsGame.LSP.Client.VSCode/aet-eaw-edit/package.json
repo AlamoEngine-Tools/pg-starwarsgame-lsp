@@ -31,6 +31,12 @@
     "Linters",
     "Other"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    }
+  },
   "activationEvents": [
     "onLanguage:xml",
     "onLanguage:lua",
@@ -619,12 +625,14 @@
             "order": 1,
             "type": "string",
             "default": "",
+            "scope": "machine",
             "markdownDescription": "%config.tools.aloViewerExecutable.markdownDescription%"
           },
           "aet-eaw-edit.tools.particleEditorExecutable": {
             "order": 2,
             "type": "string",
             "default": "",
+            "scope": "machine",
             "markdownDescription": "%config.tools.particleEditorExecutable.markdownDescription%"
           },
           "aet-eaw-edit.shaders.directory": {
@@ -716,7 +724,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -727,7 +735,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -737,6 +745,7 @@
             "order": 3,
             "type": "boolean",
             "default": false,
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -747,7 +756,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -775,6 +784,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -813,6 +823,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
