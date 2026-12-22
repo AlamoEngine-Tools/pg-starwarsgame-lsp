@@ -44,9 +44,23 @@ namespace PG.StarWarsGame.LSP.Lua.Analysis.Instances;
 ///         <see cref="LuaAnalyzerInstanceTiming.Grace" /> after it closes, silent, for the script
 ///         reopened.
 ///     </para>
+///     <para>
+///         No more than <see cref="Limit" /> analyzers run. One more script than that stops an
+///         analyzer: a closed script's first, the one closed longest ago, then that of the open script
+///         used longest ago - opened, edited or asked about. That script stays open without an
+///         analyzer, its findings as they were last reported, and the next edit to it or request
+///         about it starts one again.
+///     </para>
 /// </remarks>
 public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAsyncDisposable, IDisposable
 {
+    /// <summary>
+    ///     How many analyzers run at most. MEASURED on eight FoC scripts (0.25.1): one analyzer holds 67
+    ///     to 107 MB of private memory, 28 to 62 MB of it resident, and reports 0.2 to 0.9 s after its
+    ///     start; the eight together hold 698 MB. Without a limit thirty open scripts are thirty of them.
+    /// </summary>
+    public const int Limit = 8;
+
     private const string RootFolder = "root";
     private const string Lenses = "textDocument/codeLens";
     private const string LensResolve = "codeLens/resolve";
@@ -59,6 +73,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
     private readonly Lock _gate = new();
     private readonly IGameIndexService _index;
     private readonly Dictionary<string, Instance> _instances = new(DocumentUris.Comparer);
+    private readonly int _limit;
     private readonly ILogger<LuaAnalyzerInstances> _logger;
     private readonly Dictionary<string, (string Text, int Version)> _open = new(DocumentUris.Comparer);
     private readonly Dictionary<string, (Instance Instance, ITimer Timer)> _kept = new(DocumentUris.Comparer);
@@ -69,10 +84,12 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
     private readonly LuaGeneratedTexts _texts;
     private readonly TimeProvider _time;
     private readonly LuaAnalyzerInstanceTiming _timing;
+    private readonly Dictionary<string, long> _used = new(DocumentUris.Comparer);
     private bool _disposed;
     private int _next;
     private int _refreshQueued;
     private IReadOnlyList<string>? _scriptRoots;
+    private long _uses;
 
     /// <param name="processes">Creates an analyzer process with its configuration in the given directory.</param>
     /// <param name="index">The index the require trees are resolved over.</param>
@@ -87,11 +104,14 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
     /// </param>
     /// <param name="timing">When an analyzer starts and stops around its script; none waits by default.</param>
     /// <param name="time">The clock <paramref name="timing" /> is measured on.</param>
+    /// <param name="limit">How many analyzers run at most; <see cref="Limit" /> everywhere but in a test.</param>
     public LuaAnalyzerInstances(Func<string, ILuaAnalyzerProcess> processes, IGameIndexService index,
         IFileHelper fileHelper, LuaStubLocation stubs, LuaGeneratedTexts texts, string directory,
         ILogger<LuaAnalyzerInstances> logger, Func<int, bool>? processAlive = null,
-        LuaAnalyzerInstanceTiming? timing = null, TimeProvider? time = null)
+        LuaAnalyzerInstanceTiming? timing = null, TimeProvider? time = null, int limit = Limit)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        _limit = limit;
         _timing = timing ?? LuaAnalyzerInstanceTiming.Immediate;
         _time = time ?? TimeProvider.System;
         _processes = processes;
@@ -152,6 +172,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
         lock (_gate)
         {
             _open[key] = (text, version);
+            Use(key);
             if (!Configured) return;
             foreach (var instance in _instances.Values) Resend(instance, key);
             if (_instances.ContainsKey(key) || _settling.ContainsKey(key)) return;
@@ -177,8 +198,11 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
         lock (_gate)
         {
             _open[key] = (text, version);
+            Use(key);
             if (!Configured) return;
             foreach (var instance in _instances.Values) Resend(instance, key);
+            // Its analyzer was stopped for the limit: the edit starts one again, on the text as edited.
+            if (!_instances.ContainsKey(key) && !_settling.ContainsKey(key)) Start(key);
         }
     }
 
@@ -188,6 +212,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
         lock (_gate)
         {
             _open.Remove(key);
+            _used.Remove(key);
             if (_settling.Remove(key, out var settling)) settling.Dispose();
             if (_instances.Remove(key, out var own)) Keep(own);
             foreach (var instance in _instances.Values) Resend(instance, key);
@@ -208,15 +233,17 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
             if (origin is null) return null;
             var key = _fileHelper.NormalizeUri(origin);
             // The editor asks about a script it shows - its outline the moment it opens it, kept until
-            // the script changes - so a request does not wait out the settle.
-            if (!_instances.TryGetValue(key, out instance) && _settling.Remove(key, out var settling))
+            // the script changes - so a request does not wait out the settle, and one about a script
+            // whose analyzer was stopped for the limit starts it again.
+            if (!_instances.TryGetValue(key, out instance) && Configured && _open.ContainsKey(key))
             {
-                settling.Dispose();
+                if (_settling.Remove(key, out var settling)) settling.Dispose();
                 Start(key);
                 instance = _instances[key];
             }
 
             if (instance is null) return null;
+            if (_open.ContainsKey(key)) Use(key);
             instance.Mirror.ToMirror(request);
         }
 
@@ -256,7 +283,9 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
             if (_scriptRoots is null) RemoveStaleDirectories();
             _scriptRoots = layers.SelectMany(l => l.ScriptRoots).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             foreach (var instance in TakeAll()) Stop(instance);
-            foreach (var uri in _open.Keys.ToList()) Start(uri);
+            // Of more open scripts than the limit, the ones used last.
+            foreach (var uri in _open.Keys.OrderBy(u => _used.GetValueOrDefault(u)).TakeLast(_limit).ToList())
+                Start(uri);
         }
     }
 
@@ -318,6 +347,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
 
     private void Start(string uri)
     {
+        MakeRoom();
         var directory = Path.Combine(_directory, (++_next).ToString(System.Globalization.CultureInfo.InvariantCulture));
         var root = Path.Combine(directory, RootFolder);
         _fileHelper.FileSystem.Directory.CreateDirectory(root);
@@ -332,6 +362,38 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
     private void Stop(Instance instance)
     {
         _ = StopAsync(instance.Process);
+    }
+
+    // The script is in use now: opened, edited or asked about.
+    private void Use(string uri)
+    {
+        _used[uri] = ++_uses;
+    }
+
+    // Room for one analyzer more. A closed script's goes first, the one closed longest ago: it serves
+    // nothing the editor shows. Then the open script's that was used longest ago, which stays open
+    // without one until it is edited or asked about.
+    private void MakeRoom()
+    {
+        while (_instances.Count + _kept.Count >= _limit)
+        {
+            Instance stopped;
+            if (_kept.Count > 0)
+            {
+                var kept = _kept.Values.MinBy(k => k.Instance.Closed);
+                _kept.Remove(kept.Instance.Uri);
+                kept.Timer.Dispose();
+                stopped = kept.Instance;
+            }
+            else
+            {
+                stopped = _instances.Values.MinBy(i => _used.GetValueOrDefault(i.Uri))!;
+                _instances.Remove(stopped.Uri);
+            }
+
+            _logger.LogDebug("Lua analyzer of {Script} stopped: no more than {Limit} run", stopped.Uri, _limit);
+            Stop(stopped);
+        }
     }
 
     // Every instance, the kept ones too, out of the books; nothing waits to start any more.
@@ -366,6 +428,7 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
         }
 
         var timer = _time.CreateTimer(_ => Expired(instance), null, _timing.Grace, Timeout.InfiniteTimeSpan);
+        instance.Closed = ++_uses;
         _kept[instance.Uri] = (instance, timer);
     }
 
@@ -590,6 +653,9 @@ public sealed class LuaAnalyzerInstances : ILuaAnalyzer, ILuaAnalyzerLayers, IAs
         public LuaInstanceMirror Mirror { get; } = mirror;
         public Dictionary<string, Sent> Held { get; } = new(DocumentUris.Comparer);
         public IReadOnlyList<string> Library { get; set; } = [];
+
+        /// <summary>When its script closed, on the count the scripts' uses are told by.</summary>
+        public long Closed { get; set; }
 
         /// <summary>Done once its analyzer's first start has ended, started or not: a request waits for it.</summary>
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

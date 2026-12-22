@@ -9,14 +9,11 @@ using Microsoft.Extensions.Time.Testing;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Assets;
-using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Lua.Analysis.Generated;
 using PG.StarWarsGame.LSP.Lua.Analysis.Instances;
-using PG.StarWarsGame.LSP.Testing;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis.Instances;
@@ -31,6 +28,7 @@ public sealed class LuaAnalyzerInstancesTest
 {
     private const string Script = "file:///C:/Mod/Data/Scripts/GameObject/Interdictor.lua";
     private const string Other = "file:///C:/Mod/Data/Scripts/GameObject/DarthVader.lua";
+    private const string Third = "file:///C:/Mod/Data/Scripts/GameObject/Tarkin.lua";
     private const string Machine = "file:///C:/Game/Data/Scripts/Library/PGStateMachine.lua";
     private const string Base = "file:///C:/Game/Data/Scripts/Library/PGBase.lua";
     private const string Debug = "file:///C:/Game/Data/Scripts/Library/PGDebug.lua";
@@ -46,6 +44,7 @@ public sealed class LuaAnalyzerInstancesTest
     private readonly MockFileSystem _disk = new();
     private readonly List<FakeProcess> _processes = [];
     private Func<string, JToken, JToken?>? _answer;
+    private int _limit = LuaAnalyzerInstances.Limit;
     private Task _starting = Task.CompletedTask;
 
     private readonly LuaStubLocation _stubs = new()
@@ -98,7 +97,7 @@ public sealed class LuaAnalyzerInstancesTest
                 _processes.Add(process);
                 return process;
             }, _index, fileHelper, _stubs, new LuaGeneratedTexts(sources, fileHelper), Directory,
-            NullLogger<LuaAnalyzerInstances>.Instance, timing: timing, time: time);
+            NullLogger<LuaAnalyzerInstances>.Instance, timing: timing, time: time, limit: _limit);
     }
 
     private static string PlaceIn(FakeProcess process, string real)
@@ -560,9 +559,193 @@ public sealed class LuaAnalyzerInstancesTest
         Assert.NotNull(await request);
     }
 
+    // ── the limit ────────────────────────────────────────────────────────────
+
+    private static DocumentSymbolParams OutlineOf(string script)
+    {
+        return new DocumentSymbolParams { TextDocument = new TextDocumentIdentifier(DocumentUri.From(script)) };
+    }
+
+    // The process that holds the script as its own, running or stopped; the last started when several did.
+    private FakeProcess AnalyzerOf(string script)
+    {
+        var tail = script[(script.IndexOf("/Data/Scripts/", StringComparison.Ordinal) + "/Data/Scripts".Length)..];
+        return _processes.Last(p => p.Opened.Any(k => k.EndsWith(tail, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void OneScriptMoreThanTheLimit_StopsTheAnalyzerOfTheScriptUsedLongestAgo()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+        instances.DidOpen(Third, "c = 1\n", 1);
+
+        Assert.Equal(3, _processes.Count);
+        Assert.True(AnalyzerOf(Script).Disposed);
+        Assert.False(AnalyzerOf(Other).Disposed);
+        Assert.False(AnalyzerOf(Third).Disposed);
+    }
+
+    [Fact]
+    public async Task AScriptAskedAbout_IsUsed_AndKeepsItsAnalyzer()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+        _answer = (_, _) => new JArray();
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+
+        await instances.RequestAsync<JToken>("textDocument/documentSymbol", OutlineOf(Script),
+            CancellationToken.None);
+        instances.DidOpen(Third, "c = 1\n", 1);
+
+        Assert.False(AnalyzerOf(Script).Disposed);
+        Assert.True(AnalyzerOf(Other).Disposed);
+    }
+
+    [Fact]
+    public void AScriptEdited_IsUsed_AndKeepsItsAnalyzer()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+
+        instances.DidChange(Script, "a = 2\n", 2);
+        instances.DidOpen(Third, "c = 1\n", 1);
+
+        Assert.False(AnalyzerOf(Script).Disposed);
+        Assert.True(AnalyzerOf(Other).Disposed);
+    }
+
+    [Fact]
+    public async Task ARequestAboutAScriptWhoseAnalyzerWasStopped_StartsItAgain_AndIsAnswered()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+        _answer = (_, _) => new JArray();
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+        instances.DidOpen(Third, "c = 1\n", 1);
+        var stopped = AnalyzerOf(Script);
+
+        var answer = await instances.RequestAsync<JToken>("textDocument/documentSymbol", OutlineOf(Script),
+            CancellationToken.None);
+
+        Assert.NotNull(answer);
+        Assert.Equal(4, _processes.Count);
+        var again = AnalyzerOf(Script);
+        Assert.NotSame(stopped, again);
+        Assert.False(again.Disposed);
+        Assert.Equal("a = 1\n", again.Texts[PlaceIn(again, Script)]);
+        Assert.Equal("textDocument/documentSymbol", Assert.Single(again.Requests).Method);
+        // Room for it was made as for any other: the script used longest ago gave its analyzer up.
+        Assert.True(AnalyzerOf(Other).Disposed);
+        Assert.False(AnalyzerOf(Third).Disposed);
+    }
+
+    [Fact]
+    public void AnEditToAScriptWhoseAnalyzerWasStopped_StartsItAgain_WithTheEdit()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+        instances.DidOpen(Third, "c = 1\n", 1);
+
+        instances.DidChange(Script, "a = 2\n", 2);
+
+        Assert.Equal(4, _processes.Count);
+        var again = AnalyzerOf(Script);
+        Assert.False(again.Disposed);
+        Assert.Equal("a = 2\n", again.Texts[PlaceIn(again, Script)]);
+    }
+
+    // An analyzer kept for a closed script serves nothing the editor shows: it goes before any open script's.
+    [Fact]
+    public void AClosedScriptsAnalyzer_IsStoppedBeforeAnOpenScripts()
+    {
+        _limit = 2;
+        var time = new FakeTimeProvider();
+        var instances = Instances(Timing, time);
+        instances.Configure(Layers);
+        instances.DidOpen(Other, "b = 1\n", 1);
+        instances.DidOpen(Script, "a = 1\n", 1);
+        time.Advance(TimeSpan.FromMilliseconds(250));
+        instances.DidClose(Script);
+
+        instances.DidOpen(Third, "c = 1\n", 1);
+        time.Advance(TimeSpan.FromMilliseconds(250));
+
+        Assert.Equal(3, _processes.Count);
+        Assert.True(AnalyzerOf(Script).Disposed);
+        Assert.False(AnalyzerOf(Other).Disposed);
+        Assert.False(AnalyzerOf(Third).Disposed);
+    }
+
+    [Fact]
+    public async Task AReloadOfTheProject_StartsTheAnalyzersOfTheScriptsUsedLast()
+    {
+        _limit = 2;
+        var instances = Instances();
+        instances.Configure(Layers);
+        _answer = (_, _) => new JArray();
+        instances.DidOpen(Script, "a = 1\n", 1);
+        instances.DidOpen(Other, "b = 1\n", 1);
+        instances.DidOpen(Third, "c = 1\n", 1);
+        await instances.RequestAsync<JToken>("textDocument/documentSymbol", OutlineOf(Script),
+            CancellationToken.None);
+        var before = _processes.Count;
+
+        instances.Configure(Layers);
+
+        Assert.All(_processes.Take(before), p => Assert.True(p.Disposed));
+        var started = _processes.Skip(before).ToList();
+        Assert.Equal(2, started.Count);
+        Assert.All(started, p => Assert.False(p.Disposed));
+        Assert.Contains(AnalyzerOf(Script), started);
+        Assert.Contains(AnalyzerOf(Third), started);
+    }
+
+    [Fact]
+    public void EightAnalyzersRun_AndTheNinthScriptStopsTheFirst()
+    {
+        var instances = Instances();
+        instances.Configure(Layers);
+
+        for (var i = 1; i <= 9; i++)
+            instances.DidOpen($"file:///C:/Mod/Data/Scripts/GameObject/Unit{i}.lua", $"unit = {i}\n", 1);
+
+        Assert.Equal(9, _processes.Count);
+        Assert.True(_processes[0].Disposed);
+        Assert.All(_processes.Skip(1), p => Assert.False(p.Disposed));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ALimitBelowOne_IsRefused(int limit)
+    {
+        _limit = limit;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Instances());
+    }
+
     private sealed class FakeProcess : ILuaAnalyzerProcess
     {
         public Dictionary<string, string> Texts { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Every place this process was ever sent, the ones it closed since among them.</summary>
+        public HashSet<string> Opened { get; } = new(StringComparer.Ordinal);
+
         public List<LuaAnalyzerInstancePlan> Plans { get; } = [];
         public LuaAnalyzerInstancePlan? Plan => Plans.Count == 0 ? null : Plans[^1];
         public List<(string Method, JToken Parameters)> Requests { get; } = [];
@@ -575,7 +758,11 @@ public sealed class LuaAnalyzerInstancesTest
 
         public void DidOpen(string uri, string text, int version)
         {
-            lock (Texts) Texts[uri] = text;
+            lock (Texts)
+            {
+                Texts[uri] = text;
+                Opened.Add(uri);
+            }
         }
 
         public void DidChange(string uri, string text, int version)

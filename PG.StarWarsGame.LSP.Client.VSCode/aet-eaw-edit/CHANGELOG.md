@@ -804,6 +804,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **The model inspector held up the editor on a large model** - the inspector and each page of a mesh's
   table read the whole model while every other request waited, and a table read it again for every page.
   A table's pages come from one read, and other requests go on in the meantime
+- **Many open Lua scripts used up memory** - every open script kept a Lua analyzer running, about 90 MB
+  each, however many were open. Eight run at most, and a script that lost its analyzer gets one again
+  when it is edited or shown again
 
 ### Diagnostic IDs
 
