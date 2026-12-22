@@ -175,15 +175,19 @@ public sealed class ModProjectLoaderTest
     [Fact]
     public void Load_NestedObjectOfAnUnknownType_Refuses()
     {
-        var loader = BuildWith(
+        var loader = BuildLogged(
             $$"""
               { "_typeVersion": "{{PgprojFormat.Current}}", "name": "Mod", "game": "foc",
                 "extra": { "_type": "aetswg.FromTheFuture", "_typeVersion": "aetswg-1.0.0" } }
-              """, out _, migrations: new RenameToName());
+              """, out var logger, new RenameToName());
 
         var error = Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
 
-        Assert.Contains("aetswg.FromTheFuture", error.Message, StringComparison.Ordinal);
+        // The reader is told to update. Which type it was is the format's own word, and the log's.
+        Assert.Contains("newer version", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("aetswg.FromTheFuture", error.Message, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning
+                                                 && entry.Message.Contains("aetswg.FromTheFuture"));
         Assert.Equal(ProjectProblem.UnsupportedVersion, error.Problem);
     }
 
@@ -192,15 +196,16 @@ public sealed class ModProjectLoaderTest
     [Fact]
     public void Load_NestedObjectNewerThanThisBuild_RefusesAsAnUnsupportedVersion()
     {
-        var loader = BuildWith(
+        var loader = BuildLogged(
             $$"""
               { "_typeVersion": "{{PgprojFormat.Current}}", "name": "Mod", "game": "foc",
                 "extra": { "_type": "{{PgprojFormat.TypeName}}", "_typeVersion": "aetswg-99.0.0" } }
-              """, out _, migrations: new RenameToName());
+              """, out var logger, new RenameToName());
 
         var error = Assert.Throws<ModProjectLoadException>(() => loader.Load(ProjectPath));
 
-        Assert.Contains("99.0.0", error.Message, StringComparison.Ordinal);
+        Assert.Contains("newer version", error.Message, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Warning && entry.Message.Contains("99.0.0"));
         Assert.Contains("mymod.pgproj", error.Message, StringComparison.Ordinal);
         Assert.Equal(ProjectProblem.UnsupportedVersion, error.Problem);
     }
@@ -1166,6 +1171,19 @@ public sealed class ModProjectLoaderTest
         });
         return new ModProjectLoader(
             new FileHelper(fs), new ListLogger(), sink ?? new NullPgprojMigrationSink(), migrations,
+            ResxMessageCatalog.Server("en"));
+    }
+
+    /// <summary>A loader with a chain and its log, for what a refusal leaves there.</summary>
+    private static ModProjectLoader BuildLogged(string json, out ListLogger logger, params ITypeMigration[] migrations)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [ProjectPath] = new(json)
+        });
+        logger = new ListLogger();
+        return new ModProjectLoader(
+            new FileHelper(fs), logger, new NullPgprojMigrationSink(), migrations,
             ResxMessageCatalog.Server("en"));
     }
 

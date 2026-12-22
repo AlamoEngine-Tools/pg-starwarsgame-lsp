@@ -322,7 +322,29 @@ public sealed class GlobalSuppressionStoreTest
 
         store.GetAll();
 
-        Assert.Contains("99.0.0", Assert.Single(notifier.Errors), StringComparison.Ordinal);
+        // The one thing that helps is an update. Which version the file is, is the log's.
+        var told = Assert.Single(notifier.Errors);
+        Assert.Contains("newer version", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("99.0.0", told, StringComparison.Ordinal);
+    }
+
+    // The case the rule exists for. A merge left a conflict marker in a suppressions file a team
+    // shares, the file read as nothing, and the next "suppress in project" wrote the defaults and the
+    // one new entry over everybody's. The file is kept, and the reader is told why nothing was saved.
+    [Fact]
+    public void AFileAMergeLeftAConflictIn_IsKept_WhenAnEntryIsAdded()
+    {
+        const string conflicted =
+            "<<<<<<< HEAD\n{ \"_type\": \"aetswg.Suppressions\", \"entries\": [] }\n=======\n{}\n>>>>>>> main\n";
+        var notifier = new RecordingUserNotifier();
+        var (store, fs) = BuildWith(notifier, existingJson: conflicted);
+
+        Assert.Equal([CommentInsideValue], store.GetAll());
+        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
+
+        Assert.Equal(conflicted, fs.File.ReadAllText(SidecarPath));
+        Assert.Equal(2, notifier.Errors.Count);
+        Assert.All(notifier.Errors, told => Assert.Contains("kept as it is", told, StringComparison.Ordinal));
     }
 
     // ── the shape guard ──────────────────────────────────────────────────────

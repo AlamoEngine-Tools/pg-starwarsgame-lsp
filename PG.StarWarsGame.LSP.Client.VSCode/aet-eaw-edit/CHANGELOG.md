@@ -785,6 +785,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A mod in a folder named with `#`** - below a folder whose name holds `#` or `%`, a file's problems
   were shown on no file and go to definition opened nothing. A file is found whatever its folders are
   called, and the path of a project on a network share keeps its server
+- **A settings file that could not be read was replaced** - a suppressions, settings or layout file left
+  unreadable, by a merge conflict for one, was written over with defaults and the one new change at the
+  next save. Such a file is kept as it is, nothing is saved to it until it is repaired, and a message
+  says so once
 
 ### Diagnostic IDs
 

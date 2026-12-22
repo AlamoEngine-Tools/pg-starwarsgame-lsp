@@ -61,6 +61,12 @@ internal static class SidecarJson
 ///         corrupt file as defaults". This owns that once, and adds the part none of them had: a
 ///         document that says which revision of its own shape it holds.
 ///     </para>
+///     <para>
+///         A file that is there and cannot be read is never written over: not one from a newer
+///         build, and not one that is damaged. These files hold suppressions, settings and layouts,
+///         some shared through version control, and a merge that left a conflict marker in one was
+///         answered by the next save with defaults and the one new entry.
+///     </para>
 /// </summary>
 /// <typeparam name="T">
 ///     The document. Serializes to a JSON OBJECT - the envelope fields sit beside its properties, so
@@ -82,12 +88,19 @@ public sealed class SidecarStore<T> where T : class
     private readonly ISidecarLocator _locator;
     private readonly ILogger _logger;
     private readonly IMessageCatalog _messages;
+    private readonly Action<string>? _tell;
     private readonly string _typeName;
 
     private SidecarLoad<T>? _cache;
 
-    /// <summary>Set when a load refused a newer file. Blocks every write for the session - see TrySave.</summary>
-    private bool _writesBlocked;
+    /// <summary>
+    ///     What a save is answered with while the file on disk is one this build does not write over: set
+    ///     by the read that refused or kept it, and cleared by the next read that finds it readable.
+    /// </summary>
+    private string? _refusal;
+
+    /// <summary>What <see cref="_tell" /> was last given, so a state is told once and not at every read.</summary>
+    private string? _told;
 
     /// <summary>
     ///     A store for the document <paramref name="typeName" />. The inventory registers it and every
@@ -95,6 +108,11 @@ public sealed class SidecarStore<T> where T : class
     ///     <para>
     ///         The lock serializes <see cref="Update" /> with every other process that writes the same
     ///         file; leave it out for a file only one process writes.
+    ///     </para>
+    ///     <para>
+    ///         <paramref name="tell" /> is given what the reader has to know when the file is kept or
+    ///         refused, once for each such state. For a store whose owner drops a refused save without
+    ///         a word: the change is gone with the session, and nothing else would say why.
     ///     </para>
     /// </summary>
     public SidecarStore(
@@ -106,12 +124,14 @@ public sealed class SidecarStore<T> where T : class
         ILogger logger,
         Func<T> createDefault,
         IMessageCatalog messages,
-        ICrossProcessLock? crossProcessLock = null)
+        ICrossProcessLock? crossProcessLock = null,
+        Action<string>? tell = null)
     {
         if (!inventory.TryGetCurrent(typeName, out var current))
             throw new InvalidOperationException($"The inventory for '{fileName}' does not register '{typeName}'.");
 
         _messages = messages;
+        _tell = tell;
         _fileName = fileName;
         _typeName = typeName;
         _current = current;
@@ -129,7 +149,7 @@ public sealed class SidecarStore<T> where T : class
     {
         lock (_gate)
         {
-            return _cache ??= ReadLocked();
+            return _cache ??= ReadUnderTheLock();
         }
     }
 
@@ -158,7 +178,7 @@ public sealed class SidecarStore<T> where T : class
     ///     <para>
     ///         For a file several processes write: an update applied to what this process read at
     ///         startup would drop whatever another one wrote since. Refused, like
-    ///         <see cref="TrySave" />, while a newer file is on disk.
+    ///         <see cref="TrySave" />, while the file on disk is newer than this build or cannot be read.
     ///     </para>
     /// </summary>
     public bool Update(Func<T, T> update, out string? error)
@@ -171,6 +191,13 @@ public sealed class SidecarStore<T> where T : class
             using (_crossProcessLock.Acquire(path))
             {
                 _cache = ReadLocked();
+                // Refused before the update runs: there is no document to apply it to.
+                if (_refusal is not null)
+                {
+                    error = _refusal;
+                    return false;
+                }
+
                 return SaveLocked(update(_cache.Value), out error);
             }
         }
@@ -179,25 +206,36 @@ public sealed class SidecarStore<T> where T : class
     /// <summary>
     ///     Writes the document, stamped with its type and current version.
     ///     <para>
-    ///         Refuses while a newer file is on disk. That refusal is the other half of refusing to
-    ///         READ one: without it an older build reads a newer file, fails, falls back to
-    ///         defaults, and saves those defaults over it - the one path in this design that
-    ///         destroys data rather than declining to touch it.
+    ///         Refuses while a file is on disk that the last read could not use: one from a newer
+    ///         build, or one that cannot be read. That refusal is the other half of not READING it:
+    ///         without it the read fails, falls back to defaults, and the save puts those defaults
+    ///         over the file - the one path in this design that destroys data rather than declining to
+    ///         touch it. A file that reads again is written again.
     ///     </para>
     /// </summary>
     public bool TrySave(T value, out string? error)
     {
         lock (_gate)
         {
-            return SaveLocked(value, out error);
+            // A save with no read before it still has to know what is on disk.
+            _cache ??= ReadUnderTheLock();
+
+            var path = _locator.TryLocate(_fileName);
+            if (path is null) return SaveLocked(value, out error);
+
+            // Under the lock the other writers hold, like every write of this file.
+            using (_crossProcessLock.Acquire(path))
+            {
+                return SaveLocked(value, out error);
+            }
         }
     }
 
     private bool SaveLocked(T value, out string? error)
     {
-        if (_writesBlocked)
+        if (_refusal is not null)
         {
-            error = _messages.Format("Sidecar_WasWrittenByNewerVersion", _fileName);
+            error = _refusal;
             return false;
         }
 
@@ -225,21 +263,47 @@ public sealed class SidecarStore<T> where T : class
         }
     }
 
-    private SidecarLoad<T> ReadLocked()
+    /// <summary>
+    ///     A first read, under the lock the writers hold: it can bring the file forward and write it
+    ///     back, and outside the lock it can meet the file while another process replaces it.
+    /// </summary>
+    private SidecarLoad<T> ReadUnderTheLock()
     {
         var path = _locator.TryLocate(_fileName);
-        if (path is null || !_fileHelper.FileSystem.File.Exists(path)) return Defaulted(null);
+        if (path is null) return ReadLocked();
+
+        using (_crossProcessLock.Acquire(path))
+        {
+            return ReadLocked();
+        }
+    }
+
+    private SidecarLoad<T> ReadLocked()
+    {
+        _refusal = null;
+        var load = ReadFileLocked();
+        // A file that reads again is told about anew, should it stop reading once more.
+        if (_refusal is null) _told = null;
+        return load;
+    }
+
+    private SidecarLoad<T> ReadFileLocked()
+    {
+        var path = _locator.TryLocate(_fileName);
+        if (path is null || !_fileHelper.FileSystem.File.Exists(path)) return Defaulted();
 
         JsonNode document;
         try
         {
-            document = JsonNode.Parse(_fileHelper.FileSystem.File.ReadAllText(path))
-                       ?? throw new JsonException("empty");
+            var text = _fileHelper.FileSystem.File.ReadAllText(path);
+            // An empty file holds nothing to keep: it is where the document will be written.
+            if (string.IsNullOrWhiteSpace(text)) return Defaulted();
+
+            document = JsonNode.Parse(text) ?? throw new JsonException("The file holds the JSON value null.");
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "'{File}' is unreadable - continuing with defaults", _fileName);
-            return Defaulted(_messages.Format("Sidecar_CouldNotBeReadWas", _fileName));
+            return KeptUnreadable("it could not be read as JSON", ex);
         }
 
         // A document that is not an object carries no envelope and cannot: both sidecars that
@@ -251,7 +315,7 @@ public sealed class SidecarStore<T> where T : class
         // would silently adopt whatever fields happened to match.
         var declaredType = (string?)envelope?[TypeField];
         if (declaredType is not null && !string.Equals(declaredType, _typeName, StringComparison.Ordinal))
-            return Defaulted(_messages.Format("Sidecar_HoldsNotDefaultsAreUse", _fileName, declaredType, _typeName));
+            return KeptUnreadable($"it holds '{declaredType}', not '{_typeName}'");
 
         var rawVersion = (string?)envelope?[VersionField];
         if (rawVersion is null)
@@ -262,41 +326,39 @@ public sealed class SidecarStore<T> where T : class
             // unversioned file is for. Once that step retires, a file with no identity
             // is one we cannot place, and adopting it would mean guessing which shape it holds.
             if (!_inventory.AdoptsUnversioned(_typeName))
-                return Defaulted(
-                    _messages.Format("Sidecar_DeclaresNoSoThereNo", _fileName, TypeField, VersionField));
+                return KeptUnreadable(
+                    $"it declares no '{TypeField}' or '{VersionField}', so there is no telling which shape it holds");
         }
         else if (!TypeVersion.TryParse(rawVersion, out var version))
         {
-            return Defaulted(_messages.Format("Sidecar_DeclaresUnreadableVersionDefaultsAre", _fileName, rawVersion));
+            return KeptUnreadable($"it declares the version '{rawVersion}', which is none");
         }
         else if (!string.Equals(version.Namespace, _current.Namespace, StringComparison.Ordinal))
         {
-            return Defaulted(
-                _messages.Format("Sidecar_DeclaresVersionWhichNotVersion", _fileName, version, _current.Namespace));
+            return KeptUnreadable(
+                $"it declares the version '{version}', which is no version of '{_current.Namespace}'");
         }
         else if (version.CompareTo(_current) > 0)
         {
             // Enforced upgrading: a document from the future cannot be migrated backwards, and
             // guessing at it would be a downgrade dressed up as a read.
-            return RefusedNewer(
-                _messages.Format("Sidecar_VersionWhichThisVersionAet", _fileName, version.Version, _current.Version));
+            return RefusedNewer($"it is version {version.Version}, and this build writes {_current.Version}");
         }
 
         // Run whatever the outermost version says: an object nested in a current document can still
         // be behind its own type, and one newer than this build refuses the document all the same.
         var migration = TypeMigrator.Run(document, _typeName, _inventory, _messages);
         if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
-            return RefusedNewer(_messages.Format("Sidecar_HoldsNewerObject", _fileName, migration.Failure));
+            return RefusedNewer(migration.Failure ?? "an object in it is newer than this build");
         if (migration.Outcome == TypeMigrationOutcome.Failed)
-            return Defaulted(_messages.Format("Sidecar_CouldNotBeBroughtForward", _fileName, migration.Failure));
+            return KeptUnreadable(migration.Failure ?? "it could not be brought forward");
 
         document = migration.Document!;
 
         // Whatever it started as, a migrated document has to end up as an object: that is what
         // carries the envelope and what T deserializes from.
         if (document is not JsonObject migrated)
-            return Defaulted(
-                _messages.Format("Sidecar_NotJSONObjectNoMigration", _fileName));
+            return KeptUnreadable("it is no JSON object, and no step made it one");
 
         T? value;
         try
@@ -307,11 +369,10 @@ public sealed class SidecarStore<T> where T : class
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "'{File}' does not match {Type} - continuing with defaults", _fileName, typeof(T));
-            return Defaulted(_messages.Format("Sidecar_DoesNotMatchShapeDefaults", _fileName, _typeName));
+            return KeptUnreadable($"it does not have the shape of '{_typeName}'", ex);
         }
 
-        if (value is null) return Defaulted(_messages.Format("Sidecar_EmptyDefaultsAreUse", _fileName));
+        if (value is null) return KeptUnreadable("it holds no document");
         if (migration.Outcome == TypeMigrationOutcome.Unchanged)
             return new SidecarLoad<T>(value, SidecarStatus.Loaded, null, []);
 
@@ -331,7 +392,6 @@ public sealed class SidecarStore<T> where T : class
 
     private void WriteLocked(string path, T value, TypeVersion version)
     {
-        var fs = _fileHelper.FileSystem;
         var node = JsonSerializer.SerializeToNode(value, _json)?.AsObject()
                    ?? throw new JsonException($"{typeof(T).Name} did not serialize to a JSON object");
 
@@ -343,27 +403,48 @@ public sealed class SidecarStore<T> where T : class
             stamped[property.Key] = property.Value;
         }
 
-        var directory = fs.Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory)) fs.Directory.CreateDirectory(directory);
-
-        // Written through a temp file, as the index cache is: a half-written sidecar reads as
-        // damage, and damage means defaults, which is how a layout would be lost to a crash.
-        var temp = path + ".tmp";
-        fs.File.WriteAllText(temp, stamped.ToJsonString(_json));
-        // Replaced in one move: a delete first left an instant with no file, which a reader took for
-        // "nothing stored yet".
-        fs.File.Move(temp, path, true);
+        // Through the one atomic writer: a temp file of this write's own, moved over the target in
+        // one step. A half-written sidecar would read as damage, and two servers that both wrote
+        // to one "<name>.tmp" met there.
+        AtomicFile.WriteAllText(_fileHelper.FileSystem, path, stamped.ToJsonString(_json));
     }
 
-    /// <summary>Refuses a file this build is too old for, and blocks every write - see TrySave.</summary>
-    private SidecarLoad<T> RefusedNewer(string message)
+    /// <summary>
+    ///     Refuses a file this build is too old for, and every save while it is there - see TrySave. The
+    ///     reader is told the one thing that helps; <paramref name="detail" /> is the log's.
+    /// </summary>
+    private SidecarLoad<T> RefusedNewer(string detail)
     {
-        _writesBlocked = true;
-        return new SidecarLoad<T>(_createDefault(), SidecarStatus.RefusedNewer, message, []);
+        _logger.LogWarning("'{File}' was written by a newer version and is left untouched: {Detail}", _fileName,
+            detail);
+        _refusal = _messages.Format("Sidecar_WasWrittenByNewerVersion", _fileName);
+        Tell(_refusal);
+        return new SidecarLoad<T>(_createDefault(), SidecarStatus.RefusedNewer, _refusal, []);
     }
 
-    private SidecarLoad<T> Defaulted(string? message)
+    /// <summary>
+    ///     Keeps a file that is there and cannot be read, and refuses every save while it is - see
+    ///     TrySave. The reader is told that it is kept; <paramref name="detail" /> is the log's.
+    /// </summary>
+    private SidecarLoad<T> KeptUnreadable(string detail, Exception? cause = null)
     {
-        return new SidecarLoad<T>(_createDefault(), SidecarStatus.Defaulted, message, []);
+        _logger.LogWarning(cause, "'{File}' cannot be read and is kept as it is: {Detail}", _fileName, detail);
+        _refusal = _messages.Format("Sidecar_CannotBeReadIsKept", _fileName);
+        Tell(_refusal);
+        return new SidecarLoad<T>(_createDefault(), SidecarStatus.KeptUnreadable, _refusal, []);
+    }
+
+    // Once for each state the file is found in: a store is read many times in a session.
+    private void Tell(string message)
+    {
+        if (string.Equals(_told, message, StringComparison.Ordinal)) return;
+        _told = message;
+        _tell?.Invoke(message);
+    }
+
+    /// <summary>Nothing is stored yet: the default, and a save writes the file.</summary>
+    private SidecarLoad<T> Defaulted()
+    {
+        return new SidecarLoad<T>(_createDefault(), SidecarStatus.Defaulted, null, []);
     }
 }

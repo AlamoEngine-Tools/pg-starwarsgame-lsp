@@ -115,9 +115,13 @@ public sealed class ModProjectLoader
         var declaredType = (string?)document["_type"];
         var declaredVersion = (string?)document["_typeVersion"];
         if (PgprojFormat.Check(declaredVersion, declaredType, _messages) is { CanLoad: false } refusal)
+        {
+            if (refusal.Detail is { } detail)
+                _logger.LogWarning("Project file '{Path}' is refused: {Detail}", path, detail);
             throw new ModProjectLoadException(
                 _messages.Format("ModProject_CouldNotLoadModProject12", fileName, refusal.Message),
                 problem: ProjectProblem.UnsupportedVersion);
+        }
 
         document = BringForward(document, declaredVersion, path, fileName, offer);
 
@@ -394,13 +398,23 @@ public sealed class ModProjectLoader
         // A nested object this build cannot place was written by a newer one: the same answer as a
         // newer project, so the author is told to update rather than that the file is broken.
         if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
+        {
+            _logger.LogWarning("Project file '{Path}' was written by a newer version: {Detail}", path,
+                migration.Failure);
             throw new ModProjectLoadException(
-                _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure),
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName,
+                    _messages.Format("PgprojFormat_WrittenByNewerVersion")),
                 problem: ProjectProblem.UnsupportedVersion);
+        }
 
         if (migration.Document is not JsonObject migrated)
+        {
+            _logger.LogWarning("Project file '{Path}' cannot be read: {Detail}", path,
+                migration.Failure ?? "it is no JSON object after its migrations");
             throw new ModProjectLoadException(
-                _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure));
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName,
+                    _messages.Format("PgprojFormat_NotAProjectFile")));
+        }
 
         migrated["_type"] = PgprojFormat.TypeName;
         migrated["_typeVersion"] = PgprojFormat.Current.ToString();

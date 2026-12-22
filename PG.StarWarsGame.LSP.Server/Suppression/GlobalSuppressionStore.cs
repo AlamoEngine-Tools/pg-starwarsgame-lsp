@@ -111,8 +111,8 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
 
     private void SaveLocked(SuppressionsDocument.Payload document)
     {
-        // A refused save is the newer-file case: the store says so, and the change stays in memory
-        // rather than overwriting a document this build cannot read.
+        // A refused save is a file this build does not write over, a newer one or one it cannot read:
+        // the store says so, and the change stays in memory rather than replacing the document.
         if (!_store.TrySave(document, out var error) && error is not null) Report(error);
     }
 

@@ -7,6 +7,7 @@ using PG.StarWarsGame.LSP.Core.Persistence;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Server.Project;
+using PG.StarWarsGame.LSP.Server.Startup;
 
 namespace PG.StarWarsGame.LSP.Server.Story;
 
@@ -65,7 +66,8 @@ public interface IStoryLayoutStore
 ///     JSON sidecar under the project's <c>.aetswg/</c> directory (<c>story-layout.json</c>), held
 ///     by a <see cref="SidecarStore{T}" />. Layout is editor state, not game data - it deliberately
 ///     lives next to the index caches, not in the mod's xml tree. Without a .pgproj the store
-///     degrades to in-memory. Orphaned entries (deleted events) are harmless and left in place.
+///     degrades to in-memory. Orphaned entries (deleted events) are harmless and left in place. A file
+///     that cannot be read is kept as it is: a layout is not saved over it, and the reader is told once.
 /// </summary>
 public sealed class StoryLayoutStore : IStoryLayoutStore
 {
@@ -77,14 +79,15 @@ public sealed class StoryLayoutStore : IStoryLayoutStore
         IModProjectReloadService reloadService,
         IFileHelper fileHelper,
         ILogger<StoryLayoutStore> logger,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        IUserNotifier notifier)
     {
         _keys = new ProjectDocumentKeys(reloadService, fileHelper);
         _store = new SidecarStore<StoryLayoutDocument.Payload>(
             "story-layout.json", StoryLayoutDocument.TypeName,
             StoryLayoutDocument.InventoryUsing(_keys.NodeKeyForBaseName, BucketKey),
             new AetswgSidecarLocator(reloadService), fileHelper, logger,
-            () => new StoryLayoutDocument.Payload(), messages);
+            () => new StoryLayoutDocument.Payload(), messages, tell: notifier.ShowWarning);
     }
 
     public IReadOnlyList<StoryLayoutEntry> Get(StoryModelKey key, IReadOnlyList<StoryLayoutNode> nodes)

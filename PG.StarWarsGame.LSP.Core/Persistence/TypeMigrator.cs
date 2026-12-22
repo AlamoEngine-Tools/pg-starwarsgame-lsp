@@ -241,7 +241,10 @@ public enum TypeMigrationOutcome
 /// <summary>What running the steps over a document produced.</summary>
 /// <param name="Document">The document, migrated in place or replaced; null when refused or failed.</param>
 /// <param name="Outcome">How the run ended.</param>
-/// <param name="Failure">Why, when <paramref name="Document" /> is null. Names the type and version involved.</param>
+/// <param name="Failure">
+///     Why, when <paramref name="Document" /> is null: the type and version involved, in English for the
+///     log. What the reader is told is the caller's.
+/// </param>
 /// <param name="Notices">What each step that ran wants the user told, once each, in the order they ran.</param>
 public sealed record TypeMigrationResult(
     JsonNode? Document,
@@ -270,7 +273,7 @@ public static class TypeMigrator
     public static TypeMigrationResult Run(
         JsonNode document, string rootTypeName, MigrationInventory inventory, IMessageCatalog messages)
     {
-        if (Check(document, rootTypeName, inventory, messages) is { } refusal) return refusal;
+        if (Check(document, rootTypeName, inventory) is { } refusal) return refusal;
 
         var notices = new List<string>();
         var changed = false;
@@ -290,29 +293,33 @@ public static class TypeMigrator
     }
 
     // ── the check before anything changes ────────────────────────────────────
+    //
+    // A refusal says why in English, for the log: which object, which type, which version. What the
+    // reader is told is the caller's, and is one of two things - the file cannot be read, or it was
+    // written by a newer version.
 
     private static TypeMigrationResult? Check(
-        JsonNode document, string rootTypeName, MigrationInventory inventory, IMessageCatalog messages)
+        JsonNode document, string rootTypeName, MigrationInventory inventory)
     {
         foreach (var (node, typeName) in TypedObjects(document, rootTypeName))
         {
             if (!inventory.Knows(typeName))
                 return Refused(TypeMigrationOutcome.RefusedNewer,
-                    messages.Format("TypeMigrator_UnknownType", typeName));
+                    $"the type '{typeName}' is unknown to this build");
 
             if (!TryReadVersion(node, out var raw, out var version))
                 return Refused(TypeMigrationOutcome.Failed,
-                    messages.Format("TypeMigrator_UnreadableVersion", typeName, raw));
+                    $"an object of type '{typeName}' declares the version '{raw}', which is none");
 
             if (version is not { } declared || !inventory.TryGetCurrent(typeName, out var current)) continue;
 
             if (!string.Equals(declared.Namespace, current.Namespace, StringComparison.Ordinal))
                 return Refused(TypeMigrationOutcome.Failed,
-                    messages.Format("TypeMigrator_ForeignNamespace", typeName, declared, current.Namespace));
+                    $"an object of type '{typeName}' declares the version '{declared}', which is no version of '{current.Namespace}'");
 
             if (declared.CompareTo(current) > 0)
                 return Refused(TypeMigrationOutcome.RefusedNewer,
-                    messages.Format("TypeMigrator_Newer", typeName, declared.Version, current.Version));
+                    $"an object of type '{typeName}' is version {declared.Version}, and this build writes {current.Version}");
         }
 
         return null;

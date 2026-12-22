@@ -326,15 +326,6 @@
     "SchemaBootstrapper_VersionTooOld": [
       "aet-eaw-edit"
     ],
-    "Sidecar_HoldsNewerObject": [
-      "aet-eaw-edit"
-    ],
-    "Sidecar_VersionWhichThisVersionAet": [
-      "aet-eaw-edit"
-    ],
-    "Sidecar_WasWrittenByNewerVersion": [
-      "aet-eaw-edit"
-    ],
     "StartupPipeline_IndexingWorkspace": [
       "index"
     ],
@@ -410,12 +401,6 @@
     ],
     "TextureDdsNotReached_OpensTheNameAsWritten": [
       "layer"
-    ],
-    "TypeMigrator_Newer": [
-      "aet-eaw-edit"
-    ],
-    "TypeMigrator_UnknownType": [
-      "aet-eaw-edit"
     ],
     "UvSlotIndex_IsNotAValidUv": [
       "index"

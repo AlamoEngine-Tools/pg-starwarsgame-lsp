@@ -67,7 +67,7 @@ public sealed class StoryLayoutStoreTest
     {
         return new StoryLayoutStore(
             new StubReloadService(Config(withProject)), new FileHelper(fs),
-            NullLogger<StoryLayoutStore>.Instance, ResxMessageCatalog.Server("en"));
+            NullLogger<StoryLayoutStore>.Instance, ResxMessageCatalog.Server("en"), new RecordingUserNotifier());
     }
 
     private static string Sidecar(MockFileSystem fs)
@@ -200,6 +200,26 @@ public sealed class StoryLayoutStoreTest
         fs.File.WriteAllText(Sidecar(fs), "{ not json");
 
         Assert.Empty(NewStore(fs).Get(Rebel, [Node("story_main.xml", "Start")]));
+    }
+
+    // A layout file that cannot be read is kept: an arrangement is not saved over it, and since this
+    // store drops a refused save without a word, the reader is told once by the store beneath it.
+    [Fact]
+    public void CorruptSidecar_IsKept_WhenALayoutIsSet_AndTheReaderIsToldOnce()
+    {
+        var (first, fs) = Build();
+        first.Set(Rebel, [new StoryLayoutEntry(Thread("story_main.xml"), "Start", 1, 1)]);
+        fs.File.WriteAllText(Sidecar(fs), "{ not json");
+        var notifier = new RecordingUserNotifier();
+        var store = new StoryLayoutStore(
+            new StubReloadService(Config(true)), new FileHelper(fs),
+            NullLogger<StoryLayoutStore>.Instance, ResxMessageCatalog.Server("en"), notifier);
+
+        store.Set(Rebel, [new StoryLayoutEntry(Thread("story_main.xml"), "Start", 5, 5)]);
+        store.Set(Rebel, [new StoryLayoutEntry(Thread("story_main.xml"), "Start", 6, 6)]);
+
+        Assert.Equal("{ not json", fs.File.ReadAllText(Sidecar(fs)));
+        Assert.Contains("kept as it is", Assert.Single(notifier.Warnings));
     }
 
     // ── faction scoping ──────────────────────────────────────────────────────
