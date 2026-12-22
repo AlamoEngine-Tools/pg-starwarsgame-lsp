@@ -1,0 +1,107 @@
+{
+  "project": {
+    "owner": "AlamoEngine-Tools",
+    "number": 4,
+    "repository": "AlamoEngine-Tools/pg-starwarsgame-lsp",
+    "title": "EaWEdit - PG.StarWarsGame.LSP",
+    "shortDescription": "What is being worked on in EaWEdit, the Empire at War / Forces of Corruption modding extension for VS Code",
+    "readme": "README.md"
+  },
+  "fields": {
+    "Status": [
+      { "name": "New", "color": "ORANGE", "description": "Filed, not yet looked at" },
+      { "name": "In Triage", "color": "BLUE", "description": "Being assessed" },
+      { "name": "Backlog", "renamedFrom": "Ready for Planning", "color": "GRAY", "description": "Accepted, not scheduled for a release" },
+      { "name": "Planned", "color": "GRAY", "description": "Scheduled for the release in the Milestone column" },
+      { "name": "In Progress", "color": "YELLOW", "description": "Being built" },
+      { "name": "In Review", "color": "BLUE", "description": "A pull request is ready for review" },
+      { "name": "Done", "color": "PURPLE", "description": "Closed" }
+    ],
+    "Priority": [
+      { "name": "P0 - Critical", "color": "RED", "description": "Blocks modding, loses data, or the release is pointless without it" },
+      { "name": "P1 - High", "color": "ORANGE", "description": "A wrong result the author cannot see, or asked for repeatedly with no workaround" },
+      { "name": "P2 - Medium", "color": "YELLOW", "description": "Wrong but visible with a workaround, or planned without pressure" },
+      { "name": "P3 - Low", "color": "GRAY", "description": "Cosmetic, or nice to have" }
+    ],
+    "Effort": [
+      { "name": "1", "color": "GREEN", "description": "Almost no effort required" },
+      { "name": "2", "color": "GREEN", "description": "Low-hanging fruit" },
+      { "name": "3", "color": "GREEN", "description": "A small, contained change" },
+      { "name": "5", "color": "YELLOW", "description": "A small change with average impact" },
+      { "name": "8", "color": "YELLOW", "description": "A larger, complex change" },
+      { "name": "13", "color": "ORANGE", "description": "A complex change that needs foundational work or is hard to diagnose" },
+      { "name": "21", "color": "ORANGE", "description": "The biggest change possible in a single release cycle" },
+      { "name": "34", "color": "RED", "description": "Too much for a single release cycle; divided into at least two" }
+    ]
+  },
+  "views": [
+    {
+      "name": "Upcoming Releases",
+      "filter": "is:issue has:milestone",
+      "groupBy": ["Milestone"],
+      "columnsBy": ["Status"],
+      "sortBy": ["Priority", "Effort"]
+    },
+    {
+      "name": "Work Items",
+      "filter": "",
+      "groupBy": ["Parent issue"],
+      "columnsBy": [],
+      "sortBy": ["Type"]
+    },
+    {
+      "name": "Planning",
+      "filter": "is:issue status:New,\"In Triage\",Backlog",
+      "groupBy": [],
+      "columnsBy": ["Status"],
+      "sortBy": ["Priority"]
+    }
+  ],
+  "workflows": {
+    "Auto-add sub-issues to project": true,
+    "Auto-add to project": true,
+    "Auto-archive items": true,
+    "Auto-close issue": true,
+    "Code changes requested": false,
+    "Code review approved": false,
+    "Item added to project": true,
+    "Item closed": true,
+    "Item reopened": true,
+    "Pull request linked to issue": true,
+    "Pull request merged": true
+  },
+  "labels": [
+    { "name": ".NET", "color": "7121c6", "description": "Pull requests that update .NET code" },
+    { "name": "Binary assets", "color": "c49335", "description": "The issue affects binary assets" },
+    { "name": "Cross-Language Support", "color": "b48bee", "description": "The XML and Lua sides interact: one reads or checks what the other defines" },
+    { "name": "dependencies", "color": "0366d6", "description": "Pull requests that update a dependency file" },
+    { "name": "Game AI", "color": "d07754", "description": "The issue affects the game AI and evaluation / perception parsing" },
+    { "name": "Game Localisation Support", "color": "a0ec97", "description": "Issues revolving around the game's localisation." },
+    { "name": "github_actions", "color": "000000", "description": "Pull requests that update GitHub Actions code" },
+    { "name": "javascript", "color": "168700", "description": "Pull requests that update javascript code" },
+    { "name": "LUA", "color": "2beb59", "description": "The issue only affects the LUA side of the LSP" },
+    { "name": "OS::Linux", "color": "d4c5f9", "description": "" },
+    { "name": "OS::Mac", "color": "d4c5f9", "description": "" },
+    { "name": "OS::Windows", "color": "d4c5f9", "description": "" },
+    { "name": "Reported in 0.1.2", "color": "e99695", "description": "Reported against the 0.1.2 release", "state": "archived" },
+    { "name": "Reported in 0.2.0", "color": "e99695", "description": "Reported against the 0.2.0 release", "state": "archived" },
+    { "name": "Reported in 0.3.0", "color": "e99695", "description": "Reported against the 0.3.0 release", "state": "archived" },
+    { "name": "Reported in 0.3.1", "color": "e99695", "description": "Reported against the 0.3.1 release", "state": "archived" },
+    { "name": "Reported in 0.4.0", "color": "e99695", "description": "Reported against the 0.4.0 release" },
+    { "name": "Reported in 0.5.0", "color": "e99695", "description": "Reported against the 0.5.0 release" },
+    { "name": "Reported in 0.5.1", "color": "e99695", "description": "Reported against the 0.5.1 release" },
+    { "name": "Reported in 0.5.2", "color": "e99695", "description": "Reported against the 0.5.2 release" },
+    { "name": "Schema", "color": "bddb85", "description": "Not a direct LSP bug, but an ill-defined schema element" },
+    { "name": "Server Infrastructure", "color": "aaaaaa", "description": "An issue relating to the actual LSP server (\"backend issue\")" },
+    { "name": "Story and Campaigns", "color": "c153ba", "description": "The issue concerns a campaign file or story plot parsing" },
+    { "name": "VS Code", "color": "0076b8", "description": "An issue relating to the VS Code plugin (\"frontend issue\")" },
+    { "name": "Waiting for Feedback", "color": "af0ff0", "description": "Waiting for reporter's feedback." },
+    { "name": "XML", "color": "9fa953", "description": "The issue only affects the XML side of the LSP" }
+  ],
+  "deleted": ["Fixed in upcoming release", "Won't Fix", "unplanned", "needs-decision", "question"],
+  "rules": {
+    "firstTriaged": "Backlog",
+    "firstScheduled": "Planned",
+    "prioritised": ["Feature", "Bug"]
+  }
+}
