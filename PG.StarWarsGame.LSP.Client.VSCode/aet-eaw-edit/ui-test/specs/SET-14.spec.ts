@@ -15,8 +15,8 @@ describe("SET-14", () => {
     });
 
     // The 33 left once the Localisation Editor and Campaign Editor views took their refreshes and their
-    // nodes' own entries with them (#386).
-    it("titles the 33 commands 'EaWEdit: ...' and leaves no placeholder", () => {
+    // nodes' own entries with them (#386), and the one that creates a project file from a folder.
+    it("titles the 34 commands 'EaWEdit: ...' and leaves no placeholder", () => {
         const manifest = readJson(path.join(client, "package.json"));
         const nls: Record<string, string> = readJson(
             path.join(client, "package.nls.json"),
@@ -25,7 +25,7 @@ describe("SET-14", () => {
             (c: any) => nls[c.title.slice(1, -1)] ?? c.title,
         );
         expect(titles.filter((t) => t.includes("%"))).toEqual([]);
-        expect(titles).toHaveLength(33);
+        expect(titles).toHaveLength(34);
         expect(titles.filter((t) => !t.startsWith("EaWEdit: "))).toEqual([]);
         expect(
             fs.readFileSync(path.join(client, "package.json"), "utf8"),

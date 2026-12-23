@@ -13,13 +13,16 @@ const vsix = path.join("C:\\temp\\aet-vscode", "LUA-34-vsix", "aet-eaw-edit.vsix
 const SERVER = "Alamo Engine Tools - Empire at War Edit";
 
 describe("LUA-34", () => {
-    it("packs the bundled server, analyzer and notices", () => {
+    // A package built here has no SBOM beside it, so the check says the notices were not held to one.
+    it("packs the bundled server and the analyzer", () => {
         const out = execFileSync(
             "pwsh",
             ["-NoProfile", "-File", path.join(repo, "scripts", "check-vsix.ps1"), vsix],
             { encoding: "utf8" },
         );
-        expect(out).toContain(`VSIX carries the bundled server, analyzer and notices: ${vsix}`);
+        expect(out).toContain(
+            `VSIX carries the bundled server and the analyzer; its notices were NOT checked, no SBOM was given: ${vsix}`,
+        );
     });
 
     it("runs from the installed package, not the development folder", async () => {
