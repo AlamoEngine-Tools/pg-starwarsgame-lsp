@@ -23,7 +23,8 @@
     there, PRV-59 copies a model from there twice under renamed textures and generates PNG, TGA and DDS
     textures for them, and PRJ-24, PRJ-25, XML-29 and XML-30 copy the
     repository's e2e-workspace-load-order to C:\temp\aet-test-load-order, which they edit. XML-34 copies a
-    model from the local game workspace.
+    model from the local game workspace, PRV-111 two of the FoC one, and PRV-112 a model whose copy it gives an
+    effect with a detail level in its name.
 
 .PARAMETER Test
     One test id, e.g. XML-14. Omit to set up every test.
@@ -46,7 +47,7 @@ $repo = (Resolve-Path (Join-Path $here '..\..')).Path
 $fixtures = Join-Path $here 'fixtures'
 $onDemand = @('XML-14', 'XML-15', 'PRJ-15', 'LUA-26', 'LUA-27', 'LUA-28', 'LUA-34')
 $loadOrderTests = @('PRJ-24', 'PRJ-25', 'XML-29', 'XML-30')
-$extras = @('LUA-25', 'LUA-26', 'LUA-34', 'PRJ-15', 'PRJ-17', 'PRJ-18', 'PRV-36', 'PRV-45', 'PRV-46', 'PRV-56', 'PRV-58', 'PRV-59', 'PRV-61') + $loadOrderTests
+$extras = @('LUA-25', 'LUA-26', 'LUA-34', 'PRJ-15', 'PRJ-17', 'PRJ-18', 'PRV-36', 'PRV-45', 'PRV-46', 'PRV-56', 'PRV-58', 'PRV-59', 'PRV-61', 'PRV-111', 'PRV-112') + $loadOrderTests
 
 function Get-RootOf([string] $root) {
     switch ($root) {
@@ -287,6 +288,34 @@ function Invoke-Extra([string] $testId) {
             $dest = 'C:\temp\aet-test-PRV-anim\Data\Art\Models\EV_AT-AT.ALO'
             if (Test-Path $source) { Copy-Item $source $dest -Force }
             else { Write-Warning "PRV-61: $source not found; $dest is missing." }
+        }
+        'PRV-111' {
+            # A hull with a BaseMesh, a stealth part and parts named for neither, and a gun a hardpoint puts on
+            # it. Copied from the local game workspace, so no game file is part of the fixture.
+            $models = Join-Path $repo 'foc\Data\Art\Models'
+            $dest = 'C:\temp\aet-test-PRV-cloak\Data\Art\Models'
+            $copies = @(
+                @('Uv_vengeance.alo', 'Prv_cloak.alo'),
+                @('Uv_vengeance_hp_lft_tb.alo', 'Prv_cloak_gun.alo'))
+            foreach ($pair in $copies) {
+                $source = Join-Path $models $pair[0]
+                if (Test-Path $source) { Copy-Item $source (Join-Path $dest $pair[1]) -Force }
+                else { Write-Warning "PRV-111: $source not found; $(Join-Path $dest $pair[1]) is missing." }
+            }
+        }
+        'PRV-112' {
+            # A hull that tags two detail levels, its engine effect renamed in place (same length) to carry the
+            # tag of the lower one, and that effect under its new name: no shipped model tags an effect with a
+            # level. Copied from the local game workspace, so no game file is part of the fixture.
+            $models = Join-Path $repo 'eaw\Data\Art\Models'
+            $dest = 'C:\temp\aet-test-PRV-marks\Data\Art\Models'
+            $hull = Join-Path $dest 'Prv_marks.alo'
+            if (Test-Path (Join-Path $models 'Ev_missile_ship.alo')) {
+                Copy-Item (Join-Path $models 'Ev_missile_ship.alo') $hull -Force
+                python (Join-Path $here 'make_textures.py') rename $hull 'pe_missile_ship=pe_misship_LOD0'
+                Copy-Item (Join-Path $models 'Pe_missile_ship.alo') (Join-Path $dest 'Pe_misship.alo') -Force
+            }
+            else { Write-Warning "PRV-112: Ev_missile_ship.alo is not in $models; the models are missing." }
         }
         'PRV-93' {
             # A texture of each format at its own size, a DDS cut off in its header and one cut off after it:

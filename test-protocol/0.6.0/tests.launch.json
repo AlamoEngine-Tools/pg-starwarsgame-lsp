@@ -942,7 +942,34 @@
   "PRJ-34": {
     "open": "C:\\temp\\aet-test-PRJ-reload\\Mod"
   },
+  "PRJ-33": {
+    "open": "C:\\temp\\aet-test-PRJ-newer"
+  },
+  "PRV-110": {
+    "open": "{repo}\\foc"
+  },
+  "PRV-111": {
+    "open": "C:\\temp\\aet-test-PRV-cloak"
+  },
+  "PRV-112": {
+    "open": "C:\\temp\\aet-test-PRV-marks"
+  },
+  "PRV-113": {
+    "open": "C:\\temp\\aet-test-PRV-cloak"
+  },
+  "PRV-115": {
+    "open": "C:\\temp\\aet-test-PRV-quiet"
+  },
   "LUA-38": {
     "open": "C:\\temp\\aet-test-lua38"
+  },
+  "XML-42": {
+    "open": "C:\\temp\\aet-test-XML-values"
+  },
+  "STY-25": {
+    "open": "C:\\temp\\aet-test-STY-dialog"
+  },
+  "STY-26": {
+    "open": "{repo}\\eaw"
   }
 }

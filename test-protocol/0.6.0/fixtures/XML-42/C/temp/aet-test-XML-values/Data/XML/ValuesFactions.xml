@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Factions>
+<Faction Name="Values_Faction">
+<Alternate_Icon_Prefix>u_</Alternate_Icon_Prefix>
+<Tech_Level_Icon_Name>i_tech_level_</Tech_Level_Icon_Name>
+</Faction>
+</Factions>

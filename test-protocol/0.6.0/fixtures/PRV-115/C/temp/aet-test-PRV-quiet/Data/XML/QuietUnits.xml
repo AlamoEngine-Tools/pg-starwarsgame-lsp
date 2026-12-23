@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<QuietUnits>
+<SpaceUnit Name="Prv_Quiet_Unit">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Rv_corvette.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<HardPoints>HP_Prv_Quiet_Nowhere, HP_Prv_Quiet_Model</HardPoints>
+</SpaceUnit>
+</QuietUnits>

@@ -1,0 +1,9 @@
+{
+  "name": "Newer Mod",
+  "game": "foc",
+  "extra": { "_type": "aetswg.ModProject", "_typeVersion": "aetswg-99.0.0" },
+  "directories": { "xml": ["data/xml"] },
+  "projectReferences": [],
+  "_type": "aetswg.ModProject",
+  "_typeVersion": "aetswg-1.1.0"
+}

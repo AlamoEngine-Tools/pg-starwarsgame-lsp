@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<GameConstants>
+<Quickmatch_Map_Exclusion_List>Aet_Map.txt, Aet_Other_Map.txt,</Quickmatch_Map_Exclusion_List>
+<Demo_Attract_Maps>Aet_Recording.rec</Demo_Attract_Maps>
+<Damage_Types>damage_default, Aet_Damage</Damage_Types>
+<Armor_Types>Aet_Armor</Armor_Types>
+</GameConstants>
