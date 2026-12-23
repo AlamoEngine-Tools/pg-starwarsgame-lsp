@@ -151,6 +151,25 @@ public sealed class WorkspaceSettingsStoreTest
     }
 
     [Fact]
+    public void AFileThatIsRepaired_IsReadAndWrittenAgain()
+    {
+        var fs = new MockFileSystem();
+        NewStore(fs).Set(new WorkspaceSettings { SkipStoryDeleteConfirmation = true });
+        var whole = fs.File.ReadAllText(SidecarPath());
+        fs.File.WriteAllText(SidecarPath(), "<<<<<<< HEAD\n" + whole);
+        var store = NewStore(fs);
+        Assert.False(store.Get().SkipStoryDeleteConfirmation);
+
+        fs.File.WriteAllText(SidecarPath(), whole);
+
+        var settings = store.Get();
+        Assert.True(settings.SkipStoryDeleteConfirmation);
+        store.Set(settings with { ShowThreadLanes = true });
+        Assert.Equal(new WorkspaceSettings { SkipStoryDeleteConfirmation = true, ShowThreadLanes = true },
+            NewStore(fs).Get());
+    }
+
+    [Fact]
     public async Task Handlers_SetThenGet_RoundTrip()
     {
         var store = NewStore(new MockFileSystem());

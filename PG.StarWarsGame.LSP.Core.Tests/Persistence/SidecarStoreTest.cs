@@ -570,6 +570,61 @@ public sealed class SidecarStoreTest
         Assert.Equal(["a", "b"], written["entries"]!.AsArray().Select(n => (string?)n));
     }
 
+    // Only Update and Reload read the file again, and three of the stores load and save. After a damaged
+    // file was repaired they went on with the defaults and saved nothing until the server restarted.
+    [Fact]
+    public void AFileThatIsRepaired_IsLoadedAndSavedAgain()
+    {
+        var fs = WithFile("{ not json at all");
+        var store = Store(fs, "aetswg-1.0.0");
+        Assert.Equal(string.Empty, store.Load().Value.Title);
+
+        fs.File.WriteAllText(SidecarPath, Repaired);
+
+        var loaded = store.Load();
+        Assert.Equal(SidecarStatus.Loaded, loaded.Status);
+        Assert.Equal("mine", loaded.Value.Title);
+        Assert.True(store.TrySave(loaded.Value with { Entries = ["a", "b"] }, out var error), error);
+        Assert.Equal("mine", (string?)JsonNode.Parse(fs.File.ReadAllText(SidecarPath))!["title"]);
+    }
+
+    // What is saved here was made from the defaults, before anybody had read the repaired file.
+    [Fact]
+    public void ASaveMadeFromTheDefaults_DoesNotReplaceTheRepairedFile()
+    {
+        var fs = WithFile("{ not json at all");
+        var store = Store(fs, "aetswg-1.0.0");
+        var defaults = store.Load().Value;
+
+        fs.File.WriteAllText(SidecarPath, Repaired);
+
+        Assert.False(store.TrySave(defaults with { Title = "made from the defaults" }, out _));
+        Assert.Equal(Repaired, fs.File.ReadAllText(SidecarPath));
+    }
+
+    // A store is asked for every document that is published: a damaged file is read again when it
+    // changed, not each time. The value stays the session's own, with what was added to it since.
+    [Fact]
+    public void AFileThatStaysDamaged_IsReadOnceForEachChange_AndKeepsTheValueOfTheSession()
+    {
+        var fs = WithFile("{ not json at all");
+        var log = new RecordingLogger<SidecarStoreTest>();
+        var store = StoreWith(fs, Plain(), logger: log);
+        var value = store.Load().Value;
+
+        store.Load();
+        store.Load();
+        Assert.Single(log.Lines, line => line.Level == LogLevel.Warning);
+
+        fs.File.WriteAllText(SidecarPath, "{ still not json");
+        Assert.Same(value, store.Load().Value);
+        store.Load();
+        Assert.Equal(2, log.Lines.Count(line => line.Level == LogLevel.Warning));
+    }
+
+    private const string Repaired =
+        """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "title": "mine", "entries": ["a"] }""";
+
     // An empty file holds nothing to keep. It is where the document will be written.
     [Theory]
     [InlineData("")]

@@ -99,6 +99,9 @@ public sealed class SidecarStore<T> where T : class
     /// </summary>
     private string? _refusal;
 
+    /// <summary>The file as the read that refused or kept it found it, to see that it changed since.</summary>
+    private (DateTime Written, long Length)? _refusedAs;
+
     /// <summary>What <see cref="_tell" /> was last given, so a state is told once and not at every read.</summary>
     private string? _told;
 
@@ -144,12 +147,24 @@ public sealed class SidecarStore<T> where T : class
         _crossProcessLock = crossProcessLock ?? new NullCrossProcessLock();
     }
 
-    /// <summary>Reads the document, migrating it forward if it is behind. Never throws.</summary>
+    /// <summary>
+    ///     Reads the document, migrating it forward if it is behind. Never throws.
+    ///     <para>
+    ///         Read once and held, except while the file is one this build does not write over: then it is
+    ///         read again as soon as it changed, so a repaired file counts without a restart. Only then,
+    ///         because a store is asked for every document that is published. A file that changed and still
+    ///         cannot be read leaves the session the value it has.
+    ///     </para>
+    /// </summary>
     public SidecarLoad<T> Load()
     {
         lock (_gate)
         {
-            return _cache ??= ReadUnderTheLock();
+            if (_cache is null) return _cache = ReadUnderTheLock();
+            if (_refusal is null || FileStamp() == _refusedAs) return _cache;
+
+            var load = ReadUnderTheLock();
+            return _cache = _refusal is null ? load : load with { Value = _cache.Value };
         }
     }
 
@@ -210,7 +225,8 @@ public sealed class SidecarStore<T> where T : class
     ///         build, or one that cannot be read. That refusal is the other half of not READING it:
     ///         without it the read fails, falls back to defaults, and the save puts those defaults
     ///         over the file - the one path in this design that destroys data rather than declining to
-    ///         touch it. A file that reads again is written again.
+    ///         touch it. A file that reads again is written again, once <see cref="Load" /> has read it: a
+    ///         value made before that was made without the file.
     ///     </para>
     /// </summary>
     public bool TrySave(T value, out string? error)
@@ -281,10 +297,30 @@ public sealed class SidecarStore<T> where T : class
     private SidecarLoad<T> ReadLocked()
     {
         _refusal = null;
+        // Taken before the read: a file written in between then differs from it and is read once more.
+        var stamp = FileStamp();
         var load = ReadFileLocked();
+        _refusedAs = stamp;
         // A file that reads again is told about anew, should it stop reading once more.
         if (_refusal is null) _told = null;
         return load;
+    }
+
+    /// <summary>When the file was written and how long it is. Null when there is none to ask.</summary>
+    private (DateTime Written, long Length)? FileStamp()
+    {
+        var path = _locator.TryLocate(_fileName);
+        if (path is null) return null;
+
+        try
+        {
+            var file = _fileHelper.FileSystem.FileInfo.New(path);
+            return file.Exists ? (file.LastWriteTimeUtc, file.Length) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private SidecarLoad<T> ReadFileLocked()

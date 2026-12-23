@@ -222,6 +222,23 @@ public sealed class StoryLayoutStoreTest
         Assert.Contains("kept as it is", Assert.Single(notifier.Warnings));
     }
 
+    [Fact]
+    public void ARepairedSidecar_IsReadAndWrittenAgain()
+    {
+        var (first, fs) = Build();
+        first.Set(Rebel, [new StoryLayoutEntry(Thread("story_main.xml"), "Start", 1, 1)]);
+        var whole = fs.File.ReadAllText(Sidecar(fs));
+        fs.File.WriteAllText(Sidecar(fs), "<<<<<<< HEAD\n" + whole);
+        var store = NewStore(fs);
+        Assert.Empty(store.Get(Rebel, [Node("story_main.xml", "Start")]));
+
+        fs.File.WriteAllText(Sidecar(fs), whole);
+        store.Set(Rebel, [new StoryLayoutEntry(Thread("story_main.xml"), "Second", 5, 5)]);
+
+        var stored = NewStore(fs).Get(Rebel, [Node("story_main.xml", "Start"), Node("story_main.xml", "Second")]);
+        Assert.Equal([1, 5], stored.Select(entry => entry.X).Order());
+    }
+
     // ── faction scoping ──────────────────────────────────────────────────────
 
     [Fact]

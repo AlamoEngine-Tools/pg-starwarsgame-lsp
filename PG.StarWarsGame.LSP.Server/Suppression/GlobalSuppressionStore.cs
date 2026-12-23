@@ -45,10 +45,11 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
     private readonly SidecarStore<SuppressionsDocument.Payload> _store;
 
     /// <summary>
-    ///     Whether the file's own problems have been reported. GetAll runs on every publish, and
-    ///     ballooning the user once per keystroke is worse than the typo it is reporting.
+    ///     The document whose own problems have been reported, so that each is reported once: a file that
+    ///     was repaired is another document. GetAll runs on every publish, and ballooning the user once per
+    ///     keystroke is worse than the typo it is reporting.
     /// </summary>
-    private bool _reported;
+    private SuppressionsDocument.Payload? _reported;
 
     public GlobalSuppressionStore(
         IModProjectReloadService reloadService,
@@ -98,9 +99,9 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
     private SuppressionsDocument.Payload LoadLocked()
     {
         var load = _store.Load();
-        if (_reported) return load.Value;
+        if (ReferenceEquals(load.Value, _reported)) return load.Value;
 
-        _reported = true;
+        _reported = load.Value;
         // Failing open - reporting everything - is the safe direction: a file we cannot read must
         // not silence diagnostics wholesale, which looks exactly like "the mod is clean".
         if (load.Message is { } message) Report(message + WhereToLook());

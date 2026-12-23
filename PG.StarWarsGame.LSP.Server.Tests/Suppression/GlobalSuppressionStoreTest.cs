@@ -347,6 +347,37 @@ public sealed class GlobalSuppressionStoreTest
         Assert.All(notifier.Errors, told => Assert.Contains("kept as it is", told, StringComparison.Ordinal));
     }
 
+    // The conflict is resolved while the server runs. The project's suppressions apply again, an entry
+    // that names nothing is reported as at a start, and the next one is added to the file's own.
+    [Fact]
+    public void AFileThatIsRepaired_IsReadReportedAndAddedToAgain()
+    {
+        var notifier = new RecordingUserNotifier();
+        var (store, fs) = BuildWith(notifier, existingJson: "<<<<<<< HEAD\n{}\n=======\n");
+        Assert.Equal([CommentInsideValue], store.GetAll());
+        Assert.Single(notifier.Errors);
+
+        fs.File.WriteAllText(SidecarPath,
+            """
+            {
+              "_type": "aetswg.Suppressions",
+              "_typeVersion": "aetswg-2.0.0",
+              "entries": [ { "id": "aetswg-010-0006" }, { "id": "no id at all" } ]
+            }
+            """);
+
+        Assert.Equal([SuppressionMatcher.ForId(DiagnosticIds.DefinitionNotUsed)], store.GetAll());
+        Assert.Equal(2, notifier.Errors.Count);
+        Assert.Contains("no id at all", notifier.Errors[1], StringComparison.Ordinal);
+
+        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
+        var written = fs.File.ReadAllText(SidecarPath);
+        Assert.Contains("aetswg-010-0006", written, StringComparison.Ordinal);
+        Assert.Contains(SuppressionMatcher.ForId(DiagnosticIds.StoryChain).ToString(), written,
+            StringComparison.Ordinal);
+        Assert.Equal(2, notifier.Errors.Count);
+    }
+
     // ── the shape guard ──────────────────────────────────────────────────────
 
     // Fails when the document's shape changes and its version does not. Update BOTH the pin and
