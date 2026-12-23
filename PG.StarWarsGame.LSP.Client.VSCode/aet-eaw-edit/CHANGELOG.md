@@ -811,6 +811,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **A failed localisation conversion left files behind** - a conversion to another format that failed
   half-way kept the files it had already written, and the next try was refused because they existed. A
   conversion that fails removes what it wrote
+- **Third-party notices named two components** - the notices inside the package covered the Lua analyzer
+  and the icon sets alone. They name every bundled library with its licence, and the licence and notices
+  of the .NET runtime ship beside the language server
 
 ### Diagnostic IDs
 

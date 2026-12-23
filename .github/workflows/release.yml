@@ -143,10 +143,33 @@ jobs:
         # vsce does not create the folder it writes to; the server publish used to.
         New-Item dist -ItemType Directory -Force | Out-Null
 
+    # The two SBOMs the test job made of this commit. The notices inside the package are written
+    # from them, and the package is checked against them.
+    - name: Download SBOMs
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: '*.sbom.spdx.json'
+        path: sbom
+
+    - name: Locate the SBOMs
+      run: |
+        $server = (Get-ChildItem "$env:GITHUB_WORKSPACE/sbom/server.sbom.spdx.json" -Recurse -File -Filter *.json | Select-Object -First 1).FullName
+        $extension = (Get-ChildItem "$env:GITHUB_WORKSPACE/sbom/extension.sbom.spdx.json" -Recurse -File -Filter *.json | Select-Object -First 1).FullName
+        if (-not $server -or -not $extension) {
+          Write-Output "::error::The test job left no server or no extension SBOM"
+          exit 1
+        }
+        "SERVER_SBOM=$server" | Add-Content $env:GITHUB_ENV
+        "EXTENSION_SBOM=$extension" | Add-Content $env:GITHUB_ENV
+
     - name: Package the extension
       working-directory: PG.StarWarsGame.LSP/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit
       run: |
         npm ci
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        # Every component the two SBOMs list goes into the notices the package ships, with the
+        # licence text each package brings.
+        node ../../scripts/third-party-notices.js --notices ThirdPartyNotices.txt --server $env:SERVER_SBOM --extension $env:EXTENSION_SBOM --modules node_modules
         if ($LASTEXITCODE -ne 0) { exit 1 }
         # The changelog's relative links and images (media/whats-new/...) are rewritten for the
         # Marketplace against the release tag and the extension's own folder. Left to vsce, the base
@@ -162,7 +185,7 @@ jobs:
         if ($LASTEXITCODE -ne 0) { exit 1 }
 
     - name: Check the package
-      run: ./scripts/check-vsix.ps1 "dist/aet-eaw-edit-$env:VERSION.vsix"
+      run: ./scripts/check-vsix.ps1 "dist/aet-eaw-edit-$env:VERSION.vsix" -ServerSbom $env:SERVER_SBOM -ExtensionSbom $env:EXTENSION_SBOM
 
     - name: Upload artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

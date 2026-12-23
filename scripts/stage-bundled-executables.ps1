@@ -6,6 +6,8 @@
     The extension is packaged for win32-x64 and carries its own executables:
       server/PG.StarWarsGame.LSP.Server.exe   the language server, self-contained, single file
       server/emmylua/emmylua_ls.exe           the Lua analyzer, where the server looks for it
+      server/dotnet/                          the licence and the third-party notices of the .NET
+                                              runtime the server carries, as the runtime ships them
     This script publishes the first and downloads the second at the pinned version, refusing
     an archive whose SHA-256 differs from the pinned one. The folder is emptied first, so a
     stale file never ships. Used by release.ps1 and by both CI workflows.
@@ -45,6 +47,28 @@ dotnet publish $serverProj `
     -p:DebugType=None `
     --output $serverDir
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+
+# The server carries the .NET runtime, so the runtime's licence and its own notices travel with it:
+# the two files of the runtime pack this publish used. The restore that just ran names the pack and
+# its version in project.assets.json.
+Write-Host '==> Copying the .NET runtime''s licence and notices'
+$assets = Get-Content (Join-Path $root 'PG.StarWarsGame.LSP.Server/obj/project.assets.json') -Raw | ConvertFrom-Json
+$pack = foreach ($framework in $assets.project.frameworks.PSObject.Properties.Value) {
+    $downloads = $framework.PSObject.Properties['downloadDependencies']
+    if ($downloads) { $downloads.Value | Where-Object { $_.name -eq 'Microsoft.NETCore.App.Runtime.win-x64' } }
+}
+$pack = @($pack) | Select-Object -First 1
+if (-not $pack) { throw 'project.assets.json names no Microsoft.NETCore.App.Runtime.win-x64 pack' }
+$packVersion = $pack.version.Trim('[', ']').Split(',')[0].Trim()
+$packages = [regex]::Match(((dotnet nuget locals global-packages --list) -join "`n"), '(?m)^global-packages:\s*(.+?)\s*$').Groups[1].Value
+$packDir = Join-Path $packages "microsoft.netcore.app.runtime.win-x64/$packVersion"
+$runtimeDir = Join-Path $serverDir 'dotnet'
+New-Item $runtimeDir -ItemType Directory -Force | Out-Null
+foreach ($name in 'LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT') {
+    $source = Join-Path $packDir $name
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "The runtime pack $packVersion has no ${name}: $source" }
+    Copy-Item -LiteralPath $source -Destination (Join-Path $runtimeDir $name)
+}
 
 Write-Host "==> Downloading emmylua_ls $EmmyLuaVersion"
 $archive = Join-Path ([IO.Path]::GetTempPath()) "emmylua_ls-$EmmyLuaVersion-$([guid]::NewGuid().ToString('N')).zip"
