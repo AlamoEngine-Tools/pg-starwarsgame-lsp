@@ -526,6 +526,8 @@ docs/
 *.md
 *.MD
 !/CONTRIBUTING.md
+# The project board's README, which scripts/board-sync.js sends to the board
+!/.github/board/README.md
 /dist
 .vscode-test/
 shader-sources/

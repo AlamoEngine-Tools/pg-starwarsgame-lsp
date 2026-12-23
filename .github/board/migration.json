@@ -1,0 +1,5 @@
+{
+  "milestonesToDelete": ["Backlog"],
+  "labelsOffIssues": [".NET"],
+  "archiveClosedPullRequests": true
+}

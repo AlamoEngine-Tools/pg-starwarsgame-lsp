@@ -8,6 +8,8 @@ name: Release
 #   build        Windows: workspace, schema-release check, win32-x64 VSIX with the server and Lua analyzer
 #   publish      ONE approval (environment "release") for everything public, all or nothing:
 #                token check -> draft GitHub release -> Marketplace -> draft made public (tag)
+#   board        once public: label "Reported in <version>", the open leftovers of milestone
+#                "Release <version>" moved on, the milestone closed (scripts/board-sync.js release)
 #
 # Replaces the publishing half of release.ps1; that script now only builds locally.
 
@@ -295,3 +297,31 @@ jobs:
           gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
           echo "::warning::Draft $TAG removed - nothing was made public on GitHub"
         fi
+
+  # The board after a public release. A draft run leaves it alone. GITHUB_TOKEN cannot write an
+  # organization project, so this takes the secret BOARD_TOKEN, as the Board Sync workflow does;
+  # without it the job only warns and names the two steps to do by hand.
+  board:
+    name: Board
+    needs: [guard, publish]
+    if: ${{ !inputs.draft }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+      VERSION: ${{ needs.guard.outputs.version }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+
+    - name: Milestone and Reported in label
+      run: |
+        if [ -z "$GH_TOKEN" ]; then
+          echo "::warning::No BOARD_TOKEN - close milestone \"Release $VERSION\" and create the label \"Reported in $VERSION\" by hand"
+          exit 0
+        fi
+        node scripts/board-sync.js release --version "$VERSION" --apply --snapshot "$RUNNER_TEMP/board-snapshot.json"

@@ -1,0 +1,93 @@
+name: Board Sync
+
+# Keeps the public project board in step with .github/board/ through scripts/board-sync.js.
+#
+#   pull request touching the board   plan, into the job summary
+#   push to master                    apply - every push, so the item of a pull request that was
+#                                     added by hand is archived at its merge
+#   nightly                           check - fails on drift and on a broken issue rule
+#   by hand                           plan, check or apply
+#
+# GITHUB_TOKEN cannot write an organization project. The secret BOARD_TOKEN is a fine-grained token
+# with AlamoEngine-Tools as resource owner: organization Projects read and write and, on this
+# repository, Issues read and write. Without it (a fork, or before it is set up) the job only warns.
+
+on:
+  pull_request:
+    branches: [ master ]
+    paths:
+      - .github/board/**
+      - .github/workflows/board-sync.yml
+      - scripts/board-sync.js
+  push:
+    branches: [ master ]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: board-sync mode
+        type: choice
+        options: [ plan, check, apply ]
+        default: plan
+
+permissions:
+  contents: read
+
+# One run at a time: two applies must not interleave their writes.
+concurrency:
+  group: board-sync
+  cancel-in-progress: false
+
+jobs:
+  board-sync:
+    name: Board sync
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.BOARD_TOKEN }}
+
+    steps:
+    - name: Mode
+      id: mode
+      env:
+        EVENT: ${{ github.event_name }}
+        INPUT_MODE: ${{ inputs.mode }}
+      run: |
+        case "$EVENT" in
+          pull_request) mode=plan ;;
+          push) mode=apply ;;
+          schedule) mode=check ;;
+          *) mode="$INPUT_MODE" ;;
+        esac
+        if [ -z "$GH_TOKEN" ]; then
+          echo "::warning::No BOARD_TOKEN - board-sync $mode skipped"
+          mode=skip
+        fi
+        echo "mode=$mode" >>"$GITHUB_OUTPUT"
+
+    - name: Checkout
+      if: steps.mode.outputs.mode != 'skip'
+      uses: actions/checkout@v7
+
+    - uses: actions/setup-node@v7
+      if: steps.mode.outputs.mode != 'skip'
+      with:
+        node-version: 22
+
+    # apply writes its snapshot of the board, the labels and every item's values first; it is
+    # kept as an artifact, so a run can be rolled back by hand.
+    - name: board-sync ${{ steps.mode.outputs.mode }}
+      if: steps.mode.outputs.mode != 'skip'
+      env:
+        MODE: ${{ steps.mode.outputs.mode }}
+        SNAPSHOT: ${{ runner.temp }}/board-snapshot.json
+      run: node scripts/board-sync.js "$MODE" --snapshot "$SNAPSHOT"
+
+    - name: Keep the snapshot
+      if: always() && steps.mode.outputs.mode == 'apply'
+      uses: actions/upload-artifact@v7
+      with:
+        name: board-snapshot
+        path: ${{ runner.temp }}/board-snapshot.json
+        if-no-files-found: ignore
+        retention-days: 90
