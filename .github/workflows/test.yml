@@ -250,3 +250,11 @@ jobs:
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Pop-Location
         ./scripts/check-vsix.ps1 dist/aet-eaw-edit-check.vsix -ServerSbom $serverSbom -ExtensionSbom $extensionSbom
+
+    # The one start the shipped server gets here: the single-file executable the package carries,
+    # as staged above, on a copy of a tracked test workspace with the schema this run built against.
+    # The E2E and UI suites need the game's files and run locally; this needs none. It fails on a
+    # wrong exit code, on an error the server shows the reader, and after 60 s.
+    - name: Start the staged server
+      if: runner.os == 'Windows'
+      run: node scripts/start-server.js --server PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/server/PG.StarWarsGame.LSP.Server.exe
