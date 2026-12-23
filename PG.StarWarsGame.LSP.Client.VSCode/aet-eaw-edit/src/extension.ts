@@ -61,7 +61,7 @@ import { type Stores, createStores } from "./stores";
 import { logLine, setLogChannel, withoutHome } from "./log";
 import { directoriesNeedingOwnWatcher } from "./dependencyWatchers";
 import { FileChangeBatch } from "./lsp/fileChangeBatch";
-import { LspGateway } from "./lsp/lspGateway";
+import { LspGateway, serverNotRunning } from "./lsp/lspGateway";
 import { RouteChanges, RoutedLspGateway } from "./lsp/routedLspGateway";
 import { stopClient } from "./lsp/stopClient";
 import { discoverProjects } from "./projectDiscovery";
@@ -307,7 +307,7 @@ class EffectiveObjectContentProvider
 
         if (!outcome.ok) {
             return outcome.reason === "offline"
-                ? `<!-- ${l10n.t("EaWEdit: LSP server is not running.")} -->`
+                ? `<!-- ${serverNotRunning()} -->`
                 : `<!-- ${l10n.t("EaWEdit: Failed to resolve effective object '{0}' - {1}", objectId, outcome.message)} -->`;
         }
         if (!outcome.value.found) {
@@ -1006,7 +1006,7 @@ function startProjectClient(
 
     // One project writes its protocol trace where it always did; several each get their own.
     const trace = multi
-        ? createTraceChannel(`EaWEdit LSP Trace (${spec.name})`)
+        ? createTraceChannel(`EaWEdit Trace (${spec.name})`)
         : traceChannel;
     if (multi && trace) {
         project.owned.push(trace);
@@ -1147,12 +1147,12 @@ function startProjectClient(
                     sentence(
                         serverVersion
                             ? vscode.l10n.t(
-                                  'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  'EaWEdit: The configured executable is version {0}, not the expected {1}. Clearing "aet-eaw-edit.lsp.executable" runs the bundled one.',
                                   serverVersion,
                                   REQUIRED_SERVER_VERSION,
                               )
                             : vscode.l10n.t(
-                                  'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  'EaWEdit: The configured executable reported no version. Clearing "aet-eaw-edit.lsp.executable" runs the bundled one.',
                               ),
                     ),
                 );
@@ -1173,7 +1173,7 @@ function startProjectClient(
             void notifyError(
                 sentence(
                     vscode.l10n.t(
-                        "EaWEdit: LSP server failed to start. Check the EaWEdit output channel for details.",
+                        'EaWEdit did not start. The output channel "EaWEdit" holds the details.',
                     ),
                 ),
                 vscode.l10n.t("Show Output"),
@@ -1472,7 +1472,7 @@ function updateStatus(): void {
         const state = running[0].state;
         if (state === "indexing" || state === "loading") {
             statusItem.tooltip = vscode.l10n.t(
-                "The server is connected. Language features and the views become complete when loading finishes.",
+                "Loading. Completion, problems and the views are incomplete until it finishes.",
             );
         } else if (state === "ready") {
             statusItem.tooltip = noProjectFile
@@ -1873,7 +1873,7 @@ export async function activate(
     setLogChannel(log);
     context.subscriptions.push(log);
 
-    traceChannel = createTraceChannel("EaWEdit LSP Trace");
+    traceChannel = createTraceChannel("EaWEdit Trace");
     context.subscriptions.push(traceChannel);
 
     logLine("Extension activated.");

@@ -46,12 +46,12 @@ export function proposalMessage(
     return sentence(
         proposal.notices.length > 0
             ? l10n.t(
-                  "'{0}' uses an older project format. {1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
+                  "'{0}' uses an older project format. {1} Comments in the file are not kept; a backup is written next to it. Without the update, EaWEdit stays off for this project.",
                   proposal.fileName,
                   proposal.notices.join(" "),
               )
             : l10n.t(
-                  "'{0}' uses an older project format. Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.",
+                  "'{0}' uses an older project format. Comments in the file are not kept; a backup is written next to it. Without the update, EaWEdit stays off for this project.",
                   proposal.fileName,
               ),
     );
@@ -94,7 +94,7 @@ export function settleProposal(
 export function declinedMessage(fileName: string): MessageText {
     return sentence(
         l10n.t(
-            "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.",
+            "'{0}' was not updated, so EaWEdit is off for this project. Reloading the window asks again.",
             fileName,
         ),
     );

@@ -127,7 +127,7 @@
     <value>Resolving from this workspace, {0}, and the archives ({1}).</value>
   </data>
   <data name="AssetTiers_WorkspaceOnly" xml:space="preserve">
-    <value>Only this workspace's own files can be resolved. Set aet-eaw-edit.lsp.source.baseGameDirectory (and expansionDirectory) to preview models that ship with the game.</value>
+    <value>Only this workspace's own files can be resolved. Set 'aet-eaw-edit.lsp.source.baseGameDirectory' (and 'aet-eaw-edit.lsp.source.expansionDirectory') to preview models that ship with the game.</value>
   </data>
   <data name="AtLeastNegativeOne_Expectation" xml:space="preserve">
     <value>cannot be less than -1.0</value>
@@ -1048,7 +1048,7 @@
     <value>Cannot import localisation files: The source format, source folder and target format are all required.</value>
   </data>
   <data name="LocImport_FileSCouldNotBe" xml:space="preserve">
-    <value>Files in '{2}' that could not be read and were left out of the import - {0} of {1}. The EaWEdit LSP output names them.</value>
+    <value>Files in '{2}' that could not be read and were left out of the import - {0} of {1}. The output channel "Alamo Engine Tools - Empire at War Edit" names them.</value>
   </data>
   <data name="LocImport_LocalisationProjectImportedConvertedFile" xml:space="preserve">
     <value>Localisation project imported into '{2}'. Converted {1} files - {0}.</value>
@@ -1694,7 +1694,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>The version of this project file cannot be read - '{0}'. Expected a '_typeVersion' such as '{1}'.</value>
   </data>
   <data name="PgprojFormat_ThisProjectFormatWhichThis" xml:space="preserve">
-    <value>This project is in format {0}, which this version of aet-eaw-edit does not understand (it reads and writes {1}). Update the extension to open it - opening it anyway would risk writing over settings a newer version put there.</value>
+    <value>This project is in format {0}, newer than this version of EaWEdit reads ({1}). Update the extension to open it.</value>
   </data>
   <data name="PgprojFormat_WrittenByNewerVersion" xml:space="preserve">
     <value>This project file was written by a newer version of EaWEdit. Update the extension to open it.</value>
@@ -1982,10 +1982,10 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>The downloaded game schema does not match its checksum. XML support is disabled.</value>
   </data>
   <data name="SchemaBootstrapper_VersionTooNew" xml:space="preserve">
-    <value>The game schema is version {0}, which this version of aet-eaw-edit does not support (it understands {1}). XML support is disabled until the extension is updated - loading it anyway would report problems that are not real.</value>
+    <value>The game schema is version {0}, newer than this version of EaWEdit supports ({1}). XML support is off until the extension is updated.</value>
   </data>
   <data name="SchemaBootstrapper_VersionTooOld" xml:space="preserve">
-    <value>The game schema is version {0}, which this version of aet-eaw-edit can no longer read (it understands {1}). XML support is disabled until the schema is updated - its files use a format that has since been replaced.</value>
+    <value>The game schema is version {0}, older than this version of EaWEdit supports ({1}). XML support is off until the schema is updated.</value>
   </data>
   <data name="ServerStatus_AssetCatalogNoModels" xml:space="preserve">
     <value>Asset catalog: No models</value>
@@ -2089,17 +2089,17 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SquadronSyncAction_SyncAllSquadronOffsetsSquadron" xml:space="preserve">
     <value>Sync all Squadron_Offsets to Squadron_Units</value>
   </data>
-  <data name="StartupPipeline_IndexingWorkspace" xml:space="preserve">
-    <value>Indexing workspace</value>
+  <data name="StartupPipeline_ReadingProjectFiles" xml:space="preserve">
+    <value>Reading project files</value>
   </data>
-  <data name="StartupPipeline_LoadingSchemaBaseline" xml:space="preserve">
-    <value>Loading schema and baseline</value>
+  <data name="StartupPipeline_LoadingGameData" xml:space="preserve">
+    <value>Loading game data</value>
   </data>
   <data name="StartupPipeline_Finalising" xml:space="preserve">
     <value>Finalising</value>
   </data>
-  <data name="StartupProgress_StarWarsLSPStarting" xml:space="preserve">
-    <value>Star Wars LSP - starting</value>
+  <data name="StartupProgress_Title" xml:space="preserve">
+    <value>EaWEdit</value>
   </data>
   <data name="StartupProgress_Initialising" xml:space="preserve">
     <value>Initialising...</value>

@@ -91,7 +91,7 @@ test("a missing bundled server names itself and the override", () => {
         extraArgs: [],
     });
     const problem = serverProblem(command, () => false);
-    assert.match(problem ?? "", /bundled server is missing/);
+    assert.match(problem ?? "", /bundled executable is missing/);
     assert.match(problem ?? "", /aet-eaw-edit\.lsp\.executable/);
 });
 
@@ -104,7 +104,7 @@ test("a missing configured server names its path", () => {
     });
     assert.equal(
         serverProblem(command, () => false),
-        "EaWEdit: LSP server not found - d:/s/server.exe",
+        "EaWEdit: The configured executable was not found - d:/s/server.exe",
     );
 });
 
@@ -145,7 +145,7 @@ test("a configured dll is checked on disk, not dotnet", () => {
     });
     assert.equal(
         serverProblem(command, (file) => file !== "d:/s/Server.dll"),
-        "EaWEdit: LSP server not found - d:/s/Server.dll",
+        "EaWEdit: The configured executable was not found - d:/s/Server.dll",
     );
 });
 
@@ -172,7 +172,10 @@ test("a configured analyzer that does not exist is the problem, named by its pat
 // What is shown when the server cannot start reads in the editor's language.
 test("the reason the server cannot start comes from the catalogue", () => {
     l10n.config({
-        contents: { "EaWEdit: LSP server not found - {0}": "TRANSLATED {0}" },
+        contents: {
+            "EaWEdit: The configured executable was not found - {0}":
+                "TRANSLATED {0}",
+        },
     });
     try {
         const command = chooseServerCommand({

@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { logLine } from "./log";
 import { reportSave } from "./editBatchReport";
 import { EditBatchClient } from "./lsp/editBatchClient";
+import { serverNotRunning } from "./lsp/lspGateway";
 import { resolveFeatureFlags, SIMULATOR_SETTING } from "./hostSettings";
 import { refusedClosingSave, refusedSave } from "./saveRefusal";
 import { PanelProject } from "./panelProject";
@@ -306,7 +307,7 @@ export class StoryGraphSession {
             void notifyWarning(
                 sentence(
                     vscode.l10n.t(
-                        "EaWEdit LSP: Server is not running; changes were not saved.",
+                        'EaWEdit is not running, so the changes were not saved. The command "EaWEdit: Restart" starts it.',
                     ),
                 ),
             );
@@ -820,14 +821,15 @@ export class StoryGraphSession {
         if (!outcome.ok) {
             this._owner.post({
                 type: "error",
-                message: sentence(
+                message:
                     outcome.reason === "offline"
-                        ? vscode.l10n.t("LSP server is not running.")
-                        : vscode.l10n.t(
-                              "Cannot load story graph: {0}",
-                              outcome.message,
+                        ? serverNotRunning()
+                        : sentence(
+                              vscode.l10n.t(
+                                  "Cannot load story graph: {0}",
+                                  outcome.message,
+                              ),
                           ),
-                ),
             });
             return;
         }

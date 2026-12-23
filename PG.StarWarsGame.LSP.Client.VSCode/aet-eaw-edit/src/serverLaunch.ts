@@ -116,10 +116,13 @@ export function serverProblem(
     return sentence(
         choice.bundled
             ? l10n.t(
-                  'EaWEdit: The bundled server is missing - {0}. Reinstall the extension, or set "aet-eaw-edit.lsp.executable".',
+                  'EaWEdit: The bundled executable is missing - {0}. Reinstall the extension, or set "aet-eaw-edit.lsp.executable".',
                   choice.requires,
               )
-            : l10n.t("EaWEdit: LSP server not found - {0}", choice.requires),
+            : l10n.t(
+                  "EaWEdit: The configured executable was not found - {0}",
+                  choice.requires,
+              ),
     );
 }
 

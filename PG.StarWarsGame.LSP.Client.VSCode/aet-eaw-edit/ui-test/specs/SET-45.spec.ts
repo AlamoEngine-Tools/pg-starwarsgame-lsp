@@ -18,7 +18,7 @@ import {
 
 const mod = "C:\\temp\\aet-test-SET-45\\Mod at War\\Mod\\legacy-mod";
 const offer = projectOffer(mod);
-const missing = "$(warning) EaWEdit LSP: No project file";
+const missing = "$(warning) EaWEdit: No project file";
 
 /** The offer's notifications on screen now, without opening the notification centre. */
 function offerToasts(): Promise<number> {
@@ -38,7 +38,7 @@ describe("SET-45", () => {
     it("reads No project file in the status bar once the offer has left the screen", async () => {
         await browser.waitUntil(async () => (await lspStatus()) !== null, {
             timeout: 60_000,
-            timeoutMsg: "No EaWEdit LSP status item",
+            timeoutMsg: "No EaWEdit status item",
         });
         await browser.waitUntil(async () => (await offerToasts()) === 0, {
             timeout: 60_000,
@@ -55,7 +55,7 @@ describe("SET-45", () => {
 
     it("offers again when the status bar item is pressed", async () => {
         await clearNotifications();
-        const item = await browser.$("//*[contains(@class,'statusbar-item')][contains(normalize-space(.),'EaWEdit LSP')]");
+        const item = await browser.$("//*[contains(@class,'statusbar-item')][contains(normalize-space(.),'EaWEdit')]");
         await item.click();
         const again = await notification((m) => m === offer, 15_000);
         expect(again.actions).toEqual(["Create project file", "Not now", "Not for this folder"]);

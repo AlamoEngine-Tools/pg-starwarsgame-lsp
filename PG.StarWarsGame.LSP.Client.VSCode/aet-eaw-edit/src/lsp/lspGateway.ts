@@ -35,7 +35,7 @@ export type LspFailure =
  * What a call produced.
  *
  * A result object rather than `T | undefined` because the callers genuinely act on the difference:
- * a graph panel with no server posts "LSP server is not running" into its webview, while one whose
+ * a graph panel with no server posts that EaWEdit is not running into its webview, while one whose
  * request failed posts the failure. Collapsing both to `undefined` is what let those two cases
  * drift apart in the first place.
  */
@@ -61,9 +61,16 @@ export interface LspRequestSender {
     sendNotification(method: string, params: unknown): Promise<void>;
 }
 
-/** What a request says while no server runs. Read per call, so it follows the catalogue. */
+/**
+ * What a request says while no server runs, with the command that starts one. Read per call, so it
+ * follows the catalogue.
+ */
 export function serverNotRunning(): MessageText {
-    return sentence(l10n.t("EaWEdit LSP: Server is not running."));
+    return sentence(
+        l10n.t(
+            'EaWEdit is not running. The command "EaWEdit: Restart" starts it.',
+        ),
+    );
 }
 
 /** A failed request or command as the reader is told it, with what it was doing when there is a context. */

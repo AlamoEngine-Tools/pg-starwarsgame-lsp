@@ -38,7 +38,7 @@ export async function ready(timeout = 600_000): Promise<void> {
     await browser.waitUntil(
         async () => {
             status = await lspStatus();
-            return /^\$\(check\) EaWEdit LSP(: 1 projects? ready)?$/.test(
+            return /^\$\(check\) EaWEdit(: 1 projects? ready)?$/.test(
                 status ?? "",
             );
         },

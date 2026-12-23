@@ -1,48 +1,38 @@
 {
   "package.nls.json": {
-    "command.lsp.debug.forceStartup.title": [
-      "LSP"
+    "debugger.eaw-lua.attach.sourceRoots.description": [
+      "layer"
+    ],
+    "debugger.eaw-lua.launch.program.description": [
+      "server"
+    ],
+    "debugger.eaw-lua.launch.modPaths.description": [
+      "layer"
+    ],
+    "debugger.eaw-lua.launch.sourceRoots.description": [
+      "layer"
+    ],
+    "debugger.eaw-lua.snippet.attach.description": [
+      "server"
     ],
     "command.lsp.initLocalisationProject.title": [
       "baseline"
-    ],
-    "command.lsp.restartServer.title": [
-      "LSP",
-      "server"
     ],
     "config.diagnostics.workspaceOnStartup.markdownDescription": [
       "server",
       "index"
     ],
     "config.experimental.storySimulator.markdownDescription": [
-      "LSP",
-      "server",
       "layer"
     ],
-    "config.lsp.debug.fileLogLevel.markdownDescription": [
-      "server"
-    ],
-    "config.lsp.debug.logLevel.markdownDescription": [
-      "server",
-      "sync handler"
-    ],
-    "config.lsp.debug.trace.server.markdownDescription": [
-      "LSP"
-    ],
-    "config.lsp.debug.waitForDebugger.markdownDescription": [
+    "config.lsp.executable.markdownDescription": [
       "server"
     ],
     "config.lsp.devMode.enabled.markdownDescription": [
       "server"
     ],
-    "config.lsp.executable.markdownDescription": [
-      "server"
-    ],
     "config.lsp.schema.url.markdownDescription": [
       "index"
-    ],
-    "config.lsp.source.baseline.localPath.markdownDescription": [
-      "baseline"
     ],
     "config.lsp.source.baseline.type.markdownDescription": [
       "server",
@@ -53,150 +43,41 @@
       "server",
       "baseline"
     ],
-    "config.lua.analyzerPath.markdownDescription": [
+    "config.lsp.source.baseline.localPath.markdownDescription": [
+      "baseline"
+    ],
+    "config.lsp.debug.trace.server.markdownDescription": [
+      "LSP"
+    ],
+    "config.lsp.debug.logLevel.markdownDescription": [
+      "server",
+      "sync handler"
+    ],
+    "config.lsp.debug.fileLogLevel.markdownDescription": [
       "server"
     ],
-    "debugger.eaw-lua.attach.sourceRoots.description": [
-      "layer"
-    ],
-    "debugger.eaw-lua.launch.modPaths.description": [
-      "layer"
-    ],
-    "debugger.eaw-lua.launch.program.description": [
-      "server"
-    ],
-    "debugger.eaw-lua.launch.sourceRoots.description": [
-      "layer"
-    ],
-    "debugger.eaw-lua.snippet.attach.description": [
+    "config.lsp.debug.waitForDebugger.markdownDescription": [
       "server"
     ]
   },
   "bundle.l10n.json": {
-    "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.": [
-      "index"
+    "The preview's data channel could not be reached, so a model or texture was not loaded. Reopen the preview.": [
+      "data channel"
     ],
-    "'{0}' uses an older project format. Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.": [
+    "The preview's data channel did not answer in time, so a model or texture was not loaded. Reopen the preview.": [
+      "data channel"
+    ],
+    "The server no longer holds a model or texture it offered. Reopen the preview.": [
       "server"
     ],
-    "'{0}' uses an older project format. {1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.": [
-      "server"
+    "The preview's data channel sent {0} bytes where {1} were announced. Reopen the preview.": [
+      "data channel"
     ],
-    "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.": [
-      "aet-eaw-edit"
-    ],
-    "A shader: Sampler '{0}' has no texture on this sub-mesh.": [
-      "sampler"
-    ],
-    "A shader: Sampler '{0}' is still waiting for '{1}'.": [
-      "sampler"
-    ],
-    "Adds dependency, index and asset counts": [
-      "index"
-    ],
-    "Archetype": [
-      "archetype"
-    ],
-    "Default reads each sub-mesh's shader NAME and draws the archetype it names - never wrong about geometry, only about how a surface is lit. Game draws the model the way the engine does: Its own effect shaders, translated, and stencil shadow volumes cast by its authored shadow mesh. Only the shaders need the .fx sources; the shadows work without them. An emitter follows the same switch: The engine's effect for its blend mode under Game, the preview's own sprite shader under Default.": [
-      "archetype"
-    ],
-    "EaWEdit LSP: Could not query the project's localisation config.": [
-      "LSP"
-    ],
-    "EaWEdit LSP: Failed to start": [
-      "LSP"
-    ],
-    "EaWEdit LSP: Indexing symbols...": [
-      "LSP",
-      "index"
-    ],
-    "EaWEdit LSP: No project file": [
-      "LSP"
-    ],
-    "EaWEdit LSP: Server is not running.": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit LSP: Server is not running; changes were not saved.": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit LSP: Server is not running; the edits are still staged.": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit LSP: Starting...": [
-      "LSP"
-    ],
-    "EaWEdit LSP: Stopped": [
-      "LSP"
-    ],
-    "EaWEdit LSP: {0}": [
-      "LSP"
-    ],
-    "EaWEdit LSP: {0} of {1} projects ready": [
-      "LSP"
-    ],
-    "EaWEdit LSP: {0} of {1} projects ready - {2}": [
-      "LSP"
-    ],
-    "EaWEdit LSP: {0} projects ready": [
-      "LSP"
+    "The preview's data channel closed before a model or texture had arrived. Reopen the preview.": [
+      "data channel"
     ],
     "EaWEdit: Baseline type is \"local\" but no path is configured. Set \"aet-eaw-edit.lsp.source.baseline.localPath\".": [
       "baseline"
-    ],
-    "EaWEdit: Could not fetch localisation projects from server.": [
-      "server"
-    ],
-    "EaWEdit: LSP server failed to start. Check the EaWEdit output channel for details.": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit: LSP server is not running.": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit: LSP server not found - {0}": [
-      "LSP",
-      "server"
-    ],
-    "EaWEdit: Server version {0} does not match the expected version {1}. Clear \"aet-eaw-edit.lsp.executable\" to use the bundled server.": [
-      "server"
-    ],
-    "EaWEdit: The bundled server is missing - {0}. Reinstall the extension, or set \"aet-eaw-edit.lsp.executable\".": [
-      "server"
-    ],
-    "EaWEdit: The server did not report a version. Clear \"aet-eaw-edit.lsp.executable\" to use the bundled server.": [
-      "server"
-    ],
-    "Every sub-mesh drawn with the archetype reading of its shader name. Never wrong about geometry - only about how a surface is lit.": [
-      "archetype"
-    ],
-    "Index": [
-      "index"
-    ],
-    "Indexing symbols...": [
-      "index"
-    ],
-    "Initialise Localisation Project from Baseline": [
-      "baseline"
-    ],
-    "Initialise from the game baseline": [
-      "baseline"
-    ],
-    "LSP server is not running.": [
-      "LSP",
-      "server"
-    ],
-    "MPEG Layer III": [
-      "layer"
-    ],
-    "MPEG-{0} Layer {1}": [
-      "layer"
-    ],
-    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.": [
-      "layer"
     ],
     "Replace this entry with the value the layer below it provides": [
       "layer"
@@ -204,49 +85,66 @@
     "Samples not in the baseline": [
       "baseline"
     ],
-    "The debug adapter did not answer; use Refresh to try again": [
-      "adapter"
+    "MPEG Layer III": [
+      "layer"
     ],
-    "The language server is not running, so the mod chain cannot be built. Start it, or set \"modPaths\" in the launch configuration.": [
-      "server"
+    "MPEG-{0} Layer {1}": [
+      "layer"
     ],
-    "The preview's data channel closed before a model or texture had arrived. Reopen the preview.": [
-      "data channel"
-    ],
-    "The preview's data channel could not be reached, so a model or texture was not loaded. Reopen the preview.": [
-      "data channel"
-    ],
-    "The preview's data channel did not answer in time, so a model or texture was not loaded. Reopen the preview.": [
-      "data channel"
-    ],
-    "The preview's data channel sent {0} bytes where {1} were announced. Reopen the preview.": [
-      "data channel"
-    ],
-    "The server is connected. Language features and the views become complete when loading finishes.": [
-      "server"
-    ],
-    "The server no longer holds a model or texture it offered. Reopen the preview.": [
-      "server"
-    ],
-    "the server offered no rename": [
-      "server"
-    ],
-    "{0}: Sampler '{1}' has no texture on this sub-mesh.": [
+    "A shader: Sampler '{0}' is still waiting for '{1}'.": [
       "sampler"
     ],
     "{0}: Sampler '{1}' is still waiting for '{2}'.": [
       "sampler"
+    ],
+    "A shader: Sampler '{0}' has no texture on this sub-mesh.": [
+      "sampler"
+    ],
+    "{0}: Sampler '{1}' has no texture on this sub-mesh.": [
+      "sampler"
+    ],
+    "Archetype": [
+      "archetype"
+    ],
+    "Index": [
+      "index"
+    ],
+    "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it.": [
+      "index"
+    ],
+    "Default reads each sub-mesh's shader NAME and draws the archetype it names - never wrong about geometry, only about how a surface is lit. Game draws the model the way the engine does: Its own effect shaders, translated, and stencil shadow volumes cast by its authored shadow mesh. Only the shaders need the .fx sources; the shadows work without them. An emitter follows the same switch: The engine's effect for its blend mode under Game, the preview's own sprite shader under Default.": [
+      "archetype"
+    ],
+    "Every sub-mesh drawn with the archetype reading of its shader name. Never wrong about geometry - only about how a surface is lit.": [
+      "archetype"
+    ],
+    "The debug adapter did not answer; use Refresh to try again": [
+      "adapter"
+    ],
+    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.": [
+      "layer"
+    ],
+    "the server offered no rename": [
+      "server"
+    ],
+    "Initialise from the game baseline": [
+      "baseline"
+    ],
+    "EaWEdit: Could not fetch localisation projects from server.": [
+      "server"
+    ],
+    "EaWEdit LSP: Could not query the project's localisation config.": [
+      "LSP"
+    ],
+    "Initialise Localisation Project from Baseline": [
+      "baseline"
+    ],
+    "Adds dependency, index and asset counts": [
+      "index"
     ]
   },
   "ServerMessages.resx": {
-    "AssetTiers_WorkspaceOnly": [
-      "aet-eaw-edit",
-      "request field"
-    ],
     "DiagnosticGroup_Symbols": [
-      "layer"
-    ],
-    "Diagnostics_Layer": [
       "layer"
     ],
     "FloatVector2_IsNotAValidFloat": [
@@ -273,9 +171,6 @@
     "LocConcurrency_NoContentHashProvidedFetch": [
       "content hash"
     ],
-    "LocImport_FileSCouldNotBe": [
-      "LSP"
-    ],
     "LuaDebugAdapter_GameDidNotAnswerWithin": [
       "server"
     ],
@@ -295,9 +190,6 @@
     ],
     "ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached": [
       "layer"
-    ],
-    "PgprojFormat_ThisProjectFormatWhichThis": [
-      "aet-eaw-edit"
     ],
     "PreviewHandlers_SfxEventTagsNotKnown": [
       "baseline"
@@ -319,21 +211,6 @@
     ],
     "RunnableModLayout_LayerHasNoProjectFile": [
       "layer"
-    ],
-    "SchemaBootstrapper_VersionTooNew": [
-      "aet-eaw-edit"
-    ],
-    "SchemaBootstrapper_VersionTooOld": [
-      "aet-eaw-edit"
-    ],
-    "StartupPipeline_IndexingWorkspace": [
-      "index"
-    ],
-    "StartupPipeline_LoadingSchemaBaseline": [
-      "baseline"
-    ],
-    "StartupProgress_StarWarsLSPStarting": [
-      "LSP"
     ],
     "StoryChain_PlotFileMissing": [
       "baseline",
@@ -398,6 +275,9 @@
     ],
     "StoryDialogReference_StoryDialogDoesNotResolve": [
       "request field"
+    ],
+    "Diagnostics_Layer": [
+      "layer"
     ],
     "TextureDdsNotReached_OpensTheNameAsWritten": [
       "layer"

@@ -38,7 +38,7 @@ describe("PRJ-04", () => {
             `Alamo Engine Tools - Empire at War Edit (${EAW})`,
             `Alamo Engine Tools - Empire at War Edit (${FOC})`,
         ]);
-        const traces = [...outputChannels().keys()].filter((k) => k.startsWith("EaWEdit LSP Trace"));
-        expect(traces).toEqual(expect.arrayContaining([`EaWEdit LSP Trace (${EAW})`, `EaWEdit LSP Trace (${FOC})`]));
+        const traces = [...outputChannels().keys()].filter((k) => k.startsWith("EaWEdit Trace"));
+        expect(traces).toEqual(expect.arrayContaining([`EaWEdit Trace (${EAW})`, `EaWEdit Trace (${FOC})`]));
     });
 });

@@ -630,16 +630,16 @@ describe("statusText", () => {
     it("says a ready server's folder has no project file", () => {
         assert.equal(
             statusText([{ name: "M", state: "ready" }], true),
-            "$(warning) EaWEdit LSP: No project file",
+            "$(warning) EaWEdit: No project file",
         );
         // What the server is doing comes first: the folder's state is read once it is ready.
         assert.equal(
             statusText([{ name: "M", state: "indexing" }], true),
-            "$(loading~spin) EaWEdit LSP: Indexing symbols...",
+            "$(loading~spin) EaWEdit: Reading project files...",
         );
         assert.equal(
             statusText([{ name: "M", state: "failed" }], true),
-            "$(error) EaWEdit LSP: Failed to start",
+            "$(error) EaWEdit: Failed to start",
         );
     });
 
@@ -647,8 +647,8 @@ describe("statusText", () => {
     it("reads its texts from the catalogue", () => {
         l10n.config({
             contents: {
-                "EaWEdit LSP: Stopped": "TRANSLATED STOPPED",
-                "EaWEdit LSP: {0} projects ready": "TRANSLATED {0}",
+                "EaWEdit: Stopped": "TRANSLATED STOPPED",
+                "EaWEdit: {0} projects ready": "TRANSLATED {0}",
             },
         });
         try {
@@ -671,19 +671,19 @@ describe("statusText", () => {
     it("reads exactly as before for one server", () => {
         assert.equal(
             statusText([{ name: "M", state: "starting" }]),
-            "$(loading~spin) EaWEdit LSP: Starting...",
+            "$(loading~spin) EaWEdit: Starting...",
         );
         assert.equal(
             statusText([{ name: "M", state: "indexing" }]),
-            "$(loading~spin) EaWEdit LSP: Indexing symbols...",
+            "$(loading~spin) EaWEdit: Reading project files...",
         );
         assert.equal(
             statusText([{ name: "M", state: "ready" }]),
-            "$(check) EaWEdit LSP",
+            "$(check) EaWEdit",
         );
         assert.equal(
             statusText([{ name: "M", state: "failed" }]),
-            "$(error) EaWEdit LSP: Failed to start",
+            "$(error) EaWEdit: Failed to start",
         );
     });
 
@@ -698,7 +698,7 @@ describe("statusText", () => {
                     validation: { done: 120, total: 566 },
                 },
             ]),
-            "$(loading~spin) EaWEdit LSP: Validating 120 of 566 files",
+            "$(loading~spin) EaWEdit: Validating 120 of 566 files",
         );
         // In a folder without a project file too: the validation was asked for there as well.
         assert.equal(
@@ -712,7 +712,7 @@ describe("statusText", () => {
                 ],
                 true,
             ),
-            "$(loading~spin) EaWEdit LSP: Validating 1 of 2 files",
+            "$(loading~spin) EaWEdit: Validating 1 of 2 files",
         );
         // A server that is not ready says what it is doing first.
         assert.equal(
@@ -723,7 +723,7 @@ describe("statusText", () => {
                     validation: { done: 1, total: 2 },
                 },
             ]),
-            "$(loading~spin) EaWEdit LSP: Indexing symbols...",
+            "$(loading~spin) EaWEdit: Reading project files...",
         );
     });
 
@@ -743,7 +743,7 @@ describe("statusText", () => {
                 },
                 { name: "C", state: "ready" },
             ]),
-            "$(loading~spin) EaWEdit LSP: Validating 15 of 100 files",
+            "$(loading~spin) EaWEdit: Validating 15 of 100 files",
         );
         // A project still starting is named first.
         assert.equal(
@@ -755,7 +755,7 @@ describe("statusText", () => {
                 },
                 { name: "B", state: "indexing" },
             ]),
-            "$(loading~spin) EaWEdit LSP: 1 of 2 projects ready - Indexing symbols...",
+            "$(loading~spin) EaWEdit: 1 of 2 projects ready - Reading project files...",
         );
         // One that failed stays named.
         assert.equal(
@@ -767,7 +767,7 @@ describe("statusText", () => {
                 },
                 { name: "B", state: "failed" },
             ]),
-            "$(error) EaWEdit LSP: Validating 10 of 40 files, 1 failed",
+            "$(error) EaWEdit: Validating 10 of 40 files, 1 failed",
         );
     });
 
@@ -778,17 +778,17 @@ describe("statusText", () => {
     it("names the feed it is loading after the index, and is ready only after the last", () => {
         assert.equal(
             statusText([{ name: "M", state: "loading", phase: "campaigns" }]),
-            "$(loading~spin) EaWEdit LSP: Parsing campaigns...",
+            "$(loading~spin) EaWEdit: Parsing campaigns...",
         );
         assert.equal(
             statusText([
                 { name: "M", state: "loading", phase: "translations" },
             ]),
-            "$(loading~spin) EaWEdit LSP: Loading translations...",
+            "$(loading~spin) EaWEdit: Loading translations...",
         );
         assert.equal(
             statusText([{ name: "M", state: "loading", phase: "assets" }]),
-            "$(loading~spin) EaWEdit LSP: Cataloguing assets...",
+            "$(loading~spin) EaWEdit: Cataloguing assets...",
         );
     });
 
@@ -799,14 +799,14 @@ describe("statusText", () => {
                 { name: "FotR", state: "loading", phase: "translations" },
                 { name: "TR", state: "indexing" },
             ]),
-            "$(loading~spin) EaWEdit LSP: 1 of 3 projects ready - Loading translations...",
+            "$(loading~spin) EaWEdit: 1 of 3 projects ready - Loading translations...",
         );
         assert.equal(
             statusText([
                 { name: "Rev", state: "ready" },
                 { name: "TR", state: "indexing" },
             ]),
-            "$(loading~spin) EaWEdit LSP: 1 of 2 projects ready - Indexing symbols...",
+            "$(loading~spin) EaWEdit: 1 of 2 projects ready - Reading project files...",
         );
     });
 
@@ -843,7 +843,7 @@ describe("statusText", () => {
                         gag: "Combing the desert...",
                     },
                 ]),
-                "$(loading~spin) EaWEdit LSP: Combing the desert...",
+                "$(loading~spin) EaWEdit: Combing the desert...",
             );
             assert.equal(
                 statusText([
@@ -855,7 +855,7 @@ describe("statusText", () => {
                         gag: "Executing Order 66...",
                     },
                 ]),
-                "$(loading~spin) EaWEdit LSP: 1 of 2 projects ready - Executing Order 66...",
+                "$(loading~spin) EaWEdit: 1 of 2 projects ready - Executing Order 66...",
             );
         });
     });
@@ -864,7 +864,7 @@ describe("statusText", () => {
     it("says a stopped server is stopped", () => {
         assert.equal(
             statusText([{ name: "M", state: "stopped" }]),
-            "$(circle-slash) EaWEdit LSP: Stopped",
+            "$(circle-slash) EaWEdit: Stopped",
         );
     });
 
@@ -875,14 +875,14 @@ describe("statusText", () => {
                 { name: "FotR", state: "indexing" },
                 { name: "TR", state: "starting" },
             ]),
-            "$(loading~spin) EaWEdit LSP: 1 of 3 projects ready - Indexing symbols...",
+            "$(loading~spin) EaWEdit: 1 of 3 projects ready - Reading project files...",
         );
         assert.equal(
             statusText([
                 { name: "Rev", state: "ready" },
                 { name: "FotR", state: "ready" },
             ]),
-            "$(check) EaWEdit LSP: 2 projects ready",
+            "$(check) EaWEdit: 2 projects ready",
         );
     });
 
@@ -892,7 +892,7 @@ describe("statusText", () => {
                 { name: "Rev", state: "ready" },
                 { name: "FotR", state: "failed" },
             ]),
-            "$(error) EaWEdit LSP: 1 of 2 projects ready, 1 failed",
+            "$(error) EaWEdit: 1 of 2 projects ready, 1 failed",
         );
     });
 });

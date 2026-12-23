@@ -75,7 +75,7 @@ public sealed class StartupPipeline
         var failed = false;
         try
         {
-            _progress.Report(_messages.Format("StartupPipeline_LoadingSchemaBaseline"), 5);
+            _progress.Report(_messages.Format("StartupPipeline_LoadingGameData"), 5);
             // The baseline is the project's game's, and the project has not loaded yet: the probe
             // reads the game from the project file so the download still runs beside the schema's.
             // The project load below asks again with the resolved game and corrects a wrong guess.
@@ -83,7 +83,7 @@ public sealed class StartupPipeline
                 _schema.LoadAsync(ct),
                 _baseline.LoadAsync(_gameProbe.Probe(scanRoots), ct));
 
-            _progress.Report(_messages.Format("StartupPipeline_IndexingWorkspace"), 30);
+            _progress.Report(_messages.Format("StartupPipeline_ReadingProjectFiles"), 30);
             await _reloadService.LoadAsync(scanRoots, ct);
         }
         catch (Exception ex)

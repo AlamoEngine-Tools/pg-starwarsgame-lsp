@@ -288,7 +288,7 @@ export function phaseText(client: {
         case "starting":
             return l10n.t("Starting...");
         case "indexing":
-            return l10n.t("Indexing symbols...");
+            return l10n.t("Reading project files...");
         case "loading":
             switch (client.phase) {
                 case "translations":
@@ -434,7 +434,7 @@ export function statusText(
     const validation =
         validating.length > 0
             ? l10n.t(
-                  "EaWEdit LSP: {0}",
+                  "EaWEdit: {0}",
                   validationText({
                       done: validating.reduce((sum, v) => sum + v.done, 0),
                       total: validating.reduce((sum, v) => sum + v.total, 0),
@@ -444,28 +444,28 @@ export function statusText(
     if (clients.length === 1) {
         switch (clients[0].state) {
             case "starting":
-                return "$(loading~spin) " + l10n.t("EaWEdit LSP: Starting...");
+                return "$(loading~spin) " + l10n.t("EaWEdit: Starting...");
             case "indexing":
                 return (
                     "$(loading~spin) " +
-                    l10n.t("EaWEdit LSP: Indexing symbols...")
+                    l10n.t("EaWEdit: Reading project files...")
                 );
             case "loading":
                 return (
                     "$(loading~spin) " +
-                    l10n.t("EaWEdit LSP: {0}", phaseText(clients[0]) ?? "")
+                    l10n.t("EaWEdit: {0}", phaseText(clients[0]) ?? "")
                 );
             case "failed":
-                return "$(error) " + l10n.t("EaWEdit LSP: Failed to start");
+                return "$(error) " + l10n.t("EaWEdit: Failed to start");
             case "stopped":
-                return "$(circle-slash) " + l10n.t("EaWEdit LSP: Stopped");
+                return "$(circle-slash) " + l10n.t("EaWEdit: Stopped");
             default:
                 if (validation !== undefined) {
                     return "$(loading~spin) " + validation;
                 }
                 return noProjectFile
-                    ? "$(warning) " + l10n.t("EaWEdit LSP: No project file")
-                    : "$(check) EaWEdit LSP";
+                    ? "$(warning) " + l10n.t("EaWEdit: No project file")
+                    : "$(check) EaWEdit";
         }
     }
 
@@ -499,16 +499,16 @@ export function statusText(
         busy === 0 && validation !== undefined
             ? validation
             : ready === clients.length
-              ? l10n.t("EaWEdit LSP: {0} projects ready", ready)
+              ? l10n.t("EaWEdit: {0} projects ready", ready)
               : phase !== undefined
                 ? l10n.t(
-                      "EaWEdit LSP: {0} of {1} projects ready - {2}",
+                      "EaWEdit: {0} of {1} projects ready - {2}",
                       ready,
                       clients.length,
                       phase,
                   )
                 : l10n.t(
-                      "EaWEdit LSP: {0} of {1} projects ready",
+                      "EaWEdit: {0} of {1} projects ready",
                       ready,
                       clients.length,
                   );

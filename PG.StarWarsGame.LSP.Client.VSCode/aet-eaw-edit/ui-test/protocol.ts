@@ -11,12 +11,15 @@ import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { repo } from "./paths.js";
 
-/** The extension's status bar item as its text is set, icon included: `$(check) EaWEdit LSP`. */
+/**
+ * The extension's status bar item as its text is set, icon included: `$(check) EaWEdit`. The first item
+ * that begins with the name: a passing message of the extension's sits after it in the bar.
+ */
 export async function lspStatus(): Promise<string | null> {
     return browser.execute(() => {
         for (const item of Array.from(document.querySelectorAll(".statusbar-item"))) {
             const text = (item.textContent ?? "").trim();
-            if (!text.startsWith("EaWEdit LSP")) {
+            if (!text.startsWith("EaWEdit")) {
                 continue;
             }
             const icon = Array.from(item.querySelector(".codicon")?.classList ?? []).find(
@@ -34,7 +37,7 @@ export async function serverReady(timeout = 240_000): Promise<void> {
     await browser.waitUntil(
         async () => {
             last = await lspStatus();
-            return last === "$(check) EaWEdit LSP";
+            return last === "$(check) EaWEdit";
         },
         { timeout, interval: 1000, timeoutMsg: `The server did not get ready; status ${last}` },
     );
@@ -48,7 +51,7 @@ export async function recordStatus(): Promise<void> {
         const read = () => {
             for (const item of Array.from(document.querySelectorAll(".statusbar-item"))) {
                 const text = (item.textContent ?? "").trim();
-                if (text.startsWith("EaWEdit LSP") && w.__aetStatus.at(-1) !== text) w.__aetStatus.push(text);
+                if (text.startsWith("EaWEdit") && w.__aetStatus.at(-1) !== text) w.__aetStatus.push(text);
             }
         };
         w.__aetStatusObserver?.disconnect();
@@ -80,7 +83,7 @@ export function logChannels(): Map<string, string> {
     );
 }
 
-/** The plain output channels the window created, by name: 'EaWEdit', 'EaWEdit LSP Trace'. */
+/** The plain output channels the window created, by name: 'EaWEdit', 'EaWEdit Trace'. */
 export function outputChannels(): Map<string, string> {
     const channels = new Map<string, string>();
     for (const dir of fs.readdirSync(hostLogs()).filter((d) => d.startsWith("output_logging_"))) {
@@ -245,14 +248,14 @@ export const FOC = "Forces of Corruption - Vanilla";
 export async function projectsReady(count: number, timeout = 300_000): Promise<void> {
     let status: string | null = null;
     await browser.waitUntil(
-        async () => (status = await lspStatus()) === `$(check) EaWEdit LSP: ${count} projects ready`,
+        async () => (status = await lspStatus()) === `$(check) EaWEdit: ${count} projects ready`,
         { timeout, interval: 2000, timeoutMsg: `Status ${status}` },
     );
 }
 
 /** The status item's tooltip, as hovering it shows it. */
 export async function statusTooltip(): Promise<string> {
-    const item = await browser.$("//*[contains(@class,'statusbar-item')][contains(normalize-space(.),'EaWEdit LSP')]");
+    const item = await browser.$("//*[contains(@class,'statusbar-item')][contains(normalize-space(.),'EaWEdit')]");
     await item.moveTo();
     const hover = await browser.$(".workbench-hover, .monaco-hover:not(.hidden)");
     await hover.waitForDisplayed({ timeout: 10_000, timeoutMsg: "No tooltip on the status item" });

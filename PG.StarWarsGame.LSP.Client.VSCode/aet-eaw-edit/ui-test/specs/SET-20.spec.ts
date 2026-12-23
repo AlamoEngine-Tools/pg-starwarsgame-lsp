@@ -27,10 +27,10 @@ describe("SET-20", () => {
 
     it("traces messages from the moment the setting changes", async () => {
         await setSettings({ "aet-eaw-edit.lsp.debug.trace.server": "messages" });
-        const before = (outputChannels().get("EaWEdit LSP Trace") ?? "").length;
+        const before = (outputChannels().get("EaWEdit Trace") ?? "").length;
         await openFile(path.join(eaw, "Data", "XML", "Spaceunitscorvettes.xml"));
         await browser.waitUntil(
-            async () => (outputChannels().get("EaWEdit LSP Trace") ?? "").slice(before).includes("textDocument/didOpen"),
+            async () => (outputChannels().get("EaWEdit Trace") ?? "").slice(before).includes("textDocument/didOpen"),
             { timeout: 30_000, timeoutMsg: "No didOpen in the trace" },
         );
     });

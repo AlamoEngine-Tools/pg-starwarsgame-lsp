@@ -68,7 +68,7 @@ public sealed class StartupProgress : IStartupProgress
         var createTask = _workDone.Create(
             new WorkDoneProgressBegin
             {
-                Title = _messages.Format("StartupProgress_StarWarsLSPStarting"),
+                Title = _messages.Format("StartupProgress_Title"),
                 Message = _messages.Format("StartupProgress_Initialising"),
                 Cancellable = false,
                 Percentage = 0

@@ -11,6 +11,7 @@ import * as vscode from "vscode";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { heldBack, reportSave } from "./editBatchReport";
 import { EditBatchClient, type EditBatchSave } from "./lsp/editBatchClient";
+import { serverNotRunning } from "./lsp/lspGateway";
 import { refusedSave } from "./saveRefusal";
 import { pathKey, samePath } from "./pathKey";
 import { LocalisationPanelState } from "./shared/localisationPanelState";
@@ -289,15 +290,16 @@ export class LocalisationSession {
             if (!outcome.ok) {
                 this._owner.post({
                     type: "error",
-                    message: sentence(
+                    message:
                         outcome.reason === "offline"
-                            ? vscode.l10n.t("LSP server is not running.")
-                            : vscode.l10n.t(
-                                  "Cannot read {0}: {1}",
-                                  basename(filePath),
-                                  outcome.message,
+                            ? serverNotRunning()
+                            : sentence(
+                                  vscode.l10n.t(
+                                      "Cannot read {0}: {1}",
+                                      basename(filePath),
+                                      outcome.message,
+                                  ),
                               ),
-                    ),
                 });
                 return;
             }
@@ -547,7 +549,7 @@ export class LocalisationSession {
             void notifyWarning(
                 sentence(
                     vscode.l10n.t(
-                        "EaWEdit LSP: Server is not running; the edits are still staged.",
+                        'EaWEdit is not running, so the changes stay staged. The command "EaWEdit: Restart" starts it.',
                     ),
                 ),
             );

@@ -70,7 +70,7 @@ async function opened(): Promise<{ label: string; scheme: string; problems: Prob
 
 describe("PRV-108", () => {
     before(async () => {
-        await browser.waitUntil(async () => (await lspStatus()) === "$(check) EaWEdit LSP: 2 projects ready", {
+        await browser.waitUntil(async () => (await lspStatus()) === "$(check) EaWEdit: 2 projects ready", {
             timeout: 240_000,
             interval: 1000,
             timeoutMsg: "The two projects did not get ready",

@@ -20,7 +20,7 @@ async function validationShown(): Promise<boolean> {
     const texts: string[] = await browser.execute(() =>
         Array.from(document.querySelectorAll(".statusbar-item")).map((item) => (item.textContent ?? "").trim()),
     );
-    return texts.some((text) => /EaWEdit LSP: Validating \d+ of \d+ files/.test(text));
+    return texts.some((text) => /EaWEdit: Validating \d+ of \d+ files/.test(text));
 }
 
 describe("SET-15", () => {
@@ -85,7 +85,7 @@ describe("SET-15", () => {
         await closeAll();
     });
 
-    it("starts the server again on Force LSP Startup", async () => {
+    it("starts the server again on Force Start", async () => {
         const starts = serverStarts();
         await command("aet-eaw-edit.lsp.debug.forceStartup");
         await browser.waitUntil(async () => serverStarts() > starts, { timeout: 60_000, timeoutMsg: "No restart" });
@@ -105,10 +105,10 @@ describe("SET-15", () => {
         await browser.waitUntil(
             async () => {
                 const seen = await statusHistory();
-                const indexing = seen.indexOf("EaWEdit LSP: Indexing symbols...");
-                return indexing >= 0 && seen.slice(indexing + 1).includes("EaWEdit LSP");
+                const reading = seen.indexOf("EaWEdit: Reading project files...");
+                return reading >= 0 && seen.slice(reading + 1).includes("EaWEdit");
             },
-            { timeout: 60_000, timeoutMsg: "The status did not go through Indexing symbols... and back" },
+            { timeout: 60_000, timeoutMsg: "The status did not go through Reading project files... and back" },
         );
         await serverReady();
     });

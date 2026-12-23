@@ -73,7 +73,7 @@ describe("SET-13", () => {
         await browser.pause(5_000);
         expect((await notifications()).filter((n) => n.message === INCOMPLETE).length).toBe(1);
         expect(serverStarts()).toBe(starts);
-        expect(await lspStatus()).toBe("$(check) EaWEdit LSP");
+        expect(await lspStatus()).toBe("$(check) EaWEdit");
         // It answers, on the configuration it started with: the empty baseline the test before left.
         const report = await copyBugReport();
         expect(report).not.toContain("- Server: Not running");

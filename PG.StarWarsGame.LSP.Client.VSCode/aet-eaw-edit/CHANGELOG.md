@@ -118,6 +118,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `aet-eaw-edit.lsp.schema.url`, and `aet-eaw-edit.lsp.source.baseline.url` are read from the user settings
   only. A value in a workspace's or a folder's settings is ignored, so a downloaded mod cannot name the
   program the extension starts
+- **Two commands renamed** - `EaWEdit: Restart LSP Server` is `EaWEdit: Restart`, and
+  `EaWEdit: Force LSP Startup` is `EaWEdit: Force Start`. The status bar, the notifications, and the output
+  channel *EaWEdit Trace* name the product EaWEdit, and a message that EaWEdit is not running names the
+  command that starts it
 
 ### Features
 
@@ -695,7 +699,7 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   the geometry as it arrives until one is picked by hand, and only a picked level is kept
 - **Debug setting descriptions** - the descriptions of `aet-eaw-edit.lsp.debug.logLevel` and
   `aet-eaw-edit.lsp.debug.trace.server` name their output channels by title, *Alamo Engine Tools - Empire at
-  War Edit* and *EaWEdit LSP Trace*. The log level's description names the log file's own setting and folder,
+  War Edit* and *EaWEdit Trace*. The log level's description names the log file's own setting and folder,
   no longer a log file in the first workspace folder
   ([#462](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/462))
 - **Saves that left files unsaved or could not be undone** - a save in the story graph left every changed
@@ -813,7 +817,7 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   conversion that fails removes what it wrote
 - **Third-party notices named two components** - the notices inside the package covered the Lua analyzer
   and the icon sets alone. They name every bundled library with its licence, and the licence and notices
-  of the .NET runtime ship beside the language server
+  of the .NET runtime ship as files of their own
 
 ### Diagnostic IDs
 

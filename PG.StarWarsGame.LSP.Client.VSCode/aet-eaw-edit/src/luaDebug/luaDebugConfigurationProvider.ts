@@ -101,7 +101,7 @@ export class LuaDebugConfigurationProvider
                 void notifyError(
                     sentence(
                         vscode.l10n.t(
-                            'The language server is not running, so the mod chain cannot be built. Start it, or set "modPaths" in the launch configuration.',
+                            'EaWEdit is not running, so the list of mods to load is unknown. The command "EaWEdit: Restart" starts it; "modPaths" in the launch configuration replaces the list.',
                         ),
                     ),
                 );
