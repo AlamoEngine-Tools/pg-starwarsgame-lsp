@@ -73,7 +73,7 @@
     <value>list at least one unit category or type</value>
   </data>
   <data name="AssetFileExistenceHandlerBase_FileWasNotFoundIn" xml:space="preserve">
-    <value>{0} file '{1}' was not found in the game data or workspace asset files.{2}</value>
+    <value>{0} file '{1}' was not found in the project, its dependencies or the game.{2}</value>
   </data>
   <data name="AnimationOverride_ClipMovesAnotherBone" xml:space="preserve">
     <value>Animation '{0}' moves bone {1} as '{2}', where the model has '{3}'</value>
@@ -256,7 +256,7 @@
     <value>a time greater than zero</value>
   </data>
   <data name="CreditsCoverage_EmptyHeading" xml:space="preserve">
-    <value>In {0}, '{1}' is a heading with nothing under it. The crawl reads it out and moves straight on, which is valid - a credits key is a formatting directive, not an entry. Usually it means the label was translated and the names under it were not; leaving the heading itself empty skips the whole section.</value>
+    <value>In {0}, the heading '{1}' has no names under it. Leaving the heading empty too skips the whole section.</value>
   </data>
   <data name="DamageAbsorbsNothing_BothAre" xml:space="preserve">
     <value>Both are {0}</value>
@@ -469,7 +469,7 @@
     <value>chapter</value>
   </data>
   <data name="DisallowedOrOperator_DoesNotSupportOrEvery" xml:space="preserve">
-    <value>&lt;{0}&gt; does not support '|' (OR) - every listed value is required (AND only). This engine only supports OR-expressions on tags explicitly documented for it (e.g. Required_Special_Structures).</value>
+    <value>&lt;{0}&gt; does not support '|' (OR): Every listed value is required.</value>
   </data>
   <data name="DuplicateDefinition_AlsoDefinedIn" xml:space="preserve">
     <value>'{0}' is also defined in {1}.</value>
@@ -760,7 +760,7 @@
     <value>*{0} file*</value>
   </data>
   <data name="HoverUtility_NoDescription" xml:space="preserve">
-    <value>_No description available. Help the community by [contributing one via a PR](https://github.com/AlamoEngine-Tools/eaw-schema)._</value>
+    <value>_Not documented._</value>
   </data>
   <data name="HoverUtility_Note" xml:space="preserve">
     <value>Note</value>
@@ -1045,7 +1045,7 @@
     <value>Localisation project imported from '{2}'. Registered {1} files - {0}. The files themselves were not changed.</value>
   </data>
   <data name="LocImport_NothingImportNoFilesWere" xml:space="preserve">
-    <value>Nothing to import: No {0} files were found in '{1}'. Check that the folder and the source format match what is actually there.</value>
+    <value>Nothing to import: No {0} files were found in '{1}'.</value>
   </data>
   <data name="LocImport_NothingWasImportedAlreadyExists" xml:space="preserve">
     <value>Nothing was imported: '{0}' already exists and was left untouched. Delete or move it first, or choose a different target folder.</value>
@@ -1072,7 +1072,7 @@
     <value>'{0}' has the same checksum (0x{1:X8}) as '{2}' on row {3}, so the game cannot tell them apart and only one would ever be read.</value>
   </data>
   <data name="LocKeyInspector_DiffersInCase" xml:space="preserve">
-    <value>'{0}' differs from '{1}' on row {2} only in case. The game treats them as two separate entries, so both are read - but nothing else will make it obvious which is which.</value>
+    <value>'{0}' differs from '{1}' on row {2} only in case. The game treats them as two separate entries.</value>
   </data>
   <data name="LocKeyInspector_NonAscii" xml:space="preserve">
     <value>'{0}' cannot be used as a key: {1} cannot be written to a .dat, which stores keys as ASCII. Rename the entry using unaccented letters - the translation itself is unaffected.</value>
@@ -1556,16 +1556,16 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not an .alo for &lt;{1}&gt;: The game loads '{2}' in its place.</value>
   </data>
   <data name="ModelTextureExistence_ModelReferencesTextureWhichWas" xml:space="preserve">
-    <value>Model '{0}' references texture '{1}', which was not found in the game data or workspace asset files. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' references texture '{1}', which was not found in the project, its dependencies or the game. The name is stored in the model file.</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesTextureByPath" xml:space="preserve">
-    <value>Model '{0}' names its texture by a path, '{1}'. The game keeps the file name '{2}' and looks it up in its texture directories. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' names its texture by a path, '{1}'. The game keeps the file name '{2}' and looks it up in its texture directories. The name is stored in the model file.</value>
   </data>
   <data name="ModBrowser_NoLanguage" xml:space="preserve">
     <value>No language</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesAPngTexture" xml:space="preserve">
-    <value>Model '{0}' names texture '{1}', a PNG file. The game loads it; DDS is recommended. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' names texture '{1}', a PNG file. The game loads it; DDS is recommended. The name is stored in the model file.</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached" xml:space="preserve">
     <value>Model '{0}' names texture '{1}', which opens '{2}', not the overriding '{3}'. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
@@ -2018,7 +2018,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' was written by a newer version of EaWEdit and is left untouched. Update the extension to use it.</value>
   </data>
   <data name="SlotItemChecks_FileWasNotFoundIn" xml:space="preserve">
-    <value>{0} file '{1}' was not found in the game data or workspace asset files.</value>
+    <value>{0} file '{1}' was not found in the project, its dependencies or the game.</value>
   </data>
   <data name="SlotItemChecks_LoadsTheAloOfItsStem" xml:space="preserve">
     <value>'{0}' is not an .alo for the {1} of &lt;{2}&gt;: The game loads '{3}' in its place.</value>

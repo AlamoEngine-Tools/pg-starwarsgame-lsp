@@ -24,7 +24,7 @@
     "StartCharacter": 20,
     "EndLine": 46,
     "EndCharacter": 41,
-    "Message": "Model file 'E2E_NO_SUCH_MODEL.ALO' was not found in the game data or workspace asset files."
+    "Message": "Model file 'E2E_NO_SUCH_MODEL.ALO' was not found in the project, its dependencies or the game."
   },
   {
     "Code": "aetswg-001-0021",

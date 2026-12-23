@@ -143,6 +143,8 @@ public sealed class ImportLocalisationProjectCommandHandlerTest
 
         Assert.Empty(notifier.Infos);
         var message = Assert.Single(notifier.Errors);
+        Assert.StartsWith("Nothing to import: No ", message);
+        Assert.DoesNotContain("Check that", message);
         Assert.Contains(".csv", message, StringComparison.Ordinal);
         Assert.Contains("/mod/data/text", message, StringComparison.Ordinal);
     }
