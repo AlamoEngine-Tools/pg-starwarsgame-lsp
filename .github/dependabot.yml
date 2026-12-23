@@ -95,6 +95,9 @@ updates:
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
 
+  # The workflows name every action by its commit, with the release that commit is in as a comment
+  # beside it; scripts/workflows.test.js holds that form. Dependabot moves the commit and the
+  # comment together.
   - package-ecosystem: github-actions
     directory: /
     schedule:
