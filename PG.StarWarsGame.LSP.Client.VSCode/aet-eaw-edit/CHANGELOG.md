@@ -839,6 +839,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   was not a global of that file, and using one without its `require` got no finding. A loop variable, or a
   global the script assigns itself, is the script's own and never a library's
   ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
+- **Tag values reported as too long at 8,192 bytes** - a list or AI equation of 8,192 bytes or more was
+  reported as stopping the game from starting, and the game loads it. A value is reported from 65,536 bytes,
+  the limit of the game as shipped, and warned about from 58,983
+  ([#566](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/566))
 
 ### Diagnostic IDs
 

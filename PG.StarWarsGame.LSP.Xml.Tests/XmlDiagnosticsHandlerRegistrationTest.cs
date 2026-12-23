@@ -213,9 +213,10 @@ public sealed class XmlDiagnosticsHandlerRegistrationTest
         // Its own id for that reason - someone who disagrees with our routing model should not have
         // to silence the rules the engine itself states.
         // 141 -> 142: EngineTextLimitHandler added, and it is the only rule here whose consequence
-        // is a game that will not start. the engine's tag-value mapper strcpy's a tag's value
-        // into strtok_string_buffer[8192] with no length check - the size test beside it is an
-        // assert, so it exists in the build Petroglyph tested with and not in the one anyone plays.
+        // is a game that will not start. The engine's tag-value mapper strcpy's a tag's value
+        // into a fixed buffer (65,536 bytes on the shipped build, 8,192 on 2018) with no length
+        // check - the size test beside it is an assert, so it exists in the debug build and not in
+        // the one players run.
         // Produced in the fact producer rather than by a value handler because it is a property of
         // the TEXT, true of every tag whatever the schema says it holds.
         // Reached through long list values - a station's HardPoints, a campaign's trade routes or

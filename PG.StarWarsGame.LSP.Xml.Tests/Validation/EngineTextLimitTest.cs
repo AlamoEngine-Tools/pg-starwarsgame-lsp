@@ -18,21 +18,21 @@ namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Two limits, both in the same engine routine, and both the same shape: an assert, then an
-///         unbounded <c>strcpy</c> into a stack buffer.
+///         Two limits, both the same shape: an assert, then an unbounded <c>strcpy</c> into a fixed
+///         buffer. Measured on the 64-bit build the game ships with (2024 release).
 ///     </para>
 ///     <list type="bullet">
 ///         <item>
-///             A tag's VALUE goes into an 8192-byte buffer when the engine maps it.
+///             A tag's VALUE goes into a 65,536-byte buffer when the engine maps it. The 2018 build's
+///             buffer was 8,192 bytes, and a value between the two loads in the shipped game.
 ///         </item>
 ///         <item>
 ///             An object's NAME goes into a 128-byte buffer to be uppercased and hashed.
 ///         </item>
 ///     </list>
 ///     <para>
-///         The assert is what a debug build gives you. A release build has no check at all, so
-///         overlong text runs off the end of a stack buffer - which is why this is an Error and why
-///         the message talks about the build the player runs rather than the one Petroglyph had.
+///         The assert is what a debug build gives you. Without it nothing checks the length, so
+///         overlong text runs off the end of the buffer - which is why this is an Error.
 ///     </para>
 ///     <para>
 ///         Measured on the shipped corpus: longest tag value 2,535 characters (an AI equation in
@@ -47,21 +47,31 @@ public sealed class EngineTextLimitTest
     [Fact]
     public void A_value_at_the_limit_is_reported()
     {
-        var fact = Assert.Single(Fact(new string('9', 8192)));
+        var fact = Assert.Single(Fact(new string('9', 65536)));
 
-        Assert.Equal(8192, fact.Limit);
-        Assert.Equal(8192, fact.ByteCount);
-        // 8,192 bytes against a last-legal 8,191: exactly one character too many.
+        Assert.Equal(65536, fact.Limit);
+        Assert.Equal(65536, fact.ByteCount);
+        // 65,536 bytes against a last-legal 65,535: exactly one character too many.
         Assert.Equal(1, fact.CharactersOver);
         Assert.Equal(DiagnosticLevel.Error, Report(fact).Severity);
     }
 
-    /// <summary>The check is <c>size() &lt; 8192</c>, so 8,191 is the last legal length.</summary>
+    /// <summary>The check is <c>size() &lt; 0x10000</c>, so 65,535 is the last legal length.</summary>
     [Fact]
     public void A_value_one_short_of_the_limit_is_not_an_error()
     {
         Assert.Equal(DiagnosticLevel.Warning,
-            Report(Assert.Single(Fact(new string('9', 8191)))).Severity);
+            Report(Assert.Single(Fact(new string('9', 65535)))).Severity);
+    }
+
+    /// <summary>
+    ///     The 2018 build's buffer was 8,192 bytes. The shipped game takes a value well past that, so
+    ///     reporting it would tell the author the game will not load when it does.
+    /// </summary>
+    [Fact]
+    public void A_value_over_the_2018_limit_is_silent()
+    {
+        Assert.Empty(Fact(new string('9', 9000)));
     }
 
     [Fact]
@@ -77,33 +87,33 @@ public sealed class EngineTextLimitTest
     [Fact]
     public void Multi_byte_text_is_measured_in_bytes()
     {
-        // Each of these is three bytes in UTF-8, so 3,000 characters is 9,000 bytes - comfortably
+        // Each of these is three bytes in UTF-8, so 22,000 characters is 66,000 bytes - comfortably
         // under the limit by the wrong ruler and over it by the right one.
-        var fact = Assert.Single(Fact(new string('\u20ac', 3000)));
+        var fact = Assert.Single(Fact(new string('\u20ac', 22000)));
 
-        Assert.Equal(9000, fact.ByteCount);
+        Assert.Equal(66000, fact.ByteCount);
         Assert.Equal(DiagnosticLevel.Error, Report(fact).Severity);
     }
 
     /// <summary>
-    ///     The overage is CONVERTED, not relabelled. 3,000 three-byte characters is 9,000 bytes,
-    ///     which is 809 bytes over - but only 270 characters need deleting to fix it, and telling
-    ///     someone to remove 809 would have them delete three times what they need to.
+    ///     The overage is CONVERTED, not relabelled. 22,000 three-byte characters is 66,000 bytes,
+    ///     which is 465 bytes over - but only 155 characters need deleting to fix it, and telling
+    ///     someone to remove 465 would have them delete three times what they need to.
     /// </summary>
     [Fact]
     public void The_overage_is_in_characters_not_bytes()
     {
-        var fact = Assert.Single(Fact(new string('\u20ac', 3000)));
+        var fact = Assert.Single(Fact(new string('\u20ac', 22000)));
 
-        Assert.Equal(270, fact.CharactersOver);
-        Assert.Equal(9000, fact.ByteCount);
-        Assert.Contains("270 characters too long", Report(fact).Message, StringComparison.Ordinal);
+        Assert.Equal(155, fact.CharactersOver);
+        Assert.Equal(66000, fact.ByteCount);
+        Assert.Contains("155 characters too long", Report(fact).Message, StringComparison.Ordinal);
     }
 
     /// <summary>Bytes are the engine's unit and have no business in the message.</summary>
     [Theory]
-    [InlineData(9000)]
-    [InlineData(7500)]
+    [InlineData(70000)]
+    [InlineData(60000)]
     public void The_message_never_mentions_bytes(int length)
     {
         var message = Report(Assert.Single(Fact(new string('9', length)))).Message;
@@ -119,32 +129,32 @@ public sealed class EngineTextLimitTest
     [Fact]
     public void Approaching_the_limit_warns_with_the_headroom()
     {
-        var d = Report(Assert.Single(Fact(new string('9', 7500))));
+        var d = Report(Assert.Single(Fact(new string('9', 60000))));
 
         Assert.Equal(DiagnosticLevel.Warning, d.Severity);
         Assert.Equal(DiagnosticIds.EngineTextLimitApproaching, d.Id);
-        Assert.Contains("room for 691 more characters", d.Message, StringComparison.Ordinal);
+        Assert.Contains("room for 5,535 more characters", d.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Below the warning threshold nothing is said at all.</summary>
     [Fact]
     public void Comfortably_inside_the_limit_is_silent()
     {
-        Assert.Empty(Fact(new string('9', 7000)));
+        Assert.Empty(Fact(new string('9', 58000)));
     }
 
     /// <summary>How far over, in the unit the author can act on.</summary>
     [Fact]
     public void The_error_says_how_much_too_long_it_is()
     {
-        Assert.Contains("809 characters too long", Report(Assert.Single(Fact(new string('9', 9000)))).Message,
+        Assert.Contains("4,465 characters too long", Report(Assert.Single(Fact(new string('9', 70000)))).Message,
             StringComparison.Ordinal);
     }
 
     [Fact]
     public void The_report_names_the_tag()
     {
-        Assert.Contains("HardPoints", Assert.Single(Fact(new string('9', 9000))).Subject,
+        Assert.Contains("HardPoints", Assert.Single(Fact(new string('9', 70000))).Subject,
             StringComparison.Ordinal);
     }
 
@@ -158,16 +168,16 @@ public sealed class EngineTextLimitTest
     ///     long it is.
     /// </summary>
     /// <remarks>
-    ///     the engine's tag-value mapper is one switch on the type code, so the <c>strtok_string_buffer</c>
-    ///     copy belongs to individual cases: 50 of the 83 codes, all composites. A
-    ///     <c>Float</c> is read straight out of the node and never copied, so reporting the limit on
-    ///     it would be wider than the engine. Nothing reachable turns on this - vanilla's longest
-    ///     value is 2,535 and no scalar approaches 8,192 - but the claim has to be true.
+    ///     The engine's tag-value mapper is one switch on the type code, so the copy into the buffer
+    ///     belongs to individual cases, every one of them a composite. A <c>Float</c> is read straight
+    ///     out of the node and never copied, so reporting the limit on it would be wider than the
+    ///     engine. Nothing reachable turns on this - vanilla's longest value is 2,535 and no scalar
+    ///     approaches 65,536 - but the claim has to be true.
     /// </remarks>
     [Fact]
     public void A_scalar_is_never_reported_however_long_it_is()
     {
-        var facts = Produce($"<Root><Max_Speed>{new string('9', 9000)}</Max_Speed></Root>")
+        var facts = Produce($"<Root><Max_Speed>{new string('9', 70000)}</Max_Speed></Root>")
             .OfType<EngineTextLimitFact>()
             .ToList();
 
@@ -178,7 +188,7 @@ public sealed class EngineTextLimitTest
     [Fact]
     public void The_same_text_in_a_composite_tag_is_reported()
     {
-        Assert.NotEmpty(Fact(new string('9', 9000)));
+        Assert.NotEmpty(Fact(new string('9', 70000)));
     }
 
     private static IReadOnlyList<EngineTextLimitFact> Fact(string value)

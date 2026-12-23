@@ -1184,7 +1184,7 @@ public static class DiagnosticIds
     /// <summary>Text longer than the fixed buffer the game copies it into, so the game does not start.</summary>
     /// <remarks>
     ///     The game copies an object's name into a buffer of 128 bytes, and the value of a list-type tag into one
-    ///     of 8192 bytes, without checking the length. Text that does not fit corrupts memory while the game loads.
+    ///     of 65,536 bytes, without checking the length. Text that does not fit corrupts memory while the game loads.
     ///     The finding counts in characters, which differ from bytes for text outside ASCII.
     /// </remarks>
     [DefaultLevel(DiagnosticLevel.Error)]

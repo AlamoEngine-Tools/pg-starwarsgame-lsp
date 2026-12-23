@@ -7,19 +7,18 @@ using PG.StarWarsGame.LSP.Xml.Validation;
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 
 /// <summary>
-///     Which value types the 8192-byte value limit actually applies to.
+///     Which value types the 65,536-byte value limit actually applies to.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         the engine's tag-value mapper is one switch on the type code
-///         (<c>CMP 0x52; JA default; JMP [ECX*4 + 0xcbbed4]</c>, 83 entries), so the
-///         <c>strtok_string_buffer</c> copy belongs to individual CASES rather than to the function.
-///         Mapping all 50 assert sites through that jump table gives 50 of the 83 codes, every one
-///         of them a composite - the vectors, lists, tuple lists, every per-faction type and every
-///         map.
+///         The engine's tag-value mapper is one switch on the type code, so the copy into the value
+///         buffer belongs to individual CASES rather than to the function. Mapping every guarded
+///         copy to its case gives 50 of the codes the schema knows, every one of them a composite -
+///         the vectors, lists, tuple lists, every per-faction type and every map. The 2024 build
+///         adds two composite codes the schema has no value type for.
 ///     </para>
 ///     <para>
-///         The 33 without it are the scalars and single references, which are read straight out of
+///         The rest are the scalars and single references, which are read straight out of
 ///         the node and never copied into the buffer. Reporting the limit on those is wider than the
 ///         engine, which is the one thing this repo's rules are not allowed to be.
 ///     </para>
