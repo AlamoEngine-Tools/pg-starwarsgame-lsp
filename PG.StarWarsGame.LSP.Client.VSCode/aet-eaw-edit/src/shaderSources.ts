@@ -20,6 +20,7 @@ import * as yauzl from "yauzl";
 
 import { checkArchive, entryVerdict, extractionVerdict } from "./shaderArchive";
 import { hasShaderSources, shaderFolderKind } from "./shaderLayout";
+import { logLine } from "./log";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { type MessageText, sentence } from "./shared/messageText";
 
@@ -264,6 +265,11 @@ export async function downloadShaderSources(
                 SHADER_ARCHIVE_BYTES,
             );
             if (!checked.ok) {
+                if (checked.detail !== undefined) {
+                    logLine(
+                        `The shader archive was not what was expected: ${checked.detail}.`,
+                    );
+                }
                 void notifyError(
                     sentence(
                         vscode.l10n.t(

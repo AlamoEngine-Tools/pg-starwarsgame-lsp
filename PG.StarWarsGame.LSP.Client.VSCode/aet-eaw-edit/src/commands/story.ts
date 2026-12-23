@@ -159,7 +159,11 @@ export function register(
                         entered.trim(),
                     );
                     if (!edit || edit.size === 0) {
-                        refuse(vscode.l10n.t("the server offered no rename"));
+                        refuse(
+                            vscode.l10n.t(
+                                "it cannot be renamed at its place in the file",
+                            ),
+                        );
                         return;
                     }
                     if (

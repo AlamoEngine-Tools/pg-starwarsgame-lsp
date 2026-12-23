@@ -61,21 +61,6 @@
     ]
   },
   "bundle.l10n.json": {
-    "The preview's data channel could not be reached, so a model or texture was not loaded. Reopen the preview.": [
-      "data channel"
-    ],
-    "The preview's data channel did not answer in time, so a model or texture was not loaded. Reopen the preview.": [
-      "data channel"
-    ],
-    "The server no longer holds a model or texture it offered. Reopen the preview.": [
-      "server"
-    ],
-    "The preview's data channel sent {0} bytes where {1} were announced. Reopen the preview.": [
-      "data channel"
-    ],
-    "The preview's data channel closed before a model or texture had arrived. Reopen the preview.": [
-      "data channel"
-    ],
     "EaWEdit: Baseline type is \"local\" but no path is configured. Set \"aet-eaw-edit.lsp.source.baseline.localPath\".": [
       "baseline"
     ],
@@ -124,17 +109,8 @@
     "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.": [
       "layer"
     ],
-    "the server offered no rename": [
-      "server"
-    ],
     "Initialise from the game baseline": [
       "baseline"
-    ],
-    "EaWEdit: Could not fetch localisation projects from server.": [
-      "server"
-    ],
-    "EaWEdit LSP: Could not query the project's localisation config.": [
-      "LSP"
     ],
     "Initialise Localisation Project from Baseline": [
       "baseline"
@@ -167,9 +143,6 @@
     ],
     "LanguageCoverage_Missing": [
       "layer"
-    ],
-    "LocConcurrency_NoContentHashProvidedFetch": [
-      "content hash"
     ],
     "LuaDebugAdapter_GameDidNotAnswerWithin": [
       "server"
@@ -228,50 +201,8 @@
       "baseline",
       "layer"
     ],
-    "StoryCommand_AddPlotManifestNeedsFaction": [
-      "request field"
-    ],
-    "StoryCommand_AddPrereqAlternativesNeedsTokens": [
-      "request field"
-    ],
-    "StoryCommand_AddPrereqGroupNeedsTokens": [
-      "request field"
-    ],
-    "StoryCommand_AddPrereqNeedsToken": [
-      "request field"
-    ],
     "StoryCommand_CannotBeRenamedNotOwned": [
       "layer"
-    ],
-    "StoryCommand_CommandNeedsEventName": [
-      "request field"
-    ],
-    "StoryCommand_CommandNeedsThreadUri": [
-      "request field"
-    ],
-    "StoryCommand_CreateTacticalAttachmentNeedsTacticalManifestFile": [
-      "request field"
-    ],
-    "StoryCommand_NeedsNewName": [
-      "request field"
-    ],
-    "StoryCommand_RemovePrereqNeedsToken": [
-      "request field"
-    ],
-    "StoryCommand_RenameEventNeedsEventNameNewName": [
-      "request field"
-    ],
-    "StoryCommand_RetargetControlEdgeNeedsGroupIndexRewardSlot": [
-      "request field"
-    ],
-    "StoryCommand_SetParamsNeedsParamKindEventReward": [
-      "request field"
-    ],
-    "StoryCommand_SetParamsNeedsParams": [
-      "request field"
-    ],
-    "StoryCommand_SetThreadStateNeedsFlagTrueSuspended": [
-      "request field"
     ],
     "StoryDialogReference_StoryDialogDoesNotResolve": [
       "request field"

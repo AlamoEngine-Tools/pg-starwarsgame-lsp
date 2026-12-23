@@ -5,6 +5,7 @@ using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using PG.Commons.Hashing;
@@ -45,6 +46,7 @@ internal sealed class LocalisationEditBatchFixture
         services.TryAddSingleton<ILspConfigurationProvider>(new FakeLspConfigurationProvider());
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
         services.AddSingleton<ILocalisationDocumentEditor, LocalisationDocumentEditor>();
+        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<IMessageCatalog>(ResxMessageCatalog.Server("en"));
         var provider = services.BuildServiceProvider();
 
@@ -52,6 +54,7 @@ internal sealed class LocalisationEditBatchFixture
             _helper,
             layers?.Invoke(_helper) ?? new ProjectLayerMap(_helper),
             new DocumentTextSource(Host, _helper, NullLogger<DocumentTextSource>.Instance),
+            NullLogger<LocalisationBatchDocuments>.Instance,
             TestCatalogues.English);
         var editor = provider.GetRequiredService<ILocalisationDocumentEditor>();
 

@@ -32,6 +32,7 @@ import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
 import { panelKey, PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
 import { LatestRequest } from "./latestRequest";
+import { logLine } from "./log";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { sentence } from "./shared/messageText";
 
@@ -619,6 +620,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             ...(await transferPayload(
                 message.have,
                 result.ok ? result.value : { error: result.message },
+                logLine,
             )),
         });
     }

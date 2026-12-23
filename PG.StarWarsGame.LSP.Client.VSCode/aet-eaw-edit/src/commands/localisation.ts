@@ -461,7 +461,7 @@ export function register(
                     notifyWarning(
                         sentence(
                             vscode.l10n.t(
-                                "EaWEdit: Could not fetch localisation projects from server.",
+                                "EaWEdit: The project's localisation could not be read.",
                             ),
                         ),
                     );
@@ -548,7 +548,7 @@ export function register(
                     notifyWarning(
                         sentence(
                             vscode.l10n.t(
-                                "EaWEdit LSP: Could not query the project's localisation config.",
+                                "EaWEdit: The project's localisation could not be read.",
                             ),
                         ),
                     );

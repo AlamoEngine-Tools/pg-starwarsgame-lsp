@@ -74,8 +74,12 @@ export function sha256(bytes: Uint8Array): string {
     return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** What a download turned out to be. */
-export type ArchiveCheck = { ok: true } | { ok: false; problem: string };
+/**
+ * What a download turned out to be. `problem` is what the reader is told; `detail`, where there is
+ * one, is what the log gets beside it.
+ */
+export type ArchiveCheck =
+    { ok: true } | { ok: false; problem: string; detail?: string };
 
 /**
  * Whether a downloaded archive is the one we pinned.
@@ -110,10 +114,10 @@ export function checkArchive(
         return {
             ok: false,
             problem: l10n.t(
-                "the checksum did not match. The archive may have been re-published, or something on the network replaced it. Expected {0}, got {1}",
-                expectedSha256,
-                actual,
+                "its content differs. The archive may have been re-published, or changed on the way",
             ),
+            // l10n-exempt: the log gets the two digests, and the log stays English
+            detail: `expected SHA-256 ${expectedSha256.toLowerCase()}, got ${actual}`,
         };
     }
 

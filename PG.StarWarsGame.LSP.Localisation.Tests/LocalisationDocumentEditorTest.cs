@@ -4,6 +4,8 @@
 using System.IO.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
@@ -43,7 +45,7 @@ public sealed class LocalisationDocumentEditorTest
                                </Localisations>
                                """;
 
-    private static ILocalisationDocumentEditor Editor()
+    private static ILocalisationDocumentEditor Editor(ILogger<LocalisationDocumentEditor>? log = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IFileSystem>(new FileSystem());
@@ -54,6 +56,7 @@ public sealed class LocalisationDocumentEditorTest
         services.AddSingleton<ILocalisationRowReader, LocalisationRowReader>();
         services.AddSingleton<ILocalisationDocumentEditor, LocalisationDocumentEditor>();
         services.AddSingleton<IMessageCatalog>(ResxMessageCatalog.Server("en"));
+        services.AddSingleton(log ?? NullLogger<LocalisationDocumentEditor>.Instance);
         return services.BuildServiceProvider().GetRequiredService<ILocalisationDocumentEditor>();
     }
 
@@ -278,13 +281,25 @@ public sealed class LocalisationDocumentEditorTest
         Assert.Equal(0, result.FailedIndex);
     }
 
-    [Fact]
-    public void UnknownCommandKind_Fails()
+    /// <summary>
+    ///     The grid offers no such command, so one that arrives is a fault of the tool: the answer is the
+    ///     one general text, and the log names the kind.
+    /// </summary>
+    [Theory]
+    [InlineData(".csv")]
+    [InlineData(".xml")]
+    public void UnknownCommandKind_AnswersTheOneTextAndLogsTheKind(string extension)
     {
-        var result = Editor().Apply(Csv, ".csv", [new LocEditCommandDto("teleportRow", 0)]);
+        var log = new RecordingLogger<LocalisationDocumentEditor>();
+
+        var result = Editor(log).Apply(
+            extension == ".csv" ? Csv : Xml, extension, [new LocEditCommandDto("teleportRow", 0)]);
 
         Assert.False(result.Success);
-        Assert.Contains("teleportRow", result.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "The change could not be applied. Reload the file and try again.", result.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("teleportRow", result.Error, StringComparison.Ordinal);
+        Assert.Contains("teleportRow", Assert.Single(log.Lines).Message, StringComparison.Ordinal);
     }
 
     [Fact]

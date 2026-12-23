@@ -49,7 +49,7 @@ public sealed class StoryEditBatchComposer(
         // Validation writes nothing, and the panel's Validate button is available in every mode, where
         // it is the only source of story diagnostics. In View mode the batch is empty, so this
         // diagnoses the saved campaign.
-        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ValidateEditBatchResult([], unreadable));
 
         var (campaign, faction) = (subject.Campaign ?? string.Empty, subject.Faction ?? string.Empty);
@@ -100,7 +100,7 @@ public sealed class StoryEditBatchComposer(
     public Task<ApplyEditBatchResult> ComposeAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ApplyEditBatchResult(false, Error: unreadable));
 
         // Checked before anything is composed, and over EVERY command: a batch is applied as one

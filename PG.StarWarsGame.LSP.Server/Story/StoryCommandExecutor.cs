@@ -65,6 +65,17 @@ public sealed class StoryCommandExecutor(
         "<?xml version=\"1.0\" ?>\n<Story_Mode_Plots>\n</Story_Mode_Plots>\n";
 
     /// <summary>
+    ///     The answer to a command the panel built wrongly: a field it needs is missing, or its kind is
+    ///     one nothing here handles. The author filled in a form, not a request, so this is a fault of
+    ///     the tool. The answer names no field, and the log has what was wrong.
+    /// </summary>
+    private string Malformed(string kind, string detail)
+    {
+        logger.LogWarning("Story command '{Kind}' could not be applied: {Detail}", kind, detail);
+        return messages.Format("StoryCommand_CouldNotBeApplied");
+    }
+
+    /// <summary>
     ///     Produces the edits for one command against the given working set, or an error message.
     ///     The working set is NOT advanced here - callers that compose commands apply the returned
     ///     edits (<see cref="WorkingTextSet.Apply" />) before producing the next command.
@@ -87,7 +98,7 @@ public sealed class StoryCommandExecutor(
             "createThread" or "deleteThread" or "setThreadState" or "attachLuaScript"
                 => ManifestOp(request, texts),
             "addPlotManifest" or "removePlotManifest" => CampaignOp(campaign, request, texts),
-            _ => (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind))
+            _ => (null, Malformed(request.Kind, "unknown kind"))
         };
     }
 
@@ -121,7 +132,7 @@ public sealed class StoryCommandExecutor(
         string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.ThreadUri))
-            return (null, messages.Format("StoryCommand_CommandNeedsThreadUri"));
+            return (null, Malformed(request.Kind, "no threadUri"));
 
         var uri = fileHelper.NormalizeUri(request.ThreadUri);
         if (ReadOnlyLayerObjection(uri) is { } objection)
@@ -140,7 +151,7 @@ public sealed class StoryCommandExecutor(
         if (request.Kind is "createEvent" or "createTacticalAttachment")
         {
             if (string.IsNullOrWhiteSpace(request.NewName))
-                return (null, messages.Format("StoryCommand_NeedsNewName", request.Kind));
+                return (null, Malformed(request.Kind, "no newName"));
             if (model.Threads.SelectMany(t => t.Events).Any(e =>
                     string.Equals(e.Name, request.NewName, StringComparison.OrdinalIgnoreCase)))
                 return (null, messages.Format("StoryCommand_NameTakenCampaignWide", request.NewName,
@@ -148,7 +159,7 @@ public sealed class StoryCommandExecutor(
             if (request.Kind == "createTacticalAttachment")
             {
                 if (string.IsNullOrEmpty(request.File))
-                    return (null, messages.Format("StoryCommand_CreateTacticalAttachmentNeedsTacticalManifestFile"));
+                    return (null, Malformed(request.Kind, "no file (the tactical manifest)"));
                 var eventType = string.Equals(request.Value, "space", StringComparison.OrdinalIgnoreCase)
                     ? "STORY_SPACE_TACTICAL"
                     : "STORY_LAND_TACTICAL";
@@ -172,7 +183,7 @@ public sealed class StoryCommandExecutor(
         }
         else
         {
-            var located = LocateEvent(thread, request.EventName);
+            var located = LocateEvent(thread, request.Kind, request.EventName);
             if (located.Error is not null) return (null, located.Error);
             var storyEvent = located.Event!;
 
@@ -220,9 +231,9 @@ public sealed class StoryCommandExecutor(
                         _ => null
                     };
                     if (prefix is null)
-                        return (null, messages.Format("StoryCommand_SetParamsNeedsParamKindEventReward"));
+                        return (null, Malformed(request.Kind, "paramKind is neither 'event' nor 'reward'"));
                     if (request.Params is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_SetParamsNeedsParams"));
+                        return (null, Malformed(request.Kind, "no params"));
                     edits = StoryXmlWriter.SetParams(text, storyEvent, prefix,
                         request.Params.Select(p => (p.Position, p.Value)).ToList());
                     label = messages.Format("StoryCommand_SetParams", storyEvent.Name);
@@ -231,33 +242,33 @@ public sealed class StoryCommandExecutor(
                 case "retargetControlEdge":
                 {
                     if (request.GroupIndex is not { } slot || string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_RetargetControlEdgeNeedsGroupIndexRewardSlot"));
+                        return (null, Malformed(request.Kind, "no groupIndex (the reward slot) or no token"));
                     edits = StoryXmlWriter.SetParams(text, storyEvent, "Reward_Param", [(slot, request.Token)]);
                     label = messages.Format("StoryCommand_RetargetControlEdge", storyEvent.Name);
                     break;
                 }
                 case "addPrereq":
                     if (string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_AddPrereqNeedsToken"));
+                        return (null, Malformed(request.Kind, "no token"));
                     edits = StoryXmlWriter.AddPrereq(text, storyEvent, request.GroupIndex, request.Token!);
                     label = messages.Format("StoryCommand_AddPrereq", storyEvent.Name);
                     break;
                 case "addPrereqGroup":
                     if (request.Tokens is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_AddPrereqGroupNeedsTokens"));
+                        return (null, Malformed(request.Kind, "no tokens"));
                     edits = StoryXmlWriter.AddPrereqGroup(text, storyEvent, request.Tokens);
                     label = messages.Format("StoryCommand_AddPrereqGroup", storyEvent.Name);
                     break;
                 case "addPrereqAlternatives":
                     if (request.Tokens is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_AddPrereqAlternativesNeedsTokens"));
+                        return (null, Malformed(request.Kind, "no tokens"));
                     edits = StoryXmlWriter.AddPrereqAlternatives(text, storyEvent, request.Tokens);
                     label = messages.Format("StoryCommand_AddPrereqAlternatives", storyEvent.Name);
                     break;
                 case "removePrereq":
                 {
                     if (string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_RemovePrereqNeedsToken"));
+                        return (null, Malformed(request.Kind, "no token"));
                     if (request.GroupIndex is { } group)
                     {
                         if (group < 0 || group >= storyEvent.PrereqGroups.Count)
@@ -280,7 +291,7 @@ public sealed class StoryCommandExecutor(
                     break;
                 }
                 default:
-                    return (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind));
+                    return (null, Malformed(request.Kind, "unknown kind"));
             }
         }
 
@@ -290,10 +301,10 @@ public sealed class StoryCommandExecutor(
         return (new StoryCommandEdit([new StoryFileEdit(uri, edits)], label), null);
     }
 
-    private (StoryEvent? Event, string? Error) LocateEvent(StoryThread thread, string? eventName)
+    private (StoryEvent? Event, string? Error) LocateEvent(StoryThread thread, string kind, string? eventName)
     {
         if (string.IsNullOrEmpty(eventName))
-            return (null, messages.Format("StoryCommand_CommandNeedsEventName"));
+            return (null, Malformed(kind, "no eventName"));
         var matches = thread.Events
             .Where(e => string.Equals(e.Name, eventName, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -310,9 +321,9 @@ public sealed class StoryCommandExecutor(
     private (StoryCommandEdit?, string?) ManifestOp(StoryCommandDto request, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.File))
-            return (null, messages.Format("StoryCommand_CommandNeedsPlotManifestFile"));
+            return (null, Malformed(request.Kind, "no file (the plot manifest)"));
         if (string.IsNullOrEmpty(request.Value))
-            return (null, messages.Format("StoryCommand_CommandNeedsValueThreadFile"));
+            return (null, Malformed(request.Kind, "no value (a thread file or a script name)"));
 
         var manifest = ResolveXmlRelative(request.File!, texts);
         if (manifest is null)
@@ -346,7 +357,7 @@ public sealed class StoryCommandExecutor(
             case "setThreadState":
             {
                 if (request.Flag is not { } suspended)
-                    return (null, messages.Format("StoryCommand_SetThreadStateNeedsFlagTrueSuspended"));
+                    return (null, Malformed(request.Kind, "no flag (true is suspended)"));
                 edits = StoryManifestWriter.RetagEntry(text, ["Active_Plot", "Suspended_Plot"],
                     request.Value!, suspended ? "Suspended_Plot" : "Active_Plot");
                 if (edits.Count == 0)
@@ -359,7 +370,7 @@ public sealed class StoryCommandExecutor(
                 label = messages.Format("StoryCommand_AttachLuaScript", request.Value);
                 break;
             default:
-                return (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind));
+                return (null, Malformed(request.Kind, "unknown kind"));
         }
 
         if (edits.Count == 0)
@@ -374,7 +385,7 @@ public sealed class StoryCommandExecutor(
     private (StoryCommandEdit?, string?) CampaignOp(string campaign, StoryCommandDto request, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.File))
-            return (null, messages.Format("StoryCommand_CommandNeedsPlotManifestFile"));
+            return (null, Malformed(request.Kind, "no file (the plot manifest)"));
 
         var chain = modelService.GetChainResult();
         var campaignChain = chain.Campaigns.FirstOrDefault(c =>
@@ -395,7 +406,7 @@ public sealed class StoryCommandExecutor(
         if (request.Kind == "addPlotManifest")
         {
             if (string.IsNullOrEmpty(request.TargetFaction))
-                return (null, messages.Format("StoryCommand_AddPlotManifestNeedsFaction"));
+                return (null, Malformed(request.Kind, "no targetFaction"));
             edits = StoryManifestWriter.AddCampaignStoryName(
                 text, campaign, request.TargetFaction!, request.File!, sides.Current);
             if (edits.Count == 0)
@@ -436,7 +447,7 @@ public sealed class StoryCommandExecutor(
         string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts, bool composable)
     {
         if (string.IsNullOrEmpty(request.EventName) || string.IsNullOrWhiteSpace(request.NewName))
-            return (null, messages.Format("StoryCommand_RenameEventNeedsEventNameNewName"));
+            return (null, Malformed(request.Kind, "no eventName or no newName"));
 
         // In a batch (composable), always take the model-only path: it re-parses the working text so
         // its positions are correct after earlier commands, and it produces per-file XML edits that

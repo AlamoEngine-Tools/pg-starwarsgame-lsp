@@ -36,7 +36,7 @@ public sealed class TranslationEditBatchComposer(
     public Task<ValidateEditBatchResult> ValidateAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (EditBatchCommands.Read<LocKeyedCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<LocKeyedCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ValidateEditBatchResult([], unreadable));
 
         if (documents.First(subject, "LocValidateTranslation_FileNotFound", out var filePath) is { } notFound)
@@ -82,7 +82,7 @@ public sealed class TranslationEditBatchComposer(
     public Task<ApplyEditBatchResult> ComposeAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (EditBatchCommands.Read<LocKeyedCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<LocKeyedCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ApplyEditBatchResult(false, Error: unreadable));
 
         if (documents.Open(subject, out var files) is { } refused)
@@ -105,6 +105,9 @@ public sealed class TranslationEditBatchComposer(
 
                 var translated = KeyedCommandTranslator.Translate(
                     read[member], parts[member].Select(p => p.Command).ToList(), hashing, messages);
+                if (translated.Detail is { } detail)
+                    logger.LogWarning("A translation batch for '{File}' could not be applied: {Detail}",
+                        files[member].FilePath, detail);
                 if (!translated.Success)
                     return Task.FromResult(new ApplyEditBatchResult(false,
                         translated.FailedIndex is { } failed ? parts[member][failed].Index : null,

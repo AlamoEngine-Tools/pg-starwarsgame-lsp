@@ -28,7 +28,7 @@ public sealed class CreditsEditBatchComposer(
     public Task<ValidateEditBatchResult> ValidateAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (EditBatchCommands.Read<LocEditCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<LocEditCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ValidateEditBatchResult([], unreadable));
 
         if (documents.First(subject, "LocValidateCredits_FileNotFound", out var filePath) is { } notFound)
@@ -82,7 +82,7 @@ public sealed class CreditsEditBatchComposer(
     public Task<ApplyEditBatchResult> ComposeAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (EditBatchCommands.Read<LocEditCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<LocEditCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ApplyEditBatchResult(false, Error: unreadable));
 
         if (documents.Open(subject, out var files) is { } refused)

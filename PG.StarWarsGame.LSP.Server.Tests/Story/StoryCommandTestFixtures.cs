@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -156,9 +157,11 @@ internal static class StoryCommandTestFixtures
     /// <param name="threadText">The project's own thread file; <see cref="ThreadText" /> when not given.</param>
     /// <param name="collector">What finds problems in a thread's text; nothing does when not given.</param>
     /// <param name="sides">The sides GameConstants names; the shipped ones when not given.</param>
+    /// <param name="logger">What the composer logs to; nothing when not given.</param>
     public static StoryEditBatchComposer Composer(
         GameIndex? index = null, string? threadText = null,
-        IXmlDiagnosticsCollector? collector = null, IStorySideNamesSource? sides = null)
+        IXmlDiagnosticsCollector? collector = null, IStorySideNamesSource? sides = null,
+        ILogger<StoryEditBatchComposer>? logger = null)
     {
         var fileHelper = FileHelperFor(NewFileSystem(threadText));
         var modelService = new StubModelService(threadText: threadText);
@@ -171,19 +174,22 @@ internal static class StoryCommandTestFixtures
             Reload(),
             Executor(modelService, indexService, fileHelper, Reload(), sides),
             collector ?? new MarkerCollector("<a marker no thread holds>"),
-            NullLogger<StoryEditBatchComposer>.Instance,
+            logger ?? NullLogger<StoryEditBatchComposer>.Instance,
             TestCatalogues.English);
     }
 
     /// <summary>
     ///     The story command executor over the given services and the empty schema, with the sides
-    ///     GameConstants names when given and the shipped ones otherwise.
+    ///     GameConstants names when given and the shipped ones otherwise. It logs to
+    ///     <paramref name="logger" /> when one is given.
     /// </summary>
     public static StoryCommandExecutor Executor(IStoryModelService modelService, IGameIndexService indexService,
-        FileHelper fileHelper, IModProjectReloadService reload, IStorySideNamesSource? sides = null)
+        FileHelper fileHelper, IModProjectReloadService reload, IStorySideNamesSource? sides = null,
+        ILogger<StoryCommandExecutor>? logger = null)
     {
         return new StoryCommandExecutor(modelService, indexService, TextSource(fileHelper),
-            new SchemaProviderBuilder().Build(), fileHelper, reload, NullLogger<StoryCommandExecutor>.Instance,
+            new SchemaProviderBuilder().Build(), fileHelper, reload,
+            logger ?? NullLogger<StoryCommandExecutor>.Instance,
             TestCatalogues.English, sides ?? new ShippedSides());
     }
 

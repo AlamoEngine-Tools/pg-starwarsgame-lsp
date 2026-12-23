@@ -513,14 +513,11 @@
   <data name="EditBatch_ALowerLayer" xml:space="preserve">
     <value>a dependency</value>
   </data>
-  <data name="EditBatch_CommandsUnreadable" xml:space="preserve">
-    <value>The staged changes could not be read: {0}</value>
+  <data name="Change_CouldNotBeApplied" xml:space="preserve">
+    <value>The change could not be applied. Reload the file and try again.</value>
   </data>
   <data name="EditBatch_ReadOnlyLayer" xml:space="preserve">
     <value>'{0}' belongs to {1}, which is read-only. Copy the file into the project to override it, then edit the copy.</value>
-  </data>
-  <data name="EditBatch_UnknownEditor" xml:space="preserve">
-    <value>Unknown editor '{0}'.</value>
   </data>
   <data name="EffectiveObject_AddedByVariant" xml:space="preserve">
     <value>added by variant</value>
@@ -888,9 +885,6 @@
   <data name="LocConcurrency_FileChangedDiskSinceWas" xml:space="preserve">
     <value>The file changed on disk since it was last loaded. Reload before editing again.</value>
   </data>
-  <data name="LocConcurrency_NoContentHashProvidedFetch" xml:space="preserve">
-    <value>No content hash provided - fetch the current entries before writing.</value>
-  </data>
   <data name="LocConvert_AlreadyFormat" xml:space="preserve">
     <value>'{0}' is already in that format.</value>
   </data>
@@ -983,12 +977,6 @@
   </data>
   <data name="LocEditor_RowOutRangeFileHas" xml:space="preserve">
     <value>Row {0} is out of range (the file has {1} rows).</value>
-  </data>
-  <data name="LocEditor_UnknownCommand" xml:space="preserve">
-    <value>Unknown command '{0}'.</value>
-  </data>
-  <data name="LocEditor_UnsupportedCommandXML" xml:space="preserve">
-    <value>Unsupported command '{0}' for XML.</value>
   </data>
   <data name="LocEditor_UnsupportedFormat" xml:space="preserve">
     <value>Unsupported format: {0}</value>
@@ -1101,14 +1089,8 @@
   <data name="LocKeyed_KeyOnTwoRows" xml:space="preserve">
     <value>'{0}' is on both row {1} and row {2}. Only one of them would ever be read - remove one before editing it.</value>
   </data>
-  <data name="LocKeyed_NotATranslationCommand" xml:space="preserve">
-    <value>'{0}' is not a translation command. Row positions are not addressable in a translation file.</value>
-  </data>
   <data name="LocKeyed_NotThisFileReloadBefore" xml:space="preserve">
     <value>'{0}' is not in this file. Reload before editing again.</value>
-  </data>
-  <data name="LocKeyed_ThisChangeDoesNotSay" xml:space="preserve">
-    <value>This change does not say which entry it applies to.</value>
   </data>
   <data name="LocLayer_ADependency" xml:space="preserve">
     <value>a dependency</value>
@@ -1219,10 +1201,10 @@
     <value>Thread {0} is not a thread of script {1} any more; refresh its threads.</value>
   </data>
   <data name="LuaDebugAdapter_UnknownVariableReference" xml:space="preserve">
-    <value>Unknown variable reference.</value>
+    <value>The value could not be read.</value>
   </data>
   <data name="LuaDebugAdapter_VariableReferenceBelongsEarlierStop" xml:space="preserve">
-    <value>That variable reference belongs to an earlier stop.</value>
+    <value>The value belongs to an earlier stop.</value>
   </data>
   <data name="LuaDebugAdapter_WaitingGameBreakpointSetOnce" xml:space="preserve">
     <value>Waiting for the game; the breakpoint is set once the debugger is attached.</value>
@@ -1285,7 +1267,7 @@
     <value>Script {0} is not in the game's script list; refresh it first.</value>
   </data>
   <data name="LuaDebugSession_SourceWideBreakpointNeedsThread" xml:space="preserve">
-    <value>A source-wide breakpoint needs thread id -1 as well as script id -1.</value>
+    <value>The breakpoint could not be set.</value>
   </data>
   <data name="LuaDebugSession_ThreadNotKnownThreadScript" xml:space="preserve">
     <value>Thread {0} is not a known thread of script {1}; request its threads first.</value>
@@ -2125,8 +2107,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_ADependency" xml:space="preserve">
     <value>a dependency</value>
   </data>
-  <data name="StoryCommand_AddPlotManifestNeedsFaction" xml:space="preserve">
-    <value>addPlotManifest needs the faction.</value>
+  <data name="StoryCommand_CouldNotBeApplied" xml:space="preserve">
+    <value>The story change could not be applied.</value>
   </data>
   <data name="StoryCommand_AddPrereq" xml:space="preserve">
     <value>Add prereq to '{0}'</value>
@@ -2134,17 +2116,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_AddPrereqAlternatives" xml:space="preserve">
     <value>Add prereq alternatives to '{0}'</value>
   </data>
-  <data name="StoryCommand_AddPrereqAlternativesNeedsTokens" xml:space="preserve">
-    <value>addPrereqAlternatives needs tokens.</value>
-  </data>
   <data name="StoryCommand_AddPrereqGroup" xml:space="preserve">
     <value>Add prereq group to '{0}'</value>
-  </data>
-  <data name="StoryCommand_AddPrereqGroupNeedsTokens" xml:space="preserve">
-    <value>addPrereqGroup needs tokens.</value>
-  </data>
-  <data name="StoryCommand_AddPrereqNeedsToken" xml:space="preserve">
-    <value>addPrereq needs a token.</value>
   </data>
   <data name="StoryCommand_AlreadyNamesEventCampaign" xml:space="preserve">
     <value>'{0}' already names an event in campaign '{1}'.</value>
@@ -2164,18 +2137,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_CannotBeRenamedNotOwned" xml:space="preserve">
     <value>'{0}' cannot be renamed (not owned by the project layer).</value>
   </data>
-  <data name="StoryCommand_CommandNeedsEventName" xml:space="preserve">
-    <value>The command needs an eventName.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsPlotManifestFile" xml:space="preserve">
-    <value>The command needs the plot manifest file.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsThreadUri" xml:space="preserve">
-    <value>The command needs a threadUri.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsValueThreadFile" xml:space="preserve">
-    <value>The command needs a value (thread file or script name).</value>
-  </data>
   <data name="StoryCommand_CommandProducedNoChanges" xml:space="preserve">
     <value>The command produced no changes.</value>
   </data>
@@ -2187,9 +2148,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_CreateTacticalAttachment" xml:space="preserve">
     <value>Create tactical attachment '{0}'</value>
-  </data>
-  <data name="StoryCommand_CreateTacticalAttachmentNeedsTacticalManifestFile" xml:space="preserve">
-    <value>createTacticalAttachment needs the tactical manifest file.</value>
   </data>
   <data name="StoryCommand_DeleteStoryEvent" xml:space="preserve">
     <value>Delete story event '{0}'</value>
@@ -2218,9 +2176,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_NamesEventsThisThreadFix" xml:space="preserve">
     <value>'{0}' names {1} events in this thread - fix the duplicate first.</value>
   </data>
-  <data name="StoryCommand_NeedsNewName" xml:space="preserve">
-    <value>{0} needs a newName.</value>
-  </data>
   <data name="StoryCommand_NotAttachedCampaign" xml:space="preserve">
     <value>'{0}' is not attached to campaign '{1}'.</value>
   </data>
@@ -2245,9 +2200,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_RemovePrereqFrom" xml:space="preserve">
     <value>Remove prereq from '{0}'</value>
   </data>
-  <data name="StoryCommand_RemovePrereqNeedsToken" xml:space="preserve">
-    <value>removePrereq needs a token.</value>
-  </data>
   <data name="StoryCommand_RemoveReward" xml:space="preserve">
     <value>Remove the reward of '{0}'</value>
   </data>
@@ -2257,9 +2209,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_RenameAmbiguous" xml:space="preserve">
     <value>'{0}' names {1} events in campaign '{2}' - rename is ambiguous. Disambiguate them first.</value>
   </data>
-  <data name="StoryCommand_RenameEventNeedsEventNameNewName" xml:space="preserve">
-    <value>renameEvent needs eventName and newName.</value>
-  </data>
   <data name="StoryCommand_RenameProducedNoChanges" xml:space="preserve">
     <value>The rename produced no changes.</value>
   </data>
@@ -2268,9 +2217,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_RetargetControlEdge" xml:space="preserve">
     <value>Retarget control edge of '{0}'</value>
-  </data>
-  <data name="StoryCommand_RetargetControlEdgeNeedsGroupIndexRewardSlot" xml:space="preserve">
-    <value>retargetControlEdge needs groupIndex (the reward slot) and token.</value>
   </data>
   <data name="StoryCommand_SetBranch" xml:space="preserve">
     <value>Set branch of '{0}'</value>
@@ -2284,12 +2230,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_SetParams" xml:space="preserve">
     <value>Set params of '{0}'</value>
   </data>
-  <data name="StoryCommand_SetParamsNeedsParamKindEventReward" xml:space="preserve">
-    <value>setParams needs paramKind 'event' or 'reward'.</value>
-  </data>
-  <data name="StoryCommand_SetParamsNeedsParams" xml:space="preserve">
-    <value>setParams needs params.</value>
-  </data>
   <data name="StoryCommand_SetPerpetual" xml:space="preserve">
     <value>Set perpetual of '{0}'</value>
   </data>
@@ -2298,12 +2238,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_SetThreadState" xml:space="preserve">
     <value>Set thread state of '{0}'</value>
-  </data>
-  <data name="StoryCommand_SetThreadStateNeedsFlagTrueSuspended" xml:space="preserve">
-    <value>setThreadState needs flag (true = suspended).</value>
-  </data>
-  <data name="StoryCommand_UnknownStoryCommand" xml:space="preserve">
-    <value>Unknown story command '{0}'.</value>
   </data>
   <data name="StoryDialogReference_ChapterIsNotDefinedIn" xml:space="preserve">
     <value>Chapter {0} is not defined in story dialog '{1}' ({2}).</value>
@@ -2507,7 +2441,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>all objectives removed.</value>
   </data>
   <data name="StorySimWorld_AssumeMetNeedsEvent" xml:space="preserve">
-    <value>AssumeMet needs an event.</value>
+    <value>No event to assume met.</value>
   </data>
   <data name="StorySimWorld_BattleBegins" xml:space="preserve">
     <value>battle {0} begins.</value>

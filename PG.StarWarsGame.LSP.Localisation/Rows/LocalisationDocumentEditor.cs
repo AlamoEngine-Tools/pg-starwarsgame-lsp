@@ -7,6 +7,7 @@ using System.Xml;
 using System.Xml.Linq;
 using CsvHelper;
 using CsvHelper.Configuration;
+using Microsoft.Extensions.Logging;
 using PG.Commons.Hashing;
 using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.LSP.Core.Messages;
@@ -20,6 +21,7 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
 {
     private readonly IFileHelper _fileHelper;
     private readonly ICrc32HashingService _hashing;
+    private readonly ILogger<LocalisationDocumentEditor> _logger;
     private readonly IMessageCatalog _messages;
     private readonly ILocalisationRowReader _reader;
 
@@ -27,9 +29,11 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
         ILocalisationRowReader reader,
         ICrc32HashingService hashing,
         IFileHelper fileHelper,
+        ILogger<LocalisationDocumentEditor> logger,
         IMessageCatalog messages)
     {
         _messages = messages;
+        _logger = logger;
         _reader = reader;
         _hashing = hashing;
         _fileHelper = fileHelper;
@@ -127,7 +131,10 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
             return KeyedTranslationResult.Fail(0, _messages.Format("LocEditor_UnsupportedFormat", extension));
         }
 
-        return KeyedCommandTranslator.Translate(document, commands, _hashing, _messages);
+        var translated = KeyedCommandTranslator.Translate(document, commands, _hashing, _messages);
+        if (translated.Detail is { } detail)
+            _logger.LogWarning("A translation batch for '{File}' could not be applied: {Detail}", filePath, detail);
+        return translated;
     }
 
     public LocalisationEditResult Apply(
@@ -149,7 +156,7 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
             return LocalisationEditResult.Fail(0, _messages.Format("LocEditor_UnsupportedFormat", extension));
         }
 
-        var state = new EditState(document, extension, _messages);
+        var state = new EditState(document, extension, _messages, _logger);
 
         for (var i = 0; i < commands.Count; i++)
             if (state.Apply(commands[i]) is { } error)
@@ -235,7 +242,7 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
                 return _messages.Format("LocEditor_DatFileHoldsSingleLanguage");
 
             default:
-                return _messages.Format("LocEditor_UnknownCommand", command.Kind);
+                return Unhandled(_logger, _messages, command.Kind, ".dat");
         }
 
         // Positions are the addressing scheme, so they have to stay equal to the index.
@@ -426,8 +433,19 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
                 return null;
 
             default:
-                return _messages.Format("LocEditor_UnsupportedCommandXML", command.Kind);
+                return Unhandled(_logger, _messages, command.Kind, ".xml");
         }
+    }
+
+    /// <summary>
+    ///     The answer to a command kind nothing handles for the file's format. The editors offer no
+    ///     such command, so one that arrives is a fault of the tool: the answer is the one general
+    ///     text, and the log names the kind.
+    /// </summary>
+    private static string Unhandled(ILogger logger, IMessageCatalog messages, string kind, string extension)
+    {
+        logger.LogWarning("Localisation command '{Kind}' is not one a {Extension} file takes", kind, extension);
+        return messages.Format("Change_CouldNotBeApplied");
     }
 
     // ── line-oriented formats ────────────────────────────────────────────────
@@ -451,15 +469,17 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
         private readonly string _extension;
         private readonly List<string> _languages;
         private readonly string _lineEnding;
+        private readonly ILogger _logger;
         private readonly IMessageCatalog _messages;
         private readonly List<RowState> _rows;
         private string _preamble;
         private readonly string? _trailer;
 
-        public EditState(LocDocument document, string extension, IMessageCatalog messages)
+        public EditState(LocDocument document, string extension, IMessageCatalog messages, ILogger logger)
         {
             _extension = extension;
             _messages = messages;
+            _logger = logger;
             _lineEnding = document.LineEnding;
             _preamble = document.Preamble;
             _trailer = document.Trailer;
@@ -486,7 +506,7 @@ public sealed class LocalisationDocumentEditor : ILocalisationDocumentEditor
                 case "setKey": return Mutate(command, SetKey);
                 case "deleteRow": return DeleteRow(command);
                 case "moveRow": return MoveRow(command);
-                default: return _messages.Format("LocEditor_UnknownCommand", command.Kind);
+                default: return Unhandled(_logger, _messages, command.Kind, _extension);
             }
         }
 

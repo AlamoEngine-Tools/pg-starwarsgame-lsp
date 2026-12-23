@@ -414,7 +414,14 @@ public sealed class LuaDebugSession : ILuaDebugSession
         if (scriptId == -1 && threadId == -1)
             return;
         if (scriptId < 0)
+        {
+            // The editor sets a breakpoint for every script on every thread, or for one script.
+            _logger.LogWarning(
+                "A breakpoint was asked for script {Script} on thread {Thread}: every script takes thread -1 only",
+                scriptId, threadId);
             throw new LuaDebugStateException(new CatalogueText("LuaDebugSession_SourceWideBreakpointNeedsThread"));
+        }
+
         RequireKnownScript(scriptId);
         lock (_gate)
         {

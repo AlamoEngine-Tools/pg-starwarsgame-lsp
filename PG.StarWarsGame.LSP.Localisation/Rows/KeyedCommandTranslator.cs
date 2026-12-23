@@ -53,11 +53,11 @@ public static class KeyedCommandTranslator
             {
                 case "setValue":
                 {
-                    if (Resolve(keys, command.Key, messages, out var index, out var error))
+                    if (Resolve(keys, command.Key, messages, out var index, out var error, out var detail))
                         translated.Add(new LocEditCommandDto(
                             "setCell", index, Language: command.Language, Value: command.Value));
                     else
-                        return KeyedTranslationResult.Fail(i, error);
+                        return KeyedTranslationResult.Fail(i, error, detail);
                     break;
                 }
 
@@ -79,8 +79,8 @@ public static class KeyedCommandTranslator
 
                 case "deleteEntry":
                 {
-                    if (!Resolve(keys, command.Key, messages, out var index, out var error))
-                        return KeyedTranslationResult.Fail(i, error);
+                    if (!Resolve(keys, command.Key, messages, out var index, out var error, out var detail))
+                        return KeyedTranslationResult.Fail(i, error, detail);
 
                     translated.Add(new LocEditCommandDto("deleteRow", index));
                     keys.RemoveAt(index);
@@ -89,8 +89,8 @@ public static class KeyedCommandTranslator
 
                 case "renameKey":
                 {
-                    if (!Resolve(keys, command.Key, messages, out var index, out var error))
-                        return KeyedTranslationResult.Fail(i, error);
+                    if (!Resolve(keys, command.Key, messages, out var index, out var error, out var detail))
+                        return KeyedTranslationResult.Fail(i, error, detail);
 
                     var newKey = command.NewKey ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(newKey))
@@ -112,8 +112,8 @@ public static class KeyedCommandTranslator
                     break;
 
                 default:
-                    return KeyedTranslationResult.Fail(i,
-                        messages.Format("LocKeyed_NotATranslationCommand", command.Kind));
+                    return KeyedTranslationResult.Fail(i, messages.Format("Change_CouldNotBeApplied"),
+                        $"'{command.Kind}' is no command of a translation file");
             }
         }
 
@@ -128,16 +128,22 @@ public static class KeyedCommandTranslator
     ///         instead of silently taking the first match and editing a row the user was not looking
     ///         at.
     ///     </para>
+    ///     <para>
+    ///         A change without a key is one the grid cannot have built: its text is the general one,
+    ///         and <paramref name="detail" /> is what the log gets.
+    ///     </para>
     /// </summary>
     private static bool Resolve(List<string> keys, string? key, IMessageCatalog messages, out int index,
-        out string error)
+        out string error, out string? detail)
     {
         index = -1;
         error = string.Empty;
+        detail = null;
 
         if (string.IsNullOrEmpty(key))
         {
-            error = messages.Format("LocKeyed_ThisChangeDoesNotSay");
+            error = messages.Format("Change_CouldNotBeApplied");
+            detail = "a change names no key";
             return false;
         }
 

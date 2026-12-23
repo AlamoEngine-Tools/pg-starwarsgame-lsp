@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -27,6 +28,7 @@ public sealed class LocalisationBatchDocuments(
     IFileHelper fileHelper,
     IProjectLayerMap layers,
     IDocumentTextSource textSource,
+    ILogger<LocalisationBatchDocuments> logger,
     IMessageCatalog messages)
 {
     /// <summary>
@@ -68,7 +70,7 @@ public sealed class LocalisationBatchDocuments(
 
             // The batch was staged against what the editor last read. A file that has moved since
             // would take an edit addressed to other rows.
-            if (LocalisationConcurrencyGuard.Check(text.Text, document.ContentHash, messages) is { } stale)
+            if (LocalisationConcurrencyGuard.Check(text.Text, document.ContentHash, messages, logger) is { } stale)
                 return stale.Error;
 
             documents.Add(new LocalisationBatchDocument(

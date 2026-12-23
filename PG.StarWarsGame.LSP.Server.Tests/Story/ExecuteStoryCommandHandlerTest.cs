@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -63,7 +64,7 @@ public sealed class ExecuteStoryCommandHandlerTest
 
     private static ExecuteStoryCommandHandler Handler(
         CapturingApplier applier, GameIndex? index = null,
-        IStoryModelService? modelService = null)
+        IStoryModelService? modelService = null, ILogger<StoryCommandExecutor>? executorLog = null)
     {
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -83,7 +84,7 @@ public sealed class ExecuteStoryCommandHandlerTest
             new DocumentTextSource(new FakeGameWorkspaceHost(), fileHelper, NullLogger<DocumentTextSource>.Instance),
             reload,
             StoryCommandTestFixtures.Executor(models, new FakeGameIndexService(index ?? DefaultIndex()), fileHelper,
-                reload),
+                reload, logger: executorLog),
             applier,
             NullLogger<ExecuteStoryCommandHandler>.Instance, TestCatalogues.English);
     }
@@ -123,13 +124,67 @@ public sealed class ExecuteStoryCommandHandlerTest
         Assert.Contains("Nope", result.Error);
     }
 
-    [Fact]
-    public async Task UnknownKind_ReturnsError()
+    /// <summary>
+    ///     A command the panel built wrongly is a fault of the tool: the author filled in a form, not a
+    ///     request. The answer names no field of the request, and the log has what was missing.
+    /// </summary>
+    [Theory]
+    [InlineData("an unknown kind", "unknown kind")]
+    [InlineData("no thread", "threadUri")]
+    [InlineData("no event name", "eventName")]
+    [InlineData("no name for a new event", "newName")]
+    [InlineData("no tactical manifest", "tactical manifest")]
+    [InlineData("no parameter kind", "paramKind")]
+    [InlineData("no parameters", "params")]
+    [InlineData("no reward slot", "groupIndex")]
+    [InlineData("no token to add", "token")]
+    [InlineData("no tokens for a group", "tokens")]
+    [InlineData("no tokens for alternatives", "tokens")]
+    [InlineData("no token to remove", "token")]
+    [InlineData("no plot manifest", "plot manifest")]
+    [InlineData("no thread file", "value")]
+    [InlineData("no thread state", "flag")]
+    [InlineData("no name to rename to", "newName")]
+    [InlineData("no faction", "targetFaction")]
+    public async Task AMalformedCommand_AnswersTheOneTextAndLogsWhatIsMissing(string which, string missing)
     {
-        var result = await Handler(new CapturingApplier())
-            .Handle(Command("explodeEvent", eventName: "Start"), CancellationToken.None);
+        var log = new RecordingLogger<StoryCommandExecutor>();
+        var command = Malformed(which);
 
-        Assert.Contains("explodeEvent", result.Error);
+        var result = await Handler(new CapturingApplier(), executorLog: log)
+            .Handle(new ExecuteStoryCommandParams("GC", "Rebel", command), CancellationToken.None);
+
+        Assert.Equal("The story change could not be applied.", result.Error);
+        var line = Assert.Single(log.Lines, l => l.Level == LogLevel.Warning);
+        Assert.Contains(command.Kind, line.Message);
+        Assert.Contains(missing, line.Message);
+    }
+
+    private static StoryCommandDto Malformed(string which)
+    {
+        return which switch
+        {
+            "an unknown kind" => new StoryCommandDto("explodeEvent", ThreadUri, "Start"),
+            "no thread" => new StoryCommandDto("deleteEvent", "", "Start"),
+            "no event name" => new StoryCommandDto("deleteEvent", ThreadUri),
+            "no name for a new event" => new StoryCommandDto("createEvent", ThreadUri),
+            "no tactical manifest" => new StoryCommandDto("createTacticalAttachment", ThreadUri, NewName: "Fresh"),
+            "no parameter kind" => new StoryCommandDto("setParams", ThreadUri, "Start"),
+            "no parameters" => new StoryCommandDto("setParams", ThreadUri, "Start", ParamKind: "event"),
+            "no reward slot" => new StoryCommandDto("retargetControlEdge", ThreadUri, "Start", Token: "Next"),
+            "no token to add" => new StoryCommandDto("addPrereq", ThreadUri, "Start"),
+            "no tokens for a group" => new StoryCommandDto("addPrereqGroup", ThreadUri, "Start", Tokens: []),
+            "no tokens for alternatives" =>
+                new StoryCommandDto("addPrereqAlternatives", ThreadUri, "Start", Tokens: []),
+            "no token to remove" => new StoryCommandDto("removePrereq", ThreadUri, "Start"),
+            "no plot manifest" => new StoryCommandDto("createThread", Value: "story_new.xml"),
+            "no thread file" => new StoryCommandDto("createThread", File: "story_plots_r.xml"),
+            "no thread state" =>
+                new StoryCommandDto("setThreadState", Value: "story_main.xml", File: "story_plots_r.xml"),
+            "no name to rename to" => new StoryCommandDto("renameEvent", ThreadUri, "Start"),
+            "no faction" => new StoryCommandDto("addPlotManifest", File: "story_plots_r.xml"),
+            _ => throw new ArgumentOutOfRangeException(nameof(which), which, null)
+        };
     }
 
     [Fact]
@@ -289,15 +344,6 @@ public sealed class ExecuteStoryCommandHandlerTest
     }
 
     [Fact]
-    public async Task AddPrereqGroup_NoTokens_ReturnsError()
-    {
-        var result = await Handler(new CapturingApplier())
-            .Handle(Command("addPrereqGroup", eventName: "Start", tokens: []), CancellationToken.None);
-
-        Assert.Contains("tokens", result.Error);
-    }
-
-    [Fact]
     public async Task ClearEventType_RemovesTheTriggerBlock()
     {
         var applier = new CapturingApplier();
@@ -333,15 +379,6 @@ public sealed class ExecuteStoryCommandHandlerTest
         Assert.Contains("<Prereq>Next</Prereq>", newText);
         Assert.Contains("<Prereq>Other</Prereq>", newText);
         Assert.DoesNotContain("Next Other", newText);
-    }
-
-    [Fact]
-    public async Task AddPrereqAlternatives_NoTokens_ReturnsError()
-    {
-        var result = await Handler(new CapturingApplier())
-            .Handle(Command("addPrereqAlternatives", eventName: "Start", tokens: []), CancellationToken.None);
-
-        Assert.Contains("tokens", result.Error);
     }
 
     [Fact]
