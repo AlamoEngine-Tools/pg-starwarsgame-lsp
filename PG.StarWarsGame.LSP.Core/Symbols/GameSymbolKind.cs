@@ -15,5 +15,12 @@ public enum GameSymbolKind
     ///     navigable symbol keyed via <see cref="WorkspaceFileKey" />, so a
     ///     <see cref="Schema.ReferenceKind.WorkspaceFile" /> reference resolves to the file.
     /// </summary>
-    WorkspaceFile
+    WorkspaceFile,
+
+    /// <summary>
+    ///     A global a Lua file assigns at its top level, such as a library's table. In the index under
+    ///     <see cref="GameIndex.WorkspaceLuaVariables" />, beside <see cref="LuaGlobal" />, whose symbols
+    ///     the Lua rename edits as functions.
+    /// </summary>
+    LuaVariable
 }

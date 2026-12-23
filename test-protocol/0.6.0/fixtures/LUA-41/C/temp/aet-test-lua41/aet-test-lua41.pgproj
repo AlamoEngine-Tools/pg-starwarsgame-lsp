@@ -1,5 +1,5 @@
 {
-  "name": "Aet Lua 39",
+  "name": "Aet Lua 41",
   "directories": { "xml": ["data/xml"], "scripts": ["data/scripts"] },
   "localisation": { "type": "CSV", "directory": "data/text" },
   "projectReferences": [],

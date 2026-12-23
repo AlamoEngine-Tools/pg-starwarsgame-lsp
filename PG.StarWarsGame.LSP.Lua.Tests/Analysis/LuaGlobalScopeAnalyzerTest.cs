@@ -2,8 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using Loretta.CodeAnalysis.Lua;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Lua.Analysis;
@@ -677,6 +679,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     [InlineData("for i, planet in pairs(list) do Use(planet) end")]
     [InlineData("for planet = 1, 3 do Use(planet) end")]
     [InlineData("function Evaluate()\n  planet = Target.Get_Game_Object()\n  return planet\nend")]
+    [InlineData("Register(function(planet) return planet end)")]
     public void Analyze_ScriptBindsTheLibraryGlobalsNameItself_NoWarning(string text)
     {
         var index = AddCurrentDoc(IndexWithLibGlobal("planet"));
@@ -724,22 +727,19 @@ public sealed class LuaGlobalScopeAnalyzerTest
 
     // ── global override warning (Feature D) ─────────────────────────────────
 
-    [Fact]
-    public void Analyze_DirectlyRequiredFile_GlobalRedeclared_EmitsOverrideWarning()
+    [Theory]
+    [InlineData(GameSymbolKind.LuaGlobal)]
+    [InlineData(GameSymbolKind.LuaVariable)]
+    public void Analyze_DirectlyRequiredFile_GlobalRedeclared_EmitsOverrideWarning(GameSymbolKind kind)
     {
         const string text = """
                             require("mylib")
                             function Foo() end
                             """;
-        var sym = new GameSymbol("Foo", GameSymbolKind.LuaGlobal, null,
+        var sym = new GameSymbol("Foo", kind, null,
             new FileOrigin(LibUri, 0, null), null);
-        var index = GameIndex.Empty with
-        {
-            Documents = GameIndex.Empty.Documents
-                .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
-                .Add(LibUri, new DocumentIndex(LibUri, 1, [sym], [])),
-            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Foo", [sym])
-        };
+        var index = ProjectSetup.Index(new DocumentIndex(CurrentUri, 1, [], []),
+            new DocumentIndex(LibUri, 1, [sym], []));
 
         var result = LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English);
@@ -1298,7 +1298,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Definitions", [sym])
         };
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(library, "if Definitions then Definitions() end", index,
+        var result = LuaGlobalScopeAnalyzer.Analyze(library, "Definitions()", index,
             EmptySchema, TestCatalogues.English);
 
         Assert.Equal(warns, result.Any(d => d.Message.Text().Contains("Definitions")));
@@ -1308,9 +1308,11 @@ public sealed class LuaGlobalScopeAnalyzerTest
     // Definitions(), which DarthVader and every other requiring script defines, while an unrelated
     // shared file (GalacticHeroFreeStore, which never requires the state machine) defines one too.
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Analyze_ALibrarysHook_IsInScopeWhereARequiringScriptDefinesIt(bool scriptDefinesIt, bool warns)
+    [InlineData(true, GameSymbolKind.LuaGlobal, false)]
+    [InlineData(true, GameSymbolKind.LuaVariable, false)]
+    [InlineData(false, GameSymbolKind.LuaGlobal, true)]
+    public void Analyze_ALibrarysHook_IsInScopeWhereARequiringScriptDefinesIt(bool scriptDefinesIt,
+        GameSymbolKind kind, bool warns)
     {
         const string library = "file:///mod/data/scripts/library/pgstatemachine.lua";
         const string script = "file:///mod/data/scripts/gameobject/darthvader.lua";
@@ -1318,22 +1320,13 @@ public sealed class LuaGlobalScopeAnalyzerTest
         const string itsRequirer = "file:///mod/data/scripts/freestore/galacticfreestore.lua";
         var shared = new GameSymbol("Definitions", GameSymbolKind.LuaGlobal, null,
             new FileOrigin(unrelated, 0, null), null);
-        var own = new GameSymbol("Definitions", GameSymbolKind.LuaGlobal, null, new FileOrigin(script, 0, null),
-            null);
-        var index = GameIndex.Empty with
-        {
-            Documents = GameIndex.Empty.Documents
-                .Add(library, new DocumentIndex(library, 1, [], []))
-                .Add(script, new DocumentIndex(script, 1, scriptDefinesIt ? [own] : [], [],
-                    ImmutableArray.Create("pgstatemachine")))
-                .Add(unrelated, new DocumentIndex(unrelated, 1, [shared], []))
-                .Add(itsRequirer,
-                    new DocumentIndex(itsRequirer, 1, [], [], ImmutableArray.Create("galacticherofreestore"))),
-            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("Definitions",
-                scriptDefinesIt ? [shared, own] : [shared])
-        };
+        var own = new GameSymbol("Definitions", kind, null, new FileOrigin(script, 0, null), null);
+        var index = ProjectSetup.Index(new DocumentIndex(library, 1, [], []),
+            new DocumentIndex(script, 1, scriptDefinesIt ? [own] : [], [], ["pgstatemachine"]),
+            new DocumentIndex(unrelated, 1, [shared], []),
+            new DocumentIndex(itsRequirer, 1, [], [], ["galacticherofreestore"]));
 
-        var result = LuaGlobalScopeAnalyzer.Analyze(library, "if Definitions then Definitions() end", index,
+        var result = LuaGlobalScopeAnalyzer.Analyze(library, "Definitions()", index,
             EmptySchema, TestCatalogues.English);
 
         Assert.Equal(warns, result.Any(d => d.Message.Text().Contains("Definitions")));
@@ -1415,25 +1408,28 @@ public sealed class LuaGlobalScopeAnalyzerTest
     private static GameIndex IndexWithUtilOverBase(params DocumentIndex[] more)
     {
         var helper = new GameSymbol("Helper", GameSymbolKind.LuaGlobal, null, new FileOrigin(BaseUri, 0, null), null);
-        var util = new GameSymbol("AetUtil", GameSymbolKind.LuaGlobal, null, new FileOrigin(UtilUri, 0, null), null);
-        var documents = GameIndex.Empty.Documents
-            .Add(CurrentUri, new DocumentIndex(CurrentUri, 1, [], []))
-            .Add(BaseUri, new DocumentIndex(BaseUri, 1, [helper], []))
-            .Add(UtilUri, new DocumentIndex(UtilUri, 1, [util], [], ImmutableArray.Create("aetbase")))
-            .Add(SecondUtilUri, new DocumentIndex(SecondUtilUri, 1, [], [], ImmutableArray.Create("aetbase")));
-        foreach (var doc in more) documents = documents.Add(doc.DocumentUri, doc);
-        return GameIndex.Empty with
-        {
-            Documents = documents,
-            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions
-                .Add("Helper", [helper]).Add("AetUtil", [util])
-        };
+        var util = new GameSymbol("AetUtil", GameSymbolKind.LuaVariable, null, new FileOrigin(UtilUri, 0, null), null);
+        return ProjectSetup.Index([
+            new DocumentIndex(CurrentUri, 1, [], []),
+            new DocumentIndex(BaseUri, 1, [helper], []),
+            new DocumentIndex(UtilUri, 1, [util], [], ["aetbase"]),
+            new DocumentIndex(SecondUtilUri, 1, [], [], ["aetbase"]),
+            .. more
+        ]);
     }
 
     private static IReadOnlyList<Diagnostic> AnalyzeOverBase(string text, GameIndex? index = null)
     {
         return LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index ?? IndexWithUtilOverBase(), EmptySchema,
             TestCatalogues.English);
+    }
+
+    /// <summary>With the text of the files the scripts require, as the server reads them.</summary>
+    private static IReadOnlyList<Diagnostic> AnalyzeOverBase(string text, params (string Uri, string Text)[] files)
+    {
+        var trees = files.ToDictionary(f => f.Uri, f => LuaSyntaxTree.ParseText(f.Text));
+        return LuaGlobalScopeAnalyzer.Analyze(CurrentUri, LuaSyntaxTree.ParseText(text), IndexWithUtilOverBase(),
+            EmptySchema, trees.GetValueOrDefault, TestCatalogues.English, AssetNameTable.Empty);
     }
 
     [Fact]
@@ -1518,6 +1514,142 @@ public sealed class LuaGlobalScopeAnalyzerTest
         Assert.Equal([DiagnosticTag.Unnecessary], unused.Tags!);
     }
 
+    // The base file's value is read off its parse too, at the distance the require reaches it.
+    [Theory]
+    [InlineData("Helper = {}")]
+    [InlineData("function Init()\n  Helper = {}\nend")]
+    public void Analyze_LibraryOverABaseAssigningTheName_IsUnusedBesideTheDirectRequire(string baseText)
+    {
+        const string text = """
+                            require("aetbase")
+                            require("util/aetutil")
+                            Helper.Run()
+                            """;
+
+        var unused = Assert.Single(AnalyzeOverBase(text, (BaseUri, baseText), (UtilUri, "AetUtil = {}")));
+
+        Assert.Equal(DiagnosticIds.LuaUnusedRequire.ToString(), unused.Code?.String);
+        Assert.Equal(1, unused.Range.Start.Line);
+    }
+
+    [Fact]
+    public void Analyze_LibraryAssigningTheNameInAFunction_IsUsedBesideTheDirectRequire()
+    {
+        const string text = """
+                            require("aetbase")
+                            require("util/aetutil")
+                            Names.Run()
+                            """;
+
+        var unused = Assert.Single(AnalyzeOverBase(text, (UtilUri, "function Init()\n  Names = {}\nend")),
+            d => d.Code?.String == DiagnosticIds.LuaUnusedRequire.ToString());
+
+        Assert.Equal(0, unused.Range.Start.Line);
+    }
+
+    [Fact]
+    public void Analyze_NamesDifferingInCaseOnly_AreEachBroughtByTheirOwnRequire()
+    {
+        const string thirdUri = "file:///mod/data/scripts/library/util/aetthird.lua";
+        var lower = new GameSymbol("helper", GameSymbolKind.LuaGlobal, null, new FileOrigin(thirdUri, 0, null), null);
+        const string text = """
+                            require("util/aetthird")
+                            require("util/aetutil")
+                            helper()
+                            Helper()
+                            """;
+
+        var result = AnalyzeOverBase(text, IndexWithUtilOverBase(new DocumentIndex(thirdUri, 1, [lower], [])));
+
+        Assert.DoesNotContain(result, d => d.Code?.String == DiagnosticIds.LuaUnusedRequire.ToString());
+    }
+
+    // ── a require for what the game calls by name ────────────────────────────
+
+    private static readonly ILuaApiSchemaProvider SchemaWithEntryPoints = new LuaApiSchemaProvider([],
+    [
+        new LuaEntryPoint("Story_Event_Trigger", LuaEntryPointCaller.ENGINE, [], ["story"], ""),
+        new LuaEntryPoint("Default_Target_In_Range", LuaEntryPointCaller.ENGINE, [], ["plan"], ""),
+        new LuaEntryPoint("Story_Mode_Service", LuaEntryPointCaller.LIBRARY, ["PGStateMachine"], ["story"], "")
+    ]);
+
+    // The game calls the story library's trigger in every story script, named there or not; a script of
+    // another kind, or one with a trigger of its own, needs nothing from it.
+    [Theory]
+    [InlineData("story/mission.lua", "Story_Event_Trigger", "", false)]
+    [InlineData("gameobject/unit.lua", "Story_Event_Trigger", "", true)]
+    [InlineData("story/mission.lua", "Story_Event_Trigger", "function Story_Event_Trigger(name) end", true)]
+    [InlineData("story/mission.lua", "Story_Mode_Service", "", true)]
+    [InlineData("ai/plan.lua", "Default_Target_In_Range", "", false)]
+    [InlineData("interventions/plan.lua", "Default_Target_In_Range", "", false)]
+    [InlineData("library/other.lua", "Default_Target_In_Range", "", false)]
+    public void Analyze_LibraryDefiningWhatTheGameCalls_IsUsedByAScriptOfItsKind(string script, string name,
+        string body, bool unused)
+    {
+        var uri = "file:///mod/data/scripts/" + script;
+        var index = IndexWithLibGlobal(name);
+        index = index with { Documents = index.Documents.Add(uri, new DocumentIndex(uri, 1, [], [])) };
+
+        var result = LuaGlobalScopeAnalyzer.Analyze(uri, "require(\"mylib\")\n" + body, index,
+            SchemaWithEntryPoints, TestCatalogues.English);
+
+        Assert.Equal(unused, result.Any(d => d.Code?.String == DiagnosticIds.LuaUnusedRequire.ToString()));
+    }
+
+    // ── a require whose value the script uses ────────────────────────────────
+
+    // Removing the require would take the value with it, whatever the file defines.
+    [Theory]
+    [InlineData("local util = require(\"util/aetutil\")\nUse(util)")]
+    [InlineData("Util = require(\"util/aetutil\")")]
+    [InlineData("return require(\"util/aetutil\")")]
+    [InlineData("Use(require(\"util/aetutil\"))")]
+    public void Analyze_RequireWhoseValueIsUsed_IsNotUnused(string text)
+    {
+        Assert.DoesNotContain(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaUnusedRequire.ToString());
+    }
+
+    [Fact]
+    public void Analyze_RequireWhoseValueIsUsed_IsNotRedundant()
+    {
+        const string text = """
+                            local base = require("aetbase")
+                            require("util/aetutil")
+                            AetUtil.Do_Thing(base)
+                            """;
+
+        Assert.DoesNotContain(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaRedundantRequire.ToString());
+    }
+
+    [Fact]
+    public void Analyze_RequireWhoseValueIsUsed_CoversTheFilesItLoads()
+    {
+        const string text = """
+                            require("aetbase")
+                            local util = require("util/aetutil")
+                            Helper(util)
+                            """;
+
+        var redundant = Assert.Single(AnalyzeOverBase(text));
+
+        Assert.Equal(DiagnosticIds.LuaRedundantRequire.ToString(), redundant.Code?.String);
+        Assert.Equal(0, redundant.Range.Start.Line);
+    }
+
+    [Theory]
+    [InlineData("require(\"aetbase\")\nlocal base = require(\"aetbase\")\nHelper(base)", null)]
+    [InlineData("local base = require(\"aetbase\")\nrequire(\"aetbase\")\nHelper(base)", 1)]
+    public void Analyze_DuplicateRequire_IsReportedOnlyWhereItsValueIsNotUsed(string text, int? line)
+    {
+        var duplicates = AnalyzeOverBase(text)
+            .Where(d => d.Code?.String == DiagnosticIds.LuaDuplicateRequire.ToString())
+            .Select(d => (int?)d.Range.Start.Line);
+
+        Assert.Equal(line is null ? [] : [line], duplicates);
+    }
+
     // ── the require a missing-require finding adds (#556) ───────────────────
 
     private static (int Line, int Character, string Prefix, string Names) AddRequire(Diagnostic d)
@@ -1566,6 +1698,23 @@ public sealed class LuaGlobalScopeAnalyzerTest
         Assert.Equal((1, 18, "\n", "util/aetutil"), AddRequire(missing));
     }
 
+    // A statement after a return is no Lua, and a require in the middle of another statement breaks it.
+    [Theory]
+    [InlineData("AetUtil.Do_Thing()\nreturn require(\"aetbase\")", 0, 0, "")]
+    [InlineData("require(\"aetbase\") function Run()\n  AetUtil.Do_Thing()\nend", 0, 18, "\n")]
+    [InlineData("require(\"aetbase\") --[[ the\nbase ]]\nAetUtil.Do_Thing()", 0, 18, "\n")]
+    [InlineData("require(\"aetbase\"); -- the base\nAetUtil.Do_Thing()", 1, 0, "")]
+    [InlineData("local base = require(\"aetbase\")\nAetUtil.Do_Thing()", 1, 0, "")]
+    [InlineData("AetUtil.Do_Thing()\nfunction Run()\n  require(\"aetbase\")\nend", 0, 0, "")]
+    [InlineData("require(\"aetbase\")\r\nAetUtil.Do_Thing()", 1, 0, "")]
+    public void Analyze_MissingRequire_AddsOneBetweenStatements(string text, int line, int character, string prefix)
+    {
+        var missing = Assert.Single(AnalyzeOverBase(text),
+            d => d.Code?.String == DiagnosticIds.LuaGlobalNotRequired.ToString());
+
+        Assert.Equal((line, character, prefix, "util/aetutil"), AddRequire(missing));
+    }
+
     [Fact]
     public void Analyze_MissingRequire_TakesTheSpellingOtherScriptsUse()
     {
@@ -1577,5 +1726,37 @@ public sealed class LuaGlobalScopeAnalyzerTest
         var missing = Assert.Single(AnalyzeOverBase(text, IndexWithUtilOverBase(other)));
 
         Assert.Equal("Util/AetUtil", AddRequire(missing).Names);
+    }
+
+    [Fact]
+    public void Analyze_MissingRequire_TakesTheSpellingMostScriptsUse()
+    {
+        var others = new[] { "Util/AetUtil", "util/AetUtil", "util/AetUtil" }.Select((spelling, i) =>
+                new DocumentIndex($"file:///mod/data/scripts/gameobject/other{i}.lua", 1, [], [], [spelling]))
+            .ToArray();
+
+        var missing = Assert.Single(AnalyzeOverBase("AetUtil.Do_Thing()", IndexWithUtilOverBase(others)));
+
+        Assert.Equal("util/AetUtil", AddRequire(missing).Names);
+    }
+
+    // The order the files were indexed in differs from start to start.
+    [Fact]
+    public void Analyze_MissingRequire_DefinedInTwoFiles_NamesThemByPath()
+    {
+        DocumentIndex Library(string name)
+        {
+            var uri = $"file:///mod/data/scripts/library/{name}.lua";
+            return new DocumentIndex(uri, 1, [ProjectSetup.LuaGlobal("Aet_Twice", uri)], []);
+        }
+
+        foreach (var files in new[] { new[] { "aetfirst", "aetsecond" }, new[] { "aetsecond", "aetfirst" } })
+        {
+            var missing = Assert.Single(AnalyzeOverBase("Aet_Twice()",
+                ProjectSetup.Index([new DocumentIndex(CurrentUri, 1, [], []), .. files.Select(Library)])));
+
+            Assert.Contains("aetfirst", missing.Message.Text());
+            Assert.Equal("aetfirst,aetsecond", AddRequire(missing).Names);
+        }
     }
 }

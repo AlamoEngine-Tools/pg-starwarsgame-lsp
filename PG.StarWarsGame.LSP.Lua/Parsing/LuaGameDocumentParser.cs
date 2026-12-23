@@ -137,7 +137,7 @@ public sealed class LuaGameDocumentParser : IGameDocumentParser
                 var position = identifier.GetLocation().GetLineSpan().StartLinePosition;
                 symbols.Add(new GameSymbol(
                     identifier.Name,
-                    GameSymbolKind.LuaGlobal,
+                    GameSymbolKind.LuaVariable,
                     null,
                     new FileOrigin(documentUri, position.Line, position.Character),
                     null));

@@ -594,7 +594,7 @@ public sealed class GameIndexService : IGameIndexService
         {
             if (docs.TryGetValue(uri, out var old))
             {
-                foreach (var sym in old.Symbols) DeltaFor(defDeltas, sym.Id).Removed.Add(sym);
+                foreach (var sym in DefinitionsIn(old)) DeltaFor(defDeltas, sym.Id).Removed.Add(sym);
                 removedSymbols.AddRange(old.Symbols);
                 foreach (var reference in old.References)
                     DeltaFor(refDeltas, reference.TargetId).Removed.Add(reference);
@@ -610,7 +610,7 @@ public sealed class GameIndexService : IGameIndexService
             }
 
             docs[uri] = newDoc;
-            foreach (var sym in newDoc.Symbols) DeltaFor(defDeltas, sym.Id).Added.Add(sym);
+            foreach (var sym in DefinitionsIn(newDoc)) DeltaFor(defDeltas, sym.Id).Added.Add(sym);
             addedSymbols.AddRange(newDoc.Symbols);
             foreach (var reference in newDoc.References) DeltaFor(refDeltas, reference.TargetId).Added.Add(reference);
             if (!newDoc.GroupMemberships.IsDefault)
@@ -623,6 +623,7 @@ public sealed class GameIndexService : IGameIndexService
             Documents = docs.ToImmutable(),
             WorkspaceDefinitions = ApplyDeltas(index.WorkspaceDefinitions, defDeltas),
             WorkspaceReferences = ApplyDeltas(index.WorkspaceReferences, refDeltas),
+            WorkspaceLuaVariables = VariableTable(index.WorkspaceLuaVariables, addedSymbols, removedSymbols),
             WorkspaceGroupMemberships = ApplyDeltas(index.WorkspaceGroupMemberships, groupDeltas),
             WorkspaceNameHashes = HashedTable(index.WorkspaceNameHashes, addedSymbols, removedSymbols)
         };
@@ -631,6 +632,30 @@ public sealed class GameIndexService : IGameIndexService
     private uint HashOf(string name)
     {
         return _nameHash.Of(name);
+    }
+
+    // A script's variables have a table of their own (GameIndex.WorkspaceLuaVariables).
+    private static IEnumerable<GameSymbol> DefinitionsIn(DocumentIndex document)
+    {
+        return document.Symbols.Where(s => s.Kind != GameSymbolKind.LuaVariable);
+    }
+
+    /// <summary>
+    ///     <paramref name="table" /> with <paramref name="removed" /> taken out and <paramref name="added" />
+    ///     put in - the variables of scripts only.
+    /// </summary>
+    private static ImmutableDictionary<string, ImmutableArray<GameSymbol>> VariableTable(
+        ImmutableDictionary<string, ImmutableArray<GameSymbol>> table, IEnumerable<GameSymbol> added,
+        IEnumerable<GameSymbol> removed)
+    {
+        var deltas = new Dictionary<string, Delta<GameSymbol>>(StringComparer.Ordinal);
+        foreach (var symbol in removed)
+            if (symbol.Kind == GameSymbolKind.LuaVariable)
+                DeltaFor(deltas, symbol.Id).Removed.Add(symbol);
+        foreach (var symbol in added)
+            if (symbol.Kind == GameSymbolKind.LuaVariable)
+                DeltaFor(deltas, symbol.Id).Added.Add(symbol);
+        return ApplyDeltas(table, deltas);
     }
 
     /// <summary>
@@ -724,7 +749,7 @@ public sealed class GameIndexService : IGameIndexService
             : index;
 
         var defs = stripped.WorkspaceDefinitions;
-        foreach (var sym in doc.Symbols)
+        foreach (var sym in DefinitionsIn(doc))
             defs = defs.TryGetValue(sym.Id, out var arr)
                 ? defs.SetItem(sym.Id, arr.Add(sym))
                 : defs.Add(sym.Id, [sym]);
@@ -750,6 +775,7 @@ public sealed class GameIndexService : IGameIndexService
             Documents = stripped.Documents.SetItem(doc.DocumentUri, doc),
             WorkspaceDefinitions = defs,
             WorkspaceReferences = refs,
+            WorkspaceLuaVariables = VariableTable(stripped.WorkspaceLuaVariables, doc.Symbols, []),
             WorkspaceGroupMemberships = groups,
             WorkspaceNameHashes = HashedTable(stripped.WorkspaceNameHashes, doc.Symbols, [])
         };
@@ -761,7 +787,7 @@ public sealed class GameIndexService : IGameIndexService
             return index;
 
         var defs = index.WorkspaceDefinitions;
-        foreach (var sym in existing.Symbols)
+        foreach (var sym in DefinitionsIn(existing))
         {
             if (!defs.TryGetValue(sym.Id, out var arr)) continue;
             var trimmed = arr.Remove(sym);
@@ -791,6 +817,7 @@ public sealed class GameIndexService : IGameIndexService
             Documents = index.Documents.Remove(uri),
             WorkspaceDefinitions = defs,
             WorkspaceReferences = refs,
+            WorkspaceLuaVariables = VariableTable(index.WorkspaceLuaVariables, [], existing.Symbols),
             WorkspaceGroupMemberships = groups,
             WorkspaceNameHashes = HashedTable(index.WorkspaceNameHashes, [], existing.Symbols)
         };

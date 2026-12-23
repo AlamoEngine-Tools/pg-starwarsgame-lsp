@@ -7,6 +7,12 @@ namespace PG.StarWarsGame.LSP.Core.Symbols;
 
 public static class GameSymbolKinds
 {
+    /// <summary>A name a Lua file puts into its state, a function's or a variable's: compared with its case.</summary>
+    public static bool IsLuaName(this GameSymbolKind kind)
+    {
+        return kind is GameSymbolKind.LuaGlobal or GameSymbolKind.LuaVariable;
+    }
+
     /// <summary>
     ///     The symbol kind a reference of the given <see cref="ReferenceKind" /> resolves against, or
     ///     <c>null</c> when the kind names something the index does not hold as a symbol (an enum

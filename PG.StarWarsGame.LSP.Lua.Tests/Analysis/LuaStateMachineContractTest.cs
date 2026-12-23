@@ -42,13 +42,19 @@ public sealed class LuaStateMachineContractTest
     private static LuaStateMachineContract ContractOf(
         params (string Uri, string Text, string[] Requires, string[] Globals)[] files)
     {
+        return ContractOf(GameSymbolKind.LuaGlobal, files);
+    }
+
+    private static LuaStateMachineContract ContractOf(GameSymbolKind kind,
+        params (string Uri, string Text, string[] Requires, string[] Globals)[] files)
+    {
         var host = new FakeGameWorkspaceHost();
         var documents = ImmutableDictionary<string, DocumentIndex>.Empty;
         foreach (var (uri, text, requires, globals) in files)
         {
             host.AddOrUpdate(uri, text, 1);
             var symbols = globals.Select(g =>
-                    new GameSymbol(g, GameSymbolKind.LuaGlobal, null, new FileOrigin(uri, 0, 0), null))
+                    new GameSymbol(g, kind, null, new FileOrigin(uri, 0, 0), null))
                 .ToImmutableArray();
             documents = documents.Add(uri, new DocumentIndex(uri, 1, symbols, [], [.. requires]));
         }
@@ -92,10 +98,13 @@ public sealed class LuaStateMachineContractTest
         Assert.False(ContractOf((Script, "", [], []), (StateMachine, MachineLibrary, [], [])).StateMachine);
     }
 
-    [Fact]
-    public void TheOtherFilesOfTheState_LendTheirGlobals()
+    // A handler assigned to a global, Shared_Init = function() end, is lent as a declared one is.
+    [Theory]
+    [InlineData(GameSymbolKind.LuaGlobal)]
+    [InlineData(GameSymbolKind.LuaVariable)]
+    public void TheOtherFilesOfTheState_LendTheirGlobals(GameSymbolKind kind)
     {
-        var contract = ContractOf((Script, "", ["PGStateMachine", "MyHelpers"], ["Own"]),
+        var contract = ContractOf(kind, (Script, "", ["PGStateMachine", "MyHelpers"], ["Own"]),
             (StateMachine, MachineLibrary, [], []), (Helpers, "", [], ["Shared_Init"]));
 
         Assert.Contains("Shared_Init", contract.FunctionsElsewhere);

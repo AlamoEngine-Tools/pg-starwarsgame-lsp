@@ -136,15 +136,26 @@ public sealed class ProjectSetup
             [.. requires ?? []], LayerRank: rank, LayerName: Projects[rank]);
     }
 
-    /// <summary>The index of these documents: each keyed by its URI, its symbols and uses collected by id.</summary>
+    /// <summary>
+    ///     The index of these documents: each keyed by its URI, its symbols and uses collected by id, and
+    ///     the variables of its scripts in their own table.
+    /// </summary>
     public static GameIndex Index(params DocumentIndex[] documents)
     {
         return new GameIndex(GameIndex.Empty.Baseline,
             documents.ToImmutableDictionary(d => d.DocumentUri, DocumentUris.Comparer),
-            documents.SelectMany(d => d.Symbols).GroupBy(s => s.Id)
-                .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray()),
+            ById(s => s.Kind != GameSymbolKind.LuaVariable),
             documents.SelectMany(d => d.References).GroupBy(r => r.TargetId)
-                .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray()));
+                .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray()))
+        {
+            WorkspaceLuaVariables = ById(s => s.Kind == GameSymbolKind.LuaVariable)
+        };
+
+        ImmutableDictionary<string, ImmutableArray<GameSymbol>> ById(Func<GameSymbol, bool> which)
+        {
+            return documents.SelectMany(d => d.Symbols).Where(which).GroupBy(s => s.Id)
+                .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray());
+        }
     }
 
     /// <summary>

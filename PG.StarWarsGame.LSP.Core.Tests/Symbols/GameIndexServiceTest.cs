@@ -431,6 +431,69 @@ public sealed class GameIndexServiceTest
 
     // ── UpdateDocumentAsync - document replacement ───────────────────────────
 
+    // A variable of a script means nothing to a name in the data: Empire = Find_Player("Empire") at the top
+    // of a mod's script leaves the shipped faction the definition of Empire, in either way a file is indexed.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateDocument_VariableOfAScript_IsNoDefinitionOfItsName(bool inBulk)
+    {
+        var faction = Symbol("Empire");
+        var svc = Build(new VariableParser());
+        svc.ApplyBaseline(BaselineIndex.Empty with
+        {
+            Symbols = ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add("Empire", [faction])
+        });
+
+        using (inBulk ? svc.BeginBulkUpdate() : null)
+        {
+            await svc.UpdateDocumentAsync("file:///s.lua", "EMPIRE", 1, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("EMPIRE", Assert.Single(svc.Current.Documents["file:///s.lua"].Symbols).Id);
+        Assert.Same(faction, svc.Current.Resolve("Empire"));
+        Assert.Equal([faction], svc.Current.ResolveAll("Empire"));
+        Assert.Empty(svc.Current.WorkspaceDefinitions);
+    }
+
+    // Lua keeps names apart by case, so the table does too, and it follows the script.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateDocument_VariablesOfAScript_AreInATableOfTheirOwn(bool inBulk)
+    {
+        var svc = Build(new VariableParser());
+
+        await Index("Names names", 1);
+        Assert.Equal(["Names", "names"], Variables());
+        var table = svc.Current.WorkspaceLuaVariables;
+
+        await Index("Names Other", 2);
+        Assert.Equal(["Names", "Other"], Variables());
+        Assert.NotSame(table, svc.Current.WorkspaceLuaVariables);
+
+        using (inBulk ? svc.BeginBulkUpdate() : null)
+        {
+            svc.RemoveDocument("file:///s.lua");
+        }
+
+        Assert.Empty(Variables());
+        return;
+
+        async Task Index(string text, int version)
+        {
+            using (inBulk ? svc.BeginBulkUpdate() : null)
+            {
+                await svc.UpdateDocumentAsync("file:///s.lua", text, version, TestContext.Current.CancellationToken);
+            }
+        }
+
+        IEnumerable<string> Variables()
+        {
+            return svc.Current.WorkspaceLuaVariables.Keys.Order(StringComparer.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task UpdateDocumentAsync_Replaces_Old_Symbols_With_New_Ones()
     {
@@ -1461,6 +1524,24 @@ public sealed class GameIndexServiceTest
         public void Release()
         {
             _release.SetResult();
+        }
+    }
+
+    /// <summary>Reads each word of a script as a variable it assigns.</summary>
+    private sealed class VariableParser : IGameDocumentParser
+    {
+        public bool CanParse(string ext)
+        {
+            return ext == ".lua";
+        }
+
+        public ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version,
+            CancellationToken ct)
+        {
+            var symbols = text.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(name =>
+                    new GameSymbol(name, GameSymbolKind.LuaVariable, null, new FileOrigin(uri, 0, null), null));
+            return ValueTask.FromResult(new DocumentIndex(uri, version, [.. symbols], []));
         }
     }
 

@@ -53,6 +53,12 @@ public sealed class LuaRenameHandlerAnalyzerFallbackTest
     private static LuaRenameHandler Handler(ScriptedLuaAnalyzer analyzer, IProjectLayerMap? layers = null,
         ILuaSandboxProvider? sandbox = null, params (string Uri, string Text)[] scripts)
     {
+        return Handler(analyzer, layers, sandbox, new FakeGameIndexService(), scripts);
+    }
+
+    private static LuaRenameHandler Handler(ScriptedLuaAnalyzer analyzer, IProjectLayerMap? layers,
+        ILuaSandboxProvider? sandbox, FakeGameIndexService index, params (string Uri, string Text)[] scripts)
+    {
         var host = new FakeGameWorkspaceHost();
         foreach (var (uri, text) in scripts) host.AddOrUpdate(uri, text, 1);
         var fileHelper = new FileHelper(new MockFileSystem());
@@ -65,7 +71,7 @@ public sealed class LuaRenameHandlerAnalyzerFallbackTest
             new LuaApiSchemaProvider([]),
             sandbox ?? FixedSandbox.Empty(),
             fileHelper,
-            new FakeGameIndexService(),
+            index,
             analyzer,
             layers ?? new ProjectLayerMap(fileHelper),
             TestCatalogues.English,
@@ -118,6 +124,32 @@ public sealed class LuaRenameHandlerAnalyzerFallbackTest
         var result = await handler.PrepareAsync(PrepareAt(ModScript), CancellationToken.None);
 
         Assert.Same(range, result);
+    }
+
+    // The index holds a variable a script assigns at its top level for the require findings (#556). Our
+    // rename edits functions only, so the variable is the analyzer's, at its assignment and at a use.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 7)]
+    public async Task NotOurs_AVariableTheScriptAssigns(int line, int character)
+    {
+        const string text = "Names = {}\nprint(Names)";
+        var range = new RangeOrPlaceholderRange(new Range(line, character, line, character + 5));
+        var analyzer = new ScriptedLuaAnalyzer()
+            .Answer("textDocument/rename", EditOf(ModScript))
+            .Answer("textDocument/prepareRename", range);
+        var parser = new LuaGameDocumentParser(new LuaApiSchemaProvider([]), new FileHelper(new MockFileSystem()),
+            TestLuaParseCache.For(new FakeGameWorkspaceHost()));
+        var parsed = await parser.ParseAsync(ModScript, text, 1, TestContext.Current.CancellationToken);
+        var handler = Handler(analyzer, Layers(), null, new FakeGameIndexService(ProjectSetup.Index(parsed)),
+            (ModScript, text));
+
+        var edit = await handler.RenameAsync(RenameAt(ModScript, line, character), CancellationToken.None);
+        var prepared = await handler.PrepareAsync(PrepareAt(ModScript, line, character), CancellationToken.None);
+
+        Assert.NotNull(edit);
+        Assert.Equal([ModScript], edit.Changes!.Keys.Select(k => k.ToString()));
+        Assert.Same(range, prepared);
     }
 
     // An engine member - fett.Move_To - is no name of ours: the analyzer that renames it edits the

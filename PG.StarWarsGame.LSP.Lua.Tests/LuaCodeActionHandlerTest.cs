@@ -553,6 +553,61 @@ public sealed class LuaCodeActionHandlerTest
         Assert.Equal("", edit.NewText);
     }
 
+    // Another statement of the line stays: only the call goes, with the separator behind it.
+    [Theory]
+    [InlineData("require(\"x\")", 0, 0, 1, 0)]
+    [InlineData("  require(\"x\"); -- the base", 2, 0, 1, 0)]
+    [InlineData("require(\"x\") require(\"y\")", 0, 0, 0, 13)]
+    [InlineData("require(\"x\"); Run()", 0, 0, 0, 14)]
+    [InlineData("require(\"x\") --[[ the base ]] Run()", 0, 0, 0, 13)]
+    [InlineData("if Ready then require(\"x\") end", 14, 14, 0, 27)]
+    public async Task Handle_UnusedRequire_KeepsTheOtherStatementsOfItsLine(string text, int at, int start,
+        int endLine, int end)
+    {
+        var (sut, _) = SutWithDocument(text + "\nRun()");
+        var diag = new Diagnostic
+        {
+            Code = new DiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
+            Range = new LspRange(new Position(0, at), new Position(0, at + "require(\"x\")".Length)),
+            Severity = DiagnosticSeverity.Hint,
+            Message = "require(\"x\") is unused.",
+            Source = AppProperties.LspServerId
+        };
+
+        var result = await sut.Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var action = result!.Single(a => a.CodeAction!.Title == "Remove unused require").CodeAction!;
+        var edit = action.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new LspRange(new Position(0, start), new Position(endLine, end)), edit.Range);
+    }
+
+    // The finding may be older than the text: a range past a line's end takes the call's lines whole.
+    [Theory]
+    [InlineData("require(\"x\")\r\nRun()", 0, 0, 12, 0, 1)]
+    [InlineData("require(\n\"x\")\nRun()", 0, 1, 4, 0, 2)]
+    [InlineData("Run() require(\n\"x\") Run()", 6, 1, 4, 6, 1)]
+    [InlineData("x\nRun()", 5, 1, 2, 0, 2)]
+    public async Task Handle_UnusedRequire_RemovesTheCallOverItsLines(string text, int at, int toLine, int to,
+        int start, int endLine)
+    {
+        var (sut, _) = SutWithDocument(text);
+        var diag = new Diagnostic
+        {
+            Code = new DiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
+            Range = new LspRange(new Position(0, at), new Position(toLine, to)),
+            Severity = DiagnosticSeverity.Hint,
+            Message = "require(\"x\") is unused.",
+            Source = AppProperties.LspServerId
+        };
+
+        var result = await sut.Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var edit = result!.Single(a => a.CodeAction!.Title == "Remove unused require").CodeAction!.Edit!
+            .Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new Position(0, start), edit.Range.Start);
+        Assert.Equal(endLine, edit.Range.End.Line);
+    }
+
     // ── missing require quick-fix (#556) ─────────────────────────────────────
 
     private static Diagnostic NotRequiredDiag(int line, int character, string prefix, params string[] names)
@@ -612,6 +667,21 @@ public sealed class LuaCodeActionHandlerTest
         Assert.Equal(["Add require(\"util/aetutil\")", "Add require(\"other/aetutil\")"],
             result!.Select(a => a.CodeAction!.Title));
         Assert.All(result!, a => Assert.False(a.CodeAction!.IsPreferred));
+    }
+
+    // The name is the one the call passes: scripts writing "util\\aetutil" pass util\aetutil, and a plain
+    // copy of that between quotes would be read as another name.
+    [Fact]
+    public async Task Handle_NotRequired_WritesABackslashAsLuaReadsIt()
+    {
+        var diag = NotRequiredDiag(0, 0, "", @"util\aetutil");
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var action = result!.Single().CodeAction!;
+        Assert.Equal("require(\"util\\\\aetutil\")\n",
+            action.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single().NewText);
+        Assert.Equal("Add require(\"util\\\\aetutil\")", action.Title);
     }
 
     [Fact]

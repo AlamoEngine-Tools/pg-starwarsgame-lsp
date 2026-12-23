@@ -40,6 +40,15 @@ public interface IAssetFileIndex
     bool IsPackedAsset(string normalisedPath);
 
     /// <summary>
+    ///     True when the game ships an asset at <paramref name="normalisedPath" />, also where a project
+    ///     replaces it.
+    /// </summary>
+    bool IsGameAsset(string normalisedPath)
+    {
+        return IsPackedAsset(normalisedPath);
+    }
+
+    /// <summary>
     ///     The precedence rank of the project a workspace asset comes from, or <see langword="null" />
     ///     for a packed game asset, a path not in the catalog, or a catalog built without projects.
     /// </summary>
