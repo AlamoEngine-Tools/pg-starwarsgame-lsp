@@ -8,6 +8,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.Tests.Fakes;
 using PG.StarWarsGame.LSP.Xml.Validation;
@@ -44,7 +45,7 @@ public sealed class XmlWorkspaceSweepTest
     }
 
     /// <summary>A publisher over three closed files and one producer the test steers.</summary>
-    private static Rig Build(FakeGameIndexService? index = null)
+    private static Rig Build(FakeGameIndexService? index = null, IGameWorkspaceHost? host = null)
     {
         var files = new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -60,7 +61,7 @@ public sealed class XmlWorkspaceSweepTest
         var publisher = XmlPublisherFixture.Create(
             new RecordingDiagnosticsSink(published),
             index ?? new FakeGameIndexService(Holding(A, B, C)),
-            new FakeGameWorkspaceHost(),
+            host ?? new FakeGameWorkspaceHost(),
             schema,
             new XmlDiagnosticsHandlerRegistry([new FixForANote()]),
             log,
@@ -98,6 +99,34 @@ public sealed class XmlWorkspaceSweepTest
 
         Assert.Equal(3, rig.Producer.Seen.Count);
         Assert.All(rig.Producer.Seen, seen => Assert.Same(later, seen.Index));
+    }
+
+    // The text was read before the publish lock was taken. An edit of the same document could be
+    // published in between, and its problems were then replaced by those of the text before it.
+    [Fact]
+    public async Task ADocumentEditedWhileItsTextIsRead_KeepsTheProblemsOfTheEdit()
+    {
+        var index = new FakeGameIndexService(Holding(A, B, C));
+        var host = new EditedWhileRead(B, "<Before/>", "<After/>", () => index.Raise(Holding(A, B, C)));
+        var rig = Build(index, host);
+
+        await rig.Publisher.RevalidateWorkspaceAsync(CancellationToken.None);
+        await host.Editing;
+
+        Assert.Equal("<After/>", rig.Producer.Seen.Last(seen => seen.Uri == B).Text);
+    }
+
+    [Fact]
+    public async Task ADocumentEditedWhileItIsValidatedAlone_KeepsTheProblemsOfTheEdit()
+    {
+        var index = new FakeGameIndexService(Holding(A, B, C));
+        var host = new EditedWhileRead(B, "<Before/>", "<After/>", () => index.Raise(Holding(A, B, C)));
+        var rig = Build(index, host);
+
+        await rig.Publisher.RevalidateDocumentAsync(B, CancellationToken.None);
+        await host.Editing;
+
+        Assert.Equal("<After/>", rig.Producer.Seen.Last(seen => seen.Uri == B).Text);
     }
 
     // The fixes of every file stayed for the session, an entry per file, most of them empty.
@@ -189,7 +218,7 @@ public sealed class XmlWorkspaceSweepTest
     /// <summary>Says what it was asked, and fails, notes or waits where the test tells it to.</summary>
     private sealed class SweepProducer : IXmlFactProducer
     {
-        private readonly List<(string Uri, GameIndex Index)> _seen = [];
+        private readonly List<(string Uri, GameIndex Index, string Text)> _seen = [];
         private int _calls;
 
         /// <summary>The document a fact with a fix is produced for.</summary>
@@ -204,7 +233,7 @@ public sealed class XmlWorkspaceSweepTest
         public ManualResetEventSlim Held { get; } = new(false);
         public ManualResetEventSlim Release { get; } = new(false);
 
-        public IReadOnlyList<(string Uri, GameIndex Index)> Seen
+        public IReadOnlyList<(string Uri, GameIndex Index, string Text)> Seen
         {
             get
             {
@@ -226,7 +255,7 @@ public sealed class XmlWorkspaceSweepTest
         {
             lock (_seen)
             {
-                _seen.Add((documentUri, index));
+                _seen.Add((documentUri, index, document.Text));
             }
 
             if (HoldFirst && Interlocked.Increment(ref _calls) == 1)
@@ -237,6 +266,45 @@ public sealed class XmlWorkspaceSweepTest
 
             if (documentUri == ThrowOn) throw new InvalidOperationException("The producer failed on this document.");
             return documentUri == NoteOn ? [new Note(documentUri)] : [];
+        }
+    }
+
+    /// <summary>
+    ///     One open document, edited on another thread while its text is read for the first time. The read
+    ///     gives the edit half a second to be published and then returns the text from before it.
+    /// </summary>
+    private sealed class EditedWhileRead(string uri, string before, string after, Action raise) : IGameWorkspaceHost
+    {
+        private volatile TrackedDocument _document = new(uri, before, 1);
+        private int _reads;
+
+        /// <summary>Done when the edit has been published.</summary>
+        public Task Editing { get; private set; } = Task.CompletedTask;
+
+        public IEnumerable<TrackedDocument> All => [_document];
+
+        public void AddOrUpdate(string changed, string text, int version, bool publishDiagnostics = true)
+        {
+            _document = new TrackedDocument(changed, text, version, publishDiagnostics);
+        }
+
+        public void Remove(string removed)
+        {
+        }
+
+        public bool TryGet(string asked, out TrackedDocument doc)
+        {
+            doc = _document;
+            if (!DocumentUris.Same(asked, uri)) return false;
+            if (Interlocked.Increment(ref _reads) > 1) return true;
+
+            Editing = Task.Run(() =>
+            {
+                AddOrUpdate(uri, after, 2);
+                raise();
+            });
+            Editing.Wait(TimeSpan.FromMilliseconds(500));
+            return true;
         }
     }
 }

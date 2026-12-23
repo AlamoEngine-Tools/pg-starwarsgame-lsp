@@ -52,8 +52,14 @@ public sealed class DiagnosticsPublisherBaseTest
         var published = new List<PublishDiagnosticsParams>();
         var indexService = new FakeGameIndexService();
         var workspaceHost = new FakeGameWorkspaceHost();
-        var publisher = new ConcretePublisher(p => published.Add(p), indexService, workspaceHost, extension,
-            debounceMs, enabled, clock: clock);
+        var publisher = new ConcretePublisher(p =>
+        {
+            // A run a moved clock released publishes on another thread than the one that counts.
+            lock (published)
+            {
+                published.Add(p);
+            }
+        }, indexService, workspaceHost, extension, debounceMs, enabled, clock: clock);
         return (publisher, published, indexService, workspaceHost);
     }
 
@@ -72,6 +78,26 @@ public sealed class DiagnosticsPublisherBaseTest
             }
 
             await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     How many publishes the runs a moved clock released come to. Each of them runs on a thread of its
+    ///     own, so the count is taken once none has been added for a while and not at the first.
+    /// </summary>
+    private static async Task<int> PublishedInAllAsync(List<PublishDiagnosticsParams> published)
+    {
+        await PublishedAsync(published);
+        var count = -1;
+        while (true)
+        {
+            lock (published)
+            {
+                if (published.Count == count) return count;
+                count = published.Count;
+            }
+
+            await Task.Delay(200, TestContext.Current.CancellationToken);
         }
     }
 
@@ -154,6 +180,29 @@ public sealed class DiagnosticsPublisherBaseTest
         var diagnostic = Assert.Single(Assert.Single(published).Diagnostics);
         Assert.Equal("aetswg (My Mod)", diagnostic.Source);
         Assert.Null(diagnostic.RelatedInformation);
+    }
+
+    // A folder that is really named %41 is %2541 in the address. Decoded once too often it read as A:
+    // the file lay in no layer, and a problem in a library's file read as one of the project's own.
+    [Fact]
+    public void Publish_OnALibrarysFileInAFolderWithAPercentSign_NamesTheLibrary()
+    {
+        var files = new FileHelper(new MockFileSystem());
+        var libraryXml = Path.Combine(DriveRoot, "%41", "library", "data", "xml");
+        var map = new ProjectLayerMap(files);
+        map.SetLayers([
+            new ProjectLayer(0, "Core Library", [libraryXml], [], [], [], null, "/%41/library/library.pgproj"),
+            new ProjectLayer(1, "My Mod", [Path.Combine(DriveRoot, "mod", "data", "xml")], [], [], [], null,
+                "/mod/mod.pgproj")
+        ]);
+        var uri = files.PathToFileUri(Path.Combine(libraryXml, "units.xml"));
+        var (published, indexService, host) = BuildWithOrigin(map, Problem());
+        host.With(uri, "<Root/>");
+
+        indexService.Raise(IndexWithDoc(uri));
+
+        var diagnostic = Assert.Single(Assert.Single(published).Diagnostics);
+        Assert.Equal("Dependency - Core Library", Assert.Single(diagnostic.RelatedInformation!).Message);
     }
 
     [Fact]
@@ -283,9 +332,11 @@ public sealed class DiagnosticsPublisherBaseTest
             indexService.Raise(IndexWithDoc("file:///a.xml"));
 
         clock.Advance(TimeSpan.FromMilliseconds(LongWindowMs));
-        await PublishedAsync(published);
 
-        Assert.Single(published);
+        Assert.Equal(1, await PublishedInAllAsync(published));
+        // The runs and not only what they publish: a second one finds the index of the first and has
+        // nothing to publish, so the count above alone holds without any batching.
+        Assert.Equal(1, indexService.CurrentReads);
     }
 
     [Fact]

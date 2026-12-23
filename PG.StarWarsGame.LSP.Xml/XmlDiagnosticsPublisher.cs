@@ -300,25 +300,30 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
             shownPercent = Math.Max(shownPercent, percent);
 
             swPhase.Restart();
-            var text = _textSource.GetText(_fileHelper.NormalizeUri(uri))?.Text;
-            textTicks += swPhase.ElapsedTicks;
+            var readTicks = 0L;
+            var hasText = PublishAgainstCurrent(uri, () =>
+            {
+                var text = CurrentText(uri);
+                readTicks = swPhase.ElapsedTicks;
+                return text;
+            });
+            var documentTicks = swPhase.ElapsedTicks - readTicks;
+            textTicks += readTicks;
 
-            if (text is null)
+            if (!hasText)
             {
                 _logger.LogDebug("Revalidate {Uri} skipped: no text available", uri);
                 if (report) shown.Report(visited);
                 continue;
             }
 
-            swPhase.Restart();
-            PublishAgainstCurrent(uri, text);
-            publishTicks += swPhase.ElapsedTicks;
+            publishTicks += documentTicks;
             published.Add(uri);
             if (report) shown.Report(visited);
 
-            if (swPhase.ElapsedTicks > slowestTicks)
+            if (documentTicks > slowestTicks)
             {
-                slowestTicks = swPhase.ElapsedTicks;
+                slowestTicks = documentTicks;
                 slowestUri = uri;
             }
 
@@ -345,17 +350,17 @@ public sealed class XmlDiagnosticsPublisher : DiagnosticsPublisherBase, IXmlDiag
 
     public Task RevalidateDocumentAsync(string uri, CancellationToken ct)
     {
-        var text = _textSource.GetText(_fileHelper.NormalizeUri(uri))?.Text;
-        if (text is null)
-        {
+        if (!PublishAgainstCurrent(uri, () => CurrentText(uri)))
             // The text source holds what the client has opened plus what the indexer read. A miss
             // here is the difference between "diagnosed and clean" and "never looked at".
             _logger.LogDebug("Revalidate {Uri} skipped: no text available", uri);
-            return Task.CompletedTask;
-        }
 
-        PublishAgainstCurrent(uri, text);
         return Task.CompletedTask;
+    }
+
+    private string? CurrentText(string uri)
+    {
+        return _textSource.GetText(_fileHelper.NormalizeUri(uri))?.Text;
     }
 
     public string? GetSuggestedFix(string uri, int startLine, int startChar)

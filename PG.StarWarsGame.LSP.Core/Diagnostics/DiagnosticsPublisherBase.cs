@@ -227,9 +227,10 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 _logger.LogDebug("Diagnostic origin: the top layer (rank {Rank}) has no name; {Count} layer(s) known",
                     topRank, layers.Count);
 
-            // Unencoded: the layer map's prefixes come from PathToFileUri ("file:///c:/..."), and
-            // the encoded form ("c%3A") would match nothing and read as the top layer.
-            var (rank, name) = _layerMap.GetLayer(p.Uri.ToUnencodedString());
+            // In the server's own form, which the layer map's prefixes are written in. The protocol's
+            // spelling of a drive ("c%3A") matches none of them and reads as the top layer, and its
+            // unencoded one turns a folder that is really named %41 into A.
+            var (rank, name) = _layerMap.GetLayer(DocumentUris.Normalize(p.Uri.ToString()));
             if (rank < topRank)
                 layerName = name;
         }
@@ -304,6 +305,13 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
     ///     it is now, and with a failure logged and answered by empty diagnostics. For a publisher that
     ///     walks the documents itself, as a validation of the whole workspace does.
     /// </summary>
+    /// <param name="uri">The document.</param>
+    /// <param name="read">
+    ///     Its text as it is now, or null when there is none. Read under the lock: read before it, a
+    ///     document edited and published in between was published once more with the text from before the
+    ///     edit.
+    /// </param>
+    /// <returns>Whether there was a text to publish for.</returns>
     /// <remarks>
     ///     A walk over every document takes long enough for the index to change under it. Against one
     ///     snapshot taken at its start, a document edited meanwhile and published against the newer
@@ -311,11 +319,13 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
     ///     publish the same document at once; and without the guard one failing document ended the
     ///     walk for all that followed.
     /// </remarks>
-    protected void PublishAgainstCurrent(string uri, string text)
+    protected bool PublishAgainstCurrent(string uri, Func<string?> read)
     {
         lock (_publishLock)
         {
+            if (read() is not { } text) return false;
             PublishGuarded(uri, text, _indexService.Current);
+            return true;
         }
     }
 
