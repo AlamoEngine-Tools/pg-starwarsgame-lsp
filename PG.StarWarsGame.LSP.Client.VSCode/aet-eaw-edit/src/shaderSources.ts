@@ -59,7 +59,7 @@ export const SHADER_ARCHIVE_BYTES = 190933;
  */
 export function shaderLicenceNote(): string {
     return vscode.l10n.t(
-        "The base game shader sources are published by Petroglyph for mod tooling. EaWEdit never redistributes them - it only reads a local copy.",
+        "The sources are published by Petroglyph and are not part of EaWEdit.",
     );
 }
 
@@ -137,7 +137,7 @@ export async function offerShaderSources(
     const choice = await notifyInfo(
         sentence(
             vscode.l10n.t(
-                "EaWEdit: The preview can use the base game's shader sources for a closer match. {0} They are fetched from Petroglyph's own published download and checked against a pinned SHA-256.",
+                "EaWEdit: With the base game's shader sources, the preview comes closer to the game. {0}",
                 shaderLicenceNote(),
             ),
         ),
