@@ -6,6 +6,7 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Configuration;
@@ -45,14 +46,33 @@ public sealed class DiagnosticsPublisherBaseTest
     private static (ConcretePublisher publisher,
         List<PublishDiagnosticsParams> published,
         FakeGameIndexService indexService,
-        FakeGameWorkspaceHost workspaceHost) Build(string extension = ".xml", int debounceMs = 0, bool enabled = true)
+        FakeGameWorkspaceHost workspaceHost) Build(string extension = ".xml", int debounceMs = 0, bool enabled = true,
+            TimeProvider? clock = null)
     {
         var published = new List<PublishDiagnosticsParams>();
         var indexService = new FakeGameIndexService();
         var workspaceHost = new FakeGameWorkspaceHost();
         var publisher = new ConcretePublisher(p => published.Add(p), indexService, workspaceHost, extension,
-            debounceMs, enabled);
+            debounceMs, enabled, clock: clock);
         return (publisher, published, indexService, workspaceHost);
+    }
+
+    /// <summary>A debounce window no test waits out: only a clock that is moved ends it.</summary>
+    private const int LongWindowMs = 600_000;
+
+    /// <summary>Waits for the run a moved clock released, which publishes on another thread.</summary>
+    private static async Task PublishedAsync(List<PublishDiagnosticsParams> published)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            lock (published)
+            {
+                if (published.Count > 0) return;
+            }
+
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
     }
 
     private static (ProjectLayerMap Map, string DepXml, string ModXml) LayeredMap()
@@ -255,13 +275,15 @@ public sealed class DiagnosticsPublisherBaseTest
     [Fact]
     public async Task OnIndexChanged_ManyRapidChanges_BatchesToSinglePublish()
     {
-        var (_, published, indexService, workspaceHost) = Build(debounceMs: 50);
+        var clock = new FakeTimeProvider();
+        var (_, published, indexService, workspaceHost) = Build(debounceMs: LongWindowMs, clock: clock);
         workspaceHost.With("file:///a.xml", "content");
 
         for (var i = 0; i < 10; i++)
             indexService.Raise(IndexWithDoc("file:///a.xml"));
 
-        await Task.Delay(250, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMilliseconds(LongWindowMs));
+        await PublishedAsync(published);
 
         Assert.Single(published);
     }
@@ -269,14 +291,17 @@ public sealed class DiagnosticsPublisherBaseTest
     [Fact]
     public async Task OnIndexChanged_SingleChange_NotPublishedImmediately_ThenPublishedAfterDebounce()
     {
-        var (_, published, indexService, workspaceHost) = Build(debounceMs: 50);
+        var clock = new FakeTimeProvider();
+        var (_, published, indexService, workspaceHost) = Build(debounceMs: LongWindowMs, clock: clock);
         workspaceHost.With("file:///a.xml", "content");
 
         indexService.Raise(IndexWithDoc("file:///a.xml"));
 
-        Assert.Empty(published); // not yet - still within debounce window
+        clock.Advance(TimeSpan.FromMilliseconds(LongWindowMs - 1));
+        Assert.Empty(published); // not yet - one millisecond short of the window
 
-        await Task.Delay(250, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await PublishedAsync(published);
 
         Assert.Single(published); // published after debounce
     }
@@ -692,9 +717,13 @@ public sealed class DiagnosticsPublisherBaseTest
             IReadOnlyList<Diagnostic>? diagnostics = null,
             IReadOnlyList<SuppressionRange>? ranges = null,
             IGlobalSuppressionStore? globalSuppressions = null,
-            IProjectLayerMap? layerMap = null)
+            IProjectLayerMap? layerMap = null,
+            TimeProvider? clock = null)
             : base(new DelegateSink(publish), indexService, workspaceHost,
-                ServerOptions.Default with { DiagnosticsDebounce = TimeSpan.FromMilliseconds(debounceMs) },
+                ServerOptions.Default with
+                {
+                    DiagnosticsDebounce = TimeSpan.FromMilliseconds(debounceMs), Clock = clock ?? TimeProvider.System
+                },
                 NullLogger.Instance, globalSuppressions ?? new FakeGlobalSuppressionStore(),
                 layerMap ?? new ProjectLayerMap(new FileHelper(new MockFileSystem())), TestCatalogues.English)
         {

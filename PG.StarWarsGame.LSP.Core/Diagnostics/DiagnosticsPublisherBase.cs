@@ -27,6 +27,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
     /// <summary>Every diagnostic this server publishes names it, with the project when one is loaded.</summary>
     private const string SourceName = "aetswg";
 
+    private readonly TimeProvider _clock;
     private readonly int _debounceMs;
     private readonly IGlobalSuppressionStore _globalSuppressions;
     private readonly IGameIndexService _indexService;
@@ -70,6 +71,7 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         _sink = sink;
         _workspaceHost = workspaceHost;
         _debounceMs = (int)options.DiagnosticsDebounce.TotalMilliseconds;
+        _clock = options.Clock;
         _logger = logger;
         _globalSuppressions = globalSuppressions;
         _indexService = indexService;
@@ -386,9 +388,12 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         // index and then raises the event, and another writer can do both in between, so the
         // snapshot handed over last can be the older one.
         var version = Interlocked.Increment(ref _pendingVersion);
+        // The wait is started here, by whoever raised the change: a clock that is moved right after the
+        // change finds its timer, where one started on the pool thread below might not be there yet.
+        var window = Task.Delay(TimeSpan.FromMilliseconds(_debounceMs), _clock);
         _ = Task.Run(async () =>
         {
-            await Task.Delay(_debounceMs);
+            await window;
             if (Volatile.Read(ref _pendingVersion) != version) return;
             lock (_publishLock)
             {

@@ -27,6 +27,12 @@ public sealed record ServerOptions
     public TimeSpan DiagnosticsDebounce { get; init; } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
+    ///     The clock the debounce window is measured on. The system's, except in a test, which moves a
+    ///     clock of its own instead of waiting the window out.
+    /// </summary>
+    public TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>
     ///     Maximum number of documents whose parse artifacts (XML DOM / Lua syntax tree) are kept
     ///     in the per-language parse caches. 0 disables parse caching entirely.
     /// </summary>
