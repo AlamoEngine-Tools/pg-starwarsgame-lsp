@@ -183,7 +183,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         diagnostics.AddRange(LuaImportAnalyzer.Analyze(parsed.Tree, index.Documents, _messages,
             _assets.Names));
         diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider,
-            _messages));
+            required => _parseCache.GetOrParse(required)?.Tree, _messages));
         diagnostics.AddRange(LuaUpvalueAnalyzer.Analyze(parsed.Tree, uri, _messages));
         diagnostics.AddRange(LuaPlanAnalyzer.Analyze(uri, parsed.Tree, _messages));
         diagnostics.AddRange(LuaCallFormAnalyzer.Analyze(parsed.Tree, _schemaProvider, _messages));

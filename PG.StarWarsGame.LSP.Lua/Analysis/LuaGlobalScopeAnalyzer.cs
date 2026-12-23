@@ -20,11 +20,14 @@ internal static class LuaGlobalScopeAnalyzer
         ILuaApiSchemaProvider schemaProvider,
         IMessageCatalog messages)
     {
-        return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), index, schemaProvider, messages);
+        return Analyze(documentUri, LuaSyntaxTree.ParseText(text, s_parseOptions), index, schemaProvider, _ => null,
+            messages);
     }
 
+    /// <param name="treeOf">The parse of an indexed file by its URI, null when it cannot be read.</param>
     public static IReadOnlyList<LspDiagnostic> Analyze(string documentUri, SyntaxTree tree, GameIndex index,
         ILuaApiSchemaProvider schemaProvider,
+        Func<string, SyntaxTree?> treeOf,
         IMessageCatalog messages)
     {
         var root = tree.GetRoot();
@@ -58,7 +61,7 @@ internal static class LuaGlobalScopeAnalyzer
 
         // Phase 4: unused-require diagnostics (transitive scope per required file).
         EmitUnusedRequireDiagnostics(
-            requireCalls, usedIdentifiers, index, diagnostics, messages);
+            requireCalls, usedIdentifiers, index, treeOf, diagnostics, messages);
 
         // Phase 5: cyclic-require diagnostics.
         EmitCyclicRequireDiagnostics(documentUri, requireCalls, index, diagnostics, messages);
@@ -228,6 +231,7 @@ internal static class LuaGlobalScopeAnalyzer
     private static void EmitUnusedRequireDiagnostics(List<RequireCall> requireCalls,
         HashSet<string> usedIdentifiers,
         GameIndex index,
+        Func<string, SyntaxTree?> treeOf,
         List<LspDiagnostic> diagnostics, IMessageCatalog messages)
     {
         foreach (var (arg, resolvedUri, callNode) in requireCalls)
@@ -245,6 +249,12 @@ internal static class LuaGlobalScopeAnalyzer
                                      usedIdentifiers.Contains(s.Id)));
 
             if (hasUsedGlobal) continue;
+
+            // The index holds a file's functions and task forces. A table or a value it assigns is read off
+            // its parse, and only here, where no function of the file is used.
+            if (transitiveUris.Select(treeOf).OfType<SyntaxTree>()
+                .Any(required => LuaGlobalWrites.AssignedIn(required).Any(usedIdentifiers.Contains)))
+                continue;
 
             diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaUnusedRequire, callNode.GetLocation(),
                 messages.Format("LuaGlobalScope_UnusedRequire", arg)));

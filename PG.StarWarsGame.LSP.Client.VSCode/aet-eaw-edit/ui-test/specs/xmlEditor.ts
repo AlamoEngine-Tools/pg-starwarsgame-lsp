@@ -35,6 +35,13 @@ export async function diagnosticsWhen(
     return all;
 }
 
+/** Diagnostics as "line code message", in the order of their lines. */
+export function findingLines(all: Diagnostic[]): string[] {
+    return [...all]
+        .sort((a, b) => a.line - b.line || `${a.code} ${a.message}`.localeCompare(`${b.code} ${b.message}`))
+        .map((d) => `${d.line} ${d.code} ${d.message}`);
+}
+
 /** The quick fixes offered at a line's first occurrence of a text: title and whether it is preferred. */
 export async function quickFixes(file: string, line: number, at: string): Promise<{ title: string; preferred: boolean }[]> {
     return browser.executeWorkbench(

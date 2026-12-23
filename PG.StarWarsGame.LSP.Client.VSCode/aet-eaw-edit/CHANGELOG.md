@@ -376,6 +376,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   declaration, which broke a local table written over several lines. It is offered for a one-line declaration
   only; elsewhere the `---@upvalue-ok` mark remains
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **A used `require` reported as unused** - a `require` counted as used only when the script called a function
+  of the file. A table or a value the file assigns counts as well
 - **Model names without an extension** - a model tag is resolved as the game loads it: the name as written,
   then its stem with `.alo` appended, so `NI_EWOK` loads `NI_EWOK.alo`. Such names were reported as missing.
   The model checks, hover, the preview, and the Mod Browser follow the same rule
