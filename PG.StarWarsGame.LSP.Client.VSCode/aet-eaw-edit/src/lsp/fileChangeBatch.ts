@@ -23,7 +23,8 @@ const onTimer: Schedule = (run, ms) => {
 
 export class FileChangeBatch {
     private _pending: FileChange[] = [];
-    private readonly _held = new Set<string>();
+    /** The last event of each file in the window that is open, by its address. */
+    private readonly _last = new Map<string, FileChange["type"]>();
     private _cancel: (() => void) | undefined;
     private _disposed = false;
 
@@ -42,11 +43,11 @@ export class FileChangeBatch {
             return;
         }
 
-        // Once per window: a file two watched patterns match is reported by each of them. What
-        // happened to a file stays apart - a create and a delete of it are two events.
-        const key = `${change.type} ${change.uri}`;
-        if (!this._held.has(key)) {
-            this._held.add(key);
+        // A file two watched patterns match is reported by each of them, so an event that repeats the
+        // file's last one is dropped. Only the last one counts: a file created, deleted and created
+        // again is there, and the server would take it for deleted without the third event.
+        if (this._last.get(change.uri) !== change.type) {
+            this._last.set(change.uri, change.type);
             this._pending.push(change);
         }
 
@@ -76,7 +77,7 @@ export class FileChangeBatch {
     private take(): FileChange[] {
         const changes = this._pending;
         this._pending = [];
-        this._held.clear();
+        this._last.clear();
         this._cancel = undefined;
         return changes;
     }

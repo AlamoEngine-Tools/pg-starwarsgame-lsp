@@ -92,6 +92,21 @@ describe("FileChangeBatch", () => {
         assert.deepEqual(sent, [[created("a.xml"), deleted("a.xml")]]);
     });
 
+    // A tool that writes a file, removes it and writes it again: without the last event the server
+    // drops a file that is there.
+    it("ends with what happened last: created, deleted and created again", () => {
+        const { batch, sent, elapse } = rig();
+
+        batch.add(created("a.xml"));
+        batch.add(deleted("a.xml"));
+        batch.add(created("a.xml"));
+        elapse();
+
+        assert.deepEqual(sent, [
+            [created("a.xml"), deleted("a.xml"), created("a.xml")],
+        ]);
+    });
+
     it("opens the next window with the first event after a batch went out", () => {
         const { batch, sent, timers, elapse } = rig();
 
