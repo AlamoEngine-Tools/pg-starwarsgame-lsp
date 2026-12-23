@@ -139,6 +139,26 @@ public sealed class TcpSessionsTest : IDisposable
         Assert.Equal(2, Volatile.Read(ref _served));
     }
 
+    // Looking asks twice, whether there is something to read and how much. A session that takes the last
+    // byte in between makes a live connection look like a closed one.
+    [Fact]
+    public async Task ASession_GoesOn_WhenItsClientLookedGoneOnce()
+    {
+        var looks = 0;
+        var ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = TcpSessions.ServeAsync(_listener, async (_, gone) =>
+        {
+            while (Volatile.Read(ref looks) < 3 && !gone.IsCancellationRequested)
+                await Task.Delay(20, TestContext.Current.CancellationToken);
+            ended.TrySetResult(gone.IsCancellationRequested);
+        }, _ => { }, _stop.Token, _ => Interlocked.Increment(ref looks) == 1);
+
+        using var client = await ConnectAsync();
+
+        Assert.False(await ended.Task.WaitAsync(Patience, TestContext.Current.CancellationToken),
+            "The session was ended while its client was connected.");
+    }
+
     [Fact]
     public async Task ASessionThatFails_DoesNotEndTheMode()
     {

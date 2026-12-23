@@ -27,8 +27,9 @@ internal static class TcpSessions
     /// </param>
     /// <param name="say">Where the two lines about each client go.</param>
     /// <param name="cancellationToken">Ends the wait for the next client.</param>
+    /// <param name="looksClosed">Whether a client's end looks closed. Left out, the socket is asked.</param>
     public static async Task ServeAsync(TcpListener listener, Func<Stream, CancellationToken, Task> session,
-        Action<string> say, CancellationToken cancellationToken = default)
+        Action<string> say, CancellationToken cancellationToken = default, Func<Socket, bool>? looksClosed = null)
     {
         while (true)
         {
@@ -36,7 +37,7 @@ internal static class TcpSessions
             say($"[LSP] Client connected from {client.Client.RemoteEndPoint}");
             using var gone = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await using var stream = client.GetStream();
-            var watching = WatchAsync(client.Client, gone);
+            var watching = WatchAsync(client.Client, looksClosed ?? LooksClosed, gone);
             try
             {
                 await session(stream, gone.Token);
@@ -58,18 +59,30 @@ internal static class TcpSessions
     }
 
     /// <summary>
-    ///     Cancels <paramref name="gone" /> once the client has closed its end. A socket that is readable
-    ///     and holds nothing to read is one whose other end is closed; looking does not take a byte from
-    ///     the session.
+    ///     A socket that is readable and holds nothing to read is one whose other end is closed. Looking
+    ///     does not take a byte from the session.
     /// </summary>
-    private static async Task WatchAsync(Socket socket, CancellationTokenSource gone)
+    private static bool LooksClosed(Socket socket)
+    {
+        return socket.Poll(0, SelectMode.SelectRead) && socket.Available == 0;
+    }
+
+    /// <summary>
+    ///     Cancels <paramref name="gone" /> once the client has closed its end: when two looks in a row say
+    ///     so. One look asks twice, whether there is something to read and how much, and a session that
+    ///     takes the last byte in between makes a live connection look closed.
+    /// </summary>
+    private static async Task WatchAsync(Socket socket, Func<Socket, bool> looksClosed, CancellationTokenSource gone)
     {
         try
         {
+            var closed = false;
             while (!gone.IsCancellationRequested)
             {
                 await Task.Delay(Look, gone.Token);
-                if (!socket.Poll(0, SelectMode.SelectRead) || socket.Available != 0) continue;
+                var before = closed;
+                closed = looksClosed(socket);
+                if (!closed || !before) continue;
                 await gone.CancelAsync();
                 return;
             }
