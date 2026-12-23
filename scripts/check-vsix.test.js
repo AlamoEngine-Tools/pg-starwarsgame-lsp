@@ -61,8 +61,12 @@ function fixture(notices, leaveOut = null, more = {}) {
         fs.writeFileSync(path.join(root, rel), text);
     }
     const vsix = path.join(root, 'package.zip');
+    // Not Compress-Archive: on Linux it leaves out a folder whose name begins with a dot, and one of
+    // the folders a package must not hold is such a folder.
     const zipped = spawnSync(PWSH, ['-NoProfile', '-NonInteractive', '-Command',
-        `Compress-Archive -Path '${path.join(root, 'extension')}' -DestinationPath '${vsix}'`], {encoding: 'utf8', timeout: 60000});
+        'Add-Type -AssemblyName System.IO.Compression.FileSystem; ' +
+        `[IO.Compression.ZipFile]::CreateFromDirectory('${path.join(root, 'extension')}', '${vsix}', 'Optimal', $true)`],
+        {encoding: 'utf8', timeout: 60000});
     assert.equal(zipped.status, 0, zipped.stderr);
     const sbom = (name, packages) => {
         const file = path.join(root, name);
@@ -80,7 +84,10 @@ function runWith(fx, more) {
     const args = ['-NoProfile', '-NonInteractive', '-File', SCRIPT, fx.vsix, ...more];
     const result = spawnSync(PWSH, args, {encoding: 'utf8', timeout: 60000});
     fs.rmSync(fx.root, {recursive: true, force: true});
-    return {status: result.status, output: `${result.stdout}\n${result.stderr}`};
+    // PowerShell breaks an error's text at the width of its console and begins each further line
+    // with a bar; the text is read here as it was thrown, on one line.
+    const output = `${result.stdout}\n${result.stderr}`.replace(/\x1b\[[0-9;]*m/g, '').replace(/\s*\r?\n\s*\|\s*/g, ' ');
+    return {status: result.status, output};
 }
 
 test('a package whose notices name every component of the two SBOMs passes', {skip}, () => {
