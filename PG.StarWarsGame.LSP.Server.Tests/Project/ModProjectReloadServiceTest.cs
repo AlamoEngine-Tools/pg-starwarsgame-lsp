@@ -554,6 +554,20 @@ public sealed class ModProjectReloadServiceTest
         Assert.Equal(2, rig.Resolver.ResolveCount);
     }
 
+    // Nor is a load that failed half way the last one: what it read is not what the index holds.
+    [Fact]
+    public async Task ReloadIfProjectFilesChangedAsync_AfterALoadThatFailedWhileIndexing_Reloads()
+    {
+        var indexer = new RecordingIndexer { FailNext = new IOException("a file could not be read") };
+        var rig = OverProjectFile(indexer);
+        await Assert.ThrowsAsync<IOException>(() => rig.Service.LoadAsync(["/ws"], CancellationToken.None));
+
+        var reloaded = await rig.Watched.ReloadIfProjectFilesChangedAsync([ProjectFile], CancellationToken.None);
+
+        Assert.True(reloaded);
+        Assert.Equal(2, indexer.IndexCallCount);
+    }
+
     // The event of a command's write arrives while the reload that command asked for still runs, before
     // that reload has recorded what it read. The comparison waits for its turn.
     [Fact]
@@ -941,6 +955,9 @@ public sealed class ModProjectReloadServiceTest
         public bool AssetCatalogApplied { get; private set; }
         public bool BonesApplied { get; private set; }
 
+        /// <summary>What the next indexing fails with; the one after it goes through.</summary>
+        public Exception? FailNext { get; set; }
+
         public void PreScanMetafiles(WorkspaceConfiguration config, IReadOnlyList<string> roots)
         {
             LastConfig = config;
@@ -951,7 +968,9 @@ public sealed class ModProjectReloadServiceTest
             Action<int, int>? progress = null)
         {
             IndexCallCount++;
-            return Task.FromResult(0);
+            if (FailNext is not { } failure) return Task.FromResult(0);
+            FailNext = null;
+            return Task.FromException<int>(failure);
         }
 
         public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)

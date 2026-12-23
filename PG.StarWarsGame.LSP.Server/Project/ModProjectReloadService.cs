@@ -325,10 +325,6 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         }
 
         LastWorkspaceConfig = config;
-        _loadedProjectFiles = config.Layers
-            .Where(layer => layer is { ProjectPath: not null, ProjectFileHash: not null })
-            .GroupBy(layer => GamePaths.Key(layer.ProjectPath!), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Last().ProjectFileHash!.Value, StringComparer.Ordinal);
         // The icon catalog is keyed on the project roots it was built from and cached, so one built
         // before this point - by any preview that asked for an icon while the scan was still
         // running - was built from the fallback workspace root with no layers at all and would
@@ -342,6 +338,12 @@ public sealed class ModProjectReloadService : IModProjectReloadService
         _ = StartLuaAnalyzerAsync(config.Layers);
         _indexer.PreScanMetafiles(config, roots);
         await _indexer.IndexDocumentsAsync(config, ct);
+        // Recorded once the documents are read. A load that fails before that leaves no project file
+        // behind that counts as loaded, so saving it again is how the load is tried once more.
+        _loadedProjectFiles = config.Layers
+            .Where(layer => layer is { ProjectPath: not null, ProjectFileHash: not null })
+            .GroupBy(layer => GamePaths.Key(layer.ProjectPath!), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().ProjectFileHash!.Value, StringComparer.Ordinal);
         _indexer.ApplyDynamicEnumCatalog(config.XmlDirectories);
         _indexer.ApplyAssetCatalog(config);
         _indexer.ApplyModelBoneCatalog(config);
