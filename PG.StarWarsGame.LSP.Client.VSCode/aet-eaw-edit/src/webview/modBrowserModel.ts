@@ -1894,7 +1894,7 @@ export function actionReasonLabel(reason: string): string {
         case "copiesNoPreset":
             return l10n.t("Copies no preset");
         case "gameSamples":
-            return l10n.t("Samples not in the baseline");
+            return l10n.t("Only the event's name is known");
         case "noPreview":
             return l10n.t("No preview for this type");
         case "alreadyDat":

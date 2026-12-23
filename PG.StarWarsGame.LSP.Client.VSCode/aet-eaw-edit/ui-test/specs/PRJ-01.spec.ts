@@ -79,7 +79,7 @@ describe("PRJ-01", () => {
             expect(unknown!.severity).toBe(1);
             expect(unknown!.message.startsWith("<Zzq_Not_A_Tag> is not a known SpaceUnit tag.")).toBe(true);
             expect(unknown!.source).toBe("aetswg (Empire at War - Vanilla)");
-            expect(unknown!.related.filter((r) => r.startsWith("Layer - "))).toEqual([]);
+            expect(unknown!.related.filter((r) => r.startsWith("Dependency - "))).toEqual([]);
         } finally {
             await browser.executeWorkbench(async (vscode) => {
                 await vscode.commands.executeCommand("workbench.action.files.revert");

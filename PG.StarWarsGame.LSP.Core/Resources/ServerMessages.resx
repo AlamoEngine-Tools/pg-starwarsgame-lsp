@@ -442,7 +442,7 @@
     <value>Suppression comments</value>
   </data>
   <data name="DiagnosticGroup_Symbols" xml:space="preserve">
-    <value>Symbols and layers</value>
+    <value>Object names</value>
   </data>
   <data name="DiagnosticGroup_Syntax" xml:space="preserve">
     <value>Syntax</value>
@@ -844,7 +844,7 @@
     <value>Entry counts differ: &lt;Land_Damage_Thresholds&gt; has {0}, &lt;Land_Damage_Alternates&gt; has {1}. The columns pair by position, so the last {2} of &lt;{3}&gt; pair with nothing.</value>
   </data>
   <data name="LanguageCoverage_Missing" xml:space="preserve">
-    <value>{0} has no text in {1} of {2} entries. Those entries are left out of the {0} build entirely, so the game falls back to whatever a lower layer provides - or shows nothing.</value>
+    <value>{0} has no text in {1} of {2} entries. Those entries are left out of the {0} build entirely, so the game shows what a dependency or its own files provide - or nothing.</value>
   </data>
   <data name="ListLengthHandlerBase_ButHasTheEngineRejects" xml:space="preserve">
     <value>&lt;{0}&gt; {1}, but has {2}. The engine rejects this value on load.</value>
@@ -1015,7 +1015,7 @@
     <value>Cannot convert {0} to {1}: No target folder was given for the converted file.</value>
   </data>
   <data name="LocImport_CannotImportLocalisationFilesCommand" xml:space="preserve">
-    <value>Cannot import localisation files: The command was invoked without any settings to import with. Run it from the Localisation view rather than directly.</value>
+    <value>Nothing was imported. The command "EaWEdit: Import Existing Localisation Files" asks for the files.</value>
   </data>
   <data name="LocImport_CannotImportLocalisationFilesDifferent" xml:space="preserve">
     <value>Cannot import localisation files: '{0}' is on a different drive or root from the .pgproj, so it cannot be recorded as a relative path. Copy the files inside the project folder first.</value>
@@ -1490,7 +1490,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>and the engine reports it as unset on load</value>
   </data>
   <data name="ModProjectReload_ShippedGameBaselineCouldNot" xml:space="preserve">
-    <value>The shipped-game baseline could not be loaded, so nothing in this project can be checked against the game. Set 'aet-eaw-edit.lsp.source.baseline.type' to 'http' to download it, or to 'local' and point it at a baseline file. Nothing has been indexed.</value>
+    <value>The data of the shipped games could not be loaded, so this project was not loaded. The setting 'aet-eaw-edit.lsp.source.baseline.type' decides whether it is downloaded or read from a file.</value>
   </data>
   <data name="ModProject_AtLine" xml:space="preserve">
     <value> at line {0}</value>
@@ -1568,7 +1568,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Model '{0}' names texture '{1}', a PNG file. The game loads it; DDS is recommended. The reference is inside the model, so the fix is in the art rather than on this line.</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached" xml:space="preserve">
-    <value>Model '{0}' names texture '{1}', which opens '{2}', not '{3}' from a layer above it. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
+    <value>Model '{0}' names texture '{1}', which opens '{2}', not the overriding '{3}'. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
   </data>
   <data name="MovieFrameTrigger_IsAFloatButExpects" xml:space="preserve">
     <value>'{0}' is a float but &lt;{1}&gt; expects an integer. {2} is the nearest valid value.</value>
@@ -1748,7 +1748,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>SFX event '{0}' was not found.</value>
   </data>
   <data name="PreviewHandlers_SfxEventTagsNotKnown" xml:space="preserve">
-    <value>The samples of the game's SFX event '{0}' are not known: The baseline holds the game's names only.</value>
+    <value>SFX event '{0}' cannot be played: It is the game's own, and only its name is known.</value>
   </data>
   <data name="PreviewHandlers_SoundResolvedButCouldNot" xml:space="preserve">
     <value>Sound '{0}' could not be read.</value>
@@ -1829,13 +1829,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones.</value>
   </data>
   <data name="PreviewScene_NoObjectNamedIndexed" xml:space="preserve">
-    <value>No object named '{0}' is indexed.</value>
+    <value>No object named '{0}' was found.</value>
   </data>
   <data name="PreviewScene_NoReticle" xml:space="preserve">
     <value>GameConstants maps no targeting reticle for hardpoint type '{0}'.</value>
   </data>
   <data name="PreviewScene_NotAModel" xml:space="preserve">
-    <value>'{0}' is not an Alamo model or particle system: Its root chunk id is neither. The file may be renamed or truncated.</value>
+    <value>'{0}' is not an Alamo model or particle system. The file may be renamed or truncated.</value>
   </data>
   <data name="PreviewScene_PlacedAtFireBone" xml:space="preserve">
     <value>The game places it at Fire_Bone_A '{0}'</value>
@@ -1874,13 +1874,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Could not load mod project configuration: {0}</value>
   </data>
   <data name="ProjectConfig_LoadedOtherProjectFileS" xml:space="preserve">
-    <value>Loaded '{0}'. Other project files under this workspace are not served by this server - {1}; open their folders to work on them.</value>
+    <value>Loaded '{0}'. Other project files in this workspace are not loaded - {1}. Opening their folders loads them.</value>
   </data>
   <data name="ProjectConfig_NoPgprojFileWasFound" xml:space="preserve">
-    <value>No .pgproj file was found under [{0}]. This folder is not a mod project, so nothing has been indexed and no XML or Lua support is available here. Open the folder that contains the .pgproj, or create one.</value>
+    <value>No project file (.pgproj) was found under [{0}], so XML and Lua support is off. The command "EaWEdit: Create Project File from Folder" creates one.</value>
   </data>
   <data name="ProjectConfig_ProjectFileDoesNotExist" xml:space="preserve">
-    <value>The project file '{0}' does not exist. Nothing has been indexed; reopen the folder once the file is back, or remove it from the workspace.</value>
+    <value>The project file '{0}' does not exist, so the project is not loaded. Reopen the folder once the file is back, or remove it from the workspace.</value>
   </data>
   <data name="ProjectileCategoryList_IsNotAKnownOn" xml:space="preserve">
     <value>'{0}' is not a known {1} on &lt;{2}&gt; - the engine never matches it, so that projectile is not intercepted.</value>
@@ -1940,7 +1940,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid RGBA color for &lt;{1}&gt;. Expected 3 or 4 integers in 0-255, separated by spaces or commas.</value>
   </data>
   <data name="RunnableModLayout_LayerHasNoProjectFile" xml:space="preserve">
-    <value>The layer has no project file, so there is no directory to launch it from</value>
+    <value>It has no project file, so there is no directory to launch it from</value>
   </data>
   <data name="RunnableModLayout_NotUnderDataGameOnly" xml:space="preserve">
     <value>'{0}' is not under '{1}/Data', and the game only reads a mod's Data tree</value>
@@ -2093,16 +2093,16 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid story plot manifest: Missing &lt;Story_Mode_Plots&gt; root element.</value>
   </data>
   <data name="StoryChain_PlotFileMissing" xml:space="preserve">
-    <value>Story plot file '{0}' does not exist in any project layer or the baseline.</value>
+    <value>Story plot file '{0}' does not exist in the project, its dependencies or the game.</value>
   </data>
   <data name="StoryChain_PlotFileMissingFiledElsewhere" xml:space="preserve">
-    <value>Story plot file '{0}' does not exist in any project layer or the baseline. A file of that name is at '{1}'; the game opens the listed path only.</value>
+    <value>Story plot file '{0}' does not exist in the project, its dependencies or the game. A file of that name is at '{1}'; the game opens the listed path only.</value>
   </data>
   <data name="StoryChain_StoryFileMissing" xml:space="preserve">
-    <value>Story file '{0}' does not exist in any project layer or the baseline.</value>
+    <value>Story file '{0}' does not exist in the project, its dependencies or the game.</value>
   </data>
   <data name="StoryChain_StoryFileMissingFiledElsewhere" xml:space="preserve">
-    <value>Story file '{0}' does not exist in any project layer or the baseline. A file of that name is at '{1}'; the game opens the listed path only.</value>
+    <value>Story file '{0}' does not exist in the project, its dependencies or the game. A file of that name is at '{1}'; the game opens the listed path only.</value>
   </data>
   <data name="StoryCommand_ADependency" xml:space="preserve">
     <value>a dependency</value>
@@ -2135,7 +2135,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Campaign '{0}' was not found in '{1}'.</value>
   </data>
   <data name="StoryCommand_CannotBeRenamedNotOwned" xml:space="preserve">
-    <value>'{0}' cannot be renamed (not owned by the project layer).</value>
+    <value>'{0}' cannot be renamed: It is not defined in this project.</value>
   </data>
   <data name="StoryCommand_CommandProducedNoChanges" xml:space="preserve">
     <value>The command produced no changes.</value>
@@ -2249,7 +2249,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>the file defines no chapters</value>
   </data>
   <data name="StoryDialogReference_StoryDialogDoesNotResolve" xml:space="preserve">
-    <value>Story dialog '{0}' does not resolve to a .txt script under the project's storyDialog directories.</value>
+    <value>Story dialog '{0}' does not resolve to a .txt script under the project's 'storyDialog' directories.</value>
   </data>
   <data name="StoryDialog_BeforeFirstChapter" xml:space="preserve">
     <value>'{0}' comes before the first [CHAPTER n] header: The game adds it to no chapter and reads an invalid address.</value>
@@ -2282,7 +2282,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is {1} characters long - story flag names are limited to {2} (the engine truncates longer names).</value>
   </data>
   <data name="Diagnostics_Layer" xml:space="preserve">
-    <value>Layer - {0}</value>
+    <value>Dependency - {0}</value>
   </data>
   <data name="StoryDialog_ChapterNeverPlayed" xml:space="preserve">
     <value>Chapter {0} is never played: The game plays its definition on line {1}.</value>
@@ -2672,7 +2672,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>{0} unset</value>
   </data>
   <data name="StoryThread_EventWithoutName" xml:space="preserve">
-    <value>Event without a Name attribute - the block is not addressable and was skipped.</value>
+    <value>Event without a Name attribute: The story graph leaves it out.</value>
   </data>
   <data name="Suppression_AcrossProject" xml:space="preserve">
     <value>Suppress {0} across the project</value>
@@ -2726,7 +2726,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>&lt;{0}&gt; {1} &lt;{2}&gt;, but is {3} against {4}</value>
   </data>
   <data name="TextureDdsNotReached_OpensTheNameAsWritten" xml:space="preserve">
-    <value>Texture '{0}' opens '{1}', not '{2}' from a layer above it. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
+    <value>Texture '{0}' opens '{1}', not the overriding '{2}'. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
   </data>
   <data name="TextureFileFormat_IsNotAValidTexture" xml:space="preserve">
     <value>'{0}' is not a valid texture filename for &lt;{1}&gt;. Expected a .dds, .tga or .png file.</value>

@@ -114,7 +114,7 @@ public sealed class DiagnosticsPublisherBaseTest
         if (rank == setup.LeafRank)
             Assert.Null(diagnostic.RelatedInformation);
         else
-            Assert.Equal("Layer - " + setup.Projects[rank], Assert.Single(diagnostic.RelatedInformation!).Message);
+            Assert.Equal("Dependency - " + setup.Projects[rank], Assert.Single(diagnostic.RelatedInformation!).Message);
     }
 
     private static Diagnostic Problem(string? source = null)
@@ -208,7 +208,7 @@ public sealed class DiagnosticsPublisherBaseTest
         // Raised by the project, about a file of its dependency: both are named.
         Assert.Equal("aetswg (My Mod)", diagnostic.Source);
         var related = Assert.Single(diagnostic.RelatedInformation!);
-        Assert.Equal("Layer - Core Library", related.Message);
+        Assert.Equal("Dependency - Core Library", related.Message);
         Assert.Equal(DocumentUri.From(uri), related.Location.Uri);
     }
 

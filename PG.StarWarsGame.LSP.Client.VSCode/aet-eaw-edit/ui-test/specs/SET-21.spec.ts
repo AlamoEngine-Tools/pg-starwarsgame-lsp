@@ -30,7 +30,7 @@ describe("SET-21", () => {
         expect(offers).toHaveLength(1);
         expect(offers[0].type).toBe("info");
         expect(offers[0].actions).toEqual(["Create project file", "Not now", "Not for this folder"]);
-        expect(shown.filter((n) => n.message.includes("No .pgproj file was found"))).toEqual([]);
+        expect(shown.filter((n) => n.message.includes("No project file (.pgproj) was found"))).toEqual([]);
         expect(projectScans()).toEqual(["False <none>"]);
     });
 

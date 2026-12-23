@@ -24,7 +24,7 @@ const url = "aet-eaw-edit.lsp.source.baseline.url";
 const type = "aet-eaw-edit.lsp.source.baseline.type";
 const localPath = "aet-eaw-edit.lsp.source.baseline.localPath";
 const INCOMPLETE =
-    'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".';
+    'EaWEdit: The data of the shipped games is set to be read from a file, but no file is set. Set "aet-eaw-edit.lsp.source.baseline.localPath".';
 const UNREACHABLE = "http://127.0.0.1:9/aet-pg-swg-lsp-eaw-baseline.aet";
 
 /**

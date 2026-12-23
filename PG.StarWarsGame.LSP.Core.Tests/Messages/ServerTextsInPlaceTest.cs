@@ -31,7 +31,7 @@ public sealed partial class ServerTextsInPlaceTest
     /// <summary>A sentence: words with a space between them, which a URI or a key never has.</summary>
     private const string Sentence = """\$?"[^"\n]*[A-Za-z]{2,} [A-Za-z]""";
 
-    /// <summary>One capitalised word, alone or leading a value: <c>"Ready"</c>, <c>"Layer - "</c>.</summary>
+    /// <summary>One capitalised word, alone or leading a value: <c>"Ready"</c>, <c>"Dependency - "</c>.</summary>
     private const string Word = @"\$?""[A-Z][a-z]+(\.\.\.|: | - )?""";
 
     private const string Property =

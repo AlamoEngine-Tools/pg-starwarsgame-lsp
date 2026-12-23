@@ -121,7 +121,7 @@ export function register(
                     [
                         {
                             label: vscode.l10n.t(
-                                "Initialise from the game baseline",
+                                "Initialise from the game's texts",
                             ),
                             command: "aet-eaw-edit.lsp.initLocalisationProject",
                         },
@@ -473,7 +473,7 @@ export function register(
                     notifyWarning(
                         sentence(
                             vscode.l10n.t(
-                                "EaWEdit: No localisation projects found. Use 'EaWEdit: Initialise Localisation Project from Baseline' first.",
+                                'EaWEdit: No localisation projects found. The command "EaWEdit: Initialise Localisation Project from the Game\'s Texts" creates one.',
                             ),
                         ),
                     );
@@ -590,7 +590,7 @@ export function register(
                     formatItems(CONVERTIBLE_FORMATS, defaultFormat),
                     {
                         title: vscode.l10n.t(
-                            "Initialise Localisation Project from Baseline",
+                            "Initialise Localisation Project from the Game's Texts",
                         ),
                         placeHolder: vscode.l10n.t("Select output format"),
                     },

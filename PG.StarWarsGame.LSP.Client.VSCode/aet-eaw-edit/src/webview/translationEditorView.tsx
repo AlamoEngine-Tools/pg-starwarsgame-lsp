@@ -605,7 +605,7 @@ function TranslationRowMenu(props: {
                     <div className="sep" />
                     <EditMenuItem
                         title={l10n.t(
-                            "Replace this entry with the value the layer below it provides",
+                            "Replace this entry with the value a dependency or the game provides",
                         )}
                         onClick={run(() => props.onReset?.())}
                     >

@@ -1,29 +1,10 @@
 {
   "package.nls.json": {
-    "debugger.eaw-lua.attach.sourceRoots.description": [
-      "layer"
-    ],
     "debugger.eaw-lua.launch.program.description": [
       "server"
     ],
-    "debugger.eaw-lua.launch.modPaths.description": [
-      "layer"
-    ],
-    "debugger.eaw-lua.launch.sourceRoots.description": [
-      "layer"
-    ],
     "debugger.eaw-lua.snippet.attach.description": [
       "server"
-    ],
-    "command.lsp.initLocalisationProject.title": [
-      "baseline"
-    ],
-    "config.diagnostics.workspaceOnStartup.markdownDescription": [
-      "server",
-      "index"
-    ],
-    "config.experimental.storySimulator.markdownDescription": [
-      "layer"
     ],
     "config.lsp.executable.markdownDescription": [
       "server"
@@ -35,12 +16,9 @@
       "index"
     ],
     "config.lsp.source.baseline.type.markdownDescription": [
-      "server",
-      "baseline",
-      "index"
+      "baseline"
     ],
     "config.lsp.source.baseline.url.markdownDescription": [
-      "server",
       "baseline"
     ],
     "config.lsp.source.baseline.localPath.markdownDescription": [
@@ -61,15 +39,6 @@
     ]
   },
   "bundle.l10n.json": {
-    "EaWEdit: Baseline type is \"local\" but no path is configured. Set \"aet-eaw-edit.lsp.source.baseline.localPath\".": [
-      "baseline"
-    ],
-    "Replace this entry with the value the layer below it provides": [
-      "layer"
-    ],
-    "Samples not in the baseline": [
-      "baseline"
-    ],
     "MPEG Layer III": [
       "layer"
     ],
@@ -105,24 +74,9 @@
     ],
     "The debug adapter did not answer; use Refresh to try again": [
       "adapter"
-    ],
-    "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.": [
-      "layer"
-    ],
-    "Initialise from the game baseline": [
-      "baseline"
-    ],
-    "Initialise Localisation Project from Baseline": [
-      "baseline"
-    ],
-    "Adds dependency, index and asset counts": [
-      "index"
     ]
   },
   "ServerMessages.resx": {
-    "DiagnosticGroup_Symbols": [
-      "layer"
-    ],
     "FloatVector2_IsNotAValidFloat": [
       "Float"
     ],
@@ -141,9 +95,6 @@
     "FloatVector4_IsNotAValidFloat": [
       "Float"
     ],
-    "LanguageCoverage_Missing": [
-      "layer"
-    ],
     "LuaDebugAdapter_GameDidNotAnswerWithin": [
       "server"
     ],
@@ -157,61 +108,8 @@
     "LuaDebugConnection_NoPacketFromGameS": [
       "packet"
     ],
-    "ModProjectReload_ShippedGameBaselineCouldNot": [
-      "baseline",
-      "index"
-    ],
-    "ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached": [
-      "layer"
-    ],
-    "PreviewHandlers_SfxEventTagsNotKnown": [
-      "baseline"
-    ],
     "PreviewScene_AnimationSkeletonDiffers": [
       "index"
-    ],
-    "PreviewScene_NoObjectNamedIndexed": [
-      "index"
-    ],
-    "ProjectConfig_LoadedOtherProjectFileS": [
-      "server"
-    ],
-    "ProjectConfig_NoPgprojFileWasFound": [
-      "index"
-    ],
-    "ProjectConfig_ProjectFileDoesNotExist": [
-      "index"
-    ],
-    "RunnableModLayout_LayerHasNoProjectFile": [
-      "layer"
-    ],
-    "StoryChain_PlotFileMissing": [
-      "baseline",
-      "layer"
-    ],
-    "StoryChain_PlotFileMissingFiledElsewhere": [
-      "baseline",
-      "layer"
-    ],
-    "StoryChain_StoryFileMissing": [
-      "baseline",
-      "layer"
-    ],
-    "StoryChain_StoryFileMissingFiledElsewhere": [
-      "baseline",
-      "layer"
-    ],
-    "StoryCommand_CannotBeRenamedNotOwned": [
-      "layer"
-    ],
-    "StoryDialogReference_StoryDialogDoesNotResolve": [
-      "request field"
-    ],
-    "Diagnostics_Layer": [
-      "layer"
-    ],
-    "TextureDdsNotReached_OpensTheNameAsWritten": [
-      "layer"
     ],
     "UvSlotIndex_IsNotAValidUv": [
       "index"

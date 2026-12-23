@@ -24,7 +24,7 @@ describe("SET-22", () => {
         await browser.pause(10_000);
 
         expect(fs.readdirSync(mod).filter((f) => f.endsWith(".pgproj"))).toEqual([]);
-        expect((await notifications()).filter((n) => n.message.startsWith("No .pgproj file was found"))).toEqual([]);
+        expect((await notifications()).filter((n) => n.message.startsWith("No project file (.pgproj) was found"))).toEqual([]);
     });
 
     it("shows the missing-project error, not the offer, once the server restarts", async () => {

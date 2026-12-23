@@ -118,10 +118,12 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `aet-eaw-edit.lsp.schema.url`, and `aet-eaw-edit.lsp.source.baseline.url` are read from the user settings
   only. A value in a workspace's or a folder's settings is ignored, so a downloaded mod cannot name the
   program the extension starts
-- **Two commands renamed** - `EaWEdit: Restart LSP Server` is `EaWEdit: Restart`, and
-  `EaWEdit: Force LSP Startup` is `EaWEdit: Force Start`. The status bar, the notifications, and the output
-  channel *EaWEdit Trace* name the product EaWEdit, and a message that EaWEdit is not running names the
-  command that starts it
+- **Three commands renamed** - `EaWEdit: Restart LSP Server` is `EaWEdit: Restart`,
+  `EaWEdit: Force LSP Startup` is `EaWEdit: Force Start`, and
+  `EaWEdit: Initialise Localisation Project from Baseline` is
+  `EaWEdit: Initialise Localisation Project from the Game's Texts`. The status bar, the notifications, and the
+  output channel *EaWEdit Trace* name the product EaWEdit, and a message that EaWEdit is not running names
+  the command that starts it
 
 ### Features
 

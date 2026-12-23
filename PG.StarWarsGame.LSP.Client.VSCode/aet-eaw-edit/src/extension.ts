@@ -851,7 +851,7 @@ function validateConfiguration(extensionPath: string): boolean {
         notifyError(
             sentence(
                 vscode.l10n.t(
-                    'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+                    'EaWEdit: The data of the shipped games is set to be read from a file, but no file is set. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
                 ),
             ),
         );

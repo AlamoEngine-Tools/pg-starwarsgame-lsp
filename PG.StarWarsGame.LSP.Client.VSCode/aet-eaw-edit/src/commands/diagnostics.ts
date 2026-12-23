@@ -93,7 +93,7 @@ async function pickReportTier(
             {
                 label: vscode.l10n.t("Basic + extended stats"),
                 description: vscode.l10n.t(
-                    "Adds dependency, index and asset counts",
+                    "Adds dependency, file, symbol, and asset counts",
                 ),
                 extended: true,
             },

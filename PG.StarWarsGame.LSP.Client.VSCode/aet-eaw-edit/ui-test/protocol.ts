@@ -179,7 +179,7 @@ export function projectOffer(folder: string): string {
 
 /** The server's error for a folder holding no project file. */
 export function noProjectError(folder: string): string {
-    return `No .pgproj file was found under [${folder.replace(/^C:/, "c:")}]. This folder is not a mod project, so nothing has been indexed and no XML or Lua support is available here.`;
+    return `No project file (.pgproj) was found under [${folder.replace(/^C:/, "c:")}], so XML and Lua support is off.`;
 }
 
 /** Each server start's [initialized] line: whether it found a project file, and which - "False <none>". */

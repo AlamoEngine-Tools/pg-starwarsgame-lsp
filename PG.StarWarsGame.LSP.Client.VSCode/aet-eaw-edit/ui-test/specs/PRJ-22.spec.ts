@@ -35,7 +35,7 @@ describe("PRJ-22", () => {
         await insertLineAfter(file, mod.leafAfterLine - 1, "\t\t<Zzq_Not_A_Tag>1</Zzq_Not_A_Tag>");
         const finding = await findingOn(file, mod.leafAfterLine, "aetswg-006-0012");
         expect(finding.source).toBe(`aetswg (${mod.leafName})`);
-        expect(finding.related.filter((r) => r.startsWith("Layer - "))).toEqual([]);
+        expect(finding.related.filter((r) => r.startsWith("Dependency - "))).toEqual([]);
         await revertAndClose(file);
     });
 

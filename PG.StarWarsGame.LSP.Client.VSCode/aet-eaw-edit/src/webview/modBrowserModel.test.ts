@@ -678,7 +678,7 @@ describe("actionChoices", () => {
                     },
                 ]),
             )[0],
-            [["playSound", "Play sound", "Samples not in the baseline"]],
+            [["playSound", "Play sound", "Only the event's name is known"]],
         );
         assert.equal(actionReasonLabel("copiesNoPreset"), "Copies no preset");
     });
