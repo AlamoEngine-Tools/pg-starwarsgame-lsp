@@ -348,7 +348,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
     }
 
     [Fact]
-    public void Analyze_UnusedRequire_MessageContainsModuleName()
+    public void Analyze_UnusedRequire_SaysSoInAScriptsWords()
     {
         const string text = """require("mylib")""";
         var index = AddCurrentDoc(IndexWithLibGlobal("MyHelper"));
@@ -356,7 +356,8 @@ public sealed class LuaGlobalScopeAnalyzerTest
         var diag = Assert.Single(LuaGlobalScopeAnalyzer.Analyze(CurrentUri, text, index, EmptySchema,
             TestCatalogues.English));
 
-        Assert.Contains("mylib", diag.Message.Text());
+        Assert.Equal(
+            "require(\"mylib\") is unused: This script uses nothing the file defines.", diag.Message.Text());
     }
 
     [Fact]
@@ -862,7 +863,7 @@ public sealed class LuaGlobalScopeAnalyzerTest
             d.Severity == DiagnosticSeverity.Warning &&
             d.Message.Text().Contains("redundant", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.Single(redundant);
-        Assert.Contains("\"c\"", redundant[0].Message.Text());
+        Assert.Equal("require(\"c\") is redundant - require(\"b\") already loads it.", redundant[0].Message.Text());
     }
 
     [Fact]

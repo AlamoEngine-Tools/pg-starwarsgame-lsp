@@ -26,7 +26,7 @@ export interface ListedProblem {
     key: string;
     level: Severity;
     message: string;
-    /** What found it: the server's name for a diagnostic, `render-time` for the preview's own. */
+    /** What found it: the server's name for a diagnostic, `Preview` for the preview's own. */
     source: string | null;
     /** The diagnostic's id. */
     code: string | null;

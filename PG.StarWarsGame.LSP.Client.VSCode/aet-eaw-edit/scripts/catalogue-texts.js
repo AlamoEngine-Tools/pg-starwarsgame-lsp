@@ -7,11 +7,11 @@
 // is passed, the key's family in the resx - because only a label loses its full stop. Run directly,
 // it fails `npm run lint` on any text that breaks a rule.
 //
-// The tool's own words (`toolWords` in `textRules.js`) are held by a ratchet: `tool-words.recorded.json`
-// lists the texts that carry one today. A text with a word it is not recorded with fails, and so does
-// a record whose text lost the word - `--prune` drops those, and nothing ever adds one. A bundle
-// text's key is the text itself, so an edited text is a new one: it leaves its record behind and has
-// to pass without the word.
+// The tool's own words (`toolWords` in `textRules.js`) stand only where `tool-words.allowed.json`
+// names the text: a short list of uses, each with the word, the reason it is the reader's word
+// there, and the texts it covers. A text with a word no use covers fails, and so does a use whose
+// text lost the word or is gone. A bundle text's key is the text itself, so an edited text is a new
+// one: it leaves its use behind and has to pass without the word.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -171,48 +171,49 @@ function problemsIn(entries) {
 }
 
 /**
- * One line per text that holds a tool word it is not recorded with, and per record that no longer
- * holds: its text lost the word, or is gone.
+ * One line per text that holds a tool word no allowed use covers, per allowed use that no longer
+ * holds - its text lost the word, or is gone - and per use that gives no reason.
  *
  * @param {{source: string, key: string, text: string}[]} entries The catalogues' texts.
- * @param {Record<string, Record<string, string[]>>} recorded The words each text is known to hold, by source and key.
+ * @param {{word: string, reason: string, texts: Record<string, string[]>}[]} allowed The uses that stand: a word,
+ *     why it is the reader's word there, and the texts it covers, by source.
  */
-function ratchetProblems(entries, recorded) {
+function toolWordProblems(entries, allowed) {
     const problems = [];
+    /** @type {Map<string, {source: string, key: string, words: Set<string>}>} */
+    const covered = new Map();
+    for (const use of allowed) {
+        if (typeof use.reason !== "string" || use.reason.trim() === "") {
+            problems.push(`allowed use of '${use.word}': no reason given`);
+        }
+        for (const [source, keys] of Object.entries(use.texts)) {
+            for (const key of keys) {
+                const id = `${source}\n${key}`;
+                if (!covered.has(id)) covered.set(id, {source, key, words: new Set()});
+                covered.get(id).words.add(use.word);
+            }
+        }
+    }
     const met = new Set();
     for (const e of entries) {
+        const id = `${e.source}\n${e.key}`;
         const words = toolWords(e.text);
-        const known = recorded[e.source]?.[e.key] ?? [];
-        met.add(`${e.source}\n${e.key}`);
+        const known = [...(covered.get(id)?.words ?? [])];
+        met.add(id);
         for (const word of words.filter((w) => !known.includes(w))) {
             problems.push(`${e.source} ${e.key}: tool-word - '${word}' is a word of the tool's inside`);
         }
         for (const word of known.filter((w) => !words.includes(w))) {
-            problems.push(`${e.source} ${e.key}: stale-record - '${word}' is recorded and no longer in the text`);
+            problems.push(`${e.source} ${e.key}: stale-allowance - '${word}' is allowed and no longer in the text`);
         }
     }
-    for (const [source, keys] of Object.entries(recorded)) {
-        for (const key of Object.keys(keys)) {
-            if (!met.has(`${source}\n${key}`)) problems.push(`${source} ${key}: stale-record - the text is gone`);
-        }
+    for (const [id, use] of covered) {
+        if (!met.has(id)) problems.push(`${use.source} ${use.key}: stale-allowance - the text is gone`);
     }
     return problems;
 }
 
-/** The records that still hold: a word leaves with its text, and none is ever added. */
-function pruned(entries, recorded) {
-    const kept = {};
-    for (const e of entries) {
-        const known = recorded[e.source]?.[e.key];
-        if (known === undefined) continue;
-        const words = toolWords(e.text);
-        const still = known.filter((w) => words.includes(w));
-        if (still.length > 0) (kept[e.source] ??= {})[e.key] = still;
-    }
-    return kept;
-}
-
-module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn, ratchetProblems, pruned};
+module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn, toolWordProblems};
 
 if (require.main === module) {
     const client = path.join(__dirname, "..");
@@ -234,21 +235,13 @@ if (require.main === module) {
             read(path.join(repo, "PG.StarWarsGame.LSP.Core", "Resources", "ServerMessages.resx")),
         ),
     ];
-    const recordedFile = path.join(__dirname, "tool-words.recorded.json");
-    const recorded = JSON.parse(read(recordedFile));
-    if (process.argv.includes("--prune")) {
-        const kept = pruned(entries, recorded);
-        fs.writeFileSync(recordedFile, `${JSON.stringify(kept, null, 2)}\n`);
-        const count = (list) => Object.values(list).reduce((sum, keys) => sum + Object.keys(keys).length, 0);
-        console.log(`tool words: ${count(recorded)} recorded text(s) pruned to ${count(kept)}`);
-        process.exit(0);
-    }
-    const found = [...problemsIn(entries), ...ratchetProblems(entries, recorded)];
+    const allowed = JSON.parse(read(path.join(__dirname, "tool-words.allowed.json")));
+    const found = [...problemsIn(entries), ...toolWordProblems(entries, allowed)];
     for (const line of found) console.error(line);
     if (found.length > 0) {
         console.error(`${found.length} catalogue text(s) break the text rules (CLAUDE.md, User-facing text)`);
-        if (found.some((line) => line.includes(": stale-record - "))) {
-            console.error("node scripts/catalogue-texts.js --prune drops the stale records");
+        if (found.some((line) => line.includes(": stale-allowance - "))) {
+            console.error("scripts/tool-words.allowed.json names a use that no longer holds: remove it there");
         }
         process.exit(1);
     }

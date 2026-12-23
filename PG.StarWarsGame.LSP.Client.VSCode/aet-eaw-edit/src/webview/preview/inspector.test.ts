@@ -235,7 +235,7 @@ describe("inspectPanel for a mesh", () => {
         assert.match(rowsOf(hiddenInFile, "Mesh").Drawn, /hidden in the file/i);
     });
 
-    it("names the archetype for geometry the engine never shows", () => {
+    it("names what geometry the engine never shows is drawn as", () => {
         const panel = inspectPanel(
             mesh({
                 extras: {
@@ -245,7 +245,7 @@ describe("inspectPanel for a mesh", () => {
             }),
         );
 
-        assert.equal(rowsOf(panel, "Material").Archetype, "collision");
+        assert.equal(rowsOf(panel, "Material")["Drawn as"], "collision");
     });
 
     it("reports collidable from the file, not from the archetype", () => {

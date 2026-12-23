@@ -69,8 +69,8 @@ const ARMOR = /\barmor\b/i;
 /**
  * Words of the tool's inside, which a reader of the interface never meets: the process, its
  * protocol, its caches and its type names. Each has a word of the reader's - the game, the project,
- * loaded, EaWEdit. `catalogue-texts.js` holds the catalogues to this list through a recorded list of
- * the texts that still carry one.
+ * loaded, EaWEdit. `catalogue-texts.js` holds the catalogues to this list; `tool-words.allowed.json`
+ * names the few texts where one of them is the reader's word, each with its reason.
  */
 const TOOL_WORDS = [
     ["LSP", /\bLSP\b/],

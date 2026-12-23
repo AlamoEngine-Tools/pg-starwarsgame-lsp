@@ -71,7 +71,7 @@ export function EffectsSection({
                     info={
                         <>
                             {l10n.t(
-                                "Default reads each sub-mesh's shader NAME and draws the archetype it names - never wrong about geometry, only about how a surface is lit. Game draws the model the way the engine does: Its own effect shaders, translated, and stencil shadow volumes cast by its authored shadow mesh. Only the shaders need the .fx sources; the shadows work without them. An emitter follows the same switch: The engine's effect for its blend mode under Game, the preview's own sprite shader under Default.",
+                                "Default reads each sub-mesh's shader NAME and picks the lighting by it - never wrong about geometry, only about how a surface is lit. Game draws the model the way the engine does: Its own effect shaders, translated, and stencil shadow volumes cast by its authored shadow mesh. Only the shaders need the .fx sources; the shadows work without them. An emitter follows the same switch: The engine's effect for its blend mode under Game, the preview's own sprite shader under Default.",
                             )}
                         </>
                     }
@@ -89,7 +89,7 @@ export function EffectsSection({
                                 id: "default",
                                 label: l10n.t("Default"),
                                 title: l10n.t(
-                                    "Every sub-mesh drawn with the archetype reading of its shader name. Never wrong about geometry - only about how a surface is lit.",
+                                    "Every sub-mesh drawn with the lighting picked by its shader name. Never wrong about geometry - only about how a surface is lit.",
                                 ),
                             },
                             {

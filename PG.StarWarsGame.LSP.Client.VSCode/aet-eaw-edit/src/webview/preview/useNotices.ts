@@ -73,7 +73,7 @@ export function useNotices({
                       severity: "info",
                       message: sentence(
                           l10n.t(
-                              "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.",
+                              'The game\'s shaders are not used: The .fx shader sources are not set up. The command "EaWEdit: Set Up Base Shader Sources" sets them up.',
                           ),
                       ),
                       hardpointId: null,

@@ -649,22 +649,22 @@
     <value>'{0}' is not a valid float for &lt;{1}&gt;.</value>
   </data>
   <data name="FloatVector2_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float2 for &lt;{1}&gt;. Expected 2 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 2 numbers separated by spaces or commas.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat" xml:space="preserve">
-    <value>'' is not a valid Float3 list for &lt;{0}&gt;.</value>
+    <value>'' is not valid for &lt;{0}&gt;. Expected groups of 3 numbers.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat2" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 list for &lt;{1}&gt;. Expected a multiple of 3 floats.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected groups of 3 numbers.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat3" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 list for &lt;{1}&gt;. Expected space-separated floats.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected numbers separated by spaces.</value>
   </data>
   <data name="FloatVector3_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 for &lt;{1}&gt;. Expected 3 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 3 numbers separated by spaces or commas.</value>
   </data>
   <data name="FloatVector4_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float4 for &lt;{1}&gt;. Expected 4 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 4 numbers separated by spaces or commas.</value>
   </data>
   <data name="ForceCloakKeepsAttachedModel_StaysDrawn" xml:space="preserve">
     <value>Hardpoint '{0}' attaches '{1}', which &lt;Force_Cloak_Ability&gt; leaves drawn.</value>
@@ -820,7 +820,7 @@
     <value>'{0}' is not a valid float for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
   </data>
   <data name="IntFloatTupleList_IsNotAValidInt" xml:space="preserve">
-    <value>'{0}' is not a valid int-float tuple list for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected pairs of a whole number and a number.</value>
   </data>
   <data name="IntFloatTupleList_IsNotAValidInteger" xml:space="preserve">
     <value>'{0}' is not a valid integer for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
@@ -1216,16 +1216,16 @@
     <value>The debugger connection failed.</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete" xml:space="preserve">
-    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s. Is a debug build running with its Lua debug server started (console command luadebug)?</value>
+    <value>The game at {0} did not accept the debugger within {1:0.#} s. Is a debug build running with its Lua debug server started (console command luadebug)?</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete2" xml:space="preserve">
-    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s.</value>
+    <value>The game at {0} did not accept the debugger within {1:0.#} s.</value>
   </data>
   <data name="LuaDebugConnection_GameClosedDebuggerConnection" xml:space="preserve">
     <value>The game closed the debugger connection.</value>
   </data>
   <data name="LuaDebugConnection_NoPacketFromGameS" xml:space="preserve">
-    <value>No packet from the game for {0:0.#} s; the connection is presumed lost.</value>
+    <value>No answer from the game for {0:0.#} s; the connection is presumed lost.</value>
   </data>
   <data name="LuaDebugSession_BreakAlreadyArmedWaitingNext" xml:space="preserve">
     <value>A break is already armed and waiting for the next Lua line.</value>
@@ -1288,13 +1288,13 @@
     <value>Global '{0}' overrides a symbol from a required file. Add ---@Override to suppress.</value>
   </data>
   <data name="LuaGlobalScope_RedundantRequire" xml:space="preserve">
-    <value>require("{0}") is redundant, it is already transitively included by require("{1}").</value>
+    <value>require("{0}") is redundant - require("{1}") already loads it.</value>
   </data>
   <data name="LuaGlobalScope_RequiredUnderTwoSpellings" xml:space="preserve">
     <value>require("{0}") runs '{1}' a second time: It is also required as '{2}', and the game loads a file once per spelling.</value>
   </data>
   <data name="LuaGlobalScope_UnusedRequire" xml:space="preserve">
-    <value>require("{0}") is unused - no exported globals are referenced.</value>
+    <value>require("{0}") is unused: This script uses nothing the file defines.</value>
   </data>
   <data name="LuaHover_CalledByGame" xml:space="preserve">
     <value>Called by the game</value>
@@ -2336,7 +2336,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Change {0} of {1} can't be staged: {2}</value>
   </data>
   <data name="StoryLayout_DroppedPositions" xml:space="preserve">
-    <value>Saved node positions that named a story file no longer matching exactly one thread were dropped - {0}. Those events are arranged automatically the next time their graph opens.</value>
+    <value>Saved node positions discarded - {0}. Those events are arranged automatically when their graph opens.</value>
   </data>
   <data name="StoryParamEnum_IsNotAValidValue" xml:space="preserve">
     <value>'{0}' is not a valid {1} value.</value>
@@ -2792,7 +2792,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is documented but untested - it may not work in the engine.</value>
   </data>
   <data name="UvSlotIndex_IsNotAValidUv" xml:space="preserve">
-    <value>'{0}' is not a valid UV slot index for &lt;{1}&gt;. Expected an integer in [0, 3]. {2} is the nearest valid value.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected a whole number from 0 to 3. {2} is the nearest valid value.</value>
   </data>
   <data name="ValueTypeHint_EnumOneValues" xml:space="preserve">
     <value>**Enum:** one of the values in `{0}`</value>

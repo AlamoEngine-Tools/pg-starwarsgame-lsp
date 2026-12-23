@@ -41,10 +41,7 @@ describe("a problem as the Problems view draws it", () => {
     });
 
     it("shows a source alone where there is no code", () => {
-        assert.equal(
-            problemDetail(problem({ source: "render-time" })),
-            "render-time",
-        );
+        assert.equal(problemDetail(problem({ source: "Preview" })), "Preview");
     });
 
     it("shows nothing where there is neither", () => {

@@ -6,7 +6,7 @@ import { model, openInPreview, openSceneSettings, press } from "./preview.js";
 import { inNewestWebview } from "./storyGraph.js";
 
 const NO_SOURCES =
-    "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.";
+    'The game\'s shaders are not used: The .fx shader sources are not set up. The command "EaWEdit: Set Up Base Shader Sources" sets them up.';
 
 /** The Renderer switch's positions and which one is active. Run inside the preview. */
 async function renderer(): Promise<{ labels: string[]; active: string }> {

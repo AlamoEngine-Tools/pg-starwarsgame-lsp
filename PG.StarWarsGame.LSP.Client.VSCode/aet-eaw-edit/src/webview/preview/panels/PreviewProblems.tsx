@@ -25,7 +25,7 @@ export function PreviewProblems({
         key: String(i),
         level: problemLook(problem.severity).tone,
         message: problem.message,
-        source: problem.diagnosticId ? SERVER_SOURCE : l10n.t("render-time"),
+        source: problem.diagnosticId ? SERVER_SOURCE : l10n.t("Preview"),
         code: problem.diagnosticId ?? null,
         place: problem.hardpointId ?? null,
         file: null,

@@ -368,11 +368,7 @@ function meshPanel(
             extras.alamoVertexFormat ?? l10n.t("unknown"),
         ),
         text(l10n.t("Skinning"), extras.alamoSkinning ?? l10n.t("unknown")),
-        text(
-            l10n.t("Archetype"),
-            spec.archetype,
-            archetypeHint(spec.archetype),
-        ),
+        text(l10n.t("Drawn as"), spec.archetype, archetypeHint(spec.archetype)),
         text(l10n.t("Blend"), spec.blend),
         text(
             l10n.t("Faction colour"),

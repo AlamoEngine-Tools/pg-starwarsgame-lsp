@@ -257,14 +257,14 @@ export class MaterialBinder {
                     shader === undefined
                         ? sentence(
                               l10n.t(
-                                  "A shader: Sampler '{0}' is still waiting for '{1}'.",
+                                  "Texture '{1}' of '{0}' has not loaded.",
                                   sampler,
                                   file,
                               ),
                           )
                         : sentence(
                               l10n.t(
-                                  "{0}: Sampler '{1}' is still waiting for '{2}'.",
+                                  "{0}: Texture '{2}' of '{1}' has not loaded.",
                                   shader,
                                   sampler,
                                   file,
@@ -277,13 +277,13 @@ export class MaterialBinder {
                     shader === undefined
                         ? sentence(
                               l10n.t(
-                                  "A shader: Sampler '{0}' has no texture on this sub-mesh.",
+                                  "No texture is set for '{0}' on this sub-mesh.",
                                   sampler,
                               ),
                           )
                         : sentence(
                               l10n.t(
-                                  "{0}: Sampler '{1}' has no texture on this sub-mesh.",
+                                  "{0}: No texture is set for '{1}' on this sub-mesh.",
                                   shader,
                                   sampler,
                               ),
