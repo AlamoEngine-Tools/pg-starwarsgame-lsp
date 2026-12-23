@@ -234,8 +234,8 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
                 try
                 {
-                    var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(path, ct);
-                    await _indexService.UpdateDocumentAsync(uri, text, 0, ct);
+                    await _indexService.UpdateFromDiskAsync(uri,
+                        token => _fileHelper.FileSystem.File.ReadAllTextAsync(path, token), ct);
                 }
                 catch (Exception ex)
                 {

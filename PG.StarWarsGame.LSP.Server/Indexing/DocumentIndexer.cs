@@ -108,9 +108,12 @@ public sealed class DocumentIndexer
         {
             await Parallel.ForEachAsync(files, options, async (file, token) =>
             {
-                var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(file, token);
                 var uri = _fileHelper.PathToFileUri(file);
-                await _indexService.UpdateDocumentAsync(uri, text, 0, token);
+                if (IsOpen(uri, out var open))
+                    await _indexService.UpdateDocumentAsync(uri, open.Text, open.Version, token);
+                else
+                    await _indexService.UpdateFromDiskAsync(uri,
+                        stop => _fileHelper.FileSystem.File.ReadAllTextAsync(file, stop), token);
                 var done = Interlocked.Increment(ref indexed);
                 progress?.Invoke(done, files.Count);
             });
@@ -167,7 +170,7 @@ public sealed class DocumentIndexer
         var validSnapshotHashes = new Dictionary<string, string>(DocumentUris.Comparer);
 
         // Collect per-layer results for snapshot writing after the bulk update.
-        var layerResults = new List<(ProjectLayer Layer, List<(string RelPath, string AbsUri, string Hash)> Entries)>();
+        var layerResults = new List<(ProjectLayer Layer, List<LayerFile> Entries)>();
 
         using (_indexService.BeginBulkUpdate())
         {
@@ -228,7 +231,7 @@ public sealed class DocumentIndexer
                     foreach (var cached in snapshot.Files) cacheHits[cached.RelativePath] = cached;
                 }
 
-                var layerEntries = new ConcurrentBag<(string RelPath, string AbsUri, string Hash)>();
+                var layerEntries = new ConcurrentBag<LayerFile>();
 
                 await Parallel.ForEachAsync(files, options, async (file, token) =>
                 {
@@ -238,11 +241,17 @@ public sealed class DocumentIndexer
                         : file;
 
                     var (hash, text) = ProjectFileHasher.ReadAndHash(file, _fileHelper.FileSystem);
-                    layerEntries.Add((relPath, uri, hash));
+                    layerEntries.Add(new LayerFile(relPath, uri, hash, ContentHasher.Hash(text)));
 
-                    if (cacheHits is not null
-                        && cacheHits.TryGetValue(relPath, out var cachedEntry)
-                        && cachedEntry.ContentHash == hash)
+                    if (IsOpen(uri, out var open))
+                    {
+                        // Not from the disk, and not from the snapshot of it. Read again all the same:
+                        // what a registry or a layer says of the file may have changed.
+                        await _indexService.UpdateDocumentAsync(uri, open.Text, open.Version, token);
+                    }
+                    else if (cacheHits is not null
+                             && cacheHits.TryGetValue(relPath, out var cachedEntry)
+                             && cachedEntry.ContentHash == hash)
                     {
                         _indexService.InjectDocument(ProjectIndexSerializer.FromEntry(cachedEntry, uri));
                         // Injecting skips the parser, so anything the parse publishes ELSEWHERE
@@ -253,7 +262,7 @@ public sealed class DocumentIndexer
                     }
                     else
                     {
-                        await _indexService.UpdateDocumentAsync(uri, text, 0, token);
+                        await _indexService.UpdateFromDiskAsync(uri, _ => Task.FromResult(text), token);
                     }
 
                     var done = Interlocked.Increment(ref indexed);
@@ -296,7 +305,7 @@ public sealed class DocumentIndexer
             var snapshotFiles = entries
                 .Select(e =>
                 {
-                    if (_indexService.Current.Documents.TryGetValue(e.AbsUri, out var doc))
+                    if (_indexService.Current.Documents.TryGetValue(e.AbsUri, out var doc) && IsOfTheFile(doc, e))
                         return ProjectIndexSerializer.ToEntry(
                             e.RelPath, e.Hash, doc, CaptureParserState(e.RelPath, e.AbsUri));
                     return null;
@@ -308,7 +317,10 @@ public sealed class DocumentIndexer
             var newSnapshot = new ProjectIndexSnapshot
             {
                 SchemaVersion = ProjectIndexSnapshot.CurrentSchemaVersion,
-                OverallHash = overallHash,
+                // Of the files it holds. With one left out it is not the layer's own, so the next load
+                // that has the missing file writes the snapshot again.
+                OverallHash = ProjectFileHasher.ComputeProjectHash(
+                    snapshotFiles.Select(f => (f.RelativePath, f.ContentHash))),
                 // Superseded by CrossLayerFingerprint; written empty so the Key stays append-only.
                 DependencyHashes = [],
                 Files = snapshotFiles,
@@ -322,6 +334,25 @@ public sealed class DocumentIndexer
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation("Document indexer: bulk-index complete, {Indexed} file(s)", indexed);
         return indexed;
+    }
+
+    /// <summary>
+    ///     Whether an editor has the file open. Its text is then the one to read, at its version: the file
+    ///     on disk is what was last saved.
+    /// </summary>
+    private bool IsOpen(string uri, out TrackedDocument open)
+    {
+        return _workspaceHost.TryGet(_fileHelper.NormalizeUri(uri), out open);
+    }
+
+    /// <summary>
+    ///     Whether the document in the index is what the file on disk parses to. An editor may hold another
+    ///     text, or have come to one since the load read the file. One taken from a snapshot has no hash of
+    ///     its text: it was taken because the file is the one the snapshot was made of.
+    /// </summary>
+    private static bool IsOfTheFile(DocumentIndex document, LayerFile file)
+    {
+        return document.ContentHash is null || document.ContentHash == file.TextHash;
     }
 
     /// <summary>
@@ -354,4 +385,7 @@ public sealed class DocumentIndexer
         var idx = normalizedPath.LastIndexOf('/');
         return idx < 0 ? string.Empty : normalizedPath[..idx];
     }
+
+    /// <summary>A file of a layer as the load read it: the hash of its bytes and the hash of its text.</summary>
+    private sealed record LayerFile(string RelPath, string AbsUri, string Hash, long TextHash);
 }

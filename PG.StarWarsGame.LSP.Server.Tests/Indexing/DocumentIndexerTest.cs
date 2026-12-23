@@ -1026,7 +1026,7 @@ public sealed class DocumentIndexerTest
 
     /// <summary>A project that reads <c>ws/data/xml</c>, where one file is, and an indexer over it.</summary>
     private static (DocumentIndexer Indexer, WorkspaceConfiguration Config, string Kept, string Left) OverOneFolder(
-        FakeGameIndexService svc, bool layered, IGameWorkspaceHost? host = null)
+        IGameIndexService svc, bool layered, IGameWorkspaceHost? host = null, IProjectIndexCache? cache = null)
     {
         var root = Root("ws");
         var xmlDir = Path.Combine(root, "data", "xml");
@@ -1042,7 +1042,7 @@ public sealed class DocumentIndexerTest
             ? ConfigWithLayer(xmlDir, Path.Combine(root, "mod.pgproj").Replace('\\', '/'))
             : new WorkspaceConfiguration([xmlDir], [], [], [], null);
         var (indexer, registrar) = Build(fs, svc, new FileTypeRegistry(), new SchemaProviderBuilder().Build(),
-            null, new LuaApiSchemaProvider([]), host, new FakeParser());
+            cache, new LuaApiSchemaProvider([]), host, new FakeParser());
         registrar.Register(config, [root], BaselineIndex.Empty);
         return (indexer, config, kept, left);
     }
@@ -1088,6 +1088,97 @@ public sealed class DocumentIndexerTest
         await indexer.IndexAsync(config, CancellationToken.None);
 
         Assert.Empty(svc.Removals);
+    }
+
+    // ── what an editor holds, or held ─────────────────────────────────────────
+    //
+    // A load read every file at version 0, which lost against the version an editor had left. A file
+    // opened once in the session was not read again when a registry came to list it, and one that is
+    // open was not either.
+
+    private const string OnDisk = "<Root/>";
+
+    /// <summary>The real index, over a parser that keeps the text and reads one more input.</summary>
+    private static GameIndexService RealIndex(TextParser parser)
+    {
+        var files = new FileHelper(new MockFileSystem());
+        return new GameIndexService(files, [parser], NullLogger<GameIndexService>.Instance,
+            new ProjectLayerMap(files), DistinctObjectNameHash.Instance);
+    }
+
+    private static (int Version, string Text, long? Inputs) Held(GameIndexService svc, string path)
+    {
+        var document = svc.Current.Documents[UriOf(path)];
+        return (document.Version, Assert.Single(document.Symbols).Id, document.ParseInputs);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexAsync_ReadsAFileAgain_ThatAnEditorHadOpen(bool layered)
+    {
+        var parser = new TextParser();
+        var svc = RealIndex(parser);
+        var (indexer, config, kept, _) = OverOneFolder(svc, layered);
+        await svc.UpdateDocumentAsync(UriOf(kept), OnDisk, 5, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Equal((5, OnDisk, 7), Held(svc, kept));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexAsync_ReadsAnOpenDocumentAgain_FromItsEditor(bool layered)
+    {
+        var parser = new TextParser();
+        var svc = RealIndex(parser);
+        var host = new FakeGameWorkspaceHost();
+        var (indexer, config, kept, _) = OverOneFolder(svc, layered, host);
+        host.AddOrUpdate(UriOf(kept), "UNSAVED", 3);
+        await svc.UpdateDocumentAsync(UriOf(kept), "UNSAVED", 3, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Equal((3, "UNSAVED", 7), Held(svc, kept));
+    }
+
+    // A snapshot says what the files on disk parse to. An unsaved text filed under the saved file's hash
+    // would be served at the next start.
+    [Fact]
+    public async Task IndexAsync_LeavesAnUnsavedTextOutOfTheSnapshot_AndAddsTheFileOnceItIsClosed()
+    {
+        var svc = RealIndex(new TextParser());
+        var host = new FakeGameWorkspaceHost();
+        var cache = new FakeProjectIndexCache();
+        var (indexer, config, kept, _) = OverOneFolder(svc, true, host, cache);
+        host.AddOrUpdate(UriOf(kept), "UNSAVED", 3);
+
+        await indexer.IndexAsync(config, CancellationToken.None);
+        Assert.Empty(Assert.Single(cache.Saved).Value.Files);
+
+        host.Remove(UriOf(kept));
+        await indexer.IndexAsync(config, CancellationToken.None);
+        var saved = Assert.Single(Assert.Single(cache.Saved).Value.Files);
+        Assert.Equal(OnDisk, Assert.Single(saved.Document.Symbols).Id);
+    }
+
+    [Fact]
+    public async Task IndexAsync_AnOpenDocument_IsNotReplacedByTheSnapshot()
+    {
+        var svc = RealIndex(new TextParser());
+        var host = new FakeGameWorkspaceHost();
+        var cache = new FakeProjectIndexCache();
+        var (indexer, config, kept, _) = OverOneFolder(svc, true, host, cache);
+        await indexer.IndexAsync(config, CancellationToken.None);
+        host.AddOrUpdate(UriOf(kept), "UNSAVED", 3);
+
+        await indexer.IndexAsync(config, CancellationToken.None);
+
+        Assert.Equal((3, "UNSAVED", 0), Held(svc, kept));
     }
 
     // ── WorkspaceHost stays open-documents-only ───────────────────────────────
@@ -1226,6 +1317,28 @@ public sealed class DocumentIndexerTest
         public ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version, CancellationToken ct)
         {
             throw new NotSupportedException();
+        }
+    }
+
+    /// <summary>Names a symbol after the text, and reads one input besides it.</summary>
+    private sealed class TextParser : IGameDocumentParser
+    {
+        public long Inputs { get; set; }
+
+        public bool CanParse(string ext)
+        {
+            return ext.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version, CancellationToken ct)
+        {
+            var symbol = new GameSymbol(text, GameSymbolKind.XmlObject, "Unit", new FileOrigin(uri, 1, null), null);
+            return ValueTask.FromResult(new DocumentIndex(uri, version, [symbol], []));
+        }
+
+        public long ParseInputs(string documentUri)
+        {
+            return Inputs;
         }
     }
 

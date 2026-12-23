@@ -17,22 +17,16 @@ public static class ClosedDocuments
     ///     Never remove and then add again: the removal is applied by the bulk merge while the new
     ///     parse runs asynchronously, and whichever lands last wins - a removal landing last deleted the
     ///     document's symbols from the index. The update alone skips the parse when the buffer already
-    ///     matched the disk, the usual case for a file viewed and not edited, and carries the current
-    ///     version so a reverted unsaved edit is not dropped as stale.
+    ///     matched the disk, the usual case for a file viewed and not edited.
     /// </remarks>
     public static async Task RestoreFromDiskAsync(this IGameIndexService index, IFileHelper fileHelper, string uri,
         CancellationToken ct)
     {
         var localPath = fileHelper.FileUriToPath(fileHelper.NormalizeUri(uri));
         if (localPath is not null && fileHelper.FileSystem.File.Exists(localPath))
-        {
-            var version = index.Current.Documents.GetValueOrDefault(uri)?.Version ?? 0;
-            var text = await fileHelper.FileSystem.File.ReadAllTextAsync(localPath, ct);
-            await index.UpdateDocumentAsync(uri, text, version, ct);
-        }
+            await index.UpdateFromDiskAsync(uri, token => fileHelper.FileSystem.File.ReadAllTextAsync(localPath, token),
+                ct);
         else
-        {
             index.RemoveDocument(uri);
-        }
     }
 }

@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
-import { findings, openFile, serverReady } from "../protocol.js";
+import { findings, insertLineAfter, openFile, revertAndClose, serverReady } from "../protocol.js";
 
 const mod = "C:\\temp\\aet-test-PRJ-reload\\Mod";
 const xml = path.join(mod, "Data", "XML");
@@ -47,9 +47,20 @@ async function referencesToTarget(): Promise<string[]> {
 
 const fromTheLibrary = (file: string) => /[\\/]Library[\\/]/i.test(file);
 
+/**
+ * What an author does before listing a file: it was open and was edited. The index holds it from then on at the
+ * version the editor gave it, and a load has to replace it all the same.
+ */
+async function editAndClose(file: string): Promise<void> {
+    await insertLineAfter(file, 0, "<!-- not saved -->");
+    await revertAndClose(file);
+}
+
 describe("PRJ-34", () => {
     before(async () => {
         await serverReady();
+        await editAndClose(path.join(xml, "E2E_Reload_Unlisted.xml"));
+        await editAndClose(path.join(xml, "E2E_Reload_Listed.xml"));
         await openFile(refers);
         await until("E2E_Reload_Unlisted_Unit", true, "The unit of the file no registry lists is known at the start");
     });

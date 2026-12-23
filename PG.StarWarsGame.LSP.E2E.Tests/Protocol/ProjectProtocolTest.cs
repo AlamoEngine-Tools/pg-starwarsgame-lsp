@@ -98,6 +98,15 @@ public sealed class ReloadProtocolTest(ReloadFixture fixture) : IClassFixture<Re
         return string.Join("; ", document.Diagnostics.Select(d => d.Message));
     }
 
+    // What an author does before listing a file: it was open and was edited. The index holds it from then
+    // on at the version the editor gave it, and a load has to replace it all the same.
+    private async Task EditAndCloseAsync(string file)
+    {
+        var document = await ProtocolDocument.OpenAsync(fixture, Mod("Data", "XML", file));
+        await document.ReplaceAsync(document.Text + "<!-- not saved -->\n");
+        document.Close();
+    }
+
     // Three changes that each reload the project, and what the index must hold after each. Every one
     // is checked whatever the others did, so one run says which of the three hold.
     [Fact]
@@ -112,6 +121,8 @@ public sealed class ReloadProtocolTest(ReloadFixture fixture) : IClassFixture<Re
         Assert.False(Unresolves(refers.Diagnostics, "E2E_Reload_Listed_Unit"),
             "Before any change the unit of the listed file is unknown: " + Said(refers));
         var failed = new List<string>();
+        await EditAndCloseAsync("E2E_Reload_Unlisted.xml");
+        await EditAndCloseAsync("E2E_Reload_Listed.xml");
 
         // A file that was in the folder all along is listed: the game loads it now.
         var listing = await File.ReadAllTextAsync(registry, ct);

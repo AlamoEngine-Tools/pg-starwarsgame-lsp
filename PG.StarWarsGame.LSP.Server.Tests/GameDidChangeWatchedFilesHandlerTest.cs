@@ -472,6 +472,23 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         Assert.Contains(spy.Updates, u => u is { Uri: "file:///c:/data/units.xml", Text: freshContent });
     }
 
+    // Read at version 0, the changed file lost against the version an editor had left in the index.
+    [Fact]
+    public async Task Handle_ChangedFile_ThatAnEditorHadOpen_ReplacesWhatTheEditorLeft()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\data\units.xml"] = new("<Fresh/>")
+        });
+        var spy = new FakeGameIndexService();
+        await spy.UpdateDocumentAsync("file:///c:/data/units.xml", "<Edited/>", 5, CancellationToken.None);
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed(XmlUri), CancellationToken.None);
+
+        Assert.Equal(("file:///c:/data/units.xml", "<Fresh/>", 5), spy.Updates[^1]);
+    }
+
     // ── the scan's question ────────────────────────────────────────────────────
     //
     // The client watches every XML and script file of the folder. A changed file a fresh start would

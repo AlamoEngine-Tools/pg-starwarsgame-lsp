@@ -29,11 +29,21 @@ public interface IGameIndexService
     }
 
     /// <summary>
+    ///     Indexes a file that no editor has open, from the text it has on disk: during a load, after a
+    ///     change the client watched, and when a document closes. Such a text has no version of its own:
+    ///     it replaces whatever an editor left in the index, and the document keeps the version it has.
+    ///     It is dropped when an editor wrote the document since <paramref name="read" /> was called: that
+    ///     text is the newer one. Hence the reading is handed in and not the text.
+    /// </summary>
+    Task UpdateFromDiskAsync(string uri, Func<CancellationToken, Task<string>> read, CancellationToken ct);
+
+    /// <summary>
     ///     Applies a pre-built <see cref="DocumentIndex" /> (e.g. from a project index cache) without
     ///     re-parsing. All symbol/reference data is preserved as-is;
     ///     <see cref="DocumentIndex.LayerRank" /> and <see cref="DocumentIndex.LayerName" /> are
     ///     re-stamped from the live layer map when one is registered (snapshot ranks go stale when
     ///     the dependency graph changes between sessions) and preserved only in map-less setups.
+    ///     The version is the one the document has, as for a text from disk: a snapshot holds none.
     /// </summary>
     void InjectDocument(DocumentIndex document);
 
