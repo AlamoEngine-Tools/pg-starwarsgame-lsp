@@ -10,6 +10,7 @@ using PG.StarWarsGame.Files.MEG.Services;
 using PG.StarWarsGame.Files.MTD.Services;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Preview;
+using PG.StarWarsGame.LSP.Schema.Versioning;
 using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Preview;
@@ -76,6 +77,31 @@ public sealed class ServerConfiguratorRegistrationTest
         using var provider = BuildProvider();
 
         Assert.NotNull(provider.GetRequiredService<IHashingService>());
+    }
+
+    /// <summary>
+    ///     A start waits for the listing of releases before it indexes. On the client's default the
+    ///     wait on a network that swallows the request is 100 seconds.
+    /// </summary>
+    [Fact]
+    public void TheReleaseLookup_GivesUpAfterItsOwnTimeout()
+    {
+        using var provider = BuildProvider();
+
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(SchemaReleaseResolver));
+
+        Assert.Equal(SchemaReleaseResolver.LookupTimeout, client.Timeout);
+    }
+
+    /// <summary>The start waits for the Lua stubs as well, one request after another.</summary>
+    [Fact]
+    public void TheLuaStubs_GiveUpAfterTheSameTimeout()
+    {
+        using var provider = BuildProvider();
+
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("LuaSchema");
+
+        Assert.Equal(SchemaReleaseResolver.LookupTimeout, client.Timeout);
     }
 
     /// <summary>The MTD reader is what the icon pipeline is built on; it depends on that hashing.</summary>

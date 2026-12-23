@@ -10,6 +10,7 @@ namespace PG.StarWarsGame.LSP.Assets.Models;
 ///     How a bone orients itself towards the camera or the light. Mirrors the engine's
 ///     <c>BillboardType</c>; the ordinals are the values stored in the <c>0x206</c> bone chunk.
 /// </summary>
+[PublicAPI]
 public enum AlamoBillboardType
 {
     Disable = 0,
@@ -209,6 +210,7 @@ public sealed record AlamoMesh(
 }
 
 /// <summary>What kind of light a light object is.</summary>
+[PublicAPI]
 public enum AlamoLightType
 {
     Omni = 0,

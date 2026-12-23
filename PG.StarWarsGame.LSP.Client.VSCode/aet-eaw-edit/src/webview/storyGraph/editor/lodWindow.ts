@@ -34,7 +34,7 @@ export function createLodWindow(
     const { branchIndex, branchOfNodeId, edgeBranchFrom } = branches;
     const { connectionKey, decorateFromSim } = nodeOps;
 
-    // Visible graph-coordinate rectangle, expanded by `margin` × its size so nodes just off-screen
+    // Visible graph-coordinate rectangle, expanded by `margin` x its size so nodes just off-screen
     // are already mounted before they scroll in.
     const viewportRect = (
         margin: number,
@@ -218,7 +218,7 @@ export function createLodWindow(
     };
 
     // Reconcile the mounted set to the current viewport (windowed mode only): zoomed out past
-    // K_DETAIL → unmount everything and show the overview; zoomed in → mount just the visible
+    // K_DETAIL -> unmount everything and show the overview; zoomed in -> mount just the visible
     // screenful (+margin) and unmount what scrolled away. Coalesced via scheduleReconcile.
     let reconciling = false;
     let reconcilePending = false;

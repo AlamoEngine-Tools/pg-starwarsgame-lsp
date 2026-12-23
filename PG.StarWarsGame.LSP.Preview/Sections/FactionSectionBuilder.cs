@@ -3,8 +3,6 @@
 
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -19,14 +17,14 @@ public sealed class FactionSectionBuilder(ISchemaProvider schema, IVariantTagSou
     private const string FactionsKey = "previewFactions";
 
     /// <summary>
-    ///     Every indexed faction's colours.
+    ///     Every indexed faction's colours, resolved once per snapshot and shared by every scene built
+    ///     from it.
     /// </summary>
     /// <remarks>
     ///     All of them travel, not just the object's own. The preview lets an author try a unit in any
     ///     faction's colours and compare two side by side, and shipping the whole set makes that a
     ///     local switch rather than a round trip each time.
     /// </remarks>
-    /// <summary>The factions of a snapshot, resolved once per snapshot and shared by every scene built from it.</summary>
     public List<PreviewFaction> Factions(GameIndex index)
     {
         return index.Derived(FactionsKey, i => BuildFactions(i, new EffectiveObjectResolver(i, schema, tagSource)));
@@ -61,8 +59,7 @@ public sealed class FactionSectionBuilder(ISchemaProvider schema, IVariantTagSou
             factions.Add(new PreviewFaction(
                 effective.ObjectId,
                 PreviewTagReader.Colour(effective, "Color"),
-                PreviewTagReader.Colour(effective, "No_Colorization_Color"),
-                PreviewTagReader.Colour(effective, "Display_Font_Color")));
+                PreviewTagReader.Colour(effective, "No_Colorization_Color")));
         }
 
         return factions;

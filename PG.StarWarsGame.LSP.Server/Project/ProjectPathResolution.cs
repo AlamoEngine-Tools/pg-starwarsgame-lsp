@@ -39,6 +39,8 @@ internal static class ProjectPathResolution
     ///     path with more <c>..</c> than depth lands at the root instead of walking out of the
     ///     workspace. Both callers relied on that; it is preserved rather than corrected, because
     ///     the alternative is a resolver that can reach arbitrary files from a crafted project file.
+    ///     A share keeps its server and its name whatever is walked: <c>//server/share</c> is the root
+    ///     of every path on it, and both slashes are what tells it from a folder named server.
     /// </remarks>
     /// <param name="directory">The base, already in forward-slash form. Empty means "here".</param>
     /// <param name="candidate">The path to resolve, already in forward-slash form.</param>
@@ -46,7 +48,9 @@ internal static class ProjectPathResolution
     {
         var basePath = string.IsNullOrEmpty(directory) ? "." : directory;
         var segments = new List<string>(basePath.Split('/', StringSplitOptions.RemoveEmptyEntries));
-        var basePrefix = basePath.StartsWith('/') ? "/" : string.Empty;
+        var share = basePath.StartsWith("//", StringComparison.Ordinal);
+        var basePrefix = share ? "//" : basePath.StartsWith('/') ? "/" : string.Empty;
+        var root = share ? Math.Min(2, segments.Count) : 0;
 
         foreach (var segment in candidate.Split('/', StringSplitOptions.RemoveEmptyEntries))
             switch (segment)
@@ -54,7 +58,7 @@ internal static class ProjectPathResolution
                 case ".":
                     continue;
                 case "..":
-                    if (segments.Count > 0)
+                    if (segments.Count > root)
                         segments.RemoveAt(segments.Count - 1);
                     break;
                 default:
@@ -65,7 +69,7 @@ internal static class ProjectPathResolution
         return basePrefix + string.Join('/', segments);
     }
 
-    /// <summary>A POSIX root, or a Windows drive letter.</summary>
+    /// <summary>A POSIX root, a share, or a Windows drive letter.</summary>
     public static bool IsRooted(string path)
     {
         if (path.StartsWith('/'))

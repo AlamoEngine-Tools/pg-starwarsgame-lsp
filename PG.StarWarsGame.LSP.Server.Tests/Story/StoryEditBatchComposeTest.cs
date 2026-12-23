@@ -3,10 +3,8 @@
 
 using System.Collections.Immutable;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
-using PG.StarWarsGame.LSP.Server.Story;
 using static PG.StarWarsGame.LSP.Server.Tests.Story.StoryCommandTestFixtures;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Story;
@@ -25,21 +23,6 @@ public sealed class StoryEditBatchComposeTest
                 c => c.TextDocumentEdit!.TextDocument.Uri.ToString(),
                 c => c.TextDocumentEdit!.Edits.Single().NewText,
                 DocumentUris.Comparer);
-    }
-
-    /// <summary>
-    ///     The one that composes what is written - with Edit mode off it must refuse and, critically,
-    ///     compose no edit.
-    /// </summary>
-    [Fact]
-    public async Task StoryEditingOff_ReturnsDisabledMessage_AndAppliesNothing()
-    {
-        var result = await Composer(storyEditing: false)
-            .ComposeAsync(Subject, Staged(Cmd("setPerpetual", eventName: "Start", flag: true)), CancellationToken.None);
-
-        Assert.False(result.Success);
-        Assert.Equal(ResxMessageCatalog.Server("en").Format(StoryEditingFeature.DisabledKey), result.Error);
-        Assert.Null(result.Edit);
     }
 
     [Fact]
@@ -72,7 +55,7 @@ public sealed class StoryEditBatchComposeTest
     {
         var result = await Composer().ComposeAsync(Subject, Staged(
                 Cmd("setPerpetual", eventName: "Start", flag: true), // valid
-                Cmd("deleteEvent", eventName: "Ghost")), // invalid → aborts the batch
+                Cmd("deleteEvent", eventName: "Ghost")), // invalid -> aborts the batch
             CancellationToken.None);
 
         Assert.False(result.Success);

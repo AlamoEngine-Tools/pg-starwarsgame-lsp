@@ -22,6 +22,7 @@ public sealed record DossierBinding(string Kind, string Id, bool Self = true);
 /// <summary>One entry of a path, with what it binds.</summary>
 /// <param name="Id">The entry's id.</param>
 /// <param name="Binds">What it binds: the kinds it is of, and what it stands for besides.</param>
+// ReSharper disable once NotAccessedPositionalProperty.Global - names the step in a failed test's message.
 public sealed record DossierStep(string Id, IReadOnlyList<DossierBinding> Binds)
 {
     /// <summary>The kinds the entry is of itself.</summary>
@@ -132,6 +133,8 @@ public sealed record DossierExclusion
     public string Root { get; }
     public string Node { get; }
     public string Key { get; }
+
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global - required, for the next reader; nothing reads it back.
     public string Reason { get; }
 }
 

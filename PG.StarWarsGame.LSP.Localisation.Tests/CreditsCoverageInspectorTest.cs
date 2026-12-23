@@ -42,6 +42,9 @@ public sealed class CreditsCoverageInspectorTest
         var problem = Assert.Single(CreditsCoverageInspector.Inspect(rows, Languages));
         Assert.Equal("GERMAN", problem.Language);
         Assert.Equal("Sprecher", problem.Label);
+        Assert.Equal(
+            "In GERMAN, the heading 'Sprecher' has no names under it. Leaving the heading empty too skips the whole section.",
+            CreditsCoverageInspector.Message(problem.Language, problem.Label, TestCatalogues.English));
     }
 
     // The user's case: a German dub recorded with fewer actors is a shorter list, not a broken one.

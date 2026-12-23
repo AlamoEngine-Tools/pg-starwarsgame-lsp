@@ -9,7 +9,9 @@ public sealed class BooleanValueProposalProvider : IXmlValueProposalProvider
 {
     private static readonly IReadOnlyList<ValueProposal> AllProposals =
     [
+        // file content, not UI
         new() { Label = "True" },
+        // file content, not UI
         new() { Label = "False" }
     ];
 

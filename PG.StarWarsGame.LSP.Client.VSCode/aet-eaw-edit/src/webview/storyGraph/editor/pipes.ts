@@ -28,9 +28,9 @@ export function installPipes(
     const { saveAllPositions } = model;
     const { scheduleReconcile } = lodWindow;
 
-    // Edge gestures. Creating: event→event becomes a new OR-line prereq, event→AND-junction joins
-    // that AND-line, event→staging-junction (a local-only AND/OR node the user dropped from the
-    // palette) just wires up locally with no server command yet, staging-junction→event is the
+    // Edge gestures. Creating: event->event becomes a new OR-line prereq, event->AND-junction joins
+    // that AND-line, event->staging-junction (a local-only AND/OR node the user dropped from the
+    // palette) just wires up locally with no server command yet, staging-junction->event is the
     // commit gesture (AND: every accumulated source becomes one new AND-line via addPrereqGroup;
     // OR: one new prereq line per source via addPrereqAlternatives - atomically either way, then
     // the staging node is discarded and the real server-synthesized junction arrives with the

@@ -36,7 +36,7 @@ public static class ObjectAbilities
     }
 
     /// <summary>Every ability type on the object, from every ability block it effectively has.</summary>
-    public static IReadOnlySet<string> TypesOf(EffectiveObject obj)
+    private static IReadOnlySet<string> TypesOf(EffectiveObject obj)
     {
         return new HashSet<string>(TypesInOrder(obj), StringComparer.OrdinalIgnoreCase);
     }

@@ -15,8 +15,6 @@ import {
     DEFAULT_ELEVATION_DEGREES,
     FIELD_OF_VIEW,
 } from "./framing";
-import { alamoNodeName } from "./skeleton";
-import { resolveBoneId } from "./boneIds";
 import { drawnBounds, isOverlay, isShadowVolume } from "./modelBounds";
 import { type PresetView } from "./viewportTypes";
 import { type ViewportContext } from "./viewportContext";
@@ -180,36 +178,6 @@ export class CameraRig {
     }
 
     /**
-     * Puts the camera where the model's own authored camera stands, looking where it looks.
-     *
-     * Placed from the camera's own BONE NODES rather than from the coordinates the server sent.
-     * Both describe the same point, but the bone is already in the scene and has been through
-     * exactly the transform the geometry went through - including the root's Z-up to Y-up rotation,
-     * which is the one thing certain to be got wrong if it is applied a second time by hand. A shot
-     * a quarter turn out looks like a broken camera rather than a broken conversion.
-     *
-     * @returns false when the model does not carry that bone pair, so the caller can say so.
-     */
-    applyModelCamera(name: string): boolean {
-        const eye = this.boneNodeFor(name);
-        const at = this.boneNodeFor(`${name}.Target`);
-
-        if (eye === undefined || at === undefined) {
-            return false;
-        }
-
-        eye.updateWorldMatrix(true, false);
-        at.updateWorldMatrix(true, false);
-
-        this.applyCameraPose(
-            new THREE.Vector3().setFromMatrixPosition(eye.matrixWorld),
-            new THREE.Vector3().setFromMatrixPosition(at.matrixWorld),
-        );
-
-        return true;
-    }
-
-    /**
      * Points the camera at a place, from a place.
      *
      * The one path every framing goes through - the presets, the model's own camera and the
@@ -278,31 +246,6 @@ export class CameraRig {
     setDrawDistance(multiplier: number): void {
         this.drawDistance = multiplier;
         this.applyClipPlanes(this.boundingSphere(), this.fitDistance);
-    }
-
-    /**
-     * The scene node for any way of naming a bone.
-     *
-     * The one place a name becomes a node. It used to be three different places with three
-     * different rules - a lowercased map for cameras, a canonical-id map for the animation tracks,
-     * a stripped-name lookup for the row chain - and a key that suited one of them matched nothing
-     * in the others. `resolveBoneId` knows the fallbacks; nothing else needs to.
-     */
-    private boneNodeFor(key: string): THREE.Object3D | undefined {
-        const hull = this.context.assembly.hull();
-
-        if (hull === null) {
-            return undefined;
-        }
-
-        const byId = new Map(
-            [...hull.bonesByIndex.values()].map(
-                (node) => [alamoNodeName(node), node] as const,
-            ),
-        );
-        const id = resolveBoneId(byId.keys(), key);
-
-        return id === undefined ? undefined : byId.get(id);
     }
 
     /**

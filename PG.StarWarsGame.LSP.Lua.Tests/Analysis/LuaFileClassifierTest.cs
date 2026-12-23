@@ -2,9 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
@@ -15,7 +13,6 @@ public sealed class LuaFileClassifierTest
     private const string DependencyUri = "file:///mod/data/scripts/miscellaneous/heroplansonly.lua";
     private const string StandaloneA = "file:///mod/data/scripts/ai/plan_a.lua";
     private const string StandaloneB = "file:///mod/data/scripts/ai/plan_b.lua";
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     private static DocumentIndex MakeDoc(string uri, params string[] requireArgs)
     {
@@ -37,7 +34,7 @@ public sealed class LuaFileClassifierTest
     public void GetTier_UriUnderLibraryDirectory_ReturnsLibrary()
     {
         var docs = MakeDocs((LibraryUri, MakeDoc(LibraryUri)));
-        var tier = LuaFileClassifier.GetTier(LibraryUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(LibraryUri, docs);
         Assert.Equal(LuaFileTier.Library, tier);
     }
 
@@ -48,18 +45,18 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA)));
-        var tier = LuaFileClassifier.GetTier(LibraryUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(LibraryUri, docs);
         Assert.Equal(LuaFileTier.Library, tier);
     }
 
     [Fact]
     public void GetTier_LibraryUri_IsLibraryEvenIfOthersAlsoRequireIt()
     {
-        // Library path takes precedence over "required by others" → still Library
+        // Library path takes precedence over "required by others" -> still Library
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA, "pgstatemachine")));
-        var tier = LuaFileClassifier.GetTier(LibraryUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(LibraryUri, docs);
         Assert.Equal(LuaFileTier.Library, tier);
     }
 
@@ -69,7 +66,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (DependencyUri, MakeDoc(DependencyUri)),
             (StandaloneA, MakeDoc(StandaloneA, "heroplansonly")));
-        var tier = LuaFileClassifier.GetTier(DependencyUri, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(DependencyUri, docs);
         Assert.Equal(LuaFileTier.Dependency, tier);
     }
 
@@ -79,7 +76,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (StandaloneA, MakeDoc(StandaloneA)),
             (StandaloneB, MakeDoc(StandaloneB)));
-        var tier = LuaFileClassifier.GetTier(StandaloneA, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(StandaloneA, docs);
         Assert.Equal(LuaFileTier.Standalone, tier);
     }
 
@@ -90,7 +87,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA, "pgstatemachine")));
-        var tier = LuaFileClassifier.GetTier(StandaloneA, docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(StandaloneA, docs);
         Assert.Equal(LuaFileTier.Standalone, tier);
     }
 
@@ -101,7 +98,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (DependencyUri, MakeDoc(DependencyUri)),
             (StandaloneA, MakeDoc(StandaloneA, "heroplansonly")));
-        var tier = LuaFileClassifier.GetTier(DependencyUri.ToUpperInvariant(), docs, s_fileHelper);
+        var tier = LuaFileClassifier.GetTier(DependencyUri.ToUpperInvariant(), docs);
         Assert.Equal(LuaFileTier.Dependency, tier);
     }
 
@@ -110,7 +107,7 @@ public sealed class LuaFileClassifierTest
     [Fact]
     public void GetSharedUris_EmptyDocuments_ReturnsEmptySet()
     {
-        var result = LuaFileClassifier.GetSharedUris(MakeDocs(), s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(MakeDocs());
         Assert.Empty(result);
     }
 
@@ -120,7 +117,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA)));
-        var result = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(docs);
         Assert.Contains(LibraryUri, result);
     }
 
@@ -130,7 +127,7 @@ public sealed class LuaFileClassifierTest
         var docs = MakeDocs(
             (DependencyUri, MakeDoc(DependencyUri)),
             (StandaloneA, MakeDoc(StandaloneA, "heroplansonly")));
-        var result = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(docs);
         Assert.Contains(DependencyUri, result);
     }
 
@@ -141,7 +138,7 @@ public sealed class LuaFileClassifierTest
             (LibraryUri, MakeDoc(LibraryUri)),
             (StandaloneA, MakeDoc(StandaloneA, "pgstatemachine")),
             (StandaloneB, MakeDoc(StandaloneB)));
-        var result = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(docs);
         Assert.DoesNotContain(StandaloneA, result);
         Assert.DoesNotContain(StandaloneB, result);
     }
@@ -154,7 +151,7 @@ public sealed class LuaFileClassifierTest
             (DependencyUri, MakeDoc(DependencyUri)),
             (StandaloneA, MakeDoc(StandaloneA, "pgstatemachine", "heroplansonly")),
             (StandaloneB, MakeDoc(StandaloneB)));
-        var result = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(docs);
         Assert.Contains(LibraryUri, result);
         Assert.Contains(DependencyUri, result);
         Assert.DoesNotContain(StandaloneA, result);
@@ -166,7 +163,7 @@ public sealed class LuaFileClassifierTest
     {
         var docs = MakeDocs(
             (LibraryUri, MakeDoc(LibraryUri)));
-        var result = LuaFileClassifier.GetSharedUris(docs, s_fileHelper);
+        var result = LuaFileClassifier.GetSharedUris(docs);
         Assert.Contains(LibraryUri.ToUpperInvariant(), result);
     }
 

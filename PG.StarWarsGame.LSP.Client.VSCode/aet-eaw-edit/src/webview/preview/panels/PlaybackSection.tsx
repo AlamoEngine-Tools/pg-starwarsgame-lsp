@@ -31,7 +31,7 @@ export function PlaybackSection({
                                     look like a bug. */}
                 <span className="section-count">
                     {player.animation === null
-                        ? l10n.t("no clip")
+                        ? l10n.t("no animation")
                         : playheadLabel(
                               player.actionOfClip.get(player.animation) ?? null,
                               player.animation,
@@ -53,15 +53,15 @@ export function PlaybackSection({
                                     triangle - the same glyph as Play, saying the opposite of what
                                     it did. */}
                         {/* Every one of these says why it cannot be pressed. Four of
-                                        them used to go quiet instead - "Previous clip" on a control
+                                        them used to go quiet instead - "Previous animation" on a control
                                         that could not step - and only Play had ever been given the
                                         sentence. Its wording is reused rather than reinvented: it
                                         is already this panel's way of saying the same state. */}
                         <IconButton
                             icon="previousClip"
-                            title={l10n.t("Previous clip")}
+                            title={l10n.t("Previous animation")}
                             disabled={player.orderedClips.length < 2}
-                            disabledReason={l10n.t("Only one clip")}
+                            disabledReason={l10n.t("Only one animation")}
                             onClick={() => player.step(-1)}
                         />
                         <IconButton
@@ -69,7 +69,7 @@ export function PlaybackSection({
                             title={l10n.t("First frame")}
                             disabled={player.animation === null}
                             disabledReason={l10n.t(
-                                "Pick a clip below to play it",
+                                "Pick an animation below to play it",
                             )}
                             onClick={() => player.seek(0)}
                         />
@@ -86,7 +86,7 @@ export function PlaybackSection({
                             }
                             disabled={player.animation === null}
                             disabledReason={l10n.t(
-                                "Pick a clip below to play it",
+                                "Pick an animation below to play it",
                             )}
                             onClick={player.togglePlay}
                         />
@@ -95,7 +95,7 @@ export function PlaybackSection({
                             title={l10n.t("Last frame")}
                             disabled={player.animation === null}
                             disabledReason={l10n.t(
-                                "Pick a clip below to play it",
+                                "Pick an animation below to play it",
                             )}
                             onClick={() =>
                                 player.seek(player.playhead.duration)
@@ -103,9 +103,9 @@ export function PlaybackSection({
                         />
                         <IconButton
                             icon="nextClip"
-                            title={l10n.t("Next clip")}
+                            title={l10n.t("Next animation")}
                             disabled={player.orderedClips.length < 2}
-                            disabledReason={l10n.t("Only one clip")}
+                            disabledReason={l10n.t("Only one animation")}
                             onClick={() => player.step(1)}
                         />
                         <IconButton
@@ -117,7 +117,7 @@ export function PlaybackSection({
                             title={
                                 player.animationLoop
                                     ? l10n.t(
-                                          "Looping. Press to play the clip once and hold the frame it ends on.",
+                                          "Looping. Press to play the animation once and hold the frame it ends on.",
                                       )
                                     : l10n.t(
                                           "Playing once and holding the frame it ends on. Press to loop.",
@@ -125,7 +125,7 @@ export function PlaybackSection({
                             }
                             disabled={player.animation === null}
                             disabledReason={l10n.t(
-                                "Pick a clip below to play it",
+                                "Pick an animation below to play it",
                             )}
                             onClick={() =>
                                 player.setAnimationLoop((current) => !current)
@@ -156,7 +156,7 @@ export function PlaybackSection({
                         }}
                         onChange={(e) => {
                             const time = Number(e.target.value);
-                            viewportRef.current?.seekAnimation(time);
+                            viewportRef.current?.animation.seekAnimation(time);
                             player.setPlayhead((current) => ({
                                 ...current,
                                 time,

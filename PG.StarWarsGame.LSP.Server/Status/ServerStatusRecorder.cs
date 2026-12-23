@@ -1,12 +1,14 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Schema.Versioning;
 using PG.StarWarsGame.LSP.Server.Project;
 
 namespace PG.StarWarsGame.LSP.Server.Status;
 
 /// <summary>Where a downloaded artefact - the baseline, the icon pack - actually came from.</summary>
+[PublicAPI]
 public enum StatusAssetSource
 {
     /// <summary>Not asked for yet. The icon pack loads on the first preview, not at startup.</summary>
@@ -22,6 +24,7 @@ public enum StatusAssetSource
 }
 
 /// <summary>Where the schema came from.</summary>
+[PublicAPI]
 public enum StatusSchemaSource
 {
     NotLoaded,

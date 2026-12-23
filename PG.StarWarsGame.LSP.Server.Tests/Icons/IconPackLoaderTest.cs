@@ -10,6 +10,7 @@ using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Project;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Versioning;
+using PG.StarWarsGame.LSP.Server.Caching;
 using PG.StarWarsGame.LSP.Server.Icons;
 using PG.StarWarsGame.LSP.Server.Status;
 
@@ -42,7 +43,7 @@ public sealed class IconPackLoaderTest
         var client = new HttpClient(new FakeHttpHandler(respond));
         // The same fake answers the release listing; an explicit URL never asks for one.
         var locations = new BaselineLocationResolver(
-            new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance),
+            new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance), new FileHelper(fs),
             NullLogger<BaselineLocationResolver>.Instance);
         return new IconPackLoader(client, locations, new FileHelper(fs),
             NullLogger<IconPackLoader>.Instance, recorder, new NullCrossProcessLock());
@@ -66,7 +67,7 @@ public sealed class IconPackLoaderTest
     {
         var recorder = new ServerStatusRecorder();
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
-            { [Path.Combine(CacheDir, "foc-baseline.bin.icons")] = new(Pack()) });
+            { [Path.Combine(CacheDir, DownloadCacheFile.NameFor(BaselineUrl + ".icons", null))] = new(Pack()) });
 
         await Build(fs, _ => new HttpResponseMessage(HttpStatusCode.NotFound), recorder)
             .LoadAsync(HttpSource, CancellationToken.None);

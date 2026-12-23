@@ -6,9 +6,13 @@
 // They are handed one gateway at construction and keep it for the session, while servers now start
 // and stop per project. This is that one object: each call goes to whichever project's server the
 // route names at the moment of the call. Every helper of the base class funnels through `request`,
-// `isRunning` and the ready state, so those are all it overrides.
+// `isRunning` and the ready state, so those and the notification path are all it overrides.
 
 import { LspGateway, type LspMessageSink, type LspOutcome } from "./lspGateway";
+import type {
+    NotificationMethod,
+    NotificationParams,
+} from "../protocol/requests";
 
 /**
  * The one event every routed gateway hears when the set of servers changes (#318).
@@ -62,6 +66,16 @@ export class RoutedLspGateway extends LspGateway {
         return target
             ? target.requestRaw<T>(method, params)
             : super.requestRaw<T>(method, params);
+    }
+
+    override sendNotification<M extends NotificationMethod>(
+        method: M,
+        params: NotificationParams<M>,
+    ): Promise<boolean> {
+        const target = this._route();
+        return target
+            ? target.sendNotification(method, params)
+            : super.sendNotification(method, params);
     }
 
     /**

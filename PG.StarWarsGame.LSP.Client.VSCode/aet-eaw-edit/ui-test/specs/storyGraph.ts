@@ -3,6 +3,9 @@ import { browser } from "@wdio/globals";
 import { command, tabLabels } from "../protocol.js";
 import { rail, tabs } from "./modBrowser.js";
 
+/** The tooltip of the dial's Simulation while the simulator's setting is off. */
+export const SIMULATION_OFF = "Simulation - off in the experimental settings";
+
 /**
  * Runs a read inside the newest webview panel, then leaves it. The toasts are hidden first - kept in
  * the notification centre - because one over the panel takes a pointer click meant for it.

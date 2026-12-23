@@ -3,18 +3,18 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
-using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
-using PG.StarWarsGame.LSP.Testing;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Core.Tests.Diagnostics;
@@ -46,14 +46,59 @@ public sealed class DiagnosticsPublisherBaseTest
     private static (ConcretePublisher publisher,
         List<PublishDiagnosticsParams> published,
         FakeGameIndexService indexService,
-        FakeGameWorkspaceHost workspaceHost) Build(string extension = ".xml", int debounceMs = 0, bool enabled = true)
+        FakeGameWorkspaceHost workspaceHost) Build(string extension = ".xml", int debounceMs = 0, bool enabled = true,
+            TimeProvider? clock = null)
     {
         var published = new List<PublishDiagnosticsParams>();
         var indexService = new FakeGameIndexService();
         var workspaceHost = new FakeGameWorkspaceHost();
-        var publisher = new ConcretePublisher(p => published.Add(p), indexService, workspaceHost, extension,
-            debounceMs, enabled);
+        var publisher = new ConcretePublisher(p =>
+        {
+            // A run a moved clock released publishes on another thread than the one that counts.
+            lock (published)
+            {
+                published.Add(p);
+            }
+        }, indexService, workspaceHost, extension, debounceMs, enabled, clock: clock);
         return (publisher, published, indexService, workspaceHost);
+    }
+
+    /// <summary>A debounce window no test waits out: only a clock that is moved ends it.</summary>
+    private const int LongWindowMs = 600_000;
+
+    /// <summary>Waits for the run a moved clock released, which publishes on another thread.</summary>
+    private static async Task PublishedAsync(List<PublishDiagnosticsParams> published)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            lock (published)
+            {
+                if (published.Count > 0) return;
+            }
+
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     How many publishes the runs a moved clock released come to. Each of them runs on a thread of its
+    ///     own, so the count is taken once none has been added for a while and not at the first.
+    /// </summary>
+    private static async Task<int> PublishedInAllAsync(List<PublishDiagnosticsParams> published)
+    {
+        await PublishedAsync(published);
+        var count = -1;
+        while (true)
+        {
+            lock (published)
+            {
+                if (published.Count == count) return count;
+                count = published.Count;
+            }
+
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+        }
     }
 
     private static (ProjectLayerMap Map, string DepXml, string ModXml) LayeredMap()
@@ -95,7 +140,7 @@ public sealed class DiagnosticsPublisherBaseTest
         if (rank == setup.LeafRank)
             Assert.Null(diagnostic.RelatedInformation);
         else
-            Assert.Equal("Layer - " + setup.Projects[rank], Assert.Single(diagnostic.RelatedInformation!).Message);
+            Assert.Equal("Dependency - " + setup.Projects[rank], Assert.Single(diagnostic.RelatedInformation!).Message);
     }
 
     private static Diagnostic Problem(string? source = null)
@@ -135,6 +180,29 @@ public sealed class DiagnosticsPublisherBaseTest
         var diagnostic = Assert.Single(Assert.Single(published).Diagnostics);
         Assert.Equal("aetswg (My Mod)", diagnostic.Source);
         Assert.Null(diagnostic.RelatedInformation);
+    }
+
+    // A folder that is really named %41 is %2541 in the address. Decoded once too often it read as A:
+    // the file lay in no layer, and a problem in a library's file read as one of the project's own.
+    [Fact]
+    public void Publish_OnALibrarysFileInAFolderWithAPercentSign_NamesTheLibrary()
+    {
+        var files = new FileHelper(new MockFileSystem());
+        var libraryXml = Path.Combine(DriveRoot, "%41", "library", "data", "xml");
+        var map = new ProjectLayerMap(files);
+        map.SetLayers([
+            new ProjectLayer(0, "Core Library", [libraryXml], [], [], [], null, "/%41/library/library.pgproj"),
+            new ProjectLayer(1, "My Mod", [Path.Combine(DriveRoot, "mod", "data", "xml")], [], [], [], null,
+                "/mod/mod.pgproj")
+        ]);
+        var uri = files.PathToFileUri(Path.Combine(libraryXml, "units.xml"));
+        var (published, indexService, host) = BuildWithOrigin(map, Problem());
+        host.With(uri, "<Root/>");
+
+        indexService.Raise(IndexWithDoc(uri));
+
+        var diagnostic = Assert.Single(Assert.Single(published).Diagnostics);
+        Assert.Equal("Dependency - Core Library", Assert.Single(diagnostic.RelatedInformation!).Message);
     }
 
     [Fact]
@@ -189,7 +257,7 @@ public sealed class DiagnosticsPublisherBaseTest
         // Raised by the project, about a file of its dependency: both are named.
         Assert.Equal("aetswg (My Mod)", diagnostic.Source);
         var related = Assert.Single(diagnostic.RelatedInformation!);
-        Assert.Equal("Layer - Core Library", related.Message);
+        Assert.Equal("Dependency - Core Library", related.Message);
         Assert.Equal(DocumentUri.From(uri), related.Location.Uri);
     }
 
@@ -256,30 +324,57 @@ public sealed class DiagnosticsPublisherBaseTest
     [Fact]
     public async Task OnIndexChanged_ManyRapidChanges_BatchesToSinglePublish()
     {
-        var (_, published, indexService, workspaceHost) = Build(debounceMs: 50);
+        var clock = new FakeTimeProvider();
+        var (_, published, indexService, workspaceHost) = Build(debounceMs: LongWindowMs, clock: clock);
         workspaceHost.With("file:///a.xml", "content");
 
         for (var i = 0; i < 10; i++)
             indexService.Raise(IndexWithDoc("file:///a.xml"));
 
-        await Task.Delay(250, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMilliseconds(LongWindowMs));
 
-        Assert.Single(published);
+        Assert.Equal(1, await PublishedInAllAsync(published));
+        // The runs and not only what they publish: a second one finds the index of the first and has
+        // nothing to publish, so the count above alone holds without any batching.
+        Assert.Equal(1, indexService.CurrentReads);
     }
 
     [Fact]
     public async Task OnIndexChanged_SingleChange_NotPublishedImmediately_ThenPublishedAfterDebounce()
     {
-        var (_, published, indexService, workspaceHost) = Build(debounceMs: 50);
+        var clock = new FakeTimeProvider();
+        var (_, published, indexService, workspaceHost) = Build(debounceMs: LongWindowMs, clock: clock);
         workspaceHost.With("file:///a.xml", "content");
 
         indexService.Raise(IndexWithDoc("file:///a.xml"));
 
-        Assert.Empty(published); // not yet - still within debounce window
+        clock.Advance(TimeSpan.FromMilliseconds(LongWindowMs - 1));
+        Assert.Empty(published); // not yet - one millisecond short of the window
 
-        await Task.Delay(250, TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await PublishedAsync(published);
 
         Assert.Single(published); // published after debounce
+    }
+
+    // A writer reads the index and then raises the event, and another writer can do both in between: the
+    // snapshot handed over last is then the older one. The delayed run reads the index as it is by then.
+    [Fact]
+    public async Task OnIndexChanged_HandedAnOlderIndexLast_TheDelayedRunPublishesAgainstTheCurrentOne()
+    {
+        var (publisher, _, indexService, workspaceHost) = Build(debounceMs: 20);
+        workspaceHost.With("file:///a.xml", "content");
+        var older = IndexWithDoc("file:///a.xml");
+        var newer = IndexWithDoc("file:///a.xml");
+        indexService.Current = newer;
+
+        indexService.Raise(newer);
+        indexService.Raise(older);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (publisher.Analysed == 0 && DateTime.UtcNow < deadline)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+
+        Assert.Same(newer, publisher.LastIndex);
     }
 
     [Fact]
@@ -421,6 +516,45 @@ public sealed class DiagnosticsPublisherBaseTest
         published.Clear();
 
         indexService.Raise(index with { LoadOrder = LoadOrder.From([], [], ["musicevents.xml"]) });
+
+        Assert.Equal(2, published.Count);
+    }
+
+    /// <summary>The parts of the index a run does not compare as a whole, and what it does instead.</summary>
+    private static readonly HashSet<string> ComparedOtherwise = new(StringComparer.Ordinal)
+    {
+        // Entry by entry: a document is published again for its own entry or a related document's.
+        nameof(GameIndex.Documents)
+    };
+
+    public static TheoryData<string> PartsComparedAsAWhole()
+    {
+        return
+        [
+            .. typeof(GameIndex).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.SetMethod is not null && !ComparedOtherwise.Contains(p.Name))
+                .Select(p => p.Name)
+        ];
+    }
+
+    // A rule may read any part of the index, so a part that changes alone changes findings anywhere. A
+    // part added to the index fails here until a run compares it.
+    [Theory]
+    [MemberData(nameof(PartsComparedAsAWhole))]
+    public void IndexChanged_OnePartReplaced_RepublishesAllOpenDocuments(string part)
+    {
+        var (_, published, indexService, workspaceHost) = Build();
+        workspaceHost.With("file:///a.xml", "content");
+        workspaceHost.With("file:///b.xml", "content");
+        var index = IndexWithDoc("file:///a.xml");
+        indexService.Raise(index);
+        published.Clear();
+
+        var replaced = index with { };
+        var property = typeof(GameIndex).GetProperty(part)!;
+        // A run compares references, so another object of the same class is enough, with nothing in it.
+        property.SetValue(replaced, RuntimeHelpers.GetUninitializedObject(property.GetValue(index)!.GetType()));
+        indexService.Raise(replaced);
 
         Assert.Equal(2, published.Count);
     }
@@ -634,11 +768,15 @@ public sealed class DiagnosticsPublisherBaseTest
             IReadOnlyList<Diagnostic>? diagnostics = null,
             IReadOnlyList<SuppressionRange>? ranges = null,
             IGlobalSuppressionStore? globalSuppressions = null,
-            IProjectLayerMap? layerMap = null)
+            IProjectLayerMap? layerMap = null,
+            TimeProvider? clock = null)
             : base(new DelegateSink(publish), indexService, workspaceHost,
-                ServerOptions.Default with { DiagnosticsDebounce = TimeSpan.FromMilliseconds(debounceMs) },
+                ServerOptions.Default with
+                {
+                    DiagnosticsDebounce = TimeSpan.FromMilliseconds(debounceMs), Clock = clock ?? TimeProvider.System
+                },
                 NullLogger.Instance, globalSuppressions ?? new FakeGlobalSuppressionStore(),
-                layerMap ?? new ProjectLayerMap(new FileHelper(new MockFileSystem())))
+                layerMap ?? new ProjectLayerMap(new FileHelper(new MockFileSystem())), TestCatalogues.English)
         {
             FileExtension = extension;
             DiagnosticsEnabled = enabled;
@@ -653,8 +791,12 @@ public sealed class DiagnosticsPublisherBaseTest
         /// <summary>How many times a document was analysed - the work a suppression must not repeat.</summary>
         public int Analysed { get; private set; }
 
+        /// <summary>The index the last analysis was handed.</summary>
+        public GameIndex? LastIndex { get; private set; }
+
         protected override void PublishForDocument(string uri, string text, GameIndex index)
         {
+            LastIndex = index;
             Analysed++;
             // Where a real publisher applies it: with the diagnostics and the parsed document it
             // built them from both in hand.
@@ -686,7 +828,7 @@ public sealed class DiagnosticsPublisherBaseTest
             string throwingUri)
             : base(new DelegateSink(publish), indexService, workspaceHost, TestServerOptions.Immediate,
                 NullLogger.Instance, new FakeGlobalSuppressionStore(),
-                new ProjectLayerMap(new FileHelper(new MockFileSystem())))
+                new ProjectLayerMap(new FileHelper(new MockFileSystem())), TestCatalogues.English)
         {
             _throwingUri = throwingUri;
         }

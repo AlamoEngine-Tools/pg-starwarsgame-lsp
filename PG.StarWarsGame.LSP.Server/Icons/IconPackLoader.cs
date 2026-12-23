@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Assets.Serialization;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Server.Caching;
 using PG.StarWarsGame.LSP.Server.Status;
 
 namespace PG.StarWarsGame.LSP.Server.Icons;
@@ -27,27 +28,23 @@ namespace PG.StarWarsGame.LSP.Server.Icons;
 /// </remarks>
 public sealed class IconPackLoader
 {
+    private readonly CachedDownload _download;
     private readonly IFileHelper _fileHelper;
-    private readonly HttpClient _httpClient;
     private readonly BaselineLocationResolver _locations;
-    private readonly ICrossProcessLock _lock;
     private readonly ILogger<IconPackLoader> _logger;
     private readonly ServerStatusRecorder _status;
 
     public IconPackLoader(HttpClient httpClient, BaselineLocationResolver locations, IFileHelper fileHelper,
         ILogger<IconPackLoader> logger, ServerStatusRecorder status, ICrossProcessLock processLock)
     {
-        _httpClient = httpClient;
+        _download = new CachedDownload(httpClient, fileHelper, processLock, logger);
         _locations = locations;
         _fileHelper = fileHelper;
         _logger = logger;
         _status = status;
-        _lock = processLock;
     }
 
-    private string CacheDir => _fileHelper.FileSystem.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".aetswg", "baselines");
+    private static string CacheDir => BaselineLocationResolver.CacheDir;
 
     public async Task<IconPack> LoadAsync(BaselineSourceConfig config, CancellationToken ct)
     {
@@ -93,50 +90,13 @@ public sealed class IconPackLoader
     {
         // Beside the baseline, at the same release tag the baseline loader resolved - one lookup
         // serves both.
-        var baselineUrl = (await _locations.ResolveAsync(config, ct)).Url;
-        var url = IconPackSerializer.SidecarPathFor(baselineUrl);
-        var cacheFile = _fileHelper.FileSystem.Path.Combine(
-            CacheDir, _fileHelper.FileSystem.Path.GetFileName(url));
+        var location = await _locations.ResolveAsync(config, ct);
+        var url = IconPackSerializer.SidecarPathFor(location.Url);
 
-        try
-        {
-            var bytes = await _httpClient.GetByteArrayAsync(url, ct);
-            var pack = IconPackSerializer.Deserialize(bytes);
-            if (pack is not null)
-            {
-                // Only cache once confirmed loadable, so a bad download never clobbers a good copy.
-                // Atomic and under the lock: ~/.aetswg is shared by every server on the machine.
-                using (_lock.Acquire(CacheDir))
-                {
-                    AtomicFile.WriteAllBytes(_fileHelper.FileSystem, cacheFile, bytes);
-                }
-
-                return (pack, StatusAssetSource.Network);
-            }
-
-            _logger.LogWarning("Downloaded icon pack from '{Url}' is stale or incompatible; trying cache", url);
-        }
-        catch (Exception ex)
-        {
-            // Includes the 404 for a baseline published without a sidecar - expected, not alarming.
-            _logger.LogDebug(ex, "No icon pack available at '{Url}'; trying cache", url);
-        }
-
-        if (!_fileHelper.FileSystem.File.Exists(cacheFile))
-            return (IconPack.Empty, StatusAssetSource.Empty);
-
-        try
-        {
-            var pack = IconPackSerializer.Deserialize(
-                await _fileHelper.FileSystem.File.ReadAllBytesAsync(cacheFile, ct));
-            if (pack is not null)
-                return (pack, StatusAssetSource.Cache);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to load cached icon pack from '{Path}'", cacheFile);
-        }
-
-        return (IconPack.Empty, StatusAssetSource.Empty);
+        // A failed download includes the 404 for a baseline published without a sidecar - expected, not
+        // alarming, so it is logged quietly.
+        return await _download.FetchAsync(url, location.Tag, CacheDir, IconPackSerializer.Deserialize, "icon pack",
+                   LogLevel.Debug, ct)
+               ?? (IconPack.Empty, StatusAssetSource.Empty);
     }
 }

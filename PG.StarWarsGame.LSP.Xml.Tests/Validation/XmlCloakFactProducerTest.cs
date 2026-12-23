@@ -87,6 +87,17 @@ public sealed class XmlCloakFactProducerTest
         Assert.True(Assert.Single(Produce(uncoloured, ["Root"]).OfType<CloakHidesNothingFact>()).LookChangesNothing);
     }
 
+    /// <summary>A channel written <c>64.0</c> is 64 to the game and to the preview, so the cloak is tinted.</summary>
+    [Fact]
+    public void AChannelWrittenAsAFloat_ReadsAsTheGame()
+    {
+        const string tinted =
+            "<Abilities><Stealth_Ability Name=\"S\"><Stealth_Color>255, 64.0, 64, 120</Stealth_Color>"
+            + "<Stealth_Transition_Time>.6</Stealth_Transition_Time></Stealth_Ability></Abilities>";
+
+        Assert.False(Assert.Single(Produce(tinted, ["Root"]).OfType<CloakHidesNothingFact>()).LookChangesNothing);
+    }
+
     [Fact]
     public void TheCloakWrittenInThisDocument_IsTheAnchor()
     {
@@ -124,6 +135,21 @@ public sealed class XmlCloakFactProducerTest
 
         Assert.Equal("HP_TURRET", fact.HardpointId);
         Assert.Equal("turret.alo", fact.AttachedModel);
+    }
+
+    /// <summary>The finding underlines the name in the list, not the same name in a comment before it.</summary>
+    [Fact]
+    public void ForceCloakWithAHardpointThatAttachesAModel_UnderlinesTheNameTheListReads()
+    {
+        const string text = "<X><GroundInfantry Name=\"UNIT\"><HardPoints><!--HP_TURRET,--> HP_TURRET</HardPoints>"
+                            + ForceCloak + "</GroundInfantry></X>";
+
+        var fact = Assert.Single(
+            Produce(ForceCloak, ["Root", "Unit_BaseMesh", "Stealth"], hardpointModel: "turret.alo", text: text)
+                .OfType<ForceCloakKeepsAttachedModelFact>());
+
+        Assert.Equal((0, text.LastIndexOf("HP_TURRET", StringComparison.Ordinal), "HP_TURRET".Length),
+            (fact.Line, fact.Column, fact.Length));
     }
 
     [Fact]
@@ -259,7 +285,8 @@ public sealed class XmlCloakFactProducerTest
         string? hardpointModel = "",
         bool withHardpoint = true,
         bool written = false,
-        IEnumerable<ModelPart>? parts = null)
+        IEnumerable<ModelPart>? parts = null,
+        string? text = null)
     {
         var unit = new GameSymbol("UNIT", GameSymbolKind.XmlObject, "GameObjectType",
             new FileOrigin(Uri, 0, 0), null);
@@ -308,7 +335,7 @@ public sealed class XmlCloakFactProducerTest
             ModelParts = partMap
         };
 
-        var text = written ? WrittenText : """<X><GroundInfantry Name="UNIT"></GroundInfantry></X>""";
+        text ??= written ? WrittenText : """<X><GroundInfantry Name="UNIT"></GroundInfantry></X>""";
 
         return new XmlCloakFactProducer(ModelSchema(), source)
             .Produce(Uri, ParsedXmlDocument.Parse(text), index);

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Project;
@@ -61,7 +62,8 @@ public sealed class GetEncyclopediaEntryIconTest
     private static Task<GetEncyclopediaEntryResult> Run(IIconCatalogProvider icons, params VariantTag[] tags)
     {
         var config = ModConfig();
-        return Run(config, new WorkspaceIconCatalog(config, icons, new StubProjects(null)), tags);
+        return Run(config, new WorkspaceIconCatalog(config, icons, new StubProjects(null),
+            NullLogger<WorkspaceIconCatalog>.Instance), tags);
     }
 
     private static async Task<GetEncyclopediaEntryResult> Run(
@@ -366,7 +368,8 @@ public sealed class GetEncyclopediaEntryIconTest
 
         var handler = new GetEncyclopediaEntryHandler(
             new FakeGameIndexService(IndexWith(Sym(), component)), new SchemaProviderBuilder().Build(),
-            source, config, new IconAssets(new WorkspaceIconCatalog(config, icons, new StubProjects(null))),
+            source, config, new IconAssets(new WorkspaceIconCatalog(config, icons, new StubProjects(null),
+                NullLogger<WorkspaceIconCatalog>.Instance)),
             new NoShipNames(),
             new StubProjects(null), new MockFileSystem());
 

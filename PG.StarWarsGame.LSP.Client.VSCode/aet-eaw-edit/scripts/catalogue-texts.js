@@ -6,11 +6,17 @@
 // told from a message by where it is used - the manifest field, the place in the code a bundle text
 // is passed, the key's family in the resx - because only a label loses its full stop. Run directly,
 // it fails `npm run lint` on any text that breaks a rule.
+//
+// The tool's own words (`toolWords` in `textRules.js`) stand only where `tool-words.allowed.json`
+// names the text: a short list of uses, each with the word, the reason it is the reader's word
+// there, and the texts it covers. A text with a word no use covers fails, and so does a use whose
+// text lost the word or is gone. A bundle text's key is the text itself, so an edited text is a new
+// one: it leaves its use behind and has to pass without the word.
 
 const fs = require("node:fs");
 const path = require("node:path");
 
-const {textProblems} = require("./textRules");
+const {textProblems, toolWords} = require("./textRules");
 const {userFacingStrings} = require("./manifest-strings");
 
 /** Manifest fields that name a thing rather than describe it. */
@@ -144,25 +150,70 @@ function manifestEntries(manifest, nls) {
 function bundleEntries(bundle, calls) {
     const labels = new Set(calls.filter((c) => c.label).map((c) => c.text));
     const messages = new Set(calls.filter((c) => c.message).map((c) => c.text));
+    const afterColon = new Set(calls.filter((c) => c.afterColon).map((c) => c.text));
     return Object.keys(bundle).map((text) => ({
         source: "bundle.l10n.json",
         key: text,
         text: typeof bundle[text] === "string" ? bundle[text] : bundle[text].message,
         label: labels.has(text),
         sentence: messages.has(text),
+        afterColon: afterColon.has(text),
     }));
 }
 
 /** One line per broken rule. */
 function problemsIn(entries) {
     return entries.flatMap((e) =>
-        textProblems(e.text, {label: e.label, sentence: e.sentence}).map(
+        textProblems(e.text, {label: e.label, sentence: e.sentence, afterColon: e.afterColon}).map(
             (p) => `${e.source} ${e.key}: ${p.rule} - ${p.detail}`,
         ),
     );
 }
 
-module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn};
+/**
+ * One line per text that holds a tool word no allowed use covers, per allowed use that no longer
+ * holds - its text lost the word, or is gone - and per use that gives no reason.
+ *
+ * @param {{source: string, key: string, text: string}[]} entries The catalogues' texts.
+ * @param {{word: string, reason: string, texts: Record<string, string[]>}[]} allowed The uses that stand: a word,
+ *     why it is the reader's word there, and the texts it covers, by source.
+ */
+function toolWordProblems(entries, allowed) {
+    const problems = [];
+    /** @type {Map<string, {source: string, key: string, words: Set<string>}>} */
+    const covered = new Map();
+    for (const use of allowed) {
+        if (typeof use.reason !== "string" || use.reason.trim() === "") {
+            problems.push(`allowed use of '${use.word}': no reason given`);
+        }
+        for (const [source, keys] of Object.entries(use.texts)) {
+            for (const key of keys) {
+                const id = `${source}\n${key}`;
+                if (!covered.has(id)) covered.set(id, {source, key, words: new Set()});
+                covered.get(id).words.add(use.word);
+            }
+        }
+    }
+    const met = new Set();
+    for (const e of entries) {
+        const id = `${e.source}\n${e.key}`;
+        const words = toolWords(e.text);
+        const known = [...(covered.get(id)?.words ?? [])];
+        met.add(id);
+        for (const word of words.filter((w) => !known.includes(w))) {
+            problems.push(`${e.source} ${e.key}: tool-word - '${word}' is a word of the tool's inside`);
+        }
+        for (const word of known.filter((w) => !words.includes(w))) {
+            problems.push(`${e.source} ${e.key}: stale-allowance - '${word}' is allowed and no longer in the text`);
+        }
+    }
+    for (const [id, use] of covered) {
+        if (!met.has(id)) problems.push(`${use.source} ${use.key}: stale-allowance - the text is gone`);
+    }
+    return problems;
+}
+
+module.exports = {resxEntries, manifestEntries, bundleEntries, problemsIn, toolWordProblems};
 
 if (require.main === module) {
     const client = path.join(__dirname, "..");
@@ -184,10 +235,14 @@ if (require.main === module) {
             read(path.join(repo, "PG.StarWarsGame.LSP.Core", "Resources", "ServerMessages.resx")),
         ),
     ];
-    const found = problemsIn(entries);
+    const allowed = JSON.parse(read(path.join(__dirname, "tool-words.allowed.json")));
+    const found = [...problemsIn(entries), ...toolWordProblems(entries, allowed)];
     for (const line of found) console.error(line);
     if (found.length > 0) {
         console.error(`${found.length} catalogue text(s) break the text rules (CLAUDE.md, User-facing text)`);
+        if (found.some((line) => line.includes(": stale-allowance - "))) {
+            console.error("scripts/tool-words.allowed.json names a use that no longer holds: remove it there");
+        }
         process.exit(1);
     }
     console.log(`catalogue texts: ${entries.length} checked against the text rules`);

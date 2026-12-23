@@ -19,13 +19,13 @@ public static class ServerLogPath
     ///     The directory the client asks for: the workspace's folder in the user's own log store,
     ///     shared by the servers of every project open in that workspace.
     /// </summary>
-    public const string Option = "--log-dir=";
+    private const string Option = "--log-dir=";
 
     /// <summary>
     ///     The project this server serves, for the file name: one server runs per open project, and
     ///     all of them write into the same directory.
     /// </summary>
-    public const string StemOption = "--log-stem=";
+    private const string StemOption = "--log-stem=";
 
     /// <summary>Serilog appends the date; this is the stem it rolls.</summary>
     private const string FileName = "aetswg-.log";

@@ -45,6 +45,16 @@ public sealed class FloatVector3HandlerTest
         Assert.Empty(results);
     }
 
+    /// <summary>The message says what to write, and names no type of the schema.</summary>
+    [Fact]
+    public void An_invalid_value_is_told_what_to_write()
+    {
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "1.0 2.0"),
+            XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(
+            "'1.0 2.0' is not valid for <Position>. Expected 3 numbers separated by spaces or commas.", d.Message);
+    }
+
     [Fact]
     public void Non_float3_tag_returns_no_diagnostics()
     {

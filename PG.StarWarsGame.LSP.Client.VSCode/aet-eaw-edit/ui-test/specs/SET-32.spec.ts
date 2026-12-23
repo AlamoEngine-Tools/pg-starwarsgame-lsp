@@ -18,7 +18,7 @@ const OTHER_GAME = `${ROOT}\\game2`;
 const FOUND = "EaWEdit: Base shader sources found in";
 const MOD_NOTE = `EaWEdit: "${MOD}" holds a mod's or the game's shaders, not the base shader sources. A project's own shaders need no setting.`;
 const NO_SOURCES =
-    "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.";
+    'The game\'s shaders are not used: The .fx shader sources are not set up. The command "EaWEdit: Set Up Base Shader Sources" sets them up.';
 
 /** A position of the Renderer switch, by its label. */
 const position = (label: string): string =>

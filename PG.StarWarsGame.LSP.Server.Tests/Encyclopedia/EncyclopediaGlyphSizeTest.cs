@@ -40,10 +40,10 @@ public sealed class EncyclopediaGlyphSizeTest
     ///     Card units, not pixels, are what the preview draws in: the card is 262 or 340 of them
     ///     wide. The conversion is the camera's own width over the screen's, which is the same
     ///     ratio the game uses to place every other piece of the popup.
-    /// </summary>
-    /// <summary>
-    ///     The drawn size follows the UNROUNDED height: 172.8 dpi gives 16.8 px, not the 16 the
-    ///     font object is built at. Rounding here left the body about 5% narrow against the game.
+    ///     <para>
+    ///         The drawn size follows the UNROUNDED height: 172.8 dpi gives 16.8 px, not the 16 the
+    ///         font object is built at. Rounding here left the body about 5% narrow against the game.
+    ///     </para>
     /// </summary>
     [Fact]
     public void Units_AtTenEightyP_ConvertsThroughTheCameraWidth()

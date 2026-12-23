@@ -44,7 +44,7 @@ public sealed class UnitAbility
     /// <summary>One child tag's text, or null when it was not declared.</summary>
     public string? Tag(string name)
     {
-        return _tags.TryGetValue(name, out var value) ? value : null;
+        return _tags.GetValueOrDefault(name);
     }
 
     /// <summary>

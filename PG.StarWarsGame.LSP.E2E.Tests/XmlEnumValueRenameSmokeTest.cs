@@ -48,7 +48,7 @@ public sealed class XmlEnumValueRenameSmokeTest : IClassFixture<EawLspServerFixt
     [Fact]
     public async Task XmlRename_HardPointObject_FromCommaListToken_EditsDefinitionAndUsages()
     {
-        // <HardPoints> HP_Corellian_Corvette_01, HP_Corellian_Corvette_02, … </HardPoints> —
+        // <HardPoints> HP_Corellian_Corvette_01, HP_Corellian_Corvette_02, ... </HardPoints> -
         // rename triggered from the second token of a comma-separated object-reference list;
         // the HardPoint object is defined in Hardpoints.xml.
         await RunRenameAsync(null, "HP_Corellian_Corvette_02", "HP_Corellian_Corvette_02_Renamed",
@@ -97,10 +97,10 @@ public sealed class XmlEnumValueRenameSmokeTest : IClassFixture<EawLspServerFixt
             Assert.NotNull(changes);
             Assert.NotEmpty(changes);
 
-            // The definition site must be edited …
+            // The definition site must be edited ...
             Assert.Contains(changes.Keys, u =>
                 u.ToString().Contains(expectedDefinitionFile, StringComparison.OrdinalIgnoreCase));
-            // … and so must the usage file the rename was triggered from.
+            // ... and so must the usage file the rename was triggered from.
             Assert.Contains(changes.Keys, u =>
                 u.ToString().Contains("Spaceunitscorvettes", StringComparison.OrdinalIgnoreCase));
         }

@@ -18,14 +18,6 @@ public interface ILuaDebugConnection : IAsyncDisposable
 {
     bool IsConnected { get; }
 
-    /// <summary>The name the game reported in its connect reply, for diagnostics only.</summary>
-    string? ServerName { get; }
-
-    IPEndPoint? LocalEndPoint { get; }
-
-    /// <summary>No datagram of any kind for this long means the game is gone. Heartbeats count.</summary>
-    TimeSpan SilenceTimeout { get; set; }
-
     ChannelReader<LuaDebugMessage> Inbound { get; }
 
     /// <exception cref="TimeoutException">The game did not answer the handshake in time.</exception>

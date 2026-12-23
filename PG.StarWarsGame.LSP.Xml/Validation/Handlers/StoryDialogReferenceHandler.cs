@@ -8,7 +8,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 /// <summary>
 ///     Cross-checks from a story event into the story-dialog language: a <c>Story_Dialog</c>
-///     name must resolve to a script under the pgproj storyDialog directories (registry-scoped —
+///     name must resolve to a script under the pgproj storyDialog directories (registry-scoped -
 ///     filename conventions play no part), and a <c>Story_Chapter</c> must exist in that script.
 ///     Inactive while the dialog language is off or no storyDialog directories are declared, which
 ///     is what the scope answers.

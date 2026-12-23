@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
 
@@ -31,34 +30,20 @@ public abstract class XmlDiagnosticsHandler<TFact> : IXmlDiagnosticsHandler
     /// </summary>
     public IEnumerable<XmlDiagnosticResult> Handle(XmlFact fact, DiagnosticsContext ctx)
     {
-        return fact is TFact typed ? Handle(typed, ctx).Select(Stamped) : [];
+        if (fact is not TFact typed) return [];
+
+        // Most calls find nothing: an empty array or list goes back as it is, with no iterator and
+        // no delegate made for it.
+        var results = Handle(typed, ctx);
+        return results is ICollection<XmlDiagnosticResult> { Count: 0 } ? results : results.Select(Stamped);
     }
 
     protected abstract IEnumerable<XmlDiagnosticResult> Handle(TFact fact, DiagnosticsContext ctx);
 
     private XmlDiagnosticResult Stamped(XmlDiagnosticResult result)
     {
-        ThrowIfLevelRestatesDefault(result);
-        XmlResultIdCheck.ThrowIfIdless(this, result);
+        XmlResultChecks.ThrowIfLevelRestatesDefault(this, result);
+        XmlResultChecks.ThrowIfIdless(this, result);
         return result.Id is null && DefaultId is { } id ? result with { Id = id } : result;
-    }
-
-    /// <summary>
-    ///     A level written at a call site means a promotion or demotion. One equal to the id's default
-    ///     says nothing, and stops following the id when its default changes.
-    /// </summary>
-    /// <remarks>
-    ///     Checked only for a result that names its id: a result left to the default id can come from
-    ///     a base class several handlers share, whose level is right for one and the default of
-    ///     another. Debug builds only, so a local test run catches it and a user never does; CI tests a
-    ///     Release build, which carries no check.
-    /// </remarks>
-    [Conditional("DEBUG")]
-    private void ThrowIfLevelRestatesDefault(XmlDiagnosticResult result)
-    {
-        if (result is { Id: { } id, Level: { } level } && level == id.DefaultLevel)
-            throw new InvalidOperationException(
-                $"{GetType().Name} sets Level {level} on {id}, which is that id's default level. "
-                + "Remove the Level argument.");
     }
 }

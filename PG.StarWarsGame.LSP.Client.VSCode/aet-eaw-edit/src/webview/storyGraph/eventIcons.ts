@@ -62,7 +62,7 @@ export const EVENT_ICONS: Record<string, IconName> = {
     STORY_MISSION_LOST: "missionLost",
     STORY_MOVE: "heroMoved",
     STORY_NONE: "noEvent",
-    STORY_MOVIE_DONE: "animation",
+    STORY_MOVIE_DONE: "binkMovie",
     STORY_OBJECTIVE_TIMEOUT: "objectiveTimeout",
     STORY_OPEN_CORRUPTION: "menuOpened",
     STORY_PLANET_DESTROYED: "planetDestroyed",

@@ -1,8 +1,10 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Text.RegularExpressions;
 using PG.StarWarsGame.LSP.Server.ModBrowser;
 using PG.StarWarsGame.LSP.Server.Story;
+using PG.StarWarsGame.LSP.Server.Variants;
 
 namespace PG.StarWarsGame.LSP.E2E.Tests;
 
@@ -87,20 +89,16 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         Assert.All(campaigns.Rows.Where(r => sets.ContainsKey(r.Id)), r => Assert.Equal(sets[r.Id], r.Group));
         // Not a list of ungrouped rows agreeing with a feed of ungrouped campaigns.
         Assert.Contains(campaigns.Rows, r => r.Group is not null);
-        // And each says which faction it is played as, as the feed does.
-        var played = plots.Campaigns.ToDictionary(c => c.Name, c => c.PlayerFaction, StringComparer.OrdinalIgnoreCase);
-        Assert.All(campaigns.Rows.Where(r => played.ContainsKey(r.Id)), r => Assert.Equal(played[r.Id], r.Value));
         Assert.Equal(Faction, campaigns.Rows.Single(r => r.Id == Campaign).Value);
     }
 
     /// <summary>
-    ///     Who plays a campaign's factions, for every campaign of the workspace against the plots feed, which
-    ///     the Mod Browser's rows do not read: the player's faction, a human's, or an AI's with its type, and
-    ///     the player's first. The roles are worked out here from the feed's two facts, the faction played and
-    ///     each faction's control type.
+    ///     Who plays a campaign's factions, for every campaign of the workspace against its own XML: the
+    ///     player's faction, a human's, or an AI's with its type, and the player's first. The roles are
+    ///     worked out here from the two tags that say so.
     /// </summary>
     [Fact]
-    public async Task EveryCampaign_ListsItsStoriesWithTheRolesThePlotsFeedGivesAsync()
+    public async Task EveryCampaign_ListsItsStoriesWithTheRolesItsXmlGivesAsync()
     {
         await ReadyAsync();
         using var cts = Timeout();
@@ -110,11 +108,20 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         var roles = new List<string?>();
         foreach (var campaign in plots.Campaigns)
         {
+            var definition = await fixture.Client.SendRequest(
+                new GetEffectiveObjectParams { ObjectId = campaign.Name, TypeName = "Campaign" }, cts.Token);
+            var played = Tags(definition.Xml, "Starting_Active_Player").LastOrDefault();
+            // Every occurrence is a list of faction and type pairs, and the last pair of a faction wins.
+            var control = Tags(definition.Xml, "AI_Player_Control")
+                .SelectMany(v => v.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                .Chunk(2).Where(pair => pair.Length == 2)
+                .GroupBy(pair => pair[0], pair => pair[1], StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
             var stories = await RowsAsync(new SymbolStep(CampaignList, campaign.Name),
                 StoryOutlineSource.FactionsPage, cts.Token);
 
             var expected = campaign.Factions
-                .Select(f => (f.Faction, Role: RoleOf(f, campaign.PlayerFaction)))
+                .Select(f => (f.Faction, Role: RoleOf(f.Faction, control.GetValueOrDefault(f.Faction), played)))
                 .ToList();
             Assert.Equal(
                 expected.Select(e => $"{campaign.Name}: {e.Faction} {e.Role}").Order(StringComparer.Ordinal),
@@ -127,11 +134,17 @@ public sealed class ModBrowserStoryOutlineSmokeTest(LspServerFixture fixture) : 
         Assert.Contains(roles, r => r is not null);
         return;
 
-        static string? RoleOf(StoryFactionDto faction, string? played)
+        static IEnumerable<string> Tags(string xml, string name)
         {
-            var type = string.IsNullOrWhiteSpace(faction.Control) ? null : faction.Control.Trim();
+            return Regex.Matches(xml, $"<{name}>([^<]*)</{name}>", RegexOptions.IgnoreCase)
+                .Select(m => m.Groups[1].Value.Trim())
+                .Where(v => v.Length > 0);
+        }
+
+        static string? RoleOf(string faction, string? type, string? played)
+        {
             var human = string.Equals(type, "Human", StringComparison.OrdinalIgnoreCase);
-            if (string.Equals(faction.Faction, played, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(faction, played, StringComparison.OrdinalIgnoreCase))
                 return type is null || human ? "player" : "player:" + type;
             return type is null ? null : human ? "human" : "ai:" + type;
         }

@@ -13,28 +13,25 @@
 import * as l10n from "@vscode/l10n";
 import { useState } from "react";
 
+import {
+    CONVERTIBLE_FORMATS,
+    type ConvertibleFormat,
+    formatItems,
+} from "../../shared/localisationFormats";
 import { IconButton } from "../shared/Button";
 import { DIALOG_IDS } from "../shared/dialogGeometryStore";
 import {
     canCopyBetweenLanguages,
     copyFromOptions,
     FillSource,
+    fillNote,
+    fillSourceChoices,
     nextCopyFrom,
     resolveFillSource,
 } from "./fillLanguage";
 import { Modal } from "../shared/Modal";
 import { Field } from "../shared/Field";
 import { useReadOnly } from "./readOnly";
-
-/** The text formats a file can be rewritten as. DAT is not one - it is what Export produces. */
-export const CONVERTIBLE_FORMATS = ["CSV", "XML", "NLS"] as const;
-export type ConvertibleFormat = (typeof CONVERTIBLE_FORMATS)[number];
-
-const FORMAT_DESCRIPTIONS: Record<ConvertibleFormat, string> = {
-    CSV: l10n.t("Comma-separated values (.csv)"),
-    XML: l10n.t("eaw-translation v1 XML (.xml)"),
-    NLS: l10n.t("Java-style properties (.properties)"),
-};
 
 export interface LocFileActionsProps {
     languages: string[];
@@ -63,6 +60,8 @@ export interface LocFileActionsProps {
      * fills an existing one - because it is the same question either way.
      */
     baselineFillCount?: (language: string) => number;
+    /** The cells of a language with nothing in them: what a fill could fill at most. */
+    emptyCellCount: (language: string) => number;
     /**
      * Copies one language into the cells another has left empty. Absent where the file has fewer
      * than two languages, since there is nothing to copy between.
@@ -140,6 +139,26 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
     const fromGame = source === "baseline";
     const fromLanguage = source === "language";
     const copyFromLanguages = copyFromOptions(props.languages, copyTo);
+    // Every source this editor has, in one order; one that cannot be picked is disabled and says why.
+    const sourceChoices = fillSourceChoices({
+        copy: props.onCopyLanguage === undefined ? null : canCopy,
+        baseline: props.onFillFromBaseline !== undefined,
+        seed:
+            props.onSeedFrom === undefined
+                ? null
+                : props.fillsByAdding !== true
+                  ? "notEmpty"
+                  : seedSources.length === 0
+                    ? "noSources"
+                    : "ready",
+    });
+    const pickSource = (picked: FillSource): void => {
+        setFillSource(picked);
+        if (picked === "file") {
+            // Pre-select, so the choice is complete the moment it is made.
+            setSeedFrom((current) => current || seedSources[0]?.filePath || "");
+        }
+    };
 
     // Also the whole confirm condition for the dialog: the source list excludes the target, and
     // languageCopyValues answers 0 for a language copied into itself in any case.
@@ -380,71 +399,27 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     </Field>
 
                     <div className="choice-list">
-                        {canCopy && (
+                        {sourceChoices.map((choice) => (
                             <label
-                                className={`choice${fromLanguage ? " selected" : ""}`}
+                                key={choice.source}
+                                className={`choice${source === choice.source ? " selected" : ""}${choice.reason === null ? "" : " disabled"}`}
+                                title={choice.reason ?? undefined}
                             >
                                 <input
                                     type="radio"
                                     name="fill-source"
-                                    checked={fromLanguage}
-                                    onChange={() => setFillSource("language")}
+                                    checked={source === choice.source}
+                                    disabled={choice.reason !== null}
+                                    onChange={() => pickSource(choice.source)}
                                 />
                                 <span className="choice-label">
-                                    {l10n.t("From another language")}
+                                    {choice.label}
                                 </span>
                                 <span className="choice-detail">
-                                    {l10n.t("this file's own text")}
+                                    {choice.detail}
                                 </span>
                             </label>
-                        )}
-                        {props.onFillFromBaseline !== undefined && (
-                            <label
-                                className={`choice${fromGame ? " selected" : ""}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="fill-source"
-                                    checked={fromGame}
-                                    onChange={() => setFillSource("baseline")}
-                                />
-                                <span className="choice-label">
-                                    {l10n.t("From the game")}
-                                </span>
-                                <span className="choice-detail">
-                                    {l10n.t("what Empire at War already ships")}
-                                </span>
-                            </label>
-                        )}
-                        {canSeed && (
-                            <label
-                                className={`choice${fromFile ? " selected" : ""}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="fill-source"
-                                    checked={fromFile}
-                                    onChange={() => {
-                                        setFillSource("file");
-                                        // Pre-select, so the choice is complete the moment it is made.
-                                        setSeedFrom(
-                                            (current) =>
-                                                current ||
-                                                seedSources[0]?.filePath ||
-                                                "",
-                                        );
-                                    }}
-                                />
-                                <span className="choice-label">
-                                    {l10n.t("From another file")}
-                                </span>
-                                <span className="choice-detail">
-                                    {l10n.t(
-                                        "this project's own text, ready to translate",
-                                    )}
-                                </span>
-                            </label>
-                        )}
+                        ))}
                     </div>
 
                     {fromFile && (
@@ -482,29 +457,23 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     )}
 
                     <p className="modal-note">
-                        {fromFile
-                            ? l10n.t(
-                                  "Adds {0} line(s) as {1}, in that file's order.",
-                                  copyCount,
-                                  copyTo,
-                              )
-                            : copyCount === 0
-                              ? l10n.t("{0} has no empty cells.", copyTo)
-                              : props.fillsByAdding && fromGame
-                                ? l10n.t(
-                                      "{0} line(s) would be added, in the order the game plays them. Unwanted lines can be edited or deleted afterwards.",
-                                      copyCount,
-                                  )
-                                : l10n.t(
-                                      "Fills {0} empty cell(s). Existing {1} text is kept.",
-                                      copyCount,
-                                      copyTo,
-                                  )}
+                        {fillNote({
+                            source: fromFile
+                                ? "file"
+                                : fromGame
+                                  ? "baseline"
+                                  : "language",
+                            target: copyTo,
+                            from: copyFrom,
+                            count: copyCount,
+                            empty: props.emptyCellCount(copyTo),
+                            addsLines: props.fillsByAdding === true,
+                        })}
                     </p>
                     {fromLanguage && (
                         <p className="modal-note">
                             {l10n.t(
-                                "Most of a credits list is names, and a name is usually the same in every language. Only do this where that holds: A cell left empty is dropped from that language on export, which is how one file carries lists of different lengths - a dub recorded with a smaller cast, for instance - so filling those in would credit the wrong people.",
+                                "An empty cell is left out of that language on export. Filling it credits the same name there, which is wrong for a dub with its own cast.",
                             )}
                         </p>
                     )}
@@ -526,20 +495,20 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     }}
                 >
                     <div className="choice-list">
-                        {CONVERTIBLE_FORMATS.map((f) => (
+                        {formatItems(CONVERTIBLE_FORMATS).map((f) => (
                             <label
-                                key={f}
-                                className={`choice${format === f ? " selected" : ""}`}
+                                key={f.id}
+                                className={`choice${format === f.id ? " selected" : ""}`}
                             >
                                 <input
                                     type="radio"
                                     name="convert-format"
-                                    checked={format === f}
-                                    onChange={() => setFormat(f)}
+                                    checked={format === f.id}
+                                    onChange={() => setFormat(f.id)}
                                 />
-                                <span className="choice-label">{f}</span>
+                                <span className="choice-label">{f.label}</span>
                                 <span className="choice-detail">
-                                    {FORMAT_DESCRIPTIONS[f]}
+                                    {f.description}
                                 </span>
                             </label>
                         ))}

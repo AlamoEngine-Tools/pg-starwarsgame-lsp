@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Features;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Rename;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -18,6 +19,7 @@ public sealed class XmlRenameHandler : IRenameProvider
     private readonly IFileHelper _fileHelper;
     private readonly IGameIndexService _indexService;
     private readonly ILogger<XmlRenameHandler> _logger;
+    private readonly IMessageCatalog _messages;
     private readonly ISchemaProvider _schema;
     private readonly IDocumentTextSource _textSource;
 
@@ -27,7 +29,8 @@ public sealed class XmlRenameHandler : IRenameProvider
         ISchemaProvider schema,
         ILogger<XmlRenameHandler> logger,
         IFileHelper fileHelper,
-        IGameIndexService indexService)
+        IGameIndexService indexService,
+        IMessageCatalog messages)
     {
         _eaWXmlContext = eaWXmlContext;
         _textSource = textSource;
@@ -35,6 +38,7 @@ public sealed class XmlRenameHandler : IRenameProvider
         _logger = logger;
         _fileHelper = fileHelper;
         _indexService = indexService;
+        _messages = messages;
     }
 
     public bool Handles(string documentUri)
@@ -65,12 +69,12 @@ public sealed class XmlRenameHandler : IRenameProvider
 
         if (TryParseEnumValueId(hit.Value.Id, out var enumName, out var valueName))
             return DynamicEnumValueRenameBuilder.Build(enumName, valueName, request.NewName, index, _textSource,
-                _logger);
+                _messages, _logger);
 
         // Grouping keys (Campaign_Set / SFXEvent Overlap_Test): the key has no single definition, so
         // the rename rewrites the shared value in place across every member occurrence.
         if (index.AllGroupMemberships.ContainsKey(hit.Value.Id))
-            return GroupValueRenameBuilder.Build(hit.Value.Id, request.NewName, index, _logger);
+            return GroupValueRenameBuilder.Build(hit.Value.Id, request.NewName, index, _textSource, _messages, _logger);
 
         // Workspace-file references (plot manifests / threads / Lua scripts) rename the file on
         // disk and rewrite every reference's base name.
@@ -82,7 +86,7 @@ public sealed class XmlRenameHandler : IRenameProvider
         string? typeName = null;
         if (StoryRenameGuard.IsStorySymbol(hit.Value.Id, index))
         {
-            if (StoryRenameGuard.Check(hit.Value.Id, request.NewName, index) is { } objection)
+            if (StoryRenameGuard.Check(hit.Value.Id, request.NewName, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
         }
         else
@@ -91,7 +95,7 @@ public sealed class XmlRenameHandler : IRenameProvider
         }
 
         return XmlObjectRenameBuilder.Build(hit.Value.Id, typeName, request.NewName, index, _schema, _textSource,
-            _logger);
+            _messages, _logger);
     }
 
     public RangeOrPlaceholderRange? HandlePrepare(string uri, int line, int character, GameIndex index)
@@ -120,7 +124,7 @@ public sealed class XmlRenameHandler : IRenameProvider
 
         if (StoryRenameGuard.IsStorySymbol(hit.Value.Id, index))
         {
-            if (StoryRenameGuard.Check(hit.Value.Id, null, index) is { } objection)
+            if (StoryRenameGuard.Check(hit.Value.Id, null, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
         }
 

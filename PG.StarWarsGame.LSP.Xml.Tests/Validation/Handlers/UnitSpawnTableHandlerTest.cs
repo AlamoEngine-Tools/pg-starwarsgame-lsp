@@ -78,7 +78,7 @@ public sealed class UnitSpawnTableHandlerTest
     [Fact]
     public void FloatCount_ReturnsWarningAtCountToken_WithSuggestedFix()
     {
-        // All number types accept a float where an integer is expected, with a Warning —
+        // All number types accept a float where an integer is expected, with a Warning -
         // the game truncates it.
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "X_Wing, 3.0"),
             XmlHandlerTestFixtures.EmptyCtx).ToList();

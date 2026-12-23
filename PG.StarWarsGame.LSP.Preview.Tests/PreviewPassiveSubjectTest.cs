@@ -171,7 +171,7 @@ public sealed class PreviewPassiveSubjectTest
                     && File.Exists(Path.Combine(models, "Ev_stardestroyer_dead.alo"));
 
         if (!available)
-            return PreviewScene.NotFound("", "", new GameAssetTiers(0, false, false, 0));
+            return PreviewScene.NotFound("", "");
 
         var index = GameIndex.Empty with
         {

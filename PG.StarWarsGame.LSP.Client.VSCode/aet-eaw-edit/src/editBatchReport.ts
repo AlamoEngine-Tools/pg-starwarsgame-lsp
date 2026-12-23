@@ -20,7 +20,7 @@ import { serverNotRunning } from "./lsp/lspGateway";
  *
  * @param context What was being done, so the reader is told which action failed.
  */
-export function reportUnreached(
+function reportUnreached(
     outcome: { readonly reason: LspFailure; readonly message: string },
     context: string,
 ): void {

@@ -18,7 +18,7 @@ public sealed class WorkspaceSettingsStoreTest
         return Path.Combine(Path.GetPathRoot(Path.GetFullPath("."))!, sub);
     }
 
-    private static WorkspaceSettingsStore NewStore(MockFileSystem fs)
+    private static WorkspaceSettingsStore NewStore(MockFileSystem fs, RecordingUserNotifier? notifier = null)
     {
         var config = WorkspaceConfiguration.Empty with
         {
@@ -31,7 +31,8 @@ public sealed class WorkspaceSettingsStoreTest
         return new WorkspaceSettingsStore(
             new StoryCommandTestFixtures.StubReloadService(config),
             new FileHelper(fs),
-            NullLogger<WorkspaceSettingsStore>.Instance, ResxMessageCatalog.Server("en"));
+            NullLogger<WorkspaceSettingsStore>.Instance, ResxMessageCatalog.Server("en"),
+            notifier ?? new RecordingUserNotifier());
     }
 
     private static string SidecarPath()
@@ -122,10 +123,50 @@ public sealed class WorkspaceSettingsStoreTest
         var store = new WorkspaceSettingsStore(
             new StoryCommandTestFixtures.StubReloadService(WorkspaceConfiguration.Empty),
             new FileHelper(new MockFileSystem()),
-            NullLogger<WorkspaceSettingsStore>.Instance, ResxMessageCatalog.Server("en"));
+            NullLogger<WorkspaceSettingsStore>.Instance, ResxMessageCatalog.Server("en"),
+            new RecordingUserNotifier());
 
         store.Set(new WorkspaceSettings { SkipStoryDeleteConfirmation = true });
         Assert.True(store.Get().SkipStoryDeleteConfirmation); // same instance keeps it in-session
+    }
+
+    // This store drops a refused save without a word, so the store beneath it says it: once, however
+    // often a preference is set, and the file stays what it was.
+    [Fact]
+    public void AFileThatCannotBeRead_IsKept_AndTheReaderIsToldOnce()
+    {
+        const string damaged = "<<<<<<< HEAD\n{ \"skipStoryDeleteConfirmation\": true }\n=======\n";
+        var fs = new MockFileSystem();
+        fs.AddFile(SidecarPath(), new MockFileData(damaged));
+        var notifier = new RecordingUserNotifier();
+        var store = NewStore(fs, notifier);
+
+        store.Set(new WorkspaceSettings { SkipStoryDeleteConfirmation = true });
+        store.Set(new WorkspaceSettings { SkipStoryDeleteConfirmation = false });
+
+        Assert.Equal(damaged, fs.File.ReadAllText(SidecarPath()));
+        Assert.False(store.Get().SkipStoryDeleteConfirmation);
+        Assert.Contains("kept as it is", Assert.Single(notifier.Warnings));
+        Assert.Empty(notifier.Errors);
+    }
+
+    [Fact]
+    public void AFileThatIsRepaired_IsReadAndWrittenAgain()
+    {
+        var fs = new MockFileSystem();
+        NewStore(fs).Set(new WorkspaceSettings { SkipStoryDeleteConfirmation = true });
+        var whole = fs.File.ReadAllText(SidecarPath());
+        fs.File.WriteAllText(SidecarPath(), "<<<<<<< HEAD\n" + whole);
+        var store = NewStore(fs);
+        Assert.False(store.Get().SkipStoryDeleteConfirmation);
+
+        fs.File.WriteAllText(SidecarPath(), whole);
+
+        var settings = store.Get();
+        Assert.True(settings.SkipStoryDeleteConfirmation);
+        store.Set(settings with { ShowThreadLanes = true });
+        Assert.Equal(new WorkspaceSettings { SkipStoryDeleteConfirmation = true, ShowThreadLanes = true },
+            NewStore(fs).Get());
     }
 
     [Fact]

@@ -88,7 +88,7 @@ public sealed class LuaHoverHandler : IHoverProvider
                     : xmlRefHover);
 
         // Phase 2: require() module hover.
-        var requireHover = TryBuildRequireHover(root, line, character, index.Documents, _fileHelper, uri);
+        var requireHover = TryBuildRequireHover(root, line, character, index.Documents);
         if (requireHover is not null)
             return Task.FromResult<Hover?>(requireHover);
 
@@ -180,7 +180,7 @@ public sealed class LuaHoverHandler : IHoverProvider
     }
 
     private Hover? TryBuildRequireHover(SyntaxNode root, int line, int character,
-        IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper, string callerUri)
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var found = LuaRequireCallLocator.TryFindAt(root, line, character);
         if (found is null) return null;

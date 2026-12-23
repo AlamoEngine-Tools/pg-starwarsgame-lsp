@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Assets.Icons;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Project;
@@ -39,7 +40,8 @@ public interface IWorkspaceIconCatalog
 public sealed class WorkspaceIconCatalog(
     ILspConfigurationProvider config,
     IIconCatalogProvider icons,
-    IModProjectReloadService projects) : IWorkspaceIconCatalog
+    IModProjectReloadService projects,
+    ILogger<WorkspaceIconCatalog> logger) : IWorkspaceIconCatalog
 {
     /// <inheritdoc />
     public async Task<IconCatalog?> GetAsync(CancellationToken ct)
@@ -73,8 +75,12 @@ public sealed class WorkspaceIconCatalog(
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
+            // Answered as "no icons" all the same. Without this line a catalog that cannot be built
+            // reads as a mod that ships no art.
+            logger.LogWarning(ex, "The icon catalog of {Roots} could not be built; no icons are served",
+                string.Join(", ", layers.Select(layer => layer.RootPath)));
             return null;
         }
     }

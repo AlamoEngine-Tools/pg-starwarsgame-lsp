@@ -70,7 +70,7 @@ public sealed class GetStoryPlotsHandler(
                 // faction manifest never lists, so they travel with the battle - name and
                 // document alike.
                 var battles = (model?.Battles ?? [])
-                    .Select(b => new StoryBattleDto(b.Key, b.Label, b.EntryEventIds, b.Rank,
+                    .Select(b => new StoryBattleDto(b.Key, b.Label, b.Rank,
                         [
                             .. b.ThreadFiles.Select(file => Thread(file, ResolveUri(file) is { } uri
                                                                          && model!.SuspendedThreadUris.Contains(uri)))
@@ -81,7 +81,7 @@ public sealed class GetStoryPlotsHandler(
                         ]))
                     .ToList();
                 factions.Add(new StoryFactionDto(faction.Faction, faction.ManifestFile,
-                    threads, luaScripts, battles, campaign.AiControl.GetValueOrDefault(faction.Faction)));
+                    threads, luaScripts, battles));
                 continue;
 
                 // The model resolved every manifest entry to its document when it was assembled,
@@ -100,13 +100,8 @@ public sealed class GetStoryPlotsHandler(
                 }
             }
 
-            // A baseline definition carries a game-relative path the editor cannot open.
             var origin = index.Resolve(campaign.Name, "Campaign")?.Origin as FileOrigin;
-            var navigable = origin is { IsNavigable: true } ? origin : null;
-            var set = SetForCampaign(origin);
-            var setTag = CampaignSets.WrittenAt(index, navigable, set);
-            campaigns.Add(new StoryCampaignDto(campaign.Name, factions, set,
-                campaign.PlayerFaction, navigable?.Uri, navigable?.Line, setTag?.TagLine, setTag?.TagColumn));
+            campaigns.Add(new StoryCampaignDto(campaign.Name, factions, SetForCampaign(origin)));
         }
 
         return new GetStoryPlotsResult(campaigns);

@@ -52,15 +52,20 @@ public sealed class GetLocalisationRowsHandler
             return Failure(
                 _messages.Format("LocGetRows_FileNotFound", request.ProjectFilePath));
 
-        var content = await fs.File.ReadAllTextAsync(request.ProjectFilePath, ct);
         var extension = fs.Path.GetExtension(request.ProjectFilePath).ToLowerInvariant();
         var category = ResolveCategory(request.ProjectFilePath);
+
+        // One read gives the rows and the hash the next save is checked against, so a write landing
+        // in between cannot pair rows of one version with the hash of another. A DAT is binary and
+        // read through the file reader; it is never saved, so its hash guards nothing.
+        var content = await fs.File.ReadAllTextAsync(request.ProjectFilePath, ct);
 
         LocDocument document;
         try
         {
-            // Through the file reader, not the text one: .dat is binary and loads from a path.
-            document = _rowReader.ReadFile(request.ProjectFilePath);
+            document = extension == LocalisationFormat.Dat.Extension
+                ? _rowReader.ReadFile(request.ProjectFilePath)
+                : _rowReader.Read(content, extension, request.ProjectFilePath);
         }
         catch (NotSupportedException)
         {

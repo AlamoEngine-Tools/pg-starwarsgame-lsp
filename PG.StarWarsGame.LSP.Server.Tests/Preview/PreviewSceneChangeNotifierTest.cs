@@ -1,10 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Collections.Immutable;
 using Microsoft.Extensions.Logging.Abstractions;
-using PG.StarWarsGame.LSP.Core.Assets;
-using PG.StarWarsGame.LSP.Core.Localisation;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Server.Preview;
 
@@ -61,7 +58,9 @@ public sealed class PreviewSceneChangeNotifierTest
 
         for (var at = 0; at < 20; at++) indexService.Raise(GameIndex.Empty);
 
-        await Task.Delay(300, TestContext.Current.CancellationToken);
+        // Waited for rather than expected after a fixed time: a busy machine is late with the timer.
+        Assert.True(SpinWait.SpinUntil(() => sent.Count > 0, TimeSpan.FromSeconds(10)), "Nothing was sent.");
+        await Task.Delay(120, TestContext.Current.CancellationToken);
 
         Assert.Single(sent);
     }

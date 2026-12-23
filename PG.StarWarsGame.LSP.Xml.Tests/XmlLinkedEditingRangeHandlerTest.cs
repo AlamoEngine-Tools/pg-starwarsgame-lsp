@@ -46,13 +46,13 @@ public sealed class XmlLinkedEditingRangeHandlerTest
         Assert.Equal(2, result.Ranges.Count());
         var ranges = result.Ranges.OrderBy(r => r.Start.Line).ToList();
 
-        // Opening tag name: line 0, cols 1–3 (exclusive end = 4 but length 3)
+        // Opening tag name: line 0, cols 1-3 (exclusive end = 4 but length 3)
         Assert.Equal(0, ranges[0].Start.Line);
         Assert.Equal(1, ranges[0].Start.Character);
         Assert.Equal(0, ranges[0].End.Line);
         Assert.Equal(4, ranges[0].End.Character);
 
-        // Closing tag name: line 2, cols 2–4
+        // Closing tag name: line 2, cols 2-4
         Assert.Equal(2, ranges[1].Start.Line);
         Assert.Equal(2, ranges[1].Start.Character);
         Assert.Equal(2, ranges[1].End.Line);

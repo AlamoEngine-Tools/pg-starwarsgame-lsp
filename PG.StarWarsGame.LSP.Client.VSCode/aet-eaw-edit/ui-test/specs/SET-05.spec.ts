@@ -2,13 +2,13 @@
 import path from "node:path";
 import { expect } from "@wdio/globals";
 import { eaw, editUserSettingsJson, hoverWhenReady, restartServer, serverReady, unknownSettings } from "../protocol.js";
-import { storyModes } from "./storyGraph.js";
+import { SIMULATION_OFF, storyModes } from "./storyGraph.js";
 
 describe("SET-05", () => {
     before(async () => {
         await serverReady();
         editUserSettingsJson({
-            "aet-eaw-edit.features.tools.storyEditing": true,
+            "aet-eaw-edit.features.tools.storySimulator": true,
             "aet-eaw-edit.features.lua.hover": false,
             "aet-eaw-edit.features.preview.energyPool": true,
         });
@@ -16,14 +16,14 @@ describe("SET-05", () => {
 
     it("marks the two removed flags unknown and keeps energyPool", async () => {
         const unknown = unknownSettings();
-        expect(unknown).toContain("aet-eaw-edit.features.tools.storyEditing");
+        expect(unknown).toContain("aet-eaw-edit.features.tools.storySimulator");
         expect(unknown).toContain("aet-eaw-edit.features.lua.hover");
         expect(unknown).not.toContain("aet-eaw-edit.features.preview.energyPool");
     });
 
-    it("enables no editing under the old flag name", async () => {
+    it("enables no simulator under the old flag name", async () => {
         await restartServer();
-        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View"]);
+        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View", "Edit", SIMULATION_OFF]);
     });
 
     it("still answers the Lua hover", async () => {
@@ -33,7 +33,7 @@ describe("SET-05", () => {
 
     after(() => {
         editUserSettingsJson({
-            "aet-eaw-edit.features.tools.storyEditing": null,
+            "aet-eaw-edit.features.tools.storySimulator": null,
             "aet-eaw-edit.features.lua.hover": null,
             "aet-eaw-edit.features.preview.energyPool": null,
         });

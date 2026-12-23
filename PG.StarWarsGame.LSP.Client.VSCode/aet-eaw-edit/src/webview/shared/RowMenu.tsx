@@ -8,6 +8,7 @@ import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { MenuPlacement, placeMenu } from "./menuPlacement";
 import { menuStep } from "./rovingFocus";
+import { useMenuDismiss } from "./useMenuDismiss";
 
 /**
  * The frame a row's right-click menu sits in: position, and the three ways it goes away.
@@ -98,49 +99,20 @@ export function RowMenuFrame(props: {
         );
     }, [x, y, anchorKey]);
 
-    useEffect(() => {
-        const close = (): void => onClose();
-        const onKey = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                onClose();
-            }
-        };
-
-        // Closing on any scroll at all is too blunt. Right-clicking a row while the caret sits in
-        // another one blurs that cell, and the browser scrolls the grid horizontally by a few
-        // pixels putting it back - which fired a scroll event a frame after the menu opened and
-        // closed it again. What matters is whether the menu still points at its row, so the row's
-        // own vertical position is what is watched: a real scroll moves it, a blur nudge does not.
-        const anchorTop = (): number | null => {
+    // What matters on a scroll is whether the menu still points at its row, so the row's own
+    // vertical position is what is watched: a real scroll moves it, a blur nudge does not, and a row
+    // scrolled out of the virtualised window is gone.
+    useMenuDismiss(true, () => [menuRef.current], onClose, {
+        press: true,
+        scroll: () => {
             // Compared, not put into a selector: a key is whatever its table's owner names a row
             // by, and a translation key may hold any character.
             const row = [
                 ...document.querySelectorAll<HTMLElement>("[data-row-key]"),
             ].find((candidate) => candidate.dataset.rowKey === anchorKey);
             return row === undefined ? null : row.getBoundingClientRect().top;
-        };
-        const openedAt = anchorTop();
-        const onScroll = (): void => {
-            const now = anchorTop();
-            // Gone entirely means scrolled out of the virtualised window - close.
-            if (
-                now === null ||
-                openedAt === null ||
-                Math.abs(now - openedAt) > 2
-            ) {
-                onClose();
-            }
-        };
-
-        window.addEventListener("pointerdown", close);
-        window.addEventListener("scroll", onScroll, true);
-        window.addEventListener("keydown", onKey);
-        return () => {
-            window.removeEventListener("pointerdown", close);
-            window.removeEventListener("scroll", onScroll, true);
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [anchorKey, onClose]);
+        },
+    });
 
     return (
         <div

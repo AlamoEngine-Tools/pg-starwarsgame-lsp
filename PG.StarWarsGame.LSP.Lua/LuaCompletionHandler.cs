@@ -11,7 +11,6 @@ using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
-using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 using PG.StarWarsGame.LSP.Lua.Completion;
 using PG.StarWarsGame.LSP.Lua.Parsing;
@@ -220,8 +219,7 @@ public sealed class LuaCompletionHandler : CompletionHandlerBase
 
     private IEnumerable<CompletionItem> BuildRequireCompletions(string currentUri, GameIndex index)
     {
-        var fileHelper = _fileHelper;
-        var sharedUris = LuaFileClassifier.GetSharedUris(index.Documents, fileHelper);
+        var sharedUris = LuaFileClassifier.GetSharedUris(index.Documents);
 
         foreach (var uri in index.Documents.Keys)
         {

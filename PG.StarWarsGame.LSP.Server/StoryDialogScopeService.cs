@@ -21,7 +21,7 @@ public sealed class StoryDialogScopeService : IStoryDialogScope
 
     private readonly IFileHelper _fileHelper;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly IModProjectReloadService _reloadService;
 
     public StoryDialogScopeService(

@@ -29,7 +29,11 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     private static readonly string[] GitignoreEntries = ["indices/", "bones/", "preview/", "local/"];
 
     private static readonly string GitignoreHeader =
-        "# Remove a line below to share that cache with your team via version control\n";
+        "# Put # in front of a line to share that cache through version control\n";
+
+    /// <summary>The header older versions wrote: it said to remove a line, which the next save wrote back.</summary>
+    private const string OlderGitignoreHeader =
+        "# Remove a line below to share that cache with your team via version control";
 
     private static readonly string GitattributesContent = "*.msgpack binary\n";
 
@@ -102,13 +106,25 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     public void EnsureGitHygiene(string pgprojPath)
     {
         var aetswgDir = ProjectIndexLocator.GetAetswgDirectory(pgprojPath);
-        _fileHelper.FileSystem.Directory.CreateDirectory(aetswgDir);
-
-        // Read-compare-write: without the lock two servers both read "missing" and both append.
-        using (_lock.Acquire(aetswgDir))
+        try
         {
-            EnsureIgnored(aetswgDir + "/.gitignore");
-            WriteIfAbsent(aetswgDir + "/.gitattributes", GitattributesContent);
+            _fileHelper.FileSystem.Directory.CreateDirectory(aetswgDir);
+
+            // Read-compare-write: without the lock two servers both read "missing" and both append.
+            using (_lock.Acquire(aetswgDir))
+            {
+                EnsureIgnored(aetswgDir + "/.gitignore");
+                WriteIfAbsent(aetswgDir + "/.gitattributes", GitattributesContent);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A project on a read-only share, or a checkout without write permission. The two files
+            // keep generated data out of a commit and are no part of the load. Left to escape, the
+            // failure ended the load after indexing: no enum catalog, no asset catalog, no model
+            // catalog and no texts.
+            _logger.LogWarning(ex,
+                "Could not write the git housekeeping files in '{Path}'; the load goes on without them", aetswgDir);
         }
     }
 
@@ -172,24 +188,29 @@ public sealed class ProjectIndexCache : IProjectIndexCache
     ///     Write-if-absent was enough while <c>indices/</c> was the only entry, but it silently
     ///     skips every project set up before a new cache was added - so bone snapshots would have
     ///     been committed by everyone who had ever opened the project before today. An entry the
-    ///     author deliberately deleted comes back; that is the lesser harm, and the header says how
-    ///     to opt out.
+    ///     author commented out, as the header says to, is the author's choice and stays so; a
+    ///     deleted one comes back, the lesser harm. A file that still carries the header older
+    ///     versions wrote gets the current one.
     /// </remarks>
     private void EnsureIgnored(string path)
     {
         var fs = _fileHelper.FileSystem;
         var existing = fs.File.Exists(path) ? fs.File.ReadAllText(path) : string.Empty;
+        var current = existing.Replace(OlderGitignoreHeader, GitignoreHeader.TrimEnd('\n'), StringComparison.Ordinal);
 
-        var lines = existing.Replace("\r\n", "\n").Split('\n');
+        // A line commented out counts as written: "# bones/" means the team shares the bone snapshots.
+        var lines = current.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim().TrimStart('#').Trim());
         var missing = GitignoreEntries
-            .Where(entry => !lines.Any(line => line.Trim().Equals(entry, StringComparison.Ordinal)))
+            .Where(entry => !lines.Any(line => line.Equals(entry, StringComparison.Ordinal)))
             .ToArray();
 
-        if (missing.Length == 0) return;
+        if (missing.Length == 0 && current == existing) return;
 
-        var content = existing.Length == 0
-            ? GitignoreHeader + string.Join('\n', missing) + "\n"
-            : existing.TrimEnd('\n', '\r') + "\n" + string.Join('\n', missing) + "\n";
+        var content = missing.Length == 0
+            ? current
+            : current.Length == 0
+                ? GitignoreHeader + string.Join('\n', missing) + "\n"
+                : current.TrimEnd('\n', '\r') + "\n" + string.Join('\n', missing) + "\n";
 
         AtomicFile.WriteAllText(fs, path, content);
     }

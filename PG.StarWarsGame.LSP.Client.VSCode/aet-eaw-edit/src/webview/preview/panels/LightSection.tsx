@@ -102,7 +102,7 @@ export function LightSection({
                 info={
                     <>
                         {l10n.t(
-                            "Turns round the model the way the stage does, from the same zero: At 0 the light stands at the Front view's camera, and it moves clockwise seen from above.",
+                            "At 0 the light stands at the Front view's camera. Higher values move it clockwise, seen from above.",
                         )}
                     </>
                 }
@@ -129,13 +129,13 @@ export function LightSection({
                         {bearing.belowGround
                             ? editing === "sun"
                                 ? l10n.t(
-                                      "Under the ground plane. The floor is between the sun and the model, so it lights the hull from beneath and casts nothing onto the ground.",
+                                      "Below the ground: The sun lights the model from beneath and casts no shadow on the ground.",
                                   )
                                 : l10n.t(
-                                      "Under the ground plane, which is where the engine puts both of its own fills. They cast no shadow, so nothing is hidden by it.",
+                                      "Below the ground, where the game also places both fill lights. They cast no shadow.",
                                   )
                             : l10n.t(
-                                  "The sun drives the shadow. Straight overhead flattens the hull and hides the shadow under it; raking is what makes panel lines read.",
+                                  "The sun casts the shadow. Light from straight above flattens the model; a low angle brings out panel lines.",
                               )}
                     </>
                 }
@@ -202,7 +202,7 @@ export function LightSection({
                 info={
                     <>
                         {l10n.t(
-                            "What reaches the parts no light does. Too much and the model reads flat; none at all and its shadowed side is black.",
+                            "Light on the parts no other light reaches. High values flatten the model, 0 leaves its shadowed side black.",
                         )}
                     </>
                 }
@@ -258,7 +258,7 @@ export function LightSection({
                 info={
                     <>
                         {l10n.t(
-                            "Alamo's one shadow colour, and it MULTIPLIES: 0.5 grey means half as bright. In Game mode it tints the stencil volume, so it reaches the hull's own self-shadowing as well as the ground. In Default mode only the ground can catch it.",
+                            "Multiplied with the colours under the shadow: 0.5 grey halves the brightness. The Game renderer also applies it to shadows the model casts on itself.",
                         )}
                     </>
                 }
@@ -294,7 +294,7 @@ export function LightSection({
                 info={
                     <>
                         {l10n.t(
-                            "The game draws no shadow for a model without a shadow mesh, and neither does the Game renderer. The stand-in casts the Default renderer's shadow-map shadow from the render geometry, for an unfinished model. Off in every new preview.",
+                            "A shadow cast from the visible meshes, for a model without a shadow mesh. The game draws none for such a model.",
                         )}
                     </>
                 }

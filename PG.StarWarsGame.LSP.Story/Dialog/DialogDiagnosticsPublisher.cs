@@ -19,6 +19,7 @@ namespace PG.StarWarsGame.LSP.Story.Dialog;
 /// <summary>Direct revalidation entry points for the dialog document sync handler.</summary>
 public interface IDialogDiagnosticsRevalidator
 {
+    // ReSharper disable once UnusedParameter.Global - an async member takes its cancellation, used or not.
     Task RevalidateDocumentAsync(string uri, CancellationToken ct);
 
     /// <summary>Publishes empty diagnostics for a closed document.</summary>
@@ -60,7 +61,7 @@ public sealed class DialogDiagnosticsPublisher : DiagnosticsPublisherBase, IDial
         ServerOptions options,
         IGlobalSuppressionStore globalSuppressions,
         IMessageCatalog messages)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _indexService = indexService;
         _scope = scope;

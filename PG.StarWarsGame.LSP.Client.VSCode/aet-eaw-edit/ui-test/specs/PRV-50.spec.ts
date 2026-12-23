@@ -40,14 +40,14 @@ describe("PRV-50", () => {
                             window as unknown as {
                                 aetDebugViewport?: {
                                     parts: Map<string, unknown>;
-                                    animationNames: string[];
+                                    animation: { animationNames: string[] };
                                 };
                             }
                         ).aetDebugViewport;
                         return (
                             v !== undefined &&
                             v.parts.size > 0 &&
-                            v.animationNames.length > 0
+                            v.animation.animationNames.length > 0
                         );
                     }),
                 {
@@ -62,12 +62,12 @@ describe("PRV-50", () => {
                 const v = (window as unknown as { aetDebugViewport: any })
                     .aetDebugViewport;
                 const name =
-                    (v.animationNames as string[]).find(
+                    (v.animation.animationNames as string[]).find(
                         (n) => n.toLowerCase() === "rv_xwing_deploy_00",
                     ) ?? "rv_xwing_deploy_00";
-                v.setAnimationLoop(false);
-                v.setPaused(false);
-                v.play(name);
+                v.animation.setAnimationLoop(false);
+                v.animation.setPaused(false);
+                v.animation.play(name);
             });
 
             // A one-second clip, played by the render loop rather than seeked, so the mixer is what ends it.
@@ -78,7 +78,7 @@ describe("PRV-50", () => {
                 const v = (window as unknown as { aetDebugViewport: any })
                     .aetDebugViewport;
                 v.rows.resolveRows();
-                const items = v.treeItems() as {
+                const items = v.rows.treeItems() as {
                     id: string;
                     parentId: string | null;
                     kind: string;
@@ -87,7 +87,7 @@ describe("PRV-50", () => {
                     because?: string;
                 }[];
                 const byId = new Map(items.map((r) => [r.id, r]));
-                const progress = v.animationProgress() as {
+                const progress = v.animation.animationProgress() as {
                     time: number;
                     duration: number;
                     running: boolean;

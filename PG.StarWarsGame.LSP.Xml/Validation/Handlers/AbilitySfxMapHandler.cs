@@ -9,7 +9,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 public sealed class AbilitySfxMapHandler : CommaSeparatedPairHandlerBase
 {
     /// <summary>The enum the first field of the pair names a member of.</summary>
-    public const string AbilityTypeEnum = "AbilityType";
+    private const string AbilityTypeEnum = "AbilityType";
 
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.AbilitySfxMap;

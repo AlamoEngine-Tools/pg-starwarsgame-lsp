@@ -107,19 +107,17 @@ describe("checkArchive", () => {
         assert.equal(checkArchive(bytes, digest.toUpperCase()).ok, true);
     });
 
-    it("rejects a mismatch, naming both digests", () => {
+    it("rejects a mismatch, with both digests for the log", () => {
         // The URL is public and unauthenticated, so this is the only control that matters.
         const result = checkArchive(bytes, "0".repeat(64));
 
         assert.equal(result.ok, false);
-        assert.match(
-            (result as { problem: string }).problem,
-            /checksum did not match/,
-        );
-        assert.match(
-            (result as { problem: string }).problem,
-            new RegExp(digest),
-        );
+        const refused = result as { problem: string; detail?: string };
+        assert.match(refused.problem, /its content differs/);
+        // Nobody compares two 64-character digests in a notification.
+        assert.doesNotMatch(refused.problem, new RegExp(digest));
+        assert.match(refused.detail ?? "", new RegExp(digest));
+        assert.match(refused.detail ?? "", /0{64}/);
     });
 
     it("rejects an empty download rather than reporting a hash of nothing", () => {

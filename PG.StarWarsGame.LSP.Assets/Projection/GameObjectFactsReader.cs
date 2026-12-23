@@ -22,7 +22,7 @@ public readonly record struct ObjectFacts(
     Dictionary<string, string[]>? MemberLists = null)
 {
     /// <summary>The unit lists it writes itself (#347), by list tag; empty when none.</summary>
-    public Dictionary<string, string[]> MemberLists { get; init; } = MemberLists ?? [];
+    public Dictionary<string, string[]> MemberLists { get; } = MemberLists ?? [];
 }
 
 /// <summary>

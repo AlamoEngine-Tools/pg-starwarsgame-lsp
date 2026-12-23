@@ -1,18 +1,16 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// The Problems band under the stage: one row per finding, its severity, where it is and its id.
+// The Problems band under the stage, drawn as the Problems view draws its list: a finding of the
+// files is the server's, with its id; a finding of the viewport is the preview's own, found while
+// it draws, with no id. The place is the hardpoint a finding names.
 
 import type { Dispatch, SetStateAction } from "react";
 import * as l10n from "@vscode/l10n";
 import { type PreviewProblem } from "../../../protocol/modelPreview";
-import { SeverityMark } from "../../shared/Icon";
-import { ProblemsPanel } from "../../shared/ProblemsPanel";
-import {
-    problemLook,
-    problemTag,
-    problemWhere,
-} from "../../shared/problemLook";
+import { ProblemsBand } from "../../shared/ProblemsBand";
+import { type ListedProblem, SERVER_SOURCE } from "../../shared/problemList";
+import { problemLook } from "../../shared/problemLook";
 
 export interface PreviewProblemsProps {
     notices: PreviewProblem[];
@@ -23,60 +21,24 @@ export function PreviewProblems({
     notices,
     setProblemsOpen,
 }: PreviewProblemsProps): React.JSX.Element {
+    const listed: ListedProblem[] = notices.map((problem, i) => ({
+        key: String(i),
+        level: problemLook(problem.severity).tone,
+        message: problem.message,
+        source: problem.diagnosticId ? SERVER_SOURCE : l10n.t("Preview"),
+        code: problem.diagnosticId ?? null,
+        place: problem.hardpointId ?? null,
+        file: null,
+        open: null,
+    }));
+
     return (
-        <ProblemsPanel
-            className="preview-problems problems-band prose-problems"
+        <ProblemsBand
+            className="preview-problems problems-band"
             memoKey="modelPreview.problems"
             defaultHeight={140}
-            title={l10n.t("Problems ({0})", notices.length)}
+            problems={listed}
             onClose={() => setProblemsOpen(false)}
-        >
-            {/* The scrolling part, and the reason the panel scrolls at all: the
-                                shared sheet gives `.problem-list` the overflow and leaves the
-                                title bar its height. Mapping the rows straight into the panel
-                                skipped it, and the list simply ran off the bottom. */}
-            <div className="problem-list">
-                {notices.map((problem, index) => {
-                    // Three severities, drawn as three. The ternary that used to
-                    // be here sent every `info` out under the warning triangle -
-                    // the one thing on the row that answers "must I fix this?".
-                    const look = problemLook(problem.severity);
-                    const where = problemWhere(
-                        problem.hardpointId,
-                        problem.message,
-                    );
-                    const tag = problemTag(problem.diagnosticId);
-
-                    return (
-                        <div key={index} className="problem-row">
-                            <SeverityMark
-                                severity={look.tone}
-                                className={`sev-${look.tone}`}
-                            />
-                            {where !== null && (
-                                <span className="problem-where">{where}</span>
-                            )}
-                            <span
-                                className="problem-msg"
-                                title={problem.message}
-                            >
-                                {problem.message}
-                            </span>
-                            {/* Last, and dim. It is what makes the finding
-                                                referable, not what the reader is here to read. */}
-                            <span
-                                className={
-                                    "problem-id" +
-                                    (tag.isDiagnostic ? "" : " render-time")
-                                }
-                                title={tag.title}
-                            >
-                                {tag.text}
-                            </span>
-                        </div>
-                    );
-                })}
-            </div>
-        </ProblemsPanel>
+        />
     );
 }

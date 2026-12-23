@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { client } from "../paths.js";
-import { serverReady, settingsFound, tabLabels, viewItems } from "../protocol.js";
+import { serverReady, settingsFound, tabLabels, viewIconColours, viewIconGlyphs, viewItems } from "../protocol.js";
 import { inNewestWebview } from "./storyGraph.js";
 import {
     columns,
@@ -12,10 +12,12 @@ import {
     footButtons,
     MAX_ROWS,
     openOutline,
+    RAIL,
     rail,
     railChildren,
     railClick,
     railExpand,
+    reveal,
     rows,
     search,
     selectRow,
@@ -77,10 +79,28 @@ describe("PRV-20", () => {
     });
 
     it("lists the server's outlines and declares no feature flag", async () => {
-        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Assets", "Scripts", "Schema", "Localisation", "Story"]);
+        expect(await viewItems("Mod Browser")).toEqual(["Game Data", "Story", "Scripts", "Assets", "Localisation", "Schema"]);
         const manifest = JSON.parse(fs.readFileSync(path.join(client, "package.json"), "utf8"));
         const keys = manifest.contributes.configuration.flatMap((c: any) => Object.keys(c.properties ?? {}));
         expect(keys).not.toContain("aet-eaw-edit.features.tools.modBrowser");
+    });
+
+    // VS Code paints an icon named for a code symbol in that symbol's colour, so two of the six stood out.
+    it("draws every outline's icon in one colour", async () => {
+        const colours = await viewIconColours("Mod Browser");
+        expect(colours).toHaveLength(6);
+        expect([...new Set(colours)]).toHaveLength(1);
+    });
+
+    // The outlines' icons are glyphs of the extension's own font, which VS Code paints in the theme's icon colour.
+    it("draws every outline's icon from the extension's own font", async () => {
+        const glyphs = await viewIconGlyphs("Mod Browser");
+        expect(glyphs.map((g) => g.icon)).toEqual(
+            ["game-data", "story", "scripts", "assets", "localisation", "schema"].map((id) => `aet-eaw-edit-${id}`),
+        );
+        expect(glyphs.map((g) => g.content)).toEqual(["\uE000", "\uE001", "\uE002", "\uE003", "\uE004", "\uE005"].map((c) => `"${c}"`));
+        expect([...new Set(glyphs.map((g) => g.family))]).toHaveLength(1);
+        expect(glyphs[0].family).not.toMatch(/codicon/);
     });
 
     it("opens one panel on Game Data and pages the game objects", async () => {
@@ -92,6 +112,8 @@ describe("PRV-20", () => {
             await railClick("Game Objects");
             await tableReady();
             const list = await drawn("Game Objects", 0);
+            // The more row ends the list's rows, out of view: the rail draws only the rows in view.
+            await reveal(RAIL, "//nav[contains(@class,'rail')]//*[@role='treeitem'][contains(@class,'more')]");
             const more = await drawn(" more", 1);
             expect(list).toMatchObject({ height: 32, weight: "600" });
             // A list's more row is a row, not a second band (#497).
@@ -259,5 +281,54 @@ describe("PRV-20", () => {
             await browser.pause(1_000);
             expect(await browserTabs()).toEqual(["Mod Browser"]);
         }
+    });
+
+    // Each list is drawn with the icon of the type it lists; the ones no icon set held whole are glyphs
+    // of the extension's own font (aet-).
+    it("draws each list with the icon of the type it lists", async () => {
+        const icons = async (outline: "Game Data" | "Assets"): Promise<Record<string, string>> => {
+            await openOutline(outline);
+            let found: Record<string, string> = {};
+            await inNewestWebview(async () => {
+                await browser.pause(2_000);
+                found = await browser.executeAsync((done: (rows: Record<string, string>) => void) => {
+                    const nav = document.querySelector<HTMLElement>("nav.rail")!;
+                    const seen: Record<string, string> = {};
+                    const read = (): void => {
+                        for (const row of Array.from(nav.querySelectorAll<HTMLElement>('[role="treeitem"][aria-level="1"]'))) {
+                            const svg = row.querySelector(".node-icon svg");
+                            const icon = Array.from(svg?.classList ?? []).find((c) => c.startsWith("tabler-icon-"));
+                            seen[(row.querySelector(".label")?.textContent ?? "").trim()] = icon?.slice("tabler-icon-".length) ?? "";
+                        }
+                    };
+                    nav.scrollTop = 0;
+                    const step = (): void => {
+                        read();
+                        if (nav.scrollTop + nav.clientHeight >= nav.scrollHeight - 1) {
+                            done(seen);
+                            return;
+                        }
+                        nav.scrollTop += nav.clientHeight - 40;
+                        setTimeout(step, 150);
+                    };
+                    setTimeout(step, 150);
+                });
+            });
+            return found;
+        };
+        expect(await icons("Game Data")).toMatchObject({
+            "Game Objects": "aet-game-objects",
+            Faction: "aet-faction",
+            HeroClashType: "aet-hero-clash",
+            SFXEvent: "speakerphone",
+            TerrainDecalFX: "footsteps",
+            WeatherPattern: "aet-weather",
+        });
+        expect(await icons("Assets")).toMatchObject({
+            Models: "shape",
+            "Particle Systems": "aet-particles",
+            Animations: "run",
+            Audio: "music",
+        });
     });
 });

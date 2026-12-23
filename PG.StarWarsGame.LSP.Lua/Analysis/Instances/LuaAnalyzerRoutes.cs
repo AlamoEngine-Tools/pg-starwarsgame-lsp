@@ -85,7 +85,7 @@ public sealed class LuaAnalyzerRoutes : ILuaAnalyzer
         if (method == Resolve)
         {
             var lens = JToken.FromObject(parameters, s_json);
-            if (lens["data"] is not JObject { } data || data[ProjectLens] is not { } own)
+            if (lens["data"] is not JObject data || data[ProjectLens] is not { } own)
                 return await _instances.RequestAsync<T>(method, parameters, ct);
             lens["data"] = own;
             var resolved = await _project.RequestAsync<JToken>(method, lens, ct);

@@ -19,7 +19,8 @@ import { createGlobalStyle } from "styled-components";
 import { selectedGround } from "../shared/grounds";
 
 import { Icon } from "../shared/Icon";
-import { PortalMenuStyles, useMenuDismiss } from "../shared/PortalMenu";
+import { PortalMenuStyles } from "../shared/PortalMenu";
+import { useMenuDismiss } from "../shared/useMenuDismiss";
 import { placeTooltip, type TooltipPlacement } from "../shared/tooltipPlace";
 
 import { PATH_DIRECTIONS, type PathDirection } from "./pathDirection";

@@ -45,8 +45,6 @@ public sealed record StoryModelKey(string Campaign, string Faction)
 
 public interface IStoryModelService
 {
-    IReadOnlyList<string> GetCampaignNames();
-
     /// <summary>Every campaign faction pair the chain declares, in document order.</summary>
     IReadOnlyList<StoryModelKey> GetModelKeys();
 
@@ -97,8 +95,8 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
     // One parse per thread document and one extraction per script, shared by every build that
     // lists the file; keyed by the text itself, so an edit the index has not versioned yet still
     // parses fresh.
-    private readonly Dictionary<string, ParsedThread> _threads = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ParsedMachine> _machines = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ParsedThread> _threads = new(DocumentUris.Comparer);
+    private readonly Dictionary<string, ParsedMachine> _machines = new(DocumentUris.Comparer);
     private readonly IModProjectReloadService _reloadService;
     private readonly ISchemaProvider _schema;
     private readonly IStorySideNamesSource _sides;
@@ -258,7 +256,7 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
             if (!seen.Add(new StoryModelKey(campaign.Name, factionManifest.Faction))) continue;
 
             if (GetCampaignModel(campaign.Name, factionManifest.Faction) is { } model
-                && model.Threads.Any(t => string.Equals(t.DocumentUri, canonicalUri, StringComparison.Ordinal)))
+                && model.Threads.Any(t => DocumentUris.Same(t.DocumentUri, canonicalUri)))
                 result.Add(model);
         }
 
@@ -374,16 +372,10 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
 
     private (string Uri, string Text)? ReadXmlRelative(string xmlRelativePath)
     {
-        foreach (var root in XmlRootsHighestFirst())
-        {
-            var path = _fileHelper.FindInWorkspace([root], xmlRelativePath);
-            if (path is null) continue;
-            var uri = _fileHelper.NormalizeUri(path);
-            if (_textSource.GetText(uri) is { } text)
-                return (uri, text.Text);
-        }
-
-        return null;
+        return LayeredXml.Read(_fileHelper, _reloadService.LastWorkspaceConfig?.XmlDirectories ?? [], xmlRelativePath,
+            (_, address) => _textSource.GetText(address)?.Text) is var (_, uri, text)
+            ? (uri, text)
+            : null;
     }
 
     private bool VersionsMatch(IReadOnlyDictionary<string, int?> recorded)
@@ -413,7 +405,7 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
         public static BuildKey Of(string faction, IReadOnlyList<string> manifests)
         {
             return new BuildKey(faction.ToUpperInvariant(),
-                string.Join("|", manifests.Select(m => GamePaths.Key(m))));
+                string.Join("|", manifests.Select(GamePaths.Key)));
         }
     }
 
@@ -426,7 +418,7 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
     {
         private readonly XmlFileNameIndex _byName = new(service._fileHelper, service.XmlRootsHighestFirst());
 
-        public Dictionary<string, int?> Versions { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int?> Versions { get; } = new(DocumentUris.Comparer);
 
         public StoryChainFile? ReadFile(string xmlRelativePath)
         {
@@ -456,7 +448,7 @@ public sealed class StoryModelService : IStoryModelService, ICacheStatisticsSour
     /// </summary>
     private sealed class RecordingReader(StoryModelService service)
     {
-        public Dictionary<string, int?> Versions { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, int?> Versions { get; } = new(DocumentUris.Comparer);
 
         public (string Uri, string Text)? ReadThread(string xmlRelativePath)
         {

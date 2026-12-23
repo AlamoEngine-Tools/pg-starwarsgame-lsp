@@ -13,10 +13,6 @@ namespace PG.StarWarsGame.LSP.Core.Xml;
 /// </summary>
 public sealed class ParsedXmlDocument
 {
-    private LineOffsetIndex? _lineIndex;
-    private string[]? _lines;
-    private XmlElementSpans? _spans;
-
     private ParsedXmlDocument(string text, HtmlDocument html)
     {
         Text = text;
@@ -27,13 +23,29 @@ public sealed class ParsedXmlDocument
 
     public HtmlDocument Html { get; }
 
-    public LineOffsetIndex LineIndex => _lineIndex ??= new LineOffsetIndex(Text);
+    public LineOffsetIndex LineIndex => field ??= new LineOffsetIndex(Text);
 
     /// <summary>Exact element and comment spans, for the structural editor features. Built on first use.</summary>
-    public XmlElementSpans Spans => _spans ??= XmlElementSpans.Build(Html, Text);
+    public XmlElementSpans Spans => field ??= XmlElementSpans.Build(Html, Text);
 
     /// <summary>Raw '\n'-split lines; entries keep a trailing '\r' on CRLF input.</summary>
-    public string[] Lines => _lines ??= Text.Split('\n');
+    public string[] Lines => field ??= Text.Split('\n');
+
+    /// <summary>
+    ///     Every named object of the document by its <c>Name</c>, in any case; the first definition wins,
+    ///     as it does wherever the rest of the pipeline meets a duplicate id. One walk for all the
+    ///     producers that look objects up, built on first use.
+    /// </summary>
+    public IReadOnlyDictionary<string, HtmlNode> NodesByName => field ??= IndexByName();
+
+    private Dictionary<string, HtmlNode> IndexByName()
+    {
+        var byName = new Dictionary<string, HtmlNode>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in Html.DocumentNode.Descendants())
+            if (node.NodeType == HtmlNodeType.Element && XmlUtility.GetNameAttributeValue(node) is { } name)
+                byName.TryAdd(name, node);
+        return byName;
+    }
 
     /// <summary>
     ///     The innermost element whose start tag, content or end tag holds the position (0-based), or

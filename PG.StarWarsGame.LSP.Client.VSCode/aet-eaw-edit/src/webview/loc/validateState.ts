@@ -17,8 +17,7 @@ import { ValidationState } from "./useLocPanel";
  *
  * The same rule the story graph editor's Validate button uses, so the two controls mean the same
  * thing - error beats warning beats info beats clean. Shared rather than reimplemented, because
- * two copies of
- * a precedence rule drift and the whole point is that they match.
+ * two copies of a precedence rule drift and the whole point is that they match.
  *
  * An unrecognised severity is treated as a warning: a level this does not know about must still be
  * visible, and neither reading it as clean nor softening it to information would show it honestly.
@@ -38,16 +37,17 @@ export function worstSeverity(
     return "ok";
 }
 
-export function severityIconFor(validation: ValidationState): string {
-    return validation === "unvalidated"
-        ? "question"
-        : validation === "error"
-          ? "error"
-          : validation === "warning"
-            ? "warning"
-            : validation === "info"
-              ? "info"
-              : "check";
+/**
+ * What a check came to: the worst level it reported, or `failed` with the reason when it could not
+ * run. A failed check is no verdict on the file - read as an empty list, it turned the tag green.
+ */
+export function checkVerdict(
+    problems: readonly { severity: string }[],
+    error: string | null | undefined,
+): { validation: ValidationState; failure: string | null } {
+    return error
+        ? { validation: "failed", failure: error }
+        : { validation: worstSeverity(problems), failure: null };
 }
 
 /**
@@ -64,6 +64,12 @@ export function validateTitle(
     if (pendingCount > 0 || validation === "unvalidated") {
         return l10n.t(
             "Validate - check the file and everything staged, without writing.",
+        );
+    }
+
+    if (validation === "failed") {
+        return l10n.t(
+            "Validate - not checked, the last check failed. Press to try again.",
         );
     }
 

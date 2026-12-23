@@ -86,7 +86,7 @@ public sealed class XmlTextDocumentSyncHandlerTest
     public async Task DidOpen_Triggers_Index_Open()
     {
         // didOpen must route through OpenDocumentAsync (version-epoch reset), not
-        // UpdateDocumentAsync — a fresh session's client versions restart at 1 and would
+        // UpdateDocumentAsync - a fresh session's client versions restart at 1 and would
         // otherwise be dropped as stale against the previous session's committed version.
         var (handler, _, index) = Build();
 
@@ -200,7 +200,7 @@ public sealed class XmlTextDocumentSyncHandlerTest
     [Fact]
     public async Task DidClose_WhenFileExistsOnDisk_RestoresDiskContentWithoutRemoveOrBulk()
     {
-        // File exists on disk — close restores the on-disk state via a single UpdateDocument so
+        // File exists on disk - close restores the on-disk state via a single UpdateDocument so
         // cross-file references keep resolving. It no longer removes-then-re-adds (which dropped the
         // document's symbols mid-flight) nor wraps the work in a bulk update; the index's own
         // unchanged-content fast path makes the common (unedited) case a cheap no-op.
@@ -222,7 +222,7 @@ public sealed class XmlTextDocumentSyncHandlerTest
     [Fact]
     public async Task DidClose_WhenFileNotOnDisk_RemovesFromIndex()
     {
-        // File doesn't exist on disk (was deleted) — fully remove from index.
+        // File doesn't exist on disk (was deleted) - fully remove from index.
         var (handler, _, index) = Build(new MockFileSystem());
 
         await handler.Handle(new DidCloseTextDocumentParams
@@ -237,7 +237,7 @@ public sealed class XmlTextDocumentSyncHandlerTest
     [Fact]
     public async Task DidClose_WhenFileExistsOnDisk_DoesNotRetainHostEntry()
     {
-        // The host tracks only open documents — after close the text lives on disk and every
+        // The host tracks only open documents - after close the text lives on disk and every
         // closed-file consumer reads it from there on demand.
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
             { [DiskPath] = new(DiskContent) });

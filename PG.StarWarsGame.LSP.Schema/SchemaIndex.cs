@@ -99,7 +99,7 @@ public sealed class SchemaIndex
 
     public XmlTagDefinition? GetTag(string tagName)
     {
-        return _tags.TryGetValue(tagName, out var def) ? def : null;
+        return _tags.GetValueOrDefault(tagName);
     }
 
     public IReadOnlyList<XmlTagDefinition> GetAllTagDefinitions(string tagName)
@@ -109,17 +109,17 @@ public sealed class SchemaIndex
 
     public GameObjectTypeDefinition? GetObjectType(string typeName)
     {
-        return _types.TryGetValue(typeName, out var def) ? def : null;
+        return _types.GetValueOrDefault(typeName);
     }
 
     public ObjectKindDefinition? GetKind(string kindName)
     {
-        return _kinds.TryGetValue(kindName, out var def) ? def : null;
+        return _kinds.GetValueOrDefault(kindName);
     }
 
     public ReferenceTypeDefinition? GetReferenceType(string name)
     {
-        return _referenceTypes.TryGetValue(name, out var def) ? def : null;
+        return _referenceTypes.GetValueOrDefault(name);
     }
 
     public IReadOnlyList<XmlTagDefinition> GetTagsForType(string typeName)
@@ -129,7 +129,7 @@ public sealed class SchemaIndex
 
     public EnumDefinition? GetEnum(string enumName)
     {
-        return _enums.TryGetValue(enumName, out var def) ? def : null;
+        return _enums.GetValueOrDefault(enumName);
     }
 
     private XmlTagDefinition ResolveTag(RawTagDefinition raw)
@@ -140,10 +140,10 @@ public sealed class SchemaIndex
             ValueType = raw.ValueType,
             ReferenceKind = raw.ReferenceKind,
             ReferenceTypeName = raw.ReferenceType,
-            ObjectType = raw.ReferenceKind == ReferenceKind.XmlObject && raw.ReferenceType is not null
+            ObjectType = raw is { ReferenceKind: ReferenceKind.XmlObject, ReferenceType: not null }
                 ? _types.GetValueOrDefault(raw.ReferenceType)
                 : null,
-            Enum = raw.ReferenceKind == ReferenceKind.Enum && raw.EnumName is not null
+            Enum = raw is { ReferenceKind: ReferenceKind.Enum, EnumName: not null }
                 ? _enums.GetValueOrDefault(raw.EnumName)
                 : null,
             // A kind and a type never share a name, so this is unambiguous: whichever one the
@@ -170,13 +170,13 @@ public sealed class SchemaIndex
             Label = raw.Label,
             ReferenceKind = raw.ReferenceKind,
             ReferenceTypeName = raw.ReferenceType,
-            ObjectType = raw.ReferenceKind == ReferenceKind.XmlObject && raw.ReferenceType is not null
+            ObjectType = raw is { ReferenceKind: ReferenceKind.XmlObject, ReferenceType: not null }
                 ? _types.GetValueOrDefault(raw.ReferenceType)
                 : null,
-            Enum = raw.ReferenceKind == ReferenceKind.Enum && raw.EnumName is not null
+            Enum = raw is { ReferenceKind: ReferenceKind.Enum, EnumName: not null }
                 ? _enums.GetValueOrDefault(raw.EnumName)
                 : null,
-            Kind = raw.ReferenceKind == ReferenceKind.XmlObject && raw.ReferenceType is not null
+            Kind = raw is { ReferenceKind: ReferenceKind.XmlObject, ReferenceType: not null }
                 ? _kinds.GetValueOrDefault(raw.ReferenceType)
                 : null
         };

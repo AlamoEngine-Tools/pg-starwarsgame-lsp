@@ -13,6 +13,7 @@ public enum StoryDialogArgKind
     Int = 1,
 
     /// <summary>One word, read as a floating-point number. No keyword uses it.</summary>
+    // ReSharper disable once UnusedMember.Global - the engine's argument kinds, kept whole as numbered.
     Float = 2,
 
     /// <summary>One word, kept as written.</summary>
@@ -85,7 +86,7 @@ public static class StoryDialogKeywords
     }
 
     /// <summary>The word as the game's <c>_strupr</c> leaves it: ASCII letters upper-cased, the rest kept.</summary>
-    public static string Upper(string word)
+    private static string Upper(string word)
     {
         return string.Create(word.Length, word, static (span, w) =>
         {

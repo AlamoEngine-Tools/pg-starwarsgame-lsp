@@ -10,8 +10,6 @@ name: Release
 #                token check -> draft GitHub release -> Marketplace -> draft made public (tag)
 #   board        once public: label "Reported in <version>", the open leftovers of milestone
 #                "Release <version>" moved on, the milestone closed (scripts/board-sync.js release)
-#
-# Replaces the publishing half of release.ps1; that script now only builds locally.
 
 on:
   workflow_dispatch:
@@ -50,7 +48,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
 
@@ -85,16 +83,16 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         path: PG.StarWarsGame.LSP
         fetch-depth: 0
 
-    - uses: actions/setup-dotnet@v6
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 10.0.x
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
 
@@ -143,10 +141,33 @@ jobs:
         # vsce does not create the folder it writes to; the server publish used to.
         New-Item dist -ItemType Directory -Force | Out-Null
 
+    # The two SBOMs the test job made of this commit. The notices inside the package are written
+    # from them, and the package is checked against them.
+    - name: Download SBOMs
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: '*.sbom.spdx.json'
+        path: sbom
+
+    - name: Locate the SBOMs
+      run: |
+        $server = (Get-ChildItem "$env:GITHUB_WORKSPACE/sbom/server.sbom.spdx.json" -Recurse -File -Filter *.json | Select-Object -First 1).FullName
+        $extension = (Get-ChildItem "$env:GITHUB_WORKSPACE/sbom/extension.sbom.spdx.json" -Recurse -File -Filter *.json | Select-Object -First 1).FullName
+        if (-not $server -or -not $extension) {
+          Write-Output "::error::The test job left no server or no extension SBOM"
+          exit 1
+        }
+        "SERVER_SBOM=$server" | Add-Content $env:GITHUB_ENV
+        "EXTENSION_SBOM=$extension" | Add-Content $env:GITHUB_ENV
+
     - name: Package the extension
       working-directory: PG.StarWarsGame.LSP/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit
       run: |
         npm ci
+        if ($LASTEXITCODE -ne 0) { exit 1 }
+        # Every component the two SBOMs list goes into the notices the package ships, with the
+        # licence text each package brings.
+        node ../../scripts/third-party-notices.js --notices ThirdPartyNotices.txt --server $env:SERVER_SBOM --extension $env:EXTENSION_SBOM --modules node_modules
         if ($LASTEXITCODE -ne 0) { exit 1 }
         # The changelog's relative links and images (media/whats-new/...) are rewritten for the
         # Marketplace against the release tag and the extension's own folder. Left to vsce, the base
@@ -156,14 +177,16 @@ jobs:
         $vsceArgs = @('package', '--no-dependencies', '--target', 'win32-x64', '--out', "../../dist/aet-eaw-edit-$env:VERSION.vsix",
             '--baseContentUrl', "$tree/blob/v$env:VERSION/$folder", '--baseImagesUrl', "$tree/raw/v$env:VERSION/$folder")
         if ('${{ inputs.prerelease }}' -eq 'true') { $vsceArgs += '--pre-release' }
-        npx --yes @vscode/vsce @vsceArgs
+        # The packaging tool npm ci installed, at the version the lock file names: nothing is
+        # downloaded for this call.
+        npx --no-install vsce @vsceArgs
         if ($LASTEXITCODE -ne 0) { exit 1 }
 
     - name: Check the package
-      run: ./scripts/check-vsix.ps1 "dist/aet-eaw-edit-$env:VERSION.vsix"
+      run: ./scripts/check-vsix.ps1 "dist/aet-eaw-edit-$env:VERSION.vsix" -ServerSbom $env:SERVER_SBOM -ExtensionSbom $env:EXTENSION_SBOM
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: release-files
         path: PG.StarWarsGame.LSP/dist/*.vsix
@@ -192,18 +215,20 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MARKETPLACE: ${{ !inputs.draft && !inputs.skip_marketplace }}
       PRERELEASE: ${{ inputs.prerelease }}
+      EXTENSION: repo/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit
 
     steps:
-    - name: Checkout the changelog and the extension manifest
-      uses: actions/checkout@v7
+    - name: Checkout the changelog, the extension manifest and its lock file
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         sparse-checkout: |
           PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/CHANGELOG.md
           PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/package.json
+          PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/package-lock.json
         sparse-checkout-cone-mode: false
         path: repo
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
 
@@ -214,26 +239,35 @@ jobs:
         echo "publisher=$(jq -r .publisher "$manifest")" >>"$GITHUB_OUTPUT"
         echo "id=$(jq -r '.publisher + "." + .name' "$manifest")" >>"$GITHUB_OUTPUT"
 
+    # The packaging tool, at the version and with the hashes the lock file names. This job holds
+    # the Marketplace token, so it downloads no tool when it runs one, and no package's install
+    # script runs here: the token is in reach of nothing but the tool's own code.
+    - name: Install the packaging tool from the lock file
+      if: env.MARKETPLACE == 'true'
+      working-directory: ${{ env.EXTENSION }}
+      run: npm ci --ignore-scripts --no-audit --no-fund
+
     # vsce reads the token from VSCE_PAT.
     - name: Check the Marketplace token
       if: env.MARKETPLACE == 'true'
+      working-directory: ${{ env.EXTENSION }}
       env:
         VSCE_PAT: ${{ secrets.VSCE_PAT }}
-      run: npx --yes @vscode/vsce verify-pat "${{ steps.ext.outputs.publisher }}"
+      run: npx --no-install vsce verify-pat "${{ steps.ext.outputs.publisher }}"
 
     - name: Download artifacts
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: release-files
         path: files
 
     - name: Download SBOMs
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: '*.sbom.spdx.json'
         path: sbom
 
-    # Named after the artifact each SBOM describes, as release.ps1 did.
+    # Named after the artifact each SBOM describes.
     - name: Name the SBOMs
       run: |
         cp "$(find sbom/server.sbom.spdx.json -type f -name '*.json' | head -n 1)" \
@@ -274,17 +308,18 @@ jobs:
 
     - name: Publish to the Marketplace
       if: env.MARKETPLACE == 'true'
+      working-directory: ${{ env.EXTENSION }}
       env:
         VSCE_PAT: ${{ secrets.VSCE_PAT }}
       run: |
-        published=$(npx --yes @vscode/vsce show "${{ steps.ext.outputs.id }}" --json | jq -r '.versions[].version')
+        published=$(npx --no-install vsce show "${{ steps.ext.outputs.id }}" --json | jq -r '.versions[].version')
         if grep -qx "$VERSION" <<<"$published"; then
           echo "::notice::$VERSION is already on the Marketplace - an earlier run published it"
           exit 0
         fi
-        args=(publish --packagePath "files/aet-eaw-edit-$VERSION.vsix")
+        args=(publish --packagePath "$GITHUB_WORKSPACE/files/aet-eaw-edit-$VERSION.vsix")
         [ "$PRERELEASE" = true ] && args+=(--pre-release)
-        npx --yes @vscode/vsce "${args[@]}"
+        npx --no-install vsce "${args[@]}"
 
     - name: Make the GitHub release public
       if: ${{ !inputs.draft }}
@@ -312,9 +347,9 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
 

@@ -18,5 +18,6 @@ public sealed record ReferenceTypeDefinition
     public IReadOnlyDictionary<string, string> Description { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Locale to caveat text.</summary>
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global - kept from the schema, as on every definition.
     public IReadOnlyList<SchemaNote> Notes { get; init; } = [];
 }

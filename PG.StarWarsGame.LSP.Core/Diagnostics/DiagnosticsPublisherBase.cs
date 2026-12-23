@@ -6,6 +6,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics.Suppression;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -26,13 +27,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
     /// <summary>Every diagnostic this server publishes names it, with the project when one is loaded.</summary>
     private const string SourceName = "aetswg";
 
+    private readonly TimeProvider _clock;
     private readonly int _debounceMs;
     private readonly IGlobalSuppressionStore _globalSuppressions;
     private readonly IGameIndexService _indexService;
 
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger _logger;
-    private readonly object _publishLock = new();
+    private readonly IMessageCatalog _messages;
+    private readonly Lock _publishLock = new();
 
     // What was last sent per document, before the origin stamp. A project-wide suppression added
     // later can only remove diagnostics, so filtering this again is exactly what analysing again
@@ -60,12 +63,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         ServerOptions options,
         ILogger logger,
         IGlobalSuppressionStore globalSuppressions,
-        IProjectLayerMap layerMap)
+        IProjectLayerMap layerMap,
+        IMessageCatalog messages)
     {
         _layerMap = layerMap;
+        _messages = messages;
         _sink = sink;
         _workspaceHost = workspaceHost;
         _debounceMs = (int)options.DiagnosticsDebounce.TotalMilliseconds;
+        _clock = options.Clock;
         _logger = logger;
         _globalSuppressions = globalSuppressions;
         _indexService = indexService;
@@ -221,14 +227,16 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 _logger.LogDebug("Diagnostic origin: the top layer (rank {Rank}) has no name; {Count} layer(s) known",
                     topRank, layers.Count);
 
-            // Unencoded: the layer map's prefixes come from PathToFileUri ("file:///c:/..."), and
-            // the encoded form ("c%3A") would match nothing and read as the top layer.
-            var rank = _layerMap.GetRank(p.Uri.ToUnencodedString());
+            // In the server's own form, which the layer map's prefixes are written in. The protocol's
+            // spelling of a drive ("c%3A") matches none of them and reads as the top layer, and its
+            // unencoded one turns a folder that is really named %41 into A.
+            var (rank, name) = _layerMap.GetLayer(DocumentUris.Normalize(p.Uri.ToString()));
             if (rank < topRank)
-                layerName = _layerMap.GetLayerName(rank);
+                layerName = name;
         }
 
-        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerName, p.Uri)).ToList();
+        var layerLabel = layerName is null ? null : _messages.Format("Diagnostics_Layer", layerName);
+        var stamped = p.Diagnostics.Select(d => Stamp(d, source, layerLabel, p.Uri)).ToList();
         return new PublishDiagnosticsParams
         {
             Uri = p.Uri,
@@ -237,15 +245,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         };
     }
 
-    private static Diagnostic Stamp(Diagnostic d, string source, string? layerName, DocumentUri uri)
+    private static Diagnostic Stamp(Diagnostic d, string source, string? layerLabel, DocumentUri uri)
     {
         var related = d.RelatedInformation;
-        if (layerName is not null)
+        if (layerLabel is not null)
         {
             var mine = new DiagnosticRelatedInformation
             {
                 Location = new Location { Uri = uri, Range = d.Range },
-                Message = "Layer - " + layerName
+                Message = layerLabel
             };
             related = related is null
                 ? new Container<DiagnosticRelatedInformation>(mine)
@@ -282,9 +290,85 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
 
     protected void ClearAllPublished()
     {
-        foreach (var uri in _lastPublishedUris)
+        // Under the lock the publish run holds while it reads and replaces this record: cleared
+        // beside a run, the two left it holding what one of them had just emptied.
+        lock (_publishLock)
+        {
+            foreach (var uri in _lastPublishedUris)
+                Publish(EmptyParams(uri));
+            _lastPublishedUris = [];
+        }
+    }
+
+    /// <summary>
+    ///     Publishes one document as a publish run does: under the publish lock, against the index as
+    ///     it is now, and with a failure logged and answered by empty diagnostics. For a publisher that
+    ///     walks the documents itself, as a validation of the whole workspace does.
+    /// </summary>
+    /// <param name="uri">The document.</param>
+    /// <param name="read">
+    ///     Its text as it is now, or null when there is none. Read under the lock: read before it, a
+    ///     document edited and published in between was published once more with the text from before the
+    ///     edit.
+    /// </param>
+    /// <returns>Whether there was a text to publish for.</returns>
+    /// <remarks>
+    ///     A walk over every document takes long enough for the index to change under it. Against one
+    ///     snapshot taken at its start, a document edited meanwhile and published against the newer
+    ///     index was overwritten with the result for the older one; outside the lock, the two could
+    ///     publish the same document at once; and without the guard one failing document ended the
+    ///     walk for all that followed.
+    /// </remarks>
+    protected bool PublishAgainstCurrent(string uri, Func<string?> read)
+    {
+        lock (_publishLock)
+        {
+            if (read() is not { } text) return false;
+            PublishGuarded(uri, text, _indexService.Current);
+            return true;
+        }
+    }
+
+    private void PublishGuarded(string uri, string text, GameIndex index)
+    {
+        try
+        {
+            PublishForDocument(uri, text, index);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled exception publishing diagnostics for {Uri}; sending empty diagnostics",
+                uri);
             Publish(EmptyParams(uri));
-        _lastPublishedUris = [];
+        }
+    }
+
+    /// <summary>
+    ///     Whether this publisher also publishes for documents that are not open, as a workspace validation
+    ///     does. Its record of published documents then holds closed ones too, and a closed one the index no
+    ///     longer holds - a file deleted - is cleared by the next publish run.
+    /// </summary>
+    protected virtual bool PublishesClosedDocuments => false;
+
+    /// <summary>
+    ///     Clears every document problems were sent for that is not open and that <paramref name="keep" />
+    ///     does not keep. Taken from the record of what was sent, so a closed document is cleared as well.
+    /// </summary>
+    protected void ClearSentExcept(Func<string, bool> keep)
+    {
+        lock (_publishLock)
+        {
+            string[] sent;
+            lock (_sent)
+                // In the server's own form: these are compared with the open documents and handed
+                // back to the protocol, and its unencoded spelling has a bare # where a folder has one.
+                sent = [.. _sent.Values.Select(p => DocumentUris.Normalize(p.Uri.ToString()))];
+
+            var open = new HashSet<string>(_workspaceHost.All.Select(d => d.Uri), DocumentUris.Comparer);
+            foreach (var uri in sent)
+                if (!open.Contains(uri) && !keep(uri))
+                    Publish(EmptyParams(uri));
+        }
     }
 
     protected static PublishDiagnosticsParams EmptyParams(string uri)
@@ -309,16 +393,22 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         }
 
         // Assign a version to this change. Only the highest version (the latest
-        // IndexChanged after the debounce window) actually runs diagnostics.
+        // IndexChanged after the debounce window) actually runs diagnostics. It runs them against
+        // the index as it is by then, not against the snapshot it was handed: a writer reads the
+        // index and then raises the event, and another writer can do both in between, so the
+        // snapshot handed over last can be the older one.
         var version = Interlocked.Increment(ref _pendingVersion);
+        // The wait is started here, by whoever raised the change: a clock that is moved right after the
+        // change finds its timer, where one started on the pool thread below might not be there yet.
+        var window = Task.Delay(TimeSpan.FromMilliseconds(_debounceMs), _clock);
         _ = Task.Run(async () =>
         {
-            await Task.Delay(_debounceMs);
+            await window;
             if (Volatile.Read(ref _pendingVersion) != version) return;
             lock (_publishLock)
             {
                 if (Volatile.Read(ref _pendingVersion) != version) return;
-                RunPublish(newIndex);
+                RunPublish(_indexService.Current);
             }
         });
     }
@@ -334,19 +424,25 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
         var openUris = new HashSet<string>(openDocs.Select(d => d.Uri), DocumentUris.Comparer);
 
         // Reference-diff against the last run: a document's diagnostics can only change when its
-        // own Documents entry changed or when any cross-document input (symbols, references,
-        // groups, baseline, localisation, assets, bones, enums) changed. GameIndex is an immutable
-        // record, so unchanged fields keep their references across updates; a content-only edit
-        // replaces just the edited document's entry.
+        // own Documents entry changed or when any other part of the index did, since a rule may read
+        // all of it. GameIndex is an immutable record, so unchanged parts keep their references across
+        // updates; a content-only edit replaces just the edited document's entry. A test holds this
+        // list against the record.
         var last = _lastRunIndex;
         var crossDocInputsChanged = last is null
                                     || !ReferenceEquals(last.WorkspaceDefinitions, index.WorkspaceDefinitions)
                                     || !ReferenceEquals(last.WorkspaceReferences, index.WorkspaceReferences)
                                     || !ReferenceEquals(last.WorkspaceGroupMemberships, index.WorkspaceGroupMemberships)
+                                    || !ReferenceEquals(last.WorkspaceNameHashes, index.WorkspaceNameHashes)
                                     || !ReferenceEquals(last.Baseline, index.Baseline)
+                                    || !ReferenceEquals(last.BaselineNameHashes, index.BaselineNameHashes)
                                     || !ReferenceEquals(last.Localisation, index.Localisation)
                                     || !ReferenceEquals(last.AssetFiles, index.AssetFiles)
                                     || !ReferenceEquals(last.ModelBones, index.ModelBones)
+                                    || !ReferenceEquals(last.ModelTextures, index.ModelTextures)
+                                    || !ReferenceEquals(last.ModelProxies, index.ModelProxies)
+                                    || !ReferenceEquals(last.ModelParts, index.ModelParts)
+                                    || !ReferenceEquals(last.ParticleSystems, index.ParticleSystems)
                                     || !ReferenceEquals(last.WorkspaceDynamicEnumValues,
                                         index.WorkspaceDynamicEnumValues)
                                     || !ReferenceEquals(last.WorkspaceEnumValueDefinitions,
@@ -368,21 +464,15 @@ public abstract class DiagnosticsPublisherBase : IDiagnosticsRepublisher
                 && !related!.Contains(doc.Uri))
                 continue;
 
-            try
-            {
-                PublishForDocument(doc.Uri, doc.Text, index);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Unhandled exception publishing diagnostics for {Uri}; sending empty diagnostics",
-                    doc.Uri);
-                Publish(EmptyParams(doc.Uri));
-            }
+            PublishGuarded(doc.Uri, doc.Text, index);
         }
 
         foreach (var uri in _lastPublishedUris)
             if (!openUris.Contains(uri))
                 Publish(EmptyParams(uri));
+
+        if (PublishesClosedDocuments)
+            ClearSentExcept(index.Documents.ContainsKey);
 
         _lastPublishedUris = openUris;
         _lastRunIndex = index;

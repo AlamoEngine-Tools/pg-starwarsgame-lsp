@@ -21,6 +21,17 @@ import {
 
 const id = "000102030405060708090a0b0c0d0e0f";
 
+/** The one text the preview shows for every way a transfer fails. */
+const NOT_LOADED = "A model or texture was not loaded. Reopen the preview.";
+
+/** Whether a failure is the one text for the reader, with which way it failed for the log. */
+function failedBy(detail: RegExp): (error: unknown) => boolean {
+    return (error) =>
+        error instanceof PreviewTransferError &&
+        error.message === NOT_LOADED &&
+        detail.test(error.detail);
+}
+
 test("a reply with the version asked with, no transfer and no error leaves the copy standing", () => {
     assert.equal(standsUnchanged("v1", { version: "v1" }), true);
     assert.equal(
@@ -154,29 +165,44 @@ test("a payload is the transfer's bytes, the word that the copy stands, or why t
         await transferPayload(
             undefined,
             { transfer, version: "v2" },
+            () => undefined,
             async () => bytes,
         ),
         { data: bytes, error: null, version: "v2", unchanged: false },
     );
     assert.deepEqual(
-        await transferPayload("v1", { version: "v1" }, async () => bytes),
+        await transferPayload(
+            "v1",
+            { version: "v1" },
+            () => undefined,
+            async () => bytes,
+        ),
         { data: null, error: null, version: "v1", unchanged: true },
     );
+    const logged: string[] = [];
     assert.deepEqual(
-        await transferPayload(undefined, { transfer }, async () => {
-            throw new PreviewTransferError("The pipe closed");
-        }),
+        await transferPayload(
+            undefined,
+            { transfer },
+            (line) => logged.push(line),
+            async () => {
+                throw new PreviewTransferError("the pipe closed");
+            },
+        ),
         {
             data: null,
-            error: "The pipe closed",
+            error: NOT_LOADED,
             version: null,
             unchanged: false,
         },
     );
+    // Which way it failed is for the log: the reader's remedy is the same for all of them.
+    assert.deepEqual(logged, ["A preview transfer failed: the pipe closed."]);
     assert.deepEqual(
         await transferPayload(
             undefined,
             { error: "Not found" },
+            () => undefined,
             async () => bytes,
         ),
         { data: null, error: "Not found", version: null, unchanged: false },
@@ -213,9 +239,7 @@ for (const status of [TRANSFER_UNKNOWN, TRANSFER_GONE]) {
                     length: 4,
                     format: "glb",
                 }),
-                (error: unknown) =>
-                    error instanceof PreviewTransferError &&
-                    /no longer holds a model or texture/.test(error.message),
+                failedBy(/no longer holds the transfer/),
             );
         } finally {
             server.close();
@@ -237,11 +261,7 @@ test("a pipe that closes before the payload is whole is an error for the reader"
                 length: 4,
                 format: "glb",
             }),
-            (error: unknown) =>
-                error instanceof PreviewTransferError &&
-                /closed before a model or texture had arrived/.test(
-                    error.message,
-                ),
+            failedBy(/closed before the payload was whole/),
         );
     } finally {
         server.close();
@@ -256,9 +276,7 @@ test("a pipe that is not there is an error for the reader", async () => {
 
     await assert.rejects(
         collectTransfer({ pipe: gone, id, length: 4, format: "glb" }),
-        (error: unknown) =>
-            error instanceof PreviewTransferError &&
-            /could not be reached/.test(error.message),
+        failedBy(/could not be reached/),
     );
 });
 
@@ -272,9 +290,7 @@ test("a payload of another length than the reply announced is an error for the r
                 length: 4,
                 format: "glb",
             }),
-            (error: unknown) =>
-                error instanceof PreviewTransferError &&
-                /2 bytes where 4 were announced/.test(error.message),
+            failedBy(/2 bytes where 4 were announced/),
         );
     } finally {
         server.close();
@@ -292,9 +308,7 @@ test("a pipe that never answers is an error for the reader once the wait is over
                 undefined,
                 50,
             ),
-            (error: unknown) =>
-                error instanceof PreviewTransferError &&
-                /did not answer/.test(error.message),
+            failedBy(/sent nothing for 50 ms/),
         );
     } finally {
         server.close();
@@ -313,9 +327,7 @@ test("a pipe that stops part way through a payload is an error for the reader on
                 undefined,
                 50,
             ),
-            (error: unknown) =>
-                error instanceof PreviewTransferError &&
-                /did not answer/.test(error.message),
+            failedBy(/sent nothing for 50 ms/),
         );
     } finally {
         server.close();

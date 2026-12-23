@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -18,6 +20,7 @@ using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Indexing;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Project;
+using PG.StarWarsGame.LSP.Server.Startup;
 
 namespace PG.StarWarsGame.LSP.Server.Tests;
 
@@ -64,7 +67,10 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         IRegistryWalkStore? walks = null,
         IPreviewAssetFingerprints? previewAssets = null,
         IPreviewCacheBuilder? previewCache = null,
-        IMegArchiveSet? archives = null)
+        IMegArchiveSet? archives = null,
+        IAssetFileCache? fileCache = null,
+        IWorkspaceIndexer? workspaceIndexer = null,
+        ILogger<GameDidChangeWatchedFilesHandler>? logger = null)
     {
         var fileSystem = fs ?? new MockFileSystem();
         var fileHelper = new FileHelper(fileSystem);
@@ -72,6 +78,9 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         var schemaProvider = schema ?? new SchemaProviderBuilder().Build();
         var registry = new FileTypeRegistry();
         var context = new EaWXmlContext(fileHelper);
+        var reloadService = reload ?? new FakeReloadService();
+        // As a load leaves it: the XML context knows the project's XML directories.
+        context.SetDirectories(reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);
         var walkStore = walks ?? new RegistryWalkStore();
         var indexer = new WorkspaceIndexer(
             idx,
@@ -80,7 +89,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             new DocumentIndexer(fileHelper, idx, new NullProjectIndexCache(),
                 new ParseableFiles(fileHelper, [], context),
                 new IndexFingerprints(schemaProvider, new LuaApiSchemaProvider([]), registry, fileHelper),
-                NullLogger<DocumentIndexer>.Instance),
+                NullLogger<DocumentIndexer>.Instance, new FakeGameWorkspaceHost()),
             new AssetCatalogBuilder(fileHelper, idx, new FakeLspConfigurationProvider(), NoMegEntries.Instance,
                 NoMegaTextureNames.Instance,
                 new MegArchiveLoadOrder(fileHelper), NullLogger<AssetCatalogBuilder>.Instance),
@@ -92,15 +101,83 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             idx,
             host ?? new FakeGameWorkspaceHost(),
             fileHelper,
-            indexer,
-            reload ?? new FakeReloadService(),
+            workspaceIndexer ?? indexer,
+            reloadService,
             schemaProvider,
             walkStore,
             new OpenStartupGate(),
             previewAssets ?? new ForgottenAssets(),
             previewCache ?? new ToldBuilder(),
             archives ?? EmptyArchives.Instance,
-            NullLogger<GameDidChangeWatchedFilesHandler>.Instance);
+            fileCache is null ? [] : [fileCache],
+            logger ?? NullLogger<GameDidChangeWatchedFilesHandler>.Instance,
+            new ParseableFiles(fileHelper, [new ByExtension(".xml"), new ByExtension(".lua")], context));
+    }
+
+    /// <summary>A parser that says which files it takes and parses none: the index double records the text.</summary>
+    private sealed class ByExtension(string extension) : IGameDocumentParser
+    {
+        public bool CanParse(string fileExtension)
+        {
+            return fileExtension.Equals(extension, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public ValueTask<DocumentIndex> ParseAsync(string documentUri, string text, int version,
+            CancellationToken ct)
+        {
+            throw new NotSupportedException("Nothing is parsed in this test.");
+        }
+    }
+
+    /// <summary>A project whose XML is below <c>c:\data</c> and whose scripts are below <c>c:\scripts</c>.</summary>
+    private static FakeReloadService Project()
+    {
+        return new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/data"], ["c:/scripts"], [], [], null)
+        };
+    }
+
+    /// <summary>A cache of what files hold, as a record of the files the handler said had changed.</summary>
+    private sealed class ToldFileCache : IAssetFileCache
+    {
+        public List<IReadOnlyCollection<string>> Calls { get; } = [];
+
+        public void Forget(IReadOnlyCollection<string> changedPaths)
+        {
+            Calls.Add(changedPaths);
+        }
+    }
+
+    /// <summary>
+    ///     A model written over on disk reaches the model catalog the checks read, and every cache of what a
+    ///     file holds is told. Before, the asset list was refreshed alone: bone, part and texture checks stayed
+    ///     wrong until the project was loaded again, and clip checks until a restart.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AModelWrittenOver_ReachesTheModelCatalogAndTheFileCaches()
+    {
+        const string model = @"c:\mod\data\art\models\my_frigate.alo";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [model] = new([0x00, 0x02, 0x00, 0x00])
+        });
+        var index = new FakeGameIndexService();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = WorkspaceConfiguration.Empty with { AssetRoots = [@"c:\mod\data\art"] }
+        };
+        var fileCache = new ToldFileCache();
+        var handler = BuildHandler(index, fs: fs, reload: reload, fileCache: fileCache);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+        Assert.Empty(index.Current.ParticleSystems);
+
+        fs.File.WriteAllBytes(model, [0x00, 0x09, 0x00, 0x00]);
+        await handler.Handle(Changed("file:///c:/mod/data/art/models/my_frigate.alo"), CancellationToken.None);
+
+        Assert.Equal(["my_frigate.alo"], index.Current.ParticleSystems);
+        Assert.Equal(2, fileCache.Calls.Count);
+        Assert.Equal([model], fileCache.Calls[1]);
     }
 
     /// <summary>The background build as a record of the files the handler said had changed.</summary>
@@ -160,6 +237,11 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         public PreviewAssetIdentity? Identify(GameAssetLocation location)
         {
             return null;
+        }
+
+        public bool Stands(PreviewAssetOrigin origin)
+        {
+            return true;
         }
 
         public void Forget(IReadOnlyCollection<string> paths)
@@ -384,10 +466,63 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         });
         var spy = new FakeGameIndexService();
 
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(Changed(XmlUri), CancellationToken.None);
 
         Assert.Contains(spy.Updates, u => u is { Uri: "file:///c:/data/units.xml", Text: freshContent });
+    }
+
+    // Read at version 0, the changed file lost against the version an editor had left in the index.
+    [Fact]
+    public async Task Handle_ChangedFile_ThatAnEditorHadOpen_ReplacesWhatTheEditorLeft()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\data\units.xml"] = new("<Fresh/>")
+        });
+        var spy = new FakeGameIndexService();
+        await spy.UpdateDocumentAsync("file:///c:/data/units.xml", "<Edited/>", 5, CancellationToken.None);
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed(XmlUri), CancellationToken.None);
+
+        Assert.Equal(("file:///c:/data/units.xml", "<Fresh/>", 5), spy.Updates[^1]);
+    }
+
+    // ── the scan's question ────────────────────────────────────────────────────
+    //
+    // The client watches every XML and script file of the folder. A changed file a fresh start would
+    // not read entered the index all the same, and its references counted until the server stopped.
+
+    [Theory]
+    [InlineData(@"c:\.idea\workspace.xml", "file:///c:/.idea/workspace.xml")] // an editor's own file
+    [InlineData(@"c:\data\ai\goals.xml", "file:///c:/data/ai/goals.xml")] // the scan leaves the AI files out
+    [InlineData(@"c:\tools\build.lua", "file:///c:/tools/build.lua")] // a script outside the script roots
+    public async Task Handle_ChangedFileTheScanWouldNotTake_IsNotIndexed(string path, string uri)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [path] = new("<a/>") });
+        var spy = new FakeGameIndexService();
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed(uri), CancellationToken.None);
+        await handler.Handle(Created(uri), CancellationToken.None);
+
+        Assert.Empty(spy.Updates);
+    }
+
+    [Fact]
+    public async Task Handle_ChangedFileBelowAnXmlDirectory_IsIndexed()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\data\units\fighters.xml"] = new("<a/>")
+        });
+        var spy = new FakeGameIndexService();
+
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
+        await handler.Handle(Changed("file:///c:/data/units/fighters.xml"), CancellationToken.None);
+
+        Assert.Equal("file:///c:/data/units/fighters.xml", Assert.Single(spy.Updates).Uri);
     }
 
     [Fact]
@@ -456,7 +591,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
                 new FileEvent { Uri = DocumentUri.From(XmlUri), Type = FileChangeType.Changed },
                 new FileEvent { Uri = DocumentUri.From(LuaUri), Type = FileChangeType.Changed })
         };
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(request, CancellationToken.None);
 
         Assert.Equal(2, spy.Updates.Count);
@@ -527,7 +662,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         });
         var spy = new FakeGameIndexService();
 
-        var handler = BuildHandler(spy, fs: fs);
+        var handler = BuildHandler(spy, fs: fs, reload: Project());
         await handler.Handle(Changed(LuaUri), CancellationToken.None);
 
         Assert.Single(spy.Updates);
@@ -606,10 +741,33 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             Assert.Contains($"**/*{extension}", GameDidChangeWatchedFilesHandler.WatchedGlobs);
     }
 
+    /// <summary>
+    ///     The client's list is the one that creates the watchers, so a pattern only the server has is a
+    ///     file kind nothing reports, and one only the client has is a notification nothing answers.
+    /// </summary>
+    [Fact]
+    public void WatchedGlobs_AreTheOnesTheClientWatches()
+    {
+        var client = File.ReadAllText(Path.Combine(RepositoryFiles.ClientSources, "extension.ts"));
+        var list = Regex.Match(client, @"const WATCHED_GLOBS = \[(?<globs>[^\]]*)\]");
+        Assert.True(list.Success, "extension.ts no longer declares WATCHED_GLOBS as a list of patterns.");
+
+        var watched = Regex.Matches(list.Groups["globs"].Value, """["'](?<glob>[^"']+)["']""")
+            .Select(m => m.Groups["glob"].Value);
+
+        Assert.Equal(GameDidChangeWatchedFilesHandler.WatchedGlobs.Order(StringComparer.Ordinal),
+            watched.Order(StringComparer.Ordinal));
+    }
+
     // ── dynamic enum source file changes ─────────────────────────────────────────
 
+    /// <summary>
+    ///     A changed enum source file refreshes the enum catalog and is indexed again: <c>gameconstants.xml</c> is
+    ///     a document of its own, whose values - encyclopedia offsets, ship name files - the index serves. It was
+    ///     left out of the index, and kept the values it had before the change.
+    /// </summary>
     [Fact]
-    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalog_NotDocumentIndex()
+    public async Task Handle_DynamicEnumSourceFileChanged_RefreshesEnumCatalogAndTheDocument()
     {
         const string xmlUri = "file:///c:/mods/mymod/data/xml/gameconstants.xml";
         var fs = new MockFileSystem(new Dictionary<string, MockFileData>
@@ -633,7 +791,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
 
         var applied = Assert.Single(spy.DynamicEnumApplications);
         Assert.Contains("ArmourG_Structure", applied["ArmorType"]);
-        Assert.Empty(spy.Updates);
+        Assert.Equal(xmlUri, Assert.Single(spy.Updates).Uri);
     }
 
     [Fact]
@@ -655,6 +813,64 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         var ex = await Record.ExceptionAsync(() => handler.Handle(Changed(xmlUri), CancellationToken.None));
 
         Assert.Null(ex);
+    }
+
+    /// <summary>The schema may write the source with either slash; the changed file is found either way.</summary>
+    [Theory]
+    [InlineData("data/xml/gameconstants.xml$Armor_Types")]
+    [InlineData(@"data\xml\gameconstants.xml$Armor_Types")]
+    public async Task Handle_DynamicEnumSourceWrittenWithEitherSlash_RefreshesEnumCatalog(string sourceFile)
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\xml\gameconstants.xml"] =
+                new("<GameConstants><Armor_Types>Armor_Structure</Armor_Types></GameConstants>")
+        });
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml, SourceFile = sourceFile, Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: fs, reload: reload, schema: schema)
+            .Handle(Changed("file:///c:/mods/mymod/data/xml/gameconstants.xml"), CancellationToken.None);
+
+        Assert.Contains("Armor_Structure", Assert.Single(spy.DynamicEnumApplications)["ArmorType"]);
+    }
+
+    /// <summary>
+    ///     A deleted source file takes its values with it. The delete returned before the enum check, so the
+    ///     values stayed until the project was loaded again.
+    /// </summary>
+    [Fact]
+    public async Task Handle_DynamicEnumSourceFileDeleted_RefreshesEnumCatalog()
+    {
+        var spy = new FakeGameIndexService();
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml,
+            SourceFile = "data/xml/gameconstants.xml$Armor_Types", Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(["c:/mods/mymod/data/xml"], [], [], [], "csv")
+        };
+
+        await BuildHandler(spy, fs: new MockFileSystem(), reload: reload, schema: schema).Handle(
+            new DidChangeWatchedFilesParams
+            {
+                Changes = new Container<FileEvent>(new FileEvent
+                {
+                    Uri = DocumentUri.From("file:///c:/mods/mymod/data/xml/gameconstants.xml"),
+                    Type = FileChangeType.Deleted
+                })
+            }, CancellationToken.None);
+
+        Assert.False(Assert.Single(spy.DynamicEnumApplications).ContainsKey("ArmorType"));
     }
 
     // ── localisation text-root changes ───────────────────────────────────────────
@@ -816,6 +1032,26 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         await handler.Handle(Changed(csvUri), CancellationToken.None);
 
         Assert.Equal(0, reload.LocalisationReloadCount);
+    }
+
+    /// <summary>A text root written in another spelling than the changed file's folder is the same folder.</summary>
+    [Fact]
+    public async Task Handle_CsvInATextRootWrittenInAnotherSpelling_IsRoutedToLocalisationReload()
+    {
+        const string csvUri = "file:///c:/mods/mymod/data/text/strings.csv";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\text\strings.csv"] = new("key,ENGLISH")
+        });
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration([], [], ["c:/Mods/MyMod/Data/Text"], [], "csv")
+        };
+
+        var handler = BuildHandler(new FakeGameIndexService(), fs: fs, reload: reload);
+        await handler.Handle(Changed(csvUri), CancellationToken.None);
+
+        Assert.Equal(1, reload.LocalisationReloadCount);
     }
 
     /// <summary>
@@ -982,14 +1218,91 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
         Assert.Equal(0, reload.LocalisationReloadCount);
     }
 
+    // The watcher's reload names the project files that changed, so the service can tell the echo of a
+    // write it has already loaded from a change.
+    [Fact]
+    public async Task Handle_PgprojChanged_AsksWithTheProjectFilesThatChanged()
+    {
+        var reload = new FakeReloadService();
+        var handler = BuildHandler(reload: reload);
+
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/mods/dep/dep.pgproj"), CancellationToken.None);
+
+        var asked = Assert.Single(reload.ProjectFilesAsked);
+        Assert.Equal(["c:/mods/dep/dep.pgproj", "c:/mods/mymod/mymod.pgproj"], asked.Select(GamePaths.Key).Order());
+    }
+
+    // A project file that holds what was loaded asks for no reload, and the other changes of the same
+    // notification are still handled: the reload that would have covered them did not run.
+    [Fact]
+    public async Task Handle_PgprojHoldsWhatWasLoaded_StillHandlesTheOtherChanges()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\mymod.pgproj"] = new("{}"),
+            [@"c:\data\art\textures\a.tga"] = new(""),
+            [@"c:\mods\mymod\data\text\mastertextfile.csv"] = new("key,ENGLISH")
+        });
+        var spy = new FakeGameIndexService();
+        var reload = new FakeReloadService
+        {
+            ProjectFilesChanged = false,
+            LastWorkspaceConfig = new WorkspaceConfiguration([], [], ["c:/mods/mymod/data/text"], [], "csv")
+        };
+
+        var handler = BuildHandler(spy, fs: fs, reload: reload);
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/data/art/textures/a.tga",
+            "file:///c:/mods/mymod/data/text/mastertextfile.csv"), CancellationToken.None);
+
+        Assert.Equal(0, reload.ReloadCount);
+        Assert.Equal(1, spy.AssetApplications);
+        Assert.Equal(1, reload.LocalisationReloadCount);
+    }
+
+    // A change to the load order reloads whatever the project file holds: only a project file's own
+    // change is a question.
+    [Fact]
+    public async Task Handle_RegistryAndPgprojChanged_ReloadsWithoutAsking()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\mymod.pgproj"] = new("{}"),
+            [ModXml + @"\GameObjectFiles.xml"] = new("<Game_Object_Files/>")
+        });
+        var reload = new FakeReloadService
+        {
+            ProjectFilesChanged = false,
+            LastWorkspaceConfig = new WorkspaceConfiguration([ModXml], [], [], [], null)
+        };
+        var handler = BuildHandler(fs: fs, reload: reload, schema: ObjectRegistrySchema());
+
+        await handler.Handle(Changed(
+            "file:///c:/mods/mymod/mymod.pgproj",
+            "file:///c:/mods/mymod/data/xml/GameObjectFiles.xml"), CancellationToken.None);
+
+        Assert.Equal(1, reload.ReloadCount);
+        Assert.Empty(reload.ProjectFilesAsked);
+    }
+
     // ── fakes ─────────────────────────────────────────────────────────────────
 
     private sealed class FakeReloadService : IModProjectReloadService
     {
+        /// <summary>The reloads that ran, the watcher's included when the files had changed.</summary>
         public int ReloadCount { get; private set; }
+
         public int LocalisationReloadCount { get; private set; }
 
-        public IReadOnlyList<string>? LastAssetRoots => null;
+        /// <summary>What the watcher's reload finds: whether a project file no longer holds what was loaded.</summary>
+        public bool ProjectFilesChanged { get; init; } = true;
+
+        /// <summary>The project files of each of the watcher's reloads.</summary>
+        public List<IReadOnlyCollection<string>> ProjectFilesAsked { get; } = [];
+
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 
@@ -1004,10 +1317,156 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             return Task.CompletedTask;
         }
 
+        public Task<bool> ReloadIfProjectFilesChangedAsync(IReadOnlyCollection<string> projectFiles,
+            CancellationToken ct)
+        {
+            ProjectFilesAsked.Add(projectFiles);
+            if (ProjectFilesChanged) ReloadCount++;
+            return Task.FromResult(ProjectFilesChanged);
+        }
+
         public Task ReloadLocalisationAsync(CancellationToken ct)
         {
             LocalisationReloadCount++;
             return Task.CompletedTask;
+        }
+    }
+
+    // ── a step of the replay that fails ──────────────────────────
+
+    private static readonly string[] ReplayChanges =
+    [
+        "file:///c:/mods/mymod/data/art/models/hull.alo",
+        "file:///c:/mods/mymod/data/xml/gameconstants.xml",
+        "file:///c:/mods/mymod/data/text/mastertextfile.csv"
+    ];
+
+    /// <summary>A workspace where one notification reaches every step of the replay: a model, an enum source and a text file.</summary>
+    private static (MockFileSystem Files, ISchemaProvider Schema, FakeReloadService Reload) ReplayWorkspace()
+    {
+        var files = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"c:\mods\mymod\data\art\models\hull.alo"] = new(""),
+            [@"c:\mods\mymod\data\xml\gameconstants.xml"] = new("<GameConstants/>"),
+            [@"c:\mods\mymod\data\text\mastertextfile.csv"] = new("")
+        });
+        var schema = new SchemaProviderBuilder().WithEnums(new EnumDefinition
+        {
+            Name = "ArmorType", Kind = EnumKind.DynamicXml,
+            SourceFile = "data/xml/gameconstants.xml$Armor_Types", Values = []
+        }).Build();
+        var reload = new FakeReloadService
+        {
+            LastWorkspaceConfig = new WorkspaceConfiguration(
+                ["c:/mods/mymod/data/xml"], [], ["c:/mods/mymod/data/text"], ["c:/mods/mymod/data/art"], "csv")
+        };
+        return (files, schema, reload);
+    }
+
+    /// <summary>
+    ///     A step of the replay that fails does not take the steps after it along. A model folder that
+    ///     could not be listed left the enum catalog, the texts and the preview's conversion as they
+    ///     were, and during startup the failure went on into the gate's drain.
+    /// </summary>
+    [Theory]
+    [InlineData("assets")]
+    [InlineData("models")]
+    [InlineData("enums")]
+    public async Task Handle_WhenAStepOfTheReplayFails_TheOtherStepsStillRun_AndTheFailureIsLogged(string failing)
+    {
+        var (files, schema, reload) = ReplayWorkspace();
+        var indexer = new FaultyIndexer(failing);
+        var preview = new ToldBuilder();
+        var logger = new RecordingLogger<GameDidChangeWatchedFilesHandler>();
+        var handler = BuildHandler(fs: files, reload: reload, schema: schema, previewCache: preview,
+            workspaceIndexer: indexer, logger: logger);
+
+        await handler.Handle(Changed(ReplayChanges), CancellationToken.None);
+
+        string[] steps = ["assets", "models", "enums"];
+        Assert.Equal(steps.Where(step => step != failing), indexer.Ran);
+        Assert.Equal(1, reload.LocalisationReloadCount);
+        Assert.Single(preview.Calls);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains(failing, Assert.IsType<IOException>(line.Exception).Message);
+    }
+
+    [Fact]
+    public async Task Handle_WhenThePreviewConversionFails_TheNotificationStillEnds_AndTheFailureIsLogged()
+    {
+        var (files, schema, reload) = ReplayWorkspace();
+        var indexer = new FaultyIndexer(null);
+        var logger = new RecordingLogger<GameDidChangeWatchedFilesHandler>();
+        var handler = BuildHandler(fs: files, reload: reload, schema: schema, previewCache: new FaultyBuilder(),
+            workspaceIndexer: indexer, logger: logger);
+
+        await handler.Handle(Changed(ReplayChanges), CancellationToken.None);
+
+        Assert.Equal(["assets", "models", "enums"], indexer.Ran);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.IsType<IOException>(line.Exception);
+    }
+
+    /// <summary>An indexer that keeps the steps of the replay that ran, and fails in the one it is told to.</summary>
+    private sealed class FaultyIndexer(string? failing) : IWorkspaceIndexer
+    {
+        public List<string> Ran { get; } = [];
+
+        public void PreScanMetafiles(WorkspaceConfiguration config, IReadOnlyList<string> roots)
+        {
+        }
+
+        public Task<int> IndexDocumentsAsync(WorkspaceConfiguration config, CancellationToken ct,
+            Action<int, int>? progress = null)
+        {
+            return Task.FromResult(0);
+        }
+
+        public void ApplyAssetCatalog(WorkspaceConfiguration config)
+        {
+            Step("assets");
+        }
+
+        public void ApplyModelBoneCatalog(WorkspaceConfiguration config)
+        {
+        }
+
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+            Step("models");
+        }
+
+        public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
+        {
+            Step("enums");
+        }
+
+        private void Step(string step)
+        {
+            if (step == failing)
+                throw new IOException($"The {step} step cannot read its folder.");
+            Ran.Add(step);
+        }
+    }
+
+    /// <summary>A preview cache builder that cannot take a changed file.</summary>
+    private sealed class FaultyBuilder : IPreviewCacheBuilder
+    {
+        public void StartUnlessBuilt()
+        {
+        }
+
+        public void Prioritise(IReadOnlyList<PreviewBuildItem> items)
+        {
+        }
+
+        public void FilesChanged(IReadOnlyCollection<string> paths)
+        {
+            throw new IOException("The preview cache folder cannot be written.");
+        }
+
+        public void Cancel()
+        {
         }
     }
 
@@ -1025,7 +1484,7 @@ public sealed class GameDidChangeWatchedFilesHandlerTest
             remove { }
         }
 
-        public Task RunOrBufferAsync(Func<CancellationToken, Task> action, CancellationToken ct)
+        public Task RunOrBufferAsync(string name, Func<CancellationToken, Task> action, CancellationToken ct)
         {
             return action(ct);
         }

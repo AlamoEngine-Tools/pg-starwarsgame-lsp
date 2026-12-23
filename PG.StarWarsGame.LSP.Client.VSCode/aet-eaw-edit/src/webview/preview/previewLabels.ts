@@ -70,7 +70,7 @@ export const SHADOW_TINT_TITLE: Record<ShadowTintReach, string> = {
         "Nothing casts a shadow: The game draws none without a shadow mesh",
     ),
     off: l10n.t(
-        "Nothing casts a shadow: A cloak, a clip or the detail level switches the shadow mesh off",
+        "Nothing casts a shadow: A cloak, an animation or the detail level switches the shadow mesh off",
     ),
 };
 

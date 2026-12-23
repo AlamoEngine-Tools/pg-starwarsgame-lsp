@@ -76,21 +76,61 @@ public sealed class GetSymbolPreviewHandler(
         // previewed by the adapter of its type.
         if (outlines.Preview(request.Page, request.Id, Saved) is { } own) return Task.FromResult(own);
 
-        var current = index.Current;
-        var catalog = SymbolCatalog.For(current, assets.Names, schema);
-        var relations = new SymbolRelations(current, schema, tags, catalog, assets.Names,
-            ModelProxies.For(current, assets),
-            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
-            EntryFiles.InMegaTexture(assets));
-        return Task.FromResult(new SymbolPreviews(current, relations, tags, texts, diagnostics, fileHelper.FileSystem,
-                ModelProxies.BonesFor(current, assets), schema,
-                Saved, config.Current.Locale)
+        return Task.FromResult(CurrentPreviews.Of(index.Current, schema, tags, assets, fileHelper, texts, diagnostics,
+                scriptLoaders, Saved, config.Current.Locale)
             .Preview(request.Page, request.Id));
 
         TileLayout? Saved(string page)
         {
             return layouts.GetValueOrDefault(TileLayoutKeys.Of(page));
         }
+    }
+}
+
+/// <summary>Fills one tile of an entry's page that the page answered pending: its problems.</summary>
+public sealed class GetSymbolPreviewTileHandler(
+    IGameIndexService index,
+    ISchemaProvider schema,
+    IVariantTagSource tags,
+    IGameAssetResolver assets,
+    IFileHelper fileHelper,
+    IDocumentTextSource texts,
+    IXmlDiagnosticsCollector diagnostics,
+    ILspConfigurationProvider config,
+    IEnumerable<IScriptLoaders> scriptLoaders)
+    : IJsonRpcRequestHandler<GetSymbolPreviewTileParams, GetSymbolPreviewTileResult>
+{
+    public Task<GetSymbolPreviewTileResult> Handle(GetSymbolPreviewTileParams request,
+        CancellationToken cancellationToken)
+    {
+        var previews = CurrentPreviews.Of(index.Current, schema, tags, assets, fileHelper, texts, diagnostics,
+            scriptLoaders, null, config.Current.Locale);
+        return Task.FromResult(new GetSymbolPreviewTileResult(previews.Tile(request.Page, request.Id, request.Tile)));
+    }
+}
+
+/// <summary>The entries' pages over the index as it stands: what a page and each of its tiles are built from.</summary>
+internal static class CurrentPreviews
+{
+    public static SymbolPreviews Of(
+        GameIndex current,
+        ISchemaProvider schema,
+        IVariantTagSource tags,
+        IGameAssetResolver assets,
+        IFileHelper fileHelper,
+        IDocumentTextSource texts,
+        IXmlDiagnosticsCollector diagnostics,
+        IEnumerable<IScriptLoaders> scriptLoaders,
+        Func<string, TileLayout?>? saved,
+        string locale)
+    {
+        var catalog = SymbolCatalog.For(current, assets.Names, schema);
+        var relations = new SymbolRelations(current, schema, tags, catalog, assets.Names,
+            ModelProxies.For(current, assets),
+            EntryFiles.For(assets, fileHelper), script => scriptLoaders.SelectMany(l => l.LoadersOf(script)),
+            EntryFiles.InMegaTexture(assets));
+        return new SymbolPreviews(current, relations, tags, texts, diagnostics, fileHelper.FileSystem,
+            ModelProxies.BonesFor(current, assets), schema, saved, locale);
     }
 }
 
@@ -126,7 +166,7 @@ public sealed class SetTileLayoutHandler(IUserStateStore userState)
         });
 
         var merged = TileLayouts.Merge(page, updated.Layouts.GetValueOrDefault(key));
-        return Task.FromResult(new SetTileLayoutResult(merged.Layout, merged.NewTiles, merged.RemovedTiles));
+        return Task.FromResult(new SetTileLayoutResult(merged.Layout, merged.NewTiles));
     }
 }
 

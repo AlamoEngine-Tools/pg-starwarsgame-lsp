@@ -5,26 +5,25 @@
 //
 // Tier 1 is what describes how the reader works rather than the model in front of them - the grid,
 // the floor, the lights, the camera presets, which flyout sections they keep shut - so it outlives
-// the subject and is stored for the person. The component used to declare these twenty-two values
-// across eight hundred lines, restore them in the message handler, reset them in a third place and
-// remember them in a fourth; a setting added to one list and not the others was restored and never
-// saved, or saved and never reset. Here the value, its default, its restore, its reset and its save
-// sit together.
+// the subject and is stored for the person. The room is held as the one object it is stored as:
+// restoring, resetting and saving it take the whole object, so no value can be restored and never
+// saved, or saved and never reset. The reset used to name each value, and missed the camera preset.
 //
 // State only. Pushing a value into the viewport is `useViewportSync`'s, called after the renderer
 // exists.
 
-import { useEffect, useState } from "react";
+import {
+    type Dispatch,
+    type SetStateAction,
+    useEffect,
+    useMemo,
+    useReducer,
+    useState,
+} from "react";
 
 import {
-    type BackgroundKind,
-    type CameraBinding,
-    type CameraPreset,
-    DEFAULT_LIGHTS,
     DEFAULT_VIEWER_SETTINGS,
-    type LightRig,
     type ViewerSettings,
-    type Wind,
 } from "../../shared/viewerSettings";
 import type { LabelMode } from "./skeleton";
 
@@ -37,162 +36,152 @@ export interface RoomSettingsOptions {
     isPreset: (view: string) => boolean;
 }
 
+type SetAction = {
+    [K in keyof ViewerSettings]: {
+        type: "set";
+        key: K;
+        value: SetStateAction<ViewerSettings[K]>;
+    };
+}[keyof ViewerSettings];
+
+export type RoomAction =
+    | {
+          type: "restored";
+          stored: ViewerSettings;
+          isPreset: (view: string) => boolean;
+      }
+    | { type: "reset" }
+    | SetAction;
+
+/**
+ * The room after an action.
+ *
+ * A reset puts every value back at once rather than one control at a time: the settings that need
+ * recovering are the ones a reader has lost track of. The subject's own state is not part of the
+ * room, and neither is the weapon bench, which belongs to the project.
+ *
+ * Only a PRESET comes back as the camera. A camera id names a bone in whatever model was open at
+ * the time, and a stored `camera:1` would light a button for a camera this subject may not have -
+ * so anything else comes back as no preset, which is what a dragged camera already looks like.
+ */
+export function roomReducer(
+    room: ViewerSettings,
+    action: RoomAction,
+): ViewerSettings {
+    switch (action.type) {
+        case "restored":
+            return {
+                ...action.stored,
+                cameraPreset: action.isPreset(action.stored.cameraPreset)
+                    ? action.stored.cameraPreset
+                    : "",
+            };
+        case "reset":
+            return DEFAULT_VIEWER_SETTINGS;
+        default: {
+            const current = room[action.key];
+            const next =
+                typeof action.value === "function"
+                    ? (
+                          action.value as (
+                              value: typeof current,
+                          ) => typeof current
+                      )(current)
+                    : action.value;
+            return Object.is(next, current)
+                ? room
+                : { ...room, [action.key]: next };
+        }
+    }
+}
+
+/** Applies a setter's argument to the value it is handed, as React's own setters do. */
+function applied<T>(action: SetStateAction<T>, current: T): T {
+    return typeof action === "function"
+        ? (action as (value: T) => T)(current)
+        : action;
+}
+
 export type RoomSettings = ReturnType<typeof useRoomSettings>;
 
 export function useRoomSettings(options: RoomSettingsOptions) {
-    const [grid, setGrid] = useState(true);
-    // Off by default: a floor is the right backdrop for a walker and the wrong one for a
-    // capital ship, and most of what opens here is in space.
-    const [floor, setFloor] = useState(false);
-    /** Where the ground sits. Not every model is authored standing on the origin. */
-    const [floorLevel, setFloorLevel] = useState(
-        DEFAULT_VIEWER_SETTINGS.floorLevel,
-    );
-    const [wireframe, setWireframe] = useState(
-        DEFAULT_VIEWER_SETTINGS.wireframe,
-    );
-    const [heatOn, setHeatOn] = useState(DEFAULT_VIEWER_SETTINGS.heat);
-    const [heatDebug, setHeatDebug] = useState(
-        DEFAULT_VIEWER_SETTINGS.heatDebug,
-    );
-    const [bloom, setBloom] = useState(DEFAULT_VIEWER_SETTINGS.bloom);
-    const [lights, setLights] = useState<LightRig>(DEFAULT_LIGHTS);
+    const [room, dispatch] = useReducer(roomReducer, DEFAULT_VIEWER_SETTINGS);
 
-    /**
-     * The reader's own camera presets.
-     *
-     * Tier 1, with the rest of the room: a preset exists to frame a ROSTER the same way, so it has
-     * to outlive the subject it was built on.
-     */
-    const [cameraPresets, setCameraPresets] = useState<CameraPreset[]>([]);
+    // One setter per value, made once, in the shape React's own have. Three values are read in
+    // another shape than they are stored in, and their setters translate.
+    const [setters] = useState(() => {
+        const set =
+            <K extends keyof ViewerSettings>(
+                key: K,
+            ): Dispatch<SetStateAction<ViewerSettings[K]>> =>
+            (value) =>
+                dispatch({ type: "set", key, value } as RoomAction);
+        const setLabels = set("boneLabels");
+        const setCollapsedPanels = set("collapsedPanels");
+        const setCameraPreset = set("cameraPreset");
 
-    /** Which camera preset a kind of subject opens with. Tier 1 with the presets they point at. */
-    const [cameraBindings, setCameraBindings] = useState<CameraBinding[]>([]);
+        return {
+            setGrid: set("grid"),
+            setFloor: set("floor"),
+            setFloorLevel: set("floorLevel"),
+            setWireframe: set("wireframe"),
+            setHeatOn: set("heat"),
+            setHeatDebug: set("heatDebug"),
+            setBloom: set("bloom"),
+            setLights: set("lights"),
+            setCameraPresets: set("cameraPresets"),
+            setCameraBindings: set("cameraBindings"),
+            setWind: set("wind"),
+            setWeatherIntensity: set("weatherIntensity"),
+            setBackground: set("background"),
+            setDrawDistance: set("drawDistance"),
+            setSkeletonOn: set("skeleton"),
+            setFireArcs: set("fireArcs"),
+            setTranslatedOn: set("effectShaders"),
+            setParticlesOn: set("particles"),
+            setParticleSpeed: set("particleSpeed"),
+            setLabelMode: ((value) =>
+                setLabels((current) =>
+                    applied(value, current as LabelMode),
+                )) as Dispatch<SetStateAction<LabelMode>>,
+            setFolded: ((value) =>
+                setCollapsedPanels((current) => [
+                    ...applied(value, new Set(current)),
+                ])) as Dispatch<SetStateAction<ReadonlySet<string>>>,
+            setCameraView: ((value) =>
+                setCameraPreset(
+                    (current) =>
+                        applied(value, current === "" ? null : current) ?? "",
+                )) as Dispatch<SetStateAction<string | null>>,
+        };
+    });
 
-    const [wind, setWind] = useState<Wind>(DEFAULT_VIEWER_SETTINGS.wind);
-    const [weatherIntensity, setWeatherIntensity] = useState(
-        DEFAULT_VIEWER_SETTINGS.weatherIntensity,
-    );
-    const [background, setBackground] = useState<BackgroundKind>(
-        DEFAULT_VIEWER_SETTINGS.background,
+    /** The flyout sections folded shut, by id: a section added later arrives open. */
+    const folded = useMemo(
+        () => new Set(room.collapsedPanels),
+        [room.collapsedPanels],
     );
 
     /**
      * The camera preset in force.
      *
      * Held rather than fired and forgotten: the presets are a one-of-N choice, and a segmented
-     * control that never shows which one you picked is just four buttons in a box.
-     *
-     * Null once the camera is dragged. A preset is a place to jump to, not a mode the camera stays
-     * in, so keeping "Front" lit while you look at the model from underneath would be a lie.
+     * control that never shows which one you picked is just four buttons in a box. Null once the
+     * camera is dragged: a preset is a place to jump to, not a mode the camera stays in.
      */
-    const [cameraView, setCameraView] = useState<string | null>("threeQuarter");
-
-    // How much further than the subject the camera can see. Fitted to the model AND its effects, so
-    // 1 already clears a flamethrower's throw; the multiplier is for the trails no fit anticipates.
-    const [drawDistance, setDrawDistance] = useState(
-        DEFAULT_VIEWER_SETTINGS.drawDistance,
-    );
-
-    const [skeletonOn, setSkeletonOn] = useState(false);
-    const [labelMode, setLabelMode] = useState<LabelMode>("selected");
-
-    /**
-     * The flyout sections folded shut, by id.
-     *
-     * Held as the FOLDED ones rather than the open ones, so a section added later arrives open - a
-     * control that appears already hidden is one nobody discovers. Tier 1: which groups you keep
-     * shut describes how you work, not the model in front of you.
-     */
-    const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-
-    /**
-     * Draw with the effects' own translated shaders, rather than the archetype reading of them.
-     *
-     * On by default: that is the point of the feature, and anything that cannot translate - a
-     * mod-authored effect, or one of the eleven that are render state only - falls back to the
-     * archetype on its own. The switch stays so the two can be compared.
-     */
-    const [translatedOn, setTranslatedOn] = useState(true);
-
-    const [particlesOn, setParticlesOn] = useState(true);
-    const [particleSpeed, setParticleSpeed] = useState(1);
-    const [fireArcs, setFireArcs] = useState(false);
+    const cameraView = room.cameraPreset === "" ? null : room.cameraPreset;
 
     /** The room the reader left behind, applied before any geometry arrives. */
-    const applyRoom = (room: ViewerSettings): void => {
-        setGrid(room.grid);
-        setFloor(room.floor);
-        setFloorLevel(room.floorLevel);
-        setWireframe(room.wireframe);
-        setHeatOn(room.heat);
-        setHeatDebug(room.heatDebug);
-        setBloom(room.bloom);
-        setLights(room.lights);
-        setCameraPresets(room.cameraPresets);
-        setCameraBindings(room.cameraBindings);
-        setFolded(new Set(room.collapsedPanels));
-        setWind(room.wind);
-        setWeatherIntensity(room.weatherIntensity);
-        setBackground(room.background);
-        // Only a PRESET is restorable. A camera id names a bone in whatever model was open at the
-        // time, and a stored `camera:1` would light a button for a camera this subject may not
-        // have - so anything else comes back as "no preset", which is what a dragged camera
-        // already looks like.
-        setCameraView(
-            options.isPreset(room.cameraPreset) ? room.cameraPreset : null,
-        );
-        setDrawDistance(room.drawDistance);
-        setSkeletonOn(room.skeleton);
-        setLabelMode(room.boneLabels as LabelMode);
-        setFireArcs(room.fireArcs);
-        setTranslatedOn(room.effectShaders);
-        setParticlesOn(room.particles);
-        setParticleSpeed(room.particleSpeed);
-    };
+    const applyRoom = (stored: ViewerSettings): void =>
+        dispatch({ type: "restored", stored, isPreset: options.isPreset });
 
-    /**
-     * Puts the whole room back to its defaults.
-     *
-     * Every Tier 1 value at once rather than one control at a time: the settings that need
-     * recovering are the ones a reader has already lost track of, and hunting fourteen of them down
-     * individually is the problem rather than the fix. The subject's own state is left alone - it
-     * is not part of the room, and resetting it would undo a damage state the reader set on purpose.
-     *
-     * The weapon bench is left alone for the same reason, and this changed when it moved tiers: it
-     * belongs to the PROJECT now, so throwing away a mod's saved weapons is not something "reset
-     * the room" should ever do.
-     */
-    const resetRoom = (): void => {
-        const room = DEFAULT_VIEWER_SETTINGS;
-
-        setGrid(room.grid);
-        setFloor(room.floor);
-        setFloorLevel(room.floorLevel);
-        setWireframe(room.wireframe);
-        setHeatOn(room.heat);
-        setHeatDebug(room.heatDebug);
-        setBloom(room.bloom);
-        setBackground(room.background);
-        setDrawDistance(room.drawDistance);
-        setLights(room.lights);
-        setCameraPresets(room.cameraPresets);
-        setCameraBindings(room.cameraBindings);
-        setFolded(new Set(room.collapsedPanels));
-        setWind(room.wind);
-        setWeatherIntensity(room.weatherIntensity);
-        setSkeletonOn(room.skeleton);
-        setLabelMode(room.boneLabels as LabelMode);
-        setFireArcs(room.fireArcs);
-        setTranslatedOn(room.effectShaders);
-        setParticlesOn(room.particles);
-        setParticleSpeed(room.particleSpeed);
-    };
+    /** Puts the whole room back to its defaults. See {@link roomReducer}. */
+    const resetRoom = (): void => dispatch({ type: "reset" });
 
     /**
      * Remembers the room.
      *
-     * One effect over every Tier 1 value rather than a write beside each control: a setting is
+     * One effect over the whole room rather than a write beside each control: a setting is
      * remembered because of what it IS, not because whoever added its checkbox remembered to save
      * it. Skipped until the stored room has been applied, or the first frame would overwrite it
      * with defaults.
@@ -202,102 +191,34 @@ export function useRoomSettings(options: RoomSettingsOptions) {
             return;
         }
 
-        options.save({
-            ...DEFAULT_VIEWER_SETTINGS,
-            grid,
-            floor,
-            floorLevel,
-            drawDistance,
-            wireframe,
-            heat: heatOn,
-            heatDebug,
-            bloom,
-            skeleton: skeletonOn,
-            boneLabels: labelMode,
-            fireArcs,
-            effectShaders: translatedOn,
-            particles: particlesOn,
-            particleSpeed,
-            lights,
-            cameraPresets,
-            cameraBindings,
-            collapsedPanels: [...folded],
-            wind,
-            weatherIntensity,
-            background,
-            cameraPreset: cameraView ?? "",
-        });
-        // The options are read when the effect runs; the values are what decide that it runs.
-    }, [
-        grid,
-        floor,
-        floorLevel,
-        wireframe,
-        heatOn,
-        heatDebug,
-        bloom,
-        drawDistance,
-        lights,
-        wind,
-        weatherIntensity,
-        cameraPresets,
-        cameraBindings,
-        folded,
-        background,
-        cameraView,
-        skeletonOn,
-        labelMode,
-        fireArcs,
-        translatedOn,
-        particlesOn,
-        particleSpeed,
-    ]);
+        options.save({ ...room, version: DEFAULT_VIEWER_SETTINGS.version });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The options are new on every render and read when the effect runs; the room is what decides that it runs.
+    }, [room]);
 
     return {
-        grid,
-        setGrid,
-        floor,
-        setFloor,
-        floorLevel,
-        setFloorLevel,
-        wireframe,
-        setWireframe,
-        heatOn,
-        setHeatOn,
-        heatDebug,
-        setHeatDebug,
-        bloom,
-        setBloom,
-        lights,
-        setLights,
-        cameraPresets,
-        setCameraPresets,
-        cameraBindings,
-        setCameraBindings,
-        wind,
-        setWind,
-        weatherIntensity,
-        setWeatherIntensity,
-        background,
-        setBackground,
+        grid: room.grid,
+        floor: room.floor,
+        floorLevel: room.floorLevel,
+        wireframe: room.wireframe,
+        heatOn: room.heat,
+        heatDebug: room.heatDebug,
+        bloom: room.bloom,
+        lights: room.lights,
+        cameraPresets: room.cameraPresets,
+        cameraBindings: room.cameraBindings,
+        wind: room.wind,
+        weatherIntensity: room.weatherIntensity,
+        background: room.background,
         cameraView,
-        setCameraView,
-        drawDistance,
-        setDrawDistance,
-        skeletonOn,
-        setSkeletonOn,
-        labelMode,
-        setLabelMode,
+        drawDistance: room.drawDistance,
+        skeletonOn: room.skeleton,
+        labelMode: room.boneLabels as LabelMode,
         folded,
-        setFolded,
-        translatedOn,
-        setTranslatedOn,
-        particlesOn,
-        setParticlesOn,
-        particleSpeed,
-        setParticleSpeed,
-        fireArcs,
-        setFireArcs,
+        translatedOn: room.effectShaders,
+        particlesOn: room.particles,
+        particleSpeed: room.particleSpeed,
+        fireArcs: room.fireArcs,
+        ...setters,
         applyRoom,
         resetRoom,
     };

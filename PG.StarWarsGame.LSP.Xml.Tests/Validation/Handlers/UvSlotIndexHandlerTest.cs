@@ -46,6 +46,16 @@ public sealed class UvSlotIndexHandlerTest
         Assert.Equal(expectedFix, d.SuggestedFix);
     }
 
+    /// <summary>The message says what to write, in the words of a number and not of an index.</summary>
+    [Fact]
+    public void A_value_out_of_range_is_told_what_to_write()
+    {
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "4"), XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(
+            "'4' is not valid for <UV_Index>. Expected a whole number from 0 to 3. 3 is the nearest valid value.",
+            d.Message);
+    }
+
     [Fact]
     public void Non_uv_slot_tag_returns_no_diagnostics()
     {

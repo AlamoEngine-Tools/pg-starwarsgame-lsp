@@ -65,4 +65,14 @@ public sealed class GamePathsTest
     {
         Assert.Equal(expected, GamePaths.Under(path, root));
     }
+
+    /// <summary>The last segment whichever slash separates it, on any platform; the case is kept.</summary>
+    [Theory]
+    [InlineData("data/xml/GameConstants.xml", "GameConstants.xml")]
+    [InlineData(@"data\xml\GameConstants.xml", "GameConstants.xml")]
+    [InlineData("GameConstants.xml", "GameConstants.xml")]
+    public void FileName_IsTheLastSegment(string path, string expected)
+    {
+        Assert.Equal(expected, GamePaths.FileName(path));
+    }
 }

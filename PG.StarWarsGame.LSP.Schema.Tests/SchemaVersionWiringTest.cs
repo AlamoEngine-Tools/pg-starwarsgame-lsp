@@ -98,15 +98,15 @@ public sealed class SchemaVersionWiringTest : IDisposable
         using var provider = CreateLocal("{ this is not json");
 
         Assert.Empty(provider.AllTags);
-        Assert.Equal(SchemaVersionCompatibility.Malformed, provider.LastVersionCheck?.Compatibility);
+        Assert.Equal(SchemaVersionCompatibility.ManifestUnreadable, provider.LastVersionCheck?.Compatibility);
     }
 
     // ── http provider ────────────────────────────────────────────────────────
 
     private static SchemaHttpCache NoOpCache()
     {
-        return new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
+        return new SchemaCacheStore(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
+            NullLogger<SchemaCacheStore>.Instance).For(null, "https://schema.test/eaw/");
     }
 
     private static HttpSchemaProvider CreateHttp(string indexJson)

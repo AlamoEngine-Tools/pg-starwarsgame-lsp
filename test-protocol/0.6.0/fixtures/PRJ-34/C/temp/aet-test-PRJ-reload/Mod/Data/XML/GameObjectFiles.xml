@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Authored for the reload check. E2E_Reload_Unlisted.xml is in this folder and not in this list:
+     the game does not load it until a line for it is added here. -->
+<Game_Object_Files>
+	<File>E2E_Reload_Refers.xml</File>
+	<!-- Listed when the test starts; the test takes this line out. -->
+	<File>E2E_Reload_Listed.xml</File>
+	<!-- In the library this mod builds on. -->
+	<File>E2E_Reload_Library.xml</File>
+</Game_Object_Files>

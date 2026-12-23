@@ -1,19 +1,25 @@
-// SET-04: with no setting at all, everything but the two experimental modes is on.
+// SET-04: with no setting at all, everything but the experimental story simulator is on.
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { copyBugReport, eaw, hoverWhenReady, serverReady, viewItems } from "../protocol.js";
 import { openOutline, rail, tableReady } from "./modBrowser.js";
-import { inNewestWebview, storyModes } from "./storyGraph.js";
+import { inNewestWebview, SIMULATION_OFF, storyModes } from "./storyGraph.js";
 
 describe("SET-04", () => {
     // With no setting, the baseline comes from the newest release; before the 0.5.0 baseline release
     // that is the default branch, which an EaW project refuses (SET-12 records which one was seen).
-    // The schema comes from the newest release as well: one of an older major than this server reads
-    // is refused, and until the matching schema release nothing below has a schema to answer from.
+    // The schema comes from the newest release in the range this server reads, else from the default
+    // branch; a schema it refuses - a newer major (Unsupported) or an older one (Retired) - leaves
+    // nothing below a schema to answer from.
     before(async function () {
         await serverReady();
         const report = await copyBugReport();
-        if (report.includes("- Project: BaselineRefused") || report.includes("- Schema: Unsupported")) this.skip();
+        if (
+            report.includes("- Project: BaselineRefused") ||
+            report.includes("- Schema: Unsupported") ||
+            report.includes("- Schema: Retired")
+        )
+            this.skip();
     });
 
     it("answers the Lua hover", async () => {
@@ -63,11 +69,11 @@ describe("SET-04", () => {
         expect(await viewItems("Mod Browser")).toEqual(expect.arrayContaining(["Game Data", "Assets", "Scripts", "Schema"]));
     });
 
-    it("offers the story graph in View only", async () => {
-        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View"]);
+    it("offers the story graph in View and Edit", async () => {
+        expect(await storyModes("Full_Story_Campaign_Empire", "Empire")).toEqual(["View", "Edit", SIMULATION_OFF]);
     });
 
-    it("reports both experimental modes off", async () => {
-        expect(await copyBugReport()).toContain("- Features off: storyEditing, storySimulator");
+    it("reports the experimental simulator off", async () => {
+        expect(await copyBugReport()).toContain("- Features off: storySimulator");
     });
 });

@@ -14,6 +14,12 @@ import type { HostDeps } from "./host";
 import { notifyError, notifyInfo } from "../notify";
 import { sentence } from "../shared/messageText";
 
+/**
+ * Offers a project file to the mod folder the window stands on without one. The status bar item
+ * runs it while it says the file is missing; it is no command of the palette.
+ */
+export const OFFER_PROJECT_FILE = "aet-eaw-edit.lsp.offerProjectFile";
+
 export function register(
     context: vscode.ExtensionContext,
     deps: HostDeps,
@@ -21,14 +27,29 @@ export function register(
     const {
         clients,
         commandProjectKey,
+        createProjectFileFromFolder,
         gatewayFor,
         lsp,
+        offerProjectFileAgain,
         pickProject,
         reconcileClients,
         restartServer,
         stopAllClients,
         updateStatus,
     } = deps;
+
+    context.subscriptions.push(
+        vscode.commands.registerCommand(
+            OFFER_PROJECT_FILE,
+            offerProjectFileAgain,
+        ),
+        // A mod opened without a project file gets one from what its folder holds (#295). The offer
+        // is a notification that leaves the screen by itself; this is the way to it afterwards.
+        vscode.commands.registerCommand(
+            "aet-eaw-edit.lsp.createProjectFile",
+            createProjectFileFromFolder,
+        ),
+    );
 
     // Changes the project remembered for commands; the window asks on its own only when the
     // document in front belongs to no project and nothing was picked yet.
@@ -81,7 +102,7 @@ export function register(
                         gatewayFor(key).executeCommand(
                             "aet-eaw-edit.lsp.revalidateWorkspace",
                             [],
-                            l10n.t("could not revalidate the workspace"),
+                            l10n.t("Could not revalidate the workspace"),
                         ),
                     ),
                 );
@@ -150,7 +171,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.reloadProject",
                     [],
-                    l10n.t("could not reload the project"),
+                    l10n.t("Could not reload the project"),
                 );
             },
         ),

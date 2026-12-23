@@ -99,20 +99,6 @@ describe("MaterialBinder", () => {
         assert.equal(baseMap(mesh), texture);
     });
 
-    it("reports the team-coloured meshes by name", () => {
-        const { materials, modelRoot } = binderWith();
-        const hull = meshDrawing(HULL);
-        const engine = meshDrawing({
-            alamoShader: "MeshGloss.fx",
-            alamoMesh: "Engine",
-        });
-        modelRoot.add(hull, engine);
-        materials.applyMaterial(hull);
-        materials.applyMaterial(engine);
-
-        assert.deepEqual(materials.colorizedMeshes(), ["FC_Hull"]);
-    });
-
     it("keeps wireframe on across a material rebuilt later", () => {
         const { materials, modelRoot } = binderWith();
         const mesh = meshDrawing(HULL);

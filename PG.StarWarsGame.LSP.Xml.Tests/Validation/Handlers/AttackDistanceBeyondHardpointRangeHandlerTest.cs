@@ -83,6 +83,19 @@ public sealed class AttackDistanceBeyondHardpointRangeHandlerTest
         Assert.NotNull(d.FixTitle);
     }
 
+    /// <summary>A distance with a suffix is the number the game reads, on a machine in any language.</summary>
+    [Fact]
+    public void Distances_with_a_suffix_read_as_the_game()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var d = Assert.Single(Sut.Handle(Fact(), Ctx(
+            Unit("2000.5f", "HP_Laser"),
+            Hardpoint("HP_Laser", "HARD_POINT_WEAPON_LASER", "800f"))).ToList());
+
+        Assert.Contains("2000.5", d.Message);
+        Assert.Contains("800", d.Message);
+    }
+
     [Theory]
     [InlineData("800.0")]
     [InlineData("500")]

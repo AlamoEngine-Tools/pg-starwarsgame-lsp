@@ -16,19 +16,34 @@ const path = require("node:path");
 
 const src = process.env.PANEL_PROJECTS_SRC ?? path.join(__dirname, "..", "src");
 
-/** The panel classes: every class extending the shared host, with its file's text. */
+/**
+ * The panel classes: every concrete class extending the shared host, directly or through an abstract
+ * base that extends it (a retargeting panel), with its file's text.
+ */
 function panelClasses() {
-    return fs
+    const declarations = fs
         .readdirSync(src)
         .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
         .flatMap((name) => {
             const text = fs.readFileSync(path.join(src, name), "utf8");
-            return [...text.matchAll(/class (\w+) extends WebviewPanelHost\b/g)].map((m) => ({
-                name: m[1],
-                file: name,
-                text,
-            }));
+            // The class's own type parameters are skipped, one level of nesting deep, to reach its base.
+            return [...text.matchAll(/(abstract\s+)?class (\w+)\s*(?:<(?:[^<>]|<[^<>]*>)*>)?\s*extends (\w+)/g)].map(
+                (m) => ({ abstract: m[1] !== undefined, name: m[2], base: m[3], file: name, text }),
+            );
         });
+    const hosts = new Set(["WebviewPanelHost"]);
+    for (let grown = true; grown; ) {
+        grown = false;
+        for (const declaration of declarations) {
+            if (declaration.abstract && hosts.has(declaration.base) && !hosts.has(declaration.name)) {
+                hosts.add(declaration.name);
+                grown = true;
+            }
+        }
+    }
+    return declarations
+        .filter((declaration) => !declaration.abstract && hosts.has(declaration.base))
+        .map(({ name, file, text }) => ({ name, file, text }));
 }
 
 // The Mod Browser is the one way in to a project (#386). Localisation files and campaigns had a view of
@@ -58,7 +73,21 @@ describe("the side bar's views", () => {
 
 describe("panel projects", () => {
     it("finds the panels", () => {
-        assert.ok(panelClasses().length >= 6);
+        assert.deepEqual(
+            panelClasses()
+                .map((panel) => panel.name)
+                .sort(),
+            [
+                "CreditsPreviewPanel",
+                "EncyclopediaPanel",
+                "ModBrowserPanel",
+                "ModelInspectorPanel",
+                "ModelPreviewPanel",
+                "SoundPlayerPanel",
+                "StoryGraphPanel",
+                "TextureViewerPanel",
+            ],
+        );
     });
 
     it("gives no panel a gateway of its own - only its project's", () => {

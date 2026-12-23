@@ -13,7 +13,6 @@ using PG.StarWarsGame.LSP.Server.Assets;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
 
-/// <summary>Serves one particle system's emitter description.</summary>
 /// <summary>
 ///     Serves a shader's source text.
 /// </summary>

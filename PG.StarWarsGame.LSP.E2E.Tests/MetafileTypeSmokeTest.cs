@@ -435,8 +435,8 @@ public sealed class MetafileTypeSmokeTest : IClassFixture<LspServerFixture>, IAs
     }
 
     // ── Story chain: plot manifest + story thread discovered from campaignfiles.xml ──
-    // Campaigns_Underworld_Story.xml → Story_Plots_Campaign_Underworld.XML (manifest)
-    // → Story_Campaign_Underworld.xml (thread). Both files are only typed when the
+    // Campaigns_Underworld_Story.xml -> Story_Plots_Campaign_Underworld.XML (manifest)
+    // -> Story_Campaign_Underworld.xml (thread). Both files are only typed when the
     // MetafileType.Special chain scan ran during startup.
 
     [Fact]

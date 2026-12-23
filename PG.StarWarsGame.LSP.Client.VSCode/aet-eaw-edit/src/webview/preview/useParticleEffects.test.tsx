@@ -33,7 +33,7 @@ const particle = (over: Partial<PreviewParticle> = {}): PreviewParticle => ({
 function decider(gameRules: boolean): ParticleEffects["effectDrawsNow"] {
     let seen: ParticleEffects | undefined;
     const viewport = {
-        appliesGameRules: () => gameRules,
+        rules: { appliesGameRules: () => gameRules },
     } as unknown as PreviewViewport;
     const Probe = (): null => {
         seen = useParticleEffects({
@@ -69,12 +69,9 @@ function effects(): {
         (open ?? changes.loose).push(id);
     };
     const viewport = {
-        appliesGameRules: () => true,
-        hasPart: () => true,
-        particleTextureNames: () => [],
-        shaderNames: () => [],
-        removeParticleSystem: () => undefined,
-        setParticleSystemVisible: () => undefined,
+        rules: { appliesGameRules: () => true },
+        assembly: { hasPart: () => true },
+        materials: { shaderNames: () => [] },
         batch: (work: () => void) => {
             // A batch inside a batch is the same change.
             if (open !== null) {
@@ -90,23 +87,32 @@ function effects(): {
                 open = null;
             }
         },
-        playOnce: (
-            id: string,
-            _system: AlamoParticleContent,
-            _part?: string,
-            _bone?: string,
-            scale?: number,
-        ) => {
-            noted(id);
-            started.push({ how: "once", id, scale });
-        },
-        addParticleSystem: (
-            id: string,
-            _system: AlamoParticleContent,
-            placement: { scaleFactor?: number },
-        ) => {
-            noted(id);
-            started.push({ how: "kept", id, scale: placement.scaleFactor });
+        particles: {
+            particleTextureNames: () => [],
+            removeParticleSystem: () => undefined,
+            setParticleSystemVisible: () => undefined,
+            playOnce: (
+                id: string,
+                _system: AlamoParticleContent,
+                _part?: string,
+                _bone?: string,
+                scale?: number,
+            ) => {
+                noted(id);
+                started.push({ how: "once", id, scale });
+            },
+            addParticleSystem: (
+                id: string,
+                _system: AlamoParticleContent,
+                placement: { scaleFactor?: number },
+            ) => {
+                noted(id);
+                started.push({
+                    how: "kept",
+                    id,
+                    scale: placement.scaleFactor,
+                });
+            },
         },
     } as unknown as PreviewViewport;
     const assets = new PreviewAssetLoader(() => null, {

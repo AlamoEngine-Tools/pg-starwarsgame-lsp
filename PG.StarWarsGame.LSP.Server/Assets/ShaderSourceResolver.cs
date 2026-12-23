@@ -54,7 +54,7 @@ public sealed class ShaderSourceResolver(
     ///     effects in the folders measured. The client's <c>shared/baseShaders.ts</c> is the same list,
     ///     and <c>scripts/base-shaders.test.js</c> holds the two together.
     /// </remarks>
-    public static IReadOnlyList<string> BaseShaders { get; } =
+    private static IReadOnlyList<string> BaseShaders { get; } =
     [
         "AlamoEngine.fxh",
         "PrimOpaque.fx", "PrimAdditive.fx", "PrimAlpha.fx", "PrimModulate.fx",

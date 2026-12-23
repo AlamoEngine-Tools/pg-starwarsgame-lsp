@@ -13,6 +13,7 @@
 // able to disagree with the one that did the work.
 
 import * as l10n from "@vscode/l10n";
+import { type BlastResult, type Pools } from "./attacker";
 
 /** How a pool is named in a line. The hull is the default and goes unsaid. */
 export type DamagePool = "hull" | "shield" | "energy";
@@ -161,6 +162,137 @@ export function appendShot(
     shot: readonly DamageLogEntry[],
 ): DamageLogEntry[] {
     return [...shot, ...log].slice(0, LOG_LIMIT);
+}
+
+/** The pools as one shot reads and leaves them. */
+type PoolLevels = Pick<Pools, "shield" | "energy" | "hull">;
+
+/** Who fired, at which unit, and the armour columns that scaled it. */
+export interface Shot {
+    /** The projectile where one was picked, otherwise the damage type. */
+    source: string;
+    /** The unit, for a line about the unit itself rather than one of its hardpoints. */
+    unit: string;
+    shieldArmor: string | null;
+    /** The hull's column, which a hardpoint takes too: it declares no armour of its own. */
+    hullArmor: string | null;
+}
+
+/**
+ * The lines one shot at the unit itself writes: each pool it took from, and the hull always.
+ *
+ * The amounts are the difference the shot made to each pool, MEASURED rather than recomputed - see
+ * the top of this file. Only the hull line carries the arithmetic: repeating it under the shield line
+ * would say the same working twice for one shot.
+ */
+export function unitShotLines(
+    shot: Shot,
+    before: PoolLevels,
+    after: PoolLevels,
+    workings: readonly string[],
+): DamageLogEntry[] {
+    return [
+        { pool: "shield" as const, took: before.shield - after.shield },
+        { pool: "energy" as const, took: before.energy - after.energy },
+        { pool: "hull" as const, took: before.hull - after.hull },
+    ]
+        .filter((hit) => hit.took > 0 || hit.pool === "hull")
+        .map((hit) => ({
+            source: shot.source,
+            amount: hit.took,
+            target: shot.unit,
+            armor:
+                hit.pool === "shield"
+                    ? shot.shieldArmor
+                    : hit.pool === "energy"
+                      ? null
+                      : shot.hullArmor,
+            pool: hit.pool,
+            destroyed:
+                hit.pool === "hull" && after.hull <= 0 && before.hull > 0,
+            workings: hit.pool === "hull" ? workings : undefined,
+        }));
+}
+
+/**
+ * The lines one shot at a hardpoint writes, its blast included.
+ *
+ * The shield first where it took anything: it is a different event from the hit that followed, and
+ * one line saying both would hide the bypass rule. Then each victim, nearest out - the order the blast
+ * reached them, which is the order the damage was applied in. The division of the blast is said once,
+ * on whichever line comes first, and each victim then carries only its own arithmetic.
+ */
+export function blastShotLines(
+    shot: Shot,
+    before: PoolLevels,
+    blast: BlastResult,
+    victims: readonly { id: string }[],
+    healthBefore: Readonly<Record<string, number | null>>,
+): DamageLogEntry[] {
+    const shieldTook = before.shield - blast.pools.shield;
+
+    return [
+        ...(shieldTook > 0
+            ? [
+                  {
+                      source: shot.source,
+                      amount: shieldTook,
+                      target: shot.unit,
+                      armor: shot.shieldArmor,
+                      pool: "shield" as const,
+                      destroyed: false,
+                      workings: blast.workings,
+                  },
+              ]
+            : []),
+        ...victims.map((hit, index) => ({
+            source: shot.source,
+            amount:
+                (healthBefore[hit.id] ?? 0) -
+                (blast.hardpointHealth[hit.id] ?? 0),
+            target: hit.id,
+            armor: shot.hullArmor,
+            pool: "hull" as const,
+            destroyed: blast.destroyed.has(hit.id),
+            workings:
+                index === 0 && shieldTook <= 0
+                    ? [...blast.workings, ...(blast.perVictim[hit.id] ?? [])]
+                    : blast.perVictim[hit.id],
+        })),
+    ];
+}
+
+/** A repair, which is always by hand and always to the hull. */
+export function repairLine(
+    target: string,
+    amount: number,
+    workings: readonly string[],
+): DamageLogEntry {
+    return {
+        kind: "repair",
+        source: BY_HAND,
+        amount,
+        target,
+        armor: null,
+        pool: "hull",
+        destroyed: false,
+        workings,
+    };
+}
+
+/**
+ * A hardpoint destroyed by hand. The switch is not a weapon - it decides the hardpoint is gone - so
+ * there is no damage type and no armour factor to name.
+ */
+export function handKillLine(target: string): DamageLogEntry {
+    return {
+        source: BY_HAND,
+        amount: Number.POSITIVE_INFINITY,
+        target,
+        armor: null,
+        pool: "hull",
+        destroyed: true,
+    };
 }
 
 /** The same rounding the pool readout uses: an armor factor of 0.35 leaves a tail nobody wants. */

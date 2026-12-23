@@ -30,6 +30,42 @@ public sealed class ProjectLayerMapTest
     }
 
     [Fact]
+    public void GetLayer_GivesTheRankAndTheNameOfTheFilesLayer()
+    {
+        IProjectLayerMap map = new ProjectLayerMap(Helper);
+        map.SetLayers([Layer(0, "Core Library", Root("dep")), Layer(1, "My Mod", Root("mod"))]);
+
+        Assert.Equal((0, "Core Library"), map.GetLayer(Uri(Root("dep"), "a.xml")));
+        Assert.Equal((1, "My Mod"), map.GetLayer(Uri(Root("mod"), "a.xml")));
+    }
+
+    // The index stamps a document with its layer's rank and name. Read in two calls, a reload between
+    // them paired the rank of the old layers with a name of the new - or with none.
+    [Fact]
+    public async Task GetLayer_WhileTheLayersAreReplaced_PairsARankWithItsNameInThatLoad()
+    {
+        IProjectLayerMap map = new ProjectLayerMap(Helper);
+        var shared = Root("shared");
+        ProjectLayer[] first = [Layer(0, "alpha", shared)];
+        ProjectLayer[] second = [Layer(0, "gamma", Root("other")), Layer(1, "beta", shared)];
+        var uri = Uri(shared, "units.xml");
+        map.SetLayers(first);
+
+        using var done = new CancellationTokenSource();
+        var replacing = Task.Run(() =>
+        {
+            for (var i = 0; i < 20_000; i++) map.SetLayers(i % 2 == 0 ? second : first);
+            done.Cancel();
+        }, TestContext.Current.CancellationToken);
+
+        var seen = new HashSet<(int, string?)>();
+        while (!done.IsCancellationRequested) seen.Add(map.GetLayer(uri));
+        await replacing;
+
+        Assert.Subset(new HashSet<(int, string?)> { (0, "alpha"), (1, "beta") }, seen);
+    }
+
+    [Fact]
     public void GetRank_NoLayersSet_ReturnsZero()
     {
         var map = new ProjectLayerMap(Helper);

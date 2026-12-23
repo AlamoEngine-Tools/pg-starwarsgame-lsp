@@ -160,27 +160,6 @@ public sealed class GlobalSuppressionStoreTest
         Assert.Equal([CommentInsideValue, SuppressionMatcher.ForGroup(DiagnosticGroup.Assets)], store.GetAll());
     }
 
-    [Fact]
-    public void Remove_TakesItOutAndPersists()
-    {
-        var (store, fs) = Build();
-        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-        store.Remove(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-
-        Assert.Equal([CommentInsideValue], store.GetAll());
-        Assert.DoesNotContain("aetswg-009", fs.File.ReadAllText(SidecarPath));
-    }
-
-    [Fact]
-    public void Remove_UnknownMatcher_IsSilent()
-    {
-        var (store, _) = Build();
-
-        store.Remove(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
-
-        Assert.Equal([CommentInsideValue], store.GetAll());
-    }
-
     // Failing open - reporting everything - is the safe direction: a corrupt file must not silence
     // diagnostics wholesale, which would look exactly like "the mod is clean".
     [Fact]
@@ -343,7 +322,60 @@ public sealed class GlobalSuppressionStoreTest
 
         store.GetAll();
 
-        Assert.Contains("99.0.0", Assert.Single(notifier.Errors), StringComparison.Ordinal);
+        // The one thing that helps is an update. Which version the file is, is the log's.
+        var told = Assert.Single(notifier.Errors);
+        Assert.Contains("newer version", told, StringComparison.Ordinal);
+        Assert.DoesNotContain("99.0.0", told, StringComparison.Ordinal);
+    }
+
+    // The case the rule exists for. A merge left a conflict marker in a suppressions file a team
+    // shares, the file read as nothing, and the next "suppress in project" wrote the defaults and the
+    // one new entry over everybody's. The file is kept, and the reader is told why nothing was saved.
+    [Fact]
+    public void AFileAMergeLeftAConflictIn_IsKept_WhenAnEntryIsAdded()
+    {
+        const string conflicted =
+            "<<<<<<< HEAD\n{ \"_type\": \"aetswg.Suppressions\", \"entries\": [] }\n=======\n{}\n>>>>>>> main\n";
+        var notifier = new RecordingUserNotifier();
+        var (store, fs) = BuildWith(notifier, existingJson: conflicted);
+
+        Assert.Equal([CommentInsideValue], store.GetAll());
+        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
+
+        Assert.Equal(conflicted, fs.File.ReadAllText(SidecarPath));
+        Assert.Equal(2, notifier.Errors.Count);
+        Assert.All(notifier.Errors, told => Assert.Contains("kept as it is", told, StringComparison.Ordinal));
+    }
+
+    // The conflict is resolved while the server runs. The project's suppressions apply again, an entry
+    // that names nothing is reported as at a start, and the next one is added to the file's own.
+    [Fact]
+    public void AFileThatIsRepaired_IsReadReportedAndAddedToAgain()
+    {
+        var notifier = new RecordingUserNotifier();
+        var (store, fs) = BuildWith(notifier, existingJson: "<<<<<<< HEAD\n{}\n=======\n");
+        Assert.Equal([CommentInsideValue], store.GetAll());
+        Assert.Single(notifier.Errors);
+
+        fs.File.WriteAllText(SidecarPath,
+            """
+            {
+              "_type": "aetswg.Suppressions",
+              "_typeVersion": "aetswg-2.0.0",
+              "entries": [ { "id": "aetswg-010-0006" }, { "id": "no id at all" } ]
+            }
+            """);
+
+        Assert.Equal([SuppressionMatcher.ForId(DiagnosticIds.DefinitionNotUsed)], store.GetAll());
+        Assert.Equal(2, notifier.Errors.Count);
+        Assert.Contains("no id at all", notifier.Errors[1], StringComparison.Ordinal);
+
+        store.Add(SuppressionMatcher.ForId(DiagnosticIds.StoryChain));
+        var written = fs.File.ReadAllText(SidecarPath);
+        Assert.Contains("aetswg-010-0006", written, StringComparison.Ordinal);
+        Assert.Contains(SuppressionMatcher.ForId(DiagnosticIds.StoryChain).ToString(), written,
+            StringComparison.Ordinal);
+        Assert.Equal(2, notifier.Errors.Count);
     }
 
     // ── the shape guard ──────────────────────────────────────────────────────
@@ -362,7 +394,6 @@ public sealed class GlobalSuppressionStoreTest
 
     private sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration LastWorkspaceConfig => config;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

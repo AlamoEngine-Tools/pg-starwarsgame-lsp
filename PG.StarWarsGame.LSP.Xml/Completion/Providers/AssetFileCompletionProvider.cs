@@ -10,11 +10,10 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 namespace PG.StarWarsGame.LSP.Xml.Completion.Providers;
 
 /// <summary>
-///     Completes asset-file references (texture, model, audio, map) from the merged
-///     <see cref="Core.Assets.IAssetFileIndex" />, filtered by the extensions allowed for the tag's
-///     <see cref="ReferenceKind" /> and prefix-filtered against the token being typed.
+///     Completes asset-file references (texture, model, audio, map) with the files of the tag's
+///     <see cref="ReferenceKind" /> as the resolver lists them (#498), filtered by the extensions that
+///     kind allows and prefix-filtered against the token being typed.
 /// </summary>
-/// <summary>The asset files of a reference's kind, as the resolver lists them (#498).</summary>
 public sealed class AssetFileCompletionProvider(IGameAssetResolver assets) : IXmlCompletionProvider
 {
     public bool CanHandle(XmlTagDefinition tag)

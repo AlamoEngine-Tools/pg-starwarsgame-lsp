@@ -13,7 +13,7 @@ public class PgNetProtocolException : Exception
     {
     }
 
-    public PgNetProtocolException(string message, Exception innerException) : base(message, innerException)
+    protected PgNetProtocolException(string message, Exception innerException) : base(message, innerException)
     {
     }
 }

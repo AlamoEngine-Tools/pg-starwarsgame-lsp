@@ -28,9 +28,9 @@ describe("PRV-48", () => {
             await browser.waitUntil(
                 async () => {
                     engines = await browser.execute(() => {
-                        const v = (window as unknown as { aetDebugViewport?: { treeItems(): Row[] } })
+                        const v = (window as unknown as { aetDebugViewport?: { rows: { treeItems(): Row[] } } })
                             .aetDebugViewport;
-                        return (v?.treeItems() ?? [])
+                        return (v?.rows.treeItems() ?? [])
                             .filter((r) => r.kind === "particle" && /^pe_z95engines/i.test(r.name))
                             .map((r) => ({ kind: r.kind, name: r.name, visible: r.visible, because: r.because }));
                     });

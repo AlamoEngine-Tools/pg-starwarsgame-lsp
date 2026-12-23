@@ -104,7 +104,7 @@ public sealed class HardpointBoneSmokeTest : IClassFixture<LspServerFixture>, IA
 
         // HP_Underworld_Station_L2_LC_01 declares Damage_Decal HP02_LC_BLAST, which the L2-L5 station
         // models carry only as a MESH (never a skeleton bone). The engine synthesises a bone at the mesh
-        // origin, so this is a valid reference: validating bones ∪ mesh names must not flag it. Before the
+        // origin, so this is a valid reference: validating bones + mesh names must not flag it. Before the
         // union it was a false positive on every station that mounts the L2 hardpoint.
         var falsePositives = diags.Diagnostics
             .Where(d => d.Message.Text().Contains("HP02_LC_BLAST", StringComparison.OrdinalIgnoreCase)

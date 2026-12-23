@@ -6,14 +6,9 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.LSP.Localisation;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -324,6 +319,88 @@ public sealed class ConvertLocalisationFormatHandlerTest
         Assert.False(fs.File.Exists("/mod/data/text/MasterTextFile.csv"));
     }
 
+    // ── a write that fails ───────────────────────────────────────────────────
+
+    private const string FiveLanguages =
+        "key,ENGLISH,GERMAN,FRENCH,SPANISH,ITALIAN\nTEXT_A,Hello,Hallo,Salut,Hola,Ciao\n";
+
+    private static MockFileSystem AModOfFiveLanguages()
+    {
+        return new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [CsvPath] = new(FiveLanguages),
+            [PgprojPath] = new("{}")
+        });
+    }
+
+    private static IEnumerable<string> NewFiles(MockFileSystem fs)
+    {
+        return fs.AllFiles.Where(f => f.EndsWith(".properties", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // The targets are checked before the first write, so a second try is refused for every file a
+    // first try left behind: a conversion that fails half-way has to leave none.
+    [Fact]
+    public async Task Convert_WhoseThirdOfFiveWritesFails_LeavesNoNewFile_AndTheProjectAsItWas()
+    {
+        var fs = AModOfFiveLanguages();
+        var (handler, _, reload, writer) = Build(fs, exporter: inner => new FailingExporter(inner, fs, 3));
+
+        var result = await handler.Handle(Request(CsvPath, "Nls"), CancellationToken.None);
+
+        Assert.NotNull(result.Error);
+        Assert.Contains("disk is full", result.Error);
+        Assert.Empty(result.WrittenPaths);
+        Assert.Empty(NewFiles(fs));
+        Assert.Equal(FiveLanguages, fs.File.ReadAllText(CsvPath));
+        Assert.Equal("{}", fs.File.ReadAllText(PgprojPath));
+        Assert.Null(writer.LastCall);
+        Assert.False(reload.FullyReloaded);
+    }
+
+    [Fact]
+    public async Task Convert_AfterAFailedOne_IsNotRefusedForWhatTheFirstLeft()
+    {
+        var fs = AModOfFiveLanguages();
+        var (failing, _, _, _) = Build(fs, exporter: inner => new FailingExporter(inner, fs, 3));
+        await failing.Handle(Request(CsvPath, "Nls"), CancellationToken.None);
+        var (handler, _, _, _) = Build(fs);
+
+        var result = await handler.Handle(Request(CsvPath, "Nls"), CancellationToken.None);
+
+        Assert.Null(result.Error);
+        Assert.Equal(5, result.WrittenPaths.Count);
+    }
+
+    [Fact]
+    public async Task Convert_WhoseProjectFileCannotBeWritten_LeavesNoNewFile()
+    {
+        var fs = AModOfFiveLanguages();
+        var (handler, _, reload, _) = Build(fs, writer: new SpyFileWriter { Fails = true });
+
+        var result = await handler.Handle(Request(CsvPath, "Nls"), CancellationToken.None);
+
+        Assert.NotNull(result.Error);
+        Assert.Contains(PgprojPath, result.Error);
+        Assert.Empty(result.WrittenPaths);
+        Assert.Empty(NewFiles(fs));
+        Assert.False(reload.FullyReloaded);
+    }
+
+    [Fact]
+    public async Task Convert_Cancelled_LeavesNoNewFile_AndStaysCancelled()
+    {
+        var fs = AModOfFiveLanguages();
+        var (handler, _, _, writer) =
+            Build(fs, exporter: inner => new FailingExporter(inner, fs, 3) { Cancelled = true });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            handler.Handle(Request(CsvPath, "Nls"), CancellationToken.None));
+
+        Assert.Empty(NewFiles(fs));
+        Assert.Null(writer.LastCall);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private static ConvertLocalisationFormatParams Request(string path, string targetFormat)
@@ -334,7 +411,9 @@ public sealed class ConvertLocalisationFormatHandlerTest
     private static (ConvertLocalisationFormatHandler Handler, MockFileSystem Fs,
         SpyReloadService Reload, SpyFileWriter Writer) Build(
             MockFileSystem? initialFs = null, LocalisationProjectRegistry? registry = null,
-            ILspConfigurationProvider? config = null, string declaredFormat = "Csv")
+            ILspConfigurationProvider? config = null, string declaredFormat = "Csv",
+            Func<ILocalisationFileExporter, ILocalisationFileExporter>? exporter = null,
+            SpyFileWriter? writer = null)
     {
         var fs = initialFs ?? new MockFileSystem(new Dictionary<string, MockFileData>
         {
@@ -353,29 +432,22 @@ public sealed class ConvertLocalisationFormatHandlerTest
         {
             LastWorkspaceConfig = WorkspaceConfiguration.Empty with { Layers = [layer] }
         };
-        var writer = new SpyFileWriter();
+        writer ??= new SpyFileWriter();
+        var fileHelper = new FileHelper(fs);
+        var configuration = config ?? new FakeLspConfigurationProvider();
+        ILocalisationFileExporter files =
+            ActivatorUtilities.CreateInstance<LocalisationFileExporter>(sp, fileHelper, configuration);
 
         var handler = new ConvertLocalisationFormatHandler(
-            sp.GetRequiredService<ICsvTranslationImporter>(),
-            sp.GetRequiredService<IXmlTranslationImporter>(),
-            sp.GetRequiredService<IPropertiesTranslationImporter>(),
-            sp.GetRequiredService<IDatTranslationImporter>(),
-            sp.GetRequiredService<IDatService>(),
+            ActivatorUtilities.CreateInstance<LocalisationFileImporter>(sp, fileHelper, configuration),
+            exporter?.Invoke(files) ?? files,
             sp.GetRequiredService<ITranslationDatabaseFactory>(),
             sp.GetRequiredService<ILanguageService>(),
-            new LocalisationFormatConverter(
-                sp.GetRequiredService<ICsvTranslationExporter>(),
-                sp.GetRequiredService<IXmlTranslationExporter>(),
-                sp.GetRequiredService<IPropertiesTranslationExporter>(),
-                sp.GetRequiredService<ILanguageService>(),
-                new FileHelper(fs),
-                config ?? new FakeLspConfigurationProvider()),
-            new FileHelper(fs),
+            fileHelper,
             registry ?? DefaultRegistry(),
             reload,
             writer,
             NullLogger<ConvertLocalisationFormatHandler>.Instance,
-            config ?? new FakeLspConfigurationProvider(),
             new ProjectLayerMap(new FileHelper(fs)), TestCatalogues.English);
 
         return (handler, fs, reload, writer);
@@ -391,7 +463,6 @@ public sealed class ConvertLocalisationFormatHandlerTest
     private sealed class SpyReloadService : IModProjectReloadService
     {
         public bool FullyReloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig { get; init; }
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 
@@ -416,10 +487,35 @@ public sealed class ConvertLocalisationFormatHandlerTest
     {
         public (string PgprojPath, string Type, string Directory)? LastCall { get; private set; }
 
+        /// <summary>The project file cannot be written.</summary>
+        public bool Fails { get; init; }
+
         public Task SetLocalisationAsync(string pgprojPath, string type, string directory, CancellationToken ct)
         {
+            if (Fails) throw new UnauthorizedAccessException($"Access to the path '{pgprojPath}' is denied.");
             LastCall = (pgprojPath, type, directory);
             return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    ///     Writes as the exporter does until one write fails: that one leaves the start of its file and
+    ///     throws, as a full disk does - or as a request cancelled in the middle of it does.
+    /// </summary>
+    private sealed class FailingExporter(ILocalisationFileExporter inner, MockFileSystem fs, int failsAt)
+        : ILocalisationFileExporter
+    {
+        private int _writes;
+
+        /// <summary>The write that fails is one the request was cancelled in.</summary>
+        public bool Cancelled { get; init; }
+
+        public async Task<bool> WriteAsync(ITranslationDatabase db, LocalisationFormat format, string targetPath,
+            CancellationToken ct)
+        {
+            if (++_writes != failsAt) return await inner.WriteAsync(db, format, targetPath, ct);
+            await fs.File.WriteAllTextAsync(targetPath, "TEXT_", CancellationToken.None);
+            throw Cancelled ? new OperationCanceledException() : new IOException("The disk is full.");
         }
     }
 }

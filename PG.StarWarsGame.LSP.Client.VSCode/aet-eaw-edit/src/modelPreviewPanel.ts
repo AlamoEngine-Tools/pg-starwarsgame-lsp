@@ -12,7 +12,11 @@ import * as vscode from "vscode";
 
 import { ModelInspectorPanel } from "./modelInspectorPanel";
 import { PanelProject, projectSubjectKey } from "./panelProject";
-import { GET_MODEL_DETAIL, PreviewSourceFile } from "./protocol/modelPreview";
+import {
+    GET_MODEL_DETAIL,
+    type GetPreviewSceneParams,
+    PreviewSourceFile,
+} from "./protocol/modelPreview";
 import type {
     ModelPreviewRequestGlb,
     ModelPreviewSaveCapture,
@@ -27,6 +31,8 @@ import { revealDefinition } from "./revealDefinition";
 import { type SubjectState, subjectStateFrom } from "./shared/subjectState";
 import { readProjectSettings, saveProjectSettings } from "./stores";
 import { panelKey, PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { LatestRequest } from "./latestRequest";
+import { logLine } from "./log";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
 import { sentence } from "./shared/messageText";
 
@@ -107,6 +113,8 @@ export class ModelPreviewPanel extends WebviewPanelHost<
      * by asking for every part's geometry again.
      */
     private lastScene: string | null = null;
+    /** The scene asked for last: a refresh answered after a newer one must not replace it. */
+    private readonly scenes = new LatestRequest();
     /** The clips this subject's model has, as the scene reported them. */
     private sceneAnimations: string[] = [];
     /** The file the subject's name resolved to, as the scene reported it - what a hand-off opens. */
@@ -373,7 +381,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
                 // it to run textDocument/definition against, because the server assembled the row
                 // out of several files.
                 await revealDefinition(
-                    this.project.gateway,
+                    this.project,
                     message.value,
                     message.referenceType,
                 );
@@ -515,10 +523,14 @@ export class ModelPreviewPanel extends WebviewPanelHost<
         refresh = false,
         assetsChanged = false,
     ): Promise<void> {
+        const current = this.scenes.begin();
         const result = await this.project.gateway.request(
             "aet/getPreviewScene",
             requestFor(this.subject, this.environment, this.animationSet),
         );
+        if (!current()) {
+            return;
+        }
 
         if (!result.ok) {
             // Said out loud on an open, because the panel would otherwise sit empty with no reason
@@ -608,6 +620,7 @@ export class ModelPreviewPanel extends WebviewPanelHost<
             ...(await transferPayload(
                 message.have,
                 result.ok ? result.value : { error: result.message },
+                logLine,
             )),
         });
     }
@@ -789,13 +802,13 @@ function subjectKey(subject: PreviewSubject): string {
     }
 }
 
-/** The request body for a subject. */
+/** The request for a subject's scene: one of its fields, typed, so a misspelled one cannot compile. */
 function requestFor(
     subject: PreviewSubject,
     environment: string | null,
     animationSet: string | null,
-): Record<string, string> {
-    const set: Record<string, string> =
+): GetPreviewSceneParams {
+    const set: Pick<GetPreviewSceneParams, "animationSet"> =
         animationSet === null ? {} : { animationSet };
 
     switch (subject.kind) {

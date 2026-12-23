@@ -66,9 +66,8 @@ public sealed class ScriptSourceMap : IScriptSourceMap
                 return reported;
         }
 
-        for (var i = 0; i < _rootUris.Count; i++)
+        foreach (var rootUri in _rootUris)
         {
-            var rootUri = _rootUris[i];
             if (!DocumentUris.StartsWith(uri, rootUri + "/"))
                 continue;
 

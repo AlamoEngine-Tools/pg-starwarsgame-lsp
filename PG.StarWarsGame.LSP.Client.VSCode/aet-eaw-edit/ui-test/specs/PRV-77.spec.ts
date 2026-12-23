@@ -17,11 +17,11 @@ async function state(): Promise<{
         const v = (
             window as unknown as {
                 aetDebugViewport: {
-                    stats: () => { meshes: number; parts: number };
+                    queries: { stats: () => { meshes: number; parts: number } };
                 };
             }
         ).aetDebugViewport;
-        const stats = v.stats();
+        const stats = v.queries.stats();
         return {
             meshes: stats.meshes,
             parts: stats.parts,

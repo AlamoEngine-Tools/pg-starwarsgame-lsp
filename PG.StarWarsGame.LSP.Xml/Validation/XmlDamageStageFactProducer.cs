@@ -37,7 +37,7 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
 
         var facts = new List<XmlFact>();
         var models = new HardpointBoneModelResolver(index, schema, tagSource);
-        var nodesById = BuildNodeIndex(document.Html);
+        var nodesById = document.NodesByName;
 
         foreach (var symbol in docIndex.Symbols)
         {
@@ -79,11 +79,11 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
             return;
 
         var tagged = ModelLevelTag.AltLevelsIn(names);
-        var raw = alternates.InnerHtml;
+        var raw = alternates.InnerText;
         var declared = new List<int>();
 
         foreach (var (token, _) in XmlUtility.SplitListWithOffsets(raw))
-            if (int.TryParse(token, out var stage))
+            if (EngineNumber.ReadInt(token) is { } stage)
                 declared.Add(stage);
 
         var missing = ModelLevelTag.StagesNotTagged(declared, tagged);
@@ -94,7 +94,7 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
         // is positional and sits beside two others, so underlining all of it says the table is wrong
         // when one entry is.
         var anchor = XmlUtility.SplitListWithOffsets(raw)
-            .FirstOrDefault(t => int.TryParse(t.Token, out var stage) && stage == missing[0]);
+            .FirstOrDefault(t => EngineNumber.ReadInt(t.Token) == missing[0]);
 
         var (line, column, length) = anchor.Token is null
             ? XmlUtility.GetValuePosition(alternates, document.LineIndex)
@@ -103,27 +103,5 @@ public sealed class XmlDamageStageFactProducer(ISchemaProvider schema, IVariantT
 
         facts.Add(new DamageStageNotOnModelFact(documentUri, line, column, length,
             objectId, model, missing, [.. tagged]));
-    }
-
-    /// <summary>
-    ///     Every named object in the document, keyed by id, in one walk.
-    /// </summary>
-    /// <remarks>
-    ///     The same shape as the hardpoint producer's index and for the same reason: a fresh
-    ///     <c>Descendants()</c> scan per symbol re-walks the whole tree once per object.
-    /// </remarks>
-    private static Dictionary<string, HtmlNode> BuildNodeIndex(HtmlDocument html)
-    {
-        var byId = new Dictionary<string, HtmlNode>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var node in html.DocumentNode.Descendants()
-                     .Where(n => n.NodeType == HtmlNodeType.Element))
-        {
-            var id = XmlUtility.GetNameAttributeValue(node);
-            if (!string.IsNullOrEmpty(id))
-                byId.TryAdd(id, node);
-        }
-
-        return byId;
     }
 }

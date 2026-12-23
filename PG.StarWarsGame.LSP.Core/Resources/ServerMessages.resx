@@ -73,7 +73,7 @@
     <value>list at least one unit category or type</value>
   </data>
   <data name="AssetFileExistenceHandlerBase_FileWasNotFoundIn" xml:space="preserve">
-    <value>{0} file '{1}' was not found in the game data or workspace asset files.{2}</value>
+    <value>{0} file '{1}' was not found in the project, its dependencies or the game.{2}</value>
   </data>
   <data name="AnimationOverride_ClipMovesAnotherBone" xml:space="preserve">
     <value>Animation '{0}' moves bone {1} as '{2}', where the model has '{3}'</value>
@@ -127,7 +127,7 @@
     <value>Resolving from this workspace, {0}, and the archives ({1}).</value>
   </data>
   <data name="AssetTiers_WorkspaceOnly" xml:space="preserve">
-    <value>Only this workspace's own files can be resolved. Set aet-eaw-edit.lsp.source.baseGameDirectory (and expansionDirectory) to preview models that ship with the game.</value>
+    <value>Only this workspace's own files can be resolved. Set 'aet-eaw-edit.lsp.source.baseGameDirectory' (and 'aet-eaw-edit.lsp.source.expansionDirectory') to preview models that ship with the game.</value>
   </data>
   <data name="AtLeastNegativeOne_Expectation" xml:space="preserve">
     <value>cannot be less than -1.0</value>
@@ -256,7 +256,7 @@
     <value>a time greater than zero</value>
   </data>
   <data name="CreditsCoverage_EmptyHeading" xml:space="preserve">
-    <value>In {0}, '{1}' is a heading with nothing under it. The crawl reads it out and moves straight on, which is valid - a credits key is a formatting directive, not an entry. Usually it means the label was translated and the names under it were not; leaving the heading itself empty skips the whole section.</value>
+    <value>In {0}, the heading '{1}' has no names under it. Leaving the heading empty too skips the whole section.</value>
   </data>
   <data name="DamageAbsorbsNothing_BothAre" xml:space="preserve">
     <value>Both are {0}</value>
@@ -295,7 +295,7 @@
     <value>'{0}' is not a known DamageType value.</value>
   </data>
   <data name="DamageToArmorMod_IsNotAValidDamage" xml:space="preserve">
-    <value>'{0}' is not a valid damage-to-armor modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
+    <value>'{0}' is not a valid damage-to-armour modifier for &lt;{1}&gt;. Expected: DamageType, ArmorType, Float.</value>
   </data>
   <data name="DamageTypes_BuiltInNotListed" xml:space="preserve">
     <value>Built-in damage type '{0}' is not in &lt;Damage_Types&gt;: Armour does not modify its damage, and the Damage_To_Armor_Mod rows naming it are ignored.</value>
@@ -442,7 +442,7 @@
     <value>Suppression comments</value>
   </data>
   <data name="DiagnosticGroup_Symbols" xml:space="preserve">
-    <value>Symbols and layers</value>
+    <value>Object names</value>
   </data>
   <data name="DiagnosticGroup_Syntax" xml:space="preserve">
     <value>Syntax</value>
@@ -469,7 +469,7 @@
     <value>chapter</value>
   </data>
   <data name="DisallowedOrOperator_DoesNotSupportOrEvery" xml:space="preserve">
-    <value>&lt;{0}&gt; does not support '|' (OR) - every listed value is required (AND only). This engine only supports OR-expressions on tags explicitly documented for it (e.g. Required_Special_Structures).</value>
+    <value>&lt;{0}&gt; does not support '|' (OR): Every listed value is required.</value>
   </data>
   <data name="DuplicateDefinition_AlsoDefinedIn" xml:space="preserve">
     <value>'{0}' is also defined in {1}.</value>
@@ -513,14 +513,11 @@
   <data name="EditBatch_ALowerLayer" xml:space="preserve">
     <value>a dependency</value>
   </data>
-  <data name="EditBatch_CommandsUnreadable" xml:space="preserve">
-    <value>The staged changes could not be read: {0}</value>
+  <data name="Change_CouldNotBeApplied" xml:space="preserve">
+    <value>The change could not be applied. Reload the file and try again.</value>
   </data>
   <data name="EditBatch_ReadOnlyLayer" xml:space="preserve">
     <value>'{0}' belongs to {1}, which is read-only. Copy the file into the project to override it, then edit the copy.</value>
-  </data>
-  <data name="EditBatch_UnknownEditor" xml:space="preserve">
-    <value>Unknown editor '{0}'.</value>
   </data>
   <data name="EffectiveObject_AddedByVariant" xml:space="preserve">
     <value>added by variant</value>
@@ -652,22 +649,22 @@
     <value>'{0}' is not a valid float for &lt;{1}&gt;.</value>
   </data>
   <data name="FloatVector2_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float2 for &lt;{1}&gt;. Expected 2 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 2 numbers separated by spaces or commas.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat" xml:space="preserve">
-    <value>'' is not a valid Float3 list for &lt;{0}&gt;.</value>
+    <value>'' is not valid for &lt;{0}&gt;. Expected groups of 3 numbers.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat2" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 list for &lt;{1}&gt;. Expected a multiple of 3 floats.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected groups of 3 numbers.</value>
   </data>
   <data name="FloatVector3List_IsNotAValidFloat3" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 list for &lt;{1}&gt;. Expected space-separated floats.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected numbers separated by spaces.</value>
   </data>
   <data name="FloatVector3_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float3 for &lt;{1}&gt;. Expected 3 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 3 numbers separated by spaces or commas.</value>
   </data>
   <data name="FloatVector4_IsNotAValidFloat" xml:space="preserve">
-    <value>'{0}' is not a valid Float4 for &lt;{1}&gt;. Expected 4 floats separated by spaces or commas.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected 4 numbers separated by spaces or commas.</value>
   </data>
   <data name="ForceCloakKeepsAttachedModel_StaysDrawn" xml:space="preserve">
     <value>Hardpoint '{0}' attaches '{1}', which &lt;Force_Cloak_Ability&gt; leaves drawn.</value>
@@ -763,7 +760,7 @@
     <value>*{0} file*</value>
   </data>
   <data name="HoverUtility_NoDescription" xml:space="preserve">
-    <value>_No description available. Help the community by [contributing one via a PR](https://github.com/AlamoEngine-Tools/eaw-schema)._</value>
+    <value>_Not documented._</value>
   </data>
   <data name="HoverUtility_Note" xml:space="preserve">
     <value>Note</value>
@@ -823,7 +820,7 @@
     <value>'{0}' is not a valid float for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
   </data>
   <data name="IntFloatTupleList_IsNotAValidInt" xml:space="preserve">
-    <value>'{0}' is not a valid int-float tuple list for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected pairs of a whole number and a number.</value>
   </data>
   <data name="IntFloatTupleList_IsNotAValidInteger" xml:space="preserve">
     <value>'{0}' is not a valid integer for &lt;{1}&gt;. Expected alternating integer and float pairs.</value>
@@ -847,7 +844,7 @@
     <value>Entry counts differ: &lt;Land_Damage_Thresholds&gt; has {0}, &lt;Land_Damage_Alternates&gt; has {1}. The columns pair by position, so the last {2} of &lt;{3}&gt; pair with nothing.</value>
   </data>
   <data name="LanguageCoverage_Missing" xml:space="preserve">
-    <value>{0} has no text in {1} of {2} entries. Those entries are left out of the {0} build entirely, so the game falls back to whatever a lower layer provides - or shows nothing.</value>
+    <value>{0} has no text in {1} of {2} entries. Those entries are left out of the {0} build entirely, so the game shows what a dependency or its own files provide - or nothing.</value>
   </data>
   <data name="ListLengthHandlerBase_ButHasTheEngineRejects" xml:space="preserve">
     <value>&lt;{0}&gt; {1}, but has {2}. The engine rejects this value on load.</value>
@@ -888,9 +885,6 @@
   <data name="LocConcurrency_FileChangedDiskSinceWas" xml:space="preserve">
     <value>The file changed on disk since it was last loaded. Reload before editing again.</value>
   </data>
-  <data name="LocConcurrency_NoContentHashProvidedFetch" xml:space="preserve">
-    <value>No content hash provided - fetch the current entries before writing.</value>
-  </data>
   <data name="LocConvert_AlreadyFormat" xml:space="preserve">
     <value>'{0}' is already in that format.</value>
   </data>
@@ -906,6 +900,9 @@
   <data name="LocConvert_CannotConvertNotLocalisationFormat" xml:space="preserve">
     <value>Cannot convert '{0}': {1} is not a localisation format this understands.</value>
   </data>
+  <data name="LocConvert_CouldNotBeWritten" xml:space="preserve">
+    <value>Cannot convert '{0}': '{1}' could not be written - {2}</value>
+  </data>
   <data name="LocConvert_DatLanguageUnknown" xml:space="preserve">
     <value>Cannot convert '{0}': Its name does not say which language it holds (expected '..._&lt;LANGUAGE&gt;.dat').</value>
   </data>
@@ -917,6 +914,9 @@
   </data>
   <data name="LocConvert_NotFormatCanBeWritten" xml:space="preserve">
     <value>'{0}' is not a format that can be written. Use CSV, XML or NLS.</value>
+  </data>
+  <data name="LocConvert_ProjectFileCouldNotBeWritten" xml:space="preserve">
+    <value>Cannot convert '{0}': The project file '{1}' could not be written - {2}</value>
   </data>
   <data name="LocConvert_TargetExists" xml:space="preserve">
     <value>Cannot convert: '{0}' already exists and was left untouched. Delete or move it first.</value>
@@ -978,12 +978,6 @@
   <data name="LocEditor_RowOutRangeFileHas" xml:space="preserve">
     <value>Row {0} is out of range (the file has {1} rows).</value>
   </data>
-  <data name="LocEditor_UnknownCommand" xml:space="preserve">
-    <value>Unknown command '{0}'.</value>
-  </data>
-  <data name="LocEditor_UnsupportedCommandXML" xml:space="preserve">
-    <value>Unsupported command '{0}' for XML.</value>
-  </data>
   <data name="LocEditor_UnsupportedFormat" xml:space="preserve">
     <value>Unsupported format: {0}</value>
   </data>
@@ -1021,7 +1015,7 @@
     <value>Cannot convert {0} to {1}: No target folder was given for the converted file.</value>
   </data>
   <data name="LocImport_CannotImportLocalisationFilesCommand" xml:space="preserve">
-    <value>Cannot import localisation files: The command was invoked without any settings to import with. Run it from the Localisation view rather than directly.</value>
+    <value>Nothing was imported. The command "EaWEdit: Import Existing Localisation Files" asks for the files.</value>
   </data>
   <data name="LocImport_CannotImportLocalisationFilesDifferent" xml:space="preserve">
     <value>Cannot import localisation files: '{0}' is on a different drive or root from the .pgproj, so it cannot be recorded as a relative path. Copy the files inside the project folder first.</value>
@@ -1035,11 +1029,14 @@
   <data name="LocImport_CannotImportLocalisationFilesNot" xml:space="preserve">
     <value>Cannot import localisation files: '{0}' is not a format that can be written. Use CSV, XML or NLS.</value>
   </data>
+  <data name="LocImport_CannotImportNoFormat" xml:space="preserve">
+    <value>Cannot import localisation files: '{0}' is not a localisation format. Use CSV, XML, NLS or DAT.</value>
+  </data>
   <data name="LocImport_CannotImportLocalisationFilesSource" xml:space="preserve">
     <value>Cannot import localisation files: The source format, source folder and target format are all required.</value>
   </data>
   <data name="LocImport_FileSCouldNotBe" xml:space="preserve">
-    <value>Files in '{2}' that could not be read and were left out of the import - {0} of {1}. The EaWEdit LSP output names them.</value>
+    <value>Files in '{2}' that could not be read and were left out of the import - {0} of {1}. The output channel "Alamo Engine Tools - Empire at War Edit" names them.</value>
   </data>
   <data name="LocImport_LocalisationProjectImportedConvertedFile" xml:space="preserve">
     <value>Localisation project imported into '{2}'. Converted {1} files - {0}.</value>
@@ -1048,7 +1045,7 @@
     <value>Localisation project imported from '{2}'. Registered {1} files - {0}. The files themselves were not changed.</value>
   </data>
   <data name="LocImport_NothingImportNoFilesWere" xml:space="preserve">
-    <value>Nothing to import: No {0} files were found in '{1}'. Check that the folder and the source format match what is actually there.</value>
+    <value>Nothing to import: No {0} files were found in '{1}'.</value>
   </data>
   <data name="LocImport_NothingWasImportedAlreadyExists" xml:space="preserve">
     <value>Nothing was imported: '{0}' already exists and was left untouched. Delete or move it first, or choose a different target folder.</value>
@@ -1075,7 +1072,7 @@
     <value>'{0}' has the same checksum (0x{1:X8}) as '{2}' on row {3}, so the game cannot tell them apart and only one would ever be read.</value>
   </data>
   <data name="LocKeyInspector_DiffersInCase" xml:space="preserve">
-    <value>'{0}' differs from '{1}' on row {2} only in case. The game treats them as two separate entries, so both are read - but nothing else will make it obvious which is which.</value>
+    <value>'{0}' differs from '{1}' on row {2} only in case. The game treats them as two separate entries.</value>
   </data>
   <data name="LocKeyInspector_NonAscii" xml:space="preserve">
     <value>'{0}' cannot be used as a key: {1} cannot be written to a .dat, which stores keys as ASCII. Rename the entry using unaccented letters - the translation itself is unaffected.</value>
@@ -1087,19 +1084,13 @@
     <value>'{0}' is already in this file. Only one row per key is ever read.</value>
   </data>
   <data name="LocKeyed_BlankKey" xml:space="preserve">
-    <value>A key is required - it is how the game refers to this text.</value>
+    <value>A key is required.</value>
   </data>
   <data name="LocKeyed_KeyOnTwoRows" xml:space="preserve">
     <value>'{0}' is on both row {1} and row {2}. Only one of them would ever be read - remove one before editing it.</value>
   </data>
-  <data name="LocKeyed_NotATranslationCommand" xml:space="preserve">
-    <value>'{0}' is not a translation command. Row positions are not addressable in a translation file.</value>
-  </data>
   <data name="LocKeyed_NotThisFileReloadBefore" xml:space="preserve">
     <value>'{0}' is not in this file. Reload before editing again.</value>
-  </data>
-  <data name="LocKeyed_ThisChangeDoesNotSay" xml:space="preserve">
-    <value>This change does not say which entry it applies to.</value>
   </data>
   <data name="LocLayer_ADependency" xml:space="preserve">
     <value>a dependency</value>
@@ -1210,10 +1201,10 @@
     <value>Thread {0} is not a thread of script {1} any more; refresh its threads.</value>
   </data>
   <data name="LuaDebugAdapter_UnknownVariableReference" xml:space="preserve">
-    <value>Unknown variable reference.</value>
+    <value>The value could not be read.</value>
   </data>
   <data name="LuaDebugAdapter_VariableReferenceBelongsEarlierStop" xml:space="preserve">
-    <value>That variable reference belongs to an earlier stop.</value>
+    <value>The value belongs to an earlier stop.</value>
   </data>
   <data name="LuaDebugAdapter_WaitingGameBreakpointSetOnce" xml:space="preserve">
     <value>Waiting for the game; the breakpoint is set once the debugger is attached.</value>
@@ -1225,16 +1216,16 @@
     <value>The debugger connection failed.</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete" xml:space="preserve">
-    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s. Is a debug build running with its Lua debug server started (console command luadebug)?</value>
+    <value>The game at {0} did not accept the debugger within {1:0.#} s. Is a debug build running with its Lua debug server started (console command luadebug)?</value>
   </data>
   <data name="LuaDebugConnection_GameAtDidNotComplete2" xml:space="preserve">
-    <value>The game at {0} did not complete the debugger handshake within {1:0.#} s.</value>
+    <value>The game at {0} did not accept the debugger within {1:0.#} s.</value>
   </data>
   <data name="LuaDebugConnection_GameClosedDebuggerConnection" xml:space="preserve">
     <value>The game closed the debugger connection.</value>
   </data>
   <data name="LuaDebugConnection_NoPacketFromGameS" xml:space="preserve">
-    <value>No packet from the game for {0:0.#} s; the connection is presumed lost.</value>
+    <value>No answer from the game for {0:0.#} s; the connection is presumed lost.</value>
   </data>
   <data name="LuaDebugSession_BreakAlreadyArmedWaitingNext" xml:space="preserve">
     <value>A break is already armed and waiting for the next Lua line.</value>
@@ -1276,7 +1267,7 @@
     <value>Script {0} is not in the game's script list; refresh it first.</value>
   </data>
   <data name="LuaDebugSession_SourceWideBreakpointNeedsThread" xml:space="preserve">
-    <value>A source-wide breakpoint needs thread id -1 as well as script id -1.</value>
+    <value>The breakpoint could not be set.</value>
   </data>
   <data name="LuaDebugSession_ThreadNotKnownThreadScript" xml:space="preserve">
     <value>Thread {0} is not a known thread of script {1}; request its threads first.</value>
@@ -1297,13 +1288,13 @@
     <value>Global '{0}' overrides a symbol from a required file. Add ---@Override to suppress.</value>
   </data>
   <data name="LuaGlobalScope_RedundantRequire" xml:space="preserve">
-    <value>require("{0}") is redundant, it is already transitively included by require("{1}").</value>
+    <value>require("{0}") is redundant - require("{1}") already loads it.</value>
   </data>
   <data name="LuaGlobalScope_RequiredUnderTwoSpellings" xml:space="preserve">
     <value>require("{0}") runs '{1}' a second time: It is also required as '{2}', and the game loads a file once per spelling.</value>
   </data>
   <data name="LuaGlobalScope_UnusedRequire" xml:space="preserve">
-    <value>require("{0}") is unused - no exported globals are referenced.</value>
+    <value>require("{0}") is unused: This script uses nothing the file defines.</value>
   </data>
   <data name="LuaHover_CalledByGame" xml:space="preserve">
     <value>Called by the game</value>
@@ -1499,7 +1490,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>and the engine reports it as unset on load</value>
   </data>
   <data name="ModProjectReload_ShippedGameBaselineCouldNot" xml:space="preserve">
-    <value>The shipped-game baseline could not be loaded, so nothing in this project can be checked against the game. Set 'aet-eaw-edit.lsp.source.baseline.type' to 'http' to download it, or to 'local' and point it at a baseline file. Nothing has been indexed.</value>
+    <value>The data of the shipped games could not be loaded, so this project was not loaded. The setting 'aet-eaw-edit.lsp.source.baseline.type' decides whether it is downloaded or read from a file.</value>
   </data>
   <data name="ModProject_AtLine" xml:space="preserve">
     <value> at line {0}</value>
@@ -1524,9 +1515,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="ModProject_CouldNotLoadModProject14" xml:space="preserve">
     <value>Could not load mod project '{0}': The file is empty or is not a JSON object.</value>
-  </data>
-  <data name="ModProject_CouldNotLoadModProject2" xml:space="preserve">
-    <value>Could not load mod project '{0}': {1}.</value>
   </data>
   <data name="ModProject_CouldNotLoadModProject3" xml:space="preserve">
     <value>Could not load mod project '{0}': 'directories.text' and 'directories.textResourceType' were removed in 0.2.0. Move the localisation directory into a top-level 'localisation' node instead, e.g. "localisation": {{ "type": "CSV", "directory": "data/text" }}. The full migration steps are at https://aet-sweaw-modding.readthedocs.io/eaw-edit/setup/#upgrading-from-01x.</value>
@@ -1568,19 +1556,19 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not an .alo for &lt;{1}&gt;: The game loads '{2}' in its place.</value>
   </data>
   <data name="ModelTextureExistence_ModelReferencesTextureWhichWas" xml:space="preserve">
-    <value>Model '{0}' references texture '{1}', which was not found in the game data or workspace asset files. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' references texture '{1}', which was not found in the project, its dependencies or the game. The name is stored in the model file.</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesTextureByPath" xml:space="preserve">
-    <value>Model '{0}' names its texture by a path, '{1}'. The game keeps the file name '{2}' and looks it up in its texture directories. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' names its texture by a path, '{1}'. The game keeps the file name '{2}' and looks it up in its texture directories. The name is stored in the model file.</value>
   </data>
   <data name="ModBrowser_NoLanguage" xml:space="preserve">
     <value>No language</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesAPngTexture" xml:space="preserve">
-    <value>Model '{0}' names texture '{1}', a PNG file. The game loads it; DDS is recommended. The reference is inside the model, so the fix is in the art rather than on this line.</value>
+    <value>Model '{0}' names texture '{1}', a PNG file. The game loads it; DDS is recommended. The name is stored in the model file.</value>
   </data>
   <data name="ModelTextureExistence_ModelNamesATextureWhoseDdsIsNotReached" xml:space="preserve">
-    <value>Model '{0}' names texture '{1}', which opens '{2}', not '{3}' from a layer above it. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
+    <value>Model '{0}' names texture '{1}', which opens '{2}', not the overriding '{3}'. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
   </data>
   <data name="MovieFrameTrigger_IsAFloatButExpects" xml:space="preserve">
     <value>'{0}' is a float but &lt;{1}&gt; expects an integer. {2} is the nearest valid value.</value>
@@ -1681,17 +1669,17 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="PerFactionValue_IsNotAValidPlanet" xml:space="preserve">
     <value>'{0}' is not a valid planet value for &lt;{1}&gt;. Expected: Planet, Number.</value>
   </data>
-  <data name="PgprojFormat_ThisFileDeclaresItselfAs" xml:space="preserve">
-    <value>This file declares itself as '{0}', not a '{1}'. It cannot be opened as a mod project.</value>
+  <data name="PgprojFormat_NotAProjectFile" xml:space="preserve">
+    <value>This file is not an EaWEdit project file.</value>
   </data>
   <data name="PgprojFormat_ThisProjectDeclaresUnreadableFormat" xml:space="preserve">
-    <value>This project declares an unreadable format version '{0}'. It must look like '{1}'. Fix or remove '_typeVersion' to open the project.</value>
-  </data>
-  <data name="PgprojFormat_ThisProjectDeclaresVersionWhich" xml:space="preserve">
-    <value>This project declares version '{0}', which is not a version of '{1}'. It cannot be opened as a mod project.</value>
+    <value>The version of this project file cannot be read - '{0}'. Expected a '_typeVersion' such as '{1}'.</value>
   </data>
   <data name="PgprojFormat_ThisProjectFormatWhichThis" xml:space="preserve">
-    <value>This project is in format {0}, which this version of aet-eaw-edit does not understand (it reads and writes {1}). Update the extension to open it - opening it anyway would risk writing over settings a newer version put there.</value>
+    <value>This project is in format {0}, newer than this version of EaWEdit reads ({1}). Update the extension to open it.</value>
+  </data>
+  <data name="PgprojFormat_WrittenByNewerVersion" xml:space="preserve">
+    <value>This project file was written by a newer version of EaWEdit. Update the extension to open it.</value>
   </data>
   <data name="PgprojIconProposal_ThisProjectHasIconSources" xml:space="preserve">
     <value>This project has icon sources at {0} that nothing is configured to read, so every icon falls back to the base game. The proposed 'icons' node points at them.</value>
@@ -1760,7 +1748,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>SFX event '{0}' was not found.</value>
   </data>
   <data name="PreviewHandlers_SfxEventTagsNotKnown" xml:space="preserve">
-    <value>The samples of the game's SFX event '{0}' are not known: The baseline holds the game's names only.</value>
+    <value>SFX event '{0}' cannot be played: It is the game's own, and only its name is known.</value>
   </data>
   <data name="PreviewHandlers_SoundResolvedButCouldNot" xml:space="preserve">
     <value>Sound '{0}' could not be read.</value>
@@ -1787,7 +1775,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>{0} of {1} animation files of '{2}' are in the game data but could not be read: {3}. {4}</value>
   </data>
   <data name="PreviewScene_AnimationSkeletonDiffers" xml:space="preserve">
-    <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The clips play, bound by bone index - where the two skeletons disagree, a clip drives whatever bone sits at that index.</value>
+    <value>'{0}' takes its animations from '{1}', whose skeleton differs from '{2}' ({3} bones against {4}). The animations play, bound by bone index - where the two skeletons disagree, an animation drives whatever bone sits at that index.</value>
   </data>
   <data name="PreviewScene_BreakoffPropNotDefined" xml:space="preserve">
     <value>Breakoff prop '{0}' is not defined in this project.</value>
@@ -1811,7 +1799,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Hardpoint '{0}' attaches model '{1}', which was not found.</value>
   </data>
   <data name="PreviewScene_HardpointBoneMissing" xml:space="preserve">
-    <value>Hardpoint '{0}' attaches to bone '{1}', which model '{2}' does not have.</value>
+    <value>Hardpoint '{0}' names bone '{1}', which model '{2}' does not have.</value>
   </data>
   <data name="PreviewScene_HardpointMountedButNotDefined" xml:space="preserve">
     <value>Hardpoint '{0}' is mounted but not defined in this project.</value>
@@ -1841,13 +1829,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' has a WEAPON behaviour but its model declares no MuzzleA bones.</value>
   </data>
   <data name="PreviewScene_NoObjectNamedIndexed" xml:space="preserve">
-    <value>No object named '{0}' is indexed.</value>
+    <value>No object named '{0}' was found.</value>
   </data>
   <data name="PreviewScene_NoReticle" xml:space="preserve">
     <value>GameConstants maps no targeting reticle for hardpoint type '{0}'.</value>
   </data>
   <data name="PreviewScene_NotAModel" xml:space="preserve">
-    <value>'{0}' is not an Alamo model or particle system: Its root chunk id is neither. The file may be renamed or truncated.</value>
+    <value>'{0}' is not an Alamo model or particle system. The file may be renamed or truncated.</value>
   </data>
   <data name="PreviewScene_PlacedAtFireBone" xml:space="preserve">
     <value>The game places it at Fire_Bone_A '{0}'</value>
@@ -1886,13 +1874,13 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Could not load mod project configuration: {0}</value>
   </data>
   <data name="ProjectConfig_LoadedOtherProjectFileS" xml:space="preserve">
-    <value>Loaded '{0}'. Other project files under this workspace are not served by this server - {1}; open their folders to work on them.</value>
+    <value>Loaded '{0}'. Other project files in this workspace are not loaded - {1}. Opening their folders loads them.</value>
   </data>
   <data name="ProjectConfig_NoPgprojFileWasFound" xml:space="preserve">
-    <value>No .pgproj file was found under [{0}]. This folder is not a mod project, so nothing has been indexed and no XML or Lua support is available here. Open the folder that contains the .pgproj, or create one.</value>
+    <value>No project file (.pgproj) was found under [{0}], so XML and Lua support is off. The command "EaWEdit: Create Project File from Folder" creates one.</value>
   </data>
   <data name="ProjectConfig_ProjectFileDoesNotExist" xml:space="preserve">
-    <value>The project file '{0}' does not exist. Nothing has been indexed; reopen the folder once the file is back, or remove it from the workspace.</value>
+    <value>The project file '{0}' does not exist, so the project is not loaded. Reopen the folder once the file is back, or remove it from the workspace.</value>
   </data>
   <data name="ProjectileCategoryList_IsNotAKnownOn" xml:space="preserve">
     <value>'{0}' is not a known {1} on &lt;{2}&gt; - the engine never matches it, so that projectile is not intercepted.</value>
@@ -1952,7 +1940,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is not a valid RGBA color for &lt;{1}&gt;. Expected 3 or 4 integers in 0-255, separated by spaces or commas.</value>
   </data>
   <data name="RunnableModLayout_LayerHasNoProjectFile" xml:space="preserve">
-    <value>The layer has no project file, so there is no directory to launch it from</value>
+    <value>It has no project file, so there is no directory to launch it from</value>
   </data>
   <data name="RunnableModLayout_NotUnderDataGameOnly" xml:space="preserve">
     <value>'{0}' is not under '{1}/Data', and the game only reads a mod's Data tree</value>
@@ -1965,6 +1953,21 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="SchemaBootstrapper_NoSchemaPointAetEaw" xml:space="preserve">
     <value>No schema in {0}. Point "aet-eaw-edit.lsp.schema.localPath" at the schema's eaw folder, the one holding _index.json.</value>
+  </data>
+  <data name="SchemaBootstrapper_VersionUnreadable" xml:space="preserve">
+    <value>The game schema declares an unreadable version '{0}'. It must be a semantic version such as '1.0.0'. XML support is disabled because the schema cannot be checked for compatibility.</value>
+  </data>
+  <data name="SchemaBootstrapper_ManifestUnreadable" xml:space="preserve">
+    <value>The game schema manifest at '{0}' could not be read, so the schema cannot be checked for compatibility. XML support is disabled.</value>
+  </data>
+  <data name="SchemaBootstrapper_ContentMismatch" xml:space="preserve">
+    <value>The downloaded game schema does not match its checksum. XML support is disabled.</value>
+  </data>
+  <data name="SchemaBootstrapper_VersionTooNew" xml:space="preserve">
+    <value>The game schema is version {0}, newer than this version of EaWEdit supports ({1}). XML support is off until the extension is updated.</value>
+  </data>
+  <data name="SchemaBootstrapper_VersionTooOld" xml:space="preserve">
+    <value>The game schema is version {0}, older than this version of EaWEdit supports ({1}). XML support is off until the schema is updated.</value>
   </data>
   <data name="ServerStatus_AssetCatalogNoModels" xml:space="preserve">
     <value>Asset catalog: No models</value>
@@ -2005,47 +2008,17 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="ShaderVersionHex_IsNotAValidHex" xml:space="preserve">
     <value>'{0}' is not a valid hex literal for &lt;{1}&gt;. Expected format: 0x[0-9A-Fa-f]+.</value>
   </data>
-  <data name="Sidecar_CouldNotBeBroughtForward" xml:space="preserve">
-    <value>'{0}' could not be brought forward: {1}. Defaults are in use and the file was left alone.</value>
-  </data>
-  <data name="Sidecar_CouldNotBeReadWas" xml:space="preserve">
-    <value>'{0}' could not be read and was left alone. Defaults are in use.</value>
+  <data name="Sidecar_CannotBeReadIsKept" xml:space="preserve">
+    <value>'{0}' cannot be read and is kept as it is. Defaults are in use, and nothing is saved to it until it is repaired.</value>
   </data>
   <data name="Sidecar_CouldNotWrite" xml:space="preserve">
     <value>Could not write '{0}': {1}</value>
   </data>
-  <data name="Sidecar_DeclaresNoSoThereNo" xml:space="preserve">
-    <value>'{0}' declares no '{1}' or '{2}', so there is no way to tell which shape it holds. It was left alone and defaults are in use.</value>
-  </data>
-  <data name="Sidecar_DeclaresUnreadableVersionDefaultsAre" xml:space="preserve">
-    <value>'{0}' declares an unreadable version '{1}'. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_DeclaresVersionWhichNotVersion" xml:space="preserve">
-    <value>'{0}' declares version '{1}', which is not a version of '{2}'. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_DoesNotMatchShapeDefaults" xml:space="preserve">
-    <value>'{0}' does not match the shape of '{1}'. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_EmptyDefaultsAreUse" xml:space="preserve">
-    <value>'{0}' is empty. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_HoldsNewerObject" xml:space="preserve">
-    <value>'{0}' was written by a newer version of aet-eaw-edit: {1}. The file has been left untouched; updating the extension reads it again.</value>
-  </data>
-  <data name="Sidecar_HoldsNotDefaultsAreUse" xml:space="preserve">
-    <value>'{0}' holds '{1}', not '{2}'. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_NotJSONObjectNoMigration" xml:space="preserve">
-    <value>'{0}' is not a JSON object and no migration made it one. Defaults are in use.</value>
-  </data>
-  <data name="Sidecar_VersionWhichThisVersionAet" xml:space="preserve">
-    <value>'{0}' is version {1}, which this version of aet-eaw-edit does not understand (it writes {2}). Update the extension to open this project. The file has been left untouched.</value>
-  </data>
   <data name="Sidecar_WasWrittenByNewerVersion" xml:space="preserve">
-    <value>'{0}' was written by a newer version of aet-eaw-edit and is left untouched. Update the extension to edit this project.</value>
+    <value>'{0}' was written by a newer version of EaWEdit and is left untouched. Update the extension to use it.</value>
   </data>
   <data name="SlotItemChecks_FileWasNotFoundIn" xml:space="preserve">
-    <value>{0} file '{1}' was not found in the game data or workspace asset files.</value>
+    <value>{0} file '{1}' was not found in the project, its dependencies or the game.</value>
   </data>
   <data name="SlotItemChecks_LoadsTheAloOfItsStem" xml:space="preserve">
     <value>'{0}' is not an .alo for the {1} of &lt;{2}&gt;: The game loads '{3}' in its place.</value>
@@ -2098,35 +2071,44 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="SquadronSyncAction_SyncAllSquadronOffsetsSquadron" xml:space="preserve">
     <value>Sync all Squadron_Offsets to Squadron_Units</value>
   </data>
-  <data name="StartupPipeline_IndexingWorkspace" xml:space="preserve">
-    <value>Indexing workspace</value>
+  <data name="StartupPipeline_ReadingProjectFiles" xml:space="preserve">
+    <value>Reading project files</value>
   </data>
-  <data name="StartupPipeline_LoadingSchemaBaseline" xml:space="preserve">
-    <value>Loading schema and baseline</value>
+  <data name="StartupPipeline_LoadingGameData" xml:space="preserve">
+    <value>Loading game data</value>
   </data>
-  <data name="StartupProgress_StarWarsLSPStarting" xml:space="preserve">
-    <value>Star Wars LSP - starting</value>
+  <data name="StartupPipeline_Finalising" xml:space="preserve">
+    <value>Finalising</value>
+  </data>
+  <data name="StartupProgress_Title" xml:space="preserve">
+    <value>EaWEdit</value>
+  </data>
+  <data name="StartupProgress_Initialising" xml:space="preserve">
+    <value>Initialising...</value>
+  </data>
+  <data name="StartupProgress_Ready" xml:space="preserve">
+    <value>Ready</value>
   </data>
   <data name="StoryChain_NotAManifest" xml:space="preserve">
     <value>'{0}' is not a valid story plot manifest: Missing &lt;Story_Mode_Plots&gt; root element.</value>
   </data>
   <data name="StoryChain_PlotFileMissing" xml:space="preserve">
-    <value>Story plot file '{0}' does not exist in any project layer or the baseline.</value>
+    <value>Story plot file '{0}' does not exist in the project, its dependencies or the game.</value>
   </data>
   <data name="StoryChain_PlotFileMissingFiledElsewhere" xml:space="preserve">
-    <value>Story plot file '{0}' does not exist in any project layer or the baseline. A file of that name is at '{1}'; the game opens the listed path only.</value>
+    <value>Story plot file '{0}' does not exist in the project, its dependencies or the game. A file of that name is at '{1}'; the game opens the listed path only.</value>
   </data>
   <data name="StoryChain_StoryFileMissing" xml:space="preserve">
-    <value>Story file '{0}' does not exist in any project layer or the baseline.</value>
+    <value>Story file '{0}' does not exist in the project, its dependencies or the game.</value>
   </data>
   <data name="StoryChain_StoryFileMissingFiledElsewhere" xml:space="preserve">
-    <value>Story file '{0}' does not exist in any project layer or the baseline. A file of that name is at '{1}'; the game opens the listed path only.</value>
+    <value>Story file '{0}' does not exist in the project, its dependencies or the game. A file of that name is at '{1}'; the game opens the listed path only.</value>
   </data>
   <data name="StoryCommand_ADependency" xml:space="preserve">
     <value>a dependency</value>
   </data>
-  <data name="StoryCommand_AddPlotManifestNeedsFaction" xml:space="preserve">
-    <value>addPlotManifest needs the faction.</value>
+  <data name="StoryCommand_CouldNotBeApplied" xml:space="preserve">
+    <value>The story change could not be applied.</value>
   </data>
   <data name="StoryCommand_AddPrereq" xml:space="preserve">
     <value>Add prereq to '{0}'</value>
@@ -2134,17 +2116,8 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_AddPrereqAlternatives" xml:space="preserve">
     <value>Add prereq alternatives to '{0}'</value>
   </data>
-  <data name="StoryCommand_AddPrereqAlternativesNeedsTokens" xml:space="preserve">
-    <value>addPrereqAlternatives needs tokens.</value>
-  </data>
   <data name="StoryCommand_AddPrereqGroup" xml:space="preserve">
     <value>Add prereq group to '{0}'</value>
-  </data>
-  <data name="StoryCommand_AddPrereqGroupNeedsTokens" xml:space="preserve">
-    <value>addPrereqGroup needs tokens.</value>
-  </data>
-  <data name="StoryCommand_AddPrereqNeedsToken" xml:space="preserve">
-    <value>addPrereq needs a token.</value>
   </data>
   <data name="StoryCommand_AlreadyNamesEventCampaign" xml:space="preserve">
     <value>'{0}' already names an event in campaign '{1}'.</value>
@@ -2162,19 +2135,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Campaign '{0}' was not found in '{1}'.</value>
   </data>
   <data name="StoryCommand_CannotBeRenamedNotOwned" xml:space="preserve">
-    <value>'{0}' cannot be renamed (not owned by the project layer).</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsEventName" xml:space="preserve">
-    <value>The command needs an eventName.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsPlotManifestFile" xml:space="preserve">
-    <value>The command needs the plot manifest file.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsThreadUri" xml:space="preserve">
-    <value>The command needs a threadUri.</value>
-  </data>
-  <data name="StoryCommand_CommandNeedsValueThreadFile" xml:space="preserve">
-    <value>The command needs a value (thread file or script name).</value>
+    <value>'{0}' cannot be renamed: It is not defined in this project.</value>
   </data>
   <data name="StoryCommand_CommandProducedNoChanges" xml:space="preserve">
     <value>The command produced no changes.</value>
@@ -2187,9 +2148,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_CreateTacticalAttachment" xml:space="preserve">
     <value>Create tactical attachment '{0}'</value>
-  </data>
-  <data name="StoryCommand_CreateTacticalAttachmentNeedsTacticalManifestFile" xml:space="preserve">
-    <value>createTacticalAttachment needs the tactical manifest file.</value>
   </data>
   <data name="StoryCommand_DeleteStoryEvent" xml:space="preserve">
     <value>Delete story event '{0}'</value>
@@ -2218,9 +2176,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_NamesEventsThisThreadFix" xml:space="preserve">
     <value>'{0}' names {1} events in this thread - fix the duplicate first.</value>
   </data>
-  <data name="StoryCommand_NeedsNewName" xml:space="preserve">
-    <value>{0} needs a newName.</value>
-  </data>
   <data name="StoryCommand_NotAttachedCampaign" xml:space="preserve">
     <value>'{0}' is not attached to campaign '{1}'.</value>
   </data>
@@ -2245,9 +2200,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_RemovePrereqFrom" xml:space="preserve">
     <value>Remove prereq from '{0}'</value>
   </data>
-  <data name="StoryCommand_RemovePrereqNeedsToken" xml:space="preserve">
-    <value>removePrereq needs a token.</value>
-  </data>
   <data name="StoryCommand_RemoveReward" xml:space="preserve">
     <value>Remove the reward of '{0}'</value>
   </data>
@@ -2257,9 +2209,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_RenameAmbiguous" xml:space="preserve">
     <value>'{0}' names {1} events in campaign '{2}' - rename is ambiguous. Disambiguate them first.</value>
   </data>
-  <data name="StoryCommand_RenameEventNeedsEventNameNewName" xml:space="preserve">
-    <value>renameEvent needs eventName and newName.</value>
-  </data>
   <data name="StoryCommand_RenameProducedNoChanges" xml:space="preserve">
     <value>The rename produced no changes.</value>
   </data>
@@ -2268,9 +2217,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_RetargetControlEdge" xml:space="preserve">
     <value>Retarget control edge of '{0}'</value>
-  </data>
-  <data name="StoryCommand_RetargetControlEdgeNeedsGroupIndexRewardSlot" xml:space="preserve">
-    <value>retargetControlEdge needs groupIndex (the reward slot) and token.</value>
   </data>
   <data name="StoryCommand_SetBranch" xml:space="preserve">
     <value>Set branch of '{0}'</value>
@@ -2284,12 +2230,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryCommand_SetParams" xml:space="preserve">
     <value>Set params of '{0}'</value>
   </data>
-  <data name="StoryCommand_SetParamsNeedsParamKindEventReward" xml:space="preserve">
-    <value>setParams needs paramKind 'event' or 'reward'.</value>
-  </data>
-  <data name="StoryCommand_SetParamsNeedsParams" xml:space="preserve">
-    <value>setParams needs params.</value>
-  </data>
   <data name="StoryCommand_SetPerpetual" xml:space="preserve">
     <value>Set perpetual of '{0}'</value>
   </data>
@@ -2298,12 +2238,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="StoryCommand_SetThreadState" xml:space="preserve">
     <value>Set thread state of '{0}'</value>
-  </data>
-  <data name="StoryCommand_SetThreadStateNeedsFlagTrueSuspended" xml:space="preserve">
-    <value>setThreadState needs flag (true = suspended).</value>
-  </data>
-  <data name="StoryCommand_UnknownStoryCommand" xml:space="preserve">
-    <value>Unknown story command '{0}'.</value>
   </data>
   <data name="StoryDialogReference_ChapterIsNotDefinedIn" xml:space="preserve">
     <value>Chapter {0} is not defined in story dialog '{1}' ({2}).</value>
@@ -2315,7 +2249,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>the file defines no chapters</value>
   </data>
   <data name="StoryDialogReference_StoryDialogDoesNotResolve" xml:space="preserve">
-    <value>Story dialog '{0}' does not resolve to a .txt script under the project's storyDialog directories.</value>
+    <value>Story dialog '{0}' does not resolve to a .txt script under the project's 'storyDialog' directories.</value>
   </data>
   <data name="StoryDialog_BeforeFirstChapter" xml:space="preserve">
     <value>'{0}' comes before the first [CHAPTER n] header: The game adds it to no chapter and reads an invalid address.</value>
@@ -2338,14 +2272,23 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   <data name="StoryDialog_ChapterNumberRead" xml:space="preserve">
     <value>'{0}' reads as chapter {1}.</value>
   </data>
+  <data name="Rename_NameNotOnLine" xml:space="preserve">
+    <value>'{0}' was not renamed: Line {1} of {2} does not hold this name.</value>
+  </data>
+  <data name="StoryRename_EventNameShared" xml:space="preserve">
+    <value>'{0}' names {1} story events in this workspace - renaming would change all of them and their references. Disambiguate the event names first.</value>
+  </data>
+  <data name="StoryRename_FlagNameTooLong" xml:space="preserve">
+    <value>'{0}' is {1} characters long - story flag names are limited to {2} (the engine truncates longer names).</value>
+  </data>
+  <data name="Diagnostics_Layer" xml:space="preserve">
+    <value>Dependency - {0}</value>
+  </data>
   <data name="StoryDialog_ChapterNeverPlayed" xml:space="preserve">
     <value>Chapter {0} is never played: The game plays its definition on line {1}.</value>
   </data>
   <data name="StoryDialog_CommentSwallowsLine" xml:space="preserve">
     <value>The game skips this line as part of the comment on line {0}.</value>
-  </data>
-  <data name="StoryEditingFeature_Disabled" xml:space="preserve">
-    <value>Story editing is disabled. Enable 'aet-eaw-edit.experimental.storyEditing' in the editor settings.</value>
   </data>
   <data name="StoryGraph_AmbiguousTarget" xml:space="preserve">
     <value>'{0}' names more than one event in the same plot file - the engine's pick is undefined.</value>
@@ -2393,7 +2336,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>Change {0} of {1} can't be staged: {2}</value>
   </data>
   <data name="StoryLayout_DroppedPositions" xml:space="preserve">
-    <value>Saved node positions that named a story file no longer matching exactly one thread were dropped - {0}. Those events are arranged automatically the next time their graph opens.</value>
+    <value>Saved node positions discarded - {0}. Those events are arranged automatically when their graph opens.</value>
   </data>
   <data name="StoryParamEnum_IsNotAValidValue" xml:space="preserve">
     <value>'{0}' is not a valid {1} value.</value>
@@ -2498,7 +2441,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>all objectives removed.</value>
   </data>
   <data name="StorySimWorld_AssumeMetNeedsEvent" xml:space="preserve">
-    <value>AssumeMet needs an event.</value>
+    <value>No event to assume met.</value>
   </data>
   <data name="StorySimWorld_BattleBegins" xml:space="preserve">
     <value>battle {0} begins.</value>
@@ -2729,7 +2672,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>{0} unset</value>
   </data>
   <data name="StoryThread_EventWithoutName" xml:space="preserve">
-    <value>Event without a Name attribute - the block is not addressable and was skipped.</value>
+    <value>Event without a Name attribute: The story graph leaves it out.</value>
   </data>
   <data name="Suppression_AcrossProject" xml:space="preserve">
     <value>Suppress {0} across the project</value>
@@ -2783,7 +2726,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>&lt;{0}&gt; {1} &lt;{2}&gt;, but is {3} against {4}</value>
   </data>
   <data name="TextureDdsNotReached_OpensTheNameAsWritten" xml:space="preserve">
-    <value>Texture '{0}' opens '{1}', not '{2}' from a layer above it. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
+    <value>Texture '{0}' opens '{1}', not the overriding '{2}'. The game opens the name as written wherever it exists and tries its .dds only when that fails.</value>
   </data>
   <data name="TextureFileFormat_IsNotAValidTexture" xml:space="preserve">
     <value>'{0}' is not a valid texture filename for &lt;{1}&gt;. Expected a .dds, .tga or .png file.</value>
@@ -2808,18 +2751,6 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
   </data>
   <data name="TupleSlotHover_Enum" xml:space="preserve">
     <value>enum</value>
-  </data>
-  <data name="TypeMigrator_ForeignNamespace" xml:space="preserve">
-    <value>An object of type '{0}' declares version '{1}', which is not a version of '{2}'</value>
-  </data>
-  <data name="TypeMigrator_Newer" xml:space="preserve">
-    <value>An object of type '{0}' is version {1}, which this version of aet-eaw-edit does not understand (it writes {2})</value>
-  </data>
-  <data name="TypeMigrator_UnknownType" xml:space="preserve">
-    <value>The type '{0}' is unknown to this version of aet-eaw-edit</value>
-  </data>
-  <data name="TypeMigrator_UnreadableVersion" xml:space="preserve">
-    <value>An object of type '{0}' declares an unreadable version '{1}'</value>
   </data>
   <data name="TypeReferenceList_Noun" xml:space="preserve">
     <value>type reference list</value>
@@ -2861,7 +2792,7 @@ Called with `OnEnter` once, `OnUpdate` every service tick until the state change
     <value>'{0}' is documented but untested - it may not work in the engine.</value>
   </data>
   <data name="UvSlotIndex_IsNotAValidUv" xml:space="preserve">
-    <value>'{0}' is not a valid UV slot index for &lt;{1}&gt;. Expected an integer in [0, 3]. {2} is the nearest valid value.</value>
+    <value>'{0}' is not valid for &lt;{1}&gt;. Expected a whole number from 0 to 3. {2} is the nearest valid value.</value>
   </data>
   <data name="ValueTypeHint_EnumOneValues" xml:space="preserve">
     <value>**Enum:** one of the values in `{0}`</value>

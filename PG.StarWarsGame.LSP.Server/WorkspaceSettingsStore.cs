@@ -8,6 +8,7 @@ using PG.StarWarsGame.LSP.Core.Persistence;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server.Persistence;
 using PG.StarWarsGame.LSP.Server.Project;
+using PG.StarWarsGame.LSP.Server.Startup;
 
 namespace PG.StarWarsGame.LSP.Server;
 
@@ -82,7 +83,8 @@ public interface IWorkspaceSettingsStore
 ///     JSON sidecar under the project's <c>.aetswg/settings/workspace.settings.json</c>, held by a
 ///     <see cref="SidecarStore{T}" /> - editor preferences that belong with the workspace, not the
 ///     mod's xml tree. Without a .pgproj the store degrades to in-memory (the preference survives
-///     the session only). A corrupt file is treated as defaults, never fatal.
+///     the session only). A file that cannot be read is kept as it is: defaults are in use, nothing
+///     is saved over it, and the reader is told once.
 /// </summary>
 public sealed class WorkspaceSettingsStore : IWorkspaceSettingsStore
 {
@@ -92,13 +94,14 @@ public sealed class WorkspaceSettingsStore : IWorkspaceSettingsStore
         IModProjectReloadService reloadService,
         IFileHelper fileHelper,
         ILogger<WorkspaceSettingsStore> logger,
-        IMessageCatalog messages)
+        IMessageCatalog messages,
+        IUserNotifier notifier)
     {
         _store = new SidecarStore<WorkspaceSettings>(
             "settings/workspace.settings.json", WorkspaceSettingsDocument.TypeName,
             WorkspaceSettingsDocument.Inventory,
             new AetswgSidecarLocator(reloadService), fileHelper, logger,
-            () => new WorkspaceSettings(), messages);
+            () => new WorkspaceSettings(), messages, tell: notifier.ShowWarning);
     }
 
     public WorkspaceSettings Get()
@@ -108,8 +111,8 @@ public sealed class WorkspaceSettingsStore : IWorkspaceSettingsStore
 
     public void Set(WorkspaceSettings settings)
     {
-        // A refused write is the newer-file case: the preference stays in memory rather than
-        // overwriting settings this build cannot read.
+        // A refused write is a file this build does not write over, a newer one or one it cannot
+        // read: the defaults stay in use, and the store has told the reader why.
         _store.TrySave(settings, out _);
     }
 }

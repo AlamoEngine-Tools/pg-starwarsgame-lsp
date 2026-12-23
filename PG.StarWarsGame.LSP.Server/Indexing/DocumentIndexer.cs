@@ -24,9 +24,11 @@ public sealed class DocumentIndexer
     private readonly IndexFingerprints _fingerprints;
     private readonly IGameIndexService _indexService;
     private readonly ILogger<DocumentIndexer> _logger;
+    private readonly IGameWorkspaceHost _workspaceHost;
 
     public DocumentIndexer(IFileHelper fileHelper, IGameIndexService indexService, IProjectIndexCache cache,
-        ParseableFiles files, IndexFingerprints fingerprints, ILogger<DocumentIndexer> logger)
+        ParseableFiles files, IndexFingerprints fingerprints, ILogger<DocumentIndexer> logger,
+        IGameWorkspaceHost workspaceHost)
     {
         _fileHelper = fileHelper;
         _indexService = indexService;
@@ -34,6 +36,7 @@ public sealed class DocumentIndexer
         _files = files;
         _fingerprints = fingerprints;
         _logger = logger;
+        _workspaceHost = workspaceHost;
     }
 
     /// <summary>How the last scan used the index snapshots. Null before the first scan.</summary>
@@ -48,14 +51,51 @@ public sealed class DocumentIndexer
     public async Task<int> IndexAsync(WorkspaceConfiguration config, CancellationToken ct,
         Action<int, int>? progress = null)
     {
+        // What the index holds before this load reads a file: only these can have left the project.
+        IReadOnlyCollection<string> before = [.. _indexService.Current.Documents.Keys];
         return config.Layers.Count > 0
-            ? await IndexByLayerAsync(config, progress, ct)
-            : await IndexFlatAsync(config, progress, ct);
+            ? await IndexByLayerAsync(config, before, progress, ct)
+            : await IndexFlatAsync(config, before, progress, ct);
+    }
+
+    /// <summary>
+    ///     Removes the documents a load no longer reads: those the index held when the load began that
+    ///     are not among the files it collected and are not open in an editor. Called inside the load's
+    ///     bulk scope, so the index changes once, to what a fresh start would build.
+    /// </summary>
+    /// <remarks>
+    ///     A load only ever added. A project file that dropped a dependency or named another XML
+    ///     directory left the old folder's documents, with their definitions and references, in the
+    ///     index until the server stopped.
+    ///     <para>
+    ///         Only what was there BEFORE the load: a document that arrives while it runs - a file
+    ///         created, an editor opened - was not there when the load decided what it reads. An open
+    ///         document stays as well: the editor keeps it in step, and its close puts the saved file
+    ///         back or removes it.
+    ///     </para>
+    /// </remarks>
+    private void RemoveWhatLeft(IReadOnlyCollection<string> before, IEnumerable<string> collected)
+    {
+        var read = new HashSet<string>(
+            collected.Select(file => _fileHelper.NormalizeUri(_fileHelper.PathToFileUri(file))),
+            DocumentUris.Comparer);
+        var removed = 0;
+        foreach (var uri in before)
+        {
+            if (read.Contains(uri) || _workspaceHost.TryGet(uri, out _)) continue;
+
+            _indexService.RemoveDocument(uri);
+            removed++;
+        }
+
+        if (removed > 0 && _logger.IsEnabled(LogLevel.Information))
+            _logger.LogInformation("Document indexer: {Count} document(s) the project no longer reads removed",
+                removed);
     }
 
     // Original flat scan used when there is no pgproj dependency graph.
     private async Task<int> IndexFlatAsync(WorkspaceConfiguration config,
-        Action<int, int>? progress, CancellationToken ct)
+        IReadOnlyCollection<string> before, Action<int, int>? progress, CancellationToken ct)
     {
         var files = _files.Collect(config.XmlDirectories, config.ScriptRoots);
         if (_logger.IsEnabled(LogLevel.Information))
@@ -68,12 +108,17 @@ public sealed class DocumentIndexer
         {
             await Parallel.ForEachAsync(files, options, async (file, token) =>
             {
-                var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(file, token);
                 var uri = _fileHelper.PathToFileUri(file);
-                await _indexService.UpdateDocumentAsync(uri, text, 0, token);
+                if (IsOpen(uri, out var open))
+                    await _indexService.UpdateDocumentAsync(uri, open.Text, open.Version, token);
+                else
+                    await _indexService.UpdateFromDiskAsync(uri,
+                        stop => _fileHelper.FileSystem.File.ReadAllTextAsync(file, stop), token);
                 var done = Interlocked.Increment(ref indexed);
                 progress?.Invoke(done, files.Count);
             });
+
+            RemoveWhatLeft(before, files);
         }
 
         // No layers means no snapshots: everything was parsed.
@@ -85,7 +130,7 @@ public sealed class DocumentIndexer
 
     // Per-layer scan with project index cache support.
     private async Task<int> IndexByLayerAsync(WorkspaceConfiguration config,
-        Action<int, int>? progress, CancellationToken ct)
+        IReadOnlyCollection<string> before, Action<int, int>? progress, CancellationToken ct)
     {
         // Build per-layer file lists (dependencies first - ordered by rank).
         var layerFileLists = config.Layers
@@ -125,7 +170,7 @@ public sealed class DocumentIndexer
         var validSnapshotHashes = new Dictionary<string, string>(DocumentUris.Comparer);
 
         // Collect per-layer results for snapshot writing after the bulk update.
-        var layerResults = new List<(ProjectLayer Layer, List<(string RelPath, string AbsUri, string Hash)> Entries)>();
+        var layerResults = new List<(ProjectLayer Layer, List<LayerFile> Entries)>();
 
         using (_indexService.BeginBulkUpdate())
         {
@@ -186,7 +231,7 @@ public sealed class DocumentIndexer
                     foreach (var cached in snapshot.Files) cacheHits[cached.RelativePath] = cached;
                 }
 
-                var layerEntries = new ConcurrentBag<(string RelPath, string AbsUri, string Hash)>();
+                var layerEntries = new ConcurrentBag<LayerFile>();
 
                 await Parallel.ForEachAsync(files, options, async (file, token) =>
                 {
@@ -196,11 +241,17 @@ public sealed class DocumentIndexer
                         : file;
 
                     var (hash, text) = ProjectFileHasher.ReadAndHash(file, _fileHelper.FileSystem);
-                    layerEntries.Add((relPath, uri, hash));
+                    layerEntries.Add(new LayerFile(relPath, uri, hash, ContentHasher.Hash(text)));
 
-                    if (cacheHits is not null
-                        && cacheHits.TryGetValue(relPath, out var cachedEntry)
-                        && cachedEntry.ContentHash == hash)
+                    if (IsOpen(uri, out var open))
+                    {
+                        // Not from the disk, and not from the snapshot of it. Read again all the same:
+                        // what a registry or a layer says of the file may have changed.
+                        await _indexService.UpdateDocumentAsync(uri, open.Text, open.Version, token);
+                    }
+                    else if (cacheHits is not null
+                             && cacheHits.TryGetValue(relPath, out var cachedEntry)
+                             && cachedEntry.ContentHash == hash)
                     {
                         _indexService.InjectDocument(ProjectIndexSerializer.FromEntry(cachedEntry, uri));
                         // Injecting skips the parser, so anything the parse publishes ELSEWHERE
@@ -211,7 +262,7 @@ public sealed class DocumentIndexer
                     }
                     else
                     {
-                        await _indexService.UpdateDocumentAsync(uri, text, 0, token);
+                        await _indexService.UpdateFromDiskAsync(uri, _ => Task.FromResult(text), token);
                     }
 
                     var done = Interlocked.Increment(ref indexed);
@@ -228,6 +279,8 @@ public sealed class DocumentIndexer
 
                 layerResults.Add((layer, [.. layerEntries]));
             }
+
+            RemoveWhatLeft(before, layerFileLists.SelectMany(l => l.Files));
         } // fires one IndexChanged with the complete final state
 
         LastIndexCache = new IndexCacheStats(
@@ -252,7 +305,7 @@ public sealed class DocumentIndexer
             var snapshotFiles = entries
                 .Select(e =>
                 {
-                    if (_indexService.Current.Documents.TryGetValue(e.AbsUri, out var doc))
+                    if (_indexService.Current.Documents.TryGetValue(e.AbsUri, out var doc) && IsOfTheFile(doc, e))
                         return ProjectIndexSerializer.ToEntry(
                             e.RelPath, e.Hash, doc, CaptureParserState(e.RelPath, e.AbsUri));
                     return null;
@@ -264,7 +317,10 @@ public sealed class DocumentIndexer
             var newSnapshot = new ProjectIndexSnapshot
             {
                 SchemaVersion = ProjectIndexSnapshot.CurrentSchemaVersion,
-                OverallHash = overallHash,
+                // Of the files it holds. With one left out it is not the layer's own, so the next load
+                // that has the missing file writes the snapshot again.
+                OverallHash = ProjectFileHasher.ComputeProjectHash(
+                    snapshotFiles.Select(f => (f.RelativePath, f.ContentHash))),
                 // Superseded by CrossLayerFingerprint; written empty so the Key stays append-only.
                 DependencyHashes = [],
                 Files = snapshotFiles,
@@ -278,6 +334,25 @@ public sealed class DocumentIndexer
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation("Document indexer: bulk-index complete, {Indexed} file(s)", indexed);
         return indexed;
+    }
+
+    /// <summary>
+    ///     Whether an editor has the file open. Its text is then the one to read, at its version: the file
+    ///     on disk is what was last saved.
+    /// </summary>
+    private bool IsOpen(string uri, out TrackedDocument open)
+    {
+        return _workspaceHost.TryGet(_fileHelper.NormalizeUri(uri), out open);
+    }
+
+    /// <summary>
+    ///     Whether the document in the index is what the file on disk parses to. An editor may hold another
+    ///     text, or have come to one since the load read the file. One taken from a snapshot has no hash of
+    ///     its text: it was taken because the file is the one the snapshot was made of.
+    /// </summary>
+    private static bool IsOfTheFile(DocumentIndex document, LayerFile file)
+    {
+        return document.ContentHash is null || document.ContentHash == file.TextHash;
     }
 
     /// <summary>
@@ -310,4 +385,7 @@ public sealed class DocumentIndexer
         var idx = normalizedPath.LastIndexOf('/');
         return idx < 0 ? string.Empty : normalizedPath[..idx];
     }
+
+    /// <summary>A file of a layer as the load read it: the hash of its bytes and the hash of its text.</summary>
+    private sealed record LayerFile(string RelPath, string AbsUri, string Hash, long TextHash);
 }

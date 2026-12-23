@@ -6,7 +6,7 @@ describe("SET-19", () => {
     it("counts two projects ready", async () => {
         let status: string | null = null;
         await browser.waitUntil(
-            async () => (status = await lspStatus()) === "$(check) EaWEdit LSP: 2 projects ready",
+            async () => (status = await lspStatus()) === "$(check) EaWEdit: 2 projects ready",
             { timeout: 300_000, interval: 2000, timeoutMsg: `Status ${status}` },
         );
     });

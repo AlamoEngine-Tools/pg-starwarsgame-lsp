@@ -92,7 +92,7 @@ public sealed class XmlDefinitionHandler : DefinitionHandlerBase
             : index.Resolve(hit.Value.Id, hit.Value.TypeName);
         if (symbol?.Origin is not FileOrigin { IsNavigable: true } fo)
         {
-            // Baseline symbols carry a game-relative path (DATA\XML\…) the editor cannot open;
+            // Baseline symbols carry a game-relative path (DATA\XML\...) the editor cannot open;
             // resolving to one means there is no workspace definition to navigate to.
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("Go-to-def: {Id} resolved to non-navigable origin {Origin}", hit.Value.Id,

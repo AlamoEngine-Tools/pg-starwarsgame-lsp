@@ -9,7 +9,7 @@ const mod = "C:\\temp\\aet-test-SET-24\\MegOnly";
 describe("SET-24 MegOnly", () => {
     it("is offered a project file as soon as it is opened, and Create lists no directories", async () => {
         await notification((m) => m === projectOffer(mod));
-        expect((await notifications()).filter((n) => n.message.startsWith("No .pgproj file was found"))).toEqual([]);
+        expect((await notifications()).filter((n) => n.message.startsWith("No project file (.pgproj) was found"))).toEqual([]);
 
         const written = await createProjectFile(mod, path.join(mod, "MegOnly.pgproj"));
         expect(written.directories).toEqual({});

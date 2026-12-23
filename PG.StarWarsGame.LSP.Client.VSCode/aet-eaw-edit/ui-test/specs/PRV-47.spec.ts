@@ -31,9 +31,9 @@ describe("PRV-47", () => {
             await browser.waitUntil(
                 async () =>
                     browser.execute(() => {
-                        const v = (window as unknown as { aetDebugViewport?: { parts: Map<string, unknown>; animationNames: string[] } })
+                        const v = (window as unknown as { aetDebugViewport?: { parts: Map<string, unknown>; animation: { animationNames: string[] } } })
                             .aetDebugViewport;
-                        return v !== undefined && v.parts.size > 0 && v.animationNames.length > 0;
+                        return v !== undefined && v.parts.size > 0 && v.animation.animationNames.length > 0;
                     }),
                 { timeout: 120_000, timeoutMsg: "The station or its clip did not load" },
             );
@@ -44,9 +44,9 @@ describe("PRV-47", () => {
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     const v = (window as unknown as { aetDebugViewport: any }).aetDebugViewport;
                     const clip = "rb_station_02_break_die_00";
-                    const name = (v.animationNames as string[]).find((n) => n.toLowerCase() === clip) ?? clip;
-                    v.play(name);
-                    v.setPaused(true);
+                    const name = (v.animation.animationNames as string[]).find((n) => n.toLowerCase() === clip) ?? clip;
+                    v.animation.play(name);
+                    v.animation.setPaused(true);
                     const fps: number = v.animation.active.visibility.get(name)?.fps ?? 30;
 
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -64,7 +64,7 @@ describe("PRV-47", () => {
 
                     const out: Frame[] = [];
                     for (let frame = 480; frame <= 699; frame++) {
-                        v.seekAnimation(frame / fps);
+                        v.animation.seekAnimation(frame / fps);
                         v.rows.resolveRows();
                         const drawn: Record<string, boolean> = {};
                         for (const m of meshes) {

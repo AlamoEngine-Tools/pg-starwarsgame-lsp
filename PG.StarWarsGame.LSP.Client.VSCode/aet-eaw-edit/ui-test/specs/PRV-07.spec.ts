@@ -6,7 +6,7 @@ import { model, openInPreview, openSceneSettings, press } from "./preview.js";
 import { inNewestWebview } from "./storyGraph.js";
 
 const NO_SOURCES =
-    "No shader sources are reachable, so nothing can be translated. A game install ships compiled .fxo; the .fx sources are a separate Petroglyph download.";
+    'The game\'s shaders are not used: The .fx shader sources are not set up. The command "EaWEdit: Set Up Base Shader Sources" sets them up.';
 
 /** The Renderer switch's positions and which one is active. Run inside the preview. */
 async function renderer(): Promise<{ labels: string[]; active: string }> {
@@ -77,7 +77,7 @@ describe("PRV-07", () => {
             });
             const game = await browser.$(position("Game"));
             expect(await game.getAttribute("title")).toBe(
-                "The engine's stencil shadows, which need no sources. For its effect shaders as well, set the .fx sources up.",
+                "The game's own shadows. Its shaders need the .fx sources.",
             );
             await pick("Default");
             // The choice reaches the host as a message after the render; a tab switched to within

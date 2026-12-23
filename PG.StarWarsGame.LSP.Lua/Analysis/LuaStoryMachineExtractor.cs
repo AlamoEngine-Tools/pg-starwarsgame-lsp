@@ -108,7 +108,7 @@ public static class LuaStoryMachineExtractor
                 case ExpressionStatementSyntax { Expression: FunctionCallExpressionSyntax call }:
                     Call(call, phase, scope, state);
                     break;
-                case LocalVariableDeclarationStatementSyntax local when local.EqualsValues is not null:
+                case LocalVariableDeclarationStatementSyntax { EqualsValues: not null } local:
                     foreach (var value in local.EqualsValues.Values)
                         if (value is FunctionCallExpressionSyntax call)
                             Call(call, phase, scope, state);

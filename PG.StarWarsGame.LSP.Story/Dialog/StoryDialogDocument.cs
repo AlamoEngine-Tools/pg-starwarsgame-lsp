@@ -64,8 +64,6 @@ public sealed record StoryDialogDocument(
     IReadOnlyList<StoryDialogChapter> Chapters,
     IReadOnlyList<StoryDialogParseProblem> Problems)
 {
-    public static readonly StoryDialogDocument Empty = new([], []);
-
     public bool HasChapter(int index)
     {
         return Chapters.Any(c => c.Index == index);

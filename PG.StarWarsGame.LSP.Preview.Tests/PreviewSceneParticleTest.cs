@@ -37,7 +37,7 @@ public sealed class PreviewSceneParticleTest
         available = models is not null && File.Exists(Path.Combine(models, "Ev_stardestroyer.alo"));
 
         if (!available)
-            return PreviewScene.NotFound("", "", new GameAssetTiers(0, false, false, 0));
+            return PreviewScene.NotFound("", "");
 
         var index = GameIndex.Empty with
         {

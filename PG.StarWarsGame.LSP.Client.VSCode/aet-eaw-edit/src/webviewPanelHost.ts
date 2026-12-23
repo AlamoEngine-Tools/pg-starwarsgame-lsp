@@ -20,9 +20,10 @@
 import * as vscode from "vscode";
 
 import { confirmDiscard } from "./confirmDiscard";
-
+import { logLine } from "./log";
 import { PanelProject, projectSubjectKey, projectTitle } from "./panelProject";
 import { pathKey } from "./pathKey";
+import { ReadyGate } from "./readyGate";
 import { savePanelSize } from "./stores";
 import type {
     CommonToHost,
@@ -30,6 +31,7 @@ import type {
     HostResponse,
     ConfirmDiscard,
     DiscardAnswer,
+    PartFailed,
 } from "./protocol/panels/common";
 import type { RequestMethod } from "./protocol/requests";
 
@@ -66,6 +68,11 @@ export interface WebviewPanelSpec {
      */
     readonly allowBlobImages?: boolean;
 }
+
+/** A page that fills its tab: html, body and the root take the whole height, with no margin. */
+export const FILLING_BODY_STYLE =
+    "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
+    "  #root { height: 100%; }";
 
 /**
  * A webview panel with its plumbing already done.
@@ -119,6 +126,11 @@ export abstract class WebviewPanelHost<
      * where its panel says it may.
      */
     protected readonly relayMethods: readonly RequestMethod[] = [];
+
+    /** Holds a message until the page says it is ready - see {@link sendWhenReady}. */
+    private readonly _gate = new ReadyGate<TOut>((message) =>
+        this.post(message),
+    );
 
     /**
      * @param adopt A panel VS Code already created, for a custom editor. Custom editors are handed
@@ -204,6 +216,11 @@ export abstract class WebviewPanelHost<
         WebviewPanelHost._live.add(this);
         this.onDidDispose(() => WebviewPanelHost._live.delete(this));
         this.panel.webview.onDidReceiveMessage((msg: TIn | CommonToHost) => {
+            // The page listens now: what was held for it goes. The message still reaches the
+            // panel, for one that does more once its page is up.
+            if (msg.type === "ready") {
+                this._gate.open();
+            }
             // Handled here for every editor at once. A dock width is the base class's business -
             // no subclass has an opinion about it, and five identical cases in five switches is
             // exactly the duplication this class exists to prevent.
@@ -219,6 +236,15 @@ export abstract class WebviewPanelHost<
             }
             if (msg.type === "request") {
                 void this._relay(msg as HostRequest);
+                return;
+            }
+            // A part of the page failed to draw. The page says so in the part's place; what and
+            // why is written here, for the bug report.
+            if (msg.type === "partFailed") {
+                const { part, message, stack } = msg as PartFailed;
+                logLine(
+                    `Webview part '${String(part)}' failed: ${String(message)}${stack ? `\n${String(stack)}` : ""}`,
+                );
                 return;
             }
             // One question for every editor that stages changes, so it is asked the same way in
@@ -305,6 +331,15 @@ export abstract class WebviewPanelHost<
 
     protected post(msg: TOut): void {
         void this.panel.webview.postMessage(msg);
+    }
+
+    /**
+     * Posts a message once the page listens: now when it said it is ready, else held until it does -
+     * the latest only, since what a page shows is the latest subject. A message posted before then
+     * was lost, and the page opened empty.
+     */
+    protected sendWhenReady(msg: TOut): void {
+        this._gate.send(msg);
     }
 }
 

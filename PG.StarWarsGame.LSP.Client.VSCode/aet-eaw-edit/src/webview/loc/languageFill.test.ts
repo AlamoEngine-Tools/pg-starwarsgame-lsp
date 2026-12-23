@@ -103,4 +103,27 @@ describe("languageFillValues", () => {
             1,
         );
     });
+
+    // The dialog says the language's existing text is kept, and the fill wrote over it: a Save then
+    // wrote the loss. Only a cell with nothing in it, or nothing but blanks, is filled.
+    it("keeps a cell that has text and fills an empty one and one of blanks", () => {
+        const german = (value: string) => [
+            { language: "ENGLISH", value: "English" },
+            { language: "GERMAN", value },
+        ];
+        const mine = [
+            { index: 0, key: "TEXT_A", values: german("Meins") },
+            { index: 1, key: "TEXT_B", values: german("") },
+            { index: 2, key: "TEXT_C", values: german("   ") },
+        ];
+        const shipped = ["TEXT_A", "TEXT_B", "TEXT_C"].map((key) => ({
+            key,
+            values: [{ language: "GERMAN", value: `${key} DE` }],
+        }));
+
+        assert.deepEqual(languageFillValues("GERMAN", mine, shipped), [
+            { key: "TEXT_B", value: "TEXT_B DE" },
+            { key: "TEXT_C", value: "TEXT_C DE" },
+        ]);
+    });
 });

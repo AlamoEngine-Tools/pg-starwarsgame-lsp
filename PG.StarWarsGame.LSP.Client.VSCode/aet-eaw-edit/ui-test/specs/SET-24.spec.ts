@@ -10,7 +10,7 @@ describe("SET-24 ScriptsOnly", () => {
     it("is offered a project file and Create writes the scripts and no xml", async () => {
         await openFile(path.join(mod, "Data", "Scripts", "test.lua"));
         await notification((m) => m === projectOffer(mod));
-        expect((await notifications()).filter((n) => n.message.startsWith("No .pgproj file was found"))).toEqual([]);
+        expect((await notifications()).filter((n) => n.message.startsWith("No project file (.pgproj) was found"))).toEqual([]);
 
         const written = await createProjectFile(mod, path.join(mod, "ScriptsOnly.pgproj"));
         expect(written.directories).toEqual({ scripts: ["Data/Scripts"] });

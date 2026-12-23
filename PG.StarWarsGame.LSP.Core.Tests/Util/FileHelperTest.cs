@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Core.Tests.Util;
@@ -184,5 +185,127 @@ public sealed class FileHelperTest
     {
         var sut = Build();
         Assert.Null(sut.FileUriToPath(""));
+    }
+
+    // ── a name an address reads as its own ───────────────────────────────────
+    // %, # and ? are an escape, a fragment and a query to whoever reads an address. A folder can be
+    // named with all three, so the address keeps them encoded and every reader sees the same file.
+    // Measured end to end before: a mod below a folder named #wip had its problems published on an
+    // address cut at the #.
+
+    [Theory]
+    [InlineData(@"C:\Mods\#wip\a.xml", "file:///C:/Mods/%23wip/a.xml")]
+    [InlineData(@"C:\Mods\100%\a.xml", "file:///C:/Mods/100%25/a.xml")]
+    [InlineData(@"C:\Mods\a%41.xml", "file:///C:/Mods/a%2541.xml")]
+    [InlineData("/home/u/what?/a.xml", "file:///home/u/what%3F/a.xml")]
+    [InlineData(@"C:\My Mods\a+b (1)\a.xml", "file:///C:/My Mods/a+b (1)/a.xml")]
+    public void PathToFileUri_KeepsAnEscapeAFragmentAndAQueryEncoded_AndNothingElse(string path, string expected)
+    {
+        Assert.Equal(expected, Build().PathToFileUri(path));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Mods\#wip\a.xml")]
+    [InlineData(@"C:\Mods\100%\a.xml")]
+    [InlineData(@"C:\Mods\a%41.xml")]
+    [InlineData(@"C:\Mods\a%2541.xml")]
+    [InlineData(@"C:\My Mods\a+b (1)\a.xml")]
+    [InlineData(@"\\server\share\Mods\#wip\a.xml")]
+    public void NormalizeUri_OfAnAddressItMade_IsThatAddress(string path)
+    {
+        var sut = Build();
+        var once = sut.PathToFileUri(path);
+
+        Assert.Equal(once, sut.NormalizeUri(once));
+        Assert.Equal(once, sut.NormalizeUri(sut.NormalizeUri(once)));
+        Assert.Equal(once, sut.NormalizeUri(path));
+    }
+
+    // What the editor sends for a file and what the server makes from its path are one address.
+    [Theory]
+    [InlineData("file:///c%3A/Mods/%23wip/a.xml", @"c:\Mods\#wip\a.xml")]
+    [InlineData("file:///c%3A/Mods/100%25/a.xml", @"c:\Mods\100%\a.xml")]
+    [InlineData("file:///c%3A/Mods/a%2541.xml", @"c:\Mods\a%41.xml")]
+    [InlineData("file:///c%3A/My%20Mods/a%2Bb%20%281%29/a.xml", @"c:\My Mods\a+b (1)\a.xml")]
+    public void NormalizeUri_OfWhatTheEditorSends_IsTheAddressOfThePath(string fromEditor, string path)
+    {
+        var sut = Build();
+
+        Assert.Equal(sut.PathToFileUri(path), sut.NormalizeUri(fromEditor));
+    }
+
+    // An address written before the three were kept encoded still names its file.
+    [Fact]
+    public void NormalizeUri_OfAnAddressWithABareHash_EncodesIt()
+    {
+        Assert.Equal("file:///c:/Mods/%23wip/a.xml", Build().NormalizeUri("file:///c:/Mods/#wip/a.xml"));
+    }
+
+    // The property every exit to the protocol rests on: read as an address, ours is the file it names.
+    [Theory]
+    [InlineData(@"c:\Mods\#wip\a.xml")]
+    [InlineData(@"c:\Mods\100%\a.xml")]
+    [InlineData(@"c:\Mods\a%41.xml")]
+    [InlineData(@"c:\My Mods\a+b (1)\a.xml")]
+    [InlineData(@"c:\Mods\plain\a.xml")]
+    public void TheProtocol_ReadsAnAddressOfOurs_AsTheFileItNames(string path)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Drive paths are Windows paths.");
+        var sut = Build();
+
+        var read = DocumentUri.From(sut.PathToFileUri(path));
+
+        Assert.Equal(path, read.GetFileSystemPath(), true);
+        Assert.Equal(DocumentUri.FromFileSystemPath(path).ToString(), read.ToString(), true);
+        Assert.Equal(sut.PathToFileUri(path), sut.NormalizeUri(read.ToString()), true);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Mods\#wip\a.xml")]
+    [InlineData(@"C:\Mods\100%\a%41.xml")]
+    [InlineData(@"C:\My Mods\a+b (1)\a.xml")]
+    public void FileUriToPath_OfAnAddressItMade_IsThePath(string path)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Drive paths are Windows paths.");
+        var sut = Build();
+
+        Assert.Equal(path, sut.FileUriToPath(sut.PathToFileUri(path)));
+    }
+
+    // ── a network share ──────────────────────────────────────────────────────
+    // \\server\share is file://server/share, as the editor writes it. Both slashes of the share
+    // are what tells it from a folder named server at the root.
+
+    [Theory]
+    [InlineData(@"\\server\share\Mods\a.xml")]
+    [InlineData("//server/share/Mods/a.xml")]
+    public void PathToFileUri_OfAShare_KeepsItsServer(string path)
+    {
+        Assert.Equal("file://server/share/Mods/a.xml", Build().PathToFileUri(path));
+    }
+
+    [Theory]
+    [InlineData("file://server/share/Mods/a.xml")]
+    [InlineData("file:////server/share/Mods/a.xml")]
+    [InlineData("FILE://server/share/Mods/a.xml")]
+    public void NormalizeUri_OfAShare_KeepsItsServer(string uri)
+    {
+        Assert.Equal("file://server/share/Mods/a.xml", Build().NormalizeUri(uri));
+    }
+
+    [Fact]
+    public void FileUriToPath_OfAShare_IsThePathOfTheShare()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "A share is written with backslashes on Windows.");
+
+        Assert.Equal(@"\\server\share\Mods\a.xml", Build().FileUriToPath("file://server/share/Mods/a.xml"));
+    }
+
+    [Fact]
+    public void AShareAndAFolderOfItsServersNameAtTheRoot_AreTwoDocuments()
+    {
+        var sut = Build();
+
+        Assert.False(sut.UrisEqual("//server/share/a.xml", "/server/share/a.xml"));
     }
 }

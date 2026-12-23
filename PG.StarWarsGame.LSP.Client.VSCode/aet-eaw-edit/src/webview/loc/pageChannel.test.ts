@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { Transport } from "../shared/vscodeApi";
-import { directChannel, pageChannel } from "./pageChannel";
+import { pageChannel } from "./pageChannel";
 
 /** A transport that keeps what was posted and lets a test speak as the host. */
 function fakeTransport(): {
@@ -97,21 +97,5 @@ describe("a localisation page's channel", () => {
 
         assert.deepEqual(heard, []);
         assert.equal(listeners(), 0);
-    });
-});
-
-/** The standalone editor's webview is the grid's alone, so its messages travel as they are. */
-describe("the standalone editor's channel", () => {
-    it("posts and hears messages as they are", () => {
-        const { transport, posted, fromHost } = fakeTransport();
-        const heard: unknown[] = [];
-        const channel = directChannel(transport);
-        channel.listen((message) => heard.push(message));
-
-        channel.post({ type: "ready" });
-        fromHost({ type: "invalidate", dirty: true });
-
-        assert.deepEqual(posted, [{ type: "ready" }]);
-        assert.deepEqual(heard, [{ type: "invalidate", dirty: true }]);
     });
 });

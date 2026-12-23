@@ -10,7 +10,8 @@ namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 
 /// <summary>
 ///     A result's level is its id's declared default unless the call site promotes or demotes it,
-///     and a call site that restates the default is refused in debug builds.
+///     and a call site that restates the default is refused - in every build the tests run in, the
+///     Release build of CI included.
 /// </summary>
 public sealed class XmlDiagnosticsHandlerLevelTest
 {
@@ -41,14 +42,21 @@ public sealed class XmlDiagnosticsHandlerLevelTest
     [Fact]
     public void ALevelEqualToTheNamedIdsDefault_IsRefused()
     {
-#if !DEBUG
-        Assert.Skip("The check is [Conditional(\"DEBUG\")]: a Release build carries none.");
-#endif
         var id = DiagnosticIds.UnresolvedReference;
         var handler = new Returning(id, new XmlDiagnosticResult("m", Id: id, Level: id.DefaultLevel));
 
         var thrown = Assert.Throws<InvalidOperationException>(() => Run(handler));
         Assert.Contains(id.ToString(), thrown.Message);
+    }
+
+    // Every result reaches the client with a code (#68): its own, or its handler's default.
+    [Fact]
+    public void AResultWithoutAnId_FromAHandlerWithoutADefaultId_IsRefused()
+    {
+        var handler = new Returning(null, new XmlDiagnosticResult("m"));
+
+        var thrown = Assert.Throws<InvalidOperationException>(() => Run(handler));
+        Assert.Contains("without an id", thrown.Message);
     }
 
     [Fact]
@@ -64,7 +72,7 @@ public sealed class XmlDiagnosticsHandlerLevelTest
         return handler.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "1"), XmlHandlerTestFixtures.EmptyCtx).ToList();
     }
 
-    private sealed class Returning(DiagnosticId defaultId, XmlDiagnosticResult result)
+    private sealed class Returning(DiagnosticId? defaultId, XmlDiagnosticResult result)
         : XmlDiagnosticsHandler<XmlTagValueFact>
     {
         public override DiagnosticId? DefaultId => defaultId;

@@ -254,6 +254,28 @@ public sealed class StorySimulatorMediaTest
         Assert.Equal([("M2_Done", 3), ("M2_Score", 1)], writes.Select(w => (w.Flag, w.Value)));
     }
 
+    /// <summary>The picks read a reward as the run does: every flag of its list, the amount <c>5.0</c> as 5.</summary>
+    [Fact]
+    public void FlagWritesOf_ReadsTheRewardAsTheRunDoes()
+    {
+        const string writer =
+            "<Story><Event Name=\"Set\"><Event_Type>STORY_GENERIC</Event_Type><Reward_Type>SET_FLAG</Reward_Type>"
+            + "<Reward_Param1>M2_A, M2_B</Reward_Param1><Reward_Param2>5.0</Reward_Param2></Event></Story>";
+        var threads = new List<StoryThread>
+        {
+            StoryThreadParser.Parse(GalaxyText, Galaxy), StoryThreadParser.Parse(writer, Battle)
+        };
+        var manifests = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase)
+            { [M2] = new HashSet<string> { Battle } };
+        var graph = new StoryGraphBuilder(Schema).Build(threads, manifests);
+        var model = new StoryCampaignModel("GC", "Empire", threads, new HashSet<string>(StringComparer.Ordinal), graph)
+            { TacticalManifestThreads = manifests };
+
+        var writes = StorySimulator.FlagWritesOf(model, Schema, M2Key);
+
+        Assert.Equal([("M2_A", 5), ("M2_B", 5)], writes.Select(w => (w.Flag, w.Value)));
+    }
+
     /// <summary>
     ///     The tutorial's M01 shape: the win flag is reset at the start and incremented by the victory
     ///     listener. Deciding the battle runs that listener, so the flag is the outcome's to write and

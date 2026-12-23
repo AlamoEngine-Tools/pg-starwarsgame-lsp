@@ -169,7 +169,7 @@ export function CaptureSection({
                             captureDims.width,
                             captureDims.height,
                         );
-                        const dataUrl = viewport.capture({
+                        const dataUrl = viewport.capturer.capture({
                             ...size,
                             // The reader's own backdrop when they asked to keep the room, so what they
                             // see is what they get; otherwise nothing at all, which is what an icon

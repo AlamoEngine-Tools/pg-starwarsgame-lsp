@@ -127,14 +127,14 @@ public sealed class LuaRenameHandler : IRenameProvider
         if (xmlObjectId is not null)
         {
             if (StoryRenameGuard.IsStorySymbol(xmlObjectId, index) &&
-                StoryRenameGuard.Check(xmlObjectId, request.NewName, index) is { } objection)
+                StoryRenameGuard.Check(xmlObjectId, request.NewName, index, _messages) is { } objection)
                 throw new InvalidOperationException(objection);
             // A script names an object by a bare string: it means the type the id resolves to.
             var typeName = StoryRenameGuard.IsStorySymbol(xmlObjectId, index)
                 ? null
                 : index.TypeMeant(xmlObjectId, null);
             return XmlObjectRenameBuilder.Build(xmlObjectId, typeName, request.NewName, index, _schema, _textSource,
-                _logger);
+                _messages, _logger);
         }
 
         // A state name: the library looks states up by the string, so every literal of it moves (#252).
@@ -226,7 +226,7 @@ public sealed class LuaRenameHandler : IRenameProvider
                 if (IsEngineEntryPoint(hit.Value.Id)) return null;
                 // An XML file is in no script's state, so an XML object's definitions all count.
                 if (!LuaGlobalRenameBuilder.IsLeafOwned(hit.Value.Id, index,
-                        InScope(uri, hit.Value.Id, index) ?? (_ => true)))
+                        InScope(uri, hit.Value.Id, index)))
                     return null;
 
                 var range = hit.Value.Range;

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions;
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Configuration;
@@ -14,6 +15,7 @@ using PG.StarWarsGame.LSP.Schema;
 using PG.StarWarsGame.LSP.Schema.Cache;
 using PG.StarWarsGame.LSP.Schema.Providers;
 using PG.StarWarsGame.LSP.Schema.Versioning;
+using PG.StarWarsGame.LSP.Schema.Yaml;
 using PG.StarWarsGame.LSP.Server.Status;
 
 namespace PG.StarWarsGame.LSP.Server.Startup;
@@ -34,8 +36,12 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
 
     private const string LuaManifestName = "_files.json";
     private const string LuaApiFileName = "api.d.lua";
+
+    /// <summary>The manifest in a source's cache folder, kept once everything it lists is there.</summary>
+    private const string CachedLuaManifest = "lua/" + LuaManifestName;
+
     private static readonly JsonSerializerOptions LuaManifestJsonOptions = new() { PropertyNameCaseInsensitive = true };
-    private readonly SchemaHttpCache _cache;
+    private readonly SchemaCacheStore _caches;
     private readonly ILspConfigurationProvider _config;
     private readonly IMessageCatalog _messages;
     private readonly IFileHelper _fileHelper;
@@ -58,7 +64,7 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
         IFileSystem fileSystem,
         IFileHelper fileHelper,
         IHttpClientFactory httpClientFactory,
-        SchemaHttpCache cache,
+        SchemaCacheStore caches,
         SchemaLocationResolver locations,
         IUserNotifier notifier,
         ILogger<SchemaBootstrapper> logger,
@@ -78,7 +84,7 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
         _fileSystem = fileSystem;
         _fileHelper = fileHelper;
         _httpClientFactory = httpClientFactory;
-        _cache = cache;
+        _caches = caches;
         _locations = locations;
         _notifier = notifier;
         _logger = logger;
@@ -94,6 +100,7 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
 
         ISchemaProvider realProvider;
         SchemaLocation? location = null;
+        SchemaHttpCache? cache = null;
         if (isLocal)
         {
             realProvider = new LocalFileSchemaProvider(src.LocalPath!, _fileSystem, _localLogger);
@@ -104,14 +111,16 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
             location = await _locations.ResolveAsync(src.Repository, src.Url, ct);
             _logger.LogInformation("Schema source: {Origin} {Tag} at {BaseUrl}",
                 location.Origin, location.Tag ?? "-", location.BaseUrl);
+            // The schema and the Lua stubs of one source share its folder: both come from the same
+            // release or branch.
+            cache = _caches.For(location.Tag, location.BaseUrl);
             realProvider = new HttpSchemaProvider(
-                _httpClientFactory.CreateClient(nameof(HttpSchemaProvider)), location.BaseUrl, _cache, _httpLogger,
-                location.Tag);
+                _httpClientFactory.CreateClient(nameof(HttpSchemaProvider)), location.BaseUrl, cache, _httpLogger);
         }
 
         _proxy.Configure(realProvider);
 
-        if (location is null)
+        if (location is null || cache is null)
             // LocalFileSchemaProvider loads synchronously in its constructor.
             LoadLuaSchemaFromDisk(src.LocalPath!);
         else
@@ -119,9 +128,11 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
             // the same repository, so it is read from the same release or branch.
             await Task.WhenAll(
                 LoadEaWSchemaAsync((HttpSchemaProvider)realProvider, ct),
-                LoadLuaSchemaFromHttpAsync(DeriveLuaHttpUrl(location.BaseUrl), ct));
+                LoadLuaSchemaFromHttpAsync(cache, DeriveLuaHttpUrl(location.BaseUrl), ct));
 
-        ReportVersionIncompatibility(realProvider);
+        ReportVersionIncompatibility(realProvider, location is null
+            ? _fileHelper.FileSystem.Path.Combine(src.LocalPath!, "_index.json")
+            : location.BaseUrl.TrimEnd('/') + "/_index.json");
 
         // Recorded here because this is the last place the real provider is reachable: the proxy
         // hides it, and its version check goes with it.
@@ -149,15 +160,28 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
     ///     Surfaces a refused schema to the user. Nothing works in that state - no hover,
     ///     completion, navigation or validation - and a silent, wholly inert extension reads as a
     ///     bug rather than as "your schema is newer than your extension", so the log alone is not
-    ///     enough. Only a refusal is reported: a merely older or unversioned schema still works.
+    ///     enough. Only a refusal is reported: a merely older or unversioned schema still works. The
+    ///     provider has already logged it.
     /// </summary>
-    private void ReportVersionIncompatibility(ISchemaProvider provider)
+    /// <param name="provider">The provider that loaded, or refused, the schema.</param>
+    /// <param name="manifest">Where the schema's manifest is: a path, or an address for a download.</param>
+    private void ReportVersionIncompatibility(ISchemaProvider provider, string manifest)
     {
         if (provider is not IVersionedSchemaProvider { LastVersionCheck: { CanLoad: false } check })
             return;
 
-        _logger.LogError("Schema version check failed: {Message}", check.Message);
-        _notifier.ShowError(check.Message);
+        _notifier.ShowError(check.Compatibility switch
+        {
+            SchemaVersionCompatibility.Malformed =>
+                _messages.Format("SchemaBootstrapper_VersionUnreadable", check.DeclaredVersion),
+            SchemaVersionCompatibility.ManifestUnreadable =>
+                _messages.Format("SchemaBootstrapper_ManifestUnreadable", manifest),
+            SchemaVersionCompatibility.ContentMismatch =>
+                _messages.Format("SchemaBootstrapper_ContentMismatch"),
+            SchemaVersionCompatibility.Retired =>
+                _messages.Format("SchemaBootstrapper_VersionTooOld", check.DeclaredVersion, check.SupportedRange),
+            _ => _messages.Format("SchemaBootstrapper_VersionTooNew", check.DeclaredVersion, check.SupportedRange)
+        });
     }
 
     /// <summary>
@@ -191,9 +215,11 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
         var luaDir = DeriveLuaLocalDirectory(eawLocalPath);
         var fs = _fileHelper.FileSystem;
         var manifestPath = Path.Combine(luaDir, LuaManifestName);
-        var manifest = fs.File.Exists(manifestPath) ? fs.File.ReadAllText(manifestPath) : null;
-        var files = manifest is null ? [LuaApiFileName] : ParseLuaManifest(manifest);
-        var entryPointsFile = manifest is null ? null : ParseEntryPointsFile(manifest);
+        var manifest = fs.File.Exists(manifestPath)
+            ? ReadLuaManifest(fs.File.ReadAllText(manifestPath), manifestPath)
+            : null;
+        var files = FilesOf(manifest);
+        var entryPointsFile = manifest?.EntryPoints;
         IReadOnlyList<LuaEntryPoint> entryPoints = [];
         if (entryPointsFile is not null)
         {
@@ -218,34 +244,47 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
             files.Count);
     }
 
-    private async Task LoadLuaSchemaFromHttpAsync(string luaBaseUrl, CancellationToken ct)
+    private async Task LoadLuaSchemaFromHttpAsync(SchemaHttpCache cache, string luaBaseUrl, CancellationToken ct)
     {
+        // A release's tag never moves, so the stubs that were fetched for it are its stubs.
+        if (cache.Tag is not null && TryLoadLuaSchemaFromCache(cache))
+        {
+            _logger.LogInformation("Lua schema of release {Tag} loaded from local cache", cache.Tag);
+            return;
+        }
+
         _logger.LogInformation("Loading Lua schema from {Url}", luaBaseUrl);
         var http = _httpClientFactory.CreateClient("LuaSchema");
 
-        IReadOnlyList<string> files;
-        string? entryPointsFile = null;
+        LuaStubManifest? manifest = null;
         string? manifestText = null;
         try
         {
-            var manifest = await http.GetStringAsync(luaBaseUrl + LuaManifestName, ct);
-            files = ParseLuaManifest(manifest);
-            entryPointsFile = ParseEntryPointsFile(manifest);
-            manifestText = manifest;
+            manifestText = await http.GetStringAsync(luaBaseUrl + LuaManifestName, ct);
+            manifest = ReadLuaManifest(manifestText, luaBaseUrl + LuaManifestName);
         }
         catch (Exception ex)
         {
+            // A source without a manifest says so. Any other failure is a source that cannot be reached,
+            // and every further request would wait for its timeout as well.
+            var hasNone = ex is HttpRequestException { StatusCode: HttpStatusCode.NotFound };
+            if (!hasNone && !ct.IsCancellationRequested && TryLoadLuaSchemaFromCache(cache))
+            {
+                _logger.LogWarning(ex, "No answer from {Url}; using the Lua schema of the last download", luaBaseUrl);
+                return;
+            }
+
             _logger.LogInformation(ex, "No Lua stub manifest at {Url}; reading {File} alone", luaBaseUrl,
                 LuaApiFileName);
-            files = [LuaApiFileName];
         }
 
-        var entryPoints = await LoadEntryPointsFromHttpAsync(http, luaBaseUrl, entryPointsFile, ct);
+        var files = FilesOf(manifest);
+        var entryPoints = await LoadEntryPointsFromHttpAsync(http, cache, luaBaseUrl, manifest?.EntryPoints, ct);
 
         // Apply whatever is cached immediately so the parser has a schema while downloading.
         var cached = new List<LuaStubFile>();
         foreach (var file in files)
-            if (_cache.TryLoadText("lua/" + file, out var existing))
+            if (cache.TryLoadText("lua/" + file, out var existing))
                 cached.Add(new LuaStubFile(file, existing));
         if (cached.Count > 0)
             _luaProxy.Configure(LuaApiSchemaProvider.FromFiles(cached, entryPoints));
@@ -255,7 +294,7 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
             try
             {
                 var content = await http.GetStringAsync(luaBaseUrl + file, ct);
-                _cache.UpdateText("lua/" + file, content);
+                cache.UpdateText("lua/" + file, content);
                 return new LuaStubFile(file, content);
             }
             catch (Exception ex)
@@ -268,6 +307,9 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
         var loaded = fresh.Where(c => c is not null).Select(c => c!).ToList();
         if (loaded.Count == files.Count)
         {
+            // Last, when everything it lists is on disk: the manifest is what says that the set is whole.
+            if (manifest is not null)
+                cache.UpdateText(CachedLuaManifest, manifestText!);
             _luaProxy.Configure(LuaApiSchemaProvider.FromFiles(loaded, entryPoints));
             _logger.LogInformation("Lua schema loaded from {Url}: {Count} files", luaBaseUrl, loaded.Count);
         }
@@ -288,17 +330,53 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
         }
 
         // Downloaded stubs are kept in the cache, which is where the analyzer reads them from.
-        if (cached.Count > 0 || loaded.Count > 0) RecordStubs(_cache.PathOf("lua"), files, manifestText);
+        if (cached.Count > 0 || loaded.Count > 0) RecordStubs(cache.PathOf("lua"), files, manifest);
         _logger.LogInformation("Loading Lua schema completed.");
     }
 
-    // Where the analyzer finds the stubs, and which of them stand in for a script library.
-    private void RecordStubs(string directory, IReadOnlyList<string> files, string? manifest)
+    /// <summary>
+    ///     Loads the stubs an earlier start fetched from the same source. False when they are not all
+    ///     there: the manifest is kept last, after everything it lists.
+    /// </summary>
+    private bool TryLoadLuaSchemaFromCache(SchemaHttpCache cache)
     {
-        var libraries = manifest is null
-            ? null
-            : JsonSerializer.Deserialize<LuaStubManifest>(manifest, LuaManifestJsonOptions)?.Libraries;
-        _luaStubs.Libraries = new Dictionary<string, string>(libraries ?? [], StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!cache.TryLoadText(CachedLuaManifest, out var text)
+                || ReadLuaManifest(text, cache.PathOf(CachedLuaManifest)) is not { } manifest)
+                return false;
+
+            var files = FilesOf(manifest);
+            var stubs = new List<LuaStubFile>();
+            foreach (var file in files)
+            {
+                if (!cache.TryLoadText("lua/" + file, out var content)) return false;
+                stubs.Add(new LuaStubFile(file, content));
+            }
+
+            IReadOnlyList<LuaEntryPoint> entryPoints = [];
+            if (manifest.EntryPoints is { } entryPointsFile)
+            {
+                if (!cache.TryLoadText("lua/" + entryPointsFile, out var content)) return false;
+                entryPoints = LuaEntryPoint.ParseFile(content);
+            }
+
+            _luaProxy.Configure(LuaApiSchemaProvider.FromFiles(stubs, entryPoints));
+            RecordStubs(cache.PathOf("lua"), files, manifest);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _logger.LogWarning(ex, "Cached Lua schema unreadable; fetching it again");
+            return false;
+        }
+    }
+
+    // Where the analyzer finds the stubs, and which of them stand in for a script library.
+    private void RecordStubs(string directory, IReadOnlyList<string> files, LuaStubManifest? manifest)
+    {
+        _luaStubs.Libraries =
+            new Dictionary<string, string>(manifest?.Libraries ?? [], StringComparer.OrdinalIgnoreCase);
         _luaStubs.Files = files;
         _luaStubs.Directory = directory;
     }
@@ -306,33 +384,57 @@ public sealed class SchemaBootstrapper : ISchemaBootstrapper
     // The entry-point list from the release, else the cached copy, else none: documentation only,
     // so a failure costs hovers and nothing else.
     private async Task<IReadOnlyList<LuaEntryPoint>> LoadEntryPointsFromHttpAsync(HttpClient http,
-        string luaBaseUrl, string? file, CancellationToken ct)
+        SchemaHttpCache cache, string luaBaseUrl, string? file, CancellationToken ct)
     {
         if (file is null) return [];
         try
         {
             var content = await http.GetStringAsync(luaBaseUrl + file, ct);
             var entryPoints = LuaEntryPoint.ParseFile(content);
-            _cache.UpdateText("lua/" + file, content);
+            cache.UpdateText("lua/" + file, content);
             return entryPoints;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
             _logger.LogWarning(ex, "Failed to load the Lua entry points from {Url}", luaBaseUrl + file);
-            return _cache.TryLoadText("lua/" + file, out var cached) ? LuaEntryPoint.ParseFile(cached) : [];
+            return cache.TryLoadText("lua/" + file, out var cached) ? LuaEntryPoint.ParseFile(cached) : [];
         }
     }
 
-    private static IReadOnlyList<string> ParseLuaManifest(string json)
+    /// <summary>
+    ///     Reads <c>lua/_files.json</c>. Its names are joined to a folder and to an address, so one that
+    ///     lists a file its folder cannot hold is refused whole, like a manifest that is no JSON: an error
+    ///     in the log and null, which reads <see cref="LuaApiFileName" /> alone.
+    /// </summary>
+    /// <param name="json">The manifest's text.</param>
+    /// <param name="where">The manifest's path or address, for the log.</param>
+    private LuaStubManifest? ReadLuaManifest(string json, string where)
     {
-        var manifest = JsonSerializer.Deserialize<LuaStubManifest>(json, LuaManifestJsonOptions);
-        return manifest?.Files is { Count: > 0 } files ? files : [LuaApiFileName];
+        try
+        {
+            var manifest = JsonSerializer.Deserialize<LuaStubManifest>(json, LuaManifestJsonOptions);
+            if (manifest is null)
+                return null;
+
+            List<string?> listed = [.. manifest.Files ?? []];
+            if (manifest.Libraries is not null)
+                listed.AddRange(manifest.Libraries.Values);
+            if (manifest.EntryPoints is not null)
+                listed.Add(manifest.EntryPoints);
+            ListedSchemaFile.RequireAll(listed, ListedSchemaFile.LuaExtensions);
+            return manifest;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Lua stub manifest at {Where} refused; reading {File} alone", where, LuaApiFileName);
+            return null;
+        }
     }
 
-    // The entry-point list the manifest names, if any: documentation the analyzer never reads.
-    private static string? ParseEntryPointsFile(string json)
+    // The stub files a manifest lists in load order; a release from before the manifest has the one.
+    private static IReadOnlyList<string> FilesOf(LuaStubManifest? manifest)
     {
-        return JsonSerializer.Deserialize<LuaStubManifest>(json, LuaManifestJsonOptions)?.EntryPoints;
+        return manifest?.Files is { Count: > 0 } files ? files : [LuaApiFileName];
     }
 
     private static string DeriveLuaLocalDirectory(string eawLocalPath)

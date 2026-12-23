@@ -17,6 +17,6 @@ describe("PRJ-03", () => {
         expect(after.filter((l) => /\] Story graph changed:/.test(l)).length).toBeLessThanOrEqual(1);
 
         const text = await inNewestWebview(async () => browser.execute(() => document.body.innerText));
-        expect(text).not.toContain("LSP server is not running.");
+        expect(text).not.toContain("EaWEdit is not running.");
     });
 });

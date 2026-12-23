@@ -48,7 +48,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
 
         // In a variant every occurrence clears the list, so all but the last are dead text.
         var read = fact.Occurrences;
-        if (fact.IsVariant && fact.Occurrences.Count > 1)
+        if (fact is { IsVariant: true, Occurrences.Count: > 1 })
         {
             var last = fact.Occurrences[^1];
             foreach (var dead in fact.Occurrences.Take(fact.Occurrences.Count - 1))
@@ -144,7 +144,7 @@ public sealed class ListMapHandler : XmlDiagnosticsHandler<XmlListMapFact>
                 : null;
 
         var type = slot.ObjectType?.TypeName ?? slot.ReferenceTypeName;
-        if (type is null || type.Equals("GameObjectType", StringComparison.OrdinalIgnoreCase) ||
+        if (type is null || type.Equals(GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(resolved.TypeName, type, StringComparison.OrdinalIgnoreCase))
             return null;
 

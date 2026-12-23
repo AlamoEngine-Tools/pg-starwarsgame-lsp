@@ -6,6 +6,7 @@
 // an entry is (#498); both ask the same way and get the same answer.
 
 import type { LspGateway } from "./lsp/lspGateway";
+import { logLine } from "./log";
 import { transferPayload, type TransferPayload } from "./previewTransfer";
 
 export interface TextureBytes extends TransferPayload {
@@ -37,6 +38,7 @@ export async function fetchTexture(
         ...(await transferPayload(
             have,
             result.ok ? result.value : { error: result.message },
+            logLine,
         )),
     };
 }

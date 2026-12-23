@@ -33,19 +33,18 @@ public sealed class HoverUtilityTest
     }
 
     [Fact]
-    public void Resolve_NoDescriptions_ReturnsPrHintMessage()
+    public void Resolve_NoDescriptions_SaysNotDocumented()
     {
         var result = HoverUtility.Resolve(new Dictionary<string, string>(), "en", TestCatalogues.English);
-        // Should mention contributing / PR
-        Assert.Contains("PR", result, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("_Not documented._", result);
     }
 
     [Fact]
-    public void Resolve_NeitherLocaleNorEn_ReturnsPrHintMessage()
+    public void Resolve_NeitherLocaleNorEn_SaysNotDocumented()
     {
         var desc = new Dictionary<string, string> { ["ja"] = "日本語" };
         var result = HoverUtility.Resolve(desc, "fr", TestCatalogues.English);
-        Assert.Contains("PR", result, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("_Not documented._", result);
     }
 
     [Fact]

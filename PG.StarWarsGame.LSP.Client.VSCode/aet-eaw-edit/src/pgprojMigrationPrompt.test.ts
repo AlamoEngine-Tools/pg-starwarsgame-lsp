@@ -12,6 +12,7 @@ import {
     diffTitle,
     outcomeOf,
     proposalMessage,
+    settleProposal,
 } from "./pgprojMigrationPrompt";
 
 const proposal = {
@@ -38,7 +39,10 @@ describe("the proposal message", () => {
     // Declining stops the server, which is a consequence worth knowing BEFORE choosing rather than
     // discovering afterwards.
     it("says what declining does", () => {
-        assert.match(proposalMessage(proposal), /stops the language server/);
+        assert.match(
+            proposalMessage(proposal),
+            /EaWEdit stays off for this project/,
+        );
     });
 
     it("carries each migration notice", () => {
@@ -83,12 +87,12 @@ describe("the diff title", () => {
 
 describe("the message after stopping", () => {
     // A server that vanished without saying why reads as a crash.
-    it("says the file is untouched, that the server stopped, and how to get back", () => {
+    it("says the file is not updated, that the project is off, and how to get back", () => {
         const message = declinedMessage("mymod.pgproj");
 
-        assert.match(message, /unchanged/);
-        assert.match(message, /stopped/);
-        assert.match(message, /reload the window/i);
+        assert.match(message, /not updated/);
+        assert.match(message, /is off for this project/);
+        assert.match(message, /reloading the window/i);
     });
 });
 
@@ -101,11 +105,11 @@ describe("the texts", () => {
                 "Update project file": "TRANSLATED ACCEPT",
                 "Discard and stop": "TRANSLATED DECLINE",
                 "{0} - on disk <-> updated format": "TRANSLATED TITLE {0}",
-                "'{0}' uses an older project format. {1} Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.":
+                "'{0}' uses an older project format. {1} Comments in the file are not kept; a backup is written next to it. Without the update, EaWEdit stays off for this project.":
                     "TRANSLATED QUESTION {0} {1}",
-                "'{0}' uses an older project format. Review the changes and update the file? Comments in it are not preserved, and a backup is written next to it first. Declining stops the language server.":
+                "'{0}' uses an older project format. Comments in the file are not kept; a backup is written next to it. Without the update, EaWEdit stays off for this project.":
                     "TRANSLATED PLAIN QUESTION {0}",
-                "'{0}' was left unchanged, so aet-eaw-edit has stopped. Update the project file, or reload the window to be asked again.":
+                "'{0}' was not updated, so EaWEdit is off for this project. Reloading the window asks again.":
                     "TRANSLATED STOPPED {0}",
             },
         });
@@ -129,5 +133,59 @@ describe("the texts", () => {
         } finally {
             l10n.config({ contents: {} });
         }
+    });
+});
+
+/**
+ * A decline stopped the client directly: no catch and no kill, which the project's own stop exists
+ * to provide, and the project kept its watchers and channels.
+ */
+describe("settling a proposal", () => {
+    it("stops the project through its own stop on a decline, and says why once it has", async () => {
+        const steps: string[] = [];
+        let stopped: () => void = () => undefined;
+
+        const answer = settleProposal(
+            "decline",
+            () => {
+                steps.push("stop");
+                return new Promise<void>((resolve) => (stopped = resolve));
+            },
+            () => steps.push("warn"),
+        );
+
+        assert.deepEqual(answer, { accepted: false });
+        assert.deepEqual(steps, ["stop"]);
+        stopped();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(steps, ["stop", "warn"]);
+    });
+
+    it("says why when the stop failed as well", async () => {
+        const steps: string[] = [];
+
+        settleProposal(
+            "decline",
+            async () => {
+                throw new Error("Stopping the server timed out");
+            },
+            () => steps.push("warn"),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+
+        assert.deepEqual(steps, ["warn"]);
+    });
+
+    it("stops nothing on an accept", () => {
+        const steps: string[] = [];
+
+        const answer = settleProposal(
+            "accept",
+            async () => void steps.push("stop"),
+            () => steps.push("warn"),
+        );
+
+        assert.deepEqual(answer, { accepted: true });
+        assert.deepEqual(steps, []);
     });
 });

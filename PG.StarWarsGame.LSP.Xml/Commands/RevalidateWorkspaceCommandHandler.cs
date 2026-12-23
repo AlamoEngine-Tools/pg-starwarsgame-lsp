@@ -41,15 +41,20 @@ public sealed class RevalidateWorkspaceCommandHandler : ExecuteCommandHandlerBas
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "{Cmd}: {Publisher} failed to revalidate.",
+                _logger.LogWarning(ex, "{Cmd}: {Publisher} failed to revalidate",
                     CommandName, republisher.GetType().Name);
             }
     }
 
-    public override async Task<Unit> Handle(ExecuteCommandParams request, CancellationToken ct)
+    /// <remarks>
+    ///     Answered once the validation has started. It takes 11 s on the base game and 83 s on a large
+    ///     mod (measured), it shows its own progress, and the request that started it was held for all of
+    ///     it. Not on the request's token either: that one ends with this answer.
+    /// </remarks>
+    public override Task<Unit> Handle(ExecuteCommandParams request, CancellationToken ct)
     {
-        await ExecuteAsync(ct);
-        return Unit.Value;
+        _ = Task.Run(() => ExecuteAsync(CancellationToken.None), CancellationToken.None);
+        return Unit.Task;
     }
 
     protected override ExecuteCommandRegistrationOptions CreateRegistrationOptions(

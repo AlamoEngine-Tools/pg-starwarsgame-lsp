@@ -2,10 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
-using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
+using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
+using PG.StarWarsGame.LSP.Core.Workspace;
 
 namespace PG.StarWarsGame.LSP.Core.Rename;
 
@@ -19,7 +19,9 @@ namespace PG.StarWarsGame.LSP.Core.Rename;
 /// </summary>
 public static class GroupValueRenameBuilder
 {
-    public static WorkspaceEdit? Build(string groupKey, string newValue, GameIndex index, ILogger logger)
+    /// <exception cref="RenameRefusedException">A member is not where the index has it, so one would stay behind.</exception>
+    public static WorkspaceEdit? Build(string groupKey, string newValue, GameIndex index,
+        IDocumentTextSource textSource, IMessageCatalog messages, ILogger logger)
     {
         if (!IsValidGroupValue(newValue)) return null;
         var trimmed = newValue.Trim();
@@ -27,42 +29,30 @@ public static class GroupValueRenameBuilder
         // still a real rename; only an exact no-op is rejected.
         if (string.Equals(trimmed, groupKey, StringComparison.Ordinal)) return null;
 
-        var edits = new Dictionary<string, List<TextEdit>>(StringComparer.Ordinal);
+        var edits = new RenameEdits(groupKey, trimmed, textSource, messages);
         var leaf = index.LeafLayerRank;
         foreach (var doc in index.Documents.Values)
         {
             if (doc.GroupMemberships.IsDefaultOrEmpty || doc.LayerRank < leaf) continue;
             foreach (var m in doc.GroupMemberships)
-            {
-                if (!string.Equals(m.Membership.GroupKey, groupKey, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (!edits.TryGetValue(doc.DocumentUri, out var list))
-                    edits[doc.DocumentUri] = list = [];
-                list.Add(new TextEdit
-                {
-                    NewText = trimmed,
-                    Range = new LspRange(
-                        new Position(m.TagLine, m.TagColumn),
-                        new Position(m.TagLine, m.TagColumn + m.TagLength))
-                });
-            }
+                if (string.Equals(m.Membership.GroupKey, groupKey, StringComparison.OrdinalIgnoreCase))
+                    edits.Replace(doc.DocumentUri, m.TagLine, m.TagColumn, m.TagLength);
         }
 
-        if (edits.Count == 0)
+        if (edits.Changes.Count == 0)
         {
             logger.LogDebug("Group rename {Key}: no editable members found", groupKey);
             return null;
         }
 
-        var changes = edits.Select(kv => new WorkspaceEditDocumentChange(new TextDocumentEdit
+        var changes = edits.Changes.Select(kv => new WorkspaceEditDocumentChange(new TextDocumentEdit
         {
-            TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = DocumentUri.From(kv.Key) },
+            TextDocument = new OptionalVersionedTextDocumentIdentifier { Uri = kv.Key },
             Edits = new TextEditContainer(kv.Value)
         })).ToList();
 
         logger.LogDebug("Group rename {Key} -> {New}: {Files} file(s), {Edits} occurrence(s)",
-            groupKey, trimmed, edits.Count, edits.Values.Sum(l => l.Count));
+            groupKey, trimmed, edits.Changes.Count, edits.Changes.Values.Sum(l => l.Count));
         return new WorkspaceEdit { DocumentChanges = new Container<WorkspaceEditDocumentChange>(changes) };
     }
 

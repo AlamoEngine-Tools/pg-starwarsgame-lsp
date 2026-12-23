@@ -22,6 +22,7 @@ import {
 
 import type {
     GetSymbolOutlineResult,
+    GetSymbolPreviewTileResult,
     PreviewEntry,
     PreviewTile,
     SymbolAction,
@@ -50,15 +51,23 @@ import {
 } from "./modBrowserModel";
 import { treeItemsFromDetail } from "./preview/modelTreeItems";
 import { ArrangeGrid, ArrangePanel, Arranging } from "./modBrowserArrange";
+import { askTile, settledTile } from "./modBrowser/tileAnswers";
 import {
     buildTree,
     defaultCollapsed,
     visibleTreeRows,
 } from "./preview/previewTree";
 import { DockTile, DockTileGrid } from "./shared/DockTile";
-import { Icon, IconName, SeverityMark } from "./shared/Icon";
+import { Icon, IconName } from "./shared/Icon";
 import { Panel, PanelChrome } from "./shared/Panel";
-import { problemLook, problemTag } from "./shared/problemLook";
+import { problemLook } from "./shared/problemLook";
+import {
+    fileOf,
+    lineAndColumn,
+    type ListedProblem,
+    SERVER_SOURCE,
+} from "./shared/problemList";
+import { ProblemRows } from "./shared/ProblemRows";
 import { TreeRow } from "./shared/TreeRow";
 import { SoundCanvas } from "./sound/SoundCanvas";
 import { channelsLabel, durationLabel, rateLabel } from "./sound/soundModel";
@@ -84,6 +93,11 @@ export interface PreviewHandlers {
     sound: (path: string) => Promise<SoundReading>;
     /** Takes a removed tile out of the page's saved layout (#347). */
     onRemoveTile: (id: string) => void;
+    /**
+     * A tile the page left pending, by its id, filled by a request of its own; null when the server
+     * did not answer in time.
+     */
+    tile: (tileId: string) => Promise<GetSymbolPreviewTileResult | null>;
 }
 
 /** The icon each action shows. */
@@ -161,6 +175,7 @@ export function PreviewPage({
                     renderTile={(tile, place) => (
                         <Tile
                             tile={tile}
+                            pageTiles={tiles}
                             layers={layers}
                             handlers={handlers}
                             width={
@@ -205,6 +220,7 @@ export function PreviewPage({
                             `${tile.kind}-${tile.relation ?? ""}-${i}`
                         }
                         tile={tile}
+                        pageTiles={tiles}
                         layers={layers}
                         handlers={handlers}
                         width={across(tile.width)}
@@ -231,18 +247,33 @@ export function PreviewPage({
 
 function Tile({
     tile,
+    pageTiles,
     layers,
     handlers,
     width,
     place,
 }: {
     tile: PreviewTile;
+    /** The page's tiles as the server answered them: a pending tile asks again for each new page. */
+    pageTiles: readonly PreviewTile[];
     layers: GetSymbolOutlineResult["layers"];
     handlers: PreviewHandlers;
     /** The tile's width in pixels, for what has to fit it. */
     width: number;
     place: React.CSSProperties;
 }): React.JSX.Element | null {
+    if (tile.state === "pending") {
+        return (
+            <PendingTile
+                tile={tile}
+                pageTiles={pageTiles}
+                layers={layers}
+                handlers={handlers}
+                width={width}
+                place={place}
+            />
+        );
+    }
     if ((tile.state ?? "content") !== "content") {
         return (
             <StateTile
@@ -419,6 +450,86 @@ function Tile({
 /** Whether a relation lists a unit's abilities, which are named rather than opened (#347). */
 function isAbilityList(relation: string | null | undefined): boolean {
     return relation === "activeAbilities" || relation === "passiveAbilities";
+}
+
+/**
+ * A tile the page left pending, filled by a request of its own: a definition's problems take its
+ * whole file's diagnostics, and the page is drawn without waiting for them. Asked for once per page
+ * (tileAnswers), however often the tile is drawn. Until the answer the tile stands in its place,
+ * busy; an answer that never comes, or an entry the server no longer holds, is said inside the tile,
+ * and the page around it stays.
+ */
+function PendingTile({
+    tile,
+    pageTiles,
+    layers,
+    handlers,
+    width,
+    place,
+}: {
+    tile: PreviewTile;
+    pageTiles: readonly PreviewTile[];
+    layers: GetSymbolOutlineResult["layers"];
+    handlers: PreviewHandlers;
+    width: number;
+    place: React.CSSProperties;
+}): React.JSX.Element {
+    const id = tile.id ?? tile.kind;
+    const load = handlers.tile;
+    // A page's tile drawn again - in the arrange grid, or back out of it - has its answer at once.
+    const [answer, setAnswer] = useState<
+        GetSymbolPreviewTileResult | null | undefined
+    >(() => settledTile(pageTiles, id)?.value);
+    useEffect(() => {
+        let live = true;
+        const asked = askTile(pageTiles, id, load);
+        if (asked.settled) {
+            setAnswer(asked.settled.value);
+            return;
+        }
+        setAnswer(undefined);
+        void asked.answer.then((result) => {
+            if (live) {
+                setAnswer(result);
+            }
+        });
+        return () => {
+            live = false;
+        };
+    }, [pageTiles, id, load]);
+
+    const filled = answer?.tile;
+    if (filled) {
+        // In the pending tile's cells: the answer is the tile unplaced.
+        return (
+            <Tile
+                tile={{
+                    ...filled,
+                    id: tile.id,
+                    x: tile.x,
+                    y: tile.y,
+                    width: tile.width,
+                    height: tile.height,
+                }}
+                pageTiles={pageTiles}
+                layers={layers}
+                handlers={handlers}
+                width={width}
+                place={place}
+            />
+        );
+    }
+    return (
+        <Panel title={tileLabel(id)} busy={answer === undefined} style={place}>
+            <p className="empty">
+                {answer === undefined
+                    ? l10n.t("Loading...")
+                    : answer === null
+                      ? l10n.t("No answer in time")
+                      : l10n.t("Not found")}
+            </p>
+        </Panel>
+    );
 }
 
 /**
@@ -669,8 +780,8 @@ function EntryHead({
 }
 
 /**
- * The problems inside the definition, drawn as the problems band draws them: the severity's mark,
- * the message as prose, the diagnostic id last and dim. A click goes to the line.
+ * The problems inside the definition, drawn as the Problems view draws them: under their file, the
+ * mark, the message, then source(code) and the line, dim. A click goes to the line.
  */
 function Problems({
     entries,
@@ -679,52 +790,57 @@ function Problems({
     entries: PreviewEntry[];
     onOpen: (location: SymbolLocation) => void;
 }): React.JSX.Element {
+    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    const listed: ListedProblem[] = entries.map((e, i) => {
+        const location = e.location ?? null;
+        // A problem the server found in an asset is no diagnostic: it has no id to show.
+        const diagnostic = !e.reason && !!e.detail;
+        return {
+            key: `${e.name}-${i}`,
+            level: problemLook(e.severity ?? "warning").tone,
+            message: problemMessage(e),
+            source: diagnostic ? SERVER_SOURCE : null,
+            code: diagnostic ? (e.detail ?? null) : null,
+            place: location
+                ? lineAndColumn(location.line, location.column ?? 0)
+                : null,
+            file: location ? fileOf(location.uri) : null,
+            open: location ? () => onOpen(location) : null,
+        };
+    });
+
     return (
-        <div className="problem-list">
-            {entries.map((e, i) => {
-                const look = problemLook(e.severity ?? "warning");
-                // A problem the server found in an asset has no diagnostic id to show.
-                const tag = e.reason ? null : problemTag(e.detail);
-                return (
-                    <button
-                        key={`${e.name}-${i}`}
-                        type="button"
-                        className="problem-row"
-                        disabled={!e.location}
-                        onClick={() => e.location && onOpen(e.location)}
-                    >
-                        <SeverityMark
-                            severity={look.tone}
-                            className={`sev-${look.tone}`}
-                        />
-                        <span className="problem-msg">{problemMessage(e)}</span>
-                        {tag && (
-                            <span className="problem-id" title={tag.title}>
-                                {tag.text}
-                            </span>
-                        )}
-                    </button>
-                );
-            })}
-        </div>
+        <ProblemRows
+            problems={listed}
+            collapsed={collapsed}
+            onToggleFile={(key) =>
+                setCollapsed((was) => {
+                    const next = new Set(was);
+                    if (next.has(key)) {
+                        next.delete(key);
+                    } else {
+                        next.add(key);
+                    }
+                    return next;
+                })
+            }
+        />
     );
 }
 
 /**
- * A model's bones, meshes and effects as the model preview's tree draws them - the same rows, the
- * same nesting and the same subtrees folded at first - read from the model by its project's server.
- * To look, not to act: the eyes and the inspector are the model preview's, a click away.
+ * A picture's or a sound's reading, asked for when its tile opens; undefined until it arrives. The
+ * loader keeps the reading, so the second tile of the same file asks nothing.
  */
-/** A texture's reading, asked for when its tile opens; undefined until it arrives. */
-function useTextureReading(
-    name: string,
-    load: (name: string) => Promise<TextureReading>,
-): TextureReading | undefined {
-    const [reading, setReading] = useState<TextureReading | undefined>();
+function useReading<R>(
+    key: string,
+    load: (key: string) => Promise<R>,
+): R | undefined {
+    const [reading, setReading] = useState<R | undefined>();
     useEffect(() => {
         let live = true;
         setReading(undefined);
-        void load(name).then((result) => {
+        void load(key).then((result) => {
             if (live) {
                 setReading(result);
             }
@@ -732,7 +848,7 @@ function useTextureReading(
         return () => {
             live = false;
         };
-    }, [name, load]);
+    }, [key, load]);
     return reading;
 }
 
@@ -746,7 +862,7 @@ function PicturePanel({
     place: React.CSSProperties;
     load: (name: string) => Promise<TextureReading>;
 }): React.JSX.Element {
-    const reading = useTextureReading(name, load);
+    const reading = useReading(name, load);
     return (
         <Panel title={tileLabel("picture")} flush style={place}>
             <TextureCanvas reading={reading} />
@@ -764,7 +880,7 @@ function TextureFactsPanel({
     place: React.CSSProperties;
     load: (name: string) => Promise<TextureReading>;
 }): React.JSX.Element {
-    const reading = useTextureReading(name, load);
+    const reading = useReading(name, load);
     const facts = reading?.facts ?? null;
     return (
         <Panel title={tileLabel("texture")} style={place}>
@@ -794,27 +910,6 @@ function TextureFactsPanel({
     );
 }
 
-/** A sound's reading, asked for when its tile opens; undefined until it arrives. */
-function useSoundReading(
-    path: string,
-    load: (path: string) => Promise<SoundReading>,
-): SoundReading | undefined {
-    const [reading, setReading] = useState<SoundReading | undefined>();
-    useEffect(() => {
-        let live = true;
-        setReading(undefined);
-        void load(path).then((result) => {
-            if (live) {
-                setReading(result);
-            }
-        });
-        return () => {
-            live = false;
-        };
-    }, [path, load]);
-    return reading;
-}
-
 /** A sound's waveform across the page (#499). It plays nothing: the sound player does. */
 function WaveformPanel({
     path,
@@ -825,7 +920,7 @@ function WaveformPanel({
     place: React.CSSProperties;
     load: (path: string) => Promise<SoundReading>;
 }): React.JSX.Element {
-    const reading = useSoundReading(path, load);
+    const reading = useReading(path, load);
     return (
         <Panel title={tileLabel("waveform")} flush style={place}>
             <SoundCanvas reading={reading} />
@@ -843,7 +938,7 @@ function SoundFactsPanel({
     place: React.CSSProperties;
     load: (path: string) => Promise<SoundReading>;
 }): React.JSX.Element {
-    const reading = useSoundReading(path, load);
+    const reading = useReading(path, load);
     const facts = reading?.facts ?? null;
     return (
         <Panel title={tileLabel("sound")} style={place}>
@@ -871,6 +966,11 @@ function SoundFactsPanel({
     );
 }
 
+/**
+ * A model's bones, meshes and effects as the model preview's tree draws them - the same rows, the
+ * same nesting and the same subtrees folded at first - read from the model by its project's server.
+ * To look, not to act: the eyes and the inspector are the model preview's, a click away.
+ */
 function ModelTreePanel({
     model,
     place,

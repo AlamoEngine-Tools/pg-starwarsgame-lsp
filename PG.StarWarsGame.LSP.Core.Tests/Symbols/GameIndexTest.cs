@@ -233,7 +233,6 @@ public sealed class GameIndexTest
             DateTimeOffset.UtcNow,
             "hash-abc",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
     }
 
@@ -626,7 +625,7 @@ public sealed class GameIndexTest
     public void AllGroupMemberships_RepeatedAccess_ReturnsSameInstance()
     {
         // The merge is memoized - handlers call this property on hot request paths (go-to-def,
-        // find-references) and must not pay a full baseline∪workspace merge per access.
+        // find-references) and must not pay a full baseline + workspace merge per access.
         var baselineMember =
             new GroupMembership("Unit_AT_AT", "SFXEvent", new FileOrigin("file:///shipped.xml", 0, null));
         var workspaceMember =
@@ -751,7 +750,7 @@ public sealed class GameIndexTest
         var dep = At("UNIT_A", "file:///dep/units.xml");
         var leaf = At("UNIT_A", "file:///leaf/units.xml");
         var index = WithLayers((dep, 0), (leaf, 1));
-        // Both layers define UNIT_A → not exclusively leaf-owned
+        // Both layers define UNIT_A -> not exclusively leaf-owned
         Assert.False(index.IsLeafOwned("UNIT_A"));
     }
 
@@ -760,7 +759,7 @@ public sealed class GameIndexTest
     {
         var sym = At("UNIT_A", "file:///units.xml");
         var index = WithLayers((sym, 0));
-        // LeafLayerRank == 0, symbol is at rank 0 → leaf-owned in flat workspace
+        // LeafLayerRank == 0, symbol is at rank 0 -> leaf-owned in flat workspace
         Assert.True(index.IsLeafOwned("UNIT_A"));
     }
 
@@ -823,7 +822,7 @@ public sealed class GameIndexTest
         var faction = AtTyped("REBEL", "file:///leaf/factions.xml", "Faction");
         var unit = AtTyped("REBEL", "file:///dep/units.xml", "Unit");
         var index = WithLayers((faction, 1), (unit, 0));
-        // null type → untyped resolve → highest rank (Faction at rank 1)
+        // null type -> untyped resolve -> highest rank (Faction at rank 1)
         Assert.Equal(faction, index.Resolve("REBEL", null));
     }
 

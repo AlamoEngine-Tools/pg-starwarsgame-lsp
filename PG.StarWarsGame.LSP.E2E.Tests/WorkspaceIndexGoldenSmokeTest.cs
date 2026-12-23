@@ -10,6 +10,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Server;
 using OmniSharp.Extensions.LanguageServer.Protocol.Server.WorkDone;
 using OmniSharp.Extensions.LanguageServer.Server;
 using PG.StarWarsGame.LSP.Assets.Projection;
+using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Symbols;
@@ -62,6 +63,9 @@ public sealed class WorkspaceIndexGoldenSmokeTest
         var options = ServerConfigurator.Apply(new LanguageServerOptions());
         options.Services.AddSingleton<ILanguageServerFacade>(_ => null!);
         options.Services.AddSingleton<IServerWorkDoneManager>(_ => null!);
+        // The corpus is indexed, never loaded from its cache: a cache written by an earlier build holds that
+        // build's index, and the recording matched it while the reference positions had changed.
+        options.Services.AddSingleton<IProjectIndexCache, NullProjectIndexCache>();
         await using var provider = options.Services.BuildServiceProvider();
 
         provider.GetRequiredService<ILspConfigurationProvider>().LoadFrom(JsonSerializer.SerializeToElement(new

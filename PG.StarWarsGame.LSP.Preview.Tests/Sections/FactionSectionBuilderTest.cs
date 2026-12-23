@@ -38,14 +38,13 @@ public sealed class FactionSectionBuilderTest
             At("Empire", "Faction", "file:///factions.xml", 10),
             At("Xwing", "SpaceUnit", "file:///units.xml", 1));
         var tags = new FakeVariantTagSource()
-            .With("Empire", Tag("Color", "0, 0, 255, 255"), Tag("Display_Font_Color", "1, 2, 3"))
+            .With("Empire", Tag("Color", "0, 0, 255, 255"))
             .With("Rebel", Tag("Color", "255, 0, 0"), Tag("No_Colorization_Color", "9, 9, 9"));
 
         var factions = new FactionSectionBuilder(new SchemaProviderBuilder().Build(), tags).Factions(index);
 
         Assert.Equal(["Empire", "Rebel"], factions.Select(f => f.Name));
         Assert.Equal(new PreviewRgba(0, 0, 255, 255), factions[0].Color);
-        Assert.Equal(new PreviewRgba(1, 2, 3, 255), factions[0].DisplayFontColor);
         Assert.Null(factions[0].NoColorizationColor);
         Assert.Equal(new PreviewRgba(255, 0, 0, 255), factions[1].Color);
         Assert.Equal(new PreviewRgba(9, 9, 9, 255), factions[1].NoColorizationColor);

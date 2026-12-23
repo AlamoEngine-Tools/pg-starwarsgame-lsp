@@ -5,7 +5,7 @@ using PG.StarWarsGame.LSP.Core.Messages;
 
 namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 
-/// <summary>What went wrong while following the campaign → plot manifest → story thread chain.</summary>
+/// <summary>What went wrong while following the campaign -> plot manifest -> story thread chain.</summary>
 public enum StoryChainProblemKind
 {
     /// <summary>A <c>*_Story_Name</c> value in a campaign resolves to no file in any layer.</summary>

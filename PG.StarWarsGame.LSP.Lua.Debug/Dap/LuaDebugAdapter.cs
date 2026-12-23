@@ -289,9 +289,20 @@ public sealed partial class LuaDebugAdapter : IDisposable
         {
             LocalsHandle locals => await LocalsAsync(session, locals, cancellationToken).ConfigureAwait(false),
             TableHandle table => await TableAsync(session, table, cancellationToken).ConfigureAwait(false),
-            _ => throw new LuaDebugAdapterException(Messages.Format("LuaDebugAdapter_UnknownVariableReference"))
+            _ => throw UnknownHandle(args.VariablesReference, handle)
         };
         return new VariablesResponse { Variables = new Container<Variable>(variables) };
+    }
+
+    /// <summary>
+    ///     A reference that leads to something this adapter never hands out. The reader gets the
+    ///     general text, and the log has what the reference held.
+    /// </summary>
+    private LuaDebugAdapterException UnknownHandle(long reference, object handle)
+    {
+        _logger.LogWarning("Variables reference {Reference} holds a {Handle}, which is neither locals nor a table",
+            reference, handle.GetType().Name);
+        return new LuaDebugAdapterException(Messages.Format("LuaDebugAdapter_UnknownVariableReference"));
     }
 
     public async Task<EvaluateResponse> EvaluateAsync(EvaluateArguments args, CancellationToken cancellationToken)

@@ -112,6 +112,28 @@ describe('the lint run', () => {
         }
     });
 
+    it('fails on a class no component renders and names the line', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'styled-css-'));
+        try {
+            const shared = path.join(root, 'webview', 'shared');
+            fs.mkdirSync(shared, {recursive: true});
+            fs.copyFileSync(TOKENS, path.join(shared, 'tokens.ts'));
+            fs.writeFileSync(path.join(root, 'webview', 'shell.ts'),
+                'export const Shell = styled.div`\n    .row { flex: 1; }\n    .ghost { flex: 1; }\n`;\n');
+            fs.writeFileSync(path.join(root, 'webview', 'panel.tsx'),
+                'export const X = <div className="row" />;\n');
+
+            const run = spawnSync(process.execPath, [path.join(__dirname, 'lint-styled-css.js'), root],
+                {encoding: 'utf8'});
+
+            assert.equal(run.status, 1, run.stderr);
+            assert.match(run.stderr, /shell\.ts:3 {2}\.ghost/);
+            assert.match(run.stderr, /1 style problem\./);
+        } finally {
+            fs.rmSync(root, {recursive: true, force: true});
+        }
+    });
+
     it('passes on the shipped tree', () => {
         const run = spawnSync(process.execPath, [path.join(__dirname, 'lint-styled-css.js')], {encoding: 'utf8'});
         assert.equal(run.status, 0, run.stderr);

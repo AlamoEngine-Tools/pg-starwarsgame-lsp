@@ -64,6 +64,7 @@ public sealed record ValidateEditBatchParams(string Editor, EditBatchSubject Sub
 /// <param name="Key">Localisation: the entry the problem is about; null for a problem of the whole file.</param>
 /// <param name="Language">Localisation: the language the problem is about.</param>
 /// <param name="Index">Localisation: the row the problem is about, 0-based in the file.</param>
+/// <param name="Code">The diagnostic's id, as the Problems view shows it after the message; null for a finding no diagnostic carries.</param>
 [PublicAPI]
 public sealed record EditBatchProblemDto(
     string Severity,
@@ -76,7 +77,8 @@ public sealed record EditBatchProblemDto(
     int? Column = null,
     string? Key = null,
     string? Language = null,
-    int? Index = null);
+    int? Index = null,
+    string? Code = null);
 
 /// <param name="Error">Why the batch could not be checked at all; the problems are then empty.</param>
 [PublicAPI]

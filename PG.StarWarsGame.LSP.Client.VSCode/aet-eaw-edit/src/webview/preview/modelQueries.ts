@@ -17,12 +17,7 @@ import * as THREE from "three";
 import { type MaterialExtras } from "./materials";
 import { triangleCount } from "./modelBounds";
 import { type ViewportStats } from "./viewportTypes";
-import {
-    type FlatBone,
-    alamoBoneName,
-    alamoNodeName,
-    type BoneAttachment,
-} from "./skeleton";
+import { type FlatBone, alamoBoneName, alamoNodeName } from "./skeleton";
 import { type ViewportContext } from "./viewportContext";
 
 /** A three vector as the plain shape the wire and the arithmetic use. */
@@ -201,69 +196,5 @@ export class ModelQueries {
                 visible: node.visible,
             }))
             .sort((a, b) => a.index - b.index);
-    }
-
-    /** What is attached to each bone of the hull, keyed by bone index. */
-    attachmentsByBone(): Map<number, BoneAttachment[]> {
-        const attachments = new Map<number, BoneAttachment[]>();
-        const hull = this.context.assembly.hull();
-        if (hull === null) {
-            return attachments;
-        }
-
-        // Which bone each object belongs to, so a mesh can be placed even when it is not a direct
-        // child of one. A SKINNED mesh is parented to the skeleton root rather than attached to any single bone -
-        // it spans many - and listing only direct children left most of a skinned model with no row
-        // at all, which is no use for a control whose whole point is reaching every mesh.
-        const boneOf = new Map<THREE.Object3D, number>();
-        for (const [index, node] of hull.bonesByIndex) {
-            boneOf.set(node, index);
-        }
-
-        const rootBone =
-            [...hull.bonesByIndex.keys()].sort((a, b) => a - b)[0] ?? 0;
-        const meshesByBone = new Map<number, THREE.Mesh[]>();
-
-        hull.root.traverse((object) => {
-            if (!(object instanceof THREE.Mesh) || object.name === "") {
-                return;
-            }
-
-            // The nearest ancestor that is a bone; the root otherwise.
-            let owner = rootBone;
-            for (let at = object.parent; at !== null; at = at.parent) {
-                const index = boneOf.get(at);
-                if (index !== undefined) {
-                    owner = index;
-                    break;
-                }
-            }
-
-            meshesByBone.set(owner, [
-                ...(meshesByBone.get(owner) ?? []),
-                object,
-            ]);
-        });
-
-        for (const [index, node] of hull.bonesByIndex) {
-            const found: BoneAttachment[] = [];
-
-            for (const mesh of meshesByBone.get(index) ?? []) {
-                found.push({ kind: "mesh", label: mesh.name });
-            }
-
-            // A attached part is a separate root parented onto the bone, so it reads as a hardpoint.
-            for (const part of this.context.parts.values()) {
-                if (part.root.parent === node) {
-                    found.push({ kind: "hardpoint", label: part.id });
-                }
-            }
-
-            if (found.length > 0) {
-                attachments.set(index, found);
-            }
-        }
-
-        return attachments;
     }
 }

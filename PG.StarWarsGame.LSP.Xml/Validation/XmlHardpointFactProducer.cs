@@ -568,7 +568,7 @@ public sealed class XmlHardpointFactProducer(ISchemaProvider schema, IVariantTag
             TagSource = tagSource;
             _resolver = new EffectiveObjectResolver(index, schema, tagSource);
             _models = new HardpointBoneModelResolver(index, schema, tagSource);
-            NodesById = BuildNodeIndex(document.Html);
+            NodesById = document.NodesByName;
         }
 
         public GameIndex Index { get; }
@@ -582,11 +582,11 @@ public sealed class XmlHardpointFactProducer(ISchemaProvider schema, IVariantTag
         public Dictionary<(string Model, string Owner), UnavailableModel> Unavailable { get; } = [];
 
         /// <summary>
-        ///     Every named object in the document, keyed by id. Built in one pass: resolving each
-        ///     symbol with a fresh Descendants() scan made this quadratic (194 hardpoints over a
-        ///     6461-line file re-walked the whole tree 194 times).
+        ///     Every named object in the document, keyed by id: resolving each symbol with a fresh
+        ///     Descendants() scan made this quadratic (194 hardpoints over a 6461-line file re-walked the
+        ///     whole tree 194 times).
         /// </summary>
-        public Dictionary<string, HtmlNode> NodesById { get; }
+        public IReadOnlyDictionary<string, HtmlNode> NodesById { get; }
 
         /// <summary>The document's memoised line index, for value/token range computation.</summary>
         public LineOffsetIndex LineIndex => _document.LineIndex;
@@ -653,30 +653,15 @@ public sealed class XmlHardpointFactProducer(ISchemaProvider schema, IVariantTag
         }
 
         /// <summary>
-        ///     Position of one token inside a list element. Uses the document's memoised line index -
-        ///     building a fresh <see cref="LineOffsetIndex" /> here re-scanned the whole file per token.
+        ///     Position of one token inside a list element, by its offset into the element's text. Uses
+        ///     the document's memoised line index - building a fresh <see cref="LineOffsetIndex" /> here
+        ///     re-scanned the whole file per token.
         /// </summary>
         public Position TokenPosition(HtmlNode listNode, int offset, string token)
         {
-            var (line, column) = _document.LineIndex.GetPosition(listNode.InnerStartIndex + offset);
-            return new Position(line, column, token.Length);
-        }
-
-        private static Dictionary<string, HtmlNode> BuildNodeIndex(HtmlDocument doc)
-        {
-            var map = new Dictionary<string, HtmlNode>(StringComparer.OrdinalIgnoreCase);
-            foreach (var node in doc.DocumentNode.Descendants())
-            {
-                if (node.NodeType != HtmlNodeType.Element) continue;
-
-                var id = XmlUtility.GetNameAttributeValue(node);
-                if (id is null) continue;
-
-                // First definition wins, matching how the rest of the pipeline treats duplicate ids.
-                map.TryAdd(id, node);
-            }
-
-            return map;
+            var (line, column, length) =
+                XmlUtility.GetInnerOffsetValuePosition(listNode, offset, token.Length, _document.LineIndex);
+            return new Position(line, column, length);
         }
     }
 }

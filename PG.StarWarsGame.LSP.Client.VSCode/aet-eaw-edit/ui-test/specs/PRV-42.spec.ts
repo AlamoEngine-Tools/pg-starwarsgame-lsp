@@ -6,7 +6,7 @@
 import path from "node:path";
 import { browser, expect } from "@wdio/globals";
 import { foc, serverReady } from "../protocol.js";
-import { openInPreview } from "./preview.js";
+import { fieldInfo, openInPreview, openSceneSettings } from "./preview.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 
 interface Bent {
@@ -38,12 +38,12 @@ async function bend(): Promise<Bent> {
         const width = gl.drawingBufferWidth;
         const height = gl.drawingBufferHeight;
 
-        v.setHeat(true);
-        v.setHeatDebug(true);
+        v.environment.setHeat(true);
+        v.environment.setHeatDebug(true);
         v.environment.renderFrame();
         const field = new Uint8Array(4);
         gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, field);
-        v.setHeatDebug(false);
+        v.environment.setHeatDebug(false);
 
         v.renderer.setRenderTarget(null);
         v.renderer.render(v.scene, v.camera);
@@ -90,6 +90,16 @@ describe("PRV-42", () => {
         }
         // And the picture the pass draws is the picture the plain render draws.
         expect(bent.differing).toBeLessThan(0.001);
+    });
+
+    // The description said an all-black picture means no distortion, where the field measured above is grey.
+    it("says what the debug picture shows where nothing bends it", async () => {
+        await inNewestWebview(async () => {
+            await openSceneSettings();
+            const info = await fieldInfo("Heat distortion");
+            expect(info).toContain("mid grey means no distortion");
+            expect(info).not.toMatch(/black/i);
+        });
     });
 
     after(async () => {

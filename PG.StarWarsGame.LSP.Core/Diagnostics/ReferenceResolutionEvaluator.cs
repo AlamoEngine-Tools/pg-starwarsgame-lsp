@@ -99,7 +99,7 @@ public static class ReferenceResolutionEvaluator
         if (expectedTypeName is null)
             return null;
 
-        if (string.Equals(expectedTypeName, "GameObjectType", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(expectedTypeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase))
             return null;
 
         if (string.Equals(resolved.TypeName, expectedTypeName, StringComparison.OrdinalIgnoreCase))
@@ -139,7 +139,7 @@ public static class ReferenceResolutionEvaluator
 
     /// <summary>
     ///     Returns the user-visible portion of a symbol ID, stripping an owner prefix separated by
-    ///     <c>$</c> (e.g. <c>"MY_UNIT$Medic_Healing"</c> → <c>"Medic_Healing"</c>).
+    ///     <c>$</c> (e.g. <c>"MY_UNIT$Medic_Healing"</c> -> <c>"Medic_Healing"</c>).
     ///     IDs without a <c>$</c> are returned as-is.
     /// </summary>
     public static string StripOwnerPrefix(string id)

@@ -183,10 +183,9 @@ public sealed class DynamicEnumExtractorTest
     [Fact]
     public void Extract_EmptySchema_ReturnsEmpty()
     {
-        var (dyn, hard) = DynamicEnumExtractor.Extract(EmptySchema, _ => null);
+        var dyn = DynamicEnumExtractor.Extract(EmptySchema, _ => null);
 
         Assert.Empty(dyn);
-        Assert.Empty(hard);
     }
 
     [Fact]
@@ -195,7 +194,7 @@ public sealed class DynamicEnumExtractorTest
         var schema = WithEnums(new EnumDefinition
             { Name = "Orphan", Kind = EnumKind.DynamicXml, SourceFile = null, Values = [] });
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, _ => null);
+        var dyn = DynamicEnumExtractor.Extract(schema, _ => null);
 
         Assert.Empty(dyn);
     }
@@ -206,7 +205,7 @@ public sealed class DynamicEnumExtractorTest
         var schema = WithEnums(new EnumDefinition
             { Name = "Fixed", Kind = EnumKind.SchemaFixed, SourceFile = null, Values = [] });
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, _ => null);
+        var dyn = DynamicEnumExtractor.Extract(schema, _ => null);
 
         Assert.Empty(dyn);
     }
@@ -219,7 +218,7 @@ public sealed class DynamicEnumExtractorTest
         var schema = WithEnums(DynEnum("DamageType", "data/xml/gameconstants.xml$Damage_Types"));
         const string xml = "<GameConstants><Damage_Types>EXPLOSIVE ENERGY GRENADE</Damage_Types></GameConstants>";
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
+        var dyn = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
 
         Assert.Equal<IEnumerable<string>>(["EXPLOSIVE", "ENERGY", "GRENADE"], dyn["DamageType"]);
     }
@@ -234,7 +233,7 @@ public sealed class DynamicEnumExtractorTest
         var schema = WithEnums(DynEnum("DamageType", "data/xml/gameconstants.xml$Damage_Types"));
         const string xml = "<GameConstants><DAMAGE_TYPES>EXPLOSIVE ENERGY</DAMAGE_TYPES></GameConstants>";
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
+        var dyn = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
 
         Assert.Equal<IEnumerable<string>>(["EXPLOSIVE", "ENERGY"], dyn["DamageType"]);
     }
@@ -250,13 +249,13 @@ public sealed class DynamicEnumExtractorTest
         const string xml =
             "<GameConstants><Title>Tom & Jerry</Title><Damage_Types>EXPLOSIVE</Damage_Types></GameConstants>";
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
+        var dyn = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
 
         Assert.Equal<IEnumerable<string>>(["EXPLOSIVE"], dyn["DamageType"]);
     }
 
     [Fact]
-    public void Extract_DollarFormat_WithBoundaryComment_PopulatesHardcoded()
+    public void Extract_DollarFormat_WithBoundaryComment_KeepsTheValuesOnBothSides()
     {
         var schema = WithEnums(DynEnum("DamageType", "data/xml/gameconstants.xml$Damage_Types"));
         const string xml = """
@@ -268,21 +267,9 @@ public sealed class DynamicEnumExtractorTest
                            </GameConstants>
                            """;
 
-        var (dyn, hard) = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
+        var dyn = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
 
-        Assert.Equal(3, dyn["DamageType"].Length);
-        Assert.Equal<IEnumerable<string>>(["EXPLOSIVE", "ENERGY"], hard["DamageType"]);
-    }
-
-    [Fact]
-    public void Extract_DollarFormat_NoBoundaryComment_HardcodedIsEmpty()
-    {
-        var schema = WithEnums(DynEnum("DamageType", "data/xml/gameconstants.xml$Damage_Types"));
-        const string xml = "<GameConstants><Damage_Types>EXPLOSIVE ENERGY</Damage_Types></GameConstants>";
-
-        var (_, hard) = DynamicEnumExtractor.Extract(schema, GameConstantsReader(xml));
-
-        Assert.DoesNotContain("DamageType", hard.Keys);
+        Assert.Equal<IEnumerable<string>>(["MOD_DMG", "EXPLOSIVE", "ENERGY"], dyn["DamageType"]);
     }
 
     [Fact]
@@ -290,10 +277,9 @@ public sealed class DynamicEnumExtractorTest
     {
         var schema = WithEnums(DynEnum("DamageType", "data/xml/gameconstants.xml$Damage_Types"));
 
-        var (dyn, hard) = DynamicEnumExtractor.Extract(schema, _ => null);
+        var dyn = DynamicEnumExtractor.Extract(schema, _ => null);
 
         Assert.Empty(dyn);
-        Assert.Empty(hard);
     }
 
     [Fact]
@@ -310,7 +296,7 @@ public sealed class DynamicEnumExtractorTest
                            """;
 
         var readCount = 0;
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, path =>
+        var dyn = DynamicEnumExtractor.Extract(schema, path =>
         {
             readCount++;
             return path.Contains("gameconstants", StringComparison.OrdinalIgnoreCase) ? xml : null;
@@ -329,11 +315,10 @@ public sealed class DynamicEnumExtractorTest
         var schema = WithEnums(DynEnum("AIGoalCategoryType", "data/xml/enum/aigoalcategorytype.xml"));
         const string enumXml = "<EnumDefinition><Offensive>0</Offensive><Defensive>1</Defensive></EnumDefinition>";
 
-        var (dyn, hard) = DynamicEnumExtractor.Extract(schema, path =>
+        var dyn = DynamicEnumExtractor.Extract(schema, path =>
             path == "data/xml/enum/aigoalcategorytype.xml" ? enumXml : null);
 
         Assert.Equal<IEnumerable<string>>(["Offensive", "Defensive"], dyn["AIGoalCategoryType"]);
-        Assert.Empty(hard);
     }
 
     [Fact]
@@ -341,7 +326,7 @@ public sealed class DynamicEnumExtractorTest
     {
         var schema = WithEnums(DynEnum("AIGoalCategoryType", "data/xml/enum/aigoalcategorytype.xml"));
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, _ => null);
+        var dyn = DynamicEnumExtractor.Extract(schema, _ => null);
 
         Assert.Empty(dyn);
     }
@@ -358,7 +343,7 @@ public sealed class DynamicEnumExtractorTest
             "<GameConstants><Damage_Types>EXPLOSIVE</Damage_Types></GameConstants>";
         const string enumXml = "<EnumDefinition><Offensive>0</Offensive></EnumDefinition>";
 
-        var (dyn, _) = DynamicEnumExtractor.Extract(schema, path =>
+        var dyn = DynamicEnumExtractor.Extract(schema, path =>
             path.Contains("gameconstants", StringComparison.OrdinalIgnoreCase)
                 ? gameConstantsXml
                 : path == "data/xml/enum/aigoalcategorytype.xml"

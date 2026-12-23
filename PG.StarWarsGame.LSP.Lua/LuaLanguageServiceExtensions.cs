@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Lua;
 
 public static class LuaLanguageServiceExtensions
 {
-    public static IServiceCollection AddLuaLanguageServices(this IServiceCollection services)
+    public static void AddLuaLanguageServices(this IServiceCollection services)
     {
         services.AddSingleton<LuaApiSchemaProxy>();
         services.AddSingleton<ILuaApiSchemaProvider>(sp => sp.GetRequiredService<LuaApiSchemaProxy>());
@@ -34,6 +34,5 @@ public static class LuaLanguageServiceExtensions
         services.AddSingleton<ILuaSandboxProvider, LuaSandboxProvider>();
         services.AddSingleton<LuaDiagnosticsPublisher>();
         services.AddSingleton<IDiagnosticsRepublisher>(sp => sp.GetRequiredService<LuaDiagnosticsPublisher>());
-        return services;
     }
 }

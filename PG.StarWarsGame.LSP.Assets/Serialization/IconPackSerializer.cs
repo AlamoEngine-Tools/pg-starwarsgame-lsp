@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using MessagePack;
+using PG.StarWarsGame.LSP.Core.Caching;
 
 namespace PG.StarWarsGame.LSP.Assets.Serialization;
 
@@ -82,7 +83,9 @@ public static class IconPackSerializer
     {
         try
         {
-            var dto = MessagePackSerializer.Deserialize<SerializedIconPack>(data);
+            // Downloaded from an address a setting names, so read as untrusted. Not compressed: what
+            // is read is no larger than what was downloaded.
+            var dto = UntrustedSnapshot.ReadPlain<SerializedIconPack>(data);
             if (dto.SchemaVersion != SerializedIconPack.CurrentSchemaVersion)
                 return null;
 
@@ -98,6 +101,7 @@ public static class IconPackSerializer
         }
         catch
         {
+            // A damaged file, or one of another format, is no icon pack. IconPackLoader logs it with its path.
             return null;
         }
     }

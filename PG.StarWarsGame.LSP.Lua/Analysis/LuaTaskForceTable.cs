@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Lua.Analysis;
 /// </summary>
 internal static class LuaTaskForceTable
 {
-    public const string TableName = "TaskForce";
+    private const string TableName = "TaskForce";
 
     /// <summary>The wrapper class the engine maps each force in as; its method table is in the stubs.</summary>
     public const string WrapperTypeName = "TaskForce";

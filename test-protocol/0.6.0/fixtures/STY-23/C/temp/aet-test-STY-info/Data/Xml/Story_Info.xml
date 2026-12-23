@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- One event whose trigger names a generic event the schema marks untested: an information finding on
+     the node, at its first parameter. -->
+<Story>
+  <Event Name="Ability_Used">
+    <Event_Type>STORY_GENERIC</Event_Type>
+    <Event_Param1>ABILITY_SLOT</Event_Param1>
+    <Reward_Type>SET_FLAG</Reward_Type>
+    <Reward_Param1>Ability_Seen</Reward_Param1>
+    <Reward_Param2>1</Reward_Param2>
+  </Event>
+</Story>

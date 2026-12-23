@@ -60,8 +60,7 @@ public sealed class HullFiringArcHandler : XmlDiagnosticsHandler<HullFiringArcFa
         foreach (var (tag, unrestricted, pitch) in Extents)
         {
             if (pitch && xyOnly) continue;
-            if (!double.TryParse(unit.ValueOf(tag), NumberStyles.Float, CultureInfo.InvariantCulture,
-                    out var bound)) continue;
+            if (EngineNumber.ReadDouble(unit.ValueOf(tag)) is not { } bound) continue;
             if (bound >= unrestricted) continue;
 
             var text = bound.ToString("0.###", CultureInfo.InvariantCulture);

@@ -22,8 +22,7 @@ public sealed class ModelTextureIndexTest
     private static ModelTextureIndex Sut(IGameAssetResolver resolver, GameIndex? index = null)
     {
         return new ModelTextureIndex(
-            resolver, new FakeGameIndexService(index ?? GameIndex.Empty),
-            NullLogger<ModelTextureIndex>.Instance);
+            resolver, new FakeGameIndexService(index ?? GameIndex.Empty));
     }
 
     /// <summary>
@@ -81,7 +80,7 @@ public sealed class ModelTextureIndexTest
 
         // The resolver returns nothing for this one, so the answer is empty - but the point is
         // that it was ASKED, which a throwing resolver would prove by failing the test.
-        Assert.Empty(Sut(new FakeResolver(null), index).TexturesOf("unscanned.alo"));
+        Assert.Empty(Sut(new CountingAssetResolver(null), index).TexturesOf("unscanned.alo"));
     }
 
     /// <summary>
@@ -91,7 +90,7 @@ public sealed class ModelTextureIndexTest
     [Fact]
     public void Snapshot_CountsTheFallbackEntries()
     {
-        var sut = Sut(new FakeResolver(null));
+        var sut = Sut(new CountingAssetResolver(null));
         sut.TexturesOf("foo.alo");
         sut.TexturesOf("bar.alo");
         sut.TexturesOf("FOO.ALO");
@@ -105,7 +104,7 @@ public sealed class ModelTextureIndexTest
     [Fact]
     public void ModelThatResolvesNowhere_IsEmpty()
     {
-        Assert.Empty(Sut(new FakeResolver(null)).TexturesOf("gone.alo"));
+        Assert.Empty(Sut(new CountingAssetResolver(null)).TexturesOf("gone.alo"));
     }
 
     [Fact]
@@ -114,7 +113,7 @@ public sealed class ModelTextureIndexTest
         // A truncated or half-written file is a normal thing to meet in a workspace. ModelFileFormat
         // is the diagnostic that owns "this .alo is not readable"; reporting missing textures on top
         // of it would be a second, wrong answer to the same question.
-        var sut = Sut(new FakeResolver([1, 2, 3, 4, 5, 6, 7, 8]));
+        var sut = Sut(new CountingAssetResolver([1, 2, 3, 4, 5, 6, 7, 8]));
 
         Assert.Empty(sut.TexturesOf("broken.alo"));
     }
@@ -122,13 +121,13 @@ public sealed class ModelTextureIndexTest
     [Fact]
     public void EmptyFile_IsEmpty()
     {
-        Assert.Empty(Sut(new FakeResolver([])).TexturesOf("empty.alo"));
+        Assert.Empty(Sut(new CountingAssetResolver([])).TexturesOf("empty.alo"));
     }
 
     [Fact]
     public void BlankReference_NeverTouchesTheAssetLayer()
     {
-        var resolver = new FakeResolver(null);
+        var resolver = new CountingAssetResolver(null);
 
         Assert.Empty(Sut(resolver).TexturesOf("   "));
         Assert.Equal(0, resolver.Reads);
@@ -139,7 +138,7 @@ public sealed class ModelTextureIndexTest
     {
         // This runs per model reference inside validation, and one unit file names hundreds. Without
         // the cache every keystroke would re-read and re-parse the same binaries.
-        var resolver = new FakeResolver([1, 2, 3, 4, 5, 6, 7, 8]);
+        var resolver = new CountingAssetResolver([1, 2, 3, 4, 5, 6, 7, 8]);
         var sut = Sut(resolver);
 
         sut.TexturesOf("ship.alo");
@@ -152,11 +151,41 @@ public sealed class ModelTextureIndexTest
     [Fact]
     public void ClearingForgets()
     {
-        var resolver = new FakeResolver([1, 2, 3, 4, 5, 6, 7, 8]);
+        var resolver = new CountingAssetResolver([1, 2, 3, 4, 5, 6, 7, 8]);
         var sut = Sut(resolver);
 
         sut.TexturesOf("ship.alo");
         sut.Clear();
+        sut.TexturesOf("ship.alo");
+
+        Assert.Equal(2, resolver.Reads);
+    }
+
+    /// <summary>A model changed on disk is read again; one that did not change stays as read.</summary>
+    [Fact]
+    public void AChangedModel_IsReadAgain()
+    {
+        var resolver = new CountingAssetResolver([1, 2, 3, 4, 5, 6, 7, 8]);
+        var sut = Sut(resolver);
+        sut.TexturesOf("ship.alo");
+        sut.TexturesOf("Data/Art/Models/Frigate.alo");
+
+        sut.Forget([Path.Combine("c:", "mod", "Data", "Art", "Models", "SHIP.ALO")]);
+        sut.TexturesOf("ship.alo");
+        sut.TexturesOf("Data/Art/Models/Frigate.alo");
+
+        Assert.Equal(3, resolver.Reads);
+    }
+
+    /// <summary>An archive packs any model, so a changed one forgets them all.</summary>
+    [Fact]
+    public void AChangedArchive_ForgetsEveryModel()
+    {
+        var resolver = new CountingAssetResolver([1, 2, 3, 4, 5, 6, 7, 8]);
+        var sut = Sut(resolver);
+        sut.TexturesOf("ship.alo");
+
+        sut.Forget([Path.Combine("c:", "mod", "Data", "Models.meg")]);
         sut.TexturesOf("ship.alo");
 
         Assert.Equal(2, resolver.Reads);
@@ -180,28 +209,6 @@ public sealed class ModelTextureIndexTest
         {
             return new InvalidOperationException(
                 "The catalog should have answered; opening the model is the cost being removed.");
-        }
-    }
-
-    /// <summary>Answers with whatever bytes the test hands it, and counts the reads.</summary>
-    private sealed class FakeResolver(byte[]? bytes) : IGameAssetResolver
-    {
-        public int Reads { get; private set; }
-
-        public GameAssetTiers Tiers => new(1, false, false, 0);
-
-        public GameAssetLocation? Locate(string gameRelativePath)
-        {
-            return bytes is null
-                ? null
-                : new GameAssetLocation(gameRelativePath, gameRelativePath,
-                    GameAssetTier.Workspace);
-        }
-
-        public byte[]? Read(string gameRelativePath)
-        {
-            Reads++;
-            return bytes;
         }
     }
 }

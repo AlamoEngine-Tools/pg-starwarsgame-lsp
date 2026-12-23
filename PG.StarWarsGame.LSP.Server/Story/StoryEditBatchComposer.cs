@@ -2,11 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
@@ -34,11 +31,9 @@ public sealed class StoryEditBatchComposer(
     IStoryModelService modelService,
     IGameIndexService indexService,
     IDocumentTextSource textSource,
-    ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    ILspConfigurationProvider config,
-    IStorySideNamesSource sides,
+    StoryCommandExecutor executor,
     IXmlDiagnosticsCollector collector,
     ILogger<StoryEditBatchComposer> logger,
     IMessageCatalog messages) : IEditBatchComposer
@@ -51,12 +46,10 @@ public sealed class StoryEditBatchComposer(
     public Task<ValidateEditBatchResult> ValidateAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        // Not gated on editing: validation writes nothing, and the panel's Validate button is
-        // available in every mode (it is the only source of story diagnostics
-        // there). In View mode the batch is empty, so this is simply "diagnose the committed
-        // campaign" - gating it behind Edit mode would leave read-only users with no diagnostics.
-
-        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
+        // Validation writes nothing, and the panel's Validate button is available in every mode, where
+        // it is the only source of story diagnostics. In View mode the batch is empty, so this
+        // diagnoses the saved campaign.
+        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ValidateEditBatchResult([], unreadable));
 
         var (campaign, faction) = (subject.Campaign ?? string.Empty, subject.Faction ?? string.Empty);
@@ -65,13 +58,9 @@ public sealed class StoryEditBatchComposer(
             return Task.FromResult(new ValidateEditBatchResult([],
                 messages.Format("StoryHandlers_CampaignWasNotFound", campaign)));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService,
-            NullLogger.Instance, messages);
         var texts = new WorkingTextSet(textSource);
 
-        var (failedIndex, composeError) = executor.Compose(
-            model, staged.Select(c => c.ToParams(campaign, faction)).ToList(), texts);
+        var (failedIndex, composeError) = executor.Compose(model, campaign, staged, texts);
         if (composeError is not null)
             return Task.FromResult(new ValidateEditBatchResult([],
                 messages.Format("StoryHandlers_ChangeCanTBeStaged", (failedIndex ?? 0) + 1,
@@ -111,10 +100,7 @@ public sealed class StoryEditBatchComposer(
     public Task<ApplyEditBatchResult> ComposeAsync(
         EditBatchSubject subject, JArray commands, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(new ApplyEditBatchResult(false, Error: rejection));
-
-        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, out var staged) is { } unreadable)
+        if (EditBatchCommands.Read<StoryCommandDto>(commands, messages, logger, out var staged) is { } unreadable)
             return Task.FromResult(new ApplyEditBatchResult(false, Error: unreadable));
 
         // Checked before anything is composed, and over EVERY command: a batch is applied as one
@@ -134,13 +120,9 @@ public sealed class StoryEditBatchComposer(
         if (staged.Count == 0)
             return Task.FromResult(new ApplyEditBatchResult(true));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService, logger,
-            messages, sides);
         var texts = new WorkingTextSet(textSource);
 
-        var (failedIndex, error) = executor.Compose(
-            model, staged.Select(c => c.ToParams(campaign, faction)).ToList(), texts);
+        var (failedIndex, error) = executor.Compose(model, campaign, staged, texts);
         if (error is not null)
             return Task.FromResult(new ApplyEditBatchResult(false, failedIndex, error));
 

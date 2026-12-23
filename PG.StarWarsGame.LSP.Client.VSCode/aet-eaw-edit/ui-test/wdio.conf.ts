@@ -94,6 +94,10 @@ export const config: WebdriverIO.Config = {
     maxInstances: 1,
     capabilities: [
         {
+            // The desktop VS Code, and the only capability. wdio-vscode-service starts its web server
+            // (fastify) only for a VS Code hosted in a browser, so that code never runs here, and the
+            // Dependabot alerts on fastify, @fastify/static and find-my-way are dismissed as not used
+            // on that ground. A capability for a browser-hosted VS Code ends it: reopen the alerts.
             browserName: "vscode",
             browserVersion: "stable",
             "wdio:vscodeOptions": {

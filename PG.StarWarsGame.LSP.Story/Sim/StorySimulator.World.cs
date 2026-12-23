@@ -195,7 +195,7 @@ public sealed partial class StorySimulator
                 world = world.WithCounter("battlesLost", faction, 1);
                 break;
             case StoryWorldChangeKind.EnterPlanet or StoryWorldChangeKind.MoveUnit
-                when change.UnitType is { } type && change.Planet is { } planet:
+                when change is { UnitType: { } type, Planet: { } planet }:
                 world = world.WithUnits(type, faction, planet, change.Amount);
                 break;
             case StoryWorldChangeKind.Generic when string.Equals(change.Name,
@@ -216,8 +216,8 @@ public sealed partial class StorySimulator
             // The author's own click on the pending-battle choice: takes the choice, and the
             // click event is raised by the dispatch that follows, as a real click raises it.
             case StoryWorldChangeKind.ClickGui
-                when world.PendingBattle is { } pendingBattle && world.PendingBattleChoice is null
-                                                              && StoryBattleChoice.OfButton(change.Name) is { } choice:
+                when world is { PendingBattle: { } pendingBattle, PendingBattleChoice: null }
+                     && StoryBattleChoice.OfButton(change.Name) is { } choice:
                 world = world.WithPendingBattle(pendingBattle, choice);
                 break;
             case StoryWorldChangeKind.PlanetDestroyed when change.Planet is { } planet:
@@ -229,8 +229,10 @@ public sealed partial class StorySimulator
                 break;
         }
 
-        if (change.BattleKey is { } battleKey &&
-            change.Kind is StoryWorldChangeKind.BattleWon or StoryWorldChangeKind.BattleLost)
+        if (change is
+            {
+                BattleKey: { } battleKey, Kind: StoryWorldChangeKind.BattleWon or StoryWorldChangeKind.BattleLost
+            })
             world = world.WithBattleOutcome(battleKey,
                 change.Kind == StoryWorldChangeKind.BattleWon ? "won" : "lost");
 
@@ -602,7 +604,7 @@ public sealed partial class StorySimulator
                 // handling alone, so no listener hears this press. The pending-battle buttons
                 // are the one press with a story-side effect.
                 var choice = StoryBattleChoice.OfButton(component);
-                if (choice is not null && world.PendingBattle is { } pending && world.PendingBattleChoice is null)
+                if (choice is not null && world is { PendingBattle: { } pending, PendingBattleChoice: null })
                     return Fact(snapshot, node, world.WithPendingBattle(pending, choice),
                         choice == StoryBattleChoice.Fight
                             ? "  -> " + _messages.Format("StorySimWorld_PressedBattleBegins", component, pending)
@@ -629,7 +631,7 @@ public sealed partial class StorySimulator
                     "  -> " + _messages.Format("StorySimWorld_SpawnedAt", type, Param(storyEvent, 1) ?? "?"));
             case "UNIQUE_UNIT" when Param(storyEvent, 0) is { } type:
             {
-                var count = Math.Max(1, ParseInt(Param(storyEvent, 2)));
+                var count = Math.Max(1, EngineNumber.ReadInt(Param(storyEvent, 2)) ?? 0);
                 return Fact(snapshot, node, world.WithUnits(type, own, Param(storyEvent, 1) ?? "", count),
                     "  -> " + _messages.Format("StorySimWorld_XAt", count, type, Param(storyEvent, 1) ?? "?"));
             }
@@ -639,17 +641,21 @@ public sealed partial class StorySimulator
             case "SET_TECH_LEVEL" when Param(storyEvent, 0) is { } faction:
             {
                 var change = new StoryWorldChange(StoryWorldChangeKind.SetTech)
-                    { Faction = faction, Amount = ParseInt(Param(storyEvent, 1)) };
+                    { Faction = faction, Amount = EngineNumber.ReadInt(Param(storyEvent, 1)) ?? 0 };
                 return Dispatch(WriteFacts(snapshot, change), change, depth + 1);
             }
             case "SET_MAX_TECH_LEVEL" when Param(storyEvent, 0) is { } faction:
                 return Fact(snapshot, node,
-                    world with { MaxTech = world.MaxTech.SetItem(faction, ParseInt(Param(storyEvent, 1))) },
-                    "  -> " + _messages.Format("StorySimWorld_MaxTech", faction, ParseInt(Param(storyEvent, 1))));
+                    world with
+                    {
+                        MaxTech = world.MaxTech.SetItem(faction, EngineNumber.ReadInt(Param(storyEvent, 1)) ?? 0)
+                    },
+                    "  -> " + _messages.Format("StorySimWorld_MaxTech", faction,
+                        EngineNumber.ReadInt(Param(storyEvent, 1)) ?? 0));
             case "CREDITS":
             {
                 var change = new StoryWorldChange(StoryWorldChangeKind.AddCredits)
-                    { Faction = own, Amount = ParseInt(Param(storyEvent, 0)) };
+                    { Faction = own, Amount = EngineNumber.ReadInt(Param(storyEvent, 0)) ?? 0 };
                 return Dispatch(WriteFacts(snapshot, change), change, depth + 1);
             }
             case "ADD_OBJECTIVE" when Param(storyEvent, 0) is { } objective:
@@ -704,7 +710,7 @@ public sealed partial class StorySimulator
         if (world.BattleOutcomes.ContainsKey(battleKey))
             world = world with { BattleOutcomes = world.BattleOutcomes.Remove(battleKey) };
 
-        var showChoice = Param(node.Event!, 12) is not { } raw || ParseInt(raw) != 0;
+        var showChoice = Param(node.Event!, 12) is not { } raw || (EngineNumber.ReadInt(raw) ?? 0) != 0;
         return showChoice
             ? Fact(snapshot, node, world.WithPendingBattle(battleKey),
                 "  -> " + _messages.Format("StorySimWorld_BattlePendingFightAutoResolve", battleKey))
@@ -727,20 +733,20 @@ public sealed partial class StorySimulator
 
     private static IReadOnlyList<string> ListParam(StoryEvent storyEvent, int slot)
     {
-        var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == slot)?.RawValue;
+        var raw = storyEvent.EventParam(slot);
         return raw is null ? [] : StoryReferenceTypes.SplitList(raw).ToList();
     }
 
     private static string? StringParam(StoryEvent storyEvent, int slot)
     {
-        var raw = storyEvent.EventParams.FirstOrDefault(p => p.Position == slot)?.RawValue.Trim();
+        var raw = storyEvent.EventParam(slot)?.Trim();
         return string.IsNullOrEmpty(raw) ? null : raw;
     }
 
     private static int IntParam(StoryEvent storyEvent, int slot, int fallback)
     {
         var raw = StringParam(storyEvent, slot);
-        return raw is null ? fallback : ParseInt(raw);
+        return raw is null ? fallback : EngineNumber.ReadInt(raw) ?? 0;
     }
 
     /// <summary>An empty list accepts anything (measured for the planet lists); a value must be listed.</summary>

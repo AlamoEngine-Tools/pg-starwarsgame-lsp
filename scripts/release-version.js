@@ -5,7 +5,7 @@
 //   node scripts/release-version.js check [<version>] [--root <dir>]  prints the version; exit 1 on disagreement
 //   node scripts/release-version.js set <version> [--root <dir>]      writes it into all three
 //
-// Used by the prepare-release and release workflows, and by release.ps1 for local builds.
+// Used by the prepare-release and release workflows.
 
 'use strict';
 

@@ -77,6 +77,7 @@ const campaign = process.env.AET_AUDIT_CAMPAIGN ?? "Full_Story_Campaign_Empire";
 const faction = process.env.AET_AUDIT_FACTION ?? "Empire";
 const unit = process.env.AET_AUDIT_UNIT ?? "Nebulon_B_Frigate";
 const object = process.env.AET_AUDIT_OBJECT ?? "Star_Destroyer";
+const textFile = process.env.AET_AUDIT_TEXT ?? "MasterTextFile.csv";
 const credits = process.env.AET_AUDIT_CREDITS ?? "creditstext_english.dat";
 const texture = process.env.AET_AUDIT_TEXTURE ?? "Ai_rancor.dds";
 const sound = process.env.AET_AUDIT_SOUND ?? "I000_ehd3804_eng.wav";
@@ -217,11 +218,10 @@ describe("Contrast audit", () => {
 
     if (only === "all" || only === "text") {
         it("walks the localisation grid as the Mod Browser's page", async () => {
-            await command("aet-eaw-edit.lsp.openModBrowser", { outline: "localisation" });
+            // The Localisation outline lists the files; a file opens its grid.
+            await openTextPage(textFile);
             await inNewestWebview(async () => {
-                await (await browser.$(".grid-frame table.data-table tbody tr[data-row-key]")).waitForExist({
-                    timeout: 120_000,
-                });
+                await (await browser.$(".grid-frame table.data-table tbody tr")).waitForExist({ timeout: 120_000 });
                 await browser.pause(3000);
             });
             await audit("text-page");

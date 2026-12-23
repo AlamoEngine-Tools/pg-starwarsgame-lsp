@@ -5,7 +5,7 @@ using JetBrains.Annotations;
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
-// Shared result shape for the structured localisation write requests (set/delete/add-language) —
+// Shared result shape for the structured localisation write requests (set/delete/add-language) -
 // a real Success/Error field, unlike the fire-and-forget ExecuteCommandHandlerBase commands
 // (createLocalisationKey, initLocalisationProject, importLocalisationProject), because these are
 // called frequently from the live editor grid and it needs to know precisely whether an edit

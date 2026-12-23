@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<MarksUnits>
+<!-- The hull tags two detail levels, and its engine effect carries the tag of the lower one. -->
+<SpaceUnit Name="Prv_Marks_Level">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Prv_marks.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+</SpaceUnit>
+<SpaceUnit Name="Prv_Marks_Collision">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Rv_corvette.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<HardPoints>HP_Prv_Marks</HardPoints>
+</SpaceUnit>
+</MarksUnits>

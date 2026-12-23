@@ -187,17 +187,6 @@ export function rateLabel(rate: number): string {
     return l10n.t("{0} Hz", rate.toLocaleString("en-US"));
 }
 
-/** The facts in one line, as the player's dock header says them: `WAV - 22,050 Hz - Mono - 1.82 s - 78 KB`. */
-export function factsLine(facts: SoundFacts): string {
-    return [
-        facts.container,
-        rateLabel(facts.sampleRate),
-        channelsLabel(facts.channels),
-        ...(facts.duration === null ? [] : [durationLabel(facts.duration)]),
-        fileSize(facts.size),
-    ].join(" - ");
-}
-
 /**
  * A sound card's facts, on two lines: what it sounds like - `WAV`, `22,050 Hz`, `Mono`, `1.82 s` - and
  * how it is stored - `PCM 16-bit`, `78 KB`. Each a list of whole facts, so a narrow card breaks a line
@@ -226,14 +215,6 @@ const RULER_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60];
 
 /** The width a tick and its label need, in pixels, so neighbouring labels never touch. */
 const TICK_SPACE = 80;
-
-/**
- * The marks of a ruler `width` pixels wide over `duration` seconds: the finest round step whose marks all
- * fit, from the start to the last mark inside the sound.
- */
-export function rulerTicks(duration: number, width: number): RulerTick[] {
-    return rangeTicks(0, duration, width);
-}
 
 /**
  * The marks of a ruler `width` pixels wide from `from` to `to` seconds: the finest round step whose marks

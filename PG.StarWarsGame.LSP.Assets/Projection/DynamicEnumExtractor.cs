@@ -24,31 +24,22 @@ public static class DynamicEnumExtractor
     ///     Callback that returns the XML text for an archive-root-relative file path (lowercase,
     ///     forward-slash). Returns <see langword="null" /> if the file is unavailable.
     /// </param>
-    public static (
-        ImmutableDictionary<string, ImmutableArray<string>> dynamic,
-        ImmutableDictionary<string, ImmutableArray<string>> hardcoded
-        ) Extract(ISchemaProvider schema, Func<string, string?> fileReader)
+    public static ImmutableDictionary<string, ImmutableArray<string>> Extract(
+        ISchemaProvider schema, Func<string, string?> fileReader)
     {
-        var dyn = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>();
-        var hard = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>();
+        var found = ImmutableDictionary.CreateBuilder<string, ImmutableArray<string>>();
 
         // Cache parsed documents so files read by multiple enums are only loaded once.
         var docCache = new Dictionary<string, HtmlDocument?>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var enumDef in schema.AllEnums)
         {
-            if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
+            if (enumDef.Kind != EnumKind.DynamicXml || enumDef.SourcePath is not { Length: > 0 } filePath)
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-
-            if (anchorIdx >= 0)
+            if (enumDef.SourceAnchor is { } elementName)
             {
                 // path$Element format: text-list inside a named element of an XML file.
-                var filePath = sourceFile[..anchorIdx];
-                var elementName = sourceFile[(anchorIdx + 1)..];
-
                 if (!docCache.TryGetValue(filePath, out var doc))
                 {
                     doc = TryParse(fileReader(filePath));
@@ -57,21 +48,19 @@ public static class DynamicEnumExtractor
 
                 if (doc is null) continue;
 
-                var (all, hardcoded) = ParseNameListWithBoundary(doc, elementName);
-                if (all.Length > 0) dyn[enumDef.Name] = all;
-                if (hardcoded.Length > 0) hard[enumDef.Name] = hardcoded;
+                var values = ParseNameList(doc, elementName);
+                if (values.Length > 0) found[enumDef.Name] = values;
             }
             else
             {
                 // Plain-path format: <EnumDefinition> file where child element names are values.
-                var content = fileReader(sourceFile);
+                var content = fileReader(filePath);
                 var values = ParseEnumDefinitionFile(content);
-                if (values.Length > 0) dyn[enumDef.Name] = values;
-                // No hardcoded-boundary concept for this format.
+                if (values.Length > 0) found[enumDef.Name] = values;
             }
         }
 
-        return (dyn.ToImmutable(), hard.ToImmutable());
+        return found.ToImmutable();
     }
 
     /// <summary>
@@ -160,50 +149,29 @@ public static class DynamicEnumExtractor
         ];
     }
 
-    internal static (ImmutableArray<string> all, ImmutableArray<string> hardcoded)
-        ParseNameListWithBoundary(HtmlDocument doc, string tagName)
+    private static ImmutableArray<string> ParseNameList(HtmlDocument doc, string tagName)
     {
         var el = FindElement(doc, tagName);
-        if (el is null) return ([], []);
+        if (el is null) return [];
 
         var all = new List<string>();
-        var hardcoded = new List<string>();
-        var pastBoundary = false;
-
         foreach (var node in el.ChildNodes)
-        {
-            if (node is HtmlCommentNode comment && IsBoundaryComment(comment.Comment))
-            {
-                pastBoundary = true;
-                continue;
-            }
-
-            IEnumerable<string> tokens;
             switch (node.NodeType)
             {
                 case HtmlNodeType.Text:
-                    tokens = node.InnerText.Split((char[])[' ', '\t', '\r', '\n', ','],
-                        StringSplitOptions.RemoveEmptyEntries);
+                    all.AddRange(node.InnerText.Split((char[])[' ', '\t', '\r', '\n', ','],
+                        StringSplitOptions.RemoveEmptyEntries));
                     break;
                 case HtmlNodeType.Element:
                     var v = node.InnerText.Trim();
-                    tokens = v.Length > 0 ? [v] : [];
+                    if (v.Length > 0) all.Add(v);
                     break;
-                default:
-                    continue;
             }
 
-            foreach (var t in tokens)
-            {
-                all.Add(t);
-                if (pastBoundary) hardcoded.Add(t);
-            }
-        }
-
-        return ([.. all], [.. hardcoded]);
+        return [.. all];
     }
 
-    internal static bool IsBoundaryComment(string commentText)
+    private static bool IsBoundaryComment(string commentText)
     {
         return commentText.Contains("ABOVE this point", StringComparison.OrdinalIgnoreCase);
     }

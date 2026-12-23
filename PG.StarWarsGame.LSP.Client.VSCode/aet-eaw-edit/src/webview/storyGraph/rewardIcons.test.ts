@@ -25,6 +25,14 @@ function schemaRewardTypes(): string[] | null {
 }
 
 describe("rewardIcon", () => {
+    // A reward is pictured as the type it plays: a movie as a Bink movie, a sound as an SFX event.
+    it("pictures a movie and a sound as their types", () => {
+        assert.equal(rewardIcon("START_MOVIE"), "binkMovie");
+        assert.equal(rewardIcon("DISABLE_MOVIES"), "binkMovie");
+        assert.equal(rewardIcon("SFX"), "sfxEvent");
+        assert.equal(rewardIcon("SPEECH"), "speech");
+    });
+
     it("gives a reward type its own glyph", () => {
         assert.equal(rewardIcon("SET_FLAG"), "flag");
         assert.equal(rewardIcon("SPEECH"), "speech");

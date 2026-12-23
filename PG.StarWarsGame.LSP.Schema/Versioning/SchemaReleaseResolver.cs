@@ -4,6 +4,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 using Semver;
 
@@ -30,6 +31,13 @@ public sealed record SchemaRelease(string Tag, SemVersion Version);
 public sealed class SchemaReleaseResolver
 {
     private const string ApiBase = "https://api.github.com/";
+
+    /// <summary>
+    ///     How long a listing of releases may take. A start waits for it before it indexes, and an
+    ///     HTTP client gives up after 100 seconds by default: on a network that swallows the request
+    ///     the start stood still that long before the release it had cached was tried.
+    /// </summary>
+    public static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(10);
 
     private static readonly ProductInfoHeaderValue UserAgent = new(
         "aet-eaw-edit", typeof(SchemaReleaseResolver).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
@@ -92,6 +100,40 @@ public sealed class SchemaReleaseResolver
         return chosen;
     }
 
+    /// <summary>
+    ///     Whether a release tag names a version inside <paramref name="supportedRange" />, by the rule
+    ///     <see cref="ResolveAsync" /> chooses with: a strict semantic version, no prerelease suffix.
+    /// </summary>
+    public static bool InRange(string tag, string supportedRange = SchemaVersionGate.SupportedRange)
+    {
+        return !string.IsNullOrWhiteSpace(tag)
+               && VersionOf(tag) is { } version
+               && SemVersionRange.ParseNpm(supportedRange).Contains(version);
+    }
+
+    /// <summary>
+    ///     The newest of <paramref name="tags" /> inside <paramref name="supportedRange" />, by the rule
+    ///     <see cref="ResolveAsync" /> chooses with; null when none is a version inside the range.
+    /// </summary>
+    public static string? NewestInRange(IEnumerable<string> tags,
+        string supportedRange = SchemaVersionGate.SupportedRange)
+    {
+        var range = SemVersionRange.ParseNpm(supportedRange);
+        string? best = null;
+        SemVersion? bestVersion = null;
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || VersionOf(tag) is not { } version || !range.Contains(version))
+                continue;
+            if (bestVersion is not null && version.ComparePrecedenceTo(bestVersion) <= 0)
+                continue;
+            best = tag;
+            bestVersion = version;
+        }
+
+        return best;
+    }
+
     private static SchemaRelease? Choose(IEnumerable<GitHubRelease> releases, SemVersionRange range)
     {
         SchemaRelease? best = null;
@@ -100,9 +142,7 @@ public sealed class SchemaReleaseResolver
             if (release.Draft || release.Prerelease || string.IsNullOrWhiteSpace(release.TagName)) continue;
 
             var tag = release.TagName;
-            var raw = tag[0] is 'v' or 'V' ? tag[1..] : tag;
-            if (!SemVersion.TryParse(raw, SemVersionStyles.Strict, out var version)) continue;
-            if (version.IsPrerelease || !range.Contains(version)) continue;
+            if (VersionOf(tag) is not { } version || !range.Contains(version)) continue;
 
             if (best is null || version.ComparePrecedenceTo(best.Version) > 0)
                 best = new SchemaRelease(tag, version);
@@ -111,7 +151,17 @@ public sealed class SchemaReleaseResolver
         return best;
     }
 
+    /// <summary>The version a non-empty tag names, without a prerelease suffix; null for any other tag.</summary>
+    private static SemVersion? VersionOf(string tag)
+    {
+        var raw = tag[0] is 'v' or 'V' ? tag[1..] : tag;
+        return SemVersion.TryParse(raw, SemVersionStyles.Strict, out var version) && !version.IsPrerelease
+            ? version
+            : null;
+    }
+
     /// <summary>The fields of a GitHub release this resolver reads.</summary>
+    [PublicAPI]
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")]
         string? TagName,

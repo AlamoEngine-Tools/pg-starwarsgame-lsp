@@ -1,0 +1,8 @@
+{
+  "_type": "aetswg.Suppressions",
+  "_typeVersion": "aetswg-2.0.0",
+  "entries": [
+    { "id": "aetswg-014-0009" },
+    { "id": "aetswg-001-0001" }
+  ]
+}

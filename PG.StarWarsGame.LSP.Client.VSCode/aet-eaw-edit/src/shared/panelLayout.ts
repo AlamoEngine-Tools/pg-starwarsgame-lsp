@@ -80,6 +80,21 @@ export function writePanelSize(key: string, value: number): void {
     report([key, value]);
 }
 
+/** How a switch is kept among the sizes. Off is not 0, which is no usable size and is dropped. */
+const ON = 1;
+const OFF = 2;
+
+/** The stored state of a switch kept with the sizes, or `fallback` when it was never pressed. */
+export function readPanelSwitch(key: string, fallback: boolean): boolean {
+    const stored = sizes[key];
+    return stored === undefined ? fallback : stored === ON;
+}
+
+/** Records a switch that was just pressed, and tells the host about it. */
+export function writePanelSwitch(key: string, on: boolean): void {
+    writePanelSize(key, on ? ON : OFF);
+}
+
 /**
  * Takes the layout the host has stored.
  *

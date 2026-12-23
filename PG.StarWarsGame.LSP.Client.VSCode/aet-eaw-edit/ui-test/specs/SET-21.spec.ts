@@ -21,7 +21,7 @@ describe("SET-21", () => {
     it("offers a project file, with no missing-project error", async () => {
         await browser.waitUntil(async () => (await lspStatus()) !== null, {
             timeout: 60_000,
-            timeoutMsg: "No EaWEdit LSP status item",
+            timeoutMsg: "No EaWEdit status item",
         });
         // The protocol watches for 10 seconds: an error would arrive after the offer, not with it.
         await browser.pause(10_000);
@@ -30,7 +30,7 @@ describe("SET-21", () => {
         expect(offers).toHaveLength(1);
         expect(offers[0].type).toBe("info");
         expect(offers[0].actions).toEqual(["Create project file", "Not now", "Not for this folder"]);
-        expect(shown.filter((n) => n.message.includes("No .pgproj file was found"))).toEqual([]);
+        expect(shown.filter((n) => n.message.includes("No project file (.pgproj) was found"))).toEqual([]);
         expect(projectScans()).toEqual(["False <none>"]);
     });
 

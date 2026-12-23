@@ -66,6 +66,8 @@ export interface EditBatchParams<TCommand> {
  * @param index Localisation: the ROW the problem is about, 0-based in the file. A failure that is
  *     about a staged command names the command in its message and leaves this null; a command
  *     number here would tint and jump to an unrelated row.
+ * @param code The diagnostic's id, as the Problems view shows it after the message; null for a
+ *     finding no diagnostic carries.
  */
 export interface EditBatchProblemDto {
     severity: string;
@@ -79,6 +81,7 @@ export interface EditBatchProblemDto {
     key?: string | null;
     language?: string | null;
     index?: number | null;
+    code?: string | null;
 }
 
 /** @param error Why the batch could not be checked at all; the problems are then empty. */

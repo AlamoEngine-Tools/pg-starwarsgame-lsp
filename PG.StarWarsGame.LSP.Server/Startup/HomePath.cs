@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Text.RegularExpressions;
+using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Server.Startup;
 
@@ -17,7 +18,7 @@ namespace PG.StarWarsGame.LSP.Server.Startup;
 public static class HomePath
 {
     private static readonly Lazy<Regex?> OwnHome = new(() =>
-        PatternOf(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), OperatingSystem.IsWindows()));
+        PatternOf(UserHome.PersonsHome(), OperatingSystem.IsWindows()));
 
     /// <summary><paramref name="text" /> with every path under this user's home directory starting at <c>~</c>.</summary>
     public static string AsTilde(string text)

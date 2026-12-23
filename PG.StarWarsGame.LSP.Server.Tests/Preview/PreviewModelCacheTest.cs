@@ -395,6 +395,259 @@ public sealed class PreviewModelCacheTest
         Assert.Equal(0, Build(new DiskAssets()).Clear());
     }
 
+    // ── what goes by itself ──────────────────────────────────────────────────
+
+    private static string EntryOf(PreviewCachedModel? model)
+    {
+        return model!.Key + PreviewCacheEntryFormat.Extension;
+    }
+
+    private static (PreviewModelCache Cache, PreviewAssetFingerprints Fingerprints) Session(DiskAssets assets,
+        int version = PreviewModelCache.ConverterVersion)
+    {
+        var fingerprints = new PreviewAssetFingerprints(assets, new FileHelper(assets.Files));
+        return (Build(assets, version: version, fingerprints: fingerprints), fingerprints);
+    }
+
+    /// <summary>
+    ///     The key is the content, so a model saved again is another entry and the one of its old
+    ///     bytes is an entry nothing asks for. Nothing removed it: MEASURED on a large mod, 15,253
+    ///     entries and 21,104 MB over five projects, half of them a whole generation left by an older
+    ///     converter version.
+    /// </summary>
+    [Fact]
+    public void Prune_AfterAModelChanged_RemovesTheEntryOfItsOldBytes()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]);
+        var converter = new CountingConverter();
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, NoClips, converter.Convert);
+
+        assets.With(Model, [4, 5, 6, 7]);
+        fingerprints.Forget(["/mod/" + Model]);
+        var now = cache.GetOrConvert(Model, NoClips, converter.Convert);
+        var removed = cache.Prune(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, removed);
+        Assert.Equal([EntryOf(now)], Entries(assets));
+    }
+
+    [Fact]
+    public void Prune_AfterAModelWasDeleted_RemovesItsEntry()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]);
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, NoClips, new CountingConverter().Convert);
+
+        assets.Files.File.Delete("/mod/" + Model);
+        fingerprints.Forget(["/mod/" + Model]);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Empty(Entries(assets));
+    }
+
+    /// <summary>
+    ///     A twin of the same bytes found the entry and wrote none of its own (FR-12): the entry is
+    ///     the twin's as much as the first file's, and stays while either stands - in this session
+    ///     and in the next, which has only the folder to go by.
+    /// </summary>
+    [Fact]
+    public void Prune_AfterAModelWasDeleted_KeepsTheEntryItsTwinShares()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).With(Twin, [1, 2, 3]);
+        var converter = new CountingConverter();
+        var (cache, fingerprints) = Session(assets);
+        var shared = cache.GetOrConvert(Model, NoClips, converter.Convert);
+        cache.GetOrConvert(Twin, NoClips, converter.Convert);
+        assets.Files.File.Delete("/mod/" + Model);
+        fingerprints.Forget(["/mod/" + Model]);
+
+        Assert.Equal(0, cache.Prune(TestContext.Current.CancellationToken));
+        var (later, _) = Session(assets);
+        Assert.Equal(0, later.Prune(TestContext.Current.CancellationToken));
+
+        Assert.Contains(EntryOf(shared), Entries(assets));
+        Assert.Equal(shared!.Key, later.GetOrConvert(Twin, NoClips, converter.Convert)!.Key);
+        Assert.Equal(1, converter.Calls);
+    }
+
+    [Fact]
+    public void Prune_AfterBothTwinsWent_RemovesTheEntry_AndLeavesNothingBesideIt()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).With(Twin, [1, 2, 3]);
+        var converter = new CountingConverter();
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, NoClips, converter.Convert);
+        cache.GetOrConvert(Twin, NoClips, converter.Convert);
+
+        assets.Files.File.Delete("/mod/" + Model);
+        assets.Files.File.Delete("/mod/" + Twin);
+        fingerprints.Forget(["/mod/" + Model, "/mod/" + Twin]);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Empty(Entries(assets));
+    }
+
+    /// <summary>The first file changed, the twin did not: the entry of the old bytes is still the twin's.</summary>
+    [Fact]
+    public void Prune_AfterOneTwinChanged_KeepsBothEntries()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).With(Twin, [1, 2, 3]);
+        var converter = new CountingConverter();
+        var (cache, fingerprints) = Session(assets);
+        var shared = cache.GetOrConvert(Model, NoClips, converter.Convert);
+        cache.GetOrConvert(Twin, NoClips, converter.Convert);
+
+        assets.With(Model, [4, 5, 6, 7]);
+        fingerprints.Forget(["/mod/" + Model]);
+        var now = cache.GetOrConvert(Model, NoClips, converter.Convert);
+
+        Assert.Equal(0, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Contains(EntryOf(shared), Entries(assets));
+        Assert.Contains(EntryOf(now), Entries(assets));
+    }
+
+    [Fact]
+    public void Prune_AfterABakedClipChanged_RemovesTheEntryMadeWithTheOldClip()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).With(Clip, [2]);
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, OneClip, new CountingConverter().Convert);
+
+        assets.With(Clip, [3]);
+        fingerprints.Forget(["/mod/" + Clip]);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Empty(Entries(assets));
+    }
+
+    /// <summary>
+    ///     What changed while no server ran - a pull, a branch switched - is found at the next start,
+    ///     by each file's size and write time: reading every model of a project to say which changed
+    ///     would cost what the cache saves.
+    /// </summary>
+    [Fact]
+    public void Prune_InALaterSession_RemovesWhatChangedMeanwhile_KeepsTheRest_AndReadsNoModel()
+    {
+        const string other = "Data/Art/Models/Turret.alo";
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).With(other, [7, 8]);
+        var converter = new CountingConverter();
+        var (first, _) = Session(assets);
+        first.GetOrConvert(Model, NoClips, converter.Convert);
+        var kept = first.GetOrConvert(other, NoClips, converter.Convert);
+
+        assets.With(Model, [4, 5, 6, 7]);
+        var (later, _) = Session(assets);
+        var reads = assets.Reads(Model) + assets.Reads(other);
+        var removed = later.Prune(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, removed);
+        Assert.Equal([EntryOf(kept)], Entries(assets));
+        Assert.Equal(reads, assets.Reads(Model) + assets.Reads(other));
+        later.GetOrConvert(other, NoClips, converter.Convert);
+        Assert.Equal(2, converter.Calls);
+    }
+
+    [Fact]
+    public void Prune_RemovesTheEntriesOfAnotherConverterVersion()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]);
+        var (older, _) = Session(assets, 1);
+        older.GetOrConvert(Model, NoClips, new CountingConverter().Convert);
+        var (newer, _) = Session(assets, 2);
+        var now = newer.GetOrConvert(Model, NoClips, new CountingConverter().Convert);
+
+        Assert.Equal(1, newer.Prune(TestContext.Current.CancellationToken));
+        Assert.Equal([EntryOf(now)], Entries(assets));
+    }
+
+    /// <summary>An entry written before entries said what they were made from: it cannot be checked, so it goes.</summary>
+    [Fact]
+    public void Prune_RemovesAnEntryThatDoesNotSayWhatItWasMadeFrom()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]);
+        assets.Files.Directory.CreateDirectory(PreviewDir);
+        using (var file = assets.Files.File.Create(PreviewDir + "/0123abcd.aetpm"))
+        {
+            PreviewCacheEntryFormat.Write(file,
+            [
+                (PreviewCacheEntryFormat.MetadataSection, """{"animations":[],"notes":[]}"""u8.ToArray()),
+                (PreviewCacheEntryFormat.PayloadSection, new byte[] { 0x67, 0x6C, 0x54, 0x46 })
+            ]);
+        }
+
+        var (cache, _) = Session(assets);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Empty(Entries(assets));
+    }
+
+    [Fact]
+    public void Prune_RemovesAFileThatIsNoWholeEntry_AndLeavesWhatIsNoEntry()
+    {
+        var assets = new DiskAssets();
+        assets.Files.AddFile(PreviewDir + "/broken.aetpm", new MockFileData([1, 2, 3]));
+        assets.Files.AddFile(PreviewDir + "/" + PreviewCacheBuilder.MarkerFileName, new MockFileData("converter 1\n"));
+        assets.Files.AddFile(PreviewDir + "/notes.txt", new MockFileData("kept"));
+        var (cache, _) = Session(assets);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Equal([PreviewCacheBuilder.MarkerFileName, "notes.txt"], Entries(assets));
+    }
+
+    /// <summary>An archive's entry has no size or write time of its own to go by: its entry stays.</summary>
+    [Fact]
+    public void Prune_KeepsTheEntryOfAModelInAnArchive()
+    {
+        var assets = new DiskAssets().WithArchiveEntry(Model, [1, 2, 3]);
+        var (cache, _) = Session(assets);
+        var kept = cache.GetOrConvert(Model, NoClips, new CountingConverter().Convert);
+
+        Assert.Equal(0, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Equal([EntryOf(kept)], Entries(assets));
+    }
+
+    /// <summary>
+    ///     A copy over a file can leave its size and write time as they were. The file read again
+    ///     this session is known by its hash, which says what the stamp cannot.
+    /// </summary>
+    [Fact]
+    public void Prune_AfterACopyOfTheSameLengthAndWriteTime_RemovesTheOldEntry_OnceTheFileWasReadAgain()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]);
+        var converter = new CountingConverter();
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, NoClips, converter.Convert);
+
+        assets.WithSameStamp(Model, [3, 2, 1]);
+        fingerprints.Forget(["/mod/" + Model]);
+        var now = cache.GetOrConvert(Model, NoClips, converter.Convert);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+        Assert.Equal([EntryOf(now)], Entries(assets));
+    }
+
+    /// <summary>A file a lower layer also has: deleted from the mod, the path resolves to the other file.</summary>
+    [Fact]
+    public void Prune_AfterTheLooseFileWentAndAnArchivesShowsThrough_RemovesTheEntryOfTheLooseFile()
+    {
+        var assets = new DiskAssets().With(Model, [1, 2, 3]).WithArchiveEntry(Model, [9, 9]);
+        var (cache, fingerprints) = Session(assets);
+        cache.GetOrConvert(Model, NoClips, new CountingConverter().Convert);
+
+        assets.Files.File.Delete("/mod/" + Model);
+        fingerprints.Forget(["/mod/" + Model]);
+
+        Assert.Equal(1, cache.Prune(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Prune_WithNoProjectOrNoCacheYet_RemovesNothing()
+    {
+        Assert.Equal(0, Build(new DiskAssets(), false).Prune(TestContext.Current.CancellationToken));
+        Assert.Equal(0, Build(new DiskAssets()).Prune(TestContext.Current.CancellationToken));
+    }
+
     /// <summary>
     ///     The payload section is the GLB byte for byte, so a hit streams it out of the file as it is.
     /// </summary>
@@ -456,7 +709,8 @@ public sealed class PreviewModelCacheTest
 
     /// <summary>
     ///     MEASURED on a mod: 153 of 514 models are byte-identical copies of another under a
-    ///     different file name.
+    ///     different file name. The second finds the first one's entry, and a small file beside the
+    ///     entry says that it is the second one's too.
     /// </summary>
     [Fact]
     public void GetOrConvert_ForAByteIdenticalModelUnderAnotherName_SharesTheEntry()
@@ -466,11 +720,16 @@ public sealed class PreviewModelCacheTest
         var cache = Build(assets);
 
         var first = cache.GetOrConvert(Model, NoClips, converter.Convert);
+        var alone = Entries(assets);
         var second = cache.GetOrConvert(Twin, NoClips, converter.Convert);
+        cache.GetOrConvert(Twin, NoClips, converter.Convert);
 
         Assert.Equal(1, converter.Calls);
         Assert.Equal(first!.Key, second!.Key);
-        Assert.Single(Entries(assets));
+        Assert.Equal([EntryOf(first)], alone);
+        Assert.Equal([EntryOf(first), first.Key + PreviewModelCache.SharedExtension], Entries(assets));
+        Assert.Contains(Twin, assets.Files.File.ReadAllText(PreviewDir + "/" + first.Key +
+                                                            PreviewModelCache.SharedExtension));
     }
 
     [Fact]

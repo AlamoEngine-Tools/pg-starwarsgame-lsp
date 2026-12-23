@@ -39,7 +39,7 @@ public static class TupleItems
     {
         var items = new List<TupleItem>();
         var groupSize = GroupSize(tag);
-        var isListMap = tag.ValueType == XmlValueType.ListMap && tag.Slots.Count == 2;
+        var isListMap = tag is { ValueType: XmlValueType.ListMap, Slots.Count: 2 };
         if (isListMap) isKey ??= ListMapKeys.FromSchema(tag);
         var start = 0;
 
@@ -78,7 +78,7 @@ public static class TupleItems
     {
         if (tag.Slots.Count == 0) return messages.Format("TupleItems_CommaSeparatedPairs");
 
-        if (tag.ValueType == XmlValueType.ListMap && tag.Slots.Count == 2)
+        if (tag is { ValueType: XmlValueType.ListMap, Slots.Count: 2 })
             return messages.Format("TupleItems_KeysFollowedByItems", tag.Slots[0].Label, tag.Slots[1].Label);
 
         var labels = string.Join(", ", tag.Slots.Select(s => s.Label));

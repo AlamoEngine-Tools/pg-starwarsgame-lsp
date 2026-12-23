@@ -65,9 +65,9 @@ public sealed class DocumentSuppressions
         Global = global;
     }
 
-    public IReadOnlyList<SuppressionRange> Ranges { get; }
+    private IReadOnlyList<SuppressionRange> Ranges { get; }
 
-    public IReadOnlyList<SuppressionMatcher> Global { get; }
+    private IReadOnlyList<SuppressionMatcher> Global { get; }
 
     public bool IsEmpty => Ranges.Count == 0 && Global.Count == 0;
 

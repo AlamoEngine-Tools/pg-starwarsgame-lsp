@@ -17,7 +17,7 @@ namespace PG.StarWarsGame.LSP.Preview;
 ///         for art a modder is drawing rather than for the game's own textures. A reticle is a
 ///         texture like any other, so it resolves out of <c>Data/Art/Textures/</c> through the tier
 ///         chain - the workspace shadowing the expansion shadowing the base game - exactly as
-///         <see cref="GetModelTextureHandler" /> has always done.
+///         <c>GetModelTextureHandler</c> on the server has always done.
 ///     </para>
 ///     <para>
 ///         Decoded server-side to PNG rather than shipped raw. The client already decodes textures

@@ -111,7 +111,7 @@ describe("Button", () => {
                 title="Play"
                 onClick={() => undefined}
                 disabled={false}
-                disabledReason="Pick a clip below to play it"
+                disabledReason="Pick an animation below to play it"
             >
                 Play
             </Button>,

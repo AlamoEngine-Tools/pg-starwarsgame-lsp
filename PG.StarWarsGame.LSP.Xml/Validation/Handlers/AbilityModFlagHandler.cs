@@ -8,9 +8,6 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
 public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
 {
-    private static readonly HashSet<string> ValidBoolValues =
-        new(StringComparer.OrdinalIgnoreCase) { "true", "false", "yes", "no", "1", "0" };
-
     /// <summary>The enum the first field of the pair names a member of.</summary>
     public const string FlagTypeEnum = "AbilityFlagType";
 
@@ -23,7 +20,7 @@ public sealed class AbilityModFlagHandler : CommaSeparatedPairHandlerBase
     {
         var parts = SplitOnFirstComma(fact.RawValue.Trim());
         if (parts.Length != 2 || parts[0].Trim().Length == 0 ||
-            !ValidBoolValues.Contains(parts[1].Trim()))
+            !EngineBoolean.IsValid(parts[1]))
             return
             [
                 new XmlDiagnosticResult(

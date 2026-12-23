@@ -37,6 +37,9 @@ public sealed partial class RealEditSweepTest
         stack.Analyzer.DidOpen(script, original, version);
         await VanillaScriptStack.UntilAsync(() => !reports.IsEmpty, TimeSpan.FromSeconds(30));
         Assert.NotEmpty(reports);
+        // A real pause, and it stays one: the analyzer is a process of its own, which reports again
+        // while it finishes reading the folder, and the sweep below times each edit to its report. It
+        // starts once those later reports are in. No clock of this test runs in that process.
         await Task.Delay(1500, TestContext.Current.CancellationToken);
 
         var silent = new List<string>();
@@ -99,6 +102,7 @@ public sealed partial class RealEditSweepTest
         host.DidOpen(uri.ToString(), original, version);
         await VanillaScriptStack.UntilAsync(() => !reports.IsEmpty, TimeSpan.FromSeconds(30));
         Assert.NotEmpty(reports);
+        // A real pause for the analyzer's later reports, as in the sweep above.
         await Task.Delay(1500, TestContext.Current.CancellationToken);
 
         var silent = new List<string>();

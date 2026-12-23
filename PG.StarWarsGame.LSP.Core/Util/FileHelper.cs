@@ -15,7 +15,10 @@ public sealed class FileHelper : IFileHelper
 
     public IFileSystem FileSystem { get; }
 
-    /// <summary>The canonical URI for a path: separators unified, case LEFT ALONE.</summary>
+    /// <summary>
+    ///     The canonical URI for a path: separators unified, case LEFT ALONE, and <c>%</c>, <c>#</c> and
+    ///     <c>?</c> encoded. The form itself is <see cref="DocumentUris.FromPath" />'s.
+    /// </summary>
     /// <remarks>
     ///     This used to lowercase the whole path, which made every URI in the system unusable for
     ///     opening a file on a case-sensitive filesystem: the real name could not be recovered from
@@ -25,17 +28,12 @@ public sealed class FileHelper : IFileHelper
     /// </remarks>
     public string PathToFileUri(string path)
     {
-        var forward = GamePaths.Forward(path);
-        return forward.StartsWith('/') ? "file://" + forward : "file:///" + forward;
+        return DocumentUris.FromPath(path);
     }
 
     public string NormalizeUri(string pathOrUri)
     {
-        if (pathOrUri.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
-            return PathToFileUri(Uri.UnescapeDataString(pathOrUri[8..]));
-        if (pathOrUri.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
-            return PathToFileUri(Uri.UnescapeDataString(pathOrUri[7..]));
-        return PathToFileUri(pathOrUri);
+        return DocumentUris.Normalize(pathOrUri);
     }
 
     public bool UrisEqual(string a, string b)
@@ -74,15 +72,11 @@ public sealed class FileHelper : IFileHelper
 
     public string? FileUriToPath(string fileUri)
     {
-        if (string.IsNullOrEmpty(fileUri)) return null;
-        if (!fileUri.StartsWith("file://", StringComparison.OrdinalIgnoreCase)) return null;
-        var normalized = NormalizeUri(fileUri);
-        if (!normalized.StartsWith("file:///", StringComparison.Ordinal)) return null;
-        return normalized[8..].Replace('/', FileSystem.Path.DirectorySeparatorChar);
+        return DocumentUris.ToPath(fileUri, FileSystem.Path.DirectorySeparatorChar);
     }
 
     // Case-insensitive path traversal so game files with mixed case work on Linux too.
-    public string? TraverseCaseInsensitive(IFileSystem fs, string dir, string[] parts)
+    private string? TraverseCaseInsensitive(IFileSystem fs, string dir, string[] parts)
     {
         var current = dir;
         for (var i = 0; i < parts.Length; i++)

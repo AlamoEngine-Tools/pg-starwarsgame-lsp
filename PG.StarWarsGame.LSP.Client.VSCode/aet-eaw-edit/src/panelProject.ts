@@ -11,6 +11,7 @@
 //
 // Pure, so the rule is testable without a VS Code host.
 
+import type { TextDocumentShowOptions, TextEditor, Uri } from "vscode";
 import type { EditWorkspace } from "./lsp/editBatchClient";
 import type { LspGateway } from "./lsp/lspGateway";
 import type { ProjectStores } from "./stores";
@@ -28,6 +29,14 @@ export interface PanelProject {
     readonly gateway: LspGateway;
     /** Where an edit this project's server composed is applied and saved. */
     readonly edits: EditWorkspace;
+    /**
+     * Opens a file as this project sees it: the file itself, or this project's read-only view of a
+     * file another project of the window owns, so the editor checks it in the panel's project.
+     */
+    readonly show: (
+        uri: Uri,
+        options?: TextDocumentShowOptions,
+    ) => Thenable<TextEditor>;
     /** What the extension remembers between sessions, and what it keeps for this project; a panel keeps no memento of its own. */
     readonly stores: ProjectStores;
 }

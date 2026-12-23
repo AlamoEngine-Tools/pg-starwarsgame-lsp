@@ -72,8 +72,9 @@ public sealed class ModelTextureExistenceHandlerTest
         var d = Assert.Single(Sut.Handle(fact, ctx));
 
         Assert.Equal(DiagnosticLevel.Warning, d.Severity);
-        Assert.Contains("gone.tga", d.Message);
-        Assert.Contains("ev_ship.alo", d.Message);
+        Assert.Equal(
+            "Model 'ev_ship.alo' references texture 'gone.tga', which was not found in the project, its dependencies " +
+            "or the game. The name is stored in the model file.", d.Message);
     }
 
     /// <summary>
@@ -96,6 +97,7 @@ public sealed class ModelTextureExistenceHandlerTest
         Assert.Contains(@"C:\Projects\Starwars\Art\Textures\Game\p_particle_master.tga", d.Message);
         Assert.Contains("p_particle_master.tga", d.Message);
         Assert.Contains("p_engines.alo", d.Message);
+        Assert.EndsWith("The name is stored in the model file.", d.Message);
     }
 
     [Fact]
@@ -198,7 +200,7 @@ public sealed class ModelTextureExistenceHandlerTest
         Assert.Equal(DiagnosticIds.TextureIsPng, d.Id);
         Assert.Contains("ev_ship.alo", d.Message);
         Assert.Contains("'hull.png'", d.Message);
-        Assert.Contains("DDS", d.Message);
+        Assert.EndsWith("The game loads it; DDS is recommended. The name is stored in the model file.", d.Message);
     }
 
     [Fact]

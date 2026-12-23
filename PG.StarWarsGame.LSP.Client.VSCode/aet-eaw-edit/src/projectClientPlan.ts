@@ -288,7 +288,7 @@ export function phaseText(client: {
         case "starting":
             return l10n.t("Starting...");
         case "indexing":
-            return l10n.t("Indexing symbols...");
+            return l10n.t("Reading project files...");
         case "loading":
             switch (client.phase) {
                 case "translations":
@@ -370,9 +370,53 @@ export function serverWorkDoneProgress(
     }
 }
 
+/** How far a project's server is with a validation of its whole workspace. */
+export interface WorkspaceValidation {
+    done: number;
+    total: number;
+}
+
+/** What a server says about that validation, with `aet/workspaceValidation`. */
+export interface WorkspaceValidationProgress {
+    /** `running` while files are being validated, `ended` when the validation has stopped. */
+    state: string;
+    done: number;
+    total: number;
+}
+
+/**
+ * What a project holds of its server's validation: the count while it runs, nothing once it has
+ * ended.
+ *
+ * A notification of our own rather than the server's work-done progress, which never reaches the
+ * screen (see {@link serverWorkDoneProgress}): the count goes to the one status item, where the
+ * server's other background work is named. A validation cannot be cancelled, so it needs no
+ * notification with a button, as the preview's cache build has.
+ */
+export function validationFrom(
+    progress: WorkspaceValidationProgress,
+): WorkspaceValidation | undefined {
+    return progress.state === "running"
+        ? { done: progress.done, total: progress.total }
+        : undefined;
+}
+
+/** The words for a validation that runs. */
+export function validationText(validation: WorkspaceValidation): string {
+    return l10n.t(
+        "Validating {0} of {1} files",
+        validation.done,
+        validation.total,
+    );
+}
+
 /**
  * The status bar text. One client names its own phase; several count the projects ready, name
- * the phase of the first one still busy, and name any that failed or stopped.
+ * the phase of the first one still busy, and name any that failed or stopped. A ready project that
+ * validates its workspace says how far it is; several are added up, since the bar has one item.
+ *
+ * @param noProjectFile The one client serves a mod folder without a project file: once it is
+ * ready the text says so, for as long as that lasts.
  */
 export function statusText(
     clients: readonly {
@@ -380,28 +424,48 @@ export function statusText(
         state: ClientState;
         phase?: LoadingPhase;
         gag?: string;
+        validation?: WorkspaceValidation;
     }[],
+    noProjectFile = false,
 ): string {
+    const validating = clients.flatMap((c) =>
+        c.state === "ready" && c.validation !== undefined ? [c.validation] : [],
+    );
+    const validation =
+        validating.length > 0
+            ? l10n.t(
+                  "EaWEdit: {0}",
+                  validationText({
+                      done: validating.reduce((sum, v) => sum + v.done, 0),
+                      total: validating.reduce((sum, v) => sum + v.total, 0),
+                  }),
+              )
+            : undefined;
     if (clients.length === 1) {
         switch (clients[0].state) {
             case "starting":
-                return "$(loading~spin) " + l10n.t("EaWEdit LSP: Starting...");
+                return "$(loading~spin) " + l10n.t("EaWEdit: Starting...");
             case "indexing":
                 return (
                     "$(loading~spin) " +
-                    l10n.t("EaWEdit LSP: Indexing symbols...")
+                    l10n.t("EaWEdit: Reading project files...")
                 );
             case "loading":
                 return (
                     "$(loading~spin) " +
-                    l10n.t("EaWEdit LSP: {0}", phaseText(clients[0]) ?? "")
+                    l10n.t("EaWEdit: {0}", phaseText(clients[0]) ?? "")
                 );
             case "failed":
-                return "$(error) " + l10n.t("EaWEdit LSP: Failed to start");
+                return "$(error) " + l10n.t("EaWEdit: Failed to start");
             case "stopped":
-                return "$(circle-slash) " + l10n.t("EaWEdit LSP: Stopped");
+                return "$(circle-slash) " + l10n.t("EaWEdit: Stopped");
             default:
-                return "$(check) EaWEdit LSP";
+                if (validation !== undefined) {
+                    return "$(loading~spin) " + validation;
+                }
+                return noProjectFile
+                    ? "$(warning) " + l10n.t("EaWEdit: No project file")
+                    : "$(check) EaWEdit";
         }
     }
 
@@ -423,24 +487,31 @@ export function statusText(
         stopped > 0 ? l10n.t("{0} stopped", stopped) : undefined,
     ].filter((p) => p !== undefined);
     const icon =
-        failed > 0 ? "$(error)" : busy > 0 ? "$(loading~spin)" : "$(check)";
+        failed > 0
+            ? "$(error)"
+            : busy > 0 || validation !== undefined
+              ? "$(loading~spin)"
+              : "$(check)";
     // The first busy project's phase, so a reader sees what the wait is for.
     const phase = busy > 0 ? phaseText(busyClients[0]) : undefined;
     const counted =
-        ready === clients.length
-            ? l10n.t("EaWEdit LSP: {0} projects ready", ready)
-            : phase !== undefined
-              ? l10n.t(
-                    "EaWEdit LSP: {0} of {1} projects ready - {2}",
-                    ready,
-                    clients.length,
-                    phase,
-                )
-              : l10n.t(
-                    "EaWEdit LSP: {0} of {1} projects ready",
-                    ready,
-                    clients.length,
-                );
+        // A project still starting is named first; a validation is what the ready ones do meanwhile.
+        busy === 0 && validation !== undefined
+            ? validation
+            : ready === clients.length
+              ? l10n.t("EaWEdit: {0} projects ready", ready)
+              : phase !== undefined
+                ? l10n.t(
+                      "EaWEdit: {0} of {1} projects ready - {2}",
+                      ready,
+                      clients.length,
+                      phase,
+                  )
+                : l10n.t(
+                      "EaWEdit: {0} of {1} projects ready",
+                      ready,
+                      clients.length,
+                  );
     return [`${icon} ${counted}`, ...problems].join(", ");
 }
 

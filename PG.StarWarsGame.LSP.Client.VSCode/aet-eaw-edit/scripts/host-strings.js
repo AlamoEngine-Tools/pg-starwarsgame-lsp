@@ -400,6 +400,19 @@ function isMessageSite(site) {
     return ts.isCallExpression(parent) && calleeName(parent) === "sentence";
 }
 
+/** Calls whose third argument is a context the gateway shows after "EaWEdit: ". */
+const CONTEXT_CALLS = new Set(["executeCommand", "requestOrReport"]);
+
+/** A request's or a command's context: shown after "EaWEdit: ", where the rules want a capital. */
+function isAfterColonSite(site) {
+    const parent = site.parent;
+    return (
+        ts.isCallExpression(parent) &&
+        CONTEXT_CALLS.has(calleeName(parent)) &&
+        parent.arguments.indexOf(site) === 2
+    );
+}
+
 const isCatalogueCall = (node, tree) =>
     ts.isCallExpression(node) && /(^|\.)l10n\.t$/.test(node.expression.getText(tree));
 
@@ -506,6 +519,7 @@ function catalogueCalls(file, source = fs.readFileSync(file, "utf8")) {
                 text: node.arguments[0].text,
                 label: isLabelSite(site, tree),
                 message: isMessageSite(site),
+                afterColon: isAfterColonSite(site),
             });
         }
         ts.forEachChild(node, visit);

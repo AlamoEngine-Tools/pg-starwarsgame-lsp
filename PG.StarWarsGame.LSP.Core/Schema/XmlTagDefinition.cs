@@ -80,10 +80,10 @@ public record XmlTagDefinition
     /// </remarks>
     public IReadOnlyList<string> AllowedValues { get; init; } = [];
 
-    /// <summary>Locale → description text (e.g. "en" → "Max hit points…").</summary>
+    /// <summary>Locale -> description text (e.g. "en" -> "Max hit points...").</summary>
     public IReadOnlyDictionary<string, string> Description { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Locale → secondary caveat text (e.g. "en" → "Deprecated; use Foo instead.").</summary>
+    /// <summary>Locale -> secondary caveat text (e.g. "en" -> "Deprecated; use Foo instead.").</summary>
     public IReadOnlyList<SchemaNote> Notes { get; init; } = [];
 
     /// <summary>If true, this tag may appear more than once under the same parent element; the engine merges all occurrences.</summary>

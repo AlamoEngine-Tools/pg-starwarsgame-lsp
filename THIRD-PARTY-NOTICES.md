@@ -9,8 +9,14 @@ generated in CI on every pull request and attached to each GitHub release:
 - `PG.StarWarsGame.LSP.Server-<version>-win-x64.sbom.spdx.json` - the language server (inside the VSIX)
 - `aet-eaw-edit-<version>.sbom.spdx.json` - the VS Code extension
 
-Those files are the authoritative dependency list. This document covers the components whose license
-terms ask for specific acknowledgement, or where the terms are conditional on how we use them.
+Those files are the authoritative dependency list. The package the Marketplace serves does not hold
+them, so its `ThirdPartyNotices.txt` is completed from them when the package is built: every
+component of both SBOMs with its licence, and the licence text each package ships
+(`scripts/third-party-notices.js`; `scripts/check-vsix.ps1` fails a package whose notices miss one).
+The licence and the third-party notices of the .NET runtime inside the server ship as
+`server/dotnet/LICENSE.TXT` and `server/dotnet/THIRD-PARTY-NOTICES.TXT`. This document covers the
+components whose license terms ask for specific acknowledgement, or where the terms are conditional
+on how we use them.
 
 ---
 

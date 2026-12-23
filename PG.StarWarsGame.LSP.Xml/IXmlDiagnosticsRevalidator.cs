@@ -5,6 +5,6 @@ namespace PG.StarWarsGame.LSP.Xml;
 
 public interface IXmlDiagnosticsRevalidator
 {
-    Task RevalidateWorkspaceAsync(CancellationToken ct);
+    // ReSharper disable once UnusedParameter.Global - an async member takes its cancellation, used or not.
     Task RevalidateDocumentAsync(string uri, CancellationToken ct);
 }

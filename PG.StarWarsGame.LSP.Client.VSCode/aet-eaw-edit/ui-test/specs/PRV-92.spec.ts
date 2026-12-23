@@ -29,19 +29,32 @@ async function inGameObjects<T>(read: () => Promise<T>): Promise<T> {
     });
 }
 
+/**
+ * Takes back a pin of either pill. The pins are the project's, kept in the workspace every other spec opens:
+ * one left behind starts their lists narrowed.
+ */
+async function unpinAll(): Promise<void> {
+    await inGameObjects(async () => {
+        if ((await pinRow("Origin"))?.pressed) {
+            await pressPinRow("Origin");
+        }
+        if ((await pinRow("Behaves like"))?.pressed) {
+            await pressPinRow("Behaves like");
+        }
+    });
+    await closeAll();
+}
+
 describe("PRV-92", () => {
     before(async () => {
         await serverReady();
         // A pin left by an earlier run is taken back first.
-        await inGameObjects(async () => {
-            if ((await pinRow("Origin"))?.pressed) {
-                await pressPinRow("Origin");
-            }
-            if ((await pinRow("Behaves like"))?.pressed) {
-                await pressPinRow("Behaves like");
-            }
-        });
-        await closeAll();
+        await unpinAll();
+    });
+
+    // And again when a test failed before taking its own back.
+    after(async () => {
+        await unpinAll();
     });
 
     it("pins an Origin pick for the project, starts every list at it, and goes back to it", async () => {

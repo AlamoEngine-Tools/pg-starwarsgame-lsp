@@ -26,6 +26,8 @@ export const GET_SYMBOL_OUTLINE = "aet/getSymbolOutline";
 export const GET_SYMBOL_PAGE = "aet/getSymbolPage";
 export const GET_SYMBOL_NODE = "aet/getSymbolNode";
 export const GET_SYMBOL_PREVIEW = "aet/getSymbolPreview";
+/** One tile of an entry's page that the page left pending: its problems, which cost more than the page. */
+export const GET_SYMBOL_PREVIEW_TILE = "aet/getSymbolPreviewTile";
 /** Keeps a person's layout of a preview page, or resets the page to its default (#347). */
 export const SET_TILE_LAYOUT = "aet/setTileLayout";
 /** The project's view state, which keeps the search pills' pins (#381). */
@@ -33,7 +35,7 @@ export const GET_VIEW_STATE = "aet/getViewState";
 export const SET_VIEW_PIN = "aet/setViewPin";
 
 /**
- * The requests the panel's webview may have relayed to its server, and no other: its own four, the
+ * The requests the panel's webview may have relayed to its server, and no other: its own five, the
  * view state its pins are kept in, and the encyclopedia card an object's preview embeds.
  */
 export const MOD_BROWSER_METHODS: readonly RequestMethod[] = [
@@ -41,6 +43,7 @@ export const MOD_BROWSER_METHODS: readonly RequestMethod[] = [
     GET_SYMBOL_PAGE,
     GET_SYMBOL_NODE,
     GET_SYMBOL_PREVIEW,
+    GET_SYMBOL_PREVIEW_TILE,
     SET_TILE_LAYOUT,
     GET_VIEW_STATE,
     SET_VIEW_PIN,
@@ -115,11 +118,13 @@ export interface SymbolSpot {
     column: number;
 }
 
-/** Where a definition starts. */
+/** Where a definition or a problem starts. */
 export interface SymbolLocation {
     uri: string;
     /** Zero-based. */
     line: number;
+    /** Zero-based; where a problem starts on its line, absent for a definition. */
+    column?: number;
 }
 
 export interface GetSymbolNodeResult {
@@ -127,8 +132,6 @@ export interface GetSymbolNodeResult {
     relations: SymbolRelation[];
     /** Where the definition the game uses is; null for one no text file of the project defines. */
     location?: SymbolLocation | null;
-    /** The object this one is a variant of. */
-    variantOf?: string | null;
     /** What can be done with the entry - the code lens set - each with why when it cannot. */
     actions?: SymbolAction[];
     /** Opening the entry into its preview; its reason is `noPreview` where its type has none. */
@@ -209,9 +212,23 @@ export type LayoutTile = LayoutTilePart;
 
 /**
  * The states a tile is in (#347): it has content, applies and is empty, does not apply, or is a saved
- * layout's tile whose kind the page no longer has.
+ * layout's tile whose kind the page no longer has. A pending tile is filled by a request of its own
+ * (`aet/getSymbolPreviewTile`): a definition's problems take its whole file's diagnostics.
  */
-export type PreviewTileState = "content" | "empty" | "outOfScope" | "removed";
+export type PreviewTileState =
+    "content" | "empty" | "outOfScope" | "removed" | "pending";
+
+/** One tile of an entry's page, by its id in the page's layout. */
+export interface GetSymbolPreviewTileParams {
+    page: string;
+    id: string;
+    tile: string;
+}
+
+/** The tile filled; null where the entry is gone. */
+export interface GetSymbolPreviewTileResult {
+    tile?: PreviewTile | null;
+}
 
 /** Keeps `layout` as the person's layout of `page`; a null layout resets the page to its default. */
 export interface SetTileLayoutParams {
@@ -223,7 +240,6 @@ export interface SetTileLayoutParams {
 export interface SetTileLayoutResult {
     layout: TileLayout;
     newTiles: string[];
-    removedTiles: string[];
 }
 
 /** One tile, placed and sized in grid cells; which members it fills depends on its kind. */

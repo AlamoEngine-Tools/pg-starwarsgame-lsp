@@ -4,7 +4,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isModFolder, offersProject, projectOfferDue } from "./modLayout";
+import {
+    isModFolder,
+    offersProject,
+    projectFileMissing,
+    projectOfferDue,
+} from "./modLayout";
 
 function tree(directories: Record<string, string[]>) {
     return (directory: string) => directories[directory];
@@ -163,6 +168,51 @@ describe("projectOfferDue", () => {
     it("is not due for a folder that is not offered a project", () => {
         assert.equal(
             projectOfferDue("c:/notes", tree({ "c:/notes": [] }), none, []),
+            false,
+        );
+    });
+});
+
+/** What the status bar says for as long as it lasts: the offer's notification leaves the screen by itself. */
+describe("projectFileMissing", () => {
+    // The shape of a folder as reported: spaces in its path, Data/Xml, tools beside Data, no modinfo.json.
+    const mod = "d:/Mods/Mod at War/Mod/legacy-mod";
+    const dirs = tree({
+        [mod]: [".git", "Backups", "bin", "Data", "Documentation"],
+        [`${mod}/Data`]: [
+            "Art",
+            "Audio",
+            "RESOURCES",
+            "Scripts",
+            "Text",
+            "Xml",
+        ],
+    });
+    const tools = files({
+        [mod]: ["AloViewer.exe", "ParticleEditor.exe", "Build.bat"],
+    });
+
+    it("holds for a mod folder without a project file", () => {
+        assert.equal(projectFileMissing(mod, dirs, tools, []), true);
+    });
+
+    it("no longer holds once the folder was declined for good, in any spelling", () => {
+        assert.equal(projectFileMissing(mod, dirs, tools, [mod]), false);
+        assert.equal(
+            projectFileMissing(mod, dirs, tools, [
+                "D:\\mods\\mod at war\\mod\\legacy-mod",
+            ]),
+            false,
+        );
+    });
+
+    it("does not hold for the game's folder or for a folder that is no mod", () => {
+        assert.equal(
+            projectFileMissing(mod, dirs, files({ [mod]: ["swfoc.exe"] }), []),
+            false,
+        );
+        assert.equal(
+            projectFileMissing("c:/notes", tree({ "c:/notes": [] }), none, []),
             false,
         );
     });

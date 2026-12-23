@@ -2,9 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
@@ -15,7 +13,6 @@ public sealed class LuaTransitiveRequireResolverTest
     private const string UriB = "file:///mod/data/scripts/library/b.lua";
     private const string UriC = "file:///mod/data/scripts/library/c.lua";
     private const string UriD = "file:///mod/data/scripts/library/d.lua";
-    private static readonly IFileHelper s_fileHelper = new FileHelper(new MockFileSystem());
 
     // Build a DocumentIndex whose RequireArgs are set to the provided raw args.
     private static DocumentIndex MakeDoc(string uri, params string[] requireArgs)
@@ -37,7 +34,7 @@ public sealed class LuaTransitiveRequireResolverTest
         IReadOnlySet<string> seeds,
         IReadOnlyDictionary<string, DocumentIndex> docs)
     {
-        return LuaTransitiveRequireResolver.GetTransitiveDependencies(seeds, docs, s_fileHelper);
+        return LuaTransitiveRequireResolver.GetTransitiveDependencies(seeds, docs);
     }
 
     private static HashSet<string> Seeds(params string[] uris)
@@ -63,7 +60,7 @@ public sealed class LuaTransitiveRequireResolverTest
         Assert.Equal([UriA], result, StringComparer.OrdinalIgnoreCase);
     }
 
-    // ── 3. linear chain A→B→C (seeds={B}) ────────────────────────────────────
+    // ── 3. linear chain A->B->C (seeds={B}) ────────────────────────────────────
 
     [Fact]
     public void LinearChain_IncludesAllTransitiveUris()
@@ -79,7 +76,7 @@ public sealed class LuaTransitiveRequireResolverTest
         Assert.Equal(2, result.Count);
     }
 
-    // ── 4. cycle: B→A and A→B ────────────────────────────────────────────────
+    // ── 4. cycle: B->A and A->B ────────────────────────────────────────────────
 
     [Fact]
     public void Cycle_DoesNotInfiniteLoop_ReturnsBothUris()
@@ -95,7 +92,7 @@ public sealed class LuaTransitiveRequireResolverTest
         Assert.Equal(2, result.Count);
     }
 
-    // ── 5. diamond: seeds={B,D}, B→C, D→C ────────────────────────────────────
+    // ── 5. diamond: seeds={B,D}, B->C, D->C ────────────────────────────────────
 
     [Fact]
     public void Diamond_SharedTransitiveDep_AppearsOnce()
@@ -121,7 +118,7 @@ public sealed class LuaTransitiveRequireResolverTest
         var docs = MakeDocs(
             (UriB, MakeDoc(UriB, "nonexistent_module_xyz")));
 
-        // "nonexistent_module_xyz.lua" is not in any workspace URI → resolve returns null
+        // "nonexistent_module_xyz.lua" is not in any workspace URI -> resolve returns null
         var result = Resolve(Seeds(UriB), docs);
 
         Assert.Equal([UriB], result, StringComparer.OrdinalIgnoreCase);

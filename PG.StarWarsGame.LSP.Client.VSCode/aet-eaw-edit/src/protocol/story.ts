@@ -31,7 +31,6 @@ export interface StoryLuaScriptDto {
 export interface StoryBattleDto {
     key: string;
     label: string;
-    entryEventIds: string[];
     rank: number;
     /**
      * The battle's plot files as its tactical manifest lists them, each with the document it
@@ -49,11 +48,6 @@ export interface StoryFactionDto {
     luaScripts: StoryLuaScriptDto[];
     /** Absent from an older server; treat as none. */
     battles?: StoryBattleDto[] | null;
-    /**
-     * The faction's `AI_Player_Control` player type as written (`BasicEmpire`, `None`, `Human`, ...);
-     * null when the campaign has no pair for it.
-     */
-    control?: string | null;
 }
 
 /** `set` is the Campaign_Set this campaign belongs to; null when it declares none. */
@@ -61,20 +55,6 @@ export interface StoryCampaignDto {
     name: string;
     factions: StoryFactionDto[];
     set?: string | null;
-    /** `Starting_Active_Player` - the faction the human plays; null when the campaign names none. */
-    playerFaction?: string | null;
-    /** The document declaring the campaign; null when it is not openable (baseline or unindexed). */
-    definitionUri?: string | null;
-    /** 0-based line of the `<Campaign>` element in `definitionUri`. */
-    definitionLine?: number | null;
-    /**
-     * 0-based line of the `Campaign_Set` value in `definitionUri`: where a rename of the set is
-     * asked. Null when the campaign declares no set, and when its definition is not the project's
-     * to write - the game's, or a dependency's.
-     */
-    setLine?: number | null;
-    /** 0-based column of that value; null whenever `setLine` is. */
-    setColumn?: number | null;
 }
 
 export interface GetStoryPlotsResult {
@@ -402,16 +382,14 @@ export interface StorySimWorldDto {
     tech: StorySimFlagDto[];
     credits: StorySimFlagDto[];
     era?: string | null;
-    counters: StorySimFlagDto[];
     objectives: string[];
 }
 
 export interface StorySimStateDto {
     running: boolean;
-    /** Ticks run so far; one tick is `clockStepSeconds` of story time. */
+    /** Ticks run so far, each a second of story time. */
     tick: number;
     clock: number;
-    clockStepSeconds: number;
     flags: StorySimFlagDto[];
     nodes: StorySimNodeStateDto[];
     interventions: StorySimInterventionDto[];

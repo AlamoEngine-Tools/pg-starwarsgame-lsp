@@ -55,6 +55,6 @@ public static class ListMapKeys
 
     private static TupleSlotDefinition? KeySlot(XmlTagDefinition tag)
     {
-        return tag.ValueType == XmlValueType.ListMap && tag.Slots.Count > 0 ? tag.Slots[0] : null;
+        return tag is { ValueType: XmlValueType.ListMap, Slots.Count: > 0 } ? tag.Slots[0] : null;
     }
 }

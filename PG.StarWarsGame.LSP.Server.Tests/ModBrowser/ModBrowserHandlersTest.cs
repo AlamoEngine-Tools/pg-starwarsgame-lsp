@@ -98,8 +98,8 @@ public sealed class ModBrowserHandlersTest
 
         Assert.Equal(
         [
-            SymbolOutlines.GameData, SymbolOutlines.Assets, SymbolOutlines.Scripts, SymbolOutlines.Schema,
-            SymbolOutlines.Localisation, SymbolOutlines.Story
+            SymbolOutlines.GameData, SymbolOutlines.Story, SymbolOutlines.Scripts, SymbolOutlines.Assets,
+            SymbolOutlines.Localisation, SymbolOutlines.Schema
         ], outline.Outlines);
     }
 }

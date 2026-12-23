@@ -27,12 +27,19 @@ public interface IStartupGate
     ///     Runs <paramref name="action" /> immediately when the gate is open; otherwise buffers it
     ///     for replay during <see cref="OpenAsync" /> and returns without running it.
     /// </summary>
-    Task RunOrBufferAsync(Func<CancellationToken, Task> action, CancellationToken ct);
+    /// <param name="name">
+    ///     What the action is, for the log: the method of the notification it handles. A buffered
+    ///     action has no caller left to report a failure to, so the gate reports it under this name.
+    /// </param>
+    /// <param name="action">The work to run now or at the replay.</param>
+    /// <param name="ct">Cancels an action that runs at once. A replayed action is not cancelled.</param>
+    Task RunOrBufferAsync(string name, Func<CancellationToken, Task> action, CancellationToken ct);
 
     /// <summary>
     ///     Drains all buffered actions in arrival order, then opens the gate. Actions enqueued while
     ///     draining are replayed after the originally-buffered ones. Idempotent: a second call is a
-    ///     no-op and never re-runs already-drained actions.
+    ///     no-op and never re-runs already-drained actions. An action that fails is logged under its
+    ///     name and the drain goes on: the gate opens whatever the buffered actions did.
     /// </summary>
     Task OpenAsync();
 }

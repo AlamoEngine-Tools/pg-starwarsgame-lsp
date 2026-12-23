@@ -1,0 +1,16 @@
+{
+  "_type": "aetswg.ModProject",
+  "_typeVersion": "aetswg-1.1.0",
+  "name": "Reload Mod",
+  "game": "foc",
+  "directories": {
+    "xml": [
+      "data/xml"
+    ]
+  },
+  "projectReferences": [
+    {
+      "path": "../Library/library.pgproj"
+    }
+  ]
+}

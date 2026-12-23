@@ -13,9 +13,9 @@ namespace PG.StarWarsGame.LSP.Core.Util;
 /// </summary>
 public static class DocumentLanguages
 {
-    public const string Xml = "xml";
+    private const string Xml = "xml";
     public const string Lua = "lua";
-    public const string PlainText = "plaintext";
+    private const string PlainText = "plaintext";
 
     /// <summary>The language id for <paramref name="uriOrPath" />; plain text for anything unknown.</summary>
     public static string LanguageIdOf(string uriOrPath)

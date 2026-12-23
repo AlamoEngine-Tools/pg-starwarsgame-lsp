@@ -14,6 +14,7 @@ public sealed class LuaDebugSession : ILuaDebugSession
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan GoodbyeTimeout = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
     private readonly HashSet<int> _attached = [];
     private readonly SemaphoreSlim _commands = new(1, 1);
 
@@ -83,8 +84,6 @@ public sealed class LuaDebugSession : ILuaDebugSession
             }
         }
     }
-
-    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     public event Action<ScriptSuspendedMessage>? Suspended;
 
@@ -415,7 +414,14 @@ public sealed class LuaDebugSession : ILuaDebugSession
         if (scriptId == -1 && threadId == -1)
             return;
         if (scriptId < 0)
+        {
+            // The editor sets a breakpoint for every script on every thread, or for one script.
+            _logger.LogWarning(
+                "A breakpoint was asked for script {Script} on thread {Thread}: every script takes thread -1 only",
+                scriptId, threadId);
             throw new LuaDebugStateException(new CatalogueText("LuaDebugSession_SourceWideBreakpointNeedsThread"));
+        }
+
         RequireKnownScript(scriptId);
         lock (_gate)
         {

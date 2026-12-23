@@ -349,17 +349,17 @@ public sealed class StoryParamValueProposalProviderTest
     [InlineData(XmlValueType.Int)]
     [InlineData(XmlValueType.Float)]
     [InlineData(XmlValueType.FloatVector3)]
-    [InlineData(XmlValueType.NameReference)] // no ObjectType set → no proposals
+    [InlineData(XmlValueType.NameReference)] // no ObjectType set -> no proposals
     public void GetProposals_ScalarOrUnconstrainedRef_ReturnsEmpty(XmlValueType valueType)
     {
         var sut = new StoryParamValueProposalProvider();
-        // For NameReference with null ObjectType: no filter → empty
+        // For NameReference with null ObjectType: no filter -> empty
         var param = new ParamDefinition { Position = 0, ValueType = valueType };
 
         Assert.Empty(sut.GetProposals(param, "", GameIndex.Empty));
     }
 
-    // ── Null param → empty ───────────────────────────────────────────────────
+    // ── Null param -> empty ───────────────────────────────────────────────────
 
     [Fact]
     public void GetProposals_NullParam_ReturnsEmpty()

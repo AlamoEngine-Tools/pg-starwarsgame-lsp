@@ -39,7 +39,7 @@ public enum StoryEdgeKind
     Tactical,
     Flag,
 
-    /// <summary>Reserved: XML ↔ Lua couplings; produced once the Lua artifacts exist (Issue 3).</summary>
+    /// <summary>Reserved: the couplings between XML and Lua; produced once the Lua artifacts exist (Issue 3).</summary>
     LuaLink,
 
     /// <summary>
@@ -114,7 +114,4 @@ public sealed record StoryGraphProblem(
 public sealed record StoryGraph(
     IReadOnlyList<StoryNode> Nodes,
     IReadOnlyList<StoryEdge> Edges,
-    IReadOnlyList<StoryGraphProblem> Problems)
-{
-    public static readonly StoryGraph Empty = new([], [], []);
-}
+    IReadOnlyList<StoryGraphProblem> Problems);

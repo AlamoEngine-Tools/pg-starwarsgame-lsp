@@ -54,9 +54,9 @@ public sealed class XmlInlayHintProviderRegistrationTest
     public void Registered_provider_count_is_locked()
     {
         // Update deliberately whenever a provider is added or removed.
-        // 3 → 4: VariantOverrideInlayHintProvider added - clickable "overrides"/"merges" marker
+        // 3 -> 4: VariantOverrideInlayHintProvider added - clickable "overrides"/"merges" marker
         // navigating to the displaced tag (#73).
-        // 4 → 5: BoneModelInlayHintProvider added - "model.alo::" prefix on bone/mesh references.
+        // 4 -> 5: BoneModelInlayHintProvider added - "model.alo::" prefix on bone/mesh references.
         const int expectedProviderCount = 5;
 
         Assert.Equal(expectedProviderCount, RegisteredProviderTypes().Count);

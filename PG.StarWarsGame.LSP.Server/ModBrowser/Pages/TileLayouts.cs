@@ -28,7 +28,7 @@ public sealed record MergedTileLayout(
 public static class TileLayouts
 {
     /// <summary>The most columns a page may have.</summary>
-    public const int MaxColumns = 12;
+    private const int MaxColumns = 12;
 
     /// <summary>The layout <paramref name="page" /> is drawn with, given the layout the person saved for it.</summary>
     public static MergedTileLayout Merge(PreviewPage page, TileLayout? saved)

@@ -151,19 +151,19 @@ async function main(): Promise<void> {
     const fieldTag = document.getElementById("field");
     if (fieldTag !== null) {
         const {field, textures, wind, intensity} = JSON.parse(fieldTag.textContent!) as {
-            field: Parameters<PreviewViewport["addParticleSystem"]>[1];
+            field: Parameters<PreviewViewport["particles"]["addParticleSystem"]>[1];
             textures: Record<string, { format: string; data: string }>;
             wind: { heading: number; speed: number } | null;
             intensity: number | null;
         };
-        viewport.addParticleSystem("probe", field, {origin: "gameplay"});
+        viewport.particles.addParticleSystem("probe", field, {origin: "gameplay"});
         if (wind !== null) {
-            viewport.setWind(wind.heading, wind.speed);
+            viewport.particles.setWind(wind.heading, wind.speed);
             log(`wind from ${wind.heading} deg at ${wind.speed}`);
         }
         if (intensity !== null) {
-            viewport.setWeatherIntensity(intensity);
-            log(`weather intensity ${intensity}, weather in scene ${viewport.hasWeather()}`);
+            viewport.particles.setWeatherIntensity(intensity);
+            log(`weather intensity ${intensity}, weather in scene ${viewport.particles.hasWeather()}`);
         }
         for (const [name, {format, data}] of Object.entries(textures)) {
             if (format !== "dds") {
@@ -171,12 +171,12 @@ async function main(): Promise<void> {
                 continue;
             }
             const {texture, summary} = decodeDds(data);
-            viewport.setParticleTexture(name, texture);
+            viewport.particles.setParticleTexture(name, texture);
             log(`texture ${name}: ${summary}`);
         }
         log(`system ${field.name}: ${field.emitters.map((e) => `${e.name} ${e.properties.blendMode} ${e.colorTexture}/${e.normalTexture ?? "-"}`).join("; ")}`);
     } else {
-        viewport.addParticleSystem(
+        viewport.particles.addParticleSystem(
             "probe",
             testSystem([
                 emitter({
@@ -193,8 +193,8 @@ async function main(): Promise<void> {
             ]),
             {origin: "gameplay"},
         );
-        viewport.setParticleTexture("p_particle_master.tga", flat([255, 200, 120, 255]));
-        viewport.setParticleTexture("flat_n.tga", flat([128, 128, 255, 255]));
+        viewport.particles.setParticleTexture("p_particle_master.tga", flat([255, 200, 120, 255]));
+        viewport.particles.setParticleTexture("flat_n.tga", flat([128, 128, 255, 255]));
         log("system: synthetic bump emitter, flat textures");
     }
 
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
     // the shader comes back from the host after the system has started.
     await frames(inner, 40);
 
-    for (const name of viewport.shaderNames()) {
+    for (const name of viewport.materials.shaderNames()) {
         const source = read(name);
         if (source === null) {
             log(`no source for ${name}`);
@@ -211,12 +211,12 @@ async function main(): Promise<void> {
         const technique = selectTechnique(parseFxManifest(source));
         const pass = technique?.passes[0];
         if (pass !== undefined) {
-            viewport.applyShaderState(name, materialStateFrom(pass));
+            viewport.materials.applyShaderState(name, materialStateFrom(pass));
         }
         const result = translateEffect(source, read);
         log(`${name}: refusal=${result.refusal ?? "none"} missing=${JSON.stringify(result.missingIncludes)}`);
         if (result.effect !== null) {
-            viewport.applyTranslatedEffect(name, result.effect);
+            viewport.materials.applyTranslatedEffect(name, result.effect);
         }
     }
     await frames(inner, 2);
@@ -239,12 +239,12 @@ async function main(): Promise<void> {
     pose();
     describeMesh(inner, "translated");
     log(`TRANSLATED: ${readback(inner)}`);
-    viewport.setTranslatedShaders(false);
+    viewport.materials.setTranslatedShaders(false);
     inner.loop();
     pose();
     describeMesh(inner, "hand");
     log(`HAND:       ${readback(inner)}`);
-    viewport.setTranslatedShaders(true);
+    viewport.materials.setTranslatedShaders(true);
     inner.loop();
     pose();
     describeMesh(inner, "translated again");

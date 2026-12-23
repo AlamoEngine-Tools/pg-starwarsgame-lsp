@@ -11,6 +11,7 @@ import * as vscode from "vscode";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { heldBack, reportSave } from "./editBatchReport";
 import { EditBatchClient, type EditBatchSave } from "./lsp/editBatchClient";
+import { serverNotRunning } from "./lsp/lspGateway";
 import { refusedSave } from "./saveRefusal";
 import { pathKey, samePath } from "./pathKey";
 import { LocalisationPanelState } from "./shared/localisationPanelState";
@@ -33,6 +34,7 @@ import {
     LOC_CATEGORY,
 } from "./protocol";
 import { notifyError, notifyInfo, notifyWarning } from "./notify";
+import type { ConvertibleFormat } from "./shared/localisationFormats";
 import { sentence, writtenElsewhere } from "./shared/messageText";
 
 /**
@@ -288,15 +290,16 @@ export class LocalisationSession {
             if (!outcome.ok) {
                 this._owner.post({
                     type: "error",
-                    message: sentence(
+                    message:
                         outcome.reason === "offline"
-                            ? vscode.l10n.t("LSP server is not running.")
-                            : vscode.l10n.t(
-                                  "Cannot read {0}: {1}",
-                                  basename(filePath),
-                                  outcome.message,
+                            ? serverNotRunning()
+                            : sentence(
+                                  vscode.l10n.t(
+                                      "Cannot read {0}: {1}",
+                                      basename(filePath),
+                                      outcome.message,
+                                  ),
                               ),
-                    ),
                 });
                 return;
             }
@@ -428,7 +431,9 @@ export class LocalisationSession {
      * Delegated to the command rather than requested here, so the palette entry and this button are
      * the same code path - including how the outcome is reported.
      */
-    private async _convertFormat(targetFormat: string): Promise<void> {
+    private async _convertFormat(
+        targetFormat: ConvertibleFormat,
+    ): Promise<void> {
         await vscode.commands.executeCommand(
             "aet-eaw-edit.lsp.convertLocalisationFormat",
             {
@@ -544,7 +549,7 @@ export class LocalisationSession {
             void notifyWarning(
                 sentence(
                     vscode.l10n.t(
-                        "EaWEdit LSP: Server is not running; the edits are still staged.",
+                        'EaWEdit is not running, so the changes stay staged. The command "EaWEdit: Restart" starts it.',
                     ),
                 ),
             );

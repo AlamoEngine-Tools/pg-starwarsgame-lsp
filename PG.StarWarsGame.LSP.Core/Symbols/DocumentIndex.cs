@@ -20,4 +20,13 @@ public sealed record DocumentIndex(
     // Stable hash of the source text this index was parsed from. Lets the index skip an expensive
     // re-parse when a document is re-opened or closed with unchanged content. Null = not computed.
     long? ContentHash = null
-);
+)
+{
+    /// <summary>
+    ///     What the parser read besides the text when this was parsed (see
+    ///     <see cref="IGameDocumentParser.ParseInputs" />). The parse is skipped only while both this and
+    ///     <see cref="ContentHash" /> are what a parse now would start from. Null for a document that was
+    ///     not parsed in this session - one from a snapshot - which is therefore never skipped.
+    /// </summary>
+    public long? ParseInputs { get; init; }
+}

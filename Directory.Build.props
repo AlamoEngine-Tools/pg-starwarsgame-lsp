@@ -25,10 +25,20 @@
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
 
+    <!--
+        The checks on a diagnostic handler's result (XmlResultChecks: every result carries an id, and
+        a level it names says something) are on in a Debug build. This switches them on in every
+        test project's own process as well, whatever the configuration: CI tests a Release build,
+        which carried no check before.
+    -->
+    <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+        <RuntimeHostConfigurationOption Include="PG.StarWarsGame.LSP.Xml.CheckDiagnosticResults" Value="true"/>
+    </ItemGroup>
+
     <PropertyGroup>
         <Version>0.5.2</Version>
         <Authors>Alamo Engine Tools and Contributors</Authors>
-        <Copyright>Copyright Â© 2026 Alamo Engine Tools and contributors. All rights reserved.</Copyright>
+        <Copyright>Copyright (c) 2026 Alamo Engine Tools and contributors. All rights reserved.</Copyright>
         <Company>Alamo Engine Tools</Company>
     </PropertyGroup>
 

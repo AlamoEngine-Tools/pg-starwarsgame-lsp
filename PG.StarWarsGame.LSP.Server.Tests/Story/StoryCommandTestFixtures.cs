@@ -3,10 +3,10 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -26,6 +26,21 @@ namespace PG.StarWarsGame.LSP.Server.Tests.Story;
 internal sealed class ShippedSides : IStorySideNamesSource
 {
     public StorySideNames Current => StorySideNames.Shipped;
+}
+
+/// <summary>The shipped side names, counting how often they are read.</summary>
+internal sealed class CountingSides : IStorySideNamesSource
+{
+    public int Reads { get; private set; }
+
+    public StorySideNames Current
+    {
+        get
+        {
+            Reads++;
+            return StorySideNames.Shipped;
+        }
+    }
 }
 
 /// <summary>
@@ -100,11 +115,6 @@ internal static class StoryCommandTestFixtures
         return new DocumentTextSource(new FakeGameWorkspaceHost(), fileHelper, NullLogger<DocumentTextSource>.Instance);
     }
 
-    public static ILspConfigurationProvider Config(bool storyEditing = true)
-    {
-        return FakeLspConfigurationProvider.WithFeatures(new FeatureFlags { StoryEditing = storyEditing });
-    }
-
     public static StubReloadService Reload()
     {
         return new StubReloadService(WorkspaceConfiguration.Empty with
@@ -144,32 +154,52 @@ internal static class StoryCommandTestFixtures
 
     /// <summary>The story graph's composer over the sample campaign.</summary>
     /// <param name="index">The game index; the sample one when not given.</param>
-    /// <param name="storyEditing">Whether the Story Editing feature is on.</param>
     /// <param name="threadText">The project's own thread file; <see cref="ThreadText" /> when not given.</param>
     /// <param name="collector">What finds problems in a thread's text; nothing does when not given.</param>
+    /// <param name="sides">The sides GameConstants names; the shipped ones when not given.</param>
+    /// <param name="logger">What the composer logs to; nothing when not given.</param>
     public static StoryEditBatchComposer Composer(
-        GameIndex? index = null, bool storyEditing = true, string? threadText = null,
-        IXmlDiagnosticsCollector? collector = null)
+        GameIndex? index = null, string? threadText = null,
+        IXmlDiagnosticsCollector? collector = null, IStorySideNamesSource? sides = null,
+        ILogger<StoryEditBatchComposer>? logger = null)
     {
         var fileHelper = FileHelperFor(NewFileSystem(threadText));
+        var modelService = new StubModelService(threadText: threadText);
+        var indexService = new FakeGameIndexService(index ?? DefaultIndex());
         return new StoryEditBatchComposer(
-            new StubModelService(threadText: threadText),
-            new FakeGameIndexService(index ?? DefaultIndex()),
+            modelService,
+            indexService,
             TextSource(fileHelper),
-            new SchemaProviderBuilder().Build(),
             fileHelper,
             Reload(),
-            Config(storyEditing),
-            new ShippedSides(),
+            Executor(modelService, indexService, fileHelper, Reload(), sides),
             collector ?? new MarkerCollector("<a marker no thread holds>"),
-            NullLogger<StoryEditBatchComposer>.Instance,
+            logger ?? NullLogger<StoryEditBatchComposer>.Instance,
             TestCatalogues.English);
+    }
+
+    /// <summary>
+    ///     The story command executor over the given services and the empty schema, with the sides
+    ///     GameConstants names when given and the shipped ones otherwise. It logs to
+    ///     <paramref name="logger" /> when one is given.
+    /// </summary>
+    public static StoryCommandExecutor Executor(IStoryModelService modelService, IGameIndexService indexService,
+        FileHelper fileHelper, IModProjectReloadService reload, IStorySideNamesSource? sides = null,
+        ILogger<StoryCommandExecutor>? logger = null)
+    {
+        return new StoryCommandExecutor(modelService, indexService, TextSource(fileHelper),
+            new SchemaProviderBuilder().Build(), fileHelper, reload,
+            logger ?? NullLogger<StoryCommandExecutor>.Instance,
+            TestCatalogues.English, sides ?? new ShippedSides());
     }
 
     // ── test doubles ─────────────────────────────────────────────────────────
 
-    /// <summary>Emits one error diagnostic at each occurrence of <c>Marker</c> in the text.</summary>
-    public sealed class MarkerCollector(string marker, DiagnosticSeverity severity = DiagnosticSeverity.Error)
+    /// <summary>Emits one diagnostic at each occurrence of <c>Marker</c> in the text, under <c>code</c> where given.</summary>
+    public sealed class MarkerCollector(
+        string marker,
+        DiagnosticSeverity severity = DiagnosticSeverity.Error,
+        string? code = null)
         : IXmlDiagnosticsCollector
     {
         public IReadOnlyList<Diagnostic> Collect(string uri, string text, GameIndex index)
@@ -183,6 +213,7 @@ internal static class StoryCommandTestFixtures
                 results.Add(new Diagnostic
                 {
                     Severity = severity,
+                    Code = code,
                     Message = $"marker '{marker}'",
                     Range = new Range(
                         line, col, line, col + marker.Length)
@@ -230,7 +261,7 @@ internal static class StoryCommandTestFixtures
                         SourceFile = "campaigns_test.xml"
                     }
                 ],
-                // Enough for StoryCampaignAssembler to resolve GC → story_plots_r.xml → story_main.xml.
+                // Enough for StoryCampaignAssembler to resolve GC -> story_plots_r.xml -> story_main.xml.
                 Manifests = [new StoryManifestContents("story_plots_r.xml", ["story_main.xml"], [], [])]
             };
         }
@@ -252,7 +283,6 @@ internal static class StoryCommandTestFixtures
 
     public sealed class StubReloadService(WorkspaceConfiguration config) : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration LastWorkspaceConfig => config;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

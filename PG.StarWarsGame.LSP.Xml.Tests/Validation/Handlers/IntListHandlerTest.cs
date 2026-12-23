@@ -44,6 +44,16 @@ public sealed class IntListHandlerTest
         Assert.Equal(expectedFix, d.SuggestedFix);
     }
 
+    /// <summary>The fix is written as the game reads it, not in the machine's format: Swedish writes U+2212.</summary>
+    [Fact]
+    public void Corrected_list_is_written_for_the_game_on_any_machine()
+    {
+        using var culture = MachineCulture.Use("sv-SE");
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "-5 -1.5"),
+            XmlHandlerTestFixtures.EmptyCtx).ToList());
+        Assert.Equal("-5 -1", d.SuggestedFix);
+    }
+
     [Theory]
     [InlineData("1, 2, 3,")]
     [InlineData("10 20 ")]

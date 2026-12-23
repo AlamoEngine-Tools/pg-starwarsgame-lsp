@@ -44,12 +44,10 @@ public sealed class AttackDistanceRule : IXmlCrossTagRule
         return [new AttackDistanceFact(documentUri, line, column, length, id, onDistance is not null)];
     }
 
-    /// <summary>The last occurrence with a value, matching how the engine reads a repeated tag.</summary>
+    /// <summary>The occurrence the game keeps of a repeated tag.</summary>
     private static HtmlNode? LastWithValue(
         IReadOnlyDictionary<string, IReadOnlyList<HtmlNode>> childrenByName, string tag)
     {
-        return childrenByName.TryGetValue(tag, out var nodes)
-            ? nodes.LastOrDefault(n => n.InnerText.Trim().Length > 0)
-            : null;
+        return childrenByName.TryGetValue(tag, out var nodes) ? XmlUtility.LastWritten(nodes) : null;
     }
 }

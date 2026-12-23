@@ -25,6 +25,8 @@ public sealed class DisallowedOrOperatorHandlerTest
         var d = Assert.Single(results);
         Assert.Equal(DiagnosticLevel.Error, d.Severity);
         Assert.Equal("StructA, StructB", d.SuggestedFix);
+        Assert.Equal(
+            "<Tactical_Build_Prerequisites> does not support '|' (OR): Every listed value is required.", d.Message);
     }
 
     [Fact]

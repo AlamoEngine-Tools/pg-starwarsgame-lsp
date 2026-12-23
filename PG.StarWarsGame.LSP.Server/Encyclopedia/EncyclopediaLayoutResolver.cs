@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Server.Encyclopedia;
@@ -30,11 +30,6 @@ public sealed class EncyclopediaLayoutResolver
     private const string CostComponent = "encyclopedia_cost_text";
 
     /// <summary>
-    ///     The values Empire at War ships in <c>Data/Xml/Commandbarcomponents.xml</c>. Kept as the
-    ///     last resort for workspaces with no indexed component - a preview that drew nothing
-    ///     because the file was absent would be less useful than one that draws the stock popup.
-    /// </summary>
-    /// <summary>
     ///     The faction frames <c>encyclopedia_back</c> ships, in slot order. Exactly two, and that
     ///     is the whole of the base game's faction awareness: the atlas carries no third frame, so
     ///     playing a faction past slot 1 draws none rather than falling back to another faction's.
@@ -42,9 +37,13 @@ public sealed class EncyclopediaLayoutResolver
     private static readonly string[] DefaultFactionFrames =
         ["i_tooltip_rebel_frame.tga", "i_tooltip_empire_frame.tga"];
 
-    public static readonly EncyclopediaLayout Defaults = new(
+    /// <summary>
+    ///     The values Empire at War ships in <c>Data/Xml/Commandbarcomponents.xml</c>. Kept as the
+    ///     last resort for workspaces with no indexed component - a preview that drew nothing
+    ///     because the file was absent would be less useful than one that draws the stock popup.
+    /// </summary>
+    private static readonly EncyclopediaLayout Defaults = new(
         262d, 14d, 5d, 2d, 0.75d, 0.66d,
-        new EncyclopediaRgba(255, 255, 255, 128),
         "e_background.tga",
         DefaultFactionFrames,
         // The trailing number on each row is the line's CHARACTER budget, from that component's own
@@ -54,19 +53,19 @@ public sealed class EncyclopediaLayoutResolver
         // card units. Every resolved style recomputes the second for the target screen; the value
         // here is the default screen's, so a caller holding these defaults alone still has a
         // drawable size rather than a zero.
-        new EncyclopediaTextStyle(HeaderComponent, "Arial Bold", 7d, 1.0d,
+        new EncyclopediaTextStyle("Arial Bold", 7d, 1.0d,
             new EncyclopediaRgba(255, 255, 255, 255), EncyclopediaTextAlignment.Left, 23,
             DefaultUnits(7d, 1.0d)),
-        new EncyclopediaTextStyle(BodyComponent, "Arial", 7d, 1.0d,
+        new EncyclopediaTextStyle("Arial", 7d, 1.0d,
             new EncyclopediaRgba(192, 192, 192, 200), EncyclopediaTextAlignment.Left, 41,
             DefaultUnits(7d, 1.0d)),
-        new EncyclopediaTextStyle(RightComponent, "Arial", 7d, 1.0d,
+        new EncyclopediaTextStyle("Arial", 7d, 1.0d,
             new EncyclopediaRgba(192, 192, 192, 255), EncyclopediaTextAlignment.Right, 42,
             DefaultUnits(7d, 1.0d)),
-        new EncyclopediaTextStyle(CenterComponent, "Arial", 7d, 1.0d,
+        new EncyclopediaTextStyle("Arial", 7d, 1.0d,
             new EncyclopediaRgba(255, 255, 255, 255), EncyclopediaTextAlignment.Center, 42,
             DefaultUnits(7d, 1.0d)),
-        new EncyclopediaTextStyle(CostComponent, "EmpireAtWar-Bold", 7d, 1.0d,
+        new EncyclopediaTextStyle("EmpireAtWar-Bold", 7d, 1.0d,
             new EncyclopediaRgba(192, 192, 192, 255), EncyclopediaTextAlignment.Right, 42,
             DefaultUnits(7d, 1.0d)),
         EncyclopediaOffsets.Shipped);
@@ -118,7 +117,6 @@ public sealed class EncyclopediaLayoutResolver
             offsetY,
             iconScale,
             abilityIconScale,
-            Colour(back, "Color", Defaults.BackdropColor),
             Text(back, "Blank_Texture_Name") ?? Defaults.BackdropTextureName,
             Names(back, "Icon_Alternate_Texture_Name") ?? Defaults.FactionFrameTextureNames,
             Style(HeaderComponent, Defaults.Header),
@@ -184,7 +182,6 @@ public sealed class EncyclopediaLayoutResolver
         var declaredBudget = double.IsNaN(budget) ? fallback.WrapChars : (int)budget;
 
         return new EncyclopediaTextStyle(
-            componentId,
             Text(tags, "Font_Name") ?? fallback.FontName,
             pointSize,
             scale,
@@ -221,16 +218,12 @@ public sealed class EncyclopediaLayoutResolver
     private static bool? Boolean(IReadOnlyDictionary<string, string> tags, string tagName)
     {
         var raw = Text(tags, tagName);
-        return raw is null ? null : bool.TryParse(raw, out var parsed) ? parsed : null;
+        return EngineBoolean.IsValid(raw) ? EngineBoolean.IsTrue(raw) : null;
     }
 
     private static double? Number(IReadOnlyDictionary<string, string> tags, string tagName)
     {
-        var raw = Text(tags, tagName);
-        return raw is not null
-               && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : null;
+        return EngineNumber.ReadDouble(Text(tags, tagName));
     }
 
     /// <summary>Reads a two-number tag such as <c>Size</c> or <c>Offset</c>, falling back as a unit.</summary>
@@ -280,7 +273,7 @@ public sealed class EncyclopediaLayoutResolver
         var values = new double[tokens.Length];
         for (var i = 0; i < tokens.Length; i++)
         {
-            if (!double.TryParse(tokens[i], NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            if (EngineNumber.ReadDouble(tokens[i]) is not { } parsed)
                 return null;
             values[i] = parsed;
         }

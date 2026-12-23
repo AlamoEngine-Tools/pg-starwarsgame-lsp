@@ -34,7 +34,7 @@ export function ViewSection({
                 info={
                     <>
                         {l10n.t(
-                            "The fit already reaches the end of the effects, not just the hull. A long trail needs more reach; a huge model may z-fight then.",
+                            "Fit covers the model and its effects. A longer distance shows long trails in full; surfaces of a huge model may flicker.",
                         )}
                     </>
                 }
@@ -51,17 +51,14 @@ export function ViewSection({
                         {
                             id: "2",
                             label: l10n.t("2x"),
-                            title: l10n.t("Twice the fitted distance"),
                         },
                         {
                             id: "4",
                             label: l10n.t("4x"),
-                            title: l10n.t("Four times"),
                         },
                         {
                             id: "8",
                             label: l10n.t("8x"),
-                            title: l10n.t("Eight times"),
                         },
                     ]}
                     onSelect={(value) => setDrawDistance(Number(value))}

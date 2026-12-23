@@ -65,6 +65,24 @@ public sealed class DamageSectionBuilderTest
         Assert.Empty(DamageSectionBuilder.DamageTable(resolver.Resolve("Odd")));
     }
 
+    /// <summary>
+    ///     The table reads as the game does on any machine. On a German Windows <c>0.66</c> read as 66 and
+    ///     <c>.5</c> as no number, so about 300 shipped objects lost their table; a suffix such as
+    ///     <c>2.0</c> or <c>.5f</c> is read the way the game reads it.
+    /// </summary>
+    [Fact]
+    public void DamageTable_ReadsTheNumbersAsTheGame_OnAMachineInAnotherLanguage()
+    {
+        using var culture = MachineCulture.Use("de-DE");
+        var tags = new FakeVariantTagSource()
+            .With("Unit", Tag("Land_Damage_Alternates", "1, 2.0"), Tag("Land_Damage_Thresholds", "0.66, .5f"));
+        var (_, resolver) = Setup(tags, Sym("Unit", "GameObjectType"));
+
+        Assert.Equal([new PreviewDamageBand(0.66f, 1), new PreviewDamageBand(0.5f, 2)],
+            DamageSectionBuilder.DamageTable(resolver.Resolve("Unit")));
+        Assert.Equal([1, 2], DamageSectionBuilder.DamageStages(resolver.Resolve("Unit")));
+    }
+
     [Fact]
     public void DiesWithHardpoints_IsOn_UnlessTheObjectDeniesIt()
     {
@@ -95,21 +113,15 @@ public sealed class DamageSectionBuilderTest
     }
 
     [Fact]
-    public void Defence_ReadsArmourShieldsAndHealth_AndSumsTheDestructibleHardpoints()
+    public void Defence_ReadsArmourShieldsAndHealth()
     {
         var tags = new FakeVariantTagSource().With("Ship",
             Tag("SpaceBehavior", "SELECTABLE, SHIELDED"), Tag("Armor_Type", " Armor_Frigate "),
             Tag("Shield_Armor_Type", "Shield_Frigate"), Tag("Shield_Points", "900"), Tag("Tactical_Health", "1800"),
             Tag("Energy_Capacity", "500"), Tag("Should_Be_Destroyed_When_All_Hardpoints_Destroyed", "No"));
         var (index, resolver) = Setup(tags, Sym("Ship", "GameObjectType"));
-        PreviewHardpoint[] hardpoints =
-        [
-            new("HP_A", null, "T", "B", true, true, 100f, null, null, null, null, null, true, null, null, null),
-            new("HP_B", null, "T", "B", false, true, 50f, null, null, null, null, null, true, null, null, null),
-            new("HP_C", null, "T", "B", true, true, 25f, null, null, null, null, null, true, null, null, null)
-        ];
 
-        var defence = Builder(tags).Defence(index, resolver.Resolve("Ship"), hardpoints);
+        var defence = Builder(tags).Defence(index, resolver.Resolve("Ship"));
 
         Assert.True(defence.IsShielded);
         Assert.Equal("Armor_Frigate", defence.ArmorType);
@@ -117,18 +129,16 @@ public sealed class DamageSectionBuilderTest
         Assert.Equal(900f, defence.ShieldPoints);
         Assert.Equal(1800f, defence.TacticalHealth);
         Assert.Equal(500f, defence.EnergyCapacity);
-        Assert.Equal(125f, defence.HardpointHealthTotal);
         Assert.False(defence.DiesWithHardpoints);
         // No GameConstants in the tree: the engine's fallback, which both shipped corpora also write.
         Assert.Equal(0.2f, defence.HullVsHardpointsConstraint);
     }
 
     [Fact]
-    public void DeathClones_ResolveTheRow_WithItsModelIdleAndScale()
+    public void DeathClones_ResolveTheRow_WithItsModelAndScale()
     {
         var tags = new FakeVariantTagSource()
-            .With("Ship", Tag("Death_Clone", "Damage_Normal, Ship_Death_Clone"),
-                Tag("Should_Death_Clone_Play_Idle", "Yes"))
+            .With("Ship", Tag("Death_Clone", "Damage_Normal, Ship_Death_Clone"))
             .With("Ship_Death_Clone", Tag("Space_Model_Name", "ship_death.alo"), Tag("Scale_Factor", "2"));
         var (index, resolver) = Setup(tags, Sym("Ship", "GameObjectType"), Sym("Ship_Death_Clone", "GameObjectType"));
         var problems = new List<PreviewProblem>();
@@ -138,7 +148,6 @@ public sealed class DamageSectionBuilderTest
         Assert.Equal("Damage_Normal", clone.DamageType);
         Assert.Equal("Ship_Death_Clone", clone.ObjectId);
         Assert.Equal("ship_death.alo", clone.ModelFile);
-        Assert.True(clone.PlaysIdle);
         Assert.Equal(2f, clone.ScaleFactor);
         Assert.Empty(problems);
     }

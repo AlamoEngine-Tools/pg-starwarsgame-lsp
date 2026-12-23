@@ -60,7 +60,7 @@ public static class StoryManifestWriter
         return [new StoryTextEdit(new StorySourceRange(line, 0, line + CountLines(entry.OuterHtml) + 1, 0), "")];
     }
 
-    /// <summary>Re-tags an entry in place (Active_Plot ⇄ Suspended_Plot), keeping its value and line.</summary>
+    /// <summary>Re-tags an entry in place (Active_Plot to Suspended_Plot or back), keeping its value and line.</summary>
     public static IReadOnlyList<StoryTextEdit> RetagEntry(
         string text, IReadOnlyList<string> fromTags, string value, string toTag)
     {
@@ -149,7 +149,7 @@ public static class StoryManifestWriter
             var line = LineOf(document, node.StreamPosition);
             var range = new StorySourceRange(line, 0, line + CountLines(node.OuterHtml) + 1, 0);
 
-            // Sole attachment on this tag → drop the whole tag; otherwise rewrite it without the
+            // Sole attachment on this tag -> drop the whole tag; otherwise rewrite it without the
             // matched pair (only the generic tuple list can hold more than one pair).
             if (pairs.Count == 1)
                 return [new StoryTextEdit(range, "")];

@@ -17,10 +17,10 @@ public static class NamePattern
     public const string TextMode = "text";
 
     /// <summary><c>*</c> is any text and <c>?</c> one character; everything else means itself.</summary>
-    public const string WildcardMode = "wildcard";
+    private const string WildcardMode = "wildcard";
 
     /// <summary>A regular expression in the syntax the webview's search compiles.</summary>
-    public const string RegexMode = "regex";
+    private const string RegexMode = "regex";
 
     /// <summary>
     ///     How long one name may take to answer a regular expression. A pattern is typed by a

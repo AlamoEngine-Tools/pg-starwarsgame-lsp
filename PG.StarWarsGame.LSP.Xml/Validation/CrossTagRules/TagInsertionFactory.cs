@@ -68,7 +68,7 @@ internal static class TagInsertionFactory
             var content = text.TrimStart(' ', '\t');
             if (!content.StartsWith('<')) continue;
 
-            return text[..(text.Length - content.Length)];
+            return text[..^content.Length];
         }
 
         return string.Empty;

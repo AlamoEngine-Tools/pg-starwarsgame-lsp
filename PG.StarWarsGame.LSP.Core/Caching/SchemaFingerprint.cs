@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.Core.Caching;
 ///     Deterministic fingerprint over every parse-relevant part of the loaded schema. The schema
 ///     is an INPUT to document parsing (which tags produce references, which files carry types,
 ///     which enums exist), so a project index snapshot written under one schema must not be
-///     replayed under another — per-file content hashes can never catch that. Stored in
+///     replayed under another - per-file content hashes can never catch that. Stored in
 ///     <see cref="ProjectIndexSnapshot.SchemaFingerprint" /> and compared on load; a mismatch
 ///     discards the snapshot. Order-independent: entries are sorted before hashing.
 /// </summary>

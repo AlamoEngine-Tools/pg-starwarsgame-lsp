@@ -60,7 +60,7 @@ describe("LUA-27", () => {
 
     it("fails an attach no game answers", async () => {
         expect((await refusal("Aet attach", 30_000)).join("\n")).toContain(
-            "The game at 127.0.0.1:1234 did not complete the debugger handshake within 10 s. Is a debug build running with its Lua debug server started (console command luadebug)?",
+            "The game at 127.0.0.1:1234 did not accept the debugger within 10 s. Is a debug build running with its Lua debug server started (console command luadebug)?",
         );
     });
 

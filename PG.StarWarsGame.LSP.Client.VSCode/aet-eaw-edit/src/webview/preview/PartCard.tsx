@@ -10,10 +10,13 @@
 import { ReactNode } from "react";
 
 import { Icon } from "../shared/Icon";
+import { type Finding, levelTip } from "../shared/problemList";
 import { ViewRow } from "../shared/ViewRow";
 
 export interface PartCardProps {
     name: ReactNode;
+    /** The worst finding against it: its name squiggled, the finding named in the name's tooltip. */
+    finding?: Finding;
     /** Before the name in the head: the mark the game draws over it, its icon, the tick that picks it. */
     lead?: ReactNode;
     /**
@@ -41,6 +44,7 @@ export interface PartCardProps {
 
 export function PartCard({
     name,
+    finding,
     lead,
     definition,
     type,
@@ -73,7 +77,19 @@ export function PartCard({
         <li className={classes} {...attributes} title={title} onClick={onClick}>
             <div className="card-head">
                 {lead}
-                <span className="part-name">{name}</span>
+                <span
+                    className={
+                        "part-name" +
+                        (finding ? ` squiggle-${finding.level}` : "")
+                    }
+                    title={
+                        finding
+                            ? levelTip(finding.level, finding.message)
+                            : undefined
+                    }
+                >
+                    {name}
+                </span>
                 {definition !== undefined && (
                     <button
                         type="button"

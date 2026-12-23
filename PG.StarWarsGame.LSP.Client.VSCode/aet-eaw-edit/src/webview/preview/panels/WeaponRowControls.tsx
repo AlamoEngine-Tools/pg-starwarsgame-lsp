@@ -99,7 +99,7 @@ export function TurretAimRow({
                 )}
                 onClick={(event) => {
                     event.stopPropagation();
-                    viewportRef.current?.resetTurretAim(row.id);
+                    viewportRef.current?.turret.resetTurretAim(row.id);
                 }}
             />
         </ViewRow>

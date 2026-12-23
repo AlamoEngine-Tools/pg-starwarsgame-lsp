@@ -17,18 +17,16 @@ namespace PG.StarWarsGame.LSP.Story.Graph;
 /// </summary>
 public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessageCatalog messages)
 {
-    private const int MaxFlagNameLength = 31;
-    private readonly IMessageCatalog _messages = messages;
+    private const int MaxFlagNameLength = StoryReferenceTypes.MaxFlagNameLength;
 
     public IReadOnlyList<StoryGraphDiagnostic> Produce(StoryCampaignModel model, string documentUri)
     {
         var diagnostics = new List<StoryGraphDiagnostic>();
-        var thread = model.Threads.FirstOrDefault(t =>
-            string.Equals(t.DocumentUri, documentUri, StringComparison.Ordinal));
+        var thread = model.Threads.FirstOrDefault(t => DocumentUris.Same(t.DocumentUri, documentUri));
 
         foreach (var problem in model.Graph.Problems)
-            if (string.Equals(problem.DocumentUri, documentUri, StringComparison.Ordinal))
-                diagnostics.Add(At(problem.Range, _messages.Format(problem.Message), problem.Kind switch
+            if (DocumentUris.Same(problem.DocumentUri, documentUri))
+                diagnostics.Add(At(problem.Range, messages.Format(problem.Message), problem.Kind switch
                 {
                     StoryGraphProblemKind.AmbiguousTarget => DiagnosticLevel.Warning,
                     StoryGraphProblemKind.GenericNeverRaised => DiagnosticLevel.Warning,
@@ -57,7 +55,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                      .Where(g => g.Count() > 1))
         foreach (var storyEvent in group)
             diagnostics.Add(At(storyEvent.NameRange,
-                _messages.Format("StoryGraph_DuplicateEventName", storyEvent.Name, group.Count()),
+                messages.Format("StoryGraph_DuplicateEventName", storyEvent.Name, group.Count()),
                 DiagnosticIds.StoryGraph.DeclaredLevel));
     }
 
@@ -78,7 +76,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                 var node = nodesById[id];
                 if (node.ThreadUri is not { } nodeThread || !DocumentUris.Same(nodeThread, documentUri)) continue;
                 diagnostics.Add(At(node.Event!.NameRange,
-                    _messages.Format("StoryGraph_PrereqCycle", node.Label, names),
+                    messages.Format("StoryGraph_PrereqCycle", node.Label, names),
                     DiagnosticLevel.Warning));
             }
         }
@@ -101,7 +99,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                 || !DocumentUris.Same(eventThread, documentUri)) continue;
             if (reachable.Contains(node.Id) || cycleMembers.Contains(node.Id)) continue;
             diagnostics.Add(At(node.Event!.NameRange,
-                _messages.Format("StoryGraph_NeverFires", node.Label),
+                messages.Format("StoryGraph_NeverFires", node.Label),
                 DiagnosticLevel.Warning));
         }
     }
@@ -130,7 +128,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
         if (activated) return;
 
         diagnostics.Add(new StoryGraphDiagnostic(0, 0, 0, 1,
-            _messages.Format("StoryGraph_SuspendedNeverActivated", model.CampaignName),
+            messages.Format("StoryGraph_SuspendedNeverActivated", model.CampaignName),
             DiagnosticLevel.Information));
     }
 
@@ -159,7 +157,7 @@ public sealed class StoryGraphDiagnosticsProducer(ISchemaProvider schema, IMessa
                 foreach (var flag in StoryReferenceTypes.SplitList(slot.RawValue))
                     if (flag.Length > MaxFlagNameLength)
                         diagnostics.Add(At(slot.Range,
-                            _messages.Format("StoryGraph_FlagNameTooLong", flag, flag.Length, MaxFlagNameLength),
+                            messages.Format("StoryGraph_FlagNameTooLong", flag, flag.Length, MaxFlagNameLength),
                             DiagnosticIds.StoryGraph.DeclaredLevel));
             }
         }

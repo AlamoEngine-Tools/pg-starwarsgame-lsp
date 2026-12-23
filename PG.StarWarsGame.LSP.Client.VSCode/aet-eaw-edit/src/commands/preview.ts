@@ -6,6 +6,7 @@
 
 import * as vscode from "vscode";
 
+import { askObjectName, pickOrTyped } from "../commandSteps";
 import { LspGateway } from "../lsp/lspGateway";
 import {
     type ModelPickItem,
@@ -39,25 +40,17 @@ async function pickModel(gateway: LspGateway): Promise<string | null> {
         return null;
     }
 
-    const pick = vscode.window.createQuickPick<ModelPickItem>();
-    pick.title = vscode.l10n.t("Preview Model");
-    pick.placeholder = vscode.l10n.t(
-        "Model file name, e.g. EV_StarDestroyer.ALO",
+    return pickOrTyped(
+        vscode.window.createQuickPick<ModelPickItem>(),
+        {
+            title: vscode.l10n.t("Preview Model"),
+            placeholder: vscode.l10n.t(
+                "Model file name, e.g. EV_StarDestroyer.ALO",
+            ),
+            items: modelPickItems(result.models),
+        },
+        pickedModelName,
     );
-    pick.matchOnDescription = true;
-    pick.items = modelPickItems(result.models);
-
-    const name = await new Promise<string | null>((resolve) => {
-        pick.onDidAccept(() => {
-            resolve(pickedModelName(pick.activeItems[0], pick.value));
-            pick.hide();
-        });
-        pick.onDidHide(() => resolve(null));
-        pick.show();
-    });
-
-    pick.dispose();
-    return name;
 }
 
 /**
@@ -74,29 +67,25 @@ async function pickTexture(gateway: LspGateway): Promise<string | null> {
         return null;
     }
 
-    const pick = vscode.window.createQuickPick<ModelPickItem>();
-    pick.title = vscode.l10n.t("View Texture");
-    pick.placeholder = vscode.l10n.t("Texture file name, e.g. Splash.dds");
-    pick.matchOnDescription = true;
-    pick.items = result.rows.map((row) => ({
-        label: row.name,
-        description:
-            row.origin === "game"
-                ? vscode.l10n.t("Base game")
-                : (row.originName ?? vscode.l10n.t("Project")),
-    }));
+    return pickOrTyped(
+        vscode.window.createQuickPick<ModelPickItem>(),
+        {
+            title: vscode.l10n.t("View Texture"),
+            placeholder: vscode.l10n.t("Texture file name, e.g. Splash.dds"),
+            items: result.rows.map((row) => ({
+                label: row.name,
+                description: originOf(row),
+            })),
+        },
+        pickedModelName,
+    );
+}
 
-    const name = await new Promise<string | null>((resolve) => {
-        pick.onDidAccept(() => {
-            resolve(pickedModelName(pick.activeItems[0], pick.value));
-            pick.hide();
-        });
-        pick.onDidHide(() => resolve(null));
-        pick.show();
-    });
-
-    pick.dispose();
-    return name;
+/** Where a row of the Mod Browser's lists comes from: the base game, or the project or mod by name. */
+function originOf(row: { origin: string; originName?: string | null }): string {
+    return row.origin === "game"
+        ? vscode.l10n.t("Base game")
+        : (row.originName ?? vscode.l10n.t("Project"));
 }
 
 /**
@@ -119,75 +108,62 @@ async function pickSound(
         return null;
     }
 
-    const pick = vscode.window.createQuickPick<
-        ModelPickItem & { id: string; subjectKind: SoundSubjectKind }
-    >();
-    pick.title = vscode.l10n.t("Play Sound");
-    pick.placeholder = vscode.l10n.t(
-        "Sound file name, game-relative path or SFX event",
+    return pickOrTyped(
+        vscode.window.createQuickPick<
+            ModelPickItem & { id: string; subjectKind: SoundSubjectKind }
+        >(),
+        {
+            title: vscode.l10n.t("Play Sound"),
+            placeholder: vscode.l10n.t(
+                "Sound file name, game-relative path or SFX event",
+            ),
+            items: [
+                ...sounds.rows.map((row) => ({
+                    id: row.id,
+                    subjectKind: "file" as const,
+                    label: row.name,
+                    description: originOf(row),
+                })),
+                ...(events.ok ? events.value.rows : []).map((row) => ({
+                    id: row.id,
+                    subjectKind: "sfxEvent" as const,
+                    label: row.name,
+                    description: vscode.l10n.t(
+                        "SFX event - {0}",
+                        originOf(row),
+                    ),
+                })),
+            ],
+        },
+        (active, typed) => {
+            const name = typed.trim();
+            return active
+                ? { id: active.id, kind: active.subjectKind }
+                : name
+                  ? { id: name, kind: "file" as const }
+                  : null;
+        },
     );
-    pick.matchOnDescription = true;
-    const origin = (row: { origin: string; originName?: string | null }) =>
-        row.origin === "game"
-            ? vscode.l10n.t("Base game")
-            : (row.originName ?? vscode.l10n.t("Project"));
-    pick.items = [
-        ...sounds.rows.map((row) => ({
-            id: row.id,
-            subjectKind: "file" as const,
-            label: row.name,
-            description: origin(row),
-        })),
-        ...(events.ok ? events.value.rows : []).map((row) => ({
-            id: row.id,
-            subjectKind: "sfxEvent" as const,
-            label: row.name,
-            description: vscode.l10n.t("SFX event - {0}", origin(row)),
-        })),
-    ];
-
-    const picked = await new Promise<{
-        id: string;
-        kind: SoundSubjectKind;
-    } | null>((resolve) => {
-        pick.onDidAccept(() => {
-            const active = pick.activeItems[0];
-            const typed = pick.value.trim();
-            resolve(
-                active
-                    ? { id: active.id, kind: active.subjectKind }
-                    : typed
-                      ? { id: typed, kind: "file" }
-                      : null,
-            );
-            pick.hide();
-        });
-        pick.onDidHide(() => resolve(null));
-        pick.show();
-    });
-
-    pick.dispose();
-    return picked;
 }
 
 export function register(
     context: vscode.ExtensionContext,
     deps: HostDeps,
 ): void {
-    const { commandProjectKey, gatewayFor, panelProject } = deps;
+    const { commandProjectKey, gatewayFor, panelProject, runningProject } =
+        deps;
 
     context.subscriptions.push(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.previewModel",
             async (referenceArg?: string, projectKeyArg?: string) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
+                const project = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
                 const name = referenceArg?.trim() || (await pickModel(lsp));
                 if (!name) {
@@ -209,14 +185,13 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.viewTexture",
             async (nameArg?: string, projectKeyArg?: string) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
+                const project = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
                 const name = nameArg?.trim() || (await pickTexture(lsp));
                 if (!name) {
@@ -242,14 +217,13 @@ export function register(
                 projectKeyArg?: string,
                 objectTypeArg?: string,
             ) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
+                const project = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
                 const given = pathArg?.trim();
                 const subject = given
@@ -318,38 +292,27 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.previewAssembledUnit",
             async (objectIdArg?: string, projectKeyArg?: string) => {
-                const projectKey = projectKeyArg ?? (await commandProjectKey());
-                if (projectKey === null) {
-                    return;
-                }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
-
-                let objectId = objectIdArg;
-                if (!objectId) {
-                    objectId = await vscode.window.showInputBox({
-                        title: vscode.l10n.t("Preview Assembled Unit"),
-                        prompt: vscode.l10n.t(
-                            "Name of the GameObject to assemble, e.g. Generic_Star_Destroyer",
-                        ),
-                        validateInput: (v) =>
-                            v?.trim()
-                                ? null
-                                : sentence(
-                                      vscode.l10n.t("Object name is required."),
-                                  ),
-                    });
-                }
-                if (!objectId?.trim()) {
+                const project = runningProject(
+                    projectKeyArg ?? (await commandProjectKey()),
+                );
+                if (!project) {
                     return;
                 }
 
-                const id = objectId.trim();
+                const id = await askObjectName(
+                    objectIdArg,
+                    (options) => vscode.window.showInputBox(options),
+                    vscode.l10n.t("Preview Assembled Unit"),
+                    vscode.l10n.t(
+                        "Name of the GameObject to assemble, e.g. Generic_Star_Destroyer",
+                    ),
+                );
+                if (id === null) {
+                    return;
+                }
                 ModelPreviewPanel.show(
                     context.extensionUri,
-                    panelProject(projectKey),
+                    panelProject(project.projectKey),
                     { kind: "object", objectId: id },
                     id,
                 );

@@ -20,7 +20,7 @@ namespace PG.StarWarsGame.LSP.Server;
 /// </summary>
 public sealed class LiveStoryChainProblemStore : IStoryChainProblemStore
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
 
     // Lazily resolved: IStoryModelService -> IModProjectReloadService -> IWorkspaceIndexer ->
     // IStoryChainProblemStore, so taking the service in the constructor would close a DI cycle.

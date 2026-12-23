@@ -34,10 +34,10 @@ public sealed record StoryRuntimeState
 {
     public static readonly StoryRuntimeState Initial = new();
 
-    public ImmutableHashSet<string> FiredEvents { get; init; } =
+    public ImmutableHashSet<string> FiredEvents { get; private init; } =
         ImmutableHashSet.Create<string>(StringComparer.Ordinal);
 
-    public ImmutableHashSet<string> DisabledEvents { get; init; } =
+    public ImmutableHashSet<string> DisabledEvents { get; private init; } =
         ImmutableHashSet.Create<string>(StringComparer.Ordinal);
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed record StoryRuntimeState
     public ImmutableHashSet<string>? ArmedEvents { get; init; }
 
     /// <summary>Virtual clock at which each event was last armed; STORY_ELAPSED counts from here.</summary>
-    public ImmutableDictionary<string, double> ArmedAt { get; init; } =
+    public ImmutableDictionary<string, double> ArmedAt { get; private init; } =
         ImmutableDictionary.Create<string, double>(StringComparer.Ordinal);
 
     /// <summary>
@@ -70,7 +70,7 @@ public sealed record StoryRuntimeState
     ///     the matching STORY_SPEECH_DONE / STORY_MOVIE_DONE dispatch happens on the next command.
     ///     Keyed "EVENT_TYPE|name" (upper-cased name, the engine compares upper-cased).
     /// </summary>
-    public ImmutableHashSet<string> PendingCompletions { get; init; } =
+    public ImmutableHashSet<string> PendingCompletions { get; private init; } =
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The fact table the simulator's world changes and rewards write; empty for static analysis.</summary>
@@ -80,11 +80,11 @@ public sealed record StoryRuntimeState
     ///     Per-event dispatch counts for the counting types (a STORY_CONQUER with a count, the
     ///     battle counters): the engine keeps these on the event object and resets them with it.
     /// </summary>
-    public ImmutableDictionary<string, int> Hits { get; init; } =
+    public ImmutableDictionary<string, int> Hits { get; private init; } =
         ImmutableDictionary.Create<string, int>(StringComparer.Ordinal);
 
     /// <summary>Each campaign script's PGStateMachine, keyed by script uri.</summary>
-    public ImmutableDictionary<string, LuaScriptState> Scripts { get; init; } =
+    public ImmutableDictionary<string, LuaScriptState> Scripts { get; private init; } =
         ImmutableDictionary.Create<string, LuaScriptState>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Story_Event calls a script's threads will make once their sleeps are over.</summary>
@@ -216,7 +216,7 @@ public sealed class StoryEvaluator
     ///     ANY event carrying it has fired (the engine's pick is undefined; the ambiguity itself
     ///     is a separate diagnostic).
     /// </summary>
-    public bool PrereqsSatisfied(StoryEvent storyEvent, StoryRuntimeState state)
+    private bool PrereqsSatisfied(StoryEvent storyEvent, StoryRuntimeState state)
     {
         if (storyEvent.PrereqGroups.Count == 0) return true;
 
@@ -290,14 +290,14 @@ public sealed class StoryEvaluator
             onStack.Add(id);
 
             foreach (var dependency in PrereqDependenciesOf(id))
-                if (!indices.ContainsKey(dependency))
+                if (!indices.TryGetValue(dependency, out var dependencyIndex))
                 {
                     StrongConnect(dependency);
                     lowLinks[id] = Math.Min(lowLinks[id], lowLinks[dependency]);
                 }
                 else if (onStack.Contains(dependency))
                 {
-                    lowLinks[id] = Math.Min(lowLinks[id], indices[dependency]);
+                    lowLinks[id] = Math.Min(lowLinks[id], dependencyIndex);
                 }
 
             if (lowLinks[id] != indices[id]) return;
@@ -357,10 +357,8 @@ public sealed class StoryEvaluator
         foreach (var edge in _controlEdgesByFrom.SelectMany(g => g))
             if (_eventNodesById.ContainsKey(edge.FromId))
             {
-                if (_eventNodesById.ContainsKey(edge.ToId))
-                    Add(incomingControl, edge.ToId, edge.FromId);
-                else
-                    Add(portalSources, edge.ToId, edge.FromId);
+                Add(_eventNodesById.ContainsKey(edge.ToId) ? incomingControl : portalSources, edge.ToId,
+                    edge.FromId);
             }
             else if (portalSources.TryGetValue(edge.FromId, out var sources) &&
                      _eventNodesById.ContainsKey(edge.ToId))

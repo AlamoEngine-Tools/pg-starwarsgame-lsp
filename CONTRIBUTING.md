@@ -17,8 +17,61 @@ dotnet build PG.StarWarsGame.LSP.slnx
 - **E2E data** - `--groups build,e2e` adds `baseline/`; the game files in `eaw/` and `foc/` are not distributable
 - **Cross-repo changes** - a schema or baseline branch named like the LSP branch, only when that repo changes; CI on the pull request builds against it, and against the default branch otherwise
 - **Formatting** - Rider's Reformat Code; CI checks C# with JetBrains' command-line cleanup (`dotnet tool restore`, then `dotnet jb cleanupcode` as in `.github/workflows/test.yml`) and TypeScript with Prettier, its defaults (`npm run format` in the extension folder; `npm run lint` checks it, and Rider and VS Code are set to format TypeScript with it)
-- **Package** - `pwsh ./scripts/stage-bundled-executables.ps1` puts the server and the pinned Lua analyzer into the extension's `server/` folder, then `npx @vscode/vsce package --no-dependencies --target win32-x64` in the extension folder; an extension run from source also picks up a staged server
+- **Package** - `pwsh ./scripts/stage-bundled-executables.ps1` puts the server and the pinned Lua analyzer into the extension's `server/` folder, then `npm run package` in the extension folder; an extension run from source also picks up a staged server
+  - CI also writes every bundled component into `ThirdPartyNotices.txt` from the two SBOMs (`scripts/third-party-notices.js`) and checks the package against them (`scripts/check-vsix.ps1`); a local package holds the hand-written notices alone
 - **External update** - the wanted commit checked out in `../ModVerify` or `../PetroglyphTools`, then `./setup-workspace.sh record` and a commit of `workspace.deps`
+
+## Rules CI Enforces
+
+A pull request that breaks one of these fails its checks. Each rule names the check that holds it.
+
+### Texts a User Reads
+
+Every label, tooltip, message and diagnostic lives in a catalogue, never in the code that shows it:
+`package.nls.json` for the manifest, `l10n/bundle.l10n.json` for the extension and its panels,
+`PG.StarWarsGame.LSP.Core/Resources/ServerMessages.resx` for the server.
+
+- **In a catalogue** - `npm run lint` fails a manifest or extension text written in place;
+  `ServerTextsInPlaceTest` fails a server text written in place, and `ServerMessagesCoverageTest` a
+  catalogue entry nothing uses
+- **ASCII only** - `-`, `...`, `->` and straight quotes; in code comments too (`npm run lint`)
+- **Full stops** - every sentence of a message ends with one; a label, a title and a code lens take
+  none
+- **Capital after `": "`** - `Damage type: Laser`; before a value or a code literal, `" - "` instead
+- **No second person** - a text names the state or the action, never the reader: `Waiting for input`
+- **No inner workings** - a text names what the reader sees in the editor, not the parts the
+  extension is built from (server, index, layer); the lint records the uses there are and fails a
+  new one
+- **Log lines and the bug report** stay English and outside the catalogues; a line the lint would
+  flag for that carries `// l10n-exempt: <reason>` above it
+
+### Formatting
+
+- **C#** - as Rider's Reformat Code leaves it; CI runs the same engine and fails on any difference
+- **TypeScript** - Prettier with its defaults, and ESLint (`npm run lint`)
+
+### Protocol and Packages
+
+- **Both halves of a request** - a server endpoint without a caller in the extension fails
+  `ProtocolMethodContractTest`; the two land in one pull request
+- **Diagnostic ids are append-only** - an id is a suppression contract in author files and is never
+  reused or renumbered
+- **Workflows** - an action is named by its commit with its release in a comment, and no job
+  downloads a tool with `npx` (`scripts/workflows.test.js`)
+- **The package** - no development files, and notices that name every bundled component
+  (`scripts/check-vsix.ps1`)
+
+## Commits and Pull Requests
+
+The project board follows linked pull requests, so the links are part of the work.
+
+- **Commit subject** - `type(#issue): short description`, imperative; types `feat`, `fix`, `chore`,
+  `docs`, `test`, `refactor`, `perf`, `ci`. One issue per commit where possible
+- **Pull request body** - `Closes #n` for every issue it finishes, one keyword per number, and
+  `Part of #parent` for partial progress on a parent issue
+- **One workstream per pull request** - related sub-issues of one feature together, one commit each
+- **Server and extension halves together** - a request and its caller are never split across two
+  pull requests
 
 ### Releasing
 

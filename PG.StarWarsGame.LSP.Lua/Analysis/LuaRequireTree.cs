@@ -15,8 +15,7 @@ namespace PG.StarWarsGame.LSP.Lua.Analysis;
 /// <param name="Unresolved">The modules required that no layer ships, each once, as first written.</param>
 public sealed record LuaRequireTree(IReadOnlyList<string> Files, IReadOnlyList<string> Unresolved)
 {
-    public static LuaRequireTree Of(string uri, IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper)
+    public static LuaRequireTree Of(string uri, IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var files = new List<string> { uri };
         var held = new HashSet<string>(DocumentUris.Comparer) { uri };

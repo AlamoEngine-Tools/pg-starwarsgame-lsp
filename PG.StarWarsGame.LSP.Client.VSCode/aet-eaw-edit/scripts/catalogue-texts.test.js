@@ -4,7 +4,13 @@
 const assert = require("node:assert/strict");
 const {describe, it} = require("node:test");
 
-const {resxEntries, manifestEntries, bundleEntries, problemsIn} = require("./catalogue-texts");
+const {
+    resxEntries,
+    manifestEntries,
+    bundleEntries,
+    problemsIn,
+    toolWordProblems,
+} = require("./catalogue-texts");
 
 const data = (key, value) => `<data name="${key}" xml:space="preserve"><value>${value}</value></data>`;
 
@@ -77,6 +83,15 @@ describe("catalogue texts", () => {
         assert.deepEqual(found, ["s k: sentence-stop - a message ends without a full stop"]);
     });
 
+    // Eight contexts read "EaWEdit: could not ..." while the others read "EaWEdit: Could not ...".
+    it("reports a text shown after a colon that starts in lower case", () => {
+        const found = problemsIn([
+            {source: "s", key: "k", text: "could not reload the project", afterColon: true},
+            {source: "s", key: "j", text: "Could not reload the project", afterColon: true},
+        ]);
+        assert.deepEqual(found, ["s k: capital-after-colon - 'c' follows 'EaWEdit: '"]);
+    });
+
     it("marks a command title as a label and a setting description as prose", () => {
         const manifest = {
             contributes: {
@@ -97,5 +112,39 @@ describe("catalogue texts", () => {
             {source: "s", key: "ok", text: "Fine.", label: false},
         ]);
         assert.deepEqual(found, ["s k: second-person - 'your' addresses the reader"]);
+    });
+
+    // A word of the tool's inside stands only where an allowed use names the text, with its reason.
+    it("reports a tool word in a text no allowed use covers", () => {
+        const entries = [{source: "s", key: "k", text: "LSP server is not running."}];
+        const protocol = {word: "LSP", reason: "The protocol's own name.", texts: {s: ["k"]}};
+        const games = {word: "server", reason: "The game's own.", texts: {s: ["k"]}};
+        assert.deepEqual(toolWordProblems(entries, [protocol]), [
+            "s k: tool-word - 'server' is a word of the tool's inside",
+        ]);
+        assert.deepEqual(toolWordProblems(entries, [protocol, games]), []);
+        assert.deepEqual(toolWordProblems(entries, []), [
+            "s k: tool-word - 'LSP' is a word of the tool's inside",
+            "s k: tool-word - 'server' is a word of the tool's inside",
+        ]);
+    });
+
+    it("reports an allowed use whose text lost the word, or is gone", () => {
+        const entries = [{source: "s", key: "k", text: "EaWEdit is not running."}];
+        const allowed = [
+            {word: "LSP", reason: "The protocol's own name.", texts: {s: ["k"]}},
+            {word: "baseline", reason: "Explained here.", texts: {s: ["gone"]}},
+        ];
+        assert.deepEqual(toolWordProblems(entries, allowed), [
+            "s k: stale-allowance - 'LSP' is allowed and no longer in the text",
+            "s gone: stale-allowance - the text is gone",
+        ]);
+    });
+
+    it("reports an allowed use that gives no reason", () => {
+        const entries = [{source: "s", key: "k", text: "The baseline is missing."}];
+        assert.deepEqual(toolWordProblems(entries, [{word: "baseline", reason: " ", texts: {s: ["k"]}}]), [
+            "allowed use of 'baseline': no reason given",
+        ]);
     });
 });

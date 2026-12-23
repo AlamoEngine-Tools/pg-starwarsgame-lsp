@@ -1,5 +1,5 @@
 // The model preview's particle systems as the PRV tests read them: through the page's debug handle on the
-// viewport (`aetDebugViewport.particleProbe()`), because whether a field is full, drifts, stays frozen or is
+// viewport (`aetDebugViewport.particles.particleProbe()`), because whether a field is full, drifts, stays frozen or is
 // drawn back to front is a question about the simulation rather than the pixels. Run inside the preview.
 import { browser } from "@wdio/globals";
 
@@ -38,8 +38,8 @@ export interface Probe {
 /** Every running system's emitters as their last frame left them. */
 export async function probe(): Promise<Probe> {
     return browser.execute(() => {
-        const viewport = (window as unknown as { aetDebugViewport?: { particleProbe(): unknown } }).aetDebugViewport;
-        return (viewport?.particleProbe() ?? { camera: { x: 0, y: 0, z: 0 }, systems: [] }) as never;
+        const viewport = (window as unknown as { aetDebugViewport?: { particles: { particleProbe(): unknown } } }).aetDebugViewport;
+        return (viewport?.particles.particleProbe() ?? { camera: { x: 0, y: 0, z: 0 }, systems: [] }) as never;
     });
 }
 
@@ -65,9 +65,9 @@ export async function cameraTo(position: V3, target: V3 = [0, 0, 0]): Promise<vo
         (pose: { p: number[]; t: number[] }) => {
             const { p, t } = pose;
             const viewport = (window as unknown as {
-                aetDebugViewport?: { applyCameraPose(p: object, t: object): void };
+                aetDebugViewport?: { cameraRig: { applyCameraPose(p: object, t: object): void } };
             }).aetDebugViewport;
-            viewport?.applyCameraPose({ x: p[0], y: p[1], z: p[2] }, { x: t[0], y: t[1], z: t[2] });
+            viewport?.cameraRig.applyCameraPose({ x: p[0], y: p[1], z: p[2] }, { x: t[0], y: t[1], z: t[2] });
         },
         { p: position, t: target },
     );

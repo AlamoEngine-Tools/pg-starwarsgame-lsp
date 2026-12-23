@@ -13,8 +13,10 @@
 // question eventually. Each editor supplies its own PREDICATE - what "in this view" means differs
 // completely between a graph, a grid and a 3D scene - and an editor that has no answer yet passes
 // none and is unaffected.
+//
+// How many it holds back is said where the list is filtered: the list's filter field counts what
+// it shows of how many, the editor's view filter included.
 
-import * as l10n from "@vscode/l10n";
 /** What "belongs to the current view" means. Supplied by the editor; there is no general answer. */
 export type ProblemPredicate<T> = (problem: T) => boolean;
 
@@ -32,14 +34,6 @@ export interface FilteredProblems<T> {
      * a control with nothing to do, and a control that vanishes is one nobody learns exists.
      */
     filterable: boolean;
-    /**
-     * The count for the heading: <c>3 of 12</c> while something is held back, else <c>3</c>.
-     *
-     * Always both numbers when the filter bites, in either state. A bare count reads as the total,
-     * and that is precisely how someone concludes a graph is clean while a filter holds an error
-     * out of sight.
-     */
-    label: string;
 }
 
 /**
@@ -62,7 +56,6 @@ export function filterProblems<T>(
             hidden: 0,
             total,
             filterable: false,
-            label: String(total),
         };
     }
 
@@ -74,10 +67,6 @@ export function filterProblems<T>(
         hidden,
         total,
         filterable: hidden > 0,
-        label:
-            hidden > 0
-                ? l10n.t("{0} of {1}", showAll ? total : matching.length, total)
-                : String(total),
     };
 }
 

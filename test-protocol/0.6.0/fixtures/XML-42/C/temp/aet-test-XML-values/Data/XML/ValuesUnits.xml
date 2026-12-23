@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<ValuesUnits>
+<GroundInfantry Name="Values_Model_Without_Extension">
+<Land_Model_Name>NI_EWOK</Land_Model_Name>
+<Land_Model_Anim_Override_Name>NI_EWOK</Land_Model_Anim_Override_Name>
+</GroundInfantry>
+<GroundInfantry Name="Values_Model_Of_Another_Type">
+<Land_Model_Name>NI_EWOK.max</Land_Model_Name>
+</GroundInfantry>
+<GroundInfantry Name="Values_Override_Without_Animations">
+<Land_Model_Name>NI_EWOK.alo</Land_Model_Name>
+<Land_Model_Anim_Override_Name>W_waypoint_beacon</Land_Model_Anim_Override_Name>
+</GroundInfantry>
+<GroundInfantry Name="Values_Override_Of_Nothing">
+<Land_Model_Name>NI_EWOK.alo</Land_Model_Name>
+<Land_Model_Anim_Override_Name>Aet_No_Such_Model</Land_Model_Anim_Override_Name>
+</GroundInfantry>
+<SpaceUnit Name="Values_Members">
+<Ship_Class>Aet_No_Such_Class</Ship_Class>
+<Unit_Abilities_Data SubObjectList="Yes">
+<Unit_Ability>
+<Type>TURBO</Type>
+<Mod_Multiplier>AET_NO_SUCH_MULTIPLIER, 1.0f</Mod_Multiplier>
+<Mod_Flag>AET_NO_SUCH_FLAG, true</Mod_Flag>
+</Unit_Ability>
+</Unit_Abilities_Data>
+</SpaceUnit>
+</ValuesUnits>

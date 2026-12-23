@@ -16,7 +16,7 @@ export const andJunctionId = /^(.*)#g(\d+)$/;
 // Below this zoom level a large graph shows the cheap LOD overview (LodOverview) instead of mounting
 // real rete nodes. Small graphs fit-to-screen at a higher zoom and never hit it, so they mount
 // normally. Zooming past it mounts the visible window as real nodes. Tuned so real nodes appear
-// while they're still ~90px wide on screen (EVENT_NODE_WIDTH 280 × 0.32); raise/lower to switch
+// while they're still ~90px wide on screen (EVENT_NODE_WIDTH 280 x 0.32); raise/lower to switch
 // later/earlier.
 export const K_DETAIL = 0.32;
 

@@ -16,6 +16,9 @@ public sealed class LuaDebugConnection : ILuaDebugConnection
     /// <summary>How often pending resends and the silence watchdog are checked.</summary>
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>No datagram of any kind for this long means the game is gone. Heartbeats count.</summary>
+    private static readonly TimeSpan SilenceTimeout = TimeSpan.FromSeconds(15);
+
     private readonly IReliableChannel _channel;
     private readonly IPgNetDatagramCodec _datagrams;
     private readonly Lock _gate = new();
@@ -55,12 +58,6 @@ public sealed class LuaDebugConnection : ILuaDebugConnection
 
     public bool IsConnected { get; private set; }
 
-    public string? ServerName { get; private set; }
-
-    public IPEndPoint? LocalEndPoint => _transport?.LocalEndPoint;
-
-    public TimeSpan SilenceTimeout { get; set; } = TimeSpan.FromSeconds(15);
-
     public ChannelReader<LuaDebugMessage> Inbound => _inbound.Reader;
 
     public async Task ConnectAsync(IPEndPoint remote, string clientName, TimeSpan timeout,
@@ -77,7 +74,8 @@ public sealed class LuaDebugConnection : ILuaDebugConnection
         try
         {
             await _transport.SendAsync(_handshake.BuildRequest(clientName), linked.Token).ConfigureAwait(false);
-            ServerName = await AwaitConnectReplyAsync(linked.Token).ConfigureAwait(false);
+            var serverName = await AwaitConnectReplyAsync(linked.Token).ConfigureAwait(false);
+            _logger.LogDebug("The game at {Remote} answered the connect request as {ServerName}", remote, serverName);
 
             _loops = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken.None);
             _receiveLoop = Task.Run(() => ReceiveLoopAsync(_loops.Token), CancellationToken.None);

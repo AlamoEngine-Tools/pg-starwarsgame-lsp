@@ -15,13 +15,18 @@ public sealed class GameIndexService : IGameIndexService
 {
     private readonly IFileHelper _fileHelper;
 
+    // How often an editor's text was handed in for a document. One that came after the reading of the
+    // file began is newer than what was read, and the versions cannot say so: they start at 1 again
+    // with every open.
+    private readonly ConcurrentDictionary<string, int> _editorWrites = new(DocumentUris.Comparer);
+
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _inflightCts =
         new(DocumentUris.Comparer);
 
     private readonly IProjectLayerMap _layerMap;
     private readonly ILogger<GameIndexService> _logger;
 
-    private readonly object _mergeLock = new();
+    private readonly Lock _mergeLock = new();
 
     // Production passes a CachedObjectNameHash, so a name leaving or re-entering the index is not
     // hashed again.
@@ -69,12 +74,18 @@ public sealed class GameIndexService : IGameIndexService
 
     public Task UpdateDocumentAsync(string uri, string text, int version, CancellationToken ct)
     {
-        return IndexDocumentAsync(uri, text, version, false, ct);
+        return IndexDocumentAsync(uri, text, version, TextSource.Edited, CountEditorWrite(uri), ct);
     }
 
     public Task OpenDocumentAsync(string uri, string text, int version, CancellationToken ct)
     {
-        return IndexDocumentAsync(uri, text, version, true, ct);
+        return IndexDocumentAsync(uri, text, version, TextSource.Opened, CountEditorWrite(uri), ct);
+    }
+
+    public async Task UpdateFromDiskAsync(string uri, Func<CancellationToken, Task<string>> read, CancellationToken ct)
+    {
+        var editorWrites = EditorWrites(uri);
+        await IndexDocumentAsync(uri, await read(ct), 0, TextSource.Disk, editorWrites, ct);
     }
 
     public void InjectDocument(DocumentIndex document)
@@ -85,30 +96,19 @@ public sealed class GameIndexService : IGameIndexService
 
         // Snapshots persist the LayerRank at write time; if the dependency graph changed between
         // sessions the ranks renumber, and a stale rank silently breaks the leaf-ownership gates
-        // (IsLeafOwned, LayerRankOfUri == LeafLayerRank). Re-stamp from the live layer map.
-        var layerRank = _layerMap.GetRank(uri);
-        document = document with { LayerRank = layerRank, LayerName = _layerMap.GetLayerName(layerRank) };
+        // (IsLeafOwned, LayerRankOfUri == LeafLayerRank). Re-stamp from the live layer map, rank and
+        // name in one read.
+        var (layerRank, layerName) = _layerMap.GetLayer(uri);
+        document = document with { LayerRank = layerRank, LayerName = layerName };
 
-        if (TryDeferToBulk(new PendingOp(document, null)))
+        var op = new PendingOp(document, null, TextSource.Disk, EditorWrites(uri));
+        if (TryDeferToBulk(op))
         {
             _logger.LogDebug("Queued injected {Uri} for bulk merge", uri);
             return;
         }
 
-        GameIndex snapshot, updated;
-        do
-        {
-            snapshot = Volatile.Read(ref _current);
-            var existing = snapshot.Documents.GetValueOrDefault(uri);
-            if (existing is not null && existing.Version > document.Version)
-            {
-                _logger.LogDebug("Dropping injected document for {Uri}: committed v{Current} is newer",
-                    uri, existing.Version);
-                return;
-            }
-
-            updated = ApplyDocumentIndex(snapshot, document);
-        } while (Interlocked.CompareExchange(ref _current, updated, snapshot) != snapshot);
+        if (!TryCommit(uri, op)) return;
 
         _logger.LogDebug("Injected {Uri} ({Symbols} symbols, {Refs} refs)",
             uri, document.Symbols.Length, document.References.Length);
@@ -283,26 +283,44 @@ public sealed class GameIndexService : IGameIndexService
         RaiseIndexChanged(Volatile.Read(ref _current));
     }
 
-    // force = didOpen semantics: LSP client versions restart at 1 for every open session while the
-    // committed version deliberately survives a didClose re-index, so an open starts a new version
-    // epoch - the committed version must never suppress it.
-    private async Task IndexDocumentAsync(string uri, string text, int version, bool force,
+    private async Task IndexDocumentAsync(string uri, string text, int version, TextSource source, int editorWrites,
         CancellationToken ct)
     {
         uri = NormalizeUri(uri);
         var parser = _parsers.FirstOrDefault(p => p.CanParse(Path.GetExtension(uri)));
         if (parser is null) return;
 
-        // Fast path: identical content is already indexed (re-opening or closing an unedited file).
-        // Skip the expensive re-parse, but still notify so diagnostics re-publish for the document.
+        // Fast path: the index already holds what a parse would give - the same text, read with the
+        // same inputs (re-opening or closing an unedited file, a reload over a file nothing changed
+        // for). Skip the expensive re-parse, but still notify so diagnostics re-publish for the
+        // document.
         // Not taken while an operation for this URI is queued in a bulk scope: a pending removal
         // followed by this re-add would otherwise merge to "removed" and drop the document.
+        //
+        // The text alone does not say what a parse gives: the XML parser also reads the types a
+        // registry gives the file, and a reload changes those without touching the file. Compared by
+        // text alone, a file listed in a registry after it was indexed kept defining nothing, and one
+        // taken off the list kept its definitions, until the file was edited or the server restarted.
+        //
+        // The parser's inputs and the layer are read HERE, before the parse, and stamped on its
+        // result: a registry or a layer map replaced while the parse runs leaves the document with
+        // the older stamp, and the next load parses it once more. Read after the parse, a stamp could
+        // be newer than the parse it describes, and the document stale for good.
         var contentHash = ContentHasher.Hash(text);
+        var parseInputs = parser.ParseInputs(uri);
+        var (layerRank, layerName) = _layerMap.GetLayer(uri);
         if (!_pendingUris.ContainsKey(uri)
             && Volatile.Read(ref _current).Documents.GetValueOrDefault(uri) is { } indexed
-            && indexed.ContentHash == contentHash)
+            && indexed.ContentHash == contentHash
+            && indexed.ParseInputs == parseInputs)
         {
-            if (!force || indexed.Version == version)
+            // Two things a document is stamped with can change while it stays what a parse would
+            // give. Its version: an open starts a new epoch. Its layer: a project file that gains or
+            // loses a dependency moves every document's rank, and the skip used to return before the
+            // layer was looked at, so an unchanged document kept the rank of the old order.
+            var newEpoch = source == TextSource.Opened && indexed.Version != version;
+            var layerMoved = indexed.LayerRank != layerRank || indexed.LayerName != layerName;
+            if (!newEpoch && !layerMoved)
             {
                 _logger.LogDebug("Skipping re-parse of {Uri}: content unchanged", uri);
                 RaiseIndexChanged(Volatile.Read(ref _current));
@@ -311,32 +329,45 @@ public sealed class GameIndexService : IGameIndexService
 
             // Unchanged-content open: no re-parse needed, but the stored version must still be
             // re-stamped to the new session's client version - otherwise its subsequent
-            // didChanges (v2, v3, …) are dropped as stale against the previous session's version.
-            if (TryRestampVersion(uri, contentHash, version))
+            // didChanges (v2, v3, ...) are dropped as stale against the previous session's version.
+            if (TryRestamp(uri, contentHash, parseInputs, newEpoch ? version : null, layerRank, layerName))
             {
-                _logger.LogDebug("Re-opened {Uri} unchanged; version epoch reset to v{Version}",
-                    uri, version);
+                _logger.LogDebug(
+                    "{Uri} unchanged; stamped again (new version epoch: {NewEpoch}, layer moved: {LayerMoved})",
+                    uri, newEpoch, layerMoved);
                 RaiseIndexChanged(Volatile.Read(ref _current));
                 return;
             }
             // The document changed concurrently - fall through to the full parse.
         }
 
-        // Cancel any in-flight parse for this URI and register the new one.
-        // AddOrUpdate is atomic: the prior CTS is cancelled before the new one is stored. Both
-        // lambdas run inside AddOrUpdate, before the dispose in the finally block below, so the
-        // "captured variable is disposed" warning does not apply.
+        // Cancel any in-flight parse for this URI and register the new one. AddOrUpdate is NOT one
+        // step: it reads the entry, runs the delegate outside the dictionary's lock, and runs it
+        // again when another writer got in between. So the prior source may be cancelled twice,
+        // which is harmless, and may already be disposed by its own parse's finally below, which a
+        // plain Cancel throws on. Both lambdas run inside AddOrUpdate, before this parse's own
+        // dispose, so the "captured variable is disposed" warning does not apply.
+        //
+        // A text from disk that an editor has written over since keeps out of the way of that parse: it
+        // would end the newer one and then be dropped itself. An editor's write is counted before its
+        // parse is registered, so the parse found here has been counted.
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _inflightCts.AddOrUpdate(
+        var registered = _inflightCts.AddOrUpdate(
             uri,
             // ReSharper disable once AccessToDisposedClosure
             _ => cts,
             (_, prior) =>
             {
-                prior.Cancel();
+                if (source == TextSource.Disk && EditorWrites(uri) != editorWrites) return prior;
+                prior.CancelUnlessDisposed();
                 // ReSharper disable once AccessToDisposedClosure
                 return cts;
             });
+        if (registered != cts)
+        {
+            cts.Dispose();
+            return;
+        }
 
         // Parse outside the CAS loop - potentially slow, must not hold a lock.
         DocumentIndex newDoc;
@@ -357,64 +388,106 @@ public sealed class GameIndexService : IGameIndexService
         }
 
         // Stamp the owning project layer's precedence (and name) so same-id overrides resolve by
-        // rank and the override hint can name the shadowed layer, plus the content hash for the
-        // unchanged-content fast path above.
-        var layerRank = _layerMap.GetRank(uri);
+        // rank and the override hint can name the shadowed layer, plus what the fast path above
+        // compares: the text's hash and the parser's inputs, both as read before the parse.
         newDoc = newDoc with
         {
             LayerRank = layerRank,
-            LayerName = _layerMap.GetLayerName(layerRank),
-            ContentHash = contentHash
+            LayerName = layerName,
+            ContentHash = contentHash,
+            ParseInputs = parseInputs
         };
 
-        if (TryDeferToBulk(new PendingOp(newDoc, null, force)))
+        var op = new PendingOp(newDoc, null, source, editorWrites);
+        if (TryDeferToBulk(op))
         {
             _logger.LogDebug("Queued {Uri} v{Version} for bulk merge", uri, newDoc.Version);
             return;
         }
 
-        GameIndex snapshot, updated;
-        do
-        {
-            snapshot = Volatile.Read(ref _current);
-
-            // Drop stale parses: a strictly newer version has already been committed.
-            // Using strict > (not >=) so that re-opening the same file at the same version
-            // (e.g. DidOpen after a workspace scan at v0, then again at v1) still fires
-            // IndexChanged and re-publishes diagnostics. A didOpen (force) is exempt - it
-            // starts a new version epoch.
-            var existing = snapshot.Documents.GetValueOrDefault(uri);
-            if (!force && existing is not null && existing.Version > newDoc.Version)
-            {
-                _logger.LogDebug("Dropping stale parse for {Uri} v{Incoming} (committed v{Current})", uri,
-                    newDoc.Version, existing.Version);
-                return;
-            }
-
-            updated = ApplyDocumentIndex(snapshot, newDoc);
-        } while (Interlocked.CompareExchange(ref _current, updated, snapshot) != snapshot);
+        if (!TryCommit(uri, op)) return;
 
         _logger.LogDebug("Indexed {Uri} v{Version} ({Symbols} symbols, {Refs} refs)",
             uri, newDoc.Version, newDoc.Symbols.Length, newDoc.References.Length);
         RaiseIndexChanged(Volatile.Read(ref _current));
     }
 
-    // CAS-replaces only the stored version of an unchanged document (didOpen epoch reset).
-    // Returns false when the document disappeared or its content changed concurrently, in which
+    private int EditorWrites(string uri)
+    {
+        return _editorWrites.GetValueOrDefault(NormalizeUri(uri));
+    }
+
+    private int CountEditorWrite(string uri)
+    {
+        return _editorWrites.AddOrUpdate(NormalizeUri(uri), 1, (_, count) => count + 1);
+    }
+
+    /// <summary>Applies a document outside a bulk scope. False when <see cref="Settle" /> drops it.</summary>
+    private bool TryCommit(string uri, PendingOp op)
+    {
+        GameIndex snapshot, updated;
+        do
+        {
+            snapshot = Volatile.Read(ref _current);
+            if (Settle(uri, op, snapshot.Documents.GetValueOrDefault(uri)) is not { } document) return false;
+            updated = ApplyDocumentIndex(snapshot, document);
+        } while (Interlocked.CompareExchange(ref _current, updated, snapshot) != snapshot);
+
+        return true;
+    }
+
+    /// <summary>
+    ///     What a document handed in leaves in the index over the one that is there: the document at its
+    ///     version, or null when the one that is there is newer. The one rule for both ways in, alone and
+    ///     merged from a bulk scope.
+    /// </summary>
+    private DocumentIndex? Settle(string uri, PendingOp op, DocumentIndex? prior)
+    {
+        var document = op.Document!;
+        switch (op.Source)
+        {
+            case TextSource.Disk when EditorWrites(uri) != op.EditorWrites:
+                _logger.LogDebug("Dropping the text read from disk for {Uri}: an editor has written it since", uri);
+                return null;
+
+            case TextSource.Disk:
+                return prior is null ? document : document with { Version = prior.Version };
+
+            // A strictly newer version is there already. Strict, so that a document handed in again at
+            // the version it has still raises the change and has its diagnostics published again.
+            case TextSource.Edited when prior is not null && prior.Version > document.Version:
+                _logger.LogDebug("Dropping stale parse for {Uri} v{Incoming} (committed v{Current})", uri,
+                    document.Version, prior.Version);
+                return null;
+
+            default:
+                return document;
+        }
+    }
+
+    // CAS-replaces what is stamped on an unchanged document: its version (a didOpen resets the
+    // epoch; null keeps the one it has) and its layer (a reload moved it). The layer is read per
+    // lookup from the Documents entry, so replacing the entry is all a moved layer needs.
+    // Returns false when the document disappeared or was parsed again concurrently, in which
     // case the caller falls back to a full parse.
-    private bool TryRestampVersion(string uri, long contentHash, int version)
+    private bool TryRestamp(string uri, long contentHash, long parseInputs, int? version, int layerRank,
+        string? layerName)
     {
         GameIndex snapshot, updated;
         do
         {
             snapshot = Volatile.Read(ref _current);
             if (snapshot.Documents.GetValueOrDefault(uri) is not { } current
-                || current.ContentHash != contentHash)
+                || current.ContentHash != contentHash
+                || current.ParseInputs != parseInputs)
                 return false;
-            if (current.Version == version) return true;
+            var stampedVersion = version ?? current.Version;
+            if (current.Version == stampedVersion && current.LayerRank == layerRank && current.LayerName == layerName)
+                return true;
             updated = snapshot with
             {
-                Documents = snapshot.Documents.SetItem(uri, current with { Version = version })
+                Documents = snapshot.Documents.SetItem(uri,
+                    current with { Version = stampedVersion, LayerRank = layerRank, LayerName = layerName })
             };
         } while (Interlocked.CompareExchange(ref _current, updated, snapshot) != snapshot);
 
@@ -490,9 +563,9 @@ public sealed class GameIndexService : IGameIndexService
     // keys), instead of one immutable-dictionary rewrite per symbol/reference per document.
     private GameIndex MergePendingOps(GameIndex index, List<PendingOp> ops)
     {
-        // Resolve the final operation per URI in arrival order (null = remove). The version rule
-        // matches the non-bulk CAS path: a strictly newer already-committed version wins; after a
-        // queued removal any version applies, exactly as it would sequentially.
+        // Resolve the final operation per URI in arrival order (null = remove), by the rule that holds
+        // outside a bulk scope; after a queued removal any version applies, exactly as it would
+        // sequentially.
         var finalDocs = new Dictionary<string, DocumentIndex?>(DocumentUris.Comparer);
         foreach (var op in ops)
         {
@@ -506,16 +579,8 @@ public sealed class GameIndexService : IGameIndexService
             var prior = finalDocs.TryGetValue(doc.DocumentUri, out var queued)
                 ? queued
                 : index.Documents.GetValueOrDefault(doc.DocumentUri);
-            // Force = didOpen epoch reset: a freshly opened document's client version restarts
-            // at 1 and must never lose against the previous session's committed version.
-            if (!op.Force && prior is not null && prior.Version > doc.Version)
-            {
-                _logger.LogDebug("Dropping stale bulk parse for {Uri} v{Incoming} (committed v{Current})",
-                    doc.DocumentUri, doc.Version, prior.Version);
-                continue;
-            }
-
-            finalDocs[doc.DocumentUri] = doc;
+            if (Settle(doc.DocumentUri, op, prior) is { } settled)
+                finalDocs[doc.DocumentUri] = settled;
         }
 
         var docs = index.Documents.ToBuilder();
@@ -662,13 +727,13 @@ public sealed class GameIndexService : IGameIndexService
         foreach (var sym in doc.Symbols)
             defs = defs.TryGetValue(sym.Id, out var arr)
                 ? defs.SetItem(sym.Id, arr.Add(sym))
-                : defs.Add(sym.Id, ImmutableArray.Create(sym));
+                : defs.Add(sym.Id, [sym]);
 
         var refs = stripped.WorkspaceReferences;
         foreach (var reference in doc.References)
             refs = refs.TryGetValue(reference.TargetId, out var arr)
                 ? refs.SetItem(reference.TargetId, arr.Add(reference))
-                : refs.Add(reference.TargetId, ImmutableArray.Create(reference));
+                : refs.Add(reference.TargetId, [reference]);
 
         var groups = stripped.WorkspaceGroupMemberships;
         if (!doc.GroupMemberships.IsDefault)
@@ -677,7 +742,7 @@ public sealed class GameIndexService : IGameIndexService
                 var key = dgm.Membership.GroupKey;
                 groups = groups.TryGetValue(key, out var arr)
                     ? groups.SetItem(key, arr.Add(dgm.Membership))
-                    : groups.Add(key, ImmutableArray.Create(dgm.Membership));
+                    : groups.Add(key, [dgm.Membership]);
             }
 
         return stripped with
@@ -743,7 +808,27 @@ public sealed class GameIndexService : IGameIndexService
         return _fileHelper.NormalizeUri(uri);
     }
 
-    private sealed record PendingOp(DocumentIndex? Document, string? RemoveUri, bool Force = false);
+    /// <summary>Where the text of a document handed in comes from, which decides what it may replace.</summary>
+    private enum TextSource
+    {
+        /// <summary>A change in an editor. Never replaces a newer version.</summary>
+        Edited,
+
+        /// <summary>
+        ///     A document an editor opened. The client's versions start at 1 again with every open while the
+        ///     index keeps the version of the time before, so an open is never the older one.
+        /// </summary>
+        Opened,
+
+        /// <summary>The file, or a snapshot of what it parsed to: no version, and older than any editor's text.</summary>
+        Disk
+    }
+
+    private sealed record PendingOp(
+        DocumentIndex? Document,
+        string? RemoveUri,
+        TextSource Source = TextSource.Edited,
+        int EditorWrites = 0);
 
     private sealed class Delta<T>
     {

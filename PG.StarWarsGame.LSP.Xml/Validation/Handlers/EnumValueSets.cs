@@ -16,7 +16,7 @@ internal static class EnumValueSets
     ///     Returns the valid value set for <paramref name="enumDef" />, or <c>null</c> when
     ///     validation should be skipped (no enum definition, empty baseline+workspace, or
     ///     open-world kind). SchemaFixed enums use the schema values; DynamicXml enums use
-    ///     baseline ∪ workspace.
+    ///     baseline + workspace.
     /// </summary>
     public static HashSet<string>? GetValidValues(EnumDefinition? enumDef, DiagnosticsContext ctx)
     {

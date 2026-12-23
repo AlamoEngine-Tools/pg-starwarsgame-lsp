@@ -127,14 +127,6 @@ export const Shell = styled.div`
     }
 
     ${problemsPanelCss}
-    .problem-target {
-        flex-shrink: 0;
-        max-width: 220px;
-        color: var(--colour-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
 
     .grid-footer {
         flex-shrink: 0;
@@ -206,32 +198,9 @@ export const Shell = styled.div`
         color: var(--colour-muted);
     }
 
-    /* Rows a validation run had something to say about, tinted by how bad it was. A single red
-       outline for everything made a heading with no entries look as broken as a key collision.
-       Valid rows are left alone deliberately - tinting them all would say nothing.
-
-       The accent bar down the row's leading edge is the shared table's, and survives selection:
-       the selected row still shows what is wrong with it. */
-
-    .grid-frame .data-table tbody tr.row-sev-error td {
-        background: color-mix(in srgb, var(--colour-critical) 13%, transparent);
-    }
-
-    .grid-frame .data-table tbody tr.row-sev-warning td {
-        background: color-mix(
-            in srgb,
-            var(--colour-data-yellow) 13%,
-            transparent
-        );
-    }
-
-    .grid-frame .data-table tbody tr.row-sev-info td {
-        background: color-mix(
-            in srgb,
-            var(--colour-data-blue) 11%,
-            transparent
-        );
-    }
+    /* A row a validation run had something to say about carries the shared table's bar down its
+       leading edge, in its worst finding's level, which survives selection; the cell the finding is
+       about is squiggled, as the code editor squiggles text. */
 
     /* A cell holds a field, flush in it, so a row does not look like a form. */
 
@@ -308,15 +277,6 @@ export const Shell = styled.div`
         flex-shrink: 0;
     }
 
-    button:hover {
-        background: var(--colour-action-2-hover);
-    }
-
-    button.primary {
-        background: var(--colour-action);
-        color: var(--colour-action-ink);
-    }
-
     button.danger {
         color: var(--colour-critical);
     }
@@ -333,22 +293,6 @@ export const Shell = styled.div`
     button.primary {
         background: var(--colour-action);
         color: var(--colour-action-ink);
-    }
-
-    button.validate.sev-ok {
-        color: var(--colour-data-green);
-    }
-
-    button.validate.sev-info {
-        color: var(--colour-data-blue);
-    }
-
-    button.validate.sev-warning {
-        color: var(--colour-data-yellow);
-    }
-
-    button.validate.sev-error {
-        color: var(--colour-critical);
     }
 
     /* Inputs, selects and the filter row are the story graph editor's rules verbatim, so the two
@@ -407,12 +351,6 @@ export const Shell = styled.div`
     .data-table tbody tr.inherited select {
         color: var(--colour-muted);
         font-style: italic;
-    }
-
-    .actions {
-        display: flex;
-        gap: var(--space-6);
-        flex-wrap: wrap;
     }
 
     .problems {
@@ -488,12 +426,6 @@ export const Shell = styled.div`
         flex-direction: column;
         gap: var(--space-8);
         padding-top: var(--space-4);
-    }
-
-    .hint {
-        margin: 0;
-        color: var(--colour-muted);
-        font-size: var(--font-size-smaller);
     }
 
     /* The one list that does keep a cap: it appears under the key field while typing, and a broad

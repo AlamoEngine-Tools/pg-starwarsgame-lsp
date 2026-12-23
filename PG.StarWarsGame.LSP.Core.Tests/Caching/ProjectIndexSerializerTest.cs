@@ -1,7 +1,11 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.IO.Compression;
+using MessagePack;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
@@ -9,6 +13,137 @@ namespace PG.StarWarsGame.LSP.Core.Tests.Caching;
 
 public sealed class ProjectIndexSerializerTest
 {
+    // ── a snapshot this server did not write ─────────────────────────────────
+    // .aetswg/ lies in the project's folder, and a mod that is downloaded can bring one along. Its
+    // snapshots are inflated up to a cap and read with the library's settings for untrusted data.
+
+    private static byte[] Gzip(ReadOnlySpan<byte> data)
+    {
+        using var packed = new MemoryStream();
+        using (var gz = new GZipStream(packed, CompressionLevel.Fastest))
+        {
+            gz.Write(data);
+        }
+
+        return packed.ToArray();
+    }
+
+    /// <summary>A snapshot of the current version with one more element than the type has: a value nested this deep.</summary>
+    private static byte[] SnapshotWithANestedExtra(int depth)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
+        writer.WriteArrayHeader(7);
+        writer.Write(ProjectIndexSnapshot.CurrentSchemaVersion);
+        writer.Write("hash");
+        writer.WriteArrayHeader(0);
+        writer.WriteArrayHeader(0);
+        writer.Write("schema");
+        writer.Write("layers");
+        for (var i = 0; i < depth; i++)
+            writer.WriteArrayHeader(1);
+        writer.WriteNil();
+        writer.Flush();
+        return Gzip(buffer.WrittenSpan);
+    }
+
+    /// <summary>The same file, declaring in its last four bytes that it inflates to <paramref name="size" />.</summary>
+    private static byte[] Declaring(byte[] gzip, uint size)
+    {
+        var declaring = (byte[])gzip.Clone();
+        BinaryPrimitives.WriteUInt32LittleEndian(declaring.AsSpan(^4), size);
+        return declaring;
+    }
+
+    /// <summary>A snapshot that inflates to a little more than <paramref name="size" /> bytes.</summary>
+    private static byte[] ASnapshot(int size = 4096)
+    {
+        return ProjectIndexSerializer.Serialize(new ProjectIndexSnapshot
+        {
+            SchemaVersion = ProjectIndexSnapshot.CurrentSchemaVersion,
+            OverallHash = new string('h', size)
+        });
+    }
+
+    [Fact]
+    public void Deserialize_AnExtraElementNestedAFewLevels_IsPassedOver()
+    {
+        var snapshot = ProjectIndexSerializer.Deserialize(SnapshotWithANestedExtra(8));
+
+        Assert.Equal("hash", snapshot?.OverallHash);
+    }
+
+    // Measured on MessagePack 3.1.12, with the settings for trusted and for untrusted data alike: an
+    // element the type does not know is passed over without recursion, however deep it nests. No
+    // snapshot type holds itself, so no payload makes the reader recurse past the depth of the types.
+    [Fact]
+    public void Deserialize_AnExtraElementNestedAMillionLevels_IsPassedOverToo()
+    {
+        var snapshot = ProjectIndexSerializer.Deserialize(SnapshotWithANestedExtra(1_000_000));
+
+        Assert.Equal("hash", snapshot?.OverallHash);
+    }
+
+    [Fact]
+    public void Deserialize_ASnapshotWithinTheCap_IsRead()
+    {
+        Assert.NotNull(ProjectIndexSerializer.Deserialize(ASnapshot(), 8192));
+    }
+
+    // A few megabytes of zeros inflate to gigabytes. Nothing past the cap is inflated.
+    [Fact]
+    public void Deserialize_ASnapshotThatInflatesPastTheCap_IsRefused()
+    {
+        Assert.Throws<SnapshotTooLargeException>(() => ProjectIndexSerializer.Deserialize(ASnapshot(), 1024));
+    }
+
+    // The size a gzip file declares is the file's own claim: one that declares less than it holds is
+    // still stopped at the cap, before its end is reached and the claim is found false.
+    [Fact]
+    public void Deserialize_ASnapshotThatDeclaresLessThanItHolds_IsRefusedAtTheCap()
+    {
+        Assert.Throws<SnapshotTooLargeException>(() =>
+            ProjectIndexSerializer.Deserialize(Declaring(ASnapshot(400_000), 16), 100_000));
+    }
+
+    // The cap a real snapshot is read against, without inflating to it: the file declares more.
+    [Fact]
+    public void Deserialize_ASnapshotThatDeclaresMoreThanTheCap_IsRefusedBeforeItIsInflated()
+    {
+        var declaring = Declaring(ASnapshot(), ProjectIndexSerializer.InflatedCap + 1u);
+
+        Assert.Throws<SnapshotTooLargeException>(() => ProjectIndexSerializer.Deserialize(declaring));
+    }
+
+    [Fact]
+    public void TheCaps_AreFourTimesTheLargestSnapshotMeasured_RoundedUp()
+    {
+        // Measured on 2026-12-22 on a large mod: 117,083,962 bytes for an index, 4,368,999 for bones.
+        Assert.InRange(ProjectIndexSerializer.InflatedCap, 4 * 117_083_962, 8 * 117_083_962);
+        Assert.InRange(ModelBoneCatalogSerializer.InflatedCap, 4 * 4_368_999, 8 * 4_368_999);
+    }
+
+    [Fact]
+    public void ABoneSnapshotThatInflatesPastTheCap_IsRefused_AndOneWithinItIsRead()
+    {
+        var bytes = ModelBoneCatalogSerializer.Serialize(new ModelBoneCatalogSnapshot
+        {
+            SchemaVersion = ModelBoneCatalogSnapshot.CurrentSchemaVersion,
+            Fingerprint = new string('f', 4096)
+        });
+
+        Assert.NotNull(ModelBoneCatalogSerializer.Deserialize(bytes, 8192));
+        Assert.Throws<SnapshotTooLargeException>(() => ModelBoneCatalogSerializer.Deserialize(bytes, 1024));
+        Assert.Throws<SnapshotTooLargeException>(() => ModelBoneCatalogSerializer.Deserialize(
+            Declaring(bytes, ModelBoneCatalogSerializer.InflatedCap + 1u)));
+    }
+
+    [Fact]
+    public void TheReader_UsesTheLibrarysSettingsForUntrustedData()
+    {
+        Assert.Same(MessagePackSecurity.UntrustedData, UntrustedSnapshot.Options.Security);
+    }
+
     [Fact]
     public void RoundTrip_EmptySnapshot_PreservesValues()
     {

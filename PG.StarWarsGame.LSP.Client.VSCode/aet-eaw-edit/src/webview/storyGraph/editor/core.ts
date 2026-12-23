@@ -124,7 +124,7 @@ export function createCore(
         return context;
     });
 
-    // Where a server-synthesized AND/OR junction should land, keyed by its owner Event node id —
+    // Where a server-synthesized AND/OR junction should land, keyed by its owner Event node id -
     // set when a staging junction is committed (the junction should appear where the user had
     // placed the staging node, not at placeNewNode's centroid), consumed by patch(). Kind-matched:
     // one commit can materialise BOTH junction kinds at once (a multi-token group added to an
@@ -192,7 +192,7 @@ export function createCore(
 
         applyingServerGraph: false,
 
-        windowed: false, // big graph → LOD overview + viewport windowing (only visible nodes mount)
+        windowed: false, // big graph -> LOD overview + viewport windowing (only visible nodes mount)
 
         lodActive: false, // currently showing the overview (zoomed out, k < K_DETAIL)
 

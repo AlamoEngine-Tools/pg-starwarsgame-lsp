@@ -78,6 +78,24 @@ public sealed class SchemaBootstrapperTest
         Assert.Empty(notifier.Errors);
     }
 
+    // An older major is refused as well, and the remedy is the schema's, not the extension's.
+    [Fact]
+    public async Task LoadAsync_SchemaMajorRetired_NamesBothVersionsAndThatTheSchemaIsOld()
+    {
+        var notifier = new RecordingUserNotifier();
+        var bootstrapper = Build(
+            new FakeHttpClientFactory(new ManifestHttpHandler("""{ "schemaVersion": "2.3.1" }""")),
+            notifier, out var proxy);
+
+        await bootstrapper.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(proxy.AllTags);
+        var message = Assert.Single(notifier.Errors);
+        Assert.Contains("2.3.1", message);
+        Assert.Contains(SchemaVersionGate.SupportedRange, message);
+        Assert.Contains("schema is updated", message);
+    }
+
     // ── what the bug report is told ──────────────────────────────────────────
 
     // The provider that ran is dropped once the proxy is configured, and its version check with it,
@@ -165,10 +183,11 @@ public sealed class SchemaBootstrapperTest
     // the manifest existed still has api.d.lua alone.
 
     private static RoutingHttpHandler StubServer(IReadOnlyDictionary<string, string> luaFiles, bool manifest = true,
-        string? entryPoints = null)
+        string? entryPoints = null, string? releases = null)
     {
         return new RoutingHttpHandler(request =>
         {
+            if (releases is not null && request.RequestUri!.Host == ApiHost) return Ok(releases);
             var path = request.RequestUri!.AbsolutePath;
             if (path.EndsWith("/lua/_files.json"))
                 return manifest
@@ -266,6 +285,237 @@ public sealed class SchemaBootstrapperTest
         Assert.Contains("Find_Player", lua.AllFunctionNames);
     }
 
+    // ── the stubs that were fetched before ───────────────────────────────────
+    // The schema of a cached release is read without a request, but its stubs were asked for at every
+    // start: on a network that swallows requests each of those ran into its timeout, one after another.
+
+    private const string OneRelease = """[{ "tag_name": "v3.2.0" }]""";
+
+    private static readonly IReadOnlyDictionary<string, string> TwoStubs = new Dictionary<string, string>
+    {
+        ["api.d.lua"] = "function Find_Player(name) end\n",
+        ["stdlib.d.lua"] = "function tostring(v) end\n"
+    };
+
+    /// <summary>One start over a disk that keeps what the starts before it fetched.</summary>
+    private static async Task<(LuaApiSchemaProxy Lua, LuaStubLocation Stubs)> StartAsync(MockFileSystem disk,
+        RoutingHttpHandler server, string url)
+    {
+        var stubs = new LuaStubLocation();
+        await Build(new FakeHttpClientFactory(server), new RecordingUserNotifier(), out _, out var lua, url,
+            fileSystem: disk, stubs: stubs).LoadAsync(CancellationToken.None);
+        return (lua, stubs);
+    }
+
+    private static void AssertKnowsBothStubs((LuaApiSchemaProxy Lua, LuaStubLocation Stubs) start)
+    {
+        Assert.Superset(new HashSet<string> { "Find_Player", "tostring" }, start.Lua.AllFunctionNames.ToHashSet());
+        Assert.Equal("The script's thread.", start.Lua.GetEntryPoint("main")?.Description);
+        Assert.Equal(TwoStubs.Keys, start.Stubs.Files);
+        Assert.NotNull(start.Stubs.Directory);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AReleaseThatWasFetchedBefore_AsksForNoStub()
+    {
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease), "");
+
+        var server = StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease);
+        AssertKnowsBothStubs(await StartAsync(disk, server, ""));
+
+        Assert.DoesNotContain(server.Urls, url => url.Contains("/lua/"));
+    }
+
+    // A branch moves, so its stubs are asked for. One request without an answer is enough to read the
+    // ones from the last start; every further one would wait as long again.
+    [Theory]
+    [InlineData("", 0)]
+    [InlineData("https://example.com/eaw/", 1)]
+    public async Task LoadAsync_WithoutANetwork_ReadsTheStubsOfTheLastStart(string url, int stubRequests)
+    {
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease), url);
+
+        var silent = new RoutingHttpHandler(_ => throw new TaskCanceledException("The request timed out."));
+        AssertKnowsBothStubs(await StartAsync(disk, silent, url));
+
+        Assert.Equal(stubRequests, silent.Urls.Count(asked => asked.Contains("/lua/")));
+    }
+
+    // A download that ended half way leaves no manifest behind, so the set is not taken for whole.
+    [Fact]
+    public async Task LoadAsync_AReleaseWhoseStubsCameInPart_IsAskedForAgain()
+    {
+        var disk = new MockFileSystem();
+        var whole = StubServer(TwoStubs, entryPoints: EntryPointsJson, releases: OneRelease);
+        var partial = new RoutingHttpHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/lua/stdlib.d.lua")
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : whole.Answer(request));
+        await StartAsync(disk, partial, "");
+
+        AssertKnowsBothStubs(await StartAsync(disk, whole, ""));
+    }
+
+    // Nor does it replace the manifest of the set before it, on a source that moves: the last whole set
+    // is still the one to read when the source does not answer.
+    [Fact]
+    public async Task LoadAsync_ABranchWhoseNewStubsCameInPart_KeepsTheLastWholeSet()
+    {
+        const string url = "https://example.com/eaw/";
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson), url);
+
+        var grown = StubServer(new Dictionary<string, string>(TwoStubs) { ["units.d.lua"] = "function Spawn() end\n" },
+            entryPoints: EntryPointsJson);
+        await StartAsync(disk, new RoutingHttpHandler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith("/lua/units.d.lua")
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : grown.Answer(request)), url);
+
+        var silent = new RoutingHttpHandler(_ => throw new TaskCanceledException("The request timed out."));
+        AssertKnowsBothStubs(await StartAsync(disk, silent, url));
+    }
+
+    // A source that stopped listing its stubs answers, and with nothing: what an earlier state of it
+    // listed is not read.
+    [Fact]
+    public async Task LoadAsync_ASourceThatNoLongerHasAManifest_ReadsTheApiFileAlone()
+    {
+        const string url = "https://example.com/eaw/";
+        var disk = new MockFileSystem();
+        await StartAsync(disk, StubServer(TwoStubs, entryPoints: EntryPointsJson), url);
+
+        var (lua, stubs) = await StartAsync(disk, StubServer(TwoStubs, false), url);
+
+        Assert.Equal(["api.d.lua"], stubs.Files);
+        Assert.DoesNotContain("tostring", lua.AllFunctionNames);
+    }
+
+    // ── what comes from outside ──────────────────────────────────────────────
+    // The Lua manifest's names are joined to the cache's folder and to the source's address, like the
+    // schema manifest's. One that lists a file its folder cannot hold is refused whole.
+
+    private static readonly string SchemaCacheRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aetswg", "schema");
+
+    private static RoutingHttpHandler ServerWithLuaManifest(string luaManifest)
+    {
+        return new RoutingHttpHandler(request =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("_index.json")) return Ok("""{ "tags": [] }""");
+            if (path.EndsWith("/lua/_files.json")) return Ok(luaManifest);
+            return path.EndsWith("/lua/api.d.lua")
+                ? Ok("function Find_Player(name) end\n")
+                : Ok("function From_Outside() end\n");
+        });
+
+        static HttpResponseMessage Ok(string body)
+        {
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) };
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "files": ["api.d.lua", "../x.lua"] }""")]
+    [InlineData("""{ "files": ["api.d.lua", "C:/x.lua"] }""")]
+    [InlineData("""{ "files": ["api.d.lua", "/x.lua"] }""")]
+    [InlineData("""{ "files": ["api.d.lua", "x.exe"] }""")]
+    [InlineData("""{ "files": ["api.d.lua"], "entryPoints": "../x.json" }""")]
+    [InlineData("""{ "files": ["api.d.lua"], "libraries": { "PGBase": "../x.lua" } }""")]
+    public async Task LoadAsync_Http_ALuaManifestThatListsAFileItsFolderCannotHold_IsRefusedAndReadsTheApiFileAlone(
+        string luaManifest)
+    {
+        var fs = new MockFileSystem();
+        var handler = ServerWithLuaManifest(luaManifest);
+        var stubs = new LuaStubLocation();
+        var bootstrapper = Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _,
+            out var lua, fileSystem: fs, stubs: stubs);
+
+        await bootstrapper.LoadAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(handler.Urls, u => u.Contains("/x."));
+        Assert.Contains("Find_Player", lua.AllFunctionNames);
+        Assert.DoesNotContain("From_Outside", lua.AllFunctionNames);
+        Assert.Equal(["api.d.lua"], stubs.Files);
+        Assert.Empty(stubs.Libraries);
+        Assert.NotEmpty(fs.AllFiles);
+        Assert.All(fs.AllFiles, file => Assert.StartsWith(SchemaCacheRoot + Path.DirectorySeparatorChar, file));
+    }
+
+    [Fact]
+    public void LoadLuaSchemaFromDisk_AManifestThatListsAFileOutsideItsFolder_ReadsTheApiFileAlone()
+    {
+        var fs = new MockFileSystem();
+        fs.AddFile(@"C:\schema\lua\_files.json",
+            new MockFileData("""{ "files": ["api.d.lua", "../outside.lua"] }"""));
+        fs.AddFile(@"C:\schema\lua\api.d.lua", new MockFileData("function Find_Player(name) end\n"));
+        fs.AddFile(@"C:\schema\outside.lua", new MockFileData("function From_Outside() end\n"));
+        var bootstrapper = Build(new FakeHttpClientFactory(StubServer(new Dictionary<string, string>())),
+            new RecordingUserNotifier(), out _, out var lua, fileSystem: fs);
+
+        bootstrapper.LoadLuaSchemaFromDisk(@"C:\schema\eaw");
+
+        Assert.Contains("Find_Player", lua.AllFunctionNames);
+        Assert.DoesNotContain("From_Outside", lua.AllFunctionNames);
+    }
+
+    // The Lua stubs of two sources never share a folder: the analyzer reads them from there, and two
+    // servers on two releases overwrote each other's.
+    [Fact]
+    public async Task LoadAsync_Http_KeepsTheStubsInTheFolderOfTheirSource()
+    {
+        var fs = new MockFileSystem();
+        var stubsOfOne = new LuaStubLocation();
+        var stubsOfOther = new LuaStubLocation();
+        var handler = ServerWithLuaManifest("""{ "files": ["api.d.lua"] }""");
+
+        await Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _, out _,
+            "https://one.test/eaw/", fileSystem: fs, stubs: stubsOfOne).LoadAsync(CancellationToken.None);
+        await Build(new FakeHttpClientFactory(handler), new RecordingUserNotifier(), out _, out _,
+            "https://other.test/eaw/", fileSystem: fs, stubs: stubsOfOther).LoadAsync(CancellationToken.None);
+
+        Assert.NotEqual(stubsOfOne.Directory, stubsOfOther.Directory);
+        Assert.True(fs.File.Exists(Path.Combine(stubsOfOne.Directory!, "api.d.lua")));
+        Assert.True(fs.File.Exists(Path.Combine(stubsOfOther.Directory!, "api.d.lua")));
+    }
+
+    // A download that does not hash to what its manifest declares is not loaded, and nothing works
+    // without a schema: the reader is told, as for a schema of the wrong version.
+    [Fact]
+    public async Task LoadAsync_Http_FilesThatDoNotHashToTheManifests_TellsTheUserAndLoadsNothing()
+    {
+        var notifier = new RecordingUserNotifier();
+        var handler = new RoutingHttpHandler(request =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(request.RequestUri!.AbsolutePath.EndsWith("_index.json")
+                    ? """{ "schemaVersion": "3.0.0", "tags": ["tags/Unit.yaml"], "baselineHash": "0000" }"""
+                    : "tags:\n  - tag: Mass\n    type: Float\n")
+            });
+        var bootstrapper = Build(new FakeHttpClientFactory(handler), notifier, out var proxy);
+
+        await bootstrapper.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(proxy.AllTags);
+        Assert.Contains("checksum", Assert.Single(notifier.Errors));
+    }
+
+    [Fact]
+    public async Task LoadAsync_Http_AManifestThatCannotBeRead_NamesItsAddress()
+    {
+        var notifier = new RecordingUserNotifier();
+        var bootstrapper = Build(
+            new FakeHttpClientFactory(new ManifestHttpHandler("""{ "tags": ["../x.yaml"] }""")),
+            notifier, out var proxy);
+
+        await bootstrapper.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(proxy.AllTags);
+        Assert.Contains("https://example.com/eaw/_index.json", Assert.Single(notifier.Errors));
+    }
+
     // The disk loader is exercised directly: the local XML provider around it needs a file-system
     // watcher the mock file system does not have, and the stubs do not depend on it.
     // Measured: the setting pointed at the schema repository's root instead of its eaw folder; the
@@ -292,6 +542,31 @@ public sealed class SchemaBootstrapperTest
         finally
         {
             Directory.Delete(repoRoot, true);
+        }
+    }
+
+    // A manifest that cannot be read is named, so the file to fix is in the message.
+    [Fact]
+    public async Task LoadAsync_LocalManifestUnreadable_NamesTheManifest()
+    {
+        // A real folder: the local provider watches it, which the mock file system cannot.
+        var schema = Path.Combine(Path.GetTempPath(), "aet-schema-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(schema);
+        File.WriteAllText(Path.Combine(schema, "_index.json"), "{ this is not json");
+        try
+        {
+            var notifier = new RecordingUserNotifier();
+            var bootstrapper = Build(new FakeHttpClientFactory(StubServer(new Dictionary<string, string>())),
+                notifier, out _, out _, fileSystem: new FileSystem(),
+                source: new SchemaSourceConfig { Type = SchemaSourceType.Local, LocalPath = schema });
+
+            await bootstrapper.LoadAsync(CancellationToken.None);
+
+            Assert.Contains(notifier.Errors, e => e.Contains(Path.Combine(schema, "_index.json")));
+        }
+        finally
+        {
+            Directory.Delete(schema, true);
         }
     }
 
@@ -388,7 +663,7 @@ public sealed class SchemaBootstrapperTest
             }
         });
 
-        var cache = new SchemaHttpCache(fileHelper, new NullCrossProcessLock(), NullLogger<SchemaHttpCache>.Instance);
+        var cache = new SchemaCacheStore(fileHelper, new NullCrossProcessLock(), NullLogger<SchemaCacheStore>.Instance);
         var locations = new SchemaLocationResolver(
             new SchemaReleaseResolver(factory.CreateClient(nameof(SchemaReleaseResolver)),
                 NullLogger<SchemaReleaseResolver>.Instance),
@@ -429,6 +704,12 @@ public sealed class SchemaBootstrapperTest
             }
 
             return Task.FromResult(respond(request));
+        }
+
+        /// <summary>The answer alone, for a server that answers most requests as this one does.</summary>
+        public HttpResponseMessage Answer(HttpRequestMessage request)
+        {
+            return respond(request);
         }
     }
 

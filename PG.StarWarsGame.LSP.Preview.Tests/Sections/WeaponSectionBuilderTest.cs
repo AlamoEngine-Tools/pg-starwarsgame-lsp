@@ -98,11 +98,11 @@ public sealed class WeaponSectionBuilderTest
     }
 
     [Fact]
-    public void Weapon_ReadsAHardpointsFireBones_AndItsFirePointMode()
+    public void Weapon_ReadsAHardpointsFireBones()
     {
         var (index, hardpoint, tags) = Setup([
             ("Type", "HARD_POINT_WEAPON_LASER"), ("Fire_Bone_A", "FP_00"), ("Fire_Bone_B", "FP_01"),
-            ("Randomize_Between_Fire_Bones", "Yes"), ("Fire_Projectile_Type", "Proj_Red"),
+            ("Fire_Projectile_Type", "Proj_Red"),
             ("Fire_Range_Distance", "1000")
         ]);
 
@@ -112,7 +112,6 @@ public sealed class WeaponSectionBuilderTest
         Assert.Equal("hardpoint:HP_Laser", weapon.Id);
         Assert.Equal(PreviewWeaponSource.Hardpoint, weapon.Source);
         Assert.Equal(["FP_00", "FP_01"], weapon.FireBones);
-        Assert.Equal(PreviewFirePointMode.RandomAlongLine, weapon.FirePointMode);
         Assert.Equal("Proj_Red", weapon.ProjectileType);
         Assert.Equal(1000f, weapon.Range);
         Assert.Null(weapon.Turret);

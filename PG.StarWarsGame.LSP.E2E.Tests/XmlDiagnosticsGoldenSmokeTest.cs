@@ -58,11 +58,16 @@ public static class XmlDiagnosticsGolden
         try
         {
             await fixture.ScanCompleted.WaitAsync(TimeSpan.FromMinutes(3), ct);
+            var log = ServerLogMark.Now();
             await fixture.Client.SendRequest(
                 new ExecuteCommandParams { Command = RevalidateWorkspaceCommandHandler.CommandName }, ct);
 
-            // The revalidation's publishes trail its response by however long the transport takes;
-            // a quiet second after the last one is the end of them.
+            // The command answers once the validation has started; its end is a line in the log.
+            Assert.True(await log.WroteWithinAsync(ServerLogMark.ValidationEnded, TimeSpan.FromMinutes(4), ct),
+                "The validation of the workspace did not end within four minutes.");
+
+            // The validation's publishes trail its end by however long the transport takes; a quiet
+            // second after the last one is the end of them.
             var settleStarted = DateTime.UtcNow;
             while (DateTime.UtcNow - settleStarted < TimeSpan.FromSeconds(60))
             {

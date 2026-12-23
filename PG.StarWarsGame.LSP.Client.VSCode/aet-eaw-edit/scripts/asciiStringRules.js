@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-// Non-ASCII inside a string literal, in C# and in TypeScript.
+// Non-ASCII inside a string literal or a comment, in C# and in TypeScript.
 //
 // Every string a reader sees is ASCII: no arrows, dashes, ellipses or emoji. It is a rule because
 // each of those has cost something real - a `-` rendered as a box in the output panel, a hover
@@ -12,9 +12,9 @@
 // language reports a legal character it merely dislikes, and a review cannot see the difference
 // between `-` and `-` on the screen it is being reviewed on.
 //
-// What it does NOT look at is comments. The repo's section dividers are box-drawing runs, 62,000
-// characters of them, and they reach nobody. Only literals are scanned, so a divider or a comment
-// that quotes a glyph the UI draws is left alone.
+// Comments are held to the same rule, with one character let through: the box-drawing run of the
+// repo's section dividers, 62,000 characters that reach nobody. A comment about a glyph the UI
+// draws names the glyph rather than quoting it.
 
 /** The one character allowed through anywhere: the section-divider run used in comments. */
 const DIVIDER = '─';
@@ -35,6 +35,8 @@ const SUGGESTIONS = new Map([
     ['≤', "'<='"],
     ['▲', "'^'"],
     ['▽', "'v'"],
+    ['↔', "'<->'"],
+    ['•', "'-'"],
 ]);
 
 /**
@@ -42,10 +44,12 @@ const SUGGESTIONS = new Map([
  *
  * Walks the file once rather than matching, because a `//` inside a string and a quote inside a
  * comment are both ordinary and neither can be told apart by a regex. The characters are replaced
- * with spaces rather than removed, so every offset still points at the real line.
+ * with spaces rather than removed, so every offset still points at the real line. The text is
+ * split into UTF-16 units, the units the walk counts in: split into characters, an emoji earlier
+ * in the file moved every later blank one place off its comment.
  */
 function withoutComments(text, lang) {
-    const out = [...text];
+    const out = text.split('');
     const n = text.length;
     let i = 0;
 
@@ -225,32 +229,90 @@ function blankCssComments(body) {
  * @returns offences in file order, each with the character, its index and the line it is on.
  */
 function stringOffences(text, {lang}) {
-    const offences = [];
     const scanned = withoutComments(text, lang);
+    const inLiteral = new Uint8Array(text.length);
 
     for (const [body, offset] of literals(scanned, lang)) {
         for (let k = 0; k < body.length; k++) {
-            const ch = body[k];
-
-            if (ch.codePointAt(0) <= 126 || ch === DIVIDER) {
-                continue;
+            // A blanked CSS comment is a comment, not part of the string.
+            if (body[k] === scanned[offset + k]) {
+                inLiteral[offset + k] = 1;
             }
-
-            // A surrogate pair is one character to a reader, so report it as one.
-            const point = body.codePointAt(k);
-            const char = String.fromCodePoint(point);
-            k += char.length - 1;
-
-            offences.push({
-                char,
-                index: offset + k,
-                line: text.slice(0, offset + k).split('\n').length,
-                suggestion: SUGGESTIONS.get(char) ?? null,
-            });
         }
     }
 
-    return offences;
+    return offences(text, inLiteral);
 }
 
-module.exports = {stringOffences, literals, withoutComments, LANGS, DIVIDER, SUGGESTIONS};
+/**
+ * Every non-ASCII character sitting in a comment, the divider excepted.
+ *
+ * A comment is what {@link withoutComments} blanks and, in a template literal, the CSS comment
+ * {@link literals} blanks: a stylesheet's comment is a comment however it is nested.
+ *
+ * @param text the whole file.
+ * @param options.lang `cs` or `ts`.
+ * @returns offences in file order, each with the character, its index and the line it is on.
+ */
+function commentOffences(text, {lang}) {
+    const scanned = withoutComments(text, lang);
+    const inComment = new Uint8Array(text.length);
+
+    for (let i = 0; i < text.length; i++) {
+        if (scanned[i] !== text[i]) {
+            inComment[i] = 1;
+        }
+    }
+
+    for (const [body, offset] of literals(scanned, lang)) {
+        for (let k = 0; k < body.length; k++) {
+            if (body[k] !== scanned[offset + k]) {
+                inComment[offset + k] = 1;
+            }
+        }
+    }
+
+    return offences(text, inComment);
+}
+
+/** The non-ASCII characters at the marked places, the divider excepted. */
+function offences(text, marked) {
+    const found = [];
+
+    for (let i = 0; i < text.length; i++) {
+        if (marked[i] !== 1 || text.charCodeAt(i) <= 126 || text[i] === DIVIDER) {
+            continue;
+        }
+
+        // A surrogate pair is one character to a reader, so report it as one.
+        const char = String.fromCodePoint(text.codePointAt(i));
+
+        found.push({
+            char,
+            index: i,
+            line: text.slice(0, i).split('\n').length,
+            suggestion: SUGGESTIONS.get(char) ?? null,
+        });
+        i += char.length - 1;
+    }
+
+    return found;
+}
+
+/**
+ * Every raw control character in a file, tab and line ends excepted, with the escape to write for it.
+ *
+ * The whole text is scanned, comments included: one NUL anywhere makes git read the file as binary, so
+ * a change to it shows no diff, and grep passes over it.
+ */
+function controlCharacters(text) {
+    return text.split('\n').flatMap((content, at) =>
+        [...content]
+            .map(char => char.charCodeAt(0))
+            .filter(code => (code < 32 && code !== 9 && code !== 13) || code === 127)
+            .map(code => ({line: at + 1, escape: `\\u${code.toString(16).padStart(4, '0')}`})));
+}
+
+module.exports = {
+    stringOffences, commentOffences, controlCharacters, literals, withoutComments, LANGS, DIVIDER, SUGGESTIONS,
+};

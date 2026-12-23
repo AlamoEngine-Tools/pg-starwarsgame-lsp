@@ -122,11 +122,11 @@ public sealed class MergedAssetFileIndexTest
 
         var idx = MergedAssetFileIndex.Merge(baseline, workspace);
 
-        // packed-only baseline path → packed
+        // packed-only baseline path -> packed
         Assert.True(idx.IsPackedAsset("data/art/models/packed_only.alo"));
-        // path present in both → workspace override wins; NOT packed
+        // path present in both -> workspace override wins; NOT packed
         Assert.False(idx.IsPackedAsset("data/art/textures/shared.tga"));
-        // workspace-only path → not packed
+        // workspace-only path -> not packed
         Assert.False(idx.IsPackedAsset("data/art/textures/loose_only.tga"));
     }
 

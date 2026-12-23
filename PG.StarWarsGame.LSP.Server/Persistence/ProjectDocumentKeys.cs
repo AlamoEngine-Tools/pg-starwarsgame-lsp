@@ -32,7 +32,7 @@ public sealed class ProjectDocumentKeys(IModProjectReloadService reloadService, 
     ///     keys at all. This remains the answer to "where is the root project", which is a different
     ///     question and still the right one for anything that writes into the project being edited.
     /// </remarks>
-    public string? ProjectDirectory
+    private string? ProjectDirectory
     {
         get
         {
@@ -60,7 +60,7 @@ public sealed class ProjectDocumentKeys(IModProjectReloadService reloadService, 
     ///     Where a document sits inside the project, or null when there is no project or it lies
     ///     outside it - in which case it has no name that survives being opened on another machine.
     /// </summary>
-    public string? RelativePathFor(string absolutePathOrUri)
+    private string? RelativePathFor(string absolutePathOrUri)
     {
         // Against the project the document actually LIVES in, not the root one.
         //

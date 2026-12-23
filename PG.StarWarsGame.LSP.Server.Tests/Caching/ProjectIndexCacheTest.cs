@@ -1,7 +1,9 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers.Binary;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -20,10 +22,11 @@ public sealed class ProjectIndexCacheTest
     private static readonly string IndicesDir = "/projects/mymod/.aetswg/indices";
     private static readonly string AetswgDir = "/projects/mymod/.aetswg";
 
-    private static ProjectIndexCache Build(MockFileSystem fs, ICrossProcessLock? processLock = null)
+    private static ProjectIndexCache Build(MockFileSystem fs, ICrossProcessLock? processLock = null,
+        ILogger<ProjectIndexCache>? logger = null)
     {
         return new ProjectIndexCache(new FileHelper(fs), processLock ?? new NullCrossProcessLock(),
-            NullLogger<ProjectIndexCache>.Instance);
+            logger ?? NullLogger<ProjectIndexCache>.Instance);
     }
 
     private static ProjectIndexSnapshot MakeSnapshot(string overallHash = "abc123")
@@ -38,6 +41,23 @@ public sealed class ProjectIndexCacheTest
     }
 
     // ── TryLoad ──────────────────────────────────────────────────────────────
+
+    // A snapshot in a project's folder may have come with a downloaded mod. One that would inflate past
+    // the cap is not read, and the log says so: no snapshot this server wrote comes near the cap.
+    [Fact]
+    public void TryLoad_ASnapshotThatInflatesPastTheCap_GivesNoSnapshotAndAWarning()
+    {
+        var bytes = ProjectIndexSerializer.Serialize(MakeSnapshot());
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(^4), ProjectIndexSerializer.InflatedCap + 1u);
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [IndexFile] = new(bytes) });
+        var logger = new RecordingLogger<ProjectIndexCache>();
+
+        Assert.Null(Build(fs, logger: logger).TryLoad(PgprojPath, Key));
+
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains("mymod.01234567.msgpack", line.Message);
+        Assert.IsType<SnapshotTooLargeException>(line.Exception);
+    }
 
     [Fact]
     public void TryLoad_IndexFileMissing_ReturnsNull()
@@ -251,6 +271,29 @@ public sealed class ProjectIndexCacheTest
         Assert.True(fs.File.Exists(AetswgDir + "/.gitattributes"));
     }
 
+    /// <summary>
+    ///     The two housekeeping files are no more needed than the snapshot beside them. On a checkout
+    ///     without write permission their write failed unguarded and ended the load after indexing:
+    ///     no enum catalog, no asset catalog, no model catalog, no texts.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_WhenTheFolderRefusesWrites_DoesNotThrow_AndLogsThePath()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [AetswgDir + "/.gitignore"] = new("") { Attributes = FileAttributes.ReadOnly }
+        });
+        var logger = new RecordingLogger<ProjectIndexCache>();
+        var cache = Build(fs, logger: logger);
+
+        var ex = Record.Exception(() => cache.EnsureGitHygiene(PgprojPath));
+
+        Assert.Null(ex);
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Warning);
+        Assert.Contains(".aetswg", line.Message);
+        Assert.IsType<UnauthorizedAccessException>(line.Exception);
+    }
+
     /// <summary>The preview cache (#436) is generated like the index caches, and ignored like them.</summary>
     [Fact]
     public void EnsureGitHygiene_IgnoresThePreviewCache_InANewAndInAnExistingGitignore()
@@ -289,6 +332,55 @@ public sealed class ProjectIndexCacheTest
         cache.EnsureGitHygiene(PgprojPath);
 
         Assert.Equal(existing, fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>
+    ///     A cache the team shares through version control has its line commented out, as the header says, and
+    ///     stays shared: the line is not written again. The header said to remove the line, and the next save
+    ///     wrote it back.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_ALineCommentedOut_StaysCommentedOut()
+    {
+        var existing = "# custom\nindices/\n# bones/\n#preview/\nlocal/\n";
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+            { [AetswgDir + "/.gitignore"] = new(existing) });
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.Equal(existing, fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>The header of a new file says how to share a cache, and that is what a later save honours.</summary>
+    [Fact]
+    public void EnsureGitHygiene_ANewGitignore_SaysToCommentALineOut()
+    {
+        var fs = new MockFileSystem();
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.StartsWith("# Put # in front of a line to share that cache through version control\n",
+            fs.File.ReadAllText(AetswgDir + "/.gitignore"));
+    }
+
+    /// <summary>
+    ///     The header older versions wrote said to remove a line, which the next save wrote back. A file that
+    ///     still carries it gets the header that works, and keeps every line of its own.
+    /// </summary>
+    [Fact]
+    public void EnsureGitHygiene_AnOlderHeader_IsReplacedAndTheLinesKept()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [AetswgDir + "/.gitignore"] =
+                new("# Remove a line below to share that cache with your team via version control\n" +
+                    "indices/\n# bones/\npreview/\nlocal/\n")
+        });
+
+        Build(fs).EnsureGitHygiene(PgprojPath);
+
+        Assert.Equal("# Put # in front of a line to share that cache through version control\n" +
+                     "indices/\n# bones/\npreview/\nlocal/\n", fs.File.ReadAllText(AetswgDir + "/.gitignore"));
     }
 
     /// <summary>

@@ -6,8 +6,8 @@ namespace PG.StarWarsGame.LSP.Core.Diagnostics;
 /// <summary>
 ///     Hardcoded allowlist of concrete ability type names that count as a <c>SpecialAbility</c> for
 ///     reference type-checking purposes (e.g. <c>GUI_Activated_Ability_Name</c>). The schema has no
-///     type-hierarchy concept — <c>types.yaml</c> lists these as flat siblings of
-///     <c>SpecialAbility</c> — so <see cref="ReferenceResolutionEvaluator" /> consults this set
+///     type-hierarchy concept - <c>types.yaml</c> lists these as flat siblings of
+///     <c>SpecialAbility</c> - so <see cref="ReferenceResolutionEvaluator" /> consults this set
 ///     directly instead of doing exact string equality. Deliberately excludes <c>UnitAbility</c>,
 ///     which is a structurally different construct (a runtime ability-activation record inside a
 ///     Unit_Abilities_Data sub-object list), not a kind of ability.

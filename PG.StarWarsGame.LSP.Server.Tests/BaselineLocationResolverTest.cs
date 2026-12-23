@@ -1,13 +1,16 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.IO.Abstractions.TestingHelpers;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Serialization;
 using PG.StarWarsGame.LSP.Core.Configuration;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Schema.Versioning;
+using PG.StarWarsGame.LSP.Server.Caching;
 
 namespace PG.StarWarsGame.LSP.Server.Tests;
 
@@ -24,6 +27,24 @@ public sealed class BaselineLocationResolverTest
 
     private static readonly BaselineSourceConfig Official = new();
 
+    private static readonly string CacheDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aetswg", "baselines");
+
+    /// <summary>The official baseline file at a release tag.</summary>
+    private static string TagUrl(string tag, string repository = "AlamoEngine-Tools/eaw-baseline")
+    {
+        return $"https://raw.githubusercontent.com/{repository}/refs/tags/{tag}/foc/aet-pg-swg-lsp-foc-baseline.aet";
+    }
+
+    /// <summary>A cache folder that holds the copy of the file at each of the addresses.</summary>
+    private static MockFileSystem CacheHolding(params (string Url, string Tag)[] copies)
+    {
+        var fs = new MockFileSystem();
+        foreach (var (url, tag) in copies)
+            fs.AddFile(Path.Combine(CacheDir, DownloadCacheFile.NameFor(url, tag)), new MockFileData(""));
+        return fs;
+    }
+
     private static HttpResponseMessage Releases(params string[] tags)
     {
         var body = JsonSerializer.Serialize(tags.Select(t => new { tag_name = t, draft = false, prerelease = false }));
@@ -32,7 +53,7 @@ public sealed class BaselineLocationResolverTest
     }
 
     private static (BaselineLocationResolver Resolver, List<Uri> Requests) Build(
-        Func<HttpRequestMessage, HttpResponseMessage> respond)
+        Func<HttpRequestMessage, HttpResponseMessage> respond, MockFileSystem? fs = null)
     {
         var requests = new List<Uri>();
         var handler = new FakeHandler(request =>
@@ -41,7 +62,8 @@ public sealed class BaselineLocationResolverTest
             return respond(request);
         });
         var releases = new SchemaReleaseResolver(new HttpClient(handler), NullLogger<SchemaReleaseResolver>.Instance);
-        return (new BaselineLocationResolver(releases, NullLogger<BaselineLocationResolver>.Instance), requests);
+        return (new BaselineLocationResolver(releases, new FileHelper(fs ?? new MockFileSystem()),
+            NullLogger<BaselineLocationResolver>.Instance), requests);
     }
 
     [Fact]
@@ -87,6 +109,36 @@ public sealed class BaselineLocationResolverTest
             "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-baseline/refs/heads/main/" +
             "foc/aet-pg-swg-lsp-foc-baseline.aet",
             null, BaselineOrigin.Branch), location);
+    }
+
+    /// <summary>
+    ///     A listing that fails - a rate limit, no network - used to send the server to the default
+    ///     branch, a file other than the release it had read on every start before.
+    /// </summary>
+    [Fact]
+    public async Task ReleasesNotListed_TheNewestCachedReleaseInsideTheDtoVersion_IsReadInsteadOfTheBranch()
+    {
+        var older = $"v{Dto}.0.0";
+        var newer = $"v{Dto}.2.0";
+        var nextDto = $"v{Dto + 1}.0.0";
+        var fs = CacheHolding((TagUrl(older), older), (TagUrl(newer), newer), (TagUrl(nextDto), nextDto));
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), fs);
+
+        var location = await resolver.ResolveAsync(Official, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new BaselineLocation(TagUrl(newer), newer, BaselineOrigin.Release), location);
+    }
+
+    [Fact]
+    public async Task ReleasesNotListed_ACachedReleaseOfAnotherRepository_IsNotTaken()
+    {
+        var tag = $"v{Dto}.2.0";
+        var fs = CacheHolding((TagUrl(tag, "someone/eaw-baseline"), tag));
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), fs);
+
+        var location = await resolver.ResolveAsync(Official, TestContext.Current.CancellationToken);
+
+        Assert.Equal(BaselineOrigin.Branch, location.Origin);
     }
 
     [Fact]

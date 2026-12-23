@@ -76,9 +76,9 @@ export function useClipPlayback({
         // that was playing at scene time, before any geometry has arrived - so an unguarded clear
         // would throw away the restored name every time, on the strength of a mixer that had
         // nothing loaded to refuse it with.
-        const loaded = viewportRef.current?.animationNames ?? [];
+        const loaded = viewportRef.current?.animation.animationNames ?? [];
         const started =
-            viewportRef.current?.play(
+            viewportRef.current?.animation.play(
                 animation,
                 blendBetween(playedRef.current, animation),
             ) ?? false;
@@ -88,9 +88,10 @@ export function useClipPlayback({
             setAnimation(null);
         }
 
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
+        setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
         // `lods` is read but deliberately NOT a dependency: this fires when the CLIP changes, or is
         // started again by hand (`clipStart`), and adding it would reset the model every time the
         // defined levels were recomputed - which happens on every load and every level change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Fires for the clip alone, see above; the rest are refs, setters and what blends at that moment.
     }, [animation, clipStart]);
 }

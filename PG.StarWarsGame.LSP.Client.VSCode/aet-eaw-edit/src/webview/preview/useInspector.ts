@@ -53,8 +53,8 @@ export function useInspector({
             return [];
         }
 
-        return viewportRef.current?.inspectionOf(detailsRow) ?? [];
-    }, [detailsRow, treeItems]);
+        return viewportRef.current?.rows.inspectionOf(detailsRow) ?? [];
+    }, [detailsRow, treeItems, viewportRef]);
 
     /**
      * Everything the inspector tab needs to describe the row, or null when no row is being
@@ -74,7 +74,7 @@ export function useInspector({
                       modelDetail,
                       modelReference: detailWantedRef.current,
                   },
-        [detailsRow, inspectSources, modelDetail],
+        [detailsRow, inspectSources, modelDetail, detailWantedRef],
     );
 
     /**
@@ -109,13 +109,14 @@ export function useInspector({
                 type: "openInspector",
                 subject: {
                     rowId,
-                    sources: viewportRef.current?.inspectionOf(rowId) ?? [],
+                    sources:
+                        viewportRef.current?.rows.inspectionOf(rowId) ?? [],
                     modelDetail,
                     modelReference: detailWantedRef.current,
                 } satisfies InspectorSubject,
             });
         },
-        [modelDetail],
+        [modelDetail, detailWantedRef, setDetailsRow, viewportRef],
     );
 
     return {

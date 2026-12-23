@@ -1,15 +1,12 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using PG.StarWarsGame.LSP.Assets.Models;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Xml;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -53,17 +50,12 @@ public sealed class DamageSectionBuilder(
     ///     is the defensive half of the damage model and the only half that comes from the file.
     ///     Only the two armor COLUMNS this target uses are sent; see <see cref="PreviewTargetDefence" />.
     /// </remarks>
-    public PreviewTargetDefence Defence(GameIndex index,
-        EffectiveObject effective, IReadOnlyList<PreviewHardpoint> hardpoints)
+    public PreviewTargetDefence Defence(GameIndex index, EffectiveObject effective)
     {
         var table = PreviewDamageTable.From(index, tagSource);
 
         var armor = effective.ValueOf("Armor_Type");
         var shieldArmor = effective.ValueOf("Shield_Armor_Type");
-
-        // Only the hardpoints that can actually die. An indestructible one can never be part of a
-        // death, so counting its health would put a floor under the bar that nothing could remove.
-        var destructible = hardpoints.Where(h => h.IsDestroyable).ToList();
 
         return new PreviewTargetDefence(
             IsShielded(effective),
@@ -72,7 +64,6 @@ public sealed class DamageSectionBuilder(
             effective.FloatOf("Shield_Points"),
             effective.FloatOf("Tactical_Health"),
             effective.FloatOf("Energy_Capacity"),
-            destructible.Count == 0 ? null : destructible.Sum(h => h.Health ?? 0f),
             DiesWithHardpoints(effective),
             HullVsHardpointsConstraint(index),
             table.FactorsFor(armor),
@@ -103,7 +94,7 @@ public sealed class DamageSectionBuilder(
     /// <summary>Whether any behaviour list names <c>SHIELDED</c>.</summary>
     /// <remarks>
     ///     <para>
-    ///         All THREE lists, unlike <see cref="HasWeaponBehavior" />, and the asymmetry is
+    ///         All THREE lists, unlike <c>WeaponSectionBuilder.HasWeaponBehavior</c>, and the asymmetry is
     ///         measured rather than assumed. Over foc, <c>SHIELDED</c> appears in
     ///         <c>SpaceBehavior</c> 98 times, in plain <c>Behavior</c> 32 and in <c>LandBehavior</c>
     ///         19; <c>WEAPON</c> never appears in plain <c>Behavior</c> at all. Reading only two
@@ -151,7 +142,7 @@ public sealed class DamageSectionBuilder(
         var stages = new SortedSet<int>();
         foreach (var token in raw.Split(
                      ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            if (int.TryParse(token, out var stage) && stage >= 0)
+            if (EngineNumber.ReadInt(token) is >= 0 and var stage)
                 stages.Add(stage);
 
         return [.. stages];
@@ -177,8 +168,8 @@ public sealed class DamageSectionBuilder(
     /// </remarks>
     public static IReadOnlyList<PreviewDamageBand> DamageTable(EffectiveObject effective)
     {
-        var stages = PreviewTagReader.Numbers<int>(effective.ValueOf("Land_Damage_Alternates"), int.TryParse);
-        var thresholds = PreviewTagReader.Numbers<float>(effective.ValueOf("Land_Damage_Thresholds"), float.TryParse);
+        var stages = PreviewTagReader.Numbers(effective.ValueOf("Land_Damage_Alternates"), EngineNumber.ReadInt);
+        var thresholds = PreviewTagReader.Numbers(effective.ValueOf("Land_Damage_Thresholds"), EngineNumber.ReadFloat);
 
         if (stages.Count == 0 || stages.Count != thresholds.Count)
             return [];
@@ -240,8 +231,6 @@ public sealed class DamageSectionBuilder(
     public List<PreviewDeathClone> DeathClones(GameIndex index,
         EffectiveObjectResolver resolver, EffectiveObject effective, List<PreviewProblem> problems)
     {
-        // On the OBJECT, not on the row, so it is the same answer for every clone it names.
-        var playsIdle = effective.BoolOf("Should_Death_Clone_Play_Idle");
         var clones = new List<PreviewDeathClone>();
 
         foreach (var tag in effective.Tags.Where(t =>
@@ -262,7 +251,7 @@ public sealed class DamageSectionBuilder(
                 // and the game says nothing about it.
                 problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewDeathCloneNotDefined,
                     messages.Format("PreviewScene_DeathCloneNotDefinedThis", row[1])));
-                clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], null, playsIdle));
+                clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], null));
                 continue;
             }
 
@@ -270,7 +259,7 @@ public sealed class DamageSectionBuilder(
 
             // Its OWN model's clips and effects. Everything else on the wire describes the subject,
             // and a clone is a replacement for it rather than a piece of it.
-            clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], model, playsIdle,
+            clones.Add(new PreviewDeathClone(PreviewTagReader.Blank(row[0]), row[1], model,
                 model is null ? [] : AnimationSectionBuilder.AnimationsFor(index, assets.Names, model),
                 model is null ? [] : _parts.ProxiesOf(model, row[1], [], problems),
                 // The clone's OWN scale, read off the resolved clone - variants included - through

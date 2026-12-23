@@ -3,7 +3,4 @@
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
-public sealed record ExportLocalisationToDatResult(IReadOnlyList<string> WrittenFiles, string? Error)
-{
-    public static readonly ExportLocalisationToDatResult Empty = new([], null);
-}
+public sealed record ExportLocalisationToDatResult(IReadOnlyList<string> WrittenFiles, string? Error);

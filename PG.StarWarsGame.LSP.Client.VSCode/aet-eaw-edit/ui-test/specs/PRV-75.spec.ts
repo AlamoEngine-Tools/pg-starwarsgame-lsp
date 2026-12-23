@@ -46,7 +46,7 @@ async function pill(): Promise<Pill> {
         const list = label?.querySelector("select") ?? null;
         return {
             lod: v.levels.lod as number,
-            defined: v.definedLevels().lod as number[],
+            defined: v.queries.definedLevels().lod as number[],
             found: label !== null,
             shown: (label?.querySelector(".pill-value")?.textContent ?? "").trim(),
             title: label?.title ?? "",

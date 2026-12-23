@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using PG.StarWarsGame.LSP.Lua.Debug.Protocol;
 using PG.StarWarsGame.LSP.Lua.Debug.Session;
@@ -21,6 +22,7 @@ public sealed class LuaDebugSessionTest : IAsyncLifetime
     private const int Ai = 344;
     private static readonly CancellationToken None = CancellationToken.None;
     private readonly FakeGameDebugServer _game = new();
+    private readonly RecordingLogger<LuaDebugSession> _log = new();
     private readonly ILuaDebugSession _session;
 
     private readonly FakeTimeProvider _time = new();
@@ -34,7 +36,11 @@ public sealed class LuaDebugSessionTest : IAsyncLifetime
         _game.Variables[(Hero, "planet")] = (5, "table: 0x0A1B2C3D");
         _game.Tables[(Hero, "Small")] = [new TableMember(4, "name", 4, "Coruscant")];
 
-        var provider = TestServices.Build(services => services.AddSingleton<TimeProvider>(_time));
+        var provider = TestServices.Build(services =>
+        {
+            services.AddSingleton<TimeProvider>(_time);
+            services.AddSingleton<ILogger<LuaDebugSession>>(_log);
+        });
         _session = provider.GetRequiredService<ILuaDebugSession>();
     }
 
@@ -231,13 +237,21 @@ public sealed class LuaDebugSessionTest : IAsyncLifetime
         Assert.Empty(_game.Breakpoints);
     }
 
+    /// <summary>
+    ///     A breakpoint for every script on one thread is one the editor cannot ask for, so it is a
+    ///     fault of the tool: the refusal names no id, and the log has both.
+    /// </summary>
     [Fact]
-    public async Task AddBreakpointAsync_ThreadOnUnknownScript_Refused()
+    public async Task AddBreakpointAsync_ThreadOnUnknownScript_RefusedAndTheLogHasTheIds()
     {
         await ConnectAsync();
 
         await Assert.ThrowsAsync<LuaDebugStateException>(() =>
             _session.AddBreakpointAsync(-1, 2, "Data\\Scripts\\GameObject\\Hero.lua", 30, None));
+
+        var line = Assert.Single(_log.Lines, l => l.Level == LogLevel.Warning);
+        Assert.Contains("script -1", line.Message);
+        Assert.Contains("thread 2", line.Message);
     }
 
     [Fact]

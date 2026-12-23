@@ -15,11 +15,10 @@ const { describe, it } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { sourceText } = require("./sourceText");
+
 const root = path.join(__dirname, "..");
-const read = (name) => {
-    const file = path.join(root, "src", name);
-    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-};
+const read = (name) => sourceText(path.join(root, "src", name));
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const COMMANDS = ["aet-eaw-edit.lsp.previewCreditsCrawl", "aet-eaw-edit.lsp.previewCreditsCrawlFullScreen"];

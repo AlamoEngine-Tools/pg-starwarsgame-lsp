@@ -6,7 +6,7 @@ using System.Diagnostics;
 namespace PG.StarWarsGame.LSP.E2E.Tests.Protocol;
 
 /// <summary>
-///     A server on one workspace of the 0.5.0 test protocol (<c>test-protocol/0.5.0</c>), started after the
+///     A server on one workspace of the 0.6.0 test protocol (<c>test-protocol/0.6.0</c>), started after the
 ///     protocol's setup script has written that workspace's files clean - so a test never depends on what a
 ///     manual run left behind.
 /// </summary>
@@ -70,7 +70,7 @@ public abstract class ProtocolWorkspaceFixture : LspServerFixture
     public static void RunSetup(string test)
     {
         if (LspTestEnvironment.RepositoryRoot is not { } repo) return;
-        var script = Path.Combine(repo, "test-protocol", "0.5.0", "Setup-TestProtocol.ps1");
+        var script = Path.Combine(repo, "test-protocol", "0.6.0", "Setup-TestProtocol.ps1");
         if (!File.Exists(script)) return;
         using var process = Process.Start(new ProcessStartInfo("pwsh",
             $"-NoProfile -NonInteractive -File \"{script}\" -Test {test}")
@@ -164,4 +164,14 @@ public sealed class LoadOrderCopyFixture : ProtocolWorkspaceFixture
 {
     protected override string Workspace => @"C:\temp\aet-test-load-order";
     protected override string SetupTest => "PRJ-24";
+}
+
+/// <summary>
+///     PRJ-34's mod, <c>C:\temp\aet-test-PRJ-reload\Mod</c>, which builds on the library beside it. Written
+///     clean for every run: the test edits its registry and its project file.
+/// </summary>
+public sealed class ReloadFixture : ProtocolWorkspaceFixture
+{
+    protected override string Workspace => @"C:\temp\aet-test-PRJ-reload\Mod";
+    protected override string SetupTest => "PRJ-34";
 }

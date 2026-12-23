@@ -13,7 +13,7 @@ namespace PG.StarWarsGame.LSP.Story.Model;
 /// </summary>
 public static class StoryEventTagOrder
 {
-    public static readonly IReadOnlyList<string> Canonical =
+    private static readonly IReadOnlyList<string> Canonical =
     [
         "EVENT_TYPE", "EVENT_PARAM", "EVENT_FILTER", "REWARD_TYPE", "REWARD_PARAM", "PREREQ",
         "STORY_DIALOG", "STORY_CHAPTER", "STORY_TAG", "STORY_VAR", "BRANCH", "PERPETUAL",

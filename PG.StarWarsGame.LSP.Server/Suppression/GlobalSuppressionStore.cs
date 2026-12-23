@@ -17,11 +17,11 @@ namespace PG.StarWarsGame.LSP.Server.Suppression;
 public sealed class SuppressionEntry
 {
     /// <summary>Wire form of a <see cref="SuppressionMatcher" />: an id or <c>aetswg-000-*</c>.</summary>
-    public string Id { get; set; } = string.Empty;
+    public string Id { get; init; } = string.Empty;
 
     /// <summary>Free text explaining the decision. Never read back - it is there for the next reader.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Reason { get; set; }
+    public string? Reason { get; init; }
 }
 
 /// <summary>
@@ -37,7 +37,7 @@ public sealed class SuppressionEntry
 /// </summary>
 public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly AetswgSidecarLocator _locator;
     private readonly ILogger<GlobalSuppressionStore> _logger;
     private readonly IMessageCatalog _messages;
@@ -45,10 +45,11 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
     private readonly SidecarStore<SuppressionsDocument.Payload> _store;
 
     /// <summary>
-    ///     Whether the file's own problems have been reported. GetAll runs on every publish, and
-    ///     ballooning the user once per keystroke is worse than the typo it is reporting.
+    ///     The document whose own problems have been reported, so that each is reported once: a file that
+    ///     was repaired is another document. GetAll runs on every publish, and ballooning the user once per
+    ///     keystroke is worse than the typo it is reporting.
     /// </summary>
-    private bool _reported;
+    private SuppressionsDocument.Payload? _reported;
 
     public GlobalSuppressionStore(
         IModProjectReloadService reloadService,
@@ -95,25 +96,12 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
         }
     }
 
-    public void Remove(SuppressionMatcher matcher)
-    {
-        lock (_gate)
-        {
-            var document = LoadLocked();
-            var wire = matcher.ToString();
-            if (document.Entries.RemoveAll(e => string.Equals(e.Id, wire, StringComparison.OrdinalIgnoreCase)) == 0)
-                return;
-
-            SaveLocked(document);
-        }
-    }
-
     private SuppressionsDocument.Payload LoadLocked()
     {
         var load = _store.Load();
-        if (_reported) return load.Value;
+        if (ReferenceEquals(load.Value, _reported)) return load.Value;
 
-        _reported = true;
+        _reported = load.Value;
         // Failing open - reporting everything - is the safe direction: a file we cannot read must
         // not silence diagnostics wholesale, which looks exactly like "the mod is clean".
         if (load.Message is { } message) Report(message + WhereToLook());
@@ -124,8 +112,8 @@ public sealed class GlobalSuppressionStore : IGlobalSuppressionStore
 
     private void SaveLocked(SuppressionsDocument.Payload document)
     {
-        // A refused save is the newer-file case: the store says so, and the change stays in memory
-        // rather than overwriting a document this build cannot read.
+        // A refused save is a file this build does not write over, a newer one or one it cannot read:
+        // the store says so, and the change stays in memory rather than replacing the document.
         if (!_store.TrySave(document, out var error) && error is not null) Report(error);
     }
 

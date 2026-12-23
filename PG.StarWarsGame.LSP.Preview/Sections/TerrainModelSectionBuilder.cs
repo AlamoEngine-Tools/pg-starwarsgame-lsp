@@ -19,7 +19,7 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 /// </remarks>
 internal static class TerrainModelSectionBuilder
 {
-    public const string MappingTag = AnimationOverrideTags.EnvironmentModels;
+    private const string MappingTag = AnimationOverrideTags.EnvironmentModels;
 
     // The shape to read the value with when the schema does not know the tag: plain pairs.
     private static readonly XmlTagDefinition Pairs = new() { Tag = MappingTag, ValueType = XmlValueType.TupleList };

@@ -26,6 +26,7 @@ import { canvasDrawsEdges, edgeTracer } from "./edgeTrace";
 import { type EditorHandle } from "./handle";
 import { StoryConnection, overviewToken } from "./node";
 import { type NodeOps } from "./nodeOps";
+import { fitCanvas } from "./canvasFit";
 
 export function simHandle(
     core: EditorCore,
@@ -353,22 +354,15 @@ export function simHandle(
             }
         },
         drawFlowTo(canvas: HTMLCanvasElement, phase: number): boolean {
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
+            const fit = fitCanvas(
+                canvas,
+                container,
+                window.devicePixelRatio || 1,
+            );
+            if (!fit) {
                 return false;
             }
-            const w = container.clientWidth,
-                h = container.clientHeight;
-            const dpr = window.devicePixelRatio || 1;
-            if (
-                canvas.width !== Math.round(w * dpr) ||
-                canvas.height !== Math.round(h * dpr)
-            ) {
-                canvas.width = Math.round(w * dpr);
-                canvas.height = Math.round(h * dpr);
-            }
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
+            const { ctx, w, h } = fit;
             // Rete's own connections carry the flow while they are the ones drawing the edges; the
             // canvas takes over exactly when the LOD overview does (same rule as drawLodTo).
             if (flowByEdge.size === 0 || !canvasDrawsEdges(core)) {

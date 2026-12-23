@@ -26,7 +26,7 @@ public sealed class DeathAnimationClipRule : IXmlCrossTagRule
     {
         if (!childrenByName.TryGetValue(TypeTag, out var nodes)) return [];
 
-        var anchor = nodes.LastOrDefault(n => n.InnerText.Trim().Length > 0);
+        var anchor = XmlUtility.LastWritten(nodes);
         if (anchor is null) return [];
 
         var id = XmlUtility.GetNameAttributeValue(objectNode);

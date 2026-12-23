@@ -155,7 +155,7 @@ public sealed class DualRegistrationRoutingSmokeTest : IClassFixture<EawLspServe
             });
             await Task.Delay(300, TestContext.Current.CancellationToken);
 
-            // ── Lua → Xml: Find_Object_Type("Marauder_Missile_Cruiser") ────────
+            // ── Lua -> Xml: Find_Object_Type("Marauder_Missile_Cruiser") ────────
             var (luaLine, luaCol) =
                 FindLuaStringArgPosition(luaLines, "Find_Object_Type", "Marauder_Missile_Cruiser");
             Assert.True(luaLine >= 0,
@@ -178,7 +178,7 @@ public sealed class DualRegistrationRoutingSmokeTest : IClassFixture<EawLspServe
             Assert.DoesNotContain(luaLocations, u =>
                 u.ToString().EndsWith(".lua", StringComparison.OrdinalIgnoreCase));
 
-            // ── Xml → Xml (cross-file): <Armor_Type> Armor_Tartan </Armor_Type> ─
+            // ── Xml -> Xml (cross-file): <Armor_Type> Armor_Tartan </Armor_Type> ─
             var (xmlLine, xmlCol) = FindXmlTagBodyValuePosition(xmlLines, "Armor_Type", "Armor_Tartan");
             Assert.True(xmlLine >= 0,
                 "Could not find <Armor_Type> Armor_Tartan </Armor_Type> in Spaceunitscorvettes.xml");

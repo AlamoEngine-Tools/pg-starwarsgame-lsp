@@ -54,7 +54,7 @@ public sealed class XmlLinkedEditingRangeHandler : LinkedEditingRangeHandlerBase
         return Task.FromResult(new LinkedEditingRanges
         {
             Ranges = new Container<LspRange>(openRange, closeRange),
-            WordPattern = @"[a-zA-Z_][a-zA-Z0-9_]*"
+            WordPattern = "[a-zA-Z_][a-zA-Z0-9_]*"
         });
     }
 

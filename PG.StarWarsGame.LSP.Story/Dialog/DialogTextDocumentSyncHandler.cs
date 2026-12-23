@@ -49,7 +49,7 @@ public sealed class DialogTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var version = request.TextDocument.Version ?? 0;
 
         // Buffered during startup; the scope is only known once the pgproj has loaded.
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidOpen, async token =>
         {
             if (!_scope.Enabled || !_scope.IsInScope(uri)) return;
             _workspaceHost.AddOrUpdate(uri, text, version);
@@ -65,7 +65,7 @@ public sealed class DialogTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var text = request.ContentChanges.LastOrDefault()?.Text ?? string.Empty;
         var version = request.TextDocument.Version ?? 0;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidChange, async token =>
         {
             if (!_scope.Enabled || !_scope.IsInScope(uri)) return;
             _workspaceHost.AddOrUpdate(uri, text, version);
@@ -79,7 +79,7 @@ public sealed class DialogTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var uri = _fileHelper.NormalizeUri(request.TextDocument.Uri.ToString());
         if (!IsDialogCandidate(uri)) return Unit.Value;
 
-        await _gate.RunOrBufferAsync(token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidClose, token =>
         {
             // Only documents this handler tracked get cleared - scope membership may have
             // changed since open, so the tracked state decides, not the current scope.

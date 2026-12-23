@@ -24,9 +24,9 @@ namespace PG.StarWarsGame.LSP.Core.Schema;
 /// </remarks>
 public sealed record StorySideNames(string Good, string Evil, string Corrupt)
 {
-    public const string GoodTag = "Good_Side_Name";
-    public const string EvilTag = "Evil_Side_Name";
-    public const string CorruptTag = "Corrupt_Side_Name";
+    private const string GoodTag = "Good_Side_Name";
+    private const string EvilTag = "Evil_Side_Name";
+    private const string CorruptTag = "Corrupt_Side_Name";
 
     /// <summary>The shipped games' sides, in the schema's casing; what applies when GameConstants names none.</summary>
     public static StorySideNames Shipped { get; } = new("Rebel", "Empire", "Underworld");

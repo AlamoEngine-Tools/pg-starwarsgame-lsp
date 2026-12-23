@@ -102,11 +102,11 @@ public sealed class InitLocalisationProjectCommandHandler : ExecuteCommandHandle
             targetDir = fs.Path.Combine(fs.Path.GetDirectoryName(pgprojPath)!, clientDirectory);
         }
 
-        var fileName = LocalisationFormatUtility.ToSeedFileName(
-            format,
+        var knownFormat = LocalisationFormat.FromId(format);
+        var fileName = knownFormat?.SeedFileName(
             LocalisationFileNameLanguageResolver
                 .Configured(_langService, _config.Current.Localisation).LanguageIdentifier);
-        if (fileName is null)
+        if (knownFormat is null || fileName is null)
         {
             Fail(_messages.Format("LocInit_CannotInitialiseLocalisationProjectNot",
                 format));
@@ -130,7 +130,7 @@ public sealed class InitLocalisationProjectCommandHandler : ExecuteCommandHandle
         foreach (var kv in entry.Translations)
             merged.SetTranslation(entry.Key, kv.Key, kv.Value);
 
-        var writtenPath = await _seedWriter.WriteAsync(merged, format, targetDir, ct);
+        var writtenPath = await _seedWriter.WriteAsync(merged, knownFormat, targetDir, ct);
         if (writtenPath is null)
         {
             Fail(_messages.Format("LocInit_CannotInitialiseLocalisationProjectNot",

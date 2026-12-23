@@ -16,7 +16,7 @@ describe("PRJ-01", () => {
     });
 
     it("shows one server in the status bar, with no project count", async () => {
-        expect(await lspStatus()).toBe("$(check) EaWEdit LSP");
+        expect(await lspStatus()).toBe("$(check) EaWEdit");
     });
 
     it("answers Select Project with one project open and no picker", async () => {
@@ -34,10 +34,10 @@ describe("PRJ-01", () => {
     it("names its channels without a project, and has one of each", () => {
         expect([...logChannels().keys()]).toEqual(["Alamo Engine Tools - Empire at War Edit"]);
         const output = outputChannels();
-        expect([...output.keys()].sort()).toEqual(["EaWEdit", "EaWEdit LSP Trace"]);
+        expect([...output.keys()].sort()).toEqual(["EaWEdit", "EaWEdit Trace"]);
         // The server's capabilities in the initialize result; "supported": false is left out, which
         // the protocol reads as false.
-        expect(output.get("EaWEdit LSP Trace")).toMatch(/"workspaceFolders": \{\s*"changeNotifications": false\s*\}/);
+        expect(output.get("EaWEdit Trace")).toMatch(/"workspaceFolders": \{\s*"changeNotifications": false\s*\}/);
         expect(output.get("EaWEdit")!.split(/\r?\n/).filter((l) => /^\[[^\]]+\] Projects:/.test(l))).toEqual([]);
     });
 
@@ -79,7 +79,7 @@ describe("PRJ-01", () => {
             expect(unknown!.severity).toBe(1);
             expect(unknown!.message.startsWith("<Zzq_Not_A_Tag> is not a known SpaceUnit tag.")).toBe(true);
             expect(unknown!.source).toBe("aetswg (Empire at War - Vanilla)");
-            expect(unknown!.related.filter((r) => r.startsWith("Layer - "))).toEqual([]);
+            expect(unknown!.related.filter((r) => r.startsWith("Dependency - "))).toEqual([]);
         } finally {
             await browser.executeWorkbench(async (vscode) => {
                 await vscode.commands.executeCommand("workbench.action.files.revert");

@@ -3,6 +3,7 @@
 
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.Serialization;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using PG.StarWarsGame.LSP.Assets.Models;
@@ -119,12 +120,26 @@ public sealed class PreviewWireShapeTest
     {
         var scene = new PreviewScene(PreviewSceneKind.Particle, "p_smoke.alo",
             [new PreviewPart("hull", "hull.alo", null, null, PreviewPartOrigin.Hardpoint, null, true)],
-            [], [], [], new GameAssetTiers(1, false, false, 0));
+            [], [], []);
 
         var json = Serialize(scene);
 
         Assert.Equal("Particle", json["kind"]?.Value<string>());
         Assert.Equal("Hardpoint", json["parts"]?[0]?["origin"]?.Value<string>());
+    }
+
+    /// <summary>What a particle file says that only the server reads stays with the server.</summary>
+    [Fact]
+    public void AParticleFilesUnappliedData_IsNotSent()
+    {
+        var json = Serialize(new AlamoParticleContent("p_smoke", false, [])
+        {
+            SkippedChunks = [new AlamoSkippedChunk(AlamoParticleNoticeKind.UnreadByGame, null, 0x99)]
+        });
+
+        Assert.Equal("p_smoke", json["name"]?.Value<string>());
+        Assert.Null(json["skippedChunks"]);
+        Assert.Null(json["skippedProperties"]);
     }
 
     [Fact]
@@ -322,7 +337,8 @@ public sealed class PreviewWireShapeTest
             if (type.GetCustomAttributes(typeof(JsonConverterAttribute), true).Length > 0)
                 continue;
 
-            foreach (var property in type.GetProperties())
+            foreach (var property in type.GetProperties()
+                         .Where(p => !p.IsDefined(typeof(IgnoreDataMemberAttribute), true)))
                 queue.Enqueue(property.PropertyType);
         }
 

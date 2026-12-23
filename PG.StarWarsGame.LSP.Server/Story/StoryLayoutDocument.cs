@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Text.Json.Nodes;
+using JetBrains.Annotations;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Persistence;
 
@@ -65,6 +66,7 @@ public static class StoryLayoutDocument
     ///     The graphs, keyed by the campaign and faction hashed together - the same rule the entries
     ///     use, so no part of any identity is left in the clear beside a hash of the rest.
     /// </summary>
+    [PublicAPI]
     public sealed record Payload
     {
         public Dictionary<string, List<Entry>> Graphs { get; init; } = new(StringComparer.OrdinalIgnoreCase);

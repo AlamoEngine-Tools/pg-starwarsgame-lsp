@@ -47,7 +47,7 @@ function triggerRows(session: Session, dto: StoryGraphNodeDto): number {
     );
 }
 
-/** Row count → pixel height for an Event node body - kept in lockstep with what EventNodeView renders. */
+/** Row count -> pixel height for an Event node body - kept in lockstep with what EventNodeView renders. */
 export function estimateEventNodeHeight(
     session: Session,
     dto: StoryGraphNodeDto,

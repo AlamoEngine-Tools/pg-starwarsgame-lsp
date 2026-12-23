@@ -28,7 +28,7 @@ public sealed class StorySymbolSmokeTest : IClassFixture<LspServerFixture>
     [Fact]
     public async Task PrereqToken_GoToDefinition_JumpsToTheEventDefinition()
     {
-        // <Prereq>Underworld_Campaign_Begin</Prereq> → <Event Name="Underworld_Campaign_Begin">
+        // <Prereq>Underworld_Campaign_Begin</Prereq> -> <Event Name="Underworld_Campaign_Begin">
         var locations = await RequestDefinitionAsync("<Prereq>", "Underworld_Campaign_Begin");
 
         Assert.Contains(locations, u =>
@@ -38,7 +38,7 @@ public sealed class StorySymbolSmokeTest : IClassFixture<LspServerFixture>
     [Fact]
     public async Task AiNotificationId_GoToDefinition_JumpsToTheLuaStoryEventCall()
     {
-        // <Event_Param2>START_MISSION_7</Event_Param2> → Story_Event("START_MISSION_7"). Vanilla
+        // <Event_Param2>START_MISSION_7</Event_Param2> -> Story_Event("START_MISSION_7"). Vanilla
         // fires the id from the campaign script AND its test-campaign copy; either is a valid
         // definition target.
         var locations = await RequestDefinitionAsync("<Event_Param2>", "START_MISSION_7");

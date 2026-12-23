@@ -1,15 +1,16 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-import * as l10n from "@vscode/l10n";
-
-import { pathKey } from "../pathKey";
-import { type MessageText, sentence } from "../shared/messageText";
 /**
  * The launch-layers answer from the server and the two things a debug configuration is built
  * from it: the script roots the adapter maps game paths with, and the mod chain the game is
  * started with. Pure: no VS Code, no file system, so it runs under the node test harness.
  */
+
+import * as l10n from "@vscode/l10n";
+
+import { pathKey } from "../pathKey";
+import { type MessageText, sentence } from "../shared/messageText";
 
 /** One project layer as `aet/getLaunchLayers` reports it, highest precedence first. */
 export interface LaunchLayer {
@@ -94,7 +95,7 @@ export function buildModChain(
                 ok: false,
                 message: sentence(
                     l10n.t(
-                        "Project layer '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.",
+                        "Project '{0}' cannot be launched as a mod: {1}. Attaching to a running game works instead, or \"modPaths\" in the launch configuration set to a maintained mod folder.",
                         layer.name,
                         layer.notRunnableReason ?? l10n.t("no reason given"),
                     ),

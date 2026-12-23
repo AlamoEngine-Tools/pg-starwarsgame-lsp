@@ -26,6 +26,9 @@
                          are listed in the output
     licenseConcluded is left alone, as Syft leaves it for the npm packages it reads licences for.
 
+    The <copyright> element of a package, where it has one, becomes its copyrightText: a licence
+    asks for that line beside its text, and the notices inside the VSIX are written from this SBOM.
+
     A NuGet package with no .nuspec in the packages folder fails the run and the SBOM is not
     written: it would mean the SBOM describes a package the build did not restore.
 
@@ -123,6 +126,12 @@ foreach ($package in $packages) {
 
     $nuspec = [xml]::new()
     $nuspec.Load($nuspecPath)
+
+    $copyright = Select-Metadata $nuspec 'copyright'
+    if ($null -ne $copyright -and $copyright.InnerText.Trim()) {
+        $package['copyrightText'] = $copyright.InnerText.Trim()
+    }
+
     $license = Select-Metadata $nuspec 'license'
 
     if ($null -eq $license) {

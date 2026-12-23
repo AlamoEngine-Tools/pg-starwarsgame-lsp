@@ -27,7 +27,7 @@ public sealed class ContentHasherTest
     [Fact]
     public void Hash_EmptyText_IsFnvOffsetBasis()
     {
-        // FNV-1a 64-bit offset basis — pins the algorithm so the index, the text source, and the
+        // FNV-1a 64-bit offset basis - pins the algorithm so the index, the text source, and the
         // parse cache can never silently disagree on the hash function.
         Assert.Equal(unchecked((long)14695981039346656037), ContentHasher.Hash(string.Empty));
     }
@@ -36,7 +36,7 @@ public sealed class ContentHasherTest
     public async Task Hash_MatchesContentHashStampedByGameIndexService()
     {
         // The unchanged-content fast path in GameIndexService compares its stamped hash against
-        // hashes computed elsewhere — both sides must use ContentHasher.
+        // hashes computed elsewhere - both sides must use ContentHasher.
         const string text = "<GameObjectFiles><Unit Name=\"X\"/></GameObjectFiles>";
         var svc = new GameIndexService(new FileHelper(new MockFileSystem()), [new StubParser()],
             NullLogger<GameIndexService>.Instance, new ProjectLayerMap(new FileHelper(new MockFileSystem())),

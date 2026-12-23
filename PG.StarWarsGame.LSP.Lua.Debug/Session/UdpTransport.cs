@@ -22,16 +22,34 @@ public sealed class UdpTransport : IUdpTransport
     public UdpTransport(IPEndPoint remote, int localPort)
     {
         RemoteEndPoint = remote;
-        _client = new UdpClient(new IPEndPoint(IPAddress.Any, localPort));
+        _client = new UdpClient(new IPEndPoint(LocalAddressFor(remote.Address), localPort));
         _client.Client.ReceiveBufferSize = 1024 * 1024;
         if (OperatingSystem.IsWindows())
+            // ReSharper disable once UseUtf8StringLiteral - four zero bytes of a socket option, not text.
             _client.Client.IOControl(SioUdpConnReset, [0, 0, 0, 0], null);
-        LocalEndPoint = (IPEndPoint)_client.Client.LocalEndPoint!;
     }
 
-    public IPEndPoint LocalEndPoint { get; }
+    private IPEndPoint RemoteEndPoint { get; }
 
-    public IPEndPoint RemoteEndPoint { get; }
+    /// <summary>The address and port this end is bound to.</summary>
+    public IPEndPoint LocalEndPoint => (IPEndPoint)_client.Client.LocalEndPoint!;
+
+    /// <summary>
+    ///     The address a socket for a game at <paramref name="remote" /> is bound to: the loopback
+    ///     address for a game on this machine, every interface for one on another.
+    /// </summary>
+    /// <remarks>
+    ///     Only datagrams from the game's own endpoint are taken, and one sent from a loopback address
+    ///     arrives on the loopback interface. Bound to every interface, the port was open to the network
+    ///     for senders it would never listen to, and could raise a firewall prompt for the server.
+    /// </remarks>
+    private static IPAddress LocalAddressFor(IPAddress remote)
+    {
+        var v6 = remote.AddressFamily == AddressFamily.InterNetworkV6;
+        if (IPAddress.IsLoopback(remote))
+            return v6 ? IPAddress.IPv6Loopback : IPAddress.Loopback;
+        return v6 ? IPAddress.IPv6Any : IPAddress.Any;
+    }
 
     public async ValueTask SendAsync(ReadOnlyMemory<byte> datagram, CancellationToken cancellationToken)
     {

@@ -32,7 +32,7 @@ public static partial class StoryDialogParser
     private const string ArgumentDelimiters = " \r\n\t]";
     private const string LineDelimiters = "\n\r";
 
-    [GeneratedRegex(@"^[+-]?[0-9]+$")]
+    [GeneratedRegex("^[+-]?[0-9]+$")]
     private static partial Regex PlainInteger();
 
     public static StoryDialogDocument Parse(string text)

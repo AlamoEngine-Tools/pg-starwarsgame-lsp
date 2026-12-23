@@ -66,7 +66,15 @@ internal sealed partial class VanillaScriptStack : IAsyncDisposable
     /// </param>
     public static VanillaScriptStack Create(params string[] scripts)
     {
-        var (binary, root) = Prerequisites();
+        return CreateFor("eaw", LuaAnalyzerInstances.Limit, scripts);
+    }
+
+    /// <param name="game">The game whose scripts are read: <c>eaw</c> or <c>foc</c>, the folder at the repository root.</param>
+    /// <param name="limit">How many analyzers run at most.</param>
+    /// <param name="scripts">Paths below <c>Data/Scripts</c> indexed beside the library.</param>
+    public static VanillaScriptStack CreateFor(string game, int limit, params string[] scripts)
+    {
+        var (binary, root) = Prerequisites(game);
 
         var work = Path.Combine(Path.GetTempPath(), "aet-emmylua-vanilla-" + Guid.NewGuid().ToString("N"));
         var fileHelper = new FileHelper(new FileSystem());
@@ -110,21 +118,21 @@ internal sealed partial class VanillaScriptStack : IAsyncDisposable
             {
                 Command = binary, ConfigDirectory = directory, RequestTimeout = TimeSpan.FromSeconds(10)
             }, NullLogger<LuaAnalyzerHost>.Instance), index, fileHelper, stubs, texts,
-            Path.Combine(work, "instances", "1"), NullLogger<LuaAnalyzerInstances>.Instance);
+            Path.Combine(work, "instances", "1"), NullLogger<LuaAnalyzerInstances>.Instance, limit: limit);
         instances.Configure([new ProjectLayer(0, "Game", [], [root.ToLowerInvariant()], [], [], null)]);
         return new VanillaScriptStack(root, work, instances, new GeneratedAnalyzerDocuments(instances, texts),
             fileHelper);
     }
 
     /// <summary>The analyzer binary and the vanilla scripts' folder; the test is skipped without either.</summary>
-    public static (string Binary, string Scripts) Prerequisites()
+    public static (string Binary, string Scripts) Prerequisites(string game = "eaw")
     {
         var binary = Environment.GetEnvironmentVariable("AET_EMMYLUA_LS") ?? "";
         if (!File.Exists(binary))
             Assert.Skip("Set AET_EMMYLUA_LS to an emmylua_ls binary to run against the real analyzer.");
-        var scripts = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "eaw", "Data",
+        var scripts = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", game, "Data",
             "Scripts"));
-        if (!Directory.Exists(scripts)) Assert.Skip("The vanilla EaW scripts are not at " + scripts);
+        if (!Directory.Exists(scripts)) Assert.Skip("The game's scripts are not at " + scripts);
         return (binary, scripts);
     }
 
@@ -138,6 +146,22 @@ internal sealed partial class VanillaScriptStack : IAsyncDisposable
     {
         var deadline = DateTime.UtcNow + limit;
         while (!done() && DateTime.UtcNow < deadline) await Task.Delay(50, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    ///     The ids of the analyzer processes running now, another program's among them: one is a test's
+    ///     own when it was not there before the test began.
+    /// </summary>
+    public static HashSet<int> Analyzers()
+    {
+        var ids = new HashSet<int>();
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("emmylua_ls"))
+            using (process)
+            {
+                ids.Add(process.Id);
+            }
+
+        return ids;
     }
 
     [GeneratedRegex("""require\s*\(?\s*"([^"]+)"\s*\)?""")]

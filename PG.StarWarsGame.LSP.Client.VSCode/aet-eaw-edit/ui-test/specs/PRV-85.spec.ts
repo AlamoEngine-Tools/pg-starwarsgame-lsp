@@ -20,7 +20,7 @@ async function clipState(): Promise<{
 }> {
     return browser.execute(() => {
         const v = (window as Debug).aetDebugViewport;
-        const progress = v.animationProgress() as {
+        const progress = v.animation.animationProgress() as {
             time: number;
             duration: number;
             running: boolean;
@@ -65,7 +65,7 @@ describe("PRV-85", () => {
                         return (
                             v !== undefined &&
                             v.parts.size > 0 &&
-                            v.animationNames.length > 0
+                            v.animation.animationNames.length > 0
                         );
                     }),
                 {

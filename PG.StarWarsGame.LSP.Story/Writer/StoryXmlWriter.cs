@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Text;
+using PG.StarWarsGame.LSP.Core.Xml;
 using System.Text;
 using PG.StarWarsGame.LSP.Story.Model;
 
@@ -12,7 +13,7 @@ public sealed record StoryTextEdit(StorySourceRange Range, string NewText);
 
 /// <summary>
 ///     Produces minimal text edits for story-event mutations. Everything outside the touched
-///     lines stays byte-identical — comments, blank lines, and the file's original indentation
+///     lines stays byte-identical - comments, blank lines, and the file's original indentation
 ///     style are preserved. Tags the writer inserts land at their canonical position
 ///     (<see cref="StoryEventTagOrder" />); existing tags are never reordered (that would fight
 ///     minimality, and the game reads the tags by name, so their order changes nothing).
@@ -61,7 +62,7 @@ public static class StoryXmlWriter
     }
 
     /// <summary>Removes the event block's full lines.</summary>
-    public static IReadOnlyList<StoryTextEdit> DeleteEvent(string text, StoryEvent storyEvent)
+    public static IReadOnlyList<StoryTextEdit> DeleteEvent(StoryEvent storyEvent)
     {
         return
         [
@@ -73,7 +74,7 @@ public static class StoryXmlWriter
     // ── Single-value tags ────────────────────────────────────────────────────
 
     /// <summary>
-    ///     Sets, inserts (at the canonical position) or — with a <see langword="null" /> value —
+    ///     Sets, inserts (at the canonical position) or - with a <see langword="null" /> value -
     ///     removes a single-value child tag.
     /// </summary>
     public static IReadOnlyList<StoryTextEdit> SetTagValue(
@@ -111,12 +112,11 @@ public static class StoryXmlWriter
 
     /// <summary>
     ///     Removes the trigger or reward block wholesale: the <c>{prefix}_Type</c> line, every
-    ///     <c>{prefix}_ParamN</c> line, and — for the trigger — the <c>Event_Filter</c> line, as
+    ///     <c>{prefix}_ParamN</c> line, and - for the trigger - the <c>Event_Filter</c> line, as
     ///     one atomic edit set. The graph editor's immutable-type rule: changing a type means
     ///     clearing it (params included, so nothing stale survives) and attaching a new one.
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(
-        string text, StoryEvent storyEvent, string prefix)
+    public static IReadOnlyList<StoryTextEdit> ClearTypeBlock(StoryEvent storyEvent, string prefix)
     {
         var isEvent = string.Equals(prefix, "Event", StringComparison.OrdinalIgnoreCase);
         var typeTag = prefix + "_Type";
@@ -151,7 +151,7 @@ public static class StoryXmlWriter
     public static IReadOnlyList<StoryTextEdit> AddPrereq(
         string text, StoryEvent storyEvent, int? groupIndex, string token)
     {
-        if (groupIndex is { } index && index >= 0 && index < storyEvent.PrereqGroups.Count)
+        if (groupIndex is { } index and >= 0 && index < storyEvent.PrereqGroups.Count)
         {
             var group = storyEvent.PrereqGroups[index];
             return [Insert(group.Range.EndLine, group.Range.EndColumn, " " + Escape(token))];
@@ -161,7 +161,7 @@ public static class StoryXmlWriter
     }
 
     /// <summary>
-    ///     Adds a new AND-line with every token joined in one atomic edit — the graph editor's
+    ///     Adds a new AND-line with every token joined in one atomic edit - the graph editor's
     ///     "wire an AND-junction's accumulated sources to a target" gesture, which knows every
     ///     token up front and would otherwise need one <see cref="AddPrereq" /> call per token
     ///     while guessing at the new group's index for every call after the first.
@@ -173,7 +173,7 @@ public static class StoryXmlWriter
     }
 
     /// <summary>
-    ///     Adds one new OR-line per token in one atomic edit set — the graph editor's "wire an
+    ///     Adds one new OR-line per token in one atomic edit set - the graph editor's "wire an
     ///     OR-junction's accumulated sources to a target" gesture. The per-token counterpart of
     ///     <see cref="AddPrereqGroup" />: N separate <see cref="AddPrereq" /> commands would each
     ///     be computed against the same original text and race the detached applyEdits.
@@ -185,14 +185,14 @@ public static class StoryXmlWriter
         foreach (var token in tokens)
             edits.AddRange(InsertNewPrereqLine(text, storyEvent, token));
         // Every line anchors at the same insertion point (after the last existing prereq, or the
-        // canonical position) — merging turns them into a single non-overlapping insert.
+        // canonical position) - merging turns them into a single non-overlapping insert.
         return MergeSamePointInserts(edits);
     }
 
     /// <summary>
     ///     Inserts a new <c>&lt;Prereq&gt;</c> line after the last existing one (or at the
     ///     canonical position if there isn't one). <paramref name="rawValue" /> is escaped exactly
-    ///     once here — callers must not pre-escape, or a token containing e.g. <c>&amp;</c> would
+    ///     once here - callers must not pre-escape, or a token containing e.g. <c>&amp;</c> would
     ///     be double-escaped.
     /// </summary>
     private static IReadOnlyList<StoryTextEdit> InsertNewPrereqLine(
@@ -214,19 +214,18 @@ public static class StoryXmlWriter
     }
 
     /// <summary>
-    ///     Removes a prereq token: from the given AND-line, or — with a null
-    ///     <paramref name="groupIndex" /> — from every line containing it (the edge-removal
+    ///     Removes a prereq token: from the given AND-line, or - with a null
+    ///     <paramref name="groupIndex" /> - from every line containing it (the edge-removal
     ///     gesture doesn't know line indices). Removing the last token removes the whole line.
     ///     Unknown tokens produce no edits (the handler validates first).
     /// </summary>
-    public static IReadOnlyList<StoryTextEdit> RemovePrereq(
-        string text, StoryEvent storyEvent, int? groupIndex, string token)
+    public static IReadOnlyList<StoryTextEdit> RemovePrereq(StoryEvent storyEvent, int? groupIndex, string token)
     {
         if (groupIndex is null)
         {
             var edits = new List<StoryTextEdit>();
             for (var i = 0; i < storyEvent.PrereqGroups.Count; i++)
-                edits.AddRange(RemovePrereq(text, storyEvent, i, token));
+                edits.AddRange(RemovePrereq(storyEvent, i, token));
             return edits;
         }
 
@@ -254,10 +253,15 @@ public static class StoryXmlWriter
         // Swallow the separator towards the neighbouring token so no double space remains.
         var target = group.Tokens[position].Range;
         var range = position == 0
-            ? new StorySourceRange(target.StartLine, target.StartColumn,
-                group.Tokens[1].Range.StartLine, group.Tokens[1].Range.StartColumn)
-            : new StorySourceRange(group.Tokens[position - 1].Range.EndLine,
-                group.Tokens[position - 1].Range.EndColumn, target.EndLine, target.EndColumn);
+            ? target with
+            {
+                EndLine = group.Tokens[1].Range.StartLine, EndColumn = group.Tokens[1].Range.StartColumn
+            }
+            : target with
+            {
+                StartLine = group.Tokens[position - 1].Range.EndLine,
+                StartColumn = group.Tokens[position - 1].Range.EndColumn
+            };
         return [new StoryTextEdit(range, "")];
     }
 
@@ -272,7 +276,7 @@ public static class StoryXmlWriter
 
     /// <summary>
     ///     Where a new tag goes: after the last existing tag whose canonical rank precedes (or,
-    ///     for same-rank param slots, whose position precedes) the new tag's — so emitted tags
+    ///     for same-rank param slots, whose position precedes) the new tag's - so emitted tags
     ///     respect the documented order without reordering anything that already exists.
     /// </summary>
     private static (int AnchorLine, string Indent) InsertionPoint(string text, StoryEvent storyEvent, string tagName)
@@ -306,10 +310,13 @@ public static class StoryXmlWriter
         return (storyEvent.Range.StartLine, indent);
     }
 
+    // The slot of a param tag and 0 for any other: orders the slots of one rank among themselves.
     private static int ParamPosition(string tagName)
     {
-        var digits = tagName.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray();
-        return digits.Length > 0 && int.TryParse(digits, out var n) ? n : 0;
+        return StoryEventTags.TryParamPosition(tagName, StoryEventTags.EventParamPrefix, out var position) ||
+               StoryEventTags.TryParamPosition(tagName, StoryEventTags.RewardParamPrefix, out position)
+            ? position + 1
+            : 0;
     }
 
     private static IReadOnlyList<StoryTextEdit> MergeSamePointInserts(List<StoryTextEdit> edits)

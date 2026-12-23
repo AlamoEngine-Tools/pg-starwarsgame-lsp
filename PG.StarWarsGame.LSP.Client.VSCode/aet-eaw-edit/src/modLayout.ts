@@ -98,8 +98,25 @@ export function projectOfferDue(
     files: Listing,
     asked: readonly string[],
 ): boolean {
+    return projectFileMissing(directory, list, files, asked);
+}
+
+/**
+ * Whether a mod folder stands without a project file and nobody said to leave it so: it is offered
+ * one (see {@link offersProject}) and was not declined for good. An offer made earlier this session
+ * changes nothing here: the state lasts until the file is there, and the status bar says it, since
+ * the offer's notification leaves the screen by itself.
+ *
+ * @param declined The folders declined for good, in any spelling.
+ */
+export function projectFileMissing(
+    directory: string,
+    list: Listing,
+    files: Listing,
+    declined: readonly string[],
+): boolean {
     return (
-        !asked.some((folder) => samePath(folder, directory)) &&
+        !declined.some((folder) => samePath(folder, directory)) &&
         offersProject(directory, list, files)
     );
 }
