@@ -166,7 +166,7 @@ public static class ModelGlbExporter
         for (var i = 0; i < model.Bones.Count; i++)
         {
             var bone = model.Bones[i];
-            if (bone.Billboard == AlamoBillboardType.Disable && bone.Visible)
+            if (bone is { Billboard: AlamoBillboardType.Disable, Visible: true })
                 continue;
 
             if (!byName.TryGetValue($"{bone.Name}#{i}", out var node))
@@ -287,8 +287,7 @@ public static class ModelGlbExporter
         AlamoModelContent model,
         IReadOnlyList<(string Name, AlamoAnimationContent Animation)> animations)
     {
-        var root = new NodeBuilder("AlamoRoot");
-        root.LocalMatrix = ZUpToYUp;
+        var root = new NodeBuilder("AlamoRoot") { LocalMatrix = ZUpToYUp };
 
         var nodes = new NodeBuilder[model.Bones.Count];
 

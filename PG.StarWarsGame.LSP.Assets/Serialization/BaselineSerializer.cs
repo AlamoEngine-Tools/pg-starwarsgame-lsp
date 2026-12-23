@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.IO.Compression;
 using MessagePack;
+using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Assets.Serialization;
@@ -16,14 +17,34 @@ namespace PG.StarWarsGame.LSP.Assets.Serialization;
 public static class BaselineSerializer
 {
     /// <summary>
+    ///     The most a baseline may inflate to: the cap of an index snapshot, since a baseline is the
+    ///     index of a game or of a mod built on it. Measured on 2026-12-22: the game's baseline inflates
+    ///     to 3.4 MB.
+    /// </summary>
+    public const int InflatedCap = ProjectIndexSerializer.InflatedCap;
+
+    /// <summary>
     ///     The bytes to write over <paramref name="previous" />: those bytes themselves when they hold
     ///     the same baseline, their build time included; otherwise a new build.
     /// </summary>
     public static byte[] SerializeOver(BaselineIndex baseline, byte[]? previous)
     {
-        if (previous is null || Deserialize(previous) is not { } earlier) return Serialize(baseline);
+        if (previous is null || Readable(previous) is not { } earlier) return Serialize(baseline);
         var same = Serialize(baseline with { BuiltAt = earlier.BuiltAt });
         return same.AsSpan().SequenceEqual(previous) ? previous : Serialize(baseline);
+    }
+
+    // A previous file too large to read is replaced like any other that cannot be read.
+    private static BaselineIndex? Readable(byte[] previous)
+    {
+        try
+        {
+            return Deserialize(previous);
+        }
+        catch (SnapshotTooLargeException)
+        {
+            return null;
+        }
     }
 
     public static byte[] Serialize(BaselineIndex baseline)
@@ -36,7 +57,6 @@ public static class BaselineSerializer
             BuiltAtMs = baseline.BuiltAt.ToUnixTimeMilliseconds(),
             SourceManifestHash = baseline.SourceManifestHash,
             DynamicEnumValues = ToSerializedArray(baseline.DynamicEnumValues),
-            HardcodedEnumValues = ToSerializedArray(baseline.HardcodedEnumValues),
             FileTypeMap = ToSerializedArray(baseline.FileTypeMap),
             GroupMemberships = ToSerializedGroupMemberships(baseline.GroupMemberships),
             AssetFiles = [.. baseline.AssetFiles.Order(StringComparer.Ordinal)],
@@ -63,19 +83,29 @@ public static class BaselineSerializer
         return ms.ToArray();
     }
 
+    /// <summary>
+    ///     Returns the baseline, or <see langword="null" /> for a damaged file or one of another format.
+    ///     A baseline comes from a path or an address a setting names, so it is read as untrusted: see
+    ///     <see cref="UntrustedSnapshot" />.
+    /// </summary>
+    /// <exception cref="SnapshotTooLargeException">The file inflates past <see cref="InflatedCap" />.</exception>
     public static BaselineIndex? Deserialize(byte[] data)
+    {
+        return Deserialize(data, InflatedCap);
+    }
+
+    /// <summary>The same, with the cap named: a test reads a small file against a small cap.</summary>
+    /// <exception cref="SnapshotTooLargeException">The file inflates past <paramref name="cap" />.</exception>
+    public static BaselineIndex? Deserialize(byte[] data, int cap)
     {
         try
         {
-            using var ms = new MemoryStream(data);
-            using var gz = new GZipStream(ms, CompressionMode.Decompress);
-            using var decompressed = new MemoryStream();
-            gz.CopyTo(decompressed);
-            var dto = MessagePackSerializer.Deserialize<SerializedBaseline>(decompressed.ToArray());
+            var dto = UntrustedSnapshot.Read<SerializedBaseline>(data, cap);
             return dto.SchemaVersion != SerializedBaseline.CurrentSchemaVersion ? null : FromDto(dto);
         }
-        catch
+        catch (Exception ex) when (ex is not SnapshotTooLargeException)
         {
+            // A damaged file, or one of another format, is no baseline. BaselineLoader logs it with its path.
             return null;
         }
     }
@@ -87,7 +117,6 @@ public static class BaselineSerializer
         var symbols = dto.Symbols.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
             .ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray(), StringComparer.OrdinalIgnoreCase);
         var enums = FromSerializedArray(dto.DynamicEnumValues);
-        var hardcoded = FromSerializedArray(dto.HardcodedEnumValues);
         var fileTypeMap = FromSerializedArray(dto.FileTypeMap);
         var groupMemberships = FromSerializedGroupMemberships(dto.GroupMemberships);
         var assetFiles = dto.AssetFiles.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +128,7 @@ public static class BaselineSerializer
             e => e.Name, e => e.Values.ToImmutableArray(), StringComparer.OrdinalIgnoreCase);
         // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract - deserialized data; the declared type is not the payload's contract
         var objectTags = FromSerializedObjectTags(dto.ObjectTags ?? []);
-        return new BaselineIndex(symbols, builtAt, dto.SourceManifestHash, enums, hardcoded, fileTypeMap)
+        return new BaselineIndex(symbols, builtAt, dto.SourceManifestHash, enums, fileTypeMap)
         {
             GroupMemberships = groupMemberships,
             AssetFiles = assetFiles,

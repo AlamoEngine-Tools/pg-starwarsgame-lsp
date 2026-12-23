@@ -26,7 +26,7 @@ internal static class LuaDocCommentScanner
 
             if (text is "\n" or "\r\n" or "\r")
             {
-                if (seenEol) break; // two consecutive EOLs = blank line → stop
+                if (seenEol) break; // two consecutive EOLs = blank line -> stop
                 seenEol = true;
                 continue;
             }
@@ -34,7 +34,7 @@ internal static class LuaDocCommentScanner
             if (string.IsNullOrWhiteSpace(text)) continue; // indentation - skip
 
             var trimmed = text.TrimStart();
-            if (!trimmed.StartsWith("---", StringComparison.Ordinal)) break; // bare `--` → stop
+            if (!trimmed.StartsWith("---", StringComparison.Ordinal)) break; // bare `--` -> stop
 
             // Strip exactly the "---" prefix plus one optional space/tab
             var content = trimmed[3..];

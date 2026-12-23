@@ -42,17 +42,17 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         path: PG.StarWarsGame.LSP
         fetch-depth: 0
 
-    - uses: actions/setup-dotnet@v6
+    - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 10.0.x
 
     # node --test takes glob patterns from Node 21 on; the runner image's default may be older.
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
 
@@ -120,7 +120,9 @@ jobs:
     # deliverable that could front any editor, so it and the VS Code extension are inventoried
     # separately. Runs AFTER the build on purpose - there are no packages.lock.json files here, so
     # Syft can only see NuGet dependencies through the *.deps.json emitted into bin/.
-    # Ubuntu only: the matrix would otherwise produce two identical copies of each.
+    # Windows only: the matrix would otherwise produce two copies of each, and the Windows leg is
+    # the one that builds the package - the notices inside it are written from these two files, and
+    # the package is checked against them.
     # Production dependencies only, matching the server half, which is scanned from build output and
     # so describes what ships rather than the whole build closure. Installed clean into a separate
     # directory because the build itself needs its dev dependencies - scanning the extension folder
@@ -129,7 +131,8 @@ jobs:
     # reads their workflow files as GitHub Actions dependencies (14, all from @vscode/codicons),
     # and none of them ships.
     - name: Prepare the extension's production dependencies for SBOM scanning
-      if: matrix.os == 'ubuntu-latest'
+      if: runner.os == 'Windows'
+      shell: bash
       run: |
         mkdir -p sbom-extension
         cp PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/package.json sbom-extension/
@@ -141,8 +144,8 @@ jobs:
     # hence the PG.StarWarsGame.LSP/ prefix on these paths. The server SBOM is uploaded by its own
     # step below, after its licences are filled in, so the action does not upload it.
     - name: Generate server SBOM
-      if: matrix.os == 'ubuntu-latest'
-      uses: anchore/sbom-action@v0
+      if: runner.os == 'Windows'
+      uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
       with:
         path: PG.StarWarsGame.LSP/PG.StarWarsGame.LSP.Server/bin/Release
         format: spdx-json
@@ -152,23 +155,24 @@ jobs:
     # deps.json carries no licence, so Syft writes NOASSERTION for every NuGet package, and no Syft
     # release reads NuGet licences (anchore/syft PR 3946 is open). The script reads each package's
     # .nuspec from the package cache this build restored into - no network - and sets
-    # licenseDeclared; it fails if a package the build used is not in the cache.
+    # licenseDeclared and the package's copyright line; it fails if a package the build used is not
+    # in the cache.
     - name: Add NuGet licences to the server SBOM
-      if: matrix.os == 'ubuntu-latest'
+      if: runner.os == 'Windows'
       shell: pwsh
       run: ./scripts/sbom-nuget-licenses.ps1 -Sbom "$env:GITHUB_WORKSPACE/server.sbom.spdx.json" -BuildOutput PG.StarWarsGame.LSP.Server/bin/Release
 
     - name: Upload server SBOM
-      if: matrix.os == 'ubuntu-latest'
-      uses: actions/upload-artifact@v7
+      if: runner.os == 'Windows'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: server.sbom.spdx.json
         path: server.sbom.spdx.json
         if-no-files-found: error
 
     - name: Generate extension SBOM
-      if: matrix.os == 'ubuntu-latest'
-      uses: anchore/sbom-action@v0
+      if: runner.os == 'Windows'
+      uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
       with:
         path: PG.StarWarsGame.LSP/sbom-extension
         format: spdx-json
@@ -189,7 +193,7 @@ jobs:
       shell: bash
       run: |
         failed=""
-        for p in Core Schema Assets Xml Lua Lua.Analyzer Lua.Debug Server Story Preview Localisation; do
+        for p in Core Schema Assets Xml Lua Lua.Analyzer Lua.Debug Server Story Preview Localisation BaselineBuilder; do
           echo "::group::$p tests"
           if ! dotnet test "PG.StarWarsGame.LSP.$p.Tests/PG.StarWarsGame.LSP.$p.Tests.csproj" --configuration Release --no-build --filter-not-trait "Category=E2E" --filter-not-trait "Category=FeatureCompleteness" --report-github; then
             failed="$failed $p"
@@ -206,7 +210,8 @@ jobs:
     # package is win32-x64. The type check runs on its own, before the lint and the unit tests, so a
     # type error is reported as what it is rather than as a packaging failure further down (packaging
     # type-checks again through vscode:prepublish). The lint carries the TypeScript format check:
-    # prettier --check, Prettier with its defaults, pinned in package.json.
+    # prettier --check, Prettier with its defaults, pinned in package.json. npm ci also installs the
+    # packaging tool the next step runs, at the version the lock file names.
     - name: Client checks
       if: runner.os == 'Windows'
       working-directory: PG.StarWarsGame.LSP/PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit
@@ -221,11 +226,19 @@ jobs:
         npm run test:unit
         if ($LASTEXITCODE -ne 0) { exit 1 }
 
+    # The notices are completed first: the package the Marketplace serves holds them and not the
+    # SBOMs, so every component the two SBOMs list is written into them, with the licence text each
+    # package ships. The check then holds the package to both SBOMs.
     - name: Package the extension
       if: runner.os == 'Windows'
       shell: pwsh
       run: |
         ./scripts/stage-bundled-executables.ps1
+        $serverSbom = "$env:GITHUB_WORKSPACE/server.sbom.spdx.json"
+        $extensionSbom = "$env:GITHUB_WORKSPACE/extension.sbom.spdx.json"
+        node scripts/third-party-notices.js --notices PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/ThirdPartyNotices.txt `
+          --server $serverSbom --extension $extensionSbom --modules PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/node_modules
+        if ($LASTEXITCODE -ne 0) { exit 1 }
         # vsce does not create the folder it writes to.
         New-Item dist -ItemType Directory -Force | Out-Null
         Push-Location PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit
@@ -233,7 +246,15 @@ jobs:
         # guess is the repository root, which misses the extension's folder.
         $tree = "https://github.com/${{ github.repository }}"
         $folder = "PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit"
-        npx --yes @vscode/vsce package --no-dependencies --target win32-x64 --out ../../dist/aet-eaw-edit-check.vsix --baseContentUrl "$tree/blob/HEAD/$folder" --baseImagesUrl "$tree/raw/HEAD/$folder"
+        npx --no-install vsce package --no-dependencies --target win32-x64 --out ../../dist/aet-eaw-edit-check.vsix --baseContentUrl "$tree/blob/HEAD/$folder" --baseImagesUrl "$tree/raw/HEAD/$folder"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         Pop-Location
-        ./scripts/check-vsix.ps1 dist/aet-eaw-edit-check.vsix
+        ./scripts/check-vsix.ps1 dist/aet-eaw-edit-check.vsix -ServerSbom $serverSbom -ExtensionSbom $extensionSbom
+
+    # The one start the shipped server gets here: the single-file executable the package carries,
+    # as staged above, on a copy of a tracked test workspace with the schema this run built against.
+    # The E2E and UI suites need the game's files and run locally; this needs none. It fails on a
+    # wrong exit code, on an error the server shows the reader, and after 60 s.
+    - name: Start the staged server
+      if: runner.os == 'Windows'
+      run: node scripts/start-server.js --server PG.StarWarsGame.LSP.Client.VSCode/aet-eaw-edit/server/PG.StarWarsGame.LSP.Server.exe

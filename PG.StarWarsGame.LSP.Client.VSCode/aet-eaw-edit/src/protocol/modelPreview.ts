@@ -120,11 +120,6 @@ export interface PreviewWeapon {
     hardpointId?: string | null;
     label: string;
     fireBones: string[];
-    /**
-     * Which fire point a shot leaves from, as the C# `PreviewFirePointMode` names it: `CycleBones`, each
-     * bone in turn, one per volley, or `RandomAlongLine`, any point between the fire bones.
-     */
-    firePointMode: string;
     /** Forces the shot straight down the bone rather than anywhere in the cone. */
     firesForward: boolean;
     projectileType?: string | null;
@@ -149,7 +144,6 @@ export interface PreviewWeapon {
     /** The `Fire_When_*` gates that are set; a hardpoint cannot fire in a state absent from this. */
     fireModes: string[];
     turret?: PreviewTurret | null;
-    fireSfxEvent?: string | null;
     /**
      * The arc while DEPLOYED, as full angles, or null when the unit is never deployed. Only a unit with
      * `Deploys` and the walk locomotor is, and the engine then reads `Deployed_Turret_*` - 360 / 180 when
@@ -180,13 +174,7 @@ export interface PreviewProjectile {
     modelFile?: string | null;
     width?: number | null;
     length?: number | null;
-    /** `n,m` into the bolt atlas. */
-    textureSlot?: string | null;
-    laserColor?: string | null;
     speed?: number | null;
-    maxFlightDistance?: number | null;
-    /** 0 for a straight bolt; above 0 it tracks. */
-    maxRateOfTurn?: number | null;
     damage?: number | null;
     damageType?: string | null;
     category?: string | null;
@@ -206,9 +194,6 @@ export interface PreviewProjectile {
     blastAreaDropoff: boolean;
     /** How many concentric bands the falloff is quantised into. */
     blastAreaDropoffTiers?: number | null;
-    detonationParticles?: string | null;
-    shieldAbsorbParticles?: string | null;
-    detonateSfxEvent?: string | null;
 }
 
 /**
@@ -250,11 +235,6 @@ export interface PreviewReticles {
  *
  * `<Death_Clone> Damage_Type, Object_Id </...>` - 345 rows in foc, 134 in eaw. The damage type is
  * what ties this to the attacker panel: the weapon you build decides which clone the target leaves.
- *
- * `playsIdle` is `Should_Death_Clone_Play_Idle`, a Boolean on the OBJECT rather than a field on the
- * row, so it reads the same on every clone. 28 shipped uses, all true - and worth knowing that it
- * asks for an idle the clone models do not appear to carry: of eaw's 44 clone objects with a model,
- * 42 ship only a `_die` clip and none ships an idle.
  */
 export interface PreviewDeathClone {
     /** The damage type that produces this clone, or absent when the row named none. */
@@ -262,7 +242,6 @@ export interface PreviewDeathClone {
     objectId: string;
     /** The clone's own tactical model, or absent when the clone is not defined. */
     modelFile?: string | null;
-    playsIdle: boolean;
     /**
      * The CLONE's own `Scale_Factor`, or 1 - not the ship's.
      *
@@ -393,15 +372,6 @@ export interface PreviewTargetDefence {
     tacticalHealth?: number | null;
     energyCapacity?: number | null;
     /**
-     * The summed `Health` of every destructible hardpoint, or absent where there are none.
-     *
-     * Sent alongside `tacticalHealth`, not instead of it: they are SEPARATE POOLS and the shipped
-     * data disagrees freely (2000 against 4075 on the Star Destroyer, and ratios from 0.06x to
-     * 3.40x across the corpus). Each pool is capped at the other's PERCENTAGE plus
-     * `hullVsHardpointsConstraint`, so the absolute totals never have to agree.
-     */
-    hardpointHealthTotal?: number | null;
-    /**
      * `Should_Be_Destroyed_When_All_Hardpoints_Destroyed`, defaulting to true.
      *
      * Gates every link from the hardpoints back to the hull: dying when the last destroyable
@@ -451,7 +421,6 @@ export interface PreviewBreakoffProp {
     maxLifetimeSeconds?: number | null;
     attachedParticle?: string | null;
     deathExplosions?: string | null;
-    removeUponDeath: boolean;
     /** The clips of the PROP'S OWN model. See {@link PreviewDeathClone.animations}. */
     animations: string[];
     /**
@@ -543,7 +512,6 @@ export interface PreviewFaction {
     name: string;
     color?: PreviewRgba | null;
     noColorizationColor?: PreviewRgba | null;
-    displayFontColor?: PreviewRgba | null;
 }
 
 /**
@@ -575,19 +543,6 @@ export interface PreviewProblem {
      * no file, no position and no id. See `problemTag`.
      */
     diagnosticId?: string | null;
-}
-
-/**
- * Which layers the server can resolve assets from, and why one is missing.
- *
- * `explanation` is written to be shown verbatim: the difference between "your model is missing" and
- * "you never told the extension where the game is" is the whole point of reporting this.
- */
-export interface PreviewAssetTiers {
-    workspaceRootCount: number;
-    hasBaseGamePath: boolean;
-    hasExpansionPath: boolean;
-    archiveCount: number;
 }
 
 /**
@@ -912,7 +867,6 @@ export interface PreviewScene {
      * once, so a rule tests membership rather than equality.
      */
     categories?: string[];
-    tiers: PreviewAssetTiers;
     /** The particle systems the models carry, each pinned to a bone. Never absent, may be empty. */
     particles: PreviewParticle[];
     /**
@@ -1065,7 +1019,6 @@ export interface MeshDetail {
     name: string;
     boneIndex: number;
     visible: boolean;
-    collidable: boolean;
     /** Null when the mesh carries no tag, which is not the same as being pinned to level 0. */
     alt: number | null;
     lod: number | null;
@@ -1302,7 +1255,6 @@ export interface AlamoEmitterProperties {
     visible?: boolean;
     depthSort?: boolean;
     weatherCutoffDistance?: number;
-    windDisturbance?: boolean;
 }
 
 /**
@@ -1322,52 +1274,11 @@ export interface AlamoEmitter {
     spawnOnDeath: number;
     spawnDuringLife: number;
     properties: AlamoEmitterProperties;
-    /**
-     * The Particle Editor's link group, 0 when unlinked. Editor state the game never reads; carried
-     * so a file saved there round-trips, drawn by nothing.
-     */
-    linkGroup?: number;
-}
-
-/** One chunk a particle file carries that the game does not apply. Mirrors `AlamoSkippedChunk`. */
-export interface AlamoSkippedChunk {
-    /**
-     * As the C# `AlamoParticleNoticeKind` names it: `UnreadByGame`, data the game's reader has no case
-     * for, or `IgnoredByGame`, known data the game does not apply.
-     */
-    kind: string;
-    /** The emitter's index in the file, or null for a chunk at the system's own level. */
-    emitter?: number | null;
-    /** The chunk's id. */
-    chunk: number;
-}
-
-/** One property one emitter carries that the game does not apply. Mirrors `AlamoSkippedProperty`. */
-export interface AlamoSkippedProperty {
-    /**
-     * As the C# `AlamoParticleNoticeKind` names it: `UnreadByGame`, data the game's reader has no case
-     * for, or `IgnoredByGame`, known data the game does not apply.
-     */
-    kind: string;
-    /** The emitter's index in the file. */
-    emitter: number;
-    /** The property's mini-chunk id. */
-    property: number;
 }
 
 export interface AlamoParticleContent {
     name: string;
     leaveParticles: boolean;
-    /**
-     * Every chunk the game does not apply, at the system and the emitter level. The server says
-     * each once per file in the result's `problems`; the panel reads those, not this.
-     */
-    skippedChunks?: AlamoSkippedChunk[] | null;
-    /**
-     * Every property the game does not apply, one entry per emitter carrying it. The server says
-     * each property once per file in the result's `problems`; the panel reads those, not this.
-     */
-    skippedProperties?: AlamoSkippedProperty[] | null;
     emitters: AlamoEmitter[];
 }
 
@@ -1497,7 +1408,7 @@ export interface GetSfxEventParams {
 
 /**
  * What an SFX event plays (#499): its effective sample lists - presets copied as the engine copies them -
- * each in the order written with its repeats, its text keys and the two switches the play rules read.
+ * each in the order written with its repeats, and the switch the play rules read.
  */
 export interface GetSfxEventResult {
     found: boolean;
@@ -1506,14 +1417,11 @@ export interface GetSfxEventResult {
     reason?: string | null;
     /** The presets the event copies, nearest first. */
     presets: string[];
-    /** Its `Text_ID` entries are checked at load. */
-    localize: boolean;
     /** Its samples play in turn rather than being drawn. */
     playSequentially: boolean;
     preSamples: string[];
     samples: string[];
     postSamples: string[];
-    textIds: string[];
     /**
      * Each sample's text, in the order of `samples`: `Text_ID` entry i beside sample i. Empty unless the
      * event is localized and both lists are as long; the game plays no text from it.

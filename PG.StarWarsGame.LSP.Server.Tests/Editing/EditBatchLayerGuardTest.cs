@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -116,7 +117,8 @@ public sealed class EditBatchLayerGuardTest
         var composer = new FixedComposer(Changing(Path.Combine(CoreXml, "story.xml")));
 
         var result = await new ApplyEditBatchHandler(
-                new EditBatchComposers([composer]), Guard(), TestCatalogues.English)
+                new EditBatchComposers([composer]), Guard(), NullLogger<ApplyEditBatchHandler>.Instance,
+                TestCatalogues.English)
             .Handle(new ApplyEditBatchParams("fixed", new EditBatchSubject(), []), CancellationToken.None);
 
         Assert.False(result.Success);
@@ -130,7 +132,8 @@ public sealed class EditBatchLayerGuardTest
         var edit = Changing(Path.Combine(ModXml, "story.xml"));
 
         var result = await new ApplyEditBatchHandler(
-                new EditBatchComposers([new FixedComposer(edit)]), Guard(), TestCatalogues.English)
+                new EditBatchComposers([new FixedComposer(edit)]), Guard(),
+                NullLogger<ApplyEditBatchHandler>.Instance, TestCatalogues.English)
             .Handle(new ApplyEditBatchParams("fixed", new EditBatchSubject(), []), CancellationToken.None);
 
         Assert.True(result.Success, result.Error);

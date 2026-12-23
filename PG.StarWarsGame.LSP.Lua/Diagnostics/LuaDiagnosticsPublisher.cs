@@ -70,7 +70,7 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         IGlobalSuppressionStore globalSuppressions,
         ILuaAnalyzer analyzer,
         IGameAssetResolver assets)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
         _assets = assets;
         _fileHelper = fileHelper;
@@ -180,13 +180,13 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
         diagnostics.AddRange(LuaVersionSyntaxAnalyzer.Analyze(parsed.Tree, _messages));
 
         CollectReferenceErrors(uri, index, diagnostics, _messages);
-        diagnostics.AddRange(LuaImportAnalyzer.Analyze(uri, parsed.Tree, index.Documents, _fileHelper, _messages,
+        diagnostics.AddRange(LuaImportAnalyzer.Analyze(parsed.Tree, index.Documents, _messages,
             _assets.Names));
-        diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider, _fileHelper,
-            _messages));
+        diagnostics.AddRange(LuaGlobalScopeAnalyzer.Analyze(uri, parsed.Tree, index, _schemaProvider,
+            required => _parseCache.GetOrParse(required)?.Tree, _messages));
         diagnostics.AddRange(LuaUpvalueAnalyzer.Analyze(parsed.Tree, uri, _messages));
         diagnostics.AddRange(LuaPlanAnalyzer.Analyze(uri, parsed.Tree, _messages));
-        diagnostics.AddRange(LuaCallFormAnalyzer.Analyze(uri, parsed.Tree, _schemaProvider, _messages));
+        diagnostics.AddRange(LuaCallFormAnalyzer.Analyze(parsed.Tree, _schemaProvider, _messages));
         diagnostics.AddRange(LuaStateMachineAnalyzer.Analyze(uri, parsed.Tree,
             LuaStateMachineContract.For(_fileHelper.NormalizeUri(uri), index.Documents, _parseCache, _fileHelper),
             _messages));
@@ -265,34 +265,18 @@ public sealed class LuaDiagnosticsPublisher : DiagnosticsPublisherBase
                         resolved, messages, index.IndexedTypeNames, exactCase: reference.ExactCase);
                     if (eval is null) continue;
 
-                    diagnostics.Add(new LspDiagnostic
-                    {
-                        // Same id the XML side uses: an unresolved reference is the same kind of
-                        // problem whichever language names the target. Taken from the evaluator
-                        // rather than named here, so the two cannot disagree about which id an
-                        // outcome carries.
-                        Code = new LspDiagnosticCode(eval.Value.Id.ToString()),
-                        Severity = eval.Value.Id.DeclaredLevel.ToLsp(),
-                        Message = eval.Value.Message,
-                        Range = range,
-                        Source = AppProperties.LspServerId
-                    });
+                    // Same id the XML side uses: an unresolved reference is the same kind of problem
+                    // whichever language names the target. Taken from the evaluator rather than named
+                    // here, so the two cannot disagree about which id an outcome carries.
+                    diagnostics.Add(LuaDiagnostic.At(eval.Value.Id, range, eval.Value.Message));
                     break;
                 }
                 case GameSymbolKind.LocalisationKey:
                     if (index.Localisation.ContainsKey(reference.TargetId)) continue;
 
                     // Same id and wording as the XML side's text-key check.
-                    diagnostics.Add(new LspDiagnostic
-                    {
-                        Code = new LspDiagnosticCode(DiagnosticIds.LocalisationKeyExistence.ToString()),
-                        Severity = DiagnosticIds.LocalisationKeyExistence.DeclaredLevel.ToLsp(),
-                        Message =
-                            messages.Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound",
-                                reference.TargetId),
-                        Range = range,
-                        Source = AppProperties.LspServerId
-                    });
+                    diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LocalisationKeyExistence, range,
+                        messages.Format("LocalisationKeyHandlerBase_LocalisationKeyWasNotFound", reference.TargetId)));
                     break;
                 default:
                     // LuaGlobal call sites are rename data, not something to resolve; assets and

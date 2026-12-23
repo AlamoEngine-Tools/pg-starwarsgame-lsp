@@ -21,10 +21,19 @@
 
     <ItemGroup>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Core\PG.StarWarsGame.LSP.Core.csproj"/>
-        <ProjectReference Include="..\..\ModVerify\src\PetroglyphTools\PG.StarWarsGame.Engine\PG.StarWarsGame.Engine.csproj">
-            <SetTargetFramework>TargetFramework=netstandard2.1</SetTargetFramework>
-        </ProjectReference>
+        <!--
+            The engine project builds for netstandard2.0, netstandard2.1 and net10.0, and no reference
+            to it in this repository names one: each takes the net10.0 build, the nearest to its own
+            target. This reference named netstandard2.1 until 2026-12-23, and that did not do what it
+            reads like. MEASURED, by the target each built assembly records: this project was
+            compiled against the netstandard2.1 build, while the server, which reaches the engine
+            through this project, and the baseline builder, which also references it directly, both
+            got the net10.0 build in their output - the name of a target does not travel with a
+            reference. So this project was compiled against one build and run against another. Now
+            it is compiled against the one it runs with, and what the server and the builder run is
+            what it was: the same 110 libraries, the net10.0 engine.
+        -->
+        <ProjectReference Include="..\..\ModVerify\src\PetroglyphTools\PG.StarWarsGame.Engine\PG.StarWarsGame.Engine.csproj"/>
     </ItemGroup>
 
 </Project>
-

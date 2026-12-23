@@ -33,7 +33,8 @@ import {
     treeIsFiltered,
 } from "./treeSearch";
 import { modelTouched } from "./previewMode";
-import { compileMatcher, type SearchMode } from "../shared/searchPattern";
+import { type SubjectViewHandle } from "./subjectView";
+import { compileMatcher } from "../shared/searchPattern";
 
 /** What useModelTree reads from the rest of the preview. */
 export interface ModelTreeInputs {
@@ -47,6 +48,8 @@ export interface ModelTreeInputs {
     setHiddenEmitters: Dispatch<SetStateAction<ReadonlySet<number>>>;
     setLod: Dispatch<SetStateAction<number>>;
     setTreeItems: Dispatch<SetStateAction<TreeItem[]>>;
+    /** The subject on screen, which holds the tree's folds and filter. */
+    subject: SubjectViewHandle;
     treeItems: TreeItem[];
     viewportRef: RefObject<PreviewViewport | null>;
 }
@@ -64,17 +67,20 @@ export function useModelTree({
     setHiddenEmitters,
     setLod,
     setTreeItems,
+    subject,
     treeItems,
     viewportRef,
 }: ModelTreeInputs) {
-    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+    // The folds and the filter are the subject's, and start over with a new one.
+    const { collapsed, boneFilter, boneFilterMode } = subject.view;
+    const {
+        collapsed: setCollapsed,
+        boneFilter: setBoneFilter,
+        boneFilterMode: setBoneFilterMode,
+    } = subject.set;
 
     /** So the opening fold happens once per subject rather than every time the tree is rebuilt. */
     const foldedRef = useRef(false);
-    const [boneFilter, setBoneFilter] = useState("");
-
-    /** How the pattern is read: plain text, with wildcards, or as a regular expression. */
-    const [boneFilterMode, setBoneFilterMode] = useState<SearchMode>("text");
 
     /** Which kinds the tree shows. All three to begin with. */
     const [kinds, setKinds] = useState<ReadonlySet<TreeKind>>(
@@ -160,7 +166,8 @@ export function useModelTree({
             levels.lod.length === 0 ||
             lod === levels.lod[levels.lod.length - 1],
         hiddenEmitters: hiddenEmitters.size,
-        rowOverrides: viewportRef.current?.rowOverrideEntries().length ?? 0,
+        rowOverrides:
+            viewportRef.current?.rows.rowOverrideEntries().length ?? 0,
     });
 
     /**
@@ -181,14 +188,14 @@ export function useModelTree({
      * pill to put them away. See `modelTouched`, which is the same boundary drawn once.
      */
     const resetModel = useCallback(() => {
-        viewportRef.current?.clearRowOverrides();
+        viewportRef.current?.rows.clearRowOverrides();
         setAlt(0);
         setLod((current) =>
             levels.lod.length > 0 ? levels.lod[levels.lod.length - 1] : current,
         );
         setHiddenEmitters(new Set());
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
-    }, [levels]);
+        setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
+    }, [levels, setAlt, setHiddenEmitters, setLod, setTreeItems, viewportRef]);
 
     /**
      * Applies a visibility change to the clicked row, or to the whole selection it belongs to -
@@ -199,10 +206,7 @@ export function useModelTree({
         const clicked = toggleTargets(selected, id);
 
         // `visible` is what the reader is asking FOR - a checkbox's change event carries the
-        // state it is moving to, and a button labelled Hide says what it will do. It used to be
-        // handed to `toggleRow`, which is told what the reader can SEE and flips it, so every one
-        // of these was inverted: the tick set each row to the state it was already in and looked
-        // dead, and Hide showed things while Show hid them.
+        // state it is moving to, and a button labelled Hide says what it will do. See `setRow`.
         //
         // Hiding pushes down the subtree; showing clears what is under them, so switching a bone
         // back on does not drag its collision hull into view.
@@ -224,8 +228,8 @@ export function useModelTree({
             ),
         );
 
-        viewportRef.current?.applyRowOverrides(changes);
-        setTreeItems(viewportRef.current?.treeItems() ?? []);
+        viewportRef.current?.rows.applyRowOverrides(changes);
+        setTreeItems(viewportRef.current?.rows.treeItems() ?? []);
     };
 
     const toggleCollapsed = (index: string): void =>

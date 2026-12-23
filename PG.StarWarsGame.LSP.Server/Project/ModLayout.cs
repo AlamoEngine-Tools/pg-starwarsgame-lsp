@@ -17,10 +17,10 @@ public sealed class ModLayout(IFileHelper fileHelper)
     public const string ModinfoFileName = "modinfo.json";
 
     /// <summary>The folders under Data the game reads; a mod holds at least one of them.</summary>
-    public static readonly string[] DataFolders = ["XML", "Scripts", "Art", "Audio", "Text"];
+    private static readonly string[] DataFolders = ["XML", "Scripts", "Art", "Audio", "Text"];
 
     /// <summary>The executables the game runs from; the folder holding one is the game, not a mod.</summary>
-    public static readonly string[] GameExecutables = ["sweaw.exe", "swfoc.exe", "starwarsg.exe", "starwarsi.exe"];
+    private static readonly string[] GameExecutables = ["sweaw.exe", "swfoc.exe", "starwarsg.exe", "starwarsi.exe"];
 
     /// <summary>Reads the folder once. A folder that does not exist is nothing: no project, no mod, not the game.</summary>
     public ModFolder Inspect(string root)
@@ -62,6 +62,7 @@ public sealed class ModLayout(IFileHelper fileHelper)
 /// <param name="Modinfo">The folder's modinfo.json, or null.</param>
 /// <param name="DataChildren">The directories under Data, read once.</param>
 public sealed record ModFolder(
+    // ReSharper disable once NotAccessedPositionalProperty.Global - names the folder in a failed test's message.
     string Root,
     string? ProjectFile,
     bool IsGame,

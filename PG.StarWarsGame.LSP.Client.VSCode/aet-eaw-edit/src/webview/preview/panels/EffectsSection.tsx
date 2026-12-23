@@ -71,7 +71,7 @@ export function EffectsSection({
                     info={
                         <>
                             {l10n.t(
-                                "Default reads each sub-mesh's shader NAME and draws the archetype it names - never wrong about geometry, only about how a surface is lit. Game draws the model the way the engine does: Its own effect shaders, translated, and stencil shadow volumes cast by its authored shadow mesh. Only the shaders need the .fx sources; the shadows work without them. An emitter follows the same switch: the engine's effect for its blend mode under Game, the preview's own sprite shader under Default.",
+                                "Default picks the lighting by each sub-mesh's shader name, so surfaces look approximate. Game draws the model with the game's own shaders and shadows. The shaders need the .fx sources, the shadows do not.",
                             )}
                         </>
                     }
@@ -89,7 +89,7 @@ export function EffectsSection({
                                 id: "default",
                                 label: l10n.t("Default"),
                                 title: l10n.t(
-                                    "Every sub-mesh drawn with the archetype reading of its shader name. Never wrong about geometry - only about how a surface is lit.",
+                                    "Approximate lighting, picked by each sub-mesh's shader name",
                                 ),
                             },
                             {
@@ -104,12 +104,12 @@ export function EffectsSection({
                                 // the panel opens in.
                                 title: anyShaderSource
                                     ? l10n.t(
-                                          "The model's own effect shaders, translated, and the engine's stencil shadows. {0} of {1} sub-meshes and emitters are drawn this way.",
+                                          "The game's own shaders and shadows. {0} of {1} sub-meshes and emitters are drawn this way.",
                                           translatedCount.translated,
                                           translatedCount.total,
                                       )
                                     : l10n.t(
-                                          "The engine's stencil shadows, which need no sources. For its effect shaders as well, set the .fx sources up.",
+                                          "The game's own shadows. Its shaders need the .fx sources.",
                                       ),
                             },
                         ]}
@@ -148,7 +148,7 @@ export function EffectsSection({
                 info={
                     <>
                         {l10n.t(
-                            "Debug draws the heat BUFFER instead of the bent picture - the only way to see which pixels a distortion covers, since its whole effect is a displacement. Red and green carry the direction, blue the strength, and ALL BLACK means nothing on this model is distorting anything. It keeps the buffers alive while it is on.",
+                            "Debug shows the distortion itself instead of the bent picture: Red and green carry its direction and strength, and mid grey means no distortion.",
                         )}
                     </>
                 }
@@ -162,7 +162,14 @@ export function EffectsSection({
                         />
                         {l10n.t("Bend the frame")}
                     </label>
-                    <label className="field-label">
+                    <label
+                        className="field-label"
+                        title={
+                            heatOn
+                                ? undefined
+                                : l10n.t("Debug - Bend the frame is off")
+                        }
+                    >
                         <input
                             type="checkbox"
                             checked={heatDebug}

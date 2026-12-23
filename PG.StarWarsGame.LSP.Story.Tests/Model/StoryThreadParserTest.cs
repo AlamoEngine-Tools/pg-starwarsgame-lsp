@@ -103,14 +103,45 @@ public sealed class StoryThreadParserTest
     [Fact]
     public void Parse_PrereqTokens_CarryColumnAccurateRanges()
     {
-        var thread = Parse("<Story>\n<Event Name=\"E\">\n<Prereq>Alpha Beta</Prereq>\n</Event>\n</Story>");
+        Beta("Alpha Beta");
+    }
+
+    /// <summary>A comment is no token, and the tokens beside it keep their place.</summary>
+    [Theory]
+    [InlineData("Alpha <!--Gamma Beta--> Beta")]
+    [InlineData("<!-- Alpha Beta -->Alpha Beta")]
+    public void Parse_PrereqTokens_BesideAComment_CarryColumnAccurateRanges(string prereq)
+    {
+        Beta(prereq);
+    }
+
+    /// <summary>A value is where the game reads it, not at the same word in a comment before it.</summary>
+    [Fact]
+    public void Parse_AValueAfterAComment_HasItsOwnRange()
+    {
+        const string line = "<Event_Param1><!-- Kuat -->Kuat</Event_Param1>";
+        var thread =
+            Parse($"<Story>\n<Event Name=\"E\">\n<Event_Type>STORY_DEPLOY</Event_Type>\n{line}\n</Event>\n</Story>");
+
+        var param = Assert.Single(Assert.Single(thread.Events).EventParams);
+        Assert.Equal("Kuat", param.RawValue);
+        Assert.Equal((3, line.LastIndexOf("Kuat", StringComparison.Ordinal)),
+            (param.Range.StartLine, param.Range.StartColumn));
+        Assert.Equal("Kuat".Length, param.Range.EndColumn - param.Range.StartColumn);
+    }
+
+    private static void Beta(string prereq)
+    {
+        var thread = Parse($"<Story>\n<Event Name=\"E\">\n<Prereq>{prereq}</Prereq>\n</Event>\n</Story>");
 
         var group = Assert.Single(Assert.Single(thread.Events).PrereqGroups);
         var beta = group.Tokens[1];
         Assert.Equal("Beta", beta.Text);
         Assert.Equal(2, beta.Range.StartLine);
-        Assert.Equal("<Prereq>Alpha ".Length, beta.Range.StartColumn);
-        Assert.Equal("<Prereq>Alpha Beta".Length, beta.Range.EndColumn);
+        Assert.Equal(2, beta.Range.EndLine);
+        // The last one: a comment before it may hold the same word.
+        Assert.Equal($"<Prereq>{prereq}".Length - "Beta".Length, beta.Range.StartColumn);
+        Assert.Equal($"<Prereq>{prereq}".Length, beta.Range.EndColumn);
     }
 
     [Fact]
@@ -122,6 +153,27 @@ public sealed class StoryThreadParserTest
         Assert.Equal(1, e.NameRange.StartLine);
         Assert.Equal("<Event Name=\"".Length, e.NameRange.StartColumn);
         Assert.Equal("<Event Name=\"My_Event".Length, e.NameRange.EndColumn);
+    }
+
+    /// <summary>A chapter written <c>2.0</c> is chapter 2 to the game.</summary>
+    [Fact]
+    public void Parse_ChapterWrittenAsAFloat_ReadsAsTheGame()
+    {
+        var thread = Parse("<Story><Event Name=\"E\"><Story_Chapter>2.0</Story_Chapter></Event></Story>");
+
+        Assert.Equal(2, Assert.Single(thread.Events).StoryChapter);
+    }
+
+    /// <summary>The range holds the name alone, so a rename keeps the spaces around it.</summary>
+    [Fact]
+    public void Parse_EventName_PaddedInItsQuotes_RangeHoldsTheNameAlone()
+    {
+        var thread = Parse("<Story>\n<Event name = ' My_Event '>\n</Event>\n</Story>");
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal(1, e.NameRange.StartLine);
+        Assert.Equal("<Event name = ' ".Length, e.NameRange.StartColumn);
+        Assert.Equal("<Event name = ' My_Event".Length, e.NameRange.EndColumn);
     }
 
     [Fact]
@@ -162,6 +214,70 @@ public sealed class StoryThreadParserTest
                            """);
 
         Assert.Equal([true, true, false, false], thread.Events.Select(e => e.Perpetual));
+    }
+
+    // ── A repeated tag, read as the game reads it ────────────────────────────
+
+    /// <summary>The shape of a shipped tutorial event: two types, and a list param written twice.</summary>
+    [Fact]
+    public void Parse_AnEventWithTwoTypes_IsTheLastAndKeepsEveryParamName()
+    {
+        var thread = Parse("""
+                           <Story>
+                             <Event Name="Tutorial_M07_Mining_Facility_06">
+                               <Event_Type>STORY_ELAPSED</Event_Type>
+                               <Event_Param1>8</Event_Param1>
+                               <Event_Type>STORY_SPEECH_DONE</Event_Type>
+                               <Event_Param1>TUTORIAL_MP_ACT07_14</Event_Param1>
+                             </Event>
+                           </Story>
+                           """);
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal("STORY_SPEECH_DONE", e.EventType);
+        Assert.Equal([(0, "8"), (0, "TUTORIAL_MP_ACT07_14")], e.EventParams.Select(p => (p.Position, p.RawValue)));
+        Assert.Equal("8 TUTORIAL_MP_ACT07_14", e.EventParam(0));
+        Assert.Null(e.EventParam(1));
+    }
+
+    /// <summary>The shape of a shipped event that writes its first reward param twice.</summary>
+    [Fact]
+    public void Parse_ARewardParamWrittenTwice_IsTheLast()
+    {
+        var thread = Parse("""
+                           <Story>
+                             <Event Name="Rebel_A3_M07_Pirate_Escaped_01">
+                               <Event_Type>STORY_ELAPSED</Event_Type>
+                               <Reward_Param1>3</Reward_Param1>
+                               <Reward_Type>VICTORY</Reward_Type>
+                               <Reward_Param1>Empire</Reward_Param1>
+                             </Event>
+                           </Story>
+                           """);
+
+        var e = Assert.Single(thread.Events);
+        Assert.Equal([(0, "Empire")], e.RewardParams.Select(p => (p.Position, p.RawValue)));
+        Assert.Equal(["Event_Type", "Reward_Param1", "Reward_Type", "Reward_Param1"], e.Tags.Select(t => t.Name));
+    }
+
+    [Theory]
+    [InlineData("<Event_Type></Event_Type>")]
+    [InlineData("<Event_Type>TBD</Event_Type>")]
+    [InlineData("<Event_Type> TBD </Event_Type>")]
+    public void Parse_ATypeTheGameMapsNothingFrom_LeavesTheEarlierOne(string later)
+    {
+        var thread = Parse($"<Story><Event Name=\"E\"><Event_Type>STORY_FLAG</Event_Type>{later}</Event></Story>");
+
+        Assert.Equal("STORY_FLAG", Assert.Single(thread.Events).EventType);
+    }
+
+    [Fact]
+    public void Parse_AnEmptyPrereq_IsNoGroup()
+    {
+        var thread = Parse("<Story><Event Name=\"E\"><Prereq></Prereq><Prereq>A</Prereq><Prereq/></Event></Story>");
+
+        var group = Assert.Single(Assert.Single(thread.Events).PrereqGroups);
+        Assert.Equal(["A"], group.Tokens.Select(t => t.Text));
     }
 
     // ── Problems ─────────────────────────────────────────────────────────────

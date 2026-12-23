@@ -175,7 +175,7 @@ export class LuaScriptsViewProvider
                 return [
                     this._info(
                         vscode.l10n.t(
-                            "The debug adapter did not answer; use Refresh to try again",
+                            "The debugger did not answer; use Refresh to try again",
                         ),
                     ),
                 ];

@@ -64,12 +64,14 @@ Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-
 
 ### Migration
 
-| Before                                     | Now                                                                                                                              |
-|--------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| The Localisation Editor view               | The Localisation outline of the Mod Browser                                                                                      |
-| The Campaign Editor view                   | The Story outline of the Mod Browser                                                                                             |
-| A compiled `.dat` edited in the grid       | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
-| `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
+| Before                                                         | Now                                                                                                                              |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| The Localisation Editor view                                   | The Localisation outline of the Mod Browser                                                                                      |
+| The Campaign Editor view                                       | The Story outline of the Mod Browser                                                                                             |
+| A compiled `.dat` edited in the grid                           | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
+| `aetswg-*.log` files in the project folder                     | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
+| `aet-eaw-edit.experimental.storyEditing`                       | Nothing; Edit mode needs no setting, and the entry can be removed                                                                |
+| A program or a download address set in a workspace or a folder | The same entry in the user settings; the eight settings are named under Breaking changes                                         |
 
 A suppression of a retired ID silences nothing and is reported by `aetswg-013-0003`:
 
@@ -90,6 +92,9 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   and Open Story Graph opens the story's or battle's page, whose action opens the graph. The credits preview
   commands are offered in the Mod Browser only
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
+- **Story editing setting removed** - the story graph's Edit mode is no longer experimental and is there
+  without a setting. Simulation stays experimental: The dial shows it disabled while
+  `aet-eaw-edit.experimental.storySimulator` is off
 - **A compiled DAT is no longer edited** - the `.dat` files of a `"type": "DAT"` localisation project were
   rewritten on every save. A `.dat` still opens, shows its rows, and is validated. Its cells, its row actions,
   Add language, Fill language, and Save are disabled with the reason `Convert to CSV or XML to edit`
@@ -108,6 +113,18 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **No bloom without shader sources** - the preview's bloom takes its values from the game's own effect.
   Without the `.fx` sources it is off, and its checkbox is disabled with the reason
   ([#418](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/418))
+- **Programs and download addresses are set per machine** - `aet-eaw-edit.lsp.executable`,
+  `aet-eaw-edit.lua.analyzerPath`, `aet-eaw-edit.lsp.devMode.enabled`, `aet-eaw-edit.lsp.devMode.projectPath`,
+  `aet-eaw-edit.tools.aloViewerExecutable`, `aet-eaw-edit.tools.particleEditorExecutable`,
+  `aet-eaw-edit.lsp.schema.url`, and `aet-eaw-edit.lsp.source.baseline.url` are read from the user settings
+  only. A value in a workspace's or a folder's settings is ignored, so a downloaded mod cannot name the
+  program the extension starts
+- **Three commands renamed** - `EaWEdit: Restart LSP Server` is `EaWEdit: Restart`,
+  `EaWEdit: Force LSP Startup` is `EaWEdit: Force Start`, and
+  `EaWEdit: Initialise Localisation Project from Baseline` is
+  `EaWEdit: Initialise Localisation Project from the Game's Texts`. The status bar, the notifications, and the
+  output channel *EaWEdit Trace* name the product EaWEdit, and a message that EaWEdit is not running names
+  the command that starts it
 
 ### Features
 
@@ -214,6 +231,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   every icon and focus mark of at least 3:1. A selected or hovered row draws its content in a colour that
   reads on that row, and whatever is switched on has a border
   ([#488](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/488))
+- **One icon per type** - every type of game data, asset, and script folder has one icon wherever it is
+  drawn: its list in the Mod Browser, a relation that holds it, the previews, and the story graph. Game
+  objects, factions, particle systems, hero clashes, weather, and dynamic tracks are glyphs of the
+  extension's own icon font. An entry right under its list draws no icon, since the list's covers it
 - **Story event cards** - an event card opens with a header in the colour of its trigger, with the trigger's
   icon and type above the event's name. The trigger's parameters follow, then the reward as a row in its own
   colour with its icon, its name, and its remove button. Every reward type has an icon
@@ -329,12 +350,24 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 
 ### Fixes
 
-- **Context menu losing its items in the Mod Browser** - a change of the index while a context menu was open,
-  such as the one Export to DAT causes, removed the entry's own actions from it. The menu keeps its items
+- **Context menu losing its items in the Mod Browser** - a change of the index while a context menu was open
+  or opening, such as the one Export to DAT causes, removed the entry's own actions from it. The menu keeps
+  its items
   ([#386](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/386))
 - **Fixed `F12` in the Mod Browser** - the Mod Browser handled `F12` itself, whatever the editor's keys were
   set to, and Keyboard Shortcuts did not list it. Going to the definition of the selected row is the command
   `EaWEdit: Go to Definition in Mod Browser`, with `F12` as its default key
+- **Slow Mod Browser on a large mod** - with a list of thousands of rows open, every click in the tree or the
+  list lagged while both drew each of those rows again. The tree and the list draw only the rows in view
+- **Mod Browser page waiting for its problems** - an entry's page opened only once every problem in its
+  definition's file had been checked. The page opens without them, and its Problems tile fills after it
+- **Problem links at the start of the line** - a problem in a Mod Browser page's Problems tile was placed at
+  column 1, and its link opened the file at the start of the line. Each problem names its own column, and its
+  link opens the file there
+- **A referenced project's file checked in the project that opens it** - with several projects open, a file of a
+  referenced project opened from another project's Mod Browser, panels or Go to Definition was checked as the
+  referenced project on its own, with errors for names only the other project defines. It opens as that
+  project's read-only view, named "<project> - <file>", and is checked in that project
 - **Blurred story graph cards** - zoomed in, a card's text was a stretched picture of the card drawn at
   another zoom. The cards are drawn again at the zoom the view settles at
   ([#223](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/223))
@@ -342,12 +375,14 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   script directories the game searches, `Data/Scripts/Library` first, as `.lua` or `.lc`. A project script in
   another folder was found by its file name alone and is now reported as missing unless the `require` spells
   out its path. Go to Definition, hover, and completion follow the same rule, and completion offers the name
-  that loads each script, such as `eawx-std/ModContentLoader`
+  that loads each script, such as `my-library/Helpers`
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Quick fix splitting a multi-line declaration** - Move local inside function moved only the first line of a
   declaration, which broke a local table written over several lines. It is offered for a one-line declaration
   only; elsewhere the `---@upvalue-ok` mark remains
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
+- **A used `require` reported as unused** - a `require` counted as used only when the script called a function
+  of the file. A table or a value the file assigns counts as well
 - **Model names without an extension** - a model tag is resolved as the game loads it: the name as written,
   then its stem with `.alo` appended, so `NI_EWOK` loads `NI_EWOK.alo`. Such names were reported as missing.
   The model checks, hover, the preview, and the Mod Browser follow the same rule
@@ -387,6 +422,15 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Narrow highlight in menus** - the highlight of an item in the Mod Browser's context menu was as wide as
   its text, and the story graph's path menu left a margin. A row is highlighted from edge to edge
   ([#387](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/387))
+- **Mod Browser icons in one colour** - the icons of Game Data and Schema were orange and the others plain. All
+  six are glyphs of the extension's own icon font, drawn in the theme's icon colour, and the view lists Game
+  Data, Story, Scripts, Assets, Localisation, and Schema in this order
+- **Project file offer gone after ten seconds** - a mod opened without a project file was offered one in a
+  notification that left the screen after about ten seconds, and nothing else led to it. The status bar item
+  reads No project file for as long as that is so and offers again when pressed, and the command Create
+  Project File from Folder writes the file
+- **Dock header folded for good** - in the model preview and the story graph, a dock header folded once opened
+  folded from then on, even after it was opened again. It opens the way it was left
 - **Mod Browser folding on an index change** - a change of the index, such as opening a file from the browser,
   folded the tree and left an open preview on `Loading...`. The tree keeps its rows, and the open previews
   reload in place
@@ -428,6 +472,93 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   project that extends another rewrote the members in the referenced project's files too. Only the members of
   the project itself are rewritten
   ([#181](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/181))
+- **Rename writing into a comment** - a comment in a list of names, such as `<!--Old_Cruiser,-->`, moved the
+  place of every name after it. Rename changed the comment instead of the name, and Go to Definition, hover, and
+  the underline of a problem landed beside the name. A name is found where it is written
+- **Rename leaving the definition behind** - an object whose definition writes `name=` in lower case, puts
+  spaces around the `=` or inside the quotes, or puts the name on a line of its own kept its old name while
+  every reference changed. A rename now changes every place or none, and says which line stopped it
+- **Numbers in the format of a Windows set to another language** - on a German Windows the preview read a
+  damage threshold of `0.66` as 66 and dropped the damage table, on a Swedish Windows a suggested fix wrote
+  its minus sign as a character the game cannot read, and on a Thai Windows the bug report dated the
+  baseline in the Buddhist era. Numbers are read and written in the game's format on every machine
+- **`2.0f` and `Yes` ignored** - a value such as `2.0f` passed the number check and was then skipped by the
+  preview, the encyclopedia card, five checks and the story simulator, and `Yes` or `No` in an
+  encyclopedia layout switch was ignored. Every reader takes a number and a switch as the game does
+- **Story simulator flag rewards** - a `SET_FLAG` or `INCREMENT_FLAG` amount written `5.0` wrote 1, and
+  the values offered for a battle read a list of flags as one flag. The run and the offered values read a
+  reward the same way
+- **A file under another spelling of its path** - a story file opened as `Story_A.xml` while its plot list
+  names `story_a.xml` showed no story problems, a story edit that reached one file under both spellings
+  wrote it twice and lost one change, and a text folder set in another spelling missed changes to its
+  files. A path names one file whatever the case of its letters, as in the game
+- **Problems of a deleted file** - a file deleted after a workspace validation kept its problems in the
+  Problems view until a restart. They go when the file leaves the project
+- **Model checks after a model changed on disk** - bone, part and texture checks kept answering for the
+  old file until the project was loaded again. A changed model is read again on its own
+- **A deleted enum source file** - deleting a file a list of values comes from, such as a mod's
+  `gameconstants.xml`, kept its values until the project was loaded again. They now go with the file
+- **A cache shared through version control** - the generated `.aetswg/.gitignore` said to remove a line to
+  share that cache, and the next save wrote the line back. A line with `#` in front of it now stays so, and
+  a file written by an older version gets the header that says so
+- **`gameconstants.xml` changed on disk** - a change made outside the editor, such as a checkout, reached
+  the lists of values the file defines but not its other values, such as the encyclopedia offsets, until
+  the project was loaded again. Every value of the file now follows the change
+- **Lua names in another case** - Lua keeps `foo` and `Foo` apart. Renaming one renamed the other too, a
+  local or global `foo` hid a missing `require` for `Foo`, and the captured-local check mixed the two. A
+  name in a script is now compared with its case
+- **A story event that writes a tag twice** - the checks took the first `Event_Type` and every reader the
+  first reward param, where the game keeps the last, and an event param written twice kept only its first
+  names, where the game adds both. Every reader now takes what the game keeps, and an empty or `TBD`
+  value, an empty `Prereq` included, changes nothing
+- **A localisation format the tool does not know** - a project declaring one had its `.csv` files listed
+  under that name and read by nothing, and an import from one registered those files or wrote an empty
+  file. Nothing of such a project is listed now, and the import refuses the format and names the ones it
+  takes
+- **A localisation file written while it opens** - the editor took its rows and the check its next save is
+  held to from two reads of the file, so a write between the two let a save pass over text the editor
+  never showed. Both now come from one read
+- **A schema release cached by an older version** - when no schema release this version reads could be
+  found, the server took the release cached by an earlier one, refused it and turned XML support off. It
+  reads the schema's default branch instead
+- **The localisation grid's Columns flyout** - it stayed where it was while the table's rows scrolled
+  away under it. Scrolling the rows now closes it, as a press outside it or Escape does
+- **A picture or a sound that never arrives** - a Mod Browser tile whose texture or sound the host did
+  not send waited for ever. It now shows `No answer in time` once the wait is over
+- **Lists of problems** - the story graph drew an information finding as a warning, in its list, on its
+  node and at its parameter. Every list of problems now reads as the Problems view does - the level's mark,
+  the message, then `source(code)` and the place, under its file, with its filter and its row menu - and
+  the cell, field, node or hardpoint a finding is about is squiggled in its level's colour
+- **A part of a page that fails** - one failure anywhere took the whole page down: a tile that could not
+  be drawn left a blank tab. A tile, a dock section, a story node or a list of problems that fails now
+  shows the error in its own place, with Reload, and the page around it stays; the error goes to the log
+- **Restarts, stops and late answers** - every server restart left sixteen file watchers running, a declined
+  project migration stopped the server without the kill that ends one that will not stop, and a stop
+  during the loading after the workspace scan was overwritten. The model preview, the story graph and the
+  encyclopedia also showed an older answer that arrived after a newer one; they now show the latest
+- **Localisation formats and error messages** - the lists that offer a localisation format described the
+  formats in two ways, and seven error messages read `EaWEdit: could not ...`. Every list describes a
+  format alike, and the messages start with a capital
+- **Fill in a language from the game wrote over translations** - the fill took the game's text for every
+  key of the file, though its dialog said the language's existing text was kept, and a Save wrote the
+  loss. It fills only empty cells, and a fill that fills nothing says whether the language has no empty
+  cells or the source has no text for them
+- **A check that failed read as no problems** - when the check of the localisation editor or the story
+  graph could not run, its tag turned green over an empty list. The tag stays unchecked and marked, and
+  the list says why the check failed, with Try again
+- **A dependency's translations lost on export** - a mod's exported DAT files, and the text the
+  localisation editor compares a file with and fills it from, held a dependency's text in the configured
+  language only: a German DAT lost every German line a translated dependency carries. Both read the
+  dependency's files in every language
+- **Disabled controls without a reason** - the preview's blast fall-off and its tiers, its list of
+  projectiles to fill from and the heat debug view were disabled without saying why, and the fill dialog
+  left out a source it could not use. Each now says why, and the fill dialog lists every source it has
+- **The preview's reset kept the camera preset** - putting the backdrop, lights, wind and draw distance back
+  to their defaults put back every value of the room except the camera preset, which stayed on the last one
+  picked. The room is now restored, reset and saved as one
+- **The encyclopedia card ignored a mod's positions** - a mod that moves the cost, the portrait or the class
+  line in GameConstants, or justifies a row of the card another way, got the base game's places on the card.
+  The card follows them, and the cost sits at its own offset on the shipped card too
 - **`require` of a script the game ships** - a mod that requires `PGStateMachine` without a copy of its own
   got `Cannot find module 'PGStateMachine'`, because the check looked only at Lua files on disk. A module
   resolves when the game ships a script of that name in a directory it searches, known from the baseline or
@@ -568,15 +699,16 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   ([#440](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/440))
 - **Slow opening of large models** - a model and its textures reached the preview as text inside a JSON reply,
   and the model was converted on every open and on every edit that changed the scene. They now travel as
-  bytes, and a converted model is kept in the project's `.aetswg/preview/` folder, which Git ignores. The
-  project's models are converted in the background after the first index, and `EaWEdit: Clear Preview Cache`
-  empties the folder ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
+  bytes, and a converted model is kept in the project's `.aetswg/preview/` folder, which Git ignores, until
+  its model or one of its animations changes or is deleted. The project's models are converted in the
+  background after the first index, and `EaWEdit: Clear Preview Cache` empties the folder
+  ([#436](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/436))
 - **Unit opening at the lowest detail level** - a unit whose parts arrive one by one could open at LOD 0, the
   lowest detail in the Alamo engine, and the next open in the window restored that level. The level follows
   the geometry as it arrives until one is picked by hand, and only a picked level is kept
 - **Debug setting descriptions** - the descriptions of `aet-eaw-edit.lsp.debug.logLevel` and
   `aet-eaw-edit.lsp.debug.trace.server` name their output channels by title, *Alamo Engine Tools - Empire at
-  War Edit* and *EaWEdit LSP Trace*. The log level's description names the log file's own setting and folder,
+  War Edit* and *EaWEdit Trace*. The log level's description names the log file's own setting and folder,
   no longer a log file in the first workspace folder
   ([#462](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/462))
 - **Saves that left files unsaved or could not be undone** - a save in the story graph left every changed
@@ -619,6 +751,84 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   without their end tags wrote every end tag before the parent's, so each element ended up inside the one
   before it. Each is closed where its indentation shows it ends, or before the next element of its name
   ([#543](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/543))
+- **Animation, bone and armour named one way** - eleven texts of the model preview and one of its problems
+  said clip where every other text says animation, the inspector said a mesh and a particle system were
+  attached to a bone, and armour was spelled two ways. The playback controls and the ability rows say
+  animation, a mesh's row reads Bone and a particle system's reads Anchor bone, and the damage log says
+  armour
+- **No problems for any file after a failure during the start** - when the handling of a file change or
+  of an opened file failed while the project was still loading, the server took every later open and edit
+  and checked none of them: no problems for any file, and a status that stayed at indexing until a restart.
+  The failure goes to the log, and everything after it is handled
+- **A project in a folder without write permission** - a project or a dependency in a folder that refuses
+  writes, a read-only share for one, ended its load after indexing, and every asset, enum value and text
+  key read as missing. The load goes on, and the log names the folder
+- **Failures that left no line in the log** - a server settings file that could not be read became the
+  defaults, an icon catalogue that could not be built became a mod without icons, and an unreadable entry
+  of an archive was skipped, each without a word. Each is logged with its path
+- **A start that stood still on a network without an answer** - a start waited up to 100 seconds for the
+  list of releases before it used what it had, fetched the baseline again on every start, and read the
+  default branch of the baseline whenever the list could not be had. The list gets 10 seconds, a release
+  that was fetched before is read without a request, and a start without the list keeps the release it has
+- **A project loaded twice for one change** - converting the localisation format, setting it and creating
+  a localisation project each loaded the project a second time for the project file they had written,
+  and a checkout could load it once for every file it created or deleted. A change loads the project
+  once, and two loads never run at the same time
+- **Files outside the project in Find All References** - an XML or script file saved anywhere in the
+  folder, an editor's own settings file for one, was read as one of the project's, and its references
+  were listed and counted until the server stopped. A saved file is read only where a start reads it
+- **Problems that lagged behind a change** - two changes that reached the index at the same moment could
+  leave the problems of the older state on screen until the next edit. The problems shown are those of
+  the latest state
+- **A file listed in a registry stayed unknown** - an XML file that was in the folder before a registry
+  listed it went on defining nothing until it was edited or the server restarted, a file taken off a
+  registry kept its definitions, and a project that no longer built on a library kept the library's
+  files. A change to a registry or to the project file leaves what a start would read
+- **Re-validate Workspace showed nothing while it ran** - the command gave no sign of running for as
+  long as it took, a check that failed on one file ended it for every file after, and a file edited
+  meanwhile could get the problems of its older text back. It shows its progress in the status bar,
+  passes over a file that fails, and validates each file as it is when its turn comes
+- **Problems that waited for the icons of the game** - while the game's icons were fetched, after a start
+  or a reload, no file's problems were updated, and a reload of the project waited as well. Neither
+  waits for the icons
+- **Checks that ran on values they do not read** - every value of a file went through every check,
+  whatever its type, so the problems of a file took longer to find than they had to. A value goes through
+  the checks of its type, and the checks of a workspace take about a quarter less time
+- **A schema download that could write outside its folder** - a schema's list of files could name a file
+  anywhere on the disk, a download that did not match its checksum was loaded all the same, and two
+  installed versions of the extension downloaded over each other's schema. Such a list and such a
+  download are refused, the kept files are checked again on every start, and each release keeps a folder
+  of its own
+- **Cache files read without a limit** - a mod's folder can bring cache files along, and one made to
+  inflate to gigabytes was read in full. A cache file and a baseline are read up to a limit, and reading
+  one takes about a third less memory
+- **A mod in a folder named with `#`** - below a folder whose name holds `#` or `%`, a file's problems
+  were shown on no file and go to definition opened nothing. A file is found whatever its folders are
+  called, and the XML files of a project on a network share are read
+- **A settings file that could not be read was replaced** - a suppressions, settings or layout file left
+  unreadable, by a merge conflict for one, was written over with defaults and the one new change at the
+  next save. Such a file is kept as it is, nothing is saved to it until it is repaired, and a message
+  says so once
+- **A damaged model file that named no cause** - a model, animation or particle file with a part declared
+  close to 2 GB long failed to load with an error that did not say what was wrong with the file. It is
+  refused like any other damaged file, with the part and its place in the file
+- **The Lua debugger's port was open to the network** - the debugger's connection to the game listened on
+  every network interface, though it takes only what the game itself sends. For a game on this machine
+  it listens on the loopback address alone
+- **The model inspector held up the editor on a large model** - the inspector and each page of a mesh's
+  table read the whole model while every other request waited, and a table read it again for every page.
+  A table's pages come from one read, and other requests go on in the meantime
+- **Many open Lua scripts used up memory** - every open script kept a Lua analyzer running, about 90 MB
+  each, however many were open. Eight run at most, and a script that lost its analyzer gets one again
+  when it is edited or shown again
+- **A failed localisation conversion left files behind** - a conversion to another format that failed
+  half-way kept the files it had already written, and the next try was refused because they existed. A
+  conversion that fails removes what it wrote
+- **Third-party notices named two components** - the notices inside the package covered the Lua analyzer
+  and the icon sets alone. They name every bundled library with its licence, and the licence and notices
+  of the .NET runtime ship as files of their own
+- **Heat distortion, Debug** - the description in the model preview said an all-black picture means no
+  distortion. The picture is mid grey there, and the description says so
 - **Unused `require` of a library** - a script that requires a library and the files that library requires
   itself, and uses only those files, got no finding on the library, and its own `require` of those files was
   called redundant instead. A used global counts for the `require` that reaches its file in the fewest steps,
@@ -626,9 +836,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   Remove unused require deletes it
   ([#557](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/557))
 - **A library's tables and variables** - a name a file assigns at its top level, such as a library's table,
-  was not a global of that file. Using one without its `require` got no finding, and a `require` needed only
-  for one could be reported as unused. A loop variable, or a global the script assigns itself, is the
-  script's own and never a library's
+  was not a global of that file, and using one without its `require` got no finding. A loop variable, or a
+  global the script assigns itself, is the script's own and never a library's
   ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Diagnostic IDs

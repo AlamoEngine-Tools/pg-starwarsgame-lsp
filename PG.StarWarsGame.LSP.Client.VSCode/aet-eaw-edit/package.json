@@ -31,6 +31,12 @@
     "Linters",
     "Other"
   ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%capabilities.untrustedWorkspaces.description%"
+    }
+  },
   "activationEvents": [
     "onLanguage:xml",
     "onLanguage:lua",
@@ -43,6 +49,92 @@
   "main": "./out/extension.js",
   "l10n": "./l10n",
   "contributes": {
+    "icons": {
+      "aet-eaw-edit-game-data": {
+        "description": "%icon.gameData.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "aet-eaw-edit-story": {
+        "description": "%icon.story.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "aet-eaw-edit-scripts": {
+        "description": "%icon.scripts.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "aet-eaw-edit-assets": {
+        "description": "%icon.assets.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "aet-eaw-edit-localisation": {
+        "description": "%icon.localisation.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "aet-eaw-edit-schema": {
+        "description": "%icon.schema.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "aet-eaw-edit-game-objects": {
+        "description": "%icon.gameObjects.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "aet-eaw-edit-faction": {
+        "description": "%icon.faction.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "aet-eaw-edit-dynamic-tracks": {
+        "description": "%icon.dynamicTracks.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "aet-eaw-edit-hero-clash": {
+        "description": "%icon.heroClash.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "aet-eaw-edit-weather": {
+        "description": "%icon.weather.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "aet-eaw-edit-particles": {
+        "description": "%icon.particles.description%",
+        "default": {
+          "fontPath": "./resources/icons/font/aet-icons.woff",
+          "fontCharacter": "\\E00B"
+        }
+      }
+    },
     "languages": [
       {
         "id": "jsonc",
@@ -324,6 +416,10 @@
         "title": "%command.lsp.newModProject.title%"
       },
       {
+        "command": "aet-eaw-edit.lsp.createProjectFile",
+        "title": "%command.lsp.createProjectFile.title%"
+      },
+      {
         "command": "aet-eaw-edit.lsp.reloadProject",
         "title": "%command.lsp.reloadProject.title%"
       },
@@ -529,12 +625,14 @@
             "order": 1,
             "type": "string",
             "default": "",
+            "scope": "machine",
             "markdownDescription": "%config.tools.aloViewerExecutable.markdownDescription%"
           },
           "aet-eaw-edit.tools.particleEditorExecutable": {
             "order": 2,
             "type": "string",
             "default": "",
+            "scope": "machine",
             "markdownDescription": "%config.tools.particleEditorExecutable.markdownDescription%"
           },
           "aet-eaw-edit.shaders.directory": {
@@ -607,14 +705,8 @@
         "order": 5,
         "type": "object",
         "properties": {
-          "aet-eaw-edit.experimental.storyEditing": {
-            "order": 1,
-            "type": "boolean",
-            "default": false,
-            "markdownDescription": "%config.experimental.storyEditing.markdownDescription%"
-          },
           "aet-eaw-edit.experimental.storySimulator": {
-            "order": 2,
+            "order": 1,
             "type": "boolean",
             "default": false,
             "markdownDescription": "%config.experimental.storySimulator.markdownDescription%"
@@ -632,7 +724,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -643,7 +735,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -653,6 +745,7 @@
             "order": 3,
             "type": "boolean",
             "default": false,
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -663,7 +756,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
-            "scope": "machine-overridable",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -691,6 +784,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -729,6 +823,7 @@
             "type": "string",
             "default": "",
             "format": "uri-reference",
+            "scope": "machine",
             "tags": [
               "advanced"
             ],
@@ -858,10 +953,10 @@
   "scripts": {
     "vscode:prepublish": "npm run check-types && npm run bundle -- --production",
     "bundle": "node esbuild.js",
-    "compile": "tsc -p ./",
     "check-types": "tsc -p ./ --noEmit && tsc -p ./src/shared --noEmit && tsc -p ./src/webview --noEmit && tsc -p ./src/webview/tsconfig.test.json --noEmit && tsc -p ./ui-test --noEmit",
     "watch": "node esbuild.js --watch",
     "watch:tsc": "tsc -p ./ --noEmit --watch",
+    "icons": "node scripts/icon-font.js",
     "test:unit": "node esbuild.test.js && node --test \"out/test-unit/**/*.test.js\" && node --test \"scripts/**/*.test.js\"",
     "test:ui": "node ui-test/run.mjs",
     "captures:docs": "node ui-test/doc-captures/run.mjs",
@@ -869,27 +964,30 @@
     "screenshots:chrome": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/chrome-shots/wdio.conf.ts",
     "themes:capture": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/theme-colours/wdio.conf.ts",
     "audit:contrast": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/contrast-audit/wdio.conf.ts",
+    "timing:mod-browser": "node node_modules/@wdio/cli/bin/wdio.js run ui-test/mod-browser-timing/wdio.conf.ts",
+    "rig:open-at-start": "node ui-test/open-at-start/run.mjs",
     "rig:translate": "node scripts/shader-rig/translate.js",
     "rig:glcheck": "node scripts/shader-rig/translate.js > scripts/shader-rig/out/translate.txt && node scripts/shader-rig/glcheck.js",
     "rig:render": "node scripts/shader-rig/render.js",
-    "lint": "node scripts/lint-styled-css.js && node scripts/lint-host-imports.js && node scripts/lint-ascii-strings.js && node scripts/manifest-strings.js && node scripts/host-strings.js && node scripts/catalogue-texts.js && eslint src && prettier --check \"src/**/*.{ts,tsx}\"",
+    "lint": "node scripts/lint-styled-css.js && node scripts/lint-host-imports.js && node scripts/lint-ascii-strings.js && node scripts/lint-doc-comments.js && node scripts/manifest-strings.js && node scripts/host-strings.js && node scripts/catalogue-texts.js && eslint src && prettier --check \"src/**/*.{ts,tsx}\"",
     "l10n:export": "vscode-l10n-dev export --outDir ./l10n ./src",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",
     "test": "npm run lint && npm run check-types && npm run test:unit",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies --target win32-x64"
   },
   "_overridesNote": [
-    "serialize-javascript: mocha 11 (via @vscode/test-cli 0.0.15, the LATEST) pulls 6.0.2, which",
-    "carries a ReDoS - Dependabot #3 and #4. mocha 12 moved to ^7.1.1, but test-cli has not",
-    "followed, and npm's own offer is to DOWNGRADE test-cli to 0.0.11, which is backwards.",
-    "Scope is small: this chain is dev-only, CI runs dotnet test alone, and the client's own suite",
-    "is node --test - nothing automated runs mocha. Pinned forward rather than left to rot so a",
-    "real alert is not buried under a standing one. Drop this entry once test-cli ships mocha 12."
+    "serialize-javascript: mocha 10.8.2 (via @wdio/mocha-framework 9, the UI tests' framework)",
+    "asks for ^6.0.2, which carries a ReDoS - Dependabot #3 and #4. mocha 12 moved to ^7.1.1, but",
+    "the framework has not followed. Scope is small: this chain is dev-only and runs the local UI",
+    "suite alone; CI runs dotnet test and node --test. Pinned forward rather than left to rot so a",
+    "real alert is not buried under a standing one. Drop this entry once the framework ships",
+    "mocha 12. Checked with npm explain serialize-javascript."
   ],
   "overrides": {
     "serialize-javascript": "^7.0.5"
   },
   "devDependencies": {
+    "@tabler/icons": "^3.52.0",
     "@types/markdown-it": "^14.2.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^26.6.6",
@@ -901,18 +999,20 @@
     "@typescript-eslint/eslint-plugin": "^8.50.0",
     "@typescript-eslint/parser": "^8.50.0",
     "@vscode/l10n-dev": "0.0.35",
-    "@vscode/test-cli": "^0.0.15",
-    "@vscode/test-electron": "^3.0.0",
     "@vscode/vsce": "^4.1.1",
     "@wdio/cli": "^9.32.0",
     "@wdio/local-runner": "^9.32.0",
     "@wdio/mocha-framework": "^9.32.0",
     "@wdio/spec-reporter": "^9.32.0",
-    "dompurify": "^3.4.17",
+    "@xmldom/xmldom": "^0.9.12",
     "esbuild": "^0.28.1",
     "eslint": "^10.5.0",
-    "markdown-it": "^15.0.3",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "paper": "^0.17.0",
+    "paperjs-offset": "^2.2.2",
     "prettier": "3.10.1",
+    "svg2ttf": "^6.1.0",
+    "ttf2woff": "^3.0.0",
     "typescript": "^6.0.0",
     "wdio-vscode-service": "^8.0.0",
     "webdriverio": "^9.32.0"
@@ -922,9 +1022,11 @@
     "@tanstack/react-virtual": "^3.14.26",
     "@vscode/codicons": "^0.0.45",
     "@vscode/l10n": "0.0.18",
+    "dompurify": "^3.5.0",
     "elkjs": "^0.8.2",
     "fast-png": "^8.0.0",
     "jsonc-parser": "^3.3.1",
+    "markdown-it": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "rete": "^2.0.6",

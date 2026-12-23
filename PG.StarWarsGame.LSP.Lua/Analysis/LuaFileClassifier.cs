@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
@@ -31,9 +30,7 @@ internal static class LuaFileClassifier
         return s_instanceDirectories.Any(d => normalized.Contains(d, StringComparison.OrdinalIgnoreCase));
     }
 
-    public static IReadOnlySet<string> GetSharedUris(
-        IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper)
+    public static IReadOnlySet<string> GetSharedUris(IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -55,13 +52,11 @@ internal static class LuaFileClassifier
         return shared;
     }
 
-    public static LuaFileTier GetTier(
-        string uri,
-        IReadOnlyDictionary<string, DocumentIndex> documents,
-        IFileHelper fileHelper)
+    public static LuaFileTier GetTier(string uri,
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         if (IsLibraryUri(uri)) return LuaFileTier.Library;
-        var shared = GetSharedUris(documents, fileHelper);
+        var shared = GetSharedUris(documents);
         return shared.Contains(uri) ? LuaFileTier.Dependency : LuaFileTier.Standalone;
     }
 }

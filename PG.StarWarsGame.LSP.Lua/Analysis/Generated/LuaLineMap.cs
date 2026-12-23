@@ -26,8 +26,6 @@ public sealed class LuaLineMap
             .ToArray();
     }
 
-    public bool IsEmpty => _points.Length == 0;
-
     public int ToGenerated(int authoredLine)
     {
         var shift = 0;

@@ -38,12 +38,10 @@ public sealed class GetEffectiveObjectHandler
             : resolver.Resolve(request.ObjectId);
 
         if (!effective.Found)
-            return Task.FromResult(new GetEffectiveObjectResult(false, false, null, [], string.Empty, null));
+            return Task.FromResult(new GetEffectiveObjectResult(false, [], string.Empty, null));
 
         return Task.FromResult(new GetEffectiveObjectResult(
             true,
-            effective.Cyclic,
-            effective.CycleObjectId,
             effective.Chain,
             EffectiveObjectXmlRenderer.Render(effective, _messages),
             effective.TypeName));

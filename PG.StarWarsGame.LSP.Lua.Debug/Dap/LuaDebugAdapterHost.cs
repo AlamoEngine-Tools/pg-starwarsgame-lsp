@@ -30,7 +30,7 @@ public static class LuaDebugAdapterHost
     ///     helper, PG.Commons' hashing (registered exactly once, here), logging and the debugger
     ///     services.
     /// </summary>
-    public static IServiceProvider CreateServices(ILoggerFactory loggerFactory)
+    private static IServiceProvider CreateServices(ILoggerFactory loggerFactory)
     {
         var services = new ServiceCollection();
         services.AddSingleton(loggerFactory);

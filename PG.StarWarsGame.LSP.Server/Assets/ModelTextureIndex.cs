@@ -2,13 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Concurrent;
-using Microsoft.Extensions.Logging;
-using PG.StarWarsGame.LSP.Assets.Models;
+using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Assets;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Preview;
 
 namespace PG.StarWarsGame.LSP.Server.Assets;
 
@@ -37,8 +34,7 @@ namespace PG.StarWarsGame.LSP.Server.Assets;
 /// </remarks>
 public sealed class ModelTextureIndex(
     IGameAssetResolver assets,
-    IGameIndexService index,
-    ILogger<ModelTextureIndex> logger) : IModelTextureIndex, ICacheStatisticsSource
+    IGameIndexService index) : IModelTextureIndex, IAssetFileCache, ICacheStatisticsSource
 {
     /// <summary>
     ///     Parsed texture lists, by the reference as the XML wrote it.
@@ -51,9 +47,7 @@ public sealed class ModelTextureIndex(
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _cache =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly IGameIndexService _index = index;
-
-    /// <summary>Models answered by parsing rather than by the catalog; never cleared in production.</summary>
+    /// <summary>Models answered by parsing rather than by the catalog; one changed on disk is forgotten.</summary>
     public CacheStatistics Snapshot()
     {
         return new CacheStatistics("model-textures", _cache.Count);
@@ -75,7 +69,7 @@ public sealed class ModelTextureIndex(
         // A model ABSENT from the catalog is not a model with no textures: it may be packed in an
         // archive nothing has scanned, or named in a way the catalog does not key. Those fall
         // through to the parse below, so the answer is never weakened - only its cost.
-        if (_index.Current.ModelTextures.TryGetValue(ModelBoneKey.From(reference), out var known))
+        if (index.Current.ModelTextures.TryGetValue(ModelBoneKey.From(reference), out var known))
             return known;
 
         return _cache.GetOrAdd(reference, Read);
@@ -87,6 +81,12 @@ public sealed class ModelTextureIndex(
         _cache.Clear();
     }
 
+    /// <inheritdoc />
+    public void Forget(IReadOnlyCollection<string> changedPaths)
+    {
+        IAssetFileCache.ForgetIn(_cache, changedPaths);
+    }
+
     private IReadOnlyList<string> Read(string modelReference)
     {
         var bytes = assets.Read(assets.ModelPath(modelReference));
@@ -94,53 +94,9 @@ public sealed class ModelTextureIndex(
         if (bytes is null || bytes.Length == 0)
             return [];
 
-        try
-        {
-            // A particle system and a model are both .alo and are told apart by their first chunk,
-            // exactly as the preview does it. Reading one as the other throws rather than lying.
-            return AloFile.Classify(bytes) switch
-            {
-                AloFileKind.Particle => ParticleTextures(bytes),
-                AloFileKind.Model => ModelTextures(bytes),
-                _ => []
-            };
-        }
-        catch (Exception e)
-        {
-            // A file we cannot parse is not a missing texture, and reporting one would be a lie.
-            // ModelFileFormat is the diagnostic that owns "this .alo is not readable".
-            logger.LogDebug(e, "Could not read the textures of '{Model}'", modelReference);
-            return [];
-        }
-    }
-
-    private static IReadOnlyList<string> ModelTextures(byte[] bytes)
-    {
-        var names = new List<string>();
-
-        foreach (var mesh in AloModelReader.Read(bytes).Meshes)
-        foreach (var sub in mesh.SubMeshes)
-        foreach (var parameter in sub.Parameters)
-            if (parameter.Type == AlamoShaderParameterType.Texture
-                && !string.IsNullOrWhiteSpace(parameter.Texture))
-                names.Add(parameter.Texture);
-
-        return names;
-    }
-
-    private static IReadOnlyList<string> ParticleTextures(byte[] bytes)
-    {
-        var names = new List<string>();
-
-        foreach (var emitter in AloParticleReader.Read(bytes).Emitters)
-        {
-            if (!string.IsNullOrWhiteSpace(emitter.ColorTexture))
-                names.Add(emitter.ColorTexture);
-
-            if (!string.IsNullOrWhiteSpace(emitter.NormalTexture))
-                names.Add(emitter.NormalTexture);
-        }
-
-        return names;
+        // The one reader of the textures a model or particle system names, which the catalog is built
+        // with too. A file it cannot parse names none: that is no missing texture, and ModelFileFormat is
+        // the diagnostic that owns "this .alo is not readable".
+        return ModelTextureNames.Read(bytes);
     }
 }

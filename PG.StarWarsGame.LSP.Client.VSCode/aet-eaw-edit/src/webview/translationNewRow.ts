@@ -36,8 +36,9 @@ export function normaliseKey(key: string): string {
  * The key as the engine will see it when it addresses the entry.
  *
  * An entry is keyed by the CRC32 of its key encoded as ASCII, and .NET's ASCII encoder replaces
- * every character above 0x7F with '?'. So `TEST_A" + "Ä` and `TEST_Ö` both become `TEST_?`
- * and land on the same entry - a collision no comparison of the strings themselves could find.
+ * every character above 0x7F with '?'. So `TEST_` with an A-umlaut and `TEST_` with an O-umlaut
+ * both become `TEST_?` and land on the same entry - a collision no comparison of the strings
+ * themselves could find.
  *
  * Folding rather than hashing: two keys collide exactly when their folded forms match, save for a
  * true CRC collision between different folded strings. That residue is vanishingly rare and the
@@ -65,9 +66,7 @@ export function validateNewKey(
     const candidate = normaliseKey(key);
 
     if (candidate.length === 0) {
-        return l10n.t(
-            "A key is required - it is how the game refers to this text.",
-        );
+        return l10n.t("A key is required.");
     }
 
     // Compared on the folded form, and case-sensitively - which is what the engine does. A

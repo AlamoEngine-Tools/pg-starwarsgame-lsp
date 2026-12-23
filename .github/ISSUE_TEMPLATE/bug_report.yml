@@ -1,6 +1,6 @@
 name: Bug report
-description: Something in the extension or the language server behaves wrongly
-labels: ["bug"]
+description: Something in EaWEdit behaves wrongly
+type: Bug
 body:
   - type: textarea
     id: what-happened

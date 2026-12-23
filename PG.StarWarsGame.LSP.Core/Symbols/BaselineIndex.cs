@@ -22,17 +22,12 @@ namespace PG.StarWarsGame.LSP.Core.Symbols;
 ///     All values for every <see cref="Schema.EnumKind.DynamicXml" /> enum (DamageType, ArmorType,
 ///     MovementClassType, etc.) extracted from the shipped game files.
 /// </param>
-/// <param name="HardcodedEnumValues">
-///     Subset of <see cref="DynamicEnumValues" /> values that are hardcoded in the shipped engine
-///     (those listed after the "ABOVE this point" boundary comment in <c>GameConstants.xml</c>).
-/// </param>
 /// <param name="FileTypeMap">Maps relative XML file paths to their allowed content types.</param>
 public sealed record BaselineIndex(
     ImmutableDictionary<string, ImmutableArray<GameSymbol>> Symbols,
     DateTimeOffset BuiltAt,
     string SourceManifestHash,
     ImmutableDictionary<string, ImmutableArray<string>> DynamicEnumValues,
-    ImmutableDictionary<string, ImmutableArray<string>> HardcodedEnumValues,
     ImmutableDictionary<string, ImmutableArray<string>> FileTypeMap
 )
 {
@@ -40,7 +35,6 @@ public sealed record BaselineIndex(
         ImmutableDictionary.Create<string, ImmutableArray<GameSymbol>>(StringComparer.OrdinalIgnoreCase),
         DateTimeOffset.MinValue,
         string.Empty,
-        ImmutableDictionary<string, ImmutableArray<string>>.Empty,
         ImmutableDictionary<string, ImmutableArray<string>>.Empty,
         ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 
@@ -68,8 +62,8 @@ public sealed record BaselineIndex(
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Bone names exposed by each shipped <c>.alo</c> model, keyed by normalised model path
-    ///     (lowercase, forward-slash, e.g. <c>data/art/models/unit.alo</c>). Built offline by the
+    ///     Bone names exposed by each shipped <c>.alo</c> model, keyed by the bare lowercased file name
+    ///     (<see cref="ModelBoneKey" />, e.g. <c>unit.alo</c>). Built offline by the
     ///     BaselineBuilder from the engine's ALO model loader; used together with the workspace
     ///     bone scan to complete <c>boneName</c> references. Case-insensitive lookup.
     /// </summary>

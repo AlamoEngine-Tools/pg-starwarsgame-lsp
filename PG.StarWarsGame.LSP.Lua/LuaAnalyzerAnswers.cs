@@ -89,7 +89,7 @@ public static partial class LuaAnalyzerAnswers
     }
 
     /// <summary>The text of a hover's contents as Markdown, whichever form it came in.</summary>
-    public static string Markdown(MarkedStringsOrMarkupContent contents)
+    private static string Markdown(MarkedStringsOrMarkupContent contents)
     {
         if (contents.HasMarkupContent) return contents.MarkupContent!.Value;
         return string.Join("\n\n", contents.MarkedStrings?.Select(m =>

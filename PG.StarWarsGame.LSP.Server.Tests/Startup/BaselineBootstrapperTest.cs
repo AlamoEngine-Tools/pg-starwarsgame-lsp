@@ -83,6 +83,7 @@ public sealed class BaselineBootstrapperTest
         var client = new HttpClient(new FakeHttpHandler(_ => throw new InvalidOperationException("no network")));
         var loader = new BaselineLoader(client,
             new BaselineLocationResolver(new SchemaReleaseResolver(client, NullLogger<SchemaReleaseResolver>.Instance),
+                new FileHelper(fs),
                 NullLogger<BaselineLocationResolver>.Instance),
             new FileHelper(fs), NullLogger<BaselineLoader>.Instance, new ServerStatusRecorder(),
             new NullCrossProcessLock());
@@ -114,7 +115,6 @@ public sealed class BaselineBootstrapperTest
                     new FileOrigin("data\\xml\\units.xml", 0, null), null)
             ]),
             DateTimeOffset.UtcNow, "testhash",
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty));
     }

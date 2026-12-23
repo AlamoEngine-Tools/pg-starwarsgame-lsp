@@ -129,6 +129,19 @@ public sealed class FakeGameIndexService : IGameIndexService
         return Task.CompletedTask;
     }
 
+    /// <summary>Recorded in <see cref="Updates" />, at the version the document keeps.</summary>
+    public async Task UpdateFromDiskAsync(string uri, Func<CancellationToken, Task<string>> read, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var text = await read(ct);
+        lock (_gate)
+        {
+            var version = _current.Documents.GetValueOrDefault(uri)?.Version ?? 0;
+            Updates.Add((uri, text, version));
+            Stamp(uri, version);
+        }
+    }
+
     public void InjectDocument(DocumentIndex document)
     {
         lock (_gate)

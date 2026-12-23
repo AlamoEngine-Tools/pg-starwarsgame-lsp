@@ -46,7 +46,6 @@ const DEFENCE: PreviewTargetDefence = {
     shieldPoints: 1000,
     tacticalHealth: 2000,
     energyCapacity: null,
-    hardpointHealthTotal: 1050,
     diesWithHardpoints: true,
     hullVsHardpointsConstraint: 0.2,
     hullFactors: {},
@@ -85,7 +84,7 @@ describe("hardpointPool", () => {
 
     it("uses the unit's OWN health where it has no hardpoints", () => {
         // A fighter takes damage on its own pool directly, which is the other half of the rule.
-        const pool = hullPool({ ...DEFENCE, hardpointHealthTotal: null });
+        const pool = hullPool(DEFENCE);
 
         assert.equal(pool.max, 2000);
     });

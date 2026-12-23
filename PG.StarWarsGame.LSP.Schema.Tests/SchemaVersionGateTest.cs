@@ -52,7 +52,7 @@ public sealed class SchemaVersionGateTest
 
         Assert.Equal(SchemaVersionCompatibility.Unsupported, result.Compatibility);
         Assert.False(result.CanLoad);
-        Assert.Contains(version, result.Message);
+        Assert.Equal(version, result.DeclaredVersion);
     }
 
     // ── older than supported ─────────────────────────────────────────────────
@@ -75,13 +75,13 @@ public sealed class SchemaVersionGateTest
     [InlineData("2.3.1")]
     [InlineData("1.99.99")]
     [InlineData("0.9.0")]
-    public void OlderMajor_IsRefused(string version)
+    public void OlderMajor_IsRetired_AndRefused(string version)
     {
         var result = SchemaVersionGate.Check(version);
 
-        Assert.Equal(SchemaVersionCompatibility.Unsupported, result.Compatibility);
+        Assert.Equal(SchemaVersionCompatibility.Retired, result.Compatibility);
         Assert.False(result.CanLoad);
-        Assert.Contains(version, result.Message);
+        Assert.Equal(version, result.DeclaredVersion);
     }
 
     // ── missing version: legacy schema ───────────────────────────────────────
@@ -128,24 +128,5 @@ public sealed class SchemaVersionGateTest
 
         Assert.Equal(SchemaVersionCompatibility.Unsupported, result.Compatibility);
         Assert.False(result.CanLoad);
-    }
-
-    // ── message quality ──────────────────────────────────────────────────────
-
-    // The message is shown to the user in a balloon, so it must say what happened and what to do.
-    [Fact]
-    public void UnsupportedMessage_NamesBothVersionsAndTheRemedy()
-    {
-        var result = SchemaVersionGate.Check("4.0.0");
-
-        Assert.Contains("4.0.0", result.Message);
-        Assert.Contains(">=3.0.0 <4.0.0", result.Message);
-        Assert.Contains("update", result.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void SupportedResult_HasNoMessage()
-    {
-        Assert.Empty(SchemaVersionGate.Check("3.2.3").Message);
     }
 }

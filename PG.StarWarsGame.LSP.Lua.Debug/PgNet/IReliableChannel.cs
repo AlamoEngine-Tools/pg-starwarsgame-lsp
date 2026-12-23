@@ -13,6 +13,7 @@ namespace PG.StarWarsGame.LSP.Lua.Debug.PgNet;
 /// </summary>
 public interface IReliableChannel
 {
+    // ReSharper disable once UnusedMemberInSuper.Global - the channel reads it; a caller sets it through the interface.
     TimeSpan ResendInterval { get; set; }
 
     /// <summary>The id the next guaranteed datagram will carry.</summary>

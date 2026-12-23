@@ -38,7 +38,7 @@ public sealed class GetServerStatusHandlerTest
     {
         var recorder = new ServerStatusRecorder();
         recorder.RecordSchema(StatusSchemaSource.Release,
-            new SchemaVersionCheck(SchemaVersionCompatibility.Supported, "2.3.0", ">=2.0.0 <3.0.0", ""));
+            new SchemaVersionCheck(SchemaVersionCompatibility.Supported, "2.3.0", ">=2.0.0 <3.0.0"));
         recorder.RecordBaseline(StatusAssetSource.Cache);
         recorder.RecordIconPack(StatusAssetSource.Network);
         recorder.RecordProject(true, ProjectProblem.None);
@@ -143,6 +143,15 @@ public sealed class GetServerStatusHandlerTest
         Assert.Equal("ab12", status.Baseline.ManifestHash);
     }
 
+    /// <summary>The bug report is read by the maintainers: a Thai Windows counts years in the Buddhist era.</summary>
+    [Fact]
+    public async Task ReportsTheBaselinesBuildInOneFormatOnAnyMachine()
+    {
+        using var culture = MachineCulture.Use("th-TH");
+
+        Assert.Equal("2026-09-16T10:00:00Z", (await Status(HealthyRecorder())).Baseline.BuiltAt);
+    }
+
     [Theory]
     [InlineData(BaselineSourceType.Http, null, true)]
     [InlineData(BaselineSourceType.Http, "https://example.org/my-baseline.aet", false)]
@@ -215,7 +224,7 @@ public sealed class GetServerStatusHandlerTest
     {
         var recorder = HealthyRecorder();
         recorder.RecordSchema(StatusSchemaSource.Release,
-            new SchemaVersionCheck(SchemaVersionCompatibility.Unsupported, "3.0.0", ">=2.0.0 <3.0.0", "x"));
+            new SchemaVersionCheck(SchemaVersionCompatibility.Unsupported, "3.0.0", ">=2.0.0 <3.0.0"));
 
         Assert.Contains("Schema: Unsupported", (await Status(recorder)).Warnings);
     }
@@ -491,6 +500,10 @@ public sealed class GetServerStatusHandlerTest
         {
         }
 
+        public void RefreshModels(IReadOnlyCollection<string> changedPaths, WorkspaceConfiguration config)
+        {
+        }
+
         public void ApplyDynamicEnumCatalog(IReadOnlyList<string> xmlRoots)
         {
         }
@@ -499,7 +512,6 @@ public sealed class GetServerStatusHandlerTest
     private sealed class RootsOnly(IReadOnlyList<string> roots, WorkspaceConfiguration? config = null)
         : IModProjectReloadService
     {
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => config;
         public IReadOnlyList<string> LastWorkspaceRoots => roots;
 

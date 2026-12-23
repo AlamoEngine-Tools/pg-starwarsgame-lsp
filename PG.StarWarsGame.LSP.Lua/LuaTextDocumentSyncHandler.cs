@@ -44,7 +44,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var version = request.TextDocument.Version ?? 0;
 
         // Buffered during startup; replayed once the Lua schema and index are ready.
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidOpen, async token =>
         {
             _workspaceHost.AddOrUpdate(uri, text, version);
             // Open (not Update): client versions restart at 1 per open session, while the didClose
@@ -62,7 +62,7 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var text = request.ContentChanges.LastOrDefault()?.Text ?? string.Empty;
         var version = request.TextDocument.Version ?? 0;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidChange, async token =>
         {
             _workspaceHost.AddOrUpdate(uri, text, version);
             await _indexService.UpdateDocumentAsync(uri, text, version, token);
@@ -76,30 +76,11 @@ public sealed class LuaTextDocumentSyncHandler : TextDocumentSyncHandlerBase
         var uri = _fileHelper.NormalizeUri(request.TextDocument.Uri.ToString());
         if (!IsLuaDocument(uri)) return Unit.Value;
 
-        await _gate.RunOrBufferAsync(async token =>
+        await _gate.RunOrBufferAsync(TextDocumentNames.DidClose, async token =>
         {
             _workspaceHost.Remove(uri);
             _analyzer.DidClose(uri);
-
-            var localPath = _fileHelper.FileUriToPath(_fileHelper.NormalizeUri(uri));
-            if (localPath is not null && _fileHelper.FileSystem.File.Exists(localPath))
-            {
-                // File still on disk - restore the saved state in the INDEX so workspace-wide
-                // references keep working after close; the host tracks only open documents.
-                // Never remove-then-re-add here: the removal is applied by the bulk merge while
-                // the re-add's parse runs asynchronously, and whichever lands last wins - a
-                // removal landing last silently deleted the document's symbols from the index.
-                // UpdateDocumentAsync alone skips the re-parse when the buffer already matched
-                // disk. Pass the current version so an unsaved-edit revert is not dropped as stale.
-                var version = _indexService.Current.Documents.GetValueOrDefault(uri)?.Version ?? 0;
-                var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(localPath, token);
-                await _indexService.UpdateDocumentAsync(uri, text, version, token);
-            }
-            else
-            {
-                // File was deleted from disk - remove it entirely from the index.
-                _indexService.RemoveDocument(uri);
-            }
+            await _indexService.RestoreFromDiskAsync(_fileHelper, uri, token);
         }, ct);
 
         return Unit.Value;

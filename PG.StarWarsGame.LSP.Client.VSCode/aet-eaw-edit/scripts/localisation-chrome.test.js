@@ -13,10 +13,12 @@ const { describe, it } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { sourceText } = require("./sourceText");
+
 const webview = path.join(__dirname, "..", "src", "webview");
 const loc = path.join(webview, "loc");
 
-const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+const read = sourceText;
 
 /** Every source file under src/webview, tests left out. */
 function sources(dir = webview) {

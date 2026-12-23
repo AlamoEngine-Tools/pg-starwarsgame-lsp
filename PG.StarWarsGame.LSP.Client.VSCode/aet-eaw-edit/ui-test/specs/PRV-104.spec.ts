@@ -64,7 +64,7 @@ describe("PRV-104", () => {
             await lens.waitForExist({ timeout: 120_000 });
             await browser.execute((e) => (e as unknown as HTMLElement).click(), lens);
             await browser.waitUntil(
-                () => browser.execute(() => ((window as Debug).aetDebugViewport?.animationNames ?? []).length > 1),
+                () => browser.execute(() => ((window as Debug).aetDebugViewport?.animation.animationNames ?? []).length > 1),
                 { timeout: 120_000, timeoutMsg: "The AT-ST's clips did not load" },
             );
 

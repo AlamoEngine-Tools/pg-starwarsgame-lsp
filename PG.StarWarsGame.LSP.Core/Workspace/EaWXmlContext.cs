@@ -17,12 +17,10 @@ public sealed class EaWXmlContext : IEaWXmlContext
         _fileHelper = fileHelper;
     }
 
-    public bool HasDirectories => !_directories.IsEmpty;
-
     public bool IsEaWXmlFile(string fileUri)
     {
         var normalized = _fileHelper.NormalizeUri(fileUri);
-        if (!normalized.StartsWith("file:///", StringComparison.Ordinal)) return false;
+        if (!normalized.StartsWith("file://", StringComparison.Ordinal)) return false;
 
         // TODO: implement proper AI XML parsing - AI files use a different format that
         //       requires a dedicated parser; exclude them until that parser exists.

@@ -11,10 +11,9 @@ namespace PG.StarWarsGame.LSP.E2E.Tests;
 
 /// <summary>
 ///     E2E pin for the feature-flag wire contract: a client-supplied <c>features</c> node in
-///     <c>initializationOptions</c> must disable only the flag it names - the other keeps the
-///     server's all-true default. <see cref="FeatureFlagsServerFixture" /> turns off
-///     <c>storySimulator</c>; go-to-definition must still work, proving the flag is not an
-///     all-or-nothing kill switch.
+///     <c>initializationOptions</c> must disable what its flag names and nothing else.
+///     <see cref="FeatureFlagsServerFixture" /> turns off <c>storySimulator</c>; go-to-definition must
+///     still work, proving the flag is not an all-or-nothing kill switch.
 /// </summary>
 [Trait("Category", "E2E")]
 public sealed class FeatureFlagSmokeTest : IClassFixture<FeatureFlagsServerFixture>

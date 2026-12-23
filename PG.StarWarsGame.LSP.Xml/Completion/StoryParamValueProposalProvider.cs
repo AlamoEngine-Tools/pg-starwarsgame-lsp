@@ -64,7 +64,7 @@ public sealed class StoryParamValueProposalProvider
                 partialValue);
 
         // ObjectType is only resolved when the referenceType is a types.yaml object type; story
-        // params carry only the raw referenceType string — fall back to it.
+        // params carry only the raw referenceType string - fall back to it.
         var referenceType = def.ObjectType?.TypeName ?? def.ReferenceTypeName;
         if (referenceType is null) return [];
 
@@ -77,11 +77,11 @@ public sealed class StoryParamValueProposalProvider
             _ => referenceType
         };
 
-        // "GameObjectType" is the umbrella over every concrete object type — no symbol carries it
+        // "GameObjectType" is the umbrella over every concrete object type - no symbol carries it
         // as its literal TypeName (mirrors GameObjectReferenceCompletionProvider's wildcard).
         // Story symbols and thread-file objects are excluded: an event name is never a valid
         // object reference even though it lives in the same index.
-        var isWildcard = string.Equals(typeName, "GameObjectType", StringComparison.OrdinalIgnoreCase);
+        var isWildcard = string.Equals(typeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase);
 
         return Narrow(
             workspace.Concat(baseline)

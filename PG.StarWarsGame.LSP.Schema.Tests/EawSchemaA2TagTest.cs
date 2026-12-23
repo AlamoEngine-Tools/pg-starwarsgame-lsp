@@ -15,7 +15,7 @@ public sealed class EawSchemaA2TagTest
 {
     private static readonly SchemaIndex Schema = LoadEawSchemaIndex();
 
-    // ── BinkMovie:Text_Crawl_Name → Draw3DTextCrawl ──────────────────────────
+    // ── BinkMovie:Text_Crawl_Name -> Draw3DTextCrawl ──────────────────────────
 
     [Fact]
     public void BinkMovie_TextCrawlName_ReferenceTypeIsDraw3DTextCrawl()
@@ -27,7 +27,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Draw3DTextCrawl", tag.ObjectType?.TypeName);
     }
 
-    // ── BountyOnFactionAbility:Target_Faction_Names → Faction ────────────────
+    // ── BountyOnFactionAbility:Target_Faction_Names -> Faction ────────────────
 
     [Fact]
     public void BountyOnFactionAbility_TargetFactionNames_ReferenceTypeIsFaction()
@@ -39,7 +39,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── CombatBonusAbility:Specific_Faction → Faction ────────────────────────
+    // ── CombatBonusAbility:Specific_Faction -> Faction ────────────────────────
 
     [Fact]
     public void CombatBonusAbility_SpecificFaction_ReferenceTypeIsFaction()
@@ -51,7 +51,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── EnableAbility:Ability_Name → SpecialAbility ──────────────────────────
+    // ── EnableAbility:Ability_Name -> SpecialAbility ──────────────────────────
 
     /// <summary>
     ///     The type name here is load-bearing, and it used to be wrong.
@@ -74,7 +74,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SpecialAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── Faction movie tags → BinkMovie ───────────────────────────────────────
+    // ── Faction movie tags -> BinkMovie ───────────────────────────────────────
 
     [Theory]
     [InlineData("Superweapon_Win_Movie")]
@@ -92,7 +92,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("BinkMovie", tag.ObjectType?.TypeName);
     }
 
-    // ── Faction:Primary_Enemy → Faction ──────────────────────────────────────
+    // ── Faction:Primary_Enemy -> Faction ──────────────────────────────────────
 
     [Fact]
     public void Faction_PrimaryEnemy_ReferenceTypeIsFaction()
@@ -104,7 +104,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── GameConstants radar SFX event tags → SFXEvent ────────────────────────
+    // ── GameConstants radar SFX event tags -> SFXEvent ────────────────────────
 
     [Theory]
     [InlineData("GUI_Attack_Movement_Click_Radar_Event_Name")]
@@ -119,7 +119,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SFXEvent", tag.ObjectType?.TypeName);
     }
 
-    // ── GameConstants faction side name tags → Faction ───────────────────────
+    // ── GameConstants faction side name tags -> Faction ───────────────────────
 
     [Theory]
     [InlineData("Good_Side_Name")]
@@ -134,7 +134,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── GameConstants leader name tags → GameObjectType ──────────────────────
+    // ── GameConstants leader name tags -> GameObjectType ──────────────────────
 
     [Theory]
     [InlineData("Good_Side_Leader_Name")]
@@ -149,7 +149,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("GameObjectType", tag.ObjectType?.TypeName);
     }
 
-    // ── GameConstants:Raid_Force_Required_Faction → Faction ──────────────────
+    // ── GameConstants:Raid_Force_Required_Faction -> Faction ──────────────────
 
     [Fact]
     public void GameConstants_RaidForceRequiredFaction_ReferenceTypeIsFaction()
@@ -161,7 +161,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType light source tags → LightSource ───────────────────────
+    // ── GameObjectType light source tags -> LightSource ───────────────────────
 
     [Theory]
     [InlineData("Explosion_Light_Source_Name")]
@@ -175,7 +175,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("LightSource", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType:Political_Faction → Faction ───────────────────────────
+    // ── GameObjectType:Political_Faction -> Faction ───────────────────────────
 
     [Fact]
     public void GameObjectType_PoliticalFaction_ReferenceTypeIsFaction()
@@ -187,7 +187,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Faction", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType:Hero_Ability → SpecialAbility ─────────────────────────
+    // ── GameObjectType:Hero_Ability -> SpecialAbility ─────────────────────────
 
     [Fact]
     public void GameObjectType_HeroAbility_ReferenceTypeIsSpecialAbility()
@@ -199,7 +199,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SpecialAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType:GUI_Activated_Ability_Name → SpecialAbility ───────────
+    // ── GameObjectType:GUI_Activated_Ability_Name -> SpecialAbility ───────────
 
     [Fact]
     public void GameObjectType_GuiActivatedAbilityName_ReferenceTypeIsSpecialAbility()
@@ -211,7 +211,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SpecialAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType control transition radar events → SFXEvent ────────────
+    // ── GameObjectType control transition radar events -> SFXEvent ────────────
 
     [Theory]
     [InlineData("Begin_Control_Transition_Radar_Event")]
@@ -226,7 +226,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SFXEvent", tag.ObjectType?.TypeName);
     }
 
-    // ── GameObjectType corruption bink hologram tags → BinkMovie ─────────────
+    // ── GameObjectType corruption bink hologram tags -> BinkMovie ─────────────
 
     [Theory]
     [InlineData("Corruption_1_Success_Bink_Hologram_Name")]
@@ -282,7 +282,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Contains(tag.Enum!.Values, v => v.Name == "LANDING TRANSPORT");
     }
 
-    // ── HardPoint:Special_Ability_Name → owner-agnostic ability reference ────
+    // ── HardPoint:Special_Ability_Name -> owner-agnostic ability reference ────
 
     /// <summary>
     ///     Was deliberately <c>referenceKind: unknown</c> until 2026-07-19: the ability lives on the
@@ -305,7 +305,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal(TagSemanticType.OwnerAgnosticReference, tag.SemanticType);
     }
 
-    // ── RadioactiveContaminateAbility:Contamination_Object_Name → GameObjectType
+    // ── RadioactiveContaminateAbility:Contamination_Object_Name -> GameObjectType
 
     [Fact]
     public void RadioactiveContaminateAbility_ContaminationObjectName_ReferenceTypeIsGameObjectType()
@@ -317,7 +317,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("GameObjectType", tag.ObjectType?.TypeName);
     }
 
-    // ── SaberThrowAbility:Saber_Name → GameObjectType ────────────────────────
+    // ── SaberThrowAbility:Saber_Name -> GameObjectType ────────────────────────
 
     [Fact]
     public void SaberThrowAbility_SaberName_ReferenceTypeIsGameObjectType()
@@ -329,7 +329,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("GameObjectType", tag.ObjectType?.TypeName);
     }
 
-    // ── SpecialAbilityAction:Ability_Name → SpecialAbility ───────────────────
+    // ── SpecialAbilityAction:Ability_Name -> SpecialAbility ───────────────────
 
     [Fact]
     public void SpecialAbilityAction_AbilityName_ReferenceTypeIsSpecialAbility()
@@ -341,7 +341,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SpecialAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── SpecialAbilityData:GUI_Activated_Ability_Name → SpecialAbility ───────
+    // ── SpecialAbilityData:GUI_Activated_Ability_Name -> SpecialAbility ───────
 
     [Fact]
     public void SpecialAbilityData_GuiActivatedAbilityName_ReferenceTypeIsSpecialAbility()
@@ -353,7 +353,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("SpecialAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── UnitAbility:GUI_Activated_Ability_Name → UnitAbility ─────────────────
+    // ── UnitAbility:GUI_Activated_Ability_Name -> UnitAbility ─────────────────
 
     [Fact]
     public void UnitAbility_GuiActivatedAbilityName_ReferenceTypeIsUnitAbility()
@@ -365,7 +365,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("UnitAbility", tag.ObjectType?.TypeName);
     }
 
-    // ── Campaign:Campaign_Set → referenceGroup grouping key (Campaign) ───────
+    // ── Campaign:Campaign_Set -> referenceGroup grouping key (Campaign) ───────
 
     // Campaign_Set is a workspace-global grouping key, not a reference to a declared object: every
     // <Campaign> sharing the value belongs to the same set. Wiring it as referenceGroup suppresses
@@ -382,7 +382,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal("Campaign", tag.ObjectType?.TypeName);
     }
 
-    // ── Campaign:Markup_Filename → Faction/markup pair (only faction navigable) ─
+    // ── Campaign:Markup_Filename -> Faction/markup pair (only faction navigable) ─
 
     [Fact]
     public void Campaign_MarkupFilename_IsFactionMarkupPairList()
@@ -393,7 +393,7 @@ public sealed class EawSchemaA2TagTest
         Assert.Equal(TagSemanticType.FactionMarkupPairList, tag.SemanticType);
     }
 
-    // ── Campaign victory conditions → GalacticVictoryCondition enum (EnumValueList) ──
+    // ── Campaign victory conditions -> GalacticVictoryCondition enum (EnumValueList) ──
 
     [Theory]
     [InlineData("Good_Victory_Conditions")]

@@ -17,7 +17,7 @@ using PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 namespace PG.StarWarsGame.LSP.Xml.Tests.Validation;
 
 /// <summary>
-///     Pipeline integration tests: parser → XmlIndexFactProducer → diagnostic handlers.
+///     Pipeline integration tests: parser -> XmlIndexFactProducer -> diagnostic handlers.
 ///     These guard against regressions where a correct reference produces a false-positive diagnostic.
 /// </summary>
 public sealed class ReferenceValidationPipelineTest

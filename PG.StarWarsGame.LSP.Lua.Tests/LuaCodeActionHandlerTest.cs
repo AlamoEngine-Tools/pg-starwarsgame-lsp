@@ -317,7 +317,9 @@ public sealed class LuaCodeActionHandlerTest
     private static Diagnostic EngineUpvalueDiag(
         int useLine, int useChar, int useEnd,
         int declLine, int funcDeclLine,
-        string docUri = "file:///s.lua")
+        string docUri = "file:///s.lua",
+        string localMessage = "local declaration",
+        string functionMessage = "function declaration")
     {
         return new Diagnostic
         {
@@ -334,7 +336,7 @@ public sealed class LuaCodeActionHandlerTest
                         Uri = DocumentUri.From(docUri),
                         Range = new LspRange(new Position(declLine, 0), new Position(declLine, 12))
                     },
-                    Message = "local declaration"
+                    Message = localMessage
                 },
                 new DiagnosticRelatedInformation
                 {
@@ -343,9 +345,27 @@ public sealed class LuaCodeActionHandlerTest
                         Uri = DocumentUri.From(docUri),
                         Range = new LspRange(new Position(funcDeclLine, 0), new Position(funcDeclLine, 14))
                     },
-                    Message = "function declaration"
+                    Message = functionMessage
                 })
         };
+    }
+
+    // The two entries' texts come from the catalogue and are translated. Found by the English words
+    // "local" and "function" in them, both quick fixes were gone on a server in another language.
+    [Fact]
+    public async Task Handle_EngineUpvalueDiagnostic_EntriesInAnotherLanguage_StillOfferBothActions()
+    {
+        const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
+        var host = new FakeGameWorkspaceHost();
+        host.With("file:///s.lua", docText);
+        var diag = EngineUpvalueDiag(2, 11, 12, 0, 1,
+            localMessage: "Deklaration der Variablen", functionMessage: "Erfassende Funktion");
+        var request = ParamsWithDiagnostics("file:///s.lua", diag);
+
+        var result = await MakeSut(host).Handle(request, CancellationToken.None);
+
+        Assert.Contains(result!, a => a.CodeAction?.Title.Contains("upvalue-ok") == true);
+        Assert.Contains(result!, a => a.CodeAction?.Title.Contains("inside") == true);
     }
 
     [Fact]
@@ -362,7 +382,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_SuppressAction_InsertsAnnotationAboveDeclaration()
     {
-        // local is on line 0 → annotation insert is (0,0)-(0,0) with "---@upvalue-ok\n"
+        // local is on line 0 -> annotation insert is (0,0)-(0,0) with "---@upvalue-ok\n"
         var diag = EngineUpvalueDiag(2, 11, 12, 0, 1);
         var request = ParamsWithDiagnostics("file:///s.lua", diag);
 
@@ -396,7 +416,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_TwoCapturingFunctions_NoMoveLocalAction()
     {
-        // Two separate diagnostics reference the same local (declLine 0) → captured by 2 functions
+        // Two separate diagnostics reference the same local (declLine 0) -> captured by 2 functions
         var diag1 = EngineUpvalueDiag(2, 11, 12, 0, 1);
         var diag2 = EngineUpvalueDiag(5, 11, 12, 0, 4);
         var request = ParamsWithDiagnostics("file:///s.lua", diag1, diag2);
@@ -424,7 +444,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_MoveAction_DeletesDeclarationLine()
     {
-        // local on line 0 → delete (0,0)-(1,0)
+        // local on line 0 -> delete (0,0)-(1,0)
         const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
         var host = new FakeGameWorkspaceHost();
         host.With("file:///s.lua", docText);
@@ -444,7 +464,7 @@ public sealed class LuaCodeActionHandlerTest
     [Fact]
     public async Task Handle_EngineUpvalueDiagnostic_MoveAction_InsertsDeclarationAtFunctionBodyStart()
     {
-        // function on line 1 → body starts at line 2 → insert at (2,0)
+        // function on line 1 -> body starts at line 2 -> insert at (2,0)
         const string docText = "local x = 1\nfunction Foo()\n    return x\nend";
         var host = new FakeGameWorkspaceHost();
         host.With("file:///s.lua", docText);

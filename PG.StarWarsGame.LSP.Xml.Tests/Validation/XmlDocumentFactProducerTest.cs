@@ -326,7 +326,7 @@ public sealed class XmlDocumentFactProducerTest
     {
         // Line 0: <Root>
         // Line 1: <Max_Speed>
-        // Line 2:     90.0     ← value at col 4, length 4
+        // Line 2:     90.0     <- value at col 4, length 4
         // Line 3: </Max_Speed>
         // Line 4: </Root>
         const string xml = "<Root>\n<Max_Speed>\n    90.0\n</Max_Speed>\n</Root>";

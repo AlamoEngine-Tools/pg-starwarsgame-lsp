@@ -18,6 +18,7 @@ import { Icon } from "./Icon";
 import { rowStep } from "./rovingFocus";
 import type { ColumnLayout } from "./tableColumns";
 import { nextSort, SortState } from "./tableSort";
+import { matching, useMenuDismiss } from "./useMenuDismiss";
 
 export interface DataColumn<R> {
     key: string;
@@ -40,6 +41,42 @@ export interface DataColumn<R> {
 }
 
 export type RowSeverity = "error" | "warning" | "info";
+
+/** How finely the ticks beside the scrollbar place the rows: each tick stands for a share of them. */
+const RULER_STEPS = 200;
+
+const RULER_RANK: Record<RowSeverity, number> = {
+    error: 3,
+    warning: 2,
+    info: 1,
+};
+
+/**
+ * One tick per share of the rows that holds a finding, at that share's place along the scrollbar,
+ * in its worst finding's level: where the code editor's overview ruler marks its problems. A file
+ * of 19,000 rows shows where its findings are without scrolling through it.
+ */
+export function rulerTicks<R>(
+    rows: readonly R[],
+    severity: (row: R) => RowSeverity | undefined,
+): { at: number; level: RowSeverity }[] {
+    const worst = new Map<number, RowSeverity>();
+    rows.forEach((row, index) => {
+        const level = severity(row);
+        if (level === undefined) {
+            return;
+        }
+        const step = Math.floor((index / rows.length) * RULER_STEPS);
+        const held = worst.get(step);
+        if (held === undefined || RULER_RANK[level] > RULER_RANK[held]) {
+            worst.set(step, level);
+        }
+    });
+    return [...worst].map(([step, level]) => ({
+        at: (step / RULER_STEPS) * 100,
+        level,
+    }));
+}
 
 /** How a row came to be selected: clicked, or reached with the keys. */
 export type SelectedVia = "click" | "keys";
@@ -109,6 +146,12 @@ export interface DataTableProps<R> {
     reveal?: string | null;
     onRevealed?: () => void;
     /**
+     * The key of a row to bring into view without moving the caret: one chosen outside the table, such
+     * as in a tree beside it. Cleared through {@link onSighted}.
+     */
+    sight?: string | null;
+    onSighted?: () => void;
+    /**
      * What a row shows in place of its cells, across the whole row: a row that marks something
      * rather than holding a record. Undefined for a row drawn cell by cell.
      */
@@ -174,6 +217,8 @@ export function DataTable<R>({
     onEmptyMenu,
     reveal,
     onRevealed,
+    sight,
+    onSighted,
     spanning,
     drop,
 }: DataTableProps<R>): React.JSX.Element {
@@ -251,7 +296,36 @@ export function DataTable<R>({
         // Looked for again whenever the rows change: the row asked for may only arrive with the
         // next list - a filter that hid it is lifted a moment later. The owner clears the request
         // through onRevealed once the row was found, so it is never brought into view twice.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
     }, [reveal, rows]);
+
+    // Brings a row chosen outside the table into view and leaves the caret where it is: the keys
+    // walking a tree beside the table stay in the tree. Where only the rows in view are drawn, the
+    // row is scrolled into range first, then shown whole below the header.
+    useEffect(() => {
+        if (sight === null || sight === undefined) {
+            return;
+        }
+        const position = rows.findIndex((r) => rowKey(r) === sight);
+        if (position < 0) {
+            return;
+        }
+        if (virtual) {
+            virtualizer.scrollToIndex(position, { align: "auto" });
+        }
+        const timer = window.setTimeout(() => {
+            body.current
+                ?.querySelector<HTMLTableRowElement>(
+                    `tr[data-row-index="${position}"]`,
+                )
+                ?.scrollIntoView({ block: "nearest" });
+            onSighted?.();
+        }, 0);
+        return () => window.clearTimeout(timer);
+        // Looked for again whenever the rows change, as a row to reveal is: the row chosen may be of a
+        // list that is still loading.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The rest is how the table looks and answers, new on every render and no reason to look again.
+    }, [sight, rows]);
     // Never sized to the rows: a filter or a sort that changes what is shown must not move the
     // columns. Until the reader drags one, each keeps its share of the table's width.
     const width = (c: DataColumn<R>): string | number | undefined =>
@@ -353,6 +427,8 @@ export function DataTable<R>({
         }
     };
 
+    const ticks = severity === undefined ? [] : rulerTicks(rows, severity);
+
     return (
         <div className="data-table-frame">
             <div
@@ -378,6 +454,8 @@ export function DataTable<R>({
                 <table
                     className="data-table fixed"
                     aria-label={label}
+                    // Every row and the header, drawn or not: a table may draw only the rows in view.
+                    aria-rowcount={rows.length + 1}
                     style={
                         sized
                             ? {
@@ -470,6 +548,7 @@ export function DataTable<R>({
                                     key={key}
                                     data-row-index={index}
                                     data-row-key={key}
+                                    aria-rowindex={index + 2}
                                     tabIndex={index === tabStop ? 0 : -1}
                                     className={className}
                                     title={reason ?? rowTitle?.(row)}
@@ -552,6 +631,17 @@ export function DataTable<R>({
                     <p className="data-table-empty">{empty}</p>
                 )}
             </div>
+            {ticks.length > 0 && (
+                <div className="data-table-ruler" aria-hidden="true">
+                    {ticks.map((tick) => (
+                        <span
+                            key={tick.at}
+                            className={`tick sev-${tick.level}`}
+                            style={{ top: `${tick.at}%` }}
+                        />
+                    ))}
+                </div>
+            )}
             {/* Pinned to the viewport: the boundary it marks is given in viewport coordinates, and
                 the rows under it scroll. */}
             {drop !== undefined && drop.lineY !== null && (
@@ -720,29 +810,13 @@ function FilterFlyout({
     children: ReactNode;
 }): React.JSX.Element {
     const frame = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        const away = (e: PointerEvent): void => {
-            // A header's filter button toggles it itself.
-            const target = e.target as Element;
-            if (
-                !frame.current?.contains(target) &&
-                target.closest(".th-filter") === null
-            ) {
-                onClose();
-            }
-        };
-        const escape = (e: KeyboardEvent): void => {
-            if (e.key === "Escape") {
-                onClose();
-            }
-        };
-        window.addEventListener("pointerdown", away);
-        window.addEventListener("keydown", escape);
-        return () => {
-            window.removeEventListener("pointerdown", away);
-            window.removeEventListener("keydown", escape);
-        };
-    }, [onClose]);
+    // A header's filter button toggles it itself.
+    useMenuDismiss(
+        true,
+        () => [frame.current, matching(".th-filter")],
+        onClose,
+        { press: true },
+    );
     return (
         <div
             ref={frame}

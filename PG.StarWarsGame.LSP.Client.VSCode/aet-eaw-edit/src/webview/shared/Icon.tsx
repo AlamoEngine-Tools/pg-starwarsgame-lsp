@@ -21,7 +21,7 @@
 // the webview's content-security policy to allow. Tree-shaken, so only what this table names ships.
 
 import {
-    IconActivity,
+    createReactComponent,
     IconAdjustments,
     IconAlertTriangle,
     IconArrowBackUp,
@@ -36,18 +36,20 @@ import {
     IconAtom,
     IconAxisX,
     IconBell,
+    IconBinaryTree,
     IconBolt,
     IconBone,
     IconBook,
+    IconBooks,
     IconBox,
     IconBrightnessHalf,
     IconCamera,
-    IconCategory,
     IconCheck,
     IconChevronDown,
     IconChevronRight,
     IconChevronUp,
     IconRestore,
+    IconRoad,
     IconCircleDot,
     IconCircleOff,
     IconCircleX,
@@ -58,7 +60,6 @@ import {
     IconCopy,
     IconCrosshair,
     IconCube,
-    IconCube3dSphere,
     IconDeviceFloppy,
     IconDots,
     IconEngineOff,
@@ -66,11 +67,14 @@ import {
     IconEye,
     IconEyeClosed,
     IconEyeDotted,
+    IconFile,
     IconFileCode,
     IconFilter,
     IconFolder,
     IconFolderOpen,
+    IconFolderQuestion,
     IconFolders,
+    IconFootsteps,
     IconFilterOff,
     IconFlag,
     IconFlame,
@@ -91,14 +95,14 @@ import {
     IconLayersUnion,
     IconLayoutGrid,
     IconLink,
-    IconListDetails,
+    IconList,
     IconListTree,
     IconLock,
     IconMesh,
-    IconMessage,
     IconMessageCheck,
     IconMinus,
     IconMovie,
+    IconMusic,
     IconPackage,
     IconPackageExport,
     IconPencil,
@@ -114,25 +118,30 @@ import {
     IconPlayerStop,
     IconPlayerTrackNext,
     IconPlayerTrackPrev,
+    IconPlaylist,
     IconPoint,
     IconPlus,
     IconPolygon,
     IconProgressCheck,
     type IconProps,
     IconRadar,
+    IconRadar2,
     IconRefresh,
     IconRepeat,
     IconReplace,
     IconRoute,
     IconRuler,
-    IconSchema,
+    IconRun,
     IconScript,
     IconSearch,
     IconSelector,
     IconSeparatorHorizontal,
     IconSettings,
     IconShadow,
+    IconShape,
     IconSparkles,
+    IconSpeakerphone,
+    IconSquareMinus,
     IconStack2,
     IconStackBack,
     IconStackFront,
@@ -150,9 +159,9 @@ import {
     IconTransform,
     IconTrash,
     IconTypography,
+    IconUrgent,
     IconUsers,
     IconView360,
-    IconVolume,
     IconWaveSine,
     IconWind,
     IconWorld,
@@ -183,6 +192,7 @@ import {
     IconLogout,
     IconMap,
     IconMapPin,
+    IconMathFunction,
     IconMeteor,
     IconMoodSad,
     IconMountain,
@@ -201,7 +211,6 @@ import {
     IconUserPlus,
     IconUserX,
     IconRobot,
-    IconRoute2,
     IconUser,
     IconUserCircle,
     IconZoomIn,
@@ -228,7 +237,6 @@ import {
     IconClipboardX,
     IconClockPause,
     IconCloudFog,
-    IconCloudRain,
     IconCoin,
     IconCoinOff,
     IconCpu,
@@ -259,6 +267,7 @@ import {
     IconMenu2,
     IconMessageQuestion,
     IconMessageReport,
+    IconMessages,
     IconMouse,
     IconNotebook,
     IconNotebookOff,
@@ -293,6 +302,23 @@ import {
 } from "@tabler/icons-react";
 import { type ComponentType } from "react";
 
+import { ICON_GLYPHS, type IconGlyph } from "./iconGlyphs";
+
+/**
+ * A glyph of the extension's own icon font (resources/icons/font) as a Tabler component, for a type
+ * no icon set held whole: it takes Tabler's size and colour, and its class names it
+ * `tabler-icon-aet-<glyph>`.
+ */
+function fontGlyph(glyph: IconGlyph): ComponentType<IconProps> {
+    const pascal = glyph
+        .split("-")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join("");
+    return createReactComponent("filled", `aet-${glyph}`, `Aet${pascal}`, [
+        ["path", { d: ICON_GLYPHS[glyph], key: "glyph" }],
+    ]);
+}
+
 /**
  * What the preview can draw, by meaning.
  *
@@ -307,7 +333,8 @@ const ICONS = {
     geometry: IconPolygon,
     collision: IconCube,
     shadowVolume: IconShadow,
-    effects: IconFlame,
+    // A particle system, as everywhere the type is drawn: laser sparks.
+    effects: fontGlyph("particles"),
     texture: IconTexture,
     detail: IconStack2,
     // A picture repeated two by two, to see whether its edges meet.
@@ -441,6 +468,10 @@ const ICONS = {
     save: IconDeviceFloppy,
     close: IconX,
     check: IconCheck,
+    /** A file a list groups its rows under, as the Problems view groups problems. */
+    file: IconFile,
+    /** Folds every group of a list at once - the Problems view's Collapse All. */
+    collapseAll: IconSquareMinus,
     download: IconCloudDownload,
     open: IconExternalLink,
     moreActions: IconDots,
@@ -548,7 +579,7 @@ const ICONS = {
     // The tint that shows which edges the story has run along.
     flow: IconRoute,
     map: IconMap,
-    tradeRoute: IconRoute2,
+    tradeRoute: IconRoad,
     rolePlayer: IconUser,
     roleHuman: IconUserCircle,
     roleAi: IconRobot,
@@ -608,19 +639,50 @@ const ICONS = {
 
     // What the Mod Browser lists, by what each thing is. A game object is an object of an XML type,
     // never a unit: most of them are not units. `script` above is the Lua script, as the story's.
-    gameObject: IconCategory,
-    model: IconCube3dSphere,
-    animation: IconMovie,
-    audio: IconVolume,
-    speech: IconMessage,
-    enumeration: IconListDetails,
+    // A type has this one icon wherever it is drawn: its list, a relation holding it, a tile, a
+    // dock section and a story event or reward about it.
+    gameObject: fontGlyph("game-objects"),
+    model: IconShape,
+    animation: IconRun,
+    audio: IconMusic,
+    speech: IconMessages,
+    enumeration: IconList,
+    // A faction is the Empire's crest beside the Rebellion's: `flag` is a story's flag.
+    faction: fontGlyph("faction"),
+    // A Bink movie the game plays: `animation` is a model's.
+    binkMovie: IconMovie,
+    commandBarComponent: IconAppWindow,
+    dynamicTrack: fontGlyph("dynamic-tracks"),
+    gameConstants: IconSettings,
+    hardpoint: IconCrosshair,
+    heroClash: fontGlyph("hero-clash"),
+    lightning: IconBolt,
+    lightSource: IconSun,
+    mousePointer: IconPointer,
+    musicEvent: IconPlaylist,
+    radarMap: IconRadar2,
+    // An SFX event: `audio` is a sound file.
+    sfxEvent: IconSpeakerphone,
+    shadowBlob: IconShadow,
+    targetingPriority: IconTargetArrow,
+    terrainDecal: IconFootsteps,
+    tradeRouteLines: IconTimeline,
+    // The Scripts outline's folders, each by what its scripts do; GameObject's are `script`.
+    scriptLibrary: IconBooks,
+    storyScripts: fontGlyph("story"),
+    aiScripts: IconRobot,
+    evaluatorScripts: IconMathFunction,
+    freeStoreScripts: IconShoppingCart,
+    interventionScripts: IconUrgent,
+    miscScripts: IconFolder,
+    otherScripts: IconFolderQuestion,
     references: IconLink,
     // An animation set an object's override hands a model (#164): tied to the object, not picked.
     animationOverride: IconLink,
     tag: IconTag,
     // The Schema outline's types and behaviours.
-    schemaType: IconSchema,
-    behaviour: IconActivity,
+    schemaType: IconBinaryTree,
+    behaviour: IconBrain,
     // One value of an enum.
     enumValue: IconPoint,
     // The Localisation outline's files and their keys: texts in several languages.
@@ -759,7 +821,7 @@ const ICONS = {
     sandboxObjectives: IconListCheck,
     spawn: IconSeedling,
     tacticalMap: IconMap,
-    weather: IconCloudRain,
+    weather: fontGlyph("weather"),
     commandBar: IconLayoutBottombar,
     raidSlot: IconFlame,
     smuggleSlot: IconPackage,

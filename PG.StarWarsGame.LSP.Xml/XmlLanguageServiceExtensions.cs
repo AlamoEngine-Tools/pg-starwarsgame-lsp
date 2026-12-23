@@ -26,7 +26,7 @@ namespace PG.StarWarsGame.LSP.Xml;
 
 public static class XmlLanguageServiceExtensions
 {
-    public static IServiceCollection AddXmlLanguageServices(this IServiceCollection services)
+    public static void AddXmlLanguageServices(this IServiceCollection services)
     {
         services.AddSingleton<XmlDiagnosticsPublisher>();
         services.AddSingleton<IXmlDiagnosticsRevalidator>(sp => sp.GetRequiredService<XmlDiagnosticsPublisher>());
@@ -189,7 +189,7 @@ public static class XmlLanguageServiceExtensions
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamValueNotesHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamValueHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamEnumHandler>();
-        // Story param object references (Planet, GameObjectType, …) are validated by the generic
+        // Story param object references (Planet, GameObjectType, ...) are validated by the generic
         // reference pipeline - the story symbol collector emits GameReferences for them.
         services.AddSingleton<IXmlDiagnosticsHandler, StoryParamUnknownSlotHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, StoryDialogReferenceHandler>();
@@ -384,9 +384,5 @@ public static class XmlLanguageServiceExtensions
 #pragma warning restore CS0618
         services.AddSingleton<IXmlDiagnosticsHandler, VariantRedundantOverrideHandler>();
         services.AddSingleton<IXmlDiagnosticsHandler, VariantAdditiveMergeHandler>();
-
-        // Layer-shadow and cross-type shadow warnings
-
-        return services;
     }
 }

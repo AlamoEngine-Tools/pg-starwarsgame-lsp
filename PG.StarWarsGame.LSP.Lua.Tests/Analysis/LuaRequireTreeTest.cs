@@ -2,9 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
-using System.IO.Abstractions.TestingHelpers;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Analysis;
 
 namespace PG.StarWarsGame.LSP.Lua.Tests.Analysis;
@@ -26,14 +24,12 @@ public sealed class LuaRequireTreeTest
         return scripts.ToImmutableDictionary(s => s.Uri, s => new DocumentIndex(s.Uri, 1, [], [], [.. s.Requires]));
     }
 
-    private static readonly FileHelper s_files = new(new MockFileSystem());
-
     [Fact]
     public void TheScriptFirst_ThenWhatItRequires_Transitively()
     {
         var documents = Documents((Script, ["PGStateMachine"]), (Machine, ["PGBase"]), (Base, []), (Other, []));
 
-        var tree = LuaRequireTree.Of(Script, documents, s_files);
+        var tree = LuaRequireTree.Of(Script, documents);
 
         Assert.Equal([Script, Machine, Base], tree.Files);
         Assert.Empty(tree.Unresolved);
@@ -44,7 +40,7 @@ public sealed class LuaRequireTreeTest
     {
         var documents = Documents((Script, ["PGStateMachine", "PGDebug"]), (Machine, ["pgevents"]));
 
-        var tree = LuaRequireTree.Of(Script, documents, s_files);
+        var tree = LuaRequireTree.Of(Script, documents);
 
         Assert.Equal([Script, Machine], tree.Files);
         Assert.Equal(["PGDebug", "pgevents"], tree.Unresolved);
@@ -56,7 +52,7 @@ public sealed class LuaRequireTreeTest
         var documents = Documents((Script, ["PGStateMachine", "PGBase"]), (Machine, ["PGBase", "PGDebug"]),
             (Base, ["pgdebug"]));
 
-        var tree = LuaRequireTree.Of(Script, documents, s_files);
+        var tree = LuaRequireTree.Of(Script, documents);
 
         Assert.Equal([Script, Machine, Base], tree.Files);
         Assert.Equal(["PGDebug"], tree.Unresolved);
@@ -65,7 +61,7 @@ public sealed class LuaRequireTreeTest
     [Fact]
     public void AScriptTheIndexDoesNotHold_IsATreeOfItsOwn()
     {
-        var tree = LuaRequireTree.Of(Script, Documents(), s_files);
+        var tree = LuaRequireTree.Of(Script, Documents());
 
         Assert.Equal([Script], tree.Files);
         Assert.Empty(tree.Unresolved);

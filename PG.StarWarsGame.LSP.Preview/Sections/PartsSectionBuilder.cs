@@ -8,7 +8,6 @@ using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Xml;
-using PG.StarWarsGame.LSP.Preview;
 using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
@@ -201,7 +200,7 @@ public sealed class PartsSectionBuilder(
                 problems.Add(PreviewProblem.Of(DiagnosticIds.PreviewBreakoffPropNotDefined,
                     messages.Format("PreviewScene_BreakoffPropNotDefined", id)));
                 props.Add(new PreviewBreakoffProp(id, null, false, null, null, null, null, null,
-                    null, false));
+                    null));
                 continue;
             }
 
@@ -221,7 +220,6 @@ public sealed class PartsSectionBuilder(
                 effective.FloatOf("Debris_Max_Lifetime_Seconds"),
                 effective.ValueOf("Debris_Attached_Particle"),
                 effective.ValueOf("Death_Explosions"),
-                effective.BoolOf("Remove_Upon_Death"),
                 // Its OWN model's, like a death clone's - a burning piece of debris trails its own
                 // fire, and `Debris_Attached_Particle` is a second, separate effect the XML names.
                 modelRef is null ? [] : AnimationSectionBuilder.AnimationsFor(index, assets.Names, modelRef),

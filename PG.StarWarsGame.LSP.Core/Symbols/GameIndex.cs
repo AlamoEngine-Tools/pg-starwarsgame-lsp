@@ -31,6 +31,7 @@ public sealed record GameIndex(
     // Memoization fields for the computed members below. The custom copy constructor deliberately
     // does NOT copy them: a `with` mutation produces a copy that must recompute against its own
     // (possibly changed) dictionaries. -1 marks LeafLayerRank as not-yet-computed (ranks are >= 0).
+    // ReSharper disable once ReplaceWithFieldKeyword - reset by the copy constructor, out of a field keyword's reach.
     private ImmutableDictionary<string, ImmutableArray<GroupMembership>>? _allGroupMemberships;
 
     // What consumers derive from this snapshot and keep beside it (#311): a symbol catalog, a bone
@@ -39,6 +40,8 @@ public sealed record GameIndex(
     // run a factory once.
     private ConcurrentDictionary<string, Lazy<object>>? _derived;
     private ImmutableHashSet<string>? _indexedTypeNames;
+
+    // ReSharper disable once ReplaceWithFieldKeyword - reset to -1 by the copy constructor, out of a field keyword's reach.
     private int _leafLayerRank = -1;
     private ImmutableDictionary<string, ImmutableArray<GameSymbol>>? _ownerScopedByBareName;
 
@@ -154,28 +157,28 @@ public sealed record GameIndex(
     public IEnumerable<GameSymbol> AllShippedSymbols => ShippedSymbols.Values.SelectMany(s => s);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) localisation key set. Used by
+    ///     Merged (baseline + workspace) localisation key set. Used by
     ///     <c>LocalisationKeyExistenceHandler</c> and <c>LocalisationKeyCompletionProvider</c>.
     /// </summary>
     public ILocalisationIndex Localisation { get; init; } = EmptyLocalisationIndex.Instance;
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) asset-file catalog. Used by <c>AssetFileExistenceHandler</c>
-    ///     and <c>AssetFileCompletionProvider</c> to validate and complete <c>textureFile</c>,
-    ///     <c>modelFile</c>, <c>audioFile</c> and <c>mapFile</c> references.
+    ///     Merged (baseline + workspace) asset-file catalog: the listing <see cref="IGameAssetResolver" />
+    ///     reads. The checks and completions of <c>textureFile</c>, <c>modelFile</c>, <c>audioFile</c>
+    ///     and <c>mapFile</c> references ask the resolver, never this.
     /// </summary>
     public IAssetFileIndex AssetFiles { get; init; } = EmptyAssetFileIndex.Instance;
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) bone-name catalog, keyed by normalised <c>.alo</c> model path
-    ///     (lowercase, forward-slash). Used by <c>BoneNameCompletionHelper</c> to complete
+    ///     Merged (baseline + workspace) bone-name catalog, keyed by the bare lowercased <c>.alo</c>
+    ///     file name (<see cref="ModelBoneKey" />). Used by <c>BoneNameCompletionHelper</c> to complete
     ///     <c>boneName</c> references against the model(s) referenced by sibling model tags.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<string>> ModelBones { get; init; } =
         ImmutableDictionary.Create<string, ImmutableArray<string>>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) catalog of the texture names each <c>.alo</c> carries
+    ///     Merged (baseline + workspace) catalog of the texture names each <c>.alo</c> carries
     ///     INSIDE itself, keyed like <see cref="ModelBones" />.
     /// </summary>
     /// <remarks>
@@ -187,7 +190,7 @@ public sealed record GameIndex(
         ImmutableDictionary.Create<string, ImmutableArray<string>>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) set of the <c>.alo</c> files that are particle systems, keyed
+    ///     Merged (baseline + workspace) set of the <c>.alo</c> files that are particle systems, keyed
     ///     like <see cref="ModelBones" /> (#270). Models and particle systems share the extension; the
     ///     catalog scan tells them apart from the root chunk. An <c>.alo</c> missing here is a model,
     ///     or one no scan has seen.
@@ -196,7 +199,7 @@ public sealed record GameIndex(
         ImmutableHashSet.Create<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) catalog of the particle names each model's proxies carry, as
+    ///     Merged (baseline + workspace) catalog of the particle names each model's proxies carry, as
     ///     the file spells them, keyed like <see cref="ModelBones" /> (#270). What lets a particle
     ///     system name the models that carry it without opening every model.
     /// </summary>
@@ -235,14 +238,14 @@ public sealed record GameIndex(
             StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    ///     Merged (baseline ∪ workspace) group memberships. Prefer this over
+    ///     Merged (baseline + workspace) group memberships. Prefer this over
     ///     <see cref="WorkspaceGroupMemberships" /> in LSP handlers so shipped-game members are included
     ///     alongside mod-workspace members when resolving group keys.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<GroupMembership>> AllGroupMemberships =>
         _allGroupMemberships ??= ComputeAllGroupMemberships();
 
-    // The highest LayerRank among all indexed documents; 0 when no documents exist. Memoized —
+    // The highest LayerRank among all indexed documents; 0 when no documents exist. Memoized -
     // callers use it per symbol in loops (IsLeafOwned, shadow facts) and the record is immutable.
     public int LeafLayerRank
     {
@@ -275,7 +278,7 @@ public sealed record GameIndex(
     public static bool IsNameHashedObject(GameSymbol symbol)
     {
         return symbol.Kind == GameSymbolKind.XmlObject &&
-               string.Equals(symbol.TypeName, "GameObjectType", StringComparison.OrdinalIgnoreCase);
+               string.Equals(symbol.TypeName, GameTypeNames.GameObjectType, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -553,17 +556,12 @@ public sealed record GameIndex(
                 yield return s;
     }
 
-    public (GameSymbol Winner, GameSymbol? Shadowed)? ResolveWithShadow(string id)
-    {
-        return ResolveWithShadow(id, null);
-    }
-
     /// <summary>
     ///     The winning definition in the id space of <paramref name="typeName" /> - by id alone when
     ///     it is null - and the definition of the same type it overrides: the next the registry's rule
     ///     drops, or with no load order the next layer below.
     /// </summary>
-    public (GameSymbol Winner, GameSymbol? Shadowed)? ResolveWithShadow(string id, string? typeName)
+    public (GameSymbol Winner, GameSymbol? Shadowed)? ResolveWithShadow(string id, string? typeName = null)
     {
         var winner = typeName is null ? Resolve(id) : ResolveOfType(id, typeName);
         if (winner is null) return null;
@@ -608,19 +606,13 @@ public sealed record GameIndex(
         return Documents.TryGetValue(uri, out var doc) ? doc.LayerRank : 0;
     }
 
-    // True iff every workspace definition of <id> is a FileOrigin symbol in the leaf layer.
-    // Returns false when the id is absent, any definition has a non-FileOrigin origin, or any
-    // definition lives in a dependency layer (rank < LeafLayerRank).
-    public bool IsLeafOwned(string id)
-    {
-        return IsLeafOwned(id, null);
-    }
-
     /// <summary>
-    ///     <see cref="IsLeafOwned(string)" /> within the id space of <paramref name="typeName" />: a
-    ///     dependency's same-named object of another type is another object and does not block it.
+    ///     True iff every workspace definition of <paramref name="id" /> is a file symbol in the leaf
+    ///     layer: false when the id is absent, when a definition has another origin, or when one lives
+    ///     in a dependency layer. Within the id space of <paramref name="typeName" /> when it is given:
+    ///     a dependency's same-named object of another type is another object and does not block it.
     /// </summary>
-    public bool IsLeafOwned(string id, string? typeName)
+    public bool IsLeafOwned(string id, string? typeName = null)
     {
         var definitions = DefinitionsOf(id, typeName).ToList();
         return definitions.Count > 0

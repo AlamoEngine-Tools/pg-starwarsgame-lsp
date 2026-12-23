@@ -17,7 +17,7 @@ public interface IXmlDiagnosticsHandler
     /// <summary>
     ///     The <see cref="XmlValueType" /> this handler validates, or <c>null</c> if the handler
     ///     covers multiple types or is not scoped to a single value type.
-    ///     Prefer <see cref="HandledValueTypes" /> for coverage checks.
+    ///     Read <see cref="HandledValueTypes" />, which is what the registry and the coverage checks go by.
     /// </summary>
     XmlValueType? HandledValueType => null;
 
@@ -26,6 +26,11 @@ public interface IXmlDiagnosticsHandler
     ///     a single-element array when <see cref="HandledValueType" /> is non-null, or empty otherwise.
     ///     Override in handlers that cover more than one value type.
     /// </summary>
+    /// <remarks>
+    ///     A contract for a handler of <see cref="XmlTagValueFact" />: it is offered the values of the
+    ///     types it names and no others, so naming fewer types than it acts on loses the problems it
+    ///     reports on the rest. A handler that names none is offered every value.
+    /// </remarks>
     IEnumerable<XmlValueType> HandledValueTypes => HandledValueType.HasValue ? [HandledValueType.Value] : [];
 
     /// <summary>
@@ -33,7 +38,8 @@ public interface IXmlDiagnosticsHandler
     ///     Most handlers report a single kind of problem and declare it here. A handler that reports
     ///     several distinct kinds sets <see cref="XmlDiagnosticResult.Id" /> per result and declares
     ///     none: there is no one kind it reports, and a default no result uses is a rule that never
-    ///     fires. A result with neither is refused in debug builds (#68).
+    ///     fires. A result with neither is refused wherever <see cref="XmlResultChecks" /> is on: a
+    ///     Debug build and every test project (#68).
     /// </summary>
     DiagnosticId? DefaultId => null;
 

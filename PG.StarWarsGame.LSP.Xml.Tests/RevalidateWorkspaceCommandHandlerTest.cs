@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging.Abstractions;
+using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Xml.Commands;
 
@@ -50,16 +51,43 @@ public sealed class RevalidateWorkspaceCommandHandlerTest
         Assert.True(fakes[2].Called);
     }
 
+    // A validation takes 11 s on the base game and 83 s on a large mod, and the request that started it
+    // was held for all of it.
+    [Fact]
+    public async Task Handle_AnswersOnceTheValidationHasStarted()
+    {
+        var fake = new FakeRepublisher { Hold = new TaskCompletionSource() };
+        var handler =
+            new RevalidateWorkspaceCommandHandler([fake], NullLogger<RevalidateWorkspaceCommandHandler>.Instance);
+
+        await handler.Handle(new ExecuteCommandParams { Command = RevalidateWorkspaceCommandHandler.CommandName },
+            CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        await fake.Started.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.False(fake.Finished);
+        fake.Hold.SetResult();
+    }
+
     private sealed class FakeRepublisher : IDiagnosticsRepublisher
     {
         public bool Called { get; private set; }
 
         public bool Throw { get; init; }
 
-        public Task RepublishAllAsync(CancellationToken ct)
+        /// <summary>When set, the republish does not end before the test completes it.</summary>
+        public TaskCompletionSource? Hold { get; init; }
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Finished { get; private set; }
+
+        public async Task RepublishAllAsync(CancellationToken ct)
         {
             Called = true;
-            return Throw ? Task.FromException(new InvalidOperationException("boom")) : Task.CompletedTask;
+            Started.TrySetResult();
+            if (Throw) throw new InvalidOperationException("boom");
+            if (Hold is not null) await Hold.Task;
+            Finished = true;
         }
 
         public Task ApplyGlobalSuppressionsAsync(CancellationToken ct)

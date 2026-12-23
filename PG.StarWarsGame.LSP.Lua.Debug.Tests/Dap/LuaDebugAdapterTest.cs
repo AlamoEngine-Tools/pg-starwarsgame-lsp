@@ -98,6 +98,22 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
             await Task.Delay(10, deadline.Token);
     }
 
+    /// <summary>
+    ///     Moves the clock, eleven seconds at a time, until a request has ended. The request starts to
+    ///     wait on the clock some time after it was sent, and a clock moved before that is not seen: so
+    ///     the clock is moved until the request has seen it, where a fixed pause before one move only
+    ///     hoped the request was waiting by then.
+    /// </summary>
+    private async Task EndsOnceTheClockMovesAsync(Task request)
+    {
+        using var deadline = new CancellationTokenSource(5000);
+        while (!request.IsCompleted)
+        {
+            _harness.Time.Advance(TimeSpan.FromSeconds(11));
+            await Task.WhenAny(request, Task.Delay(10, deadline.Token));
+        }
+    }
+
     // -- initialize and attach ----------------------------------------------------------------
 
     [Fact]
@@ -121,7 +137,9 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
         Assert.True(_game.HelloReceived);
         Assert.Equal("AetLuaDebugger:test", _game.ClientName);
         await _harness.WaitForAsync(() => _harness.Initialized);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        // A second event would come over the same connection as an answer. One request answered after
+        // the first event has let every event sent before the answer arrive.
+        await SetBreakpointsAsync(HeroPath);
         Assert.Single(_harness.Initialized);
     }
 
@@ -134,8 +152,7 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
 
         var attach = _harness.Client.SendRequest("attach", new { host = "127.0.0.1", port })
             .Returning<AttachResponse>(None);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-        _harness.Time.Advance(TimeSpan.FromSeconds(11));
+        await EndsOnceTheClockMovesAsync(attach);
 
         await Assert.ThrowsAnyAsync<Exception>(() => attach);
         Assert.Contains("luadebug", _harness.LastErrorMessage());
@@ -227,13 +244,16 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
     {
         await AttachAsync();
 
-        var response = await SetBreakpointsAsync(HeroPath, new SourceBreakpoint { Line = 4, Condition = "speed > 1" });
+        // With a plain one after it: the game gets its breakpoints in the order they were sent, so the
+        // plain one arriving alone says the conditional one was never sent.
+        var response = await SetBreakpointsAsync(HeroPath, new SourceBreakpoint { Line = 4, Condition = "speed > 1" },
+            new SourceBreakpoint { Line = 5 });
 
-        var breakpoint = Assert.Single(response.Breakpoints);
+        var breakpoint = response.Breakpoints.First();
         Assert.False(breakpoint.Verified);
         Assert.Contains("condition", breakpoint.Message);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Empty(_game.Breakpoints);
+        await WaitUntilAsync(() => _game.Breakpoints.Count > 0);
+        Assert.Equal([5], _game.Breakpoints.Select(b => b.Line));
     }
 
     [Fact]
@@ -566,8 +586,7 @@ public sealed class LuaDebugAdapterTest : IAsyncLifetime
 
         var launch = _harness.Client.SendRequest("launch", new { program = @"D:\Game\StarWarsI.exe", port })
             .Returning<LaunchResponse>(None);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
-        _harness.Time.Advance(TimeSpan.FromSeconds(11));
+        await EndsOnceTheClockMovesAsync(launch);
 
         await Assert.ThrowsAnyAsync<Exception>(() => launch);
         Assert.Contains("exited with code 7", _harness.LastErrorMessage());

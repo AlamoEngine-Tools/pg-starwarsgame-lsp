@@ -5,9 +5,7 @@ namespace PG.StarWarsGame.LSP.Core.Workspace;
 
 public interface IEaWXmlContext
 {
-    bool HasDirectories { get; }
     bool IsEaWXmlFile(string fileUri);
-    bool IsLeafFile(string fileUri);
 
     /// <summary>
     ///     The file's path relative to the xml directory that contains it ('/'-separated, casing

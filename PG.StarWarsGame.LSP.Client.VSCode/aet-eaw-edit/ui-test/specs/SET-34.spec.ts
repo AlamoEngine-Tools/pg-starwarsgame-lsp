@@ -22,7 +22,7 @@ describe("SET-34", () => {
     });
 
     it("names the trace channel as the window titles it, and the one per project", () => {
-        const title = [...outputChannels().keys()].find((name) => name.startsWith("EaWEdit LSP Trace"))!;
+        const title = [...outputChannels().keys()].find((name) => name.startsWith("EaWEdit Trace"))!;
         expect(trace).toContain(`*${title}*`);
         expect(trace).toContain("one channel per project, with the project's name in brackets");
         expect(trace).not.toContain("output panel");

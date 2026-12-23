@@ -55,7 +55,9 @@ public sealed class SymbolCatalog
     }
 
     /// <summary>The catalog of an index, built on first use and kept as long as the index is.</summary>
+    /// <param name="index">The index the catalog is built from and kept on.</param>
     /// <param name="names">The resolver's name table over the same index, which lists its assets (#498).</param>
+    /// <param name="schema">The schema whose kinds and enums the catalog lists.</param>
     public static SymbolCatalog For(GameIndex index, AssetNameTable names, ISchemaProvider schema)
     {
         return index.Derived("symbolCatalog", i => Build(i, names, schema.AllKinds, schema.AllEnums, schema));
@@ -179,15 +181,10 @@ public sealed class SymbolCatalog
             : null;
     }
 
-    /// <summary>The row of an XML object, on whatever page its type puts it; null when none defines it.</summary>
-    public SymbolRow? FindObject(string id)
-    {
-        return FindObject(id, null);
-    }
-
     /// <summary>
-    ///     The row of the XML object <paramref name="id" /> of <paramref name="typeName" /> - every type
-    ///     is an id space of its own. With no type, or none of it, the game object's row, else the first.
+    ///     The row of the XML object <paramref name="id" /> of <paramref name="typeName" />, on whatever
+    ///     page its type puts it - every type is an id space of its own. With no type, or none of it, the
+    ///     game object's row, else the first; null when none defines the id.
     /// </summary>
     public SymbolRow? FindObject(string id, string? typeName)
     {

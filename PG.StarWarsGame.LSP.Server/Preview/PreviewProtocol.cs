@@ -107,6 +107,7 @@ public sealed record ClearPreviewCacheResult(int Removed);
 /// </param>
 /// <param name="Done">Models converted so far.</param>
 /// <param name="Total">Models the build set out to convert, which grows when a subject is opened.</param>
+[PublicAPI]
 public sealed record PreviewCacheBuildProgress(string State, int Done, int Total);
 
 /// <summary>Request for one model's geometry as a glTF binary.</summary>
@@ -168,6 +169,7 @@ public sealed record PreviewTransfer(string Pipe, string Id, long Length, string
 
 /// <summary>Request for what is inside one model, for the inspector.</summary>
 [Method("aet/getModelDetail", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetModelDetailParams : IRequest<GetModelDetailResult>
 {
     /// <summary>The model reference as it appears in <see cref="PreviewPart.ModelRef" />.</summary>
@@ -304,6 +306,7 @@ public sealed record GetParticleSystemResult(
 
 /// <summary>Request for one shader's source text.</summary>
 [Method("aet/getShaderSource", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetShaderSourceParams : IRequest<GetShaderSourceResult>
 {
     /// <summary>The shader's bare file name, e.g. <c>MeshBump.fx</c> or an included <c>.fxh</c>.</summary>
@@ -403,6 +406,7 @@ public sealed record GetSoundResult(
 
 /// <summary>Request for what an SFX event plays (#499): its effective lists, presets copied.</summary>
 [Method("aet/getSfxEvent", Direction.ClientToServer)]
+[PublicAPI]
 public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
 {
     /// <summary>The event's name.</summary>
@@ -411,29 +415,26 @@ public sealed record GetSfxEventParams : IRequest<GetSfxEventResult>
 
 /// <summary>
 ///     Result of <c>aet/getSfxEvent</c>: the event's effective sample lists, each in the order written with
-///     its repeats, its text keys, and the two switches the play rules read.
+///     its repeats, and the switch the play rules read.
 /// </summary>
 /// <param name="Found">Whether an SFX event of the name exists.</param>
 /// <param name="Name">The event's name.</param>
 /// <param name="Reason">Why nothing is listed: the event is not found, or its tags are not known.</param>
 /// <param name="Presets">The presets the event copies, nearest first; empty when it copies none.</param>
-/// <param name="Localize">The event's <c>Localize</c>: its <c>Text_ID</c> entries are checked at load.</param>
 /// <param name="PlaySequentially">The event's <c>Play_Sequentially</c>: samples play in turn, not drawn.</param>
 /// <param name="PreSamples">The <c>Pre_Samples</c>, of which at most one plays before the primary.</param>
 /// <param name="Samples">The <c>Samples</c>, of which one plays.</param>
 /// <param name="PostSamples">The <c>Post_Samples</c>, of which at most one plays after the primary.</param>
-/// <param name="TextIds">The <c>Text_ID</c> keys, in the order written.</param>
+[PublicAPI]
 public sealed record GetSfxEventResult(
     bool Found,
     string Name,
     string? Reason,
     IReadOnlyList<string> Presets,
-    bool Localize,
     bool PlaySequentially,
     IReadOnlyList<string> PreSamples,
     IReadOnlyList<string> Samples,
-    IReadOnlyList<string> PostSamples,
-    IReadOnlyList<string> TextIds)
+    IReadOnlyList<string> PostSamples)
 {
     /// <summary>
     ///     The text of each sample, in the order of <see cref="Samples" />: <c>Text_ID</c> entry i beside
@@ -444,4 +445,5 @@ public sealed record GetSfxEventResult(
 }
 
 /// <summary>A sample's text: its <c>Text_ID</c> key, and the text the project's localisation holds for it.</summary>
+[PublicAPI]
 public sealed record SampleText(string Key, string? Text);

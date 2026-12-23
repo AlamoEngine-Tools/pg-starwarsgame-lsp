@@ -72,7 +72,7 @@ export function SoundCanvas({
                       columns,
                   ),
         );
-        // The view's two numbers, not the object: a host rebuilds it on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The view's two numbers, not the object: a host rebuilds it on every render.
     }, [audio, columns, view?.start, view?.span]);
 
     useEffect(() => {

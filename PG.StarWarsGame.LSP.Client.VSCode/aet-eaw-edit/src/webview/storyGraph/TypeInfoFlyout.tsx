@@ -10,13 +10,14 @@
 // info pill opens in the model preview, tail included.
 
 import * as l10n from "@vscode/l10n";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 import type { StoryParamSchemaDto } from "../../protocol";
 import { badgeIcon } from "../shared/badges";
 import { DetailsFlyout } from "../shared/DetailsFlyout";
 import { Icon } from "../shared/Icon";
 import { useFlyoutBesideDock } from "../shared/useFlyoutBesideDock";
+import { useMenuDismiss } from "../shared/useMenuDismiss";
 import { paramLabel } from "./paramLabels";
 import { noteLine, noteSeverity, paramKind, type TypeDoc } from "./typeDocs";
 import { otherName, tileName, type TypeNames } from "./typeNames";
@@ -52,16 +53,7 @@ export function TypeInfoFlyout({
 
     // Escape closes it, like every flyout: it is opened by a press and should not need the pill
     // found again to go away.
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent): void => {
-            if (event.key === "Escape") {
-                onClose();
-            }
-        };
-
-        document.addEventListener("keydown", onKey);
-        return () => document.removeEventListener("keydown", onKey);
-    }, [onClose]);
+    useMenuDismiss(true, () => [], onClose, {});
 
     // The name the tiles show, then the other one: the flyout is where both are read in full.
     const shown = tileName(names, info.type, "").text;

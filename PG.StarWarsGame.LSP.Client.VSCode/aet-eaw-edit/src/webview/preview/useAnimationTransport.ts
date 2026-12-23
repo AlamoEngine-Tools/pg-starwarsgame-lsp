@@ -22,15 +22,21 @@ import {
 } from "./animationNames";
 import { blendSeconds, goesOver } from "./clipBlend";
 import { pickTake } from "./takeRoulette";
+import { type SubjectViewHandle } from "./subjectView";
 
 /** What useAnimationTransport reads from the rest of the preview. */
 export interface AnimationTransportInputs {
     scene: PreviewScene | null;
     stats: ViewportStats | null;
+    /** The subject on screen, which holds the clip picked. */
+    subject: SubjectViewHandle;
     viewportRef: RefObject<PreviewViewport | null>;
 }
 
 export type AnimationTransport = ReturnType<typeof useAnimationTransport>;
+
+/** The clips before the viewport has reported any: one list, so what is derived from it is kept. */
+const NO_ANIMATIONS: ViewportStats["animations"] = [];
 
 /** What pressing a card or a take does: see {@link cardPress}. */
 export type CardPress = "play" | "pause" | "resume" | "replay";
@@ -62,9 +68,11 @@ export function cardPress(
 export function useAnimationTransport({
     scene,
     stats,
+    subject,
     viewportRef,
 }: AnimationTransportInputs) {
-    const [animation, setAnimation] = useState<string | null>(null);
+    const { animation } = subject.view;
+    const setAnimation = subject.set.animation;
 
     /**
      * Counts every start asked for by hand, so starting the clip that is already current starts it
@@ -104,7 +112,7 @@ export function useAnimationTransport({
      */
     const scrubbingRef = useRef(false);
 
-    const animations = stats?.animations ?? [];
+    const animations = stats?.animations ?? NO_ANIMATIONS;
 
     /**
      * The model the clips are named after - see `clipNamingModel`.
@@ -174,22 +182,28 @@ export function useAnimationTransport({
     const [roulette, setRoulette] = useState<AnimationAction | null>(null);
 
     /** Draws a take of one action and plays it. The game's own behaviour - see `takeRoulette`. */
-    const playAction = useCallback((action: AnimationAction): void => {
-        // Only where there is something to draw from. A one-take action played from its tile is
-        // just that clip, and saying "random" over it would be a claim about nothing.
-        setRoulette(action.takes.length > 1 ? action : null);
-        setAnimation(pickTake(action.takes, Math.random()).name);
-        setClipStart((count) => count + 1);
-        setAnimationPaused(false);
-    }, []);
+    const playAction = useCallback(
+        (action: AnimationAction): void => {
+            // Only where there is something to draw from. A one-take action played from its
+            // tile is just that clip, and saying "random" over it would be a claim about nothing.
+            setRoulette(action.takes.length > 1 ? action : null);
+            setAnimation(pickTake(action.takes, Math.random()).name);
+            setClipStart((count) => count + 1);
+            setAnimationPaused(false);
+        },
+        [setAnimation],
+    );
 
     /** Picking a named take by hand stops the roulette - the reader asked for that recording. */
-    const pickClip = useCallback((clip: string): void => {
-        setRoulette(null);
-        setAnimation(clip);
-        setClipStart((count) => count + 1);
-        setAnimationPaused(false);
-    }, []);
+    const pickClip = useCallback(
+        (clip: string): void => {
+            setRoulette(null);
+            setAnimation(clip);
+            setClipStart((count) => count + 1);
+            setAnimationPaused(false);
+        },
+        [setAnimation],
+    );
 
     /**
      * Draws again each time a rouletting clip comes round.
@@ -208,7 +222,7 @@ export function useAnimationTransport({
         if (roulette !== null && animationLoop && wrapped) {
             setAnimation(pickTake(roulette.takes, Math.random()).name);
         }
-    }, [playhead.time, animationLoop, roulette]);
+    }, [playhead.time, animationLoop, roulette, setAnimation]);
 
     /** How long the switch from one clip to another takes on this subject - see `clipBlend.ts`. */
     const blendBetween = (from: string | null, to: string | null): number =>
@@ -225,9 +239,9 @@ export function useAnimationTransport({
      * a clip that stands still would stand still itself.
      */
     const playOver = (clip: string): void => {
-        if (viewportRef.current?.playOver(clip) === true) {
+        if (viewportRef.current?.animation.playOver(clip) === true) {
             setOverlay(clip);
-            viewportRef.current.setPaused(false);
+            viewportRef.current.animation.setPaused(false);
             setAnimationPaused(false);
         }
     };
@@ -267,14 +281,14 @@ export function useAnimationTransport({
         // Pressing play on a finished clip replays it. Resuming from the last frame would finish
         // again the same instant, which reads as a dead button.
         if (atEnd && !animationLoop) {
-            viewportRef.current?.seekAnimation(0);
+            viewportRef.current?.animation.seekAnimation(0);
             setPlayhead((current) => ({ ...current, time: 0 }));
         }
 
         // Straight at the viewport, not only through the state. A clip that ran off its end was
         // paused by the MIXER, not by the reader, so `animationPaused` was already false - setting
         // it to false again changes nothing, runs no effect, and the button does nothing at all.
-        viewportRef.current?.setPaused(false);
+        viewportRef.current?.animation.setPaused(false);
         setAnimationPaused(false);
     };
 
@@ -290,7 +304,7 @@ export function useAnimationTransport({
                 setAnimationPaused(true);
                 return;
             case "resume":
-                viewportRef.current?.setPaused(false);
+                viewportRef.current?.animation.setPaused(false);
                 setAnimationPaused(false);
                 return;
             default:
@@ -328,7 +342,7 @@ export function useAnimationTransport({
     };
 
     const seek = (seconds: number): void => {
-        viewportRef.current?.seekAnimation(seconds);
+        viewportRef.current?.animation.seekAnimation(seconds);
         setPlayhead((current) => ({ ...current, time: seconds }));
     };
 

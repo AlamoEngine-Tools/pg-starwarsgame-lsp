@@ -16,7 +16,10 @@ public enum SchemaOrigin
     /// <summary>The newest release in range, resolved at this start.</summary>
     Release,
 
-    /// <summary>Releases could not be listed; the release cached by an earlier start.</summary>
+    /// <summary>
+    ///     No release in range could be listed; the release cached by an earlier start, if this server
+    ///     reads it.
+    /// </summary>
     CachedRelease,
 
     /// <summary>No release resolvable and none cached; the repository's default branch.</summary>
@@ -31,16 +34,17 @@ public sealed record SchemaLocation(string BaseUrl, string? Tag, SchemaOrigin Or
 
 /// <summary>
 ///     Decides where the schema comes from, in order: an explicit URL; the newest release inside
-///     the supported range; the release cached by an earlier start; the default branch. The last
-///     step keeps a server working before the first release exists and on an offline first start.
+///     the supported range; the release cached by an earlier start, if it is inside the range too;
+///     the default branch. The last step keeps a server working before the first release of its range
+///     exists and on an offline first start.
 /// </summary>
 public sealed class SchemaLocationResolver
 {
-    private readonly SchemaHttpCache _cache;
+    private readonly SchemaCacheStore _cache;
     private readonly ILogger<SchemaLocationResolver> _logger;
     private readonly SchemaReleaseResolver _releases;
 
-    public SchemaLocationResolver(SchemaReleaseResolver releases, SchemaHttpCache cache,
+    public SchemaLocationResolver(SchemaReleaseResolver releases, SchemaCacheStore cache,
         ILogger<SchemaLocationResolver> logger)
     {
         _releases = releases;
@@ -49,13 +53,13 @@ public sealed class SchemaLocationResolver
     }
 
     /// <summary>Base URL of the <c>eaw/</c> folder at a release tag.</summary>
-    public static string TagUrl(string repository, string tag)
+    private static string TagUrl(string repository, string tag)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/tags/{tag}/eaw/";
     }
 
     /// <summary>Base URL of the <c>eaw/</c> folder on the default branch.</summary>
-    public static string BranchUrl(string repository)
+    private static string BranchUrl(string repository)
     {
         return $"https://raw.githubusercontent.com/{repository}/refs/heads/main/eaw/";
     }
@@ -69,14 +73,19 @@ public sealed class SchemaLocationResolver
         if (await _releases.ResolveAsync(repository, ct: ct) is { } release)
             return new SchemaLocation(TagUrl(repository, release.Tag), release.Tag, SchemaOrigin.Release);
 
-        if (_cache.CachedTag is { } cached)
+        // Every release this repository was read from keeps its folder, so the newest one inside the
+        // range is taken. One outside the range was left by a server of another range. This one would
+        // refuse it, where the default branch can be read.
+        var held = _cache.CachedTags(tag => TagUrl(repository, tag));
+        if (SchemaReleaseResolver.NewestInRange(held) is { } cached)
         {
             _logger.LogWarning("Schema releases unavailable; using cached release {Tag}", cached);
             return new SchemaLocation(TagUrl(repository, cached), cached, SchemaOrigin.CachedRelease);
         }
 
-        _logger.LogWarning("No schema release available or cached; using the default branch of {Repository}",
-            repository);
+        _logger.LogWarning(
+            "No schema release inside {Range} available or cached (cached: {Cached}); using the default branch of {Repository}",
+            SchemaVersionGate.SupportedRange, held.Count == 0 ? "none" : string.Join(", ", held), repository);
         return new SchemaLocation(BranchUrl(repository), null, SchemaOrigin.Branch);
     }
 }

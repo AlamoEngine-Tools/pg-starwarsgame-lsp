@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.LSP.Core.Messages;
 
@@ -19,16 +20,24 @@ public sealed class EditBatchComposers(IEnumerable<IEditBatchComposer> composers
     }
 }
 
-/// <summary><c>aet/validateEditBatch</c>: hands the batch to its editor's composer to be checked.</summary>
-public sealed class ValidateEditBatchHandler(EditBatchComposers composers, IMessageCatalog messages)
+/// <summary>
+///     <c>aet/validateEditBatch</c>: hands the batch to its editor's composer to be checked. A batch
+///     from an editor nothing here writes for is a fault of the tool: the answer is the one general
+///     text, and the log names the editor.
+/// </summary>
+public sealed class ValidateEditBatchHandler(
+    EditBatchComposers composers,
+    ILogger<ValidateEditBatchHandler> logger,
+    IMessageCatalog messages)
     : IJsonRpcRequestHandler<ValidateEditBatchParams, ValidateEditBatchResult>
 {
     public Task<ValidateEditBatchResult> Handle(ValidateEditBatchParams request, CancellationToken ct)
     {
-        return composers.For(request.Editor) is { } composer
-            ? composer.ValidateAsync(request.Subject, request.Commands, ct)
-            : Task.FromResult(new ValidateEditBatchResult([],
-                messages.Format("EditBatch_UnknownEditor", request.Editor)));
+        if (composers.For(request.Editor) is { } composer)
+            return composer.ValidateAsync(request.Subject, request.Commands, ct);
+
+        logger.LogWarning("A batch to check came from '{Editor}', an editor nothing here writes for", request.Editor);
+        return Task.FromResult(new ValidateEditBatchResult([], messages.Format("Change_CouldNotBeApplied")));
     }
 }
 
@@ -39,14 +48,18 @@ public sealed class ValidateEditBatchHandler(EditBatchComposers composers, IMess
 public sealed class ApplyEditBatchHandler(
     EditBatchComposers composers,
     EditBatchLayerGuard layers,
+    ILogger<ApplyEditBatchHandler> logger,
     IMessageCatalog messages)
     : IJsonRpcRequestHandler<ApplyEditBatchParams, ApplyEditBatchResult>
 {
     public async Task<ApplyEditBatchResult> Handle(ApplyEditBatchParams request, CancellationToken ct)
     {
         if (composers.For(request.Editor) is not { } composer)
-            return new ApplyEditBatchResult(false,
-                Error: messages.Format("EditBatch_UnknownEditor", request.Editor));
+        {
+            logger.LogWarning("A batch to apply came from '{Editor}', an editor nothing here writes for",
+                request.Editor);
+            return new ApplyEditBatchResult(false, Error: messages.Format("Change_CouldNotBeApplied"));
+        }
 
         var result = await composer.ComposeAsync(request.Subject, request.Commands, ct);
         return result.Success && layers.Objection(result.Edit) is { } objection

@@ -83,7 +83,7 @@ internal sealed class VariantOverrideInlayHintProvider : IXmlInlayHintProvider
 
     /// <summary>
     ///     Mirrors the phrasing of the summary hint on the <c>Variant_Of_Existing_Type</c> line
-    ///     ("inherits 12 · overrides 3 · adds 1"): a verb plus what it acted on.
+    ///     ("inherits 12 - overrides 3 - adds 1"): a verb plus what it acted on.
     /// </summary>
     private static string? Label(EffectiveTag tag, EffectiveObject effective, IMessageCatalog messages)
     {

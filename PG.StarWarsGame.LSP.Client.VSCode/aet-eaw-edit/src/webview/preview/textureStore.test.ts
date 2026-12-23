@@ -106,20 +106,24 @@ function loaderOverAStore(): {
     const made: { disposed: () => number }[] = [];
 
     const viewport: AssetViewport = {
-        applyTranslatedEffect: () => undefined,
-        translatedCoverage: () => ({ translated: 0, total: 0 }),
-        shaderTextureProblems: () => [],
-        applyShaderState: () => undefined,
-        setTexture: (name, texture) => store.set(name, texture),
-        setParticleTexture: () => undefined,
-        setParticleTextureMissing: () => undefined,
-        releaseTexturesExcept: (keep) => {
-            store.retain(keep);
+        materials: {
+            applyTranslatedEffect: () => undefined,
+            translatedCoverage: () => ({ translated: 0, total: 0 }),
+            shaderTextureProblems: () => [],
+            applyShaderState: () => undefined,
+            setTexture: (name, texture) => store.set(name, texture),
+            forgetTranslatedEffects: () => undefined,
         },
-        forgetTranslatedEffects: () => undefined,
-        setHeatStrength: () => undefined,
-        setBloomParameters: () => undefined,
-        uploadTexture: () => undefined,
+        particles: {
+            setParticleTexture: () => undefined,
+            setParticleTextureMissing: () => undefined,
+        },
+        environment: {
+            setHeatStrength: () => undefined,
+            setBloomParameters: () => undefined,
+        },
+        renderer: { initTexture: () => undefined },
+        textures: store,
     };
     const events: AssetLoaderEvents = {
         post: () => undefined,
@@ -226,20 +230,24 @@ describe("the textures a preview keeps", () => {
         const posted: { name: string; have?: string }[] = [];
         const store = new TextureStore();
         const viewport: AssetViewport = {
-            applyTranslatedEffect: () => undefined,
-            translatedCoverage: () => ({ translated: 0, total: 0 }),
-            shaderTextureProblems: () => [],
-            applyShaderState: () => undefined,
-            setTexture: (name, texture) => store.set(name, texture),
-            setParticleTexture: () => undefined,
-            setParticleTextureMissing: () => undefined,
-            releaseTexturesExcept: (keep) => {
-                store.retain(keep);
+            materials: {
+                applyTranslatedEffect: () => undefined,
+                translatedCoverage: () => ({ translated: 0, total: 0 }),
+                shaderTextureProblems: () => [],
+                applyShaderState: () => undefined,
+                setTexture: (name, texture) => store.set(name, texture),
+                forgetTranslatedEffects: () => undefined,
             },
-            forgetTranslatedEffects: () => undefined,
-            setHeatStrength: () => undefined,
-            setBloomParameters: () => undefined,
-            uploadTexture: () => undefined,
+            particles: {
+                setParticleTexture: () => undefined,
+                setParticleTextureMissing: () => undefined,
+            },
+            environment: {
+                setHeatStrength: () => undefined,
+                setBloomParameters: () => undefined,
+            },
+            renderer: { initTexture: () => undefined },
+            textures: store,
         };
         const loader = new PreviewAssetLoader(
             () => viewport,

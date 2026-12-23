@@ -2,6 +2,7 @@
 .vscode-test/**
 src/**
 ui-test/**
+scripts/**
 logs/**
 .gitignore
 .yarnrc
@@ -9,12 +10,14 @@ vsc-extension-quickstart.md
 esbuild.js
 esbuild.test.js
 package-lock.json
-out/localisationEditorViewProvider.js
-out/test/**
-out/test-unit/**
+out/**
+!out/extension.js
+!out/webview/**
+!out/codicons/**
 **/tsconfig.json
 **/eslint.config.mjs
+resources/icons/font/glyphs.json
+resources/icons/font/src/**
 **/*.map
 **/*.ts
 **/*.tsx
-**/.vscode-test.*

@@ -121,7 +121,7 @@ public static class PreviewFireArcs
     ///     the WALK locomotor behaviour answers yes, in <c>LST_WALK_DEPLOYED</c>. Any other locomotor
     ///     with <c>Deploys</c> set is never deployed, so it has no second arc to draw.
     /// </remarks>
-    public static bool CanDeploy(EffectiveObject effective)
+    private static bool CanDeploy(EffectiveObject effective)
     {
         return effective.BoolOf("Deploys")
                && ObjectBehaviors.Has(effective, "WALK_LOCOMOTOR");
@@ -143,7 +143,7 @@ public static class PreviewFireArcs
     ///         skip the check that reads it.
     ///     </para>
     /// </remarks>
-    public static bool FiresForward(EffectiveObject effective)
+    private static bool FiresForward(EffectiveObject effective)
     {
         return effective.BoolOf("Fires_Forward");
     }
@@ -246,7 +246,7 @@ public static class PreviewFireArcs
     ///     The defaults double to 720 and 360; both mean "everything", and a full angle cannot
     ///     usefully exceed 360, so the clamp discards nothing.
     /// </remarks>
-    public static float FullAngle(float halfAngleDegrees)
+    private static float FullAngle(float halfAngleDegrees)
     {
         return Math.Min(halfAngleDegrees * 2f, FullTurnDegrees);
     }

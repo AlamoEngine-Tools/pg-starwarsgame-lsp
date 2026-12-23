@@ -4,7 +4,7 @@
 namespace PG.StarWarsGame.LSP.Core.Assets;
 
 /// <summary>
-///     Merged (baseline ∪ workspace) catalog of game-asset file paths, used for existence
+///     Merged (baseline + workspace) catalog of game-asset file paths, used for existence
 ///     validation and completion of <c>textureFile</c>, <c>modelFile</c>, <c>audioFile</c> and
 ///     <c>mapFile</c> references. Paths are normalised (lowercase, forward-slash) and matched
 ///     case-insensitively.

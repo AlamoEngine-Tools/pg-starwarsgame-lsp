@@ -1,0 +1,79 @@
+[
+  {
+    "word": "server",
+    "reason": "The Lua debug server is the game's own, and the text says how to start it.",
+    "texts": {
+      "package.nls.json": [
+        "debugger.eaw-lua.launch.program.description",
+        "debugger.eaw-lua.snippet.attach.description"
+      ],
+      "ServerMessages.resx": [
+        "LuaDebugAdapter_GameDidNotAnswerWithin",
+        "LuaDebugConnection_GameAtDidNotComplete"
+      ]
+    }
+  },
+  {
+    "word": "server",
+    "reason": "A setting for those who build the server names the program it starts.",
+    "texts": {
+      "package.nls.json": [
+        "config.lsp.executable.markdownDescription",
+        "config.lsp.devMode.enabled.markdownDescription",
+        "config.lsp.debug.waitForDebugger.markdownDescription"
+      ]
+    }
+  },
+  {
+    "word": "LSP",
+    "reason": "The trace setting names the protocol it traces.",
+    "texts": {
+      "package.nls.json": [
+        "config.lsp.debug.trace.server.markdownDescription"
+      ]
+    }
+  },
+  {
+    "word": "baseline",
+    "reason": "The setting ids carry the word, so the settings are where it is explained.",
+    "texts": {
+      "package.nls.json": [
+        "config.lsp.source.baseline.type.markdownDescription",
+        "config.lsp.source.baseline.url.markdownDescription",
+        "config.lsp.source.baseline.localPath.markdownDescription"
+      ]
+    }
+  },
+  {
+    "word": "index",
+    "reason": "The address is that of the schema's index file.",
+    "texts": {
+      "package.nls.json": [
+        "config.lsp.schema.url.markdownDescription"
+      ]
+    }
+  },
+  {
+    "word": "index",
+    "reason": "A bone's index is its number in the model, and the word of the model format.",
+    "texts": {
+      "bundle.l10n.json": [
+        "Index",
+        "'{0}' has no bone '{1}' (index {2}), so nothing can attach to it."
+      ],
+      "ServerMessages.resx": [
+        "PreviewScene_AnimationSkeletonDiffers"
+      ]
+    }
+  },
+  {
+    "word": "layer",
+    "reason": "An MPEG layer is the audio format's own name.",
+    "texts": {
+      "bundle.l10n.json": [
+        "MPEG Layer III",
+        "MPEG-{0} Layer {1}"
+      ]
+    }
+  }
+]

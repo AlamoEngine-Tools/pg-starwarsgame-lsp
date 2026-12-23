@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AET.Modinfo.Spec;
+using JetBrains.Annotations;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Persistence;
@@ -114,9 +115,13 @@ public sealed class ModProjectLoader
         var declaredType = (string?)document["_type"];
         var declaredVersion = (string?)document["_typeVersion"];
         if (PgprojFormat.Check(declaredVersion, declaredType, _messages) is { CanLoad: false } refusal)
+        {
+            if (refusal.Detail is { } detail)
+                _logger.LogWarning("Project file '{Path}' is refused: {Detail}", path, detail);
             throw new ModProjectLoadException(
                 _messages.Format("ModProject_CouldNotLoadModProject12", fileName, refusal.Message),
                 problem: ProjectProblem.UnsupportedVersion);
+        }
 
         document = BringForward(document, declaredVersion, path, fileName, offer);
 
@@ -187,7 +192,10 @@ public sealed class ModProjectLoader
             references.Add(new ProjectReference(NormalizePath(raw)));
         }
 
-        return new ModProjectFile(name, modinfo, directories, references, game, localisation, icons);
+        return new ModProjectFile(name, modinfo, directories, references, game, localisation, icons)
+        {
+            TextHash = ContentHasher.Hash(text)
+        };
     }
 
     // Required: the migration writes it into every older file, and a file that predates the version
@@ -390,13 +398,23 @@ public sealed class ModProjectLoader
         // A nested object this build cannot place was written by a newer one: the same answer as a
         // newer project, so the author is told to update rather than that the file is broken.
         if (migration.Outcome == TypeMigrationOutcome.RefusedNewer)
+        {
+            _logger.LogWarning("Project file '{Path}' was written by a newer version: {Detail}", path,
+                migration.Failure);
             throw new ModProjectLoadException(
-                _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure),
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName,
+                    _messages.Format("PgprojFormat_WrittenByNewerVersion")),
                 problem: ProjectProblem.UnsupportedVersion);
+        }
 
         if (migration.Document is not JsonObject migrated)
+        {
+            _logger.LogWarning("Project file '{Path}' cannot be read: {Detail}", path,
+                migration.Failure ?? "it is no JSON object after its migrations");
             throw new ModProjectLoadException(
-                _messages.Format("ModProject_CouldNotLoadModProject2", fileName, migration.Failure));
+                _messages.Format("ModProject_CouldNotLoadModProject12", fileName,
+                    _messages.Format("PgprojFormat_NotAProjectFile")));
+        }
 
         migrated["_type"] = PgprojFormat.TypeName;
         migrated["_typeVersion"] = PgprojFormat.Current.ToString();
@@ -461,12 +479,14 @@ public sealed class ModProjectLoader
 
     // The shapes below are filled by System.Text.Json; their setters have no caller in the code.
     // ReSharper disable UnusedAutoPropertyAccessor.Local
+    [PublicAPI]
     private sealed class IconsDto
     {
         public string? MegaTexture { get; init; }
         public IReadOnlyList<string>? SourceRoots { get; init; }
     }
 
+    [PublicAPI]
     private sealed class DirectoryMapDto
     {
         public IReadOnlyList<string>? Xml { get; init; }
@@ -477,11 +497,13 @@ public sealed class ModProjectLoader
         public IReadOnlyList<string>? StoryDialog { get; init; }
     }
 
+    [PublicAPI]
     private sealed class ProjectReferenceDto
     {
         public string? Path { get; init; }
     }
 
+    [PublicAPI]
     private sealed class LocalisationDto
     {
         public string? Type { get; init; }
@@ -489,6 +511,7 @@ public sealed class ModProjectLoader
         public CreditsDto? Credits { get; init; }
     }
 
+    [PublicAPI]
     private sealed class CreditsDto
     {
         public string? Detection { get; init; }

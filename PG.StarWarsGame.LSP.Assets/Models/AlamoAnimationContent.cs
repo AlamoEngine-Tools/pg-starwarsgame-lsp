@@ -76,9 +76,6 @@ public sealed record AlamoAnimationContent(
     IReadOnlyList<AlamoAnimationBone> Bones,
     int FormatVersion)
 {
-    /// <summary>The animation's period in seconds, excluding the duplicated final frame.</summary>
-    public float Duration => Fps > 0 ? Math.Max(0, FrameCount - 1) / Fps : 0f;
-
     /// <summary>
     ///     The model bone that track <paramref name="track" /> drives: the one after it, because the
     ///     root has no track.
@@ -154,9 +151,11 @@ public sealed record AlamoAnimationContent(
             var name = Bones[track].Name;
 
             if (bone >= modelBoneNames.Count)
+                // l10n-exempt: the preview writes this to the log only
                 return $"it drives bone {bone} ('{name}') and the model has {modelBoneNames.Count}";
 
             if (!string.Equals(modelBoneNames[bone], name, StringComparison.OrdinalIgnoreCase))
+                // l10n-exempt: the preview writes this to the log only
                 return $"bone {bone} is '{name}' here and '{modelBoneNames[bone]}' on the model";
         }
 

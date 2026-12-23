@@ -72,6 +72,26 @@ public sealed class EngineNumberTest
         Assert.False(EngineNumber.TryParseInt(text, out _));
     }
 
+    [Theory]
+    [InlineData("3", 3u)]
+    [InlineData(" 4294967295 ", uint.MaxValue)]
+    public void TryParseUInt_reads_a_whole_number_without_a_minus(string text, uint expected)
+    {
+        using var culture = MachineCulture.Use("sv-SE");
+        Assert.True(EngineNumber.TryParseUInt(text, out var value));
+        Assert.Equal(expected, value);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("3.0")]
+    [InlineData("3f")]
+    [InlineData(null)]
+    public void TryParseUInt_refuses_a_minus_a_fraction_and_a_suffix(string? text)
+    {
+        Assert.False(EngineNumber.TryParseUInt(text, out _));
+    }
+
     /// <summary>The game converts with atof: leading blanks skipped, the number taken, the rest ignored.</summary>
     [Theory]
     [InlineData("1.5", 1.5f)]

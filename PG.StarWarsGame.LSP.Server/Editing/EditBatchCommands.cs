@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using PG.StarWarsGame.LSP.Core.Messages;
@@ -11,11 +12,12 @@ namespace PG.StarWarsGame.LSP.Server.Editing;
 public static class EditBatchCommands
 {
     /// <summary>
-    ///     The commands as <typeparamref name="TCommand" />s, in order.
+    ///     The commands as <typeparamref name="TCommand" />s, in order. Commands that are not of that
+    ///     shape are a fault of the tool: the answer is the one general text, and the log has the reason.
     /// </summary>
-    /// <returns>Null when they were read; otherwise the message saying they could not be.</returns>
+    /// <returns>Null when they were read; otherwise the text that says the change was not applied.</returns>
     public static string? Read<TCommand>(
-        JArray? commands, IMessageCatalog messages, out IReadOnlyList<TCommand> read)
+        JArray? commands, IMessageCatalog messages, ILogger logger, out IReadOnlyList<TCommand> read)
     {
         read = [];
         if (commands is null) return null;
@@ -27,7 +29,8 @@ public static class EditBatchCommands
         }
         catch (JsonException ex)
         {
-            return messages.Format("EditBatch_CommandsUnreadable", ex.Message);
+            logger.LogWarning(ex, "The staged changes could not be read as {Command}", typeof(TCommand).Name);
+            return messages.Format("Change_CouldNotBeApplied");
         }
     }
 }

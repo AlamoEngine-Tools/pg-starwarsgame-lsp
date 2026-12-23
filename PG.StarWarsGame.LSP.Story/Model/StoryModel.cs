@@ -6,10 +6,7 @@ using PG.StarWarsGame.LSP.Core.Messages;
 namespace PG.StarWarsGame.LSP.Story.Model;
 
 /// <summary>A 0-based source span, possibly crossing lines.</summary>
-public sealed record StorySourceRange(int StartLine, int StartColumn, int EndLine, int EndColumn)
-{
-    public static readonly StorySourceRange None = new(-1, -1, -1, -1);
-}
+public sealed record StorySourceRange(int StartLine, int StartColumn, int EndLine, int EndColumn);
 
 /// <summary>A single value token with its exact source span (rename/diagnostics anchor).</summary>
 public sealed record StoryToken(string Text, StorySourceRange Range);
@@ -38,14 +35,20 @@ public sealed record StoryEvent
     public required string Name { get; init; }
     public required StorySourceRange NameRange { get; init; }
 
-    /// <summary>Span of the whole <c>&lt;Event&gt;…&lt;/Event&gt;</c> element.</summary>
+    /// <summary>Span of the whole <c>&lt;Event&gt;...&lt;/Event&gt;</c> element.</summary>
     public required StorySourceRange Range { get; init; }
 
     public string? EventType { get; init; }
+
+    // ReSharper disable once UnusedAutoPropertyAccessor.Global - the model keeps every tag an event declares.
     public string? EventFilter { get; init; }
+
+    /// <summary>Every occurrence of an event param: the game adds each one's names to the list.</summary>
     public IReadOnlyList<StoryParamSlot> EventParams { get; init; } = [];
 
     public string? RewardType { get; init; }
+
+    /// <summary>One slot per reward param, the occurrence the game keeps.</summary>
     public IReadOnlyList<StoryParamSlot> RewardParams { get; init; } = [];
 
     /// <summary>OR of AND-lines: the event arms when any one group's events have all fired.</summary>
@@ -56,6 +59,17 @@ public sealed record StoryEvent
 
     public string? StoryDialog { get; init; }
     public int? StoryChapter { get; init; }
+
+    /// <summary>
+    ///     What an event param holds: the text of each occurrence in document order, joined by a
+    ///     space, or null when none is written. How an event reads a number from a list of more than
+    ///     one entry is not measured; read as a number, the joined text gives the first entry's.
+    /// </summary>
+    public string? EventParam(int position)
+    {
+        var values = EventParams.Where(p => p.Position == position).Select(p => p.RawValue).ToList();
+        return values.Count == 0 ? null : string.Join(' ', values);
+    }
 
     /// <summary>Every child element in document order (original casing, trimmed values).</summary>
     public IReadOnlyList<StoryEventTag> Tags { get; init; } = [];

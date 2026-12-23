@@ -29,7 +29,7 @@ export async function clips(): Promise<string[]> {
     return browser.execute(
         () =>
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (window as any).aetDebugViewport.animationNames as string[],
+            (window as any).aetDebugViewport.animation.animationNames as string[],
     );
 }
 

@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<CloakUnits>
+<!-- The hull has a BaseMesh, a stealth part and parts named for neither. Both cloaks turn it blue and see-through:
+     every shipped cloak on such a hull is opaque white, which shows no fade. -->
+<SpaceUnit Name="Prv_Cloak_Stealth">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Prv_cloak.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<HardPoints>HP_Prv_Cloak_Gun</HardPoints>
+<Unit_Abilities_Data SubObjectList="Yes">
+<Unit_Ability>
+<Type>STEALTH</Type>
+<GUI_Activated_Ability_Name>Prv_Stealth</GUI_Activated_Ability_Name>
+</Unit_Ability>
+</Unit_Abilities_Data>
+<Abilities SubObjectList="Yes">
+<Stealth_Ability Name="Prv_Stealth">
+<Activation_Style>User_Input</Activation_Style>
+<Stealth_Color>51, 51, 255, 102</Stealth_Color>
+<Stealth_Transition_Time>.5</Stealth_Transition_Time>
+</Stealth_Ability>
+</Abilities>
+</SpaceUnit>
+<SpaceUnit Name="Prv_Cloak_Force">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Prv_cloak.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<HardPoints>HP_Prv_Cloak_Gun</HardPoints>
+<Unit_Abilities_Data SubObjectList="Yes">
+<Unit_Ability>
+<Type>FORCE_CLOAK</Type>
+<GUI_Activated_Ability_Name>Prv_Force_Cloak</GUI_Activated_Ability_Name>
+</Unit_Ability>
+</Unit_Abilities_Data>
+<Abilities SubObjectList="Yes">
+<Force_Cloak_Ability Name="Prv_Force_Cloak">
+<Activation_Style>User_Input</Activation_Style>
+<Force_Cloak_Color>51, 51, 255, 102</Force_Cloak_Color>
+<Force_Cloak_Transition_In_Secs>.5</Force_Cloak_Transition_In_Secs>
+</Force_Cloak_Ability>
+</Abilities>
+</SpaceUnit>
+<!-- A model with neither part. -->
+<SpaceUnit Name="Prv_Cloak_Partless">
+<Text_ID>TEXT_NONE</Text_ID>
+<Space_Model_Name>Prv_cloak_gun.alo</Space_Model_Name>
+<Scale_Factor>1.0</Scale_Factor>
+<Unit_Abilities_Data SubObjectList="Yes">
+<Unit_Ability>
+<Type>STEALTH</Type>
+<GUI_Activated_Ability_Name>Prv_Partless_Stealth</GUI_Activated_Ability_Name>
+</Unit_Ability>
+</Unit_Abilities_Data>
+<Abilities SubObjectList="Yes">
+<Stealth_Ability Name="Prv_Partless_Stealth">
+<Activation_Style>User_Input</Activation_Style>
+<Stealth_Color>255, 255, 255, 255</Stealth_Color>
+<Stealth_Transition_Time>.5</Stealth_Transition_Time>
+</Stealth_Ability>
+</Abilities>
+</SpaceUnit>
+</CloakUnits>

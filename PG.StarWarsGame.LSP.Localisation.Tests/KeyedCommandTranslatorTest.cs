@@ -58,6 +58,47 @@ public sealed class KeyedCommandTranslatorTest
         Assert.Empty(Translate(Document("TEXT_A", "TEXT_B")));
     }
 
+    // ── a batch the grid cannot have built ─────────────────────────────────────
+
+    /// <summary>
+    ///     The translation grid sends no positional command, so one that arrives is a fault of the tool:
+    ///     the answer is the one general text, and what was wrong goes back beside it for the log.
+    /// </summary>
+    [Fact]
+    public void ACommandOfAnotherVocabulary_AnswersTheOneTextWithTheKindForTheLog()
+    {
+        var result = KeyedCommandTranslator.Translate(
+            Document("TEXT_A"), [new LocKeyedCommandDto("moveRow", "TEXT_A")], Hashing(), TestCatalogues.English);
+
+        Assert.False(result.Success);
+        Assert.Equal(0, result.FailedIndex);
+        Assert.Equal("The change could not be applied. Reload the file and try again.", result.Error);
+        Assert.Contains("moveRow", result.Detail);
+    }
+
+    [Fact]
+    public void AChangeWithoutAKey_AnswersTheOneTextWithTheReasonForTheLog()
+    {
+        var result = KeyedCommandTranslator.Translate(
+            Document("TEXT_A"), [new LocKeyedCommandDto("setValue", Language: "ENGLISH", Value: "x")], Hashing(),
+            TestCatalogues.English);
+
+        Assert.False(result.Success);
+        Assert.Equal("The change could not be applied. Reload the file and try again.", result.Error);
+        Assert.Contains("no key", result.Detail);
+    }
+
+    /// <summary>A refusal the author can act on carries nothing for the log.</summary>
+    [Fact]
+    public void ARefusalTheAuthorCanActOn_CarriesNoDetail()
+    {
+        var result = KeyedCommandTranslator.Translate(
+            Document("TEXT_A"), [SetValue("TEXT_GONE", "x")], Hashing(), TestCatalogues.English);
+
+        Assert.False(result.Success);
+        Assert.Null(result.Detail);
+    }
+
     [Fact]
     public void SetValue_ResolvesToTheRowHoldingTheKey()
     {
@@ -184,6 +225,7 @@ public sealed class KeyedCommandTranslatorTest
             TestCatalogues.English);
 
         Assert.False(result.Success);
+        Assert.Equal("A key is required.", result.Error);
     }
 
     [Fact]
@@ -320,16 +362,6 @@ public sealed class KeyedCommandTranslatorTest
         var command = Assert.Single(commands);
         Assert.Equal("addLanguage", command.Kind);
         Assert.Equal("FRENCH", command.Language);
-    }
-
-    [Fact]
-    public void UnknownKind_Fails()
-    {
-        var result = KeyedCommandTranslator.Translate(
-            Document("TEXT_A"), [new LocKeyedCommandDto("moveRow", "TEXT_A")], Hashing(), TestCatalogues.English);
-
-        Assert.False(result.Success);
-        Assert.Contains("moveRow", result.Error);
     }
 
     /// <summary>

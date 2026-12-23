@@ -44,6 +44,11 @@ public sealed record LocKeyedCommandDto(
 /// </param>
 /// <param name="FailedIndex">0-based position of the offending command in the batch.</param>
 /// <param name="Error">What went wrong, phrased for the user.</param>
+/// <param name="Detail">
+///     What the log gets when the batch is one the grid cannot have built - a command of another
+///     vocabulary, a change without its key. <see cref="Error" /> is then the one general text. Null
+///     for a refusal the author can act on.
+/// </param>
 /// <param name="ResultingKeys">
 ///     The keys the file will hold once the batch lands, in row order. Lets the validator inspect
 ///     the outcome without composing the file and parsing it back - which is also what makes a
@@ -54,7 +59,8 @@ public sealed record KeyedTranslationResult(
     IReadOnlyList<LocEditCommandDto>? Commands = null,
     int? FailedIndex = null,
     string? Error = null,
-    IReadOnlyList<string>? ResultingKeys = null)
+    IReadOnlyList<string>? ResultingKeys = null,
+    string? Detail = null)
 {
     public static KeyedTranslationResult Ok(
         IReadOnlyList<LocEditCommandDto> commands, IReadOnlyList<string> resultingKeys)
@@ -62,8 +68,8 @@ public sealed record KeyedTranslationResult(
         return new KeyedTranslationResult(true, commands, ResultingKeys: resultingKeys);
     }
 
-    public static KeyedTranslationResult Fail(int commandIndex, string error)
+    public static KeyedTranslationResult Fail(int commandIndex, string error, string? detail = null)
     {
-        return new KeyedTranslationResult(false, null, commandIndex, error);
+        return new KeyedTranslationResult(false, null, commandIndex, error, Detail: detail);
     }
 }

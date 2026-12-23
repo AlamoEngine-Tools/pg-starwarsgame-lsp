@@ -5,11 +5,13 @@ import type { ChildProcess } from "child_process";
 import type * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 
+import type { FileChangeBatch } from "./lsp/fileChangeBatch";
 import type { LspGateway } from "./lsp/lspGateway";
 import type {
     ClientSpec,
     ClientState,
     LoadingPhase,
+    WorkspaceValidation,
 } from "./projectClientPlan";
 
 /**
@@ -35,6 +37,8 @@ export interface ProjectClient {
     phase?: LoadingPhase;
     /** The line the bar shows in place of the phase for a moment, when a phase drew one. */
     gag?: string;
+    /** How far this server is with a validation of its whole workspace, while one runs. */
+    validation?: WorkspaceValidation;
     /**
      * This server's watchers over directories outside the workspace folders.
      *
@@ -46,6 +50,12 @@ export interface ProjectClient {
      * client is constructed, long before the server has resolved which projects exist.
      */
     dependencyWatchers: vscode.Disposable[];
+    /**
+     * The file events forwarded to this server by hand, collected and sent as one notification:
+     * those of {@link dependencyWatchers}, and with several projects those of the window's shared
+     * watchers. Disposed with the client.
+     */
+    fileChanges: FileChangeBatch;
     /** Disposed with the client: a project's own trace channel, when it has one. */
     owned: vscode.Disposable[];
 }

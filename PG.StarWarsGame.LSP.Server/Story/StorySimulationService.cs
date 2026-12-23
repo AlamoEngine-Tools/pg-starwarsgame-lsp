@@ -103,15 +103,14 @@ public sealed class StorySimulationService(
     private const int LogTail = 200;
     private const string Won = "won";
     private const string Lost = "lost";
-    private readonly object _gate = new();
-    private readonly IMessageCatalog _messages = messages;
+    private readonly Lock _gate = new();
     private readonly Dictionary<StorySimKey, Session> _sessions = new();
 
     public (StorySimStateDto? State, string? Error) Start(StorySimKey key, StorySimOptions? options = null)
     {
         var model = modelService.GetCampaignModel(key.Campaign, key.Faction);
         if (model is null)
-            return (null, _messages.Format("StorySimService_WasNotFound", key.Model));
+            return (null, messages.Format("StorySimService_WasNotFound", key.Model));
 
         var toNotify = new List<StorySimKey> { key };
         Session session;
@@ -126,7 +125,7 @@ public sealed class StorySimulationService(
                     toNotify.Add(battleKey);
                 }
 
-                var simulator = new StorySimulator(model, schema, symbols, _messages, null, options);
+                var simulator = new StorySimulator(model, schema, symbols, messages, null, options);
                 session = new Session(key, simulator, simulator.Start(), CollectLuaNotifications(model.LuaScripts),
                     ImmutableList<SimCommand>.Empty, StorySimBreakpoints.None, model.LuaMachines, model.Battles)
                 {
@@ -141,15 +140,15 @@ public sealed class StorySimulationService(
             {
                 var battle = model.Battles.FirstOrDefault(b => b.Key == key.Scope);
                 if (battle is null)
-                    return (null, _messages.Format("StorySimService_NotBattle", key.Scope, key.Model));
+                    return (null, messages.Format("StorySimService_NotBattle", key.Scope, key.Model));
                 if (RunningBattle(key.Model, key) is { } running)
-                    return (null, _messages.Format("StorySimService_BattleStillRunningResolveFirst", running.Label));
+                    return (null, messages.Format("StorySimService_BattleStillRunningResolveFirst", running.Label));
 
                 // The battle starts where the galaxy stands: its flags and its world, as the game
                 // hands a tactical mission the campaign state, and under the galaxy's options.
                 // Without a galactic session it runs on its own from the campaign seed.
                 _sessions.TryGetValue(key.Galactic, out var galactic);
-                var simulator = new StorySimulator(model, schema, symbols, _messages, key.Scope,
+                var simulator = new StorySimulator(model, schema, symbols, messages, key.Scope,
                     OptionsOf(galactic) ?? options);
                 var seedFlags = galactic?.Snapshot.Runtime.Flags;
                 var seedWorld = galactic?.Snapshot.Runtime.World;
@@ -260,11 +259,11 @@ public sealed class StorySimulationService(
         lock (_gate)
         {
             if (!_sessions.TryGetValue(key, out var session))
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key));
             if (Refusal(session) is { } refusal)
                 return (null, refusal);
             if (tick < 0 || tick > session.Snapshot.Tick)
-                return (null, _messages.Format("StorySimService_TickOutsideRun", tick, session.Snapshot.Tick));
+                return (null, messages.Format("StorySimService_TickOutsideRun", tick, session.Snapshot.Tick));
             next = Replay(session, tick);
             _sessions[key] = next;
 
@@ -296,7 +295,7 @@ public sealed class StorySimulationService(
         lock (_gate)
         {
             if (!_sessions.TryGetValue(key, out var session))
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key));
             next = session with
             {
                 Breakpoints = new StorySimBreakpoints(
@@ -315,7 +314,7 @@ public sealed class StorySimulationService(
         lock (_gate)
         {
             if (!_sessions.TryGetValue(key, out var session))
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key));
             // Not a command in the log: the option is the session's, so a seek or a restart keeps it.
             next = session with
             {
@@ -342,12 +341,12 @@ public sealed class StorySimulationService(
         lock (_gate)
         {
             if (!_sessions.TryGetValue(key.Galactic, out var galactic))
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key.Model));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key.Model));
             var resolved = galactic.Commands.Any(c => c.Kind == SimCommandKind.Battle
                                                       && string.Equals(c.Text, battleSession.Scope,
                                                           StringComparison.OrdinalIgnoreCase));
             if (!resolved || !galactic.RetryPoints.TryGetValue(battleSession.Scope!, out var point))
-                return (null, _messages.Format("StorySimService_BattleHasNoOutcomeRetry", battleKey));
+                return (null, messages.Format("StorySimService_BattleHasNoOutcomeRetry", battleKey));
             next = galactic with
             {
                 Snapshot = point.Snapshot, Commands = point.Commands,
@@ -372,7 +371,7 @@ public sealed class StorySimulationService(
             _sessions.TryGetValue(key.Galactic, out var galactic);
             _sessions.TryGetValue(battleSession, out var battle);
             if (galactic is null && battle is null)
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key.Model));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key.Model));
             // A resolved session of a mission the galaxy has since linked again is the old attempt.
             if (battle?.Outcome is not null && galactic is not null
                                             && !ResolvedBattles(galactic).ContainsKey(battleSession.Scope!))
@@ -383,11 +382,11 @@ public sealed class StorySimulationService(
             }
 
             if (battle?.Outcome is not null)
-                return (null, _messages.Format("StorySimService_BattleAlready", battle.Label, battle.Outcome));
+                return (null, messages.Format("StorySimService_BattleAlready", battle.Label, battle.Outcome));
             var model = modelService.GetCampaignModel(key.Campaign, key.Faction);
             var label = model?.Battles.FirstOrDefault(b => b.Key == battleSession.Scope)?.Label;
             if (label is null)
-                return (null, _messages.Format("StorySimService_NotBattle", battleKey, key.Model));
+                return (null, messages.Format("StorySimService_NotBattle", battleKey, key.Model));
 
             var kind = won ? StoryWorldChangeKind.BattleWon : StoryWorldChangeKind.BattleLost;
             var faction = model!.Faction;
@@ -412,7 +411,7 @@ public sealed class StorySimulationService(
             }
             else
             {
-                var implicitSim = new StorySimulator(model, schema, symbols, _messages, battleSession.Scope,
+                var implicitSim = new StorySimulator(model, schema, symbols, messages, battleSession.Scope,
                     OptionsOf(galactic));
                 seed = galactic?.Snapshot.Runtime.Flags ?? StoryRuntimeState.Initial.Flags;
                 ended = Apply(implicitSim, implicitSim.Start(seed, galactic?.Snapshot.Runtime.World), outcome,
@@ -463,7 +462,7 @@ public sealed class StorySimulationService(
         lock (_gate)
         {
             if (!_sessions.TryGetValue(key, out var session))
-                return (null, _messages.Format("StorySimService_NoSimulationRunning", key));
+                return (null, messages.Format("StorySimService_NoSimulationRunning", key));
             if (Refusal(session) is { } refusal)
             {
                 // Running to the next decision is not a command that can fail while a battle holds
@@ -491,14 +490,14 @@ public sealed class StorySimulationService(
     private string? Refusal(Session session)
     {
         if (session.Outcome is not null)
-            return _messages.Format("StorySimService_BattleRestartRunAgain", session.Label, session.Outcome);
+            return messages.Format("StorySimService_BattleRestartRunAgain", session.Label, session.Outcome);
         if (session.Key.IsGalactic && RunningBattle(session.Key.Model, null) is { } running)
-            return _messages.Format("StorySimService_GalaxyPausedBattleRunning", running.Label);
+            return messages.Format("StorySimService_GalaxyPausedBattleRunning", running.Label);
         // The fight was chosen but the battle's panel is not up yet: the tactical mode is loading
         // and the galactic story is already frozen.
         if (session.Key.IsGalactic && session.Snapshot.Runtime.World is
                 { PendingBattle: { } pending, PendingBattleChoice: StoryBattleChoice.Fight })
-            return _messages.Format("StorySimService_GalaxyPausedBattleStarting",
+            return messages.Format("StorySimService_GalaxyPausedBattleStarting",
                 session.Battles.FirstOrDefault(b => b.Key == pending)?.Label ?? pending);
         return null;
     }
@@ -590,7 +589,6 @@ public sealed class StorySimulationService(
         return session is null ? null : new StorySimOptions(session.Snapshot.AssumeMediaCompletes);
     }
 
-    /// <summary>The battles a galactic log has resolved, last word per battle. </summary>
     /// <summary>
     ///     The battles the galaxy has an outcome on the books for, from its world: a resolution
     ///     records it, a seek replays it, and a new link of the same mission clears it.
@@ -638,7 +636,6 @@ public sealed class StorySimulationService(
             true,
             snapshot.Tick,
             snapshot.Clock,
-            StorySimulator.ClockStepSeconds,
             snapshot.Runtime.Flags
                 .OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(kvp => new StorySimFlagDto(kvp.Key, kvp.Value))
@@ -706,7 +703,7 @@ public sealed class StorySimulationService(
                 .ThenBy(u => u.Owner, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(u => u.Type, StringComparer.OrdinalIgnoreCase)
                 .Select(u => new StorySimUnitDto(u.Type, u.Owner, u.Planet, u.Count)).ToList(),
-            Pairs(world.Tech), Pairs(world.Credits), world.Era, Pairs(world.Counters),
+            Pairs(world.Tech), Pairs(world.Credits), world.Era,
             world.Objectives.OrderBy(o => o, StringComparer.OrdinalIgnoreCase).ToList());
     }
 

@@ -6,8 +6,9 @@ using PG.StarWarsGame.LSP.Core.Workspace;
 
 namespace PG.StarWarsGame.LSP.Localisation;
 
-// One project layer's own translation database (before it's flattened into the merged
-// first-match-wins index). Lets consumers that need to reason about a *specific* file's
-// dependency chain - the "Inherited" overlay, DAT export - merge only the layers below a given
-// rank, rather than the single shipped-baseline-only view.
+// One project layer and its own translation database, before it is flattened into the merged
+// first-match-wins index. The database holds the configured language only, which is what the
+// index reads: a file's inherited text, which the grid and the DAT export need in every language,
+// reads the layers' files again (the server's InheritedLocalisationText) and takes only the layer
+// from here.
 public sealed record LocalisationLayerEntry(ProjectLayer Layer, IKeyedTranslationDatabase Database);

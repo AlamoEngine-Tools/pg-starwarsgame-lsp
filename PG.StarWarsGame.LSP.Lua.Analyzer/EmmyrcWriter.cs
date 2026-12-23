@@ -16,7 +16,7 @@ public static class EmmyrcWriter
     ///     2 EaW and 6 FoC scripts are Windows-1252, and the default UTF-8 drops them without a word
     ///     (measured). One encoding per configuration, so the one every vanilla file reads in.
     /// </summary>
-    public const string Encoding = "windows-1252";
+    private const string Encoding = "windows-1252";
 
     /// <param name="layers">The project's layers; the highest rank is the leaf.</param>
     /// <param name="stubDirectory">The directory holding the engine's ---@meta stubs, when known.</param>

@@ -8,10 +8,6 @@ namespace PG.StarWarsGame.LSP.Server.Project;
 
 public interface IModProjectReloadService
 {
-    // The asset roots resolved by the most recent successful load. Consumed by the watched-files
-    // handler to re-glob loose asset files when one changes on disk. Null until the first load.
-    IReadOnlyList<string>? LastAssetRoots { get; }
-
     // The workspace configuration resolved by the most recent successful load. Null until the
     // first successful load that finds a .pgproj.
     WorkspaceConfiguration? LastWorkspaceConfig { get; }
@@ -54,8 +50,32 @@ public interface IModProjectReloadService
     // (logged) when no .pgproj is found, since the project file is the only directory source.
     Task LoadAsync(IEnumerable<string> workspaceRoots, CancellationToken ct);
 
-    // Re-load using the workspace roots from the last LoadAsync call. Called on .pgproj file change.
+    // Re-load using the workspace roots from the last LoadAsync call, whatever the project files hold:
+    // the reload of a command, and of a change to the load order. One load runs at a time, and
+    // everything asked for while one runs is answered by one more.
     Task ReloadAsync(CancellationToken ct);
+
+    /// <summary>
+    ///     The watcher's reload: runs when one of the given project files no longer holds the text the
+    ///     last load read from it, and asks for nothing when all of them do.
+    /// </summary>
+    /// <remarks>
+    ///     A command that writes the project file reloads itself, and the watcher reports that same
+    ///     write afterwards - usually while the command's reload still runs. The comparison is
+    ///     therefore made when this request's turn comes, after the load in front of it has recorded
+    ///     what it read.
+    ///     <para>
+    ///         Defaults to an unconditional reload, so a test stub of this interface that counts
+    ///         reloads keeps counting the watcher's.
+    ///     </para>
+    /// </remarks>
+    /// <returns>Whether a reload ran.</returns>
+    async Task<bool> ReloadIfProjectFilesChangedAsync(IReadOnlyCollection<string> projectFiles,
+        CancellationToken ct)
+    {
+        await ReloadAsync(ct);
+        return true;
+    }
 
     // Re-runs only the localisation load against the last resolved WorkspaceConfiguration - skips
     // the full XML/Lua/asset/bone/enum rescan. For frequent, localisation-only triggers (grid

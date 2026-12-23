@@ -57,7 +57,7 @@ export function AnimationTile({
             title={
                 goesOver
                     ? l10n.t(
-                          "Play {0} over the current clip, as the game does",
+                          "Play {0} over the current animation, as the game does",
                           action.label,
                       )
                     : several

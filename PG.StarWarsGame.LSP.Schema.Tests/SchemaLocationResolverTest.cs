@@ -17,16 +17,18 @@ public sealed class SchemaLocationResolverTest
 {
     private const string Repository = "AlamoEngine-Tools/eaw-schema";
 
-    private static SchemaHttpCache EmptyCache()
+    private static SchemaCacheStore EmptyCache()
     {
-        return new SchemaHttpCache(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
-            NullLogger<SchemaHttpCache>.Instance);
+        return new SchemaCacheStore(new FileHelper(new MockFileSystem()), new NullCrossProcessLock(),
+            NullLogger<SchemaCacheStore>.Instance);
     }
 
-    private static SchemaHttpCache CacheWithTag(string tag)
+    /// <summary>A cache holding these releases of <paramref name="repository" />, each in its folder.</summary>
+    private static SchemaCacheStore CacheWithTags(string repository, params string[] tags)
     {
         var cache = EmptyCache();
-        cache.Update("{}", [], tag: tag);
+        foreach (var tag in tags)
+            cache.For(tag, $"https://raw.githubusercontent.com/{repository}/refs/tags/{tag}/eaw/").Update("{}", []);
         return cache;
     }
 
@@ -38,7 +40,7 @@ public sealed class SchemaLocationResolverTest
     }
 
     private static (SchemaLocationResolver Resolver, FakeHttpMessageHandler Fake) Build(
-        Func<HttpRequestMessage, HttpResponseMessage> respond, SchemaHttpCache cache)
+        Func<HttpRequestMessage, HttpResponseMessage> respond, SchemaCacheStore cache)
     {
         var fake = new FakeHttpMessageHandler(respond);
         var releases = new SchemaReleaseResolver(new HttpClient(fake), NullLogger<SchemaReleaseResolver>.Instance);
@@ -72,7 +74,8 @@ public sealed class SchemaLocationResolverTest
     [Fact]
     public async Task NoReleaseReachable_FallsBackToTheCachedTag()
     {
-        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), CacheWithTag("v3.1.0"));
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            CacheWithTags(Repository, "v3.1.0"));
 
         var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
 
@@ -93,6 +96,53 @@ public sealed class SchemaLocationResolverTest
         Assert.Equal(new SchemaLocation(
             "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/heads/main/eaw/",
             null, SchemaOrigin.Branch), location);
+    }
+
+    // A release cached by a server of an older range is one this server refuses to load. Taken as the
+    // fallback, it turned XML support off where the default branch would have worked: measured with a
+    // v2.3.1 cache while no 3.x release was published, whether the releases were listed or not.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACachedTagOutsideTheRange_FallsBackToTheDefaultBranch(bool releasesListed)
+    {
+        var (resolver, _) = Build(
+            _ => releasesListed
+                ? ReleasesResponse("v2.3.0", "v2.3.1")
+                : new HttpResponseMessage(HttpStatusCode.Forbidden),
+            CacheWithTags(Repository, "v2.3.1"));
+
+        var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SchemaLocation(
+            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/heads/main/eaw/",
+            null, SchemaOrigin.Branch), location);
+    }
+
+    // Every release keeps its folder, so several can be cached: the newest one this server reads wins.
+    [Fact]
+    public async Task NoReleaseReachable_AndSeveralCached_FallsBackToTheNewestInsideTheRange()
+    {
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            CacheWithTags(Repository, "v3.1.0", "v3.10.0", "v3.2.0", "v2.3.1", "v4.0.0"));
+
+        var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SchemaLocation(
+            "https://raw.githubusercontent.com/AlamoEngine-Tools/eaw-schema/refs/tags/v3.10.0/eaw/",
+            "v3.10.0", SchemaOrigin.CachedRelease), location);
+    }
+
+    // A fork can carry the same tag. Its files are another schema than the repository's release.
+    [Fact]
+    public async Task AReleaseCachedFromAnotherRepository_IsNotTaken()
+    {
+        var (resolver, _) = Build(_ => new HttpResponseMessage(HttpStatusCode.Forbidden),
+            CacheWithTags("someone/eaw-schema-fork", "v3.1.0"));
+
+        var location = await resolver.ResolveAsync(Repository, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SchemaOrigin.Branch, location.Origin);
     }
 
     [Fact]

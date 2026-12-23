@@ -25,6 +25,7 @@ import { type ServerStatus } from "../protocol/serverStatus";
 
 import type { HostDeps } from "./host";
 import { notifyInfo, notifyWarning } from "../notify";
+import { viewProject, viewedFile } from "../projectViewDocuments";
 import { sentence } from "../shared/messageText";
 
 /**
@@ -92,7 +93,7 @@ async function pickReportTier(
             {
                 label: vscode.l10n.t("Basic + extended stats"),
                 description: vscode.l10n.t(
-                    "Adds dependency, index and asset counts",
+                    "Adds dependency, file, symbol, and asset counts",
                 ),
                 extended: true,
             },
@@ -223,7 +224,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.suppressDiagnosticGlobally",
                     args,
-                    l10n.t("could not suppress the diagnostic"),
+                    l10n.t("Could not suppress the diagnostic"),
                 );
             },
         ),
@@ -233,13 +234,21 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.revalidateDocument",
             async (uri?: string) => {
-                const target =
+                const asked =
                     uri ??
                     vscode.window.activeTextEditor?.document.uri.toString();
-                if (target === undefined) {
+                if (asked === undefined) {
                     return;
                 }
-                const owner = ownerOf(vscode.Uri.parse(target).fsPath);
+                // A project's view of another project's file is checked by that project, and its
+                // server knows it by the real file.
+                const view = vscode.Uri.parse(asked);
+                const viewer = viewProject(view);
+                const target = viewedFile(view)?.toString() ?? asked;
+                const owner =
+                    viewer !== undefined
+                        ? clients.get(viewer)
+                        : ownerOf(vscode.Uri.parse(target).fsPath);
                 const projectKey =
                     owner === undefined || clients.size <= 1
                         ? await commandProjectKey()
@@ -250,7 +259,7 @@ export function register(
                 await gatewayFor(projectKey).executeCommand(
                     "aet-eaw-edit.lsp.revalidateDocument",
                     [target],
-                    l10n.t("could not revalidate the document"),
+                    l10n.t("Could not revalidate the document"),
                 );
             },
         ),

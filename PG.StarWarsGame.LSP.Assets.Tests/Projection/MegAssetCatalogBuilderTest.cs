@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.IO.Abstractions.TestingHelpers;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Assets.Models;
 using PG.StarWarsGame.LSP.Assets.Projection;
@@ -458,6 +459,84 @@ public sealed class MegAssetCatalogBuilderTest
             NullLogger.Instance,
             extractTextures);
         return (assetFiles, modelBones);
+    }
+
+    // ── an entry that cannot be read is skipped, and the log says which ─────────
+
+    /// <summary>The one Debug line of a build, which has to carry the skipped entry's path and its cause.</summary>
+    private static void AssertSkipLogged(RecordingLogger<MegAssetCatalogBuilderTest> logger, string path)
+    {
+        var line = Assert.Single(logger.Lines, logged => logged.Level == LogLevel.Debug);
+        Assert.Contains(path, line.Message);
+        Assert.IsType<InvalidDataException>(line.Exception);
+    }
+
+    [Fact]
+    public void Build_AnArchivedMegaTextureThatCannotBeRead_IsSkipped_AndLoggedWithItsPath()
+    {
+        var logger = new RecordingLogger<MegAssetCatalogBuilderTest>();
+
+        var (assets, _, _, _, _, _) = MegAssetCatalogBuilder.Build(
+            OneMeg("textures.meg", [@"DATA\ART\TEXTURES\MT_COMMANDBAR.MTD"]), new MockFileSystem(), "C:/game",
+            _ => new MemoryStream(),
+            _ => [],
+            _ => throw new InvalidDataException("no header"),
+            logger);
+
+        Assert.Empty(assets);
+        AssertSkipLogged(logger, "data/art/textures/mt_commandbar.mtd");
+    }
+
+    [Fact]
+    public void Build_ALooseMegaTextureThatCannotBeRead_IsSkipped_AndLoggedWithItsPath()
+    {
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [@"C:\game\data\art\textures\mt_loose.mtd"] = new([0x00])
+        });
+        var logger = new RecordingLogger<MegAssetCatalogBuilderTest>();
+
+        MegAssetCatalogBuilder.Build(
+            [], fs, "C:/game",
+            _ => null,
+            _ => [],
+            _ => throw new InvalidDataException("no header"),
+            logger);
+
+        AssertSkipLogged(logger, "mt_loose.mtd");
+    }
+
+    [Fact]
+    public void Build_AModelWhoseTexturesCannotBeRead_IsSkipped_AndLoggedWithItsPath()
+    {
+        var logger = new RecordingLogger<MegAssetCatalogBuilderTest>();
+
+        var (_, _, modelTextures, _, _, _) = MegAssetCatalogBuilder.Build(
+            OneMeg("models.meg", [@"DATA\ART\MODELS\BROKEN.ALO"]), new MockFileSystem(), "C:/game",
+            _ => new MemoryStream(),
+            _ => [],
+            null,
+            logger,
+            _ => throw new InvalidDataException("truncated chunk"));
+
+        Assert.Empty(modelTextures);
+        AssertSkipLogged(logger, "data/art/models/broken.alo");
+    }
+
+    [Fact]
+    public void Build_AModelWhoseBonesCannotBeRead_IsSkipped_AndLoggedWithItsPath()
+    {
+        var logger = new RecordingLogger<MegAssetCatalogBuilderTest>();
+
+        var (_, modelBones, _, _, _, _) = MegAssetCatalogBuilder.Build(
+            OneMeg("models.meg", [@"DATA\ART\MODELS\BROKEN.ALO"]), new MockFileSystem(), "C:/game",
+            _ => new MemoryStream(),
+            _ => throw new InvalidDataException("truncated chunk"),
+            null,
+            logger);
+
+        Assert.Empty(modelBones);
+        AssertSkipLogged(logger, "data/art/models/broken.alo");
     }
 
     private static IEnumerable<(string, IEnumerable<string>)> OneMeg(string name, IEnumerable<string> entries)

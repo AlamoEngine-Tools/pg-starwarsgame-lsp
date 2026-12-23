@@ -60,7 +60,6 @@ public sealed class GameIndexServiceTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty.Add("A", [Symbol("A")]),
             DateTimeOffset.UtcNow, "h",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 
         svc.ApplyBaseline(baseline);
@@ -519,18 +518,19 @@ public sealed class GameIndexServiceTest
     }
 
     [Fact]
-    public async Task InjectDocument_HigherVersionAlreadyCommitted_DropsInjection()
+    public async Task InjectDocument_OverTheVersionAnEditorLeft_ReplacesTheDocumentAndKeepsTheVersion()
     {
         var sym = Symbol("UNIT_A");
         var svc = Build(new FakeParser(Doc("", 0, [sym])));
-        // Commit version 5 via UpdateDocumentAsync
         await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 5, TestContext.Current.CancellationToken);
 
-        // Inject version 0 (stale) - should be ignored
-        svc.InjectDocument(Doc("file:///f.xml", 0, []));
+        // A snapshot's document has no version of its own. The load injects it for a file that no
+        // editor has open, so what an editor left behind is the older of the two.
+        svc.InjectDocument(Doc("file:///f.xml", 0, [Symbol("UNIT_B")]));
 
-        // Original v5 doc (with UNIT_A) is preserved
-        Assert.True(svc.Current.WorkspaceDefinitions.ContainsKey("UNIT_A"));
+        Assert.False(svc.Current.WorkspaceDefinitions.ContainsKey("UNIT_A"));
+        Assert.True(svc.Current.WorkspaceDefinitions.ContainsKey("UNIT_B"));
+        Assert.Equal(5, svc.Current.Documents["file:///f.xml"].Version);
     }
 
     // ── RemoveDocument ───────────────────────────────────────────────────────
@@ -642,6 +642,222 @@ public sealed class GameIndexServiceTest
         Assert.Equal(2, parser.ParseCount);
     }
 
+    // What a document defines depends on its text and on what its parser reads besides: for XML, the
+    // types a registry gives the file. A reload changes those and leaves the text as it was.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherParseInputs_ParsesAgain()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, parser.ParseCount);
+    }
+
+    // As a reload indexes: every file inside one bulk scope.
+    [Fact]
+    public async Task UpdateDocument_InBulk_SameContentOtherParseInputs_ParsesAgain()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        using (svc.BeginBulkUpdate())
+        {
+            await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(2, parser.ParseCount);
+        Assert.Equal(7, svc.Current.Documents["file:///f.xml"].ParseInputs);
+    }
+
+    [Fact]
+    public async Task UpdateDocument_SameContentSameParseInputs_SkipsTheParse()
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")])) { Inputs = 7 };
+        var svc = Build(parser);
+
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, parser.ParseCount);
+    }
+
+    // The skip returned before the layer was stamped: after a project file gained or lost a dependency, a
+    // document that had not changed kept the rank of the old order.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherLayer_TakesTheNewLayerWithoutAParse()
+    {
+        var rank = 0;
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        // ReSharper disable once AccessToModifiedClosure - the test moves the layer between two updates
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()), [parser],
+            NullLogger<GameIndexService>.Instance,
+            new StubLayerMap(_ => rank, r => r == 0 ? "Alone" : "Over a library"), DistinctObjectNameHash.Instance);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        rank = 1;
+        using (svc.BeginBulkUpdate())
+        {
+            await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+        }
+
+        var document = svc.Current.Documents["file:///f.xml"];
+        Assert.Equal((1, "Over a library"), (document.LayerRank, document.LayerName));
+        Assert.Equal(1, parser.ParseCount);
+    }
+
+    // A reload indexes at version 0, and a document that was opened and edited holds a higher one: the
+    // new layer must not be dropped as an older parse, nor the version lost.
+    [Fact]
+    public async Task UpdateDocument_SameContentOtherLayer_KeepsTheVersionTheDocumentHas()
+    {
+        var rank = 0;
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        // ReSharper disable once AccessToModifiedClosure - the test moves the layer between two updates
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()), [parser],
+            NullLogger<GameIndexService>.Instance, new StubLayerMap(_ => rank), DistinctObjectNameHash.Instance);
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 5, TestContext.Current.CancellationToken);
+
+        rank = 1;
+        await svc.UpdateDocumentAsync("file:///f.xml", "<X/>", 0, TestContext.Current.CancellationToken);
+
+        var document = svc.Current.Documents["file:///f.xml"];
+        Assert.Equal(1, document.LayerRank);
+        Assert.Equal(5, document.Version);
+    }
+
+    // ── text from disk ───────────────────────────────────────────────────────
+    //
+    // A load, a watched change and a close give the index the text of a file no editor has open, which
+    // has no version. Given as version 0 it lost against whatever version an editor had left: a file
+    // opened once in the session was read again neither when a registry listed it nor when it changed
+    // on disk.
+
+    private const string OnDisk = "file:///f.xml";
+
+    /// <summary>The version and the text of the one document, as <see cref="TextSymbolParser" /> keeps them.</summary>
+    private static (int Version, string Text) Held(IGameIndexService svc)
+    {
+        var document = svc.Current.Documents[OnDisk];
+        return (document.Version, Assert.Single(document.Symbols).Id);
+    }
+
+    private static Func<CancellationToken, Task<string>> Text(string text)
+    {
+        return _ => Task.FromResult(text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateFromDisk_ReplacesWhatAnEditorLeft_AndKeepsItsVersion(bool inBulk)
+    {
+        var svc = Build(new TextSymbolParser());
+        await svc.UpdateDocumentAsync(OnDisk, "EDITED", 5, TestContext.Current.CancellationToken);
+
+        using (inBulk ? svc.BeginBulkUpdate() : null)
+        {
+            await svc.UpdateFromDiskAsync(OnDisk, Text("SAVED"), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal((5, "SAVED"), Held(svc));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateFromDisk_SameTextOtherParseInputs_ParsesAgain(bool inBulk)
+    {
+        var parser = new CountingParser(Doc("", 0, [Symbol("UNIT_A")]));
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync(OnDisk, "<X/>", 5, TestContext.Current.CancellationToken);
+
+        parser.Inputs = 7;
+        using (inBulk ? svc.BeginBulkUpdate() : null)
+        {
+            await svc.UpdateFromDiskAsync(OnDisk, Text("<X/>"), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(7, svc.Current.Documents[OnDisk].ParseInputs);
+        Assert.Equal(5, svc.Current.Documents[OnDisk].Version);
+    }
+
+    // An editor's versions start at 1 again with every open. The file's text, applied over that open at
+    // the version it replaced, would have every edit up to that version dropped as an older one.
+    [Fact]
+    public async Task UpdateFromDisk_WhenAnEditorOpensTheFileDuringTheParse_IsDropped()
+    {
+        var parser = new HeldParser("SAVED");
+        var svc = Build(parser);
+        await svc.UpdateDocumentAsync(OnDisk, "CLOSED", 5, TestContext.Current.CancellationToken);
+
+        var fromDisk = svc.UpdateFromDiskAsync(OnDisk, Text("SAVED"), TestContext.Current.CancellationToken);
+        await svc.OpenDocumentAsync(OnDisk, "OPENED", 1, TestContext.Current.CancellationToken);
+        parser.Release();
+        await fromDisk;
+        Assert.Equal((1, "OPENED"), Held(svc));
+
+        await svc.UpdateDocumentAsync(OnDisk, "EDITED", 2, TestContext.Current.CancellationToken);
+        Assert.Equal((2, "EDITED"), Held(svc));
+    }
+
+    // The same while the file is still being read: what it held is older than what the editor hands in.
+    [Fact]
+    public async Task UpdateFromDisk_WhenAnEditorWritesWhileTheFileIsRead_IsDropped()
+    {
+        var svc = Build(new TextSymbolParser());
+        var file = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var fromDisk = svc.UpdateFromDiskAsync(OnDisk, _ => file.Task, TestContext.Current.CancellationToken);
+        await svc.OpenDocumentAsync(OnDisk, "SAVED", 1, TestContext.Current.CancellationToken);
+        await svc.UpdateDocumentAsync(OnDisk, "EDITED", 2, TestContext.Current.CancellationToken);
+        file.SetResult("SAVED");
+        await fromDisk;
+
+        Assert.Equal((2, "EDITED"), Held(svc));
+    }
+
+    // And it does not end the parse of that edit: a newer text ends the parse of an older one, and with
+    // both gone the index would keep what was there before either.
+    [Fact]
+    public async Task UpdateFromDisk_WhenAnEditorsTextIsBeingParsed_LeavesThatParseAlone()
+    {
+        var parser = new HeldParser("EDITED", true);
+        var svc = Build(parser);
+        var file = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var fromDisk = svc.UpdateFromDiskAsync(OnDisk, _ => file.Task, TestContext.Current.CancellationToken);
+        var edited = svc.OpenDocumentAsync(OnDisk, "EDITED", 1, TestContext.Current.CancellationToken);
+        file.SetResult("SAVED");
+        await fromDisk;
+        parser.Release();
+        await edited;
+
+        Assert.Equal((1, "EDITED"), Held(svc));
+    }
+
+    // A document closed with unsaved edits while a load runs: the edit still waits in the load's bulk
+    // scope, and the saved file has to replace it all the same.
+    [Fact]
+    public async Task UpdateFromDisk_AfterAnEditThatStillWaitsInABulk_ReplacesIt()
+    {
+        var svc = Build(new TextSymbolParser());
+
+        using (svc.BeginBulkUpdate())
+        {
+            await svc.OpenDocumentAsync(OnDisk, "SAVED", 1, TestContext.Current.CancellationToken);
+            await svc.UpdateDocumentAsync(OnDisk, "UNSAVED", 2, TestContext.Current.CancellationToken);
+            await svc.UpdateFromDiskAsync(OnDisk, Text("SAVED"), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal("SAVED", Held(svc).Text);
+    }
+
     // ── Layer rank stamping ──────────────────────────────────────────────────
 
     [Fact]
@@ -708,6 +924,46 @@ public sealed class GameIndexServiceTest
 
         Assert.Equal(3, svc.Current.Documents["file:///f.xml"].LayerRank);
         Assert.Equal("Leaf", svc.Current.Documents["file:///f.xml"].LayerName);
+    }
+
+    // A rank and its name are one read of the layer map: two lookups can straddle a reload.
+    [Fact]
+    public async Task TheLayerStamp_IsOneReadOfTheLayerMap()
+    {
+        var svc = new GameIndexService(new FileHelper(new MockFileSystem()),
+            [new FakeParser(Doc("", 0))], NullLogger<GameIndexService>.Instance, new PairedLayerMap(),
+            DistinctObjectNameHash.Instance);
+
+        await svc.UpdateDocumentAsync("file:///parsed.xml", "<a/>", 1, CancellationToken.None);
+        svc.InjectDocument(Doc("file:///injected.xml", 0));
+
+        foreach (var document in svc.Current.Documents.Values)
+            Assert.Equal((2, "one read"), (document.LayerRank, document.LayerName));
+    }
+
+    /// <summary>A layer map whose single read answers differently from its two lookups.</summary>
+    private sealed class PairedLayerMap : IProjectLayerMap
+    {
+        public IReadOnlyList<ProjectLayer> Layers => [];
+
+        public void SetLayers(IReadOnlyList<ProjectLayer> layers)
+        {
+        }
+
+        public int GetRank(string fileUri)
+        {
+            return 1;
+        }
+
+        public string? GetLayerName(int rank)
+        {
+            return "two lookups";
+        }
+
+        public (int Rank, string? Name) GetLayer(string fileUri)
+        {
+            return (2, "one read");
+        }
     }
 
     [Fact]
@@ -1143,9 +1399,17 @@ public sealed class GameIndexServiceTest
 
         public int ParseCount { get; private set; }
 
+        /// <summary>What this parser reads besides the text; a test changes it as a reload changes a file's types.</summary>
+        public long Inputs { get; set; }
+
         public bool CanParse(string ext)
         {
             return ext == ".xml";
+        }
+
+        public long ParseInputs(string documentUri)
+        {
+            return Inputs;
         }
 
         public ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version, CancellationToken ct)
@@ -1171,6 +1435,32 @@ public sealed class GameIndexServiceTest
                 new FileOrigin(uri, 1, null), null);
             return ValueTask.FromResult(new DocumentIndex(uri, version,
                 ImmutableArray.Create(symbol), ImmutableArray<GameReference>.Empty));
+        }
+    }
+
+    /// <summary>
+    ///     <see cref="TextSymbolParser" />, except that the parse of one text ends when the test says so. It
+    ///     does not look at its token, as a parse that has passed its last look at it.
+    /// </summary>
+    private sealed class HeldParser(string heldText, bool canBeCancelled = false) : IGameDocumentParser
+    {
+        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TextSymbolParser _texts = new();
+
+        public bool CanParse(string ext)
+        {
+            return _texts.CanParse(ext);
+        }
+
+        public async ValueTask<DocumentIndex> ParseAsync(string uri, string text, int version, CancellationToken ct)
+        {
+            if (text == heldText) await _release.Task.WaitAsync(canBeCancelled ? ct : CancellationToken.None);
+            return await _texts.ParseAsync(uri, text, version, CancellationToken.None);
+        }
+
+        public void Release()
+        {
+            _release.SetResult();
         }
     }
 

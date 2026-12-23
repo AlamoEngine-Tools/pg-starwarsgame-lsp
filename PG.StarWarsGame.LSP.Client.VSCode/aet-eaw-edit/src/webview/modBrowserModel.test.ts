@@ -37,6 +37,7 @@ import {
     nextOffset,
     NO_COLUMN_FILTERS,
     NO_FILTER,
+    openLocationMessage,
     problemMessage,
     locationLabel,
     menuChoices,
@@ -55,15 +56,19 @@ import {
     restingFilter,
     restsAt,
     samePick,
+    withPaths,
     pathAbove,
     pinnedLevels,
     pinnedTop,
     propertyLabel,
     propertyValue,
-    RailBranch,
+    RailPart,
+    railPlaces,
     railRelations,
     railEntryName,
     railEntryTitle,
+    railSpan,
+    railStarts,
     reasonLabel,
     relationIcon,
     relationLabel,
@@ -84,6 +89,7 @@ import {
     walkRail,
 } from "./modBrowserModel";
 import type { PreviewTile } from "../protocol/modBrowser";
+import type { IconName } from "./shared/Icon";
 
 /** The Schema outline's words and pictures (#270). */
 describe("the Schema outline", () => {
@@ -100,6 +106,66 @@ describe("the Schema outline", () => {
         assert.equal(pageIcon("schemaTags"), "tag");
         assert.equal(pageIcon("behaviours"), "behaviour");
         assert.equal(relationIcon("objects"), "gameObject");
+    });
+
+    // A list is pictured as the type it lists: the icon that type has everywhere it is drawn.
+    it("pictures each list as the type it lists", () => {
+        const lists: [string, IconName][] = [
+            ["xml:GameObjectType", "gameObject"],
+            ["xml:BinkMovie", "binkMovie"],
+            ["xml:Campaign", "campaign"],
+            ["xml:CommandBarComponent", "commandBarComponent"],
+            ["xml:DynamicTrackFX", "dynamicTrack"],
+            ["xml:Faction", "faction"],
+            ["xml:GameConstants", "gameConstants"],
+            ["xml:HardPoint", "hardpoint"],
+            ["xml:HeroClashType", "heroClash"],
+            ["xml:LightningTypeManager", "lightning"],
+            ["xml:LightSource", "lightSource"],
+            ["xml:MousePointerData", "mousePointer"],
+            ["xml:MusicEvent", "musicEvent"],
+            ["xml:RadarMap", "radarMap"],
+            ["xml:SFXEvent", "sfxEvent"],
+            ["xml:ShadowBlobMaterial", "shadowBlob"],
+            ["xml:SpeechEvent", "speech"],
+            ["xml:TargetingPrioritySet", "targetingPriority"],
+            ["xml:TerrainDecalFX", "terrainDecal"],
+            ["xml:TradeRoute", "tradeRoute"],
+            ["xml:TradeRouteLines", "tradeRouteLines"],
+            ["xml:WeatherPattern", "weather"],
+            ["scripts:GameObject", "script"],
+            ["scripts:Library", "scriptLibrary"],
+            ["scripts:Story", "storyScripts"],
+            ["scripts:AI", "aiScripts"],
+            ["scripts:Evaluators", "evaluatorScripts"],
+            ["scripts:FreeStore", "freeStoreScripts"],
+            ["scripts:Interventions", "interventionScripts"],
+            ["scripts:Miscellaneous", "miscScripts"],
+            ["scripts:Other", "otherScripts"],
+            ["models", "model"],
+            ["particleSystems", "effects"],
+            ["animations", "animation"],
+            ["textures", "texture"],
+            ["audio", "audio"],
+            ["loc:text", "localisation"],
+            ["loc:credits", "localisation"],
+            ["schemaTypes", "schemaType"],
+            ["enums", "enumeration"],
+            ["behaviours", "behaviour"],
+        ];
+        assert.deepEqual(
+            lists.map(([page]) => [page, pageIcon(page)]),
+            lists,
+        );
+    });
+
+    it("pictures a relation as the type it holds", () => {
+        assert.equal(relationIcon("factions"), "faction");
+        assert.equal(relationIcon("sfxEvents"), "sfxEvent");
+        assert.equal(relationIcon("samples"), "audio");
+        assert.equal(relationIcon("hardpoints"), "hardpoint");
+        // A story's flags are flags, not factions.
+        assert.equal(relationIcon("flags"), "flag");
     });
 
     it("names a tag's properties and its notes' kinds", () => {
@@ -280,7 +346,9 @@ describe("the columns of a kind", () => {
 describe("pageIcon", () => {
     it("pictures an entry by its type", () => {
         assert.equal(pageIcon("xml:GameObjectType"), "gameObject");
-        assert.equal(pageIcon("xml:SFXEvent"), "gameObject");
+        assert.equal(pageIcon("xml:SFXEvent"), "sfxEvent");
+        // A type no icon was picked for is pictured as what it is: a game object's type.
+        assert.equal(pageIcon("xml:SomeModType"), "gameObject");
         assert.equal(pageIcon("models"), "model");
         assert.equal(pageIcon("particleSystems"), "effects");
         assert.equal(pageIcon("animations"), "animation");
@@ -300,10 +368,10 @@ describe("relationIcon", () => {
     it("pictures a relation by what it holds", () => {
         assert.equal(relationIcon("models"), "model");
         assert.equal(relationIcon("model"), "model");
-        assert.equal(relationIcon("sfxEvents"), "audio");
+        assert.equal(relationIcon("sfxEvents"), "sfxEvent");
         assert.equal(relationIcon("samples"), "audio");
         assert.equal(relationIcon("speechEvents"), "speech");
-        assert.equal(relationIcon("hardpoints"), "target");
+        assert.equal(relationIcon("hardpoints"), "hardpoint");
         assert.equal(relationIcon("luaScript"), "script");
         assert.equal(relationIcon("requires"), "script");
         assert.equal(relationIcon("usedBy"), "references");
@@ -610,7 +678,7 @@ describe("actionChoices", () => {
                     },
                 ]),
             )[0],
-            [["playSound", "Play sound", "Samples not in the baseline"]],
+            [["playSound", "Play sound", "Only the event's name is known"]],
         );
         assert.equal(actionReasonLabel("copiesNoPreset"), "Copies no preset");
     });
@@ -1369,7 +1437,7 @@ describe("the story dossiers", () => {
     it("names and pictures their pages", () => {
         assert.equal(relationLabel("factions"), "Factions");
         assert.equal(relationLabel("campaigns"), "Campaigns");
-        assert.equal(relationIcon("factions"), "flag");
+        assert.equal(relationIcon("factions"), "faction");
         assert.equal(relationIcon("campaigns"), "campaign");
     });
 
@@ -2029,13 +2097,17 @@ describe("walkRail", () => {
 
 /** What the rail keeps in view above its topmost row (#497): that row's path, as VS Code's tree pins it. */
 describe("the rail's pinned path", () => {
+    const rows = ["a", "a1", "a11", "a2", "b"].map((name) => ({
+        name,
+        depth: name.length - 1,
+    }));
+    /** A branch as its name, its place and what is beneath it; the room of rows not drawn as its height. */
+    const shape = (parts: RailPart<{ name: string }>[]): unknown[] =>
+        parts.map((p) =>
+            "gap" in p ? p.gap : [p.row.name, p.index, shape(p.children)],
+        );
+
     it("nests each row under the one it is beneath, its place in the rail kept", () => {
-        const rows = ["a", "a1", "a11", "a2", "b"].map((name) => ({
-            name,
-            depth: name.length - 1,
-        }));
-        const shape = (branches: RailBranch<{ name: string }>[]): unknown[] =>
-            branches.map((b) => [b.row.name, b.index, shape(b.children)]);
         assert.deepEqual(shape(branchesOf(rows)), [
             [
                 "a",
@@ -2047,6 +2119,76 @@ describe("the rail's pinned path", () => {
             ],
             ["b", 4, []],
         ]);
+    });
+
+    it("draws only the rows asked for, the room of every other row kept where that row would be", () => {
+        const spans = rows.map((row) => ({
+            gap: row.name === "b" ? 8 : 0,
+            height: 24,
+        }));
+        assert.deepEqual(shape(branchesOf(rows, [0, 3, 4], spans)), [
+            ["a", 0, [48, ["a2", 3, []]]],
+            ["b", 4, []],
+        ]);
+        assert.deepEqual(shape(branchesOf(rows, [0, 1, 2], spans)), [
+            ["a", 0, [["a1", 1, [["a11", 2, []]]], 24]],
+            32,
+        ]);
+        assert.deepEqual(shape(branchesOf(rows, [4], spans)), [
+            96,
+            ["b", 4, []],
+        ]);
+    });
+
+    it("draws the path above every row it draws, each row once and in the rail's order", () => {
+        const deep = [0, 1, 2, 2, 1, 2, 0].map((depth) => ({ depth }));
+        assert.deepEqual(withPaths(deep, [5]), [0, 4, 5]);
+        assert.deepEqual(withPaths(deep, [6, 3, 3]), [0, 1, 3, 6]);
+        assert.deepEqual(withPaths(deep, []), []);
+    });
+
+    it("numbers each row among the rows beside it, as many as are drawn or not", () => {
+        assert.deepEqual(railPlaces(rows), [
+            { position: 1, size: 2 },
+            { position: 1, size: 2 },
+            { position: 1, size: 1 },
+            { position: 2, size: 2 },
+            { position: 2, size: 2 },
+        ]);
+    });
+
+    it("measures each row as its styles draw it: a list of an outline taller and set off from the one above", () => {
+        assert.deepEqual(railSpan({ top: true, fold: false }, 0), {
+            gap: 0,
+            height: 32,
+        });
+        assert.deepEqual(railSpan({ top: true, fold: false }, 7), {
+            gap: 8,
+            height: 32,
+        });
+        assert.deepEqual(railSpan({ top: false, fold: true }, 3), {
+            gap: 8,
+            height: 24,
+        });
+        assert.deepEqual(railSpan({ top: false, fold: false }, 3), {
+            gap: 0,
+            height: 24,
+        });
+    });
+
+    it("places each row below the rail's room at its top and every row above it", () => {
+        assert.deepEqual(
+            railStarts(
+                [
+                    { gap: 0, height: 32 },
+                    { gap: 0, height: 24 },
+                    { gap: 8, height: 24 },
+                    { gap: 8, height: 32 },
+                ],
+                4,
+            ),
+            [4, 36, 68, 100],
+        );
     });
 
     it("pins each level below the one above it, the top one taller", () => {
@@ -2207,5 +2349,27 @@ describe("languageAbove", () => {
             ]),
             null,
         );
+    });
+});
+
+describe("opening a location", () => {
+    const uri = "file:///c%3A/mod/Data/XML/Units.xml";
+
+    it("opens a problem at its line and its column", () => {
+        assert.deepEqual(openLocationMessage({ uri, line: 3, column: 4 }), {
+            type: "openLocation",
+            uri,
+            line: 3,
+            column: 4,
+        });
+    });
+
+    it("opens a definition at the start of its line", () => {
+        assert.deepEqual(openLocationMessage({ uri, line: 3 }), {
+            type: "openLocation",
+            uri,
+            line: 3,
+            column: 0,
+        });
     });
 });

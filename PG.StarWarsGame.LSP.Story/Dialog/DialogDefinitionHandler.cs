@@ -16,7 +16,7 @@ namespace PG.StarWarsGame.LSP.Story.Dialog;
 /// <summary>
 ///     Go-to-definition for object-reference arguments in story-dialog scripts: DIALOG speech
 ///     events, MOVIE/MOVIE_ONCE movies, SFX sound events jump to their defining XML. Localisation
-///     keys deliberately don't navigate — the localisation index is membership-only (no recorded
+///     keys deliberately don't navigate - the localisation index is membership-only (no recorded
 ///     file/line), matching the XML side. Scope-gated like the dialog diagnostics.
 /// </summary>
 public sealed class DialogDefinitionHandler : DefinitionHandlerBase

@@ -28,6 +28,67 @@ public sealed class XmlUtilityTest
         Assert.Single(title.ChildNodes, n => n.NodeType == HtmlNodeType.Element);
     }
 
+    // ── the occurrence the game keeps ────────────────────────────────────────
+
+    [Theory]
+    [InlineData("<T>A</T><T>B</T>", "B")]
+    [InlineData("<T>A</T><T>B</T><T></T>", "B")]
+    [InlineData("<T>A</T><T>B</T><T>TBD</T>", "B")]
+    [InlineData("<T>A</T><T> </T><T/>", "A")]
+    [InlineData("<T></T><T>TBD</T>", null)]
+    public void LastWritten_IsTheLastOccurrenceThatWritesAValue(string tags, string? kept)
+    {
+        var doc = XmlUtility.CreateHtmlDocument($"<Root>{tags}</Root>");
+        var occurrences = doc.DocumentNode.SelectNodes("//t")!.ToList();
+
+        Assert.Equal(kept, XmlUtility.LastWritten(occurrences)?.InnerText);
+    }
+
+    // ── a story event's tags ─────────────────────────────────────────────────
+
+    private static StoryEventTags EventTags(string tags)
+    {
+        var doc = XmlUtility.CreateHtmlDocument($"<Story><Event Name=\"E\">{tags}</Event></Story>");
+        return StoryEventTags.Read(doc.DocumentNode.SelectSingleNode("//event")!);
+    }
+
+    [Fact]
+    public void StoryEventTags_ASingleValue_IsTheLastWritten()
+    {
+        var tags = EventTags("<Event_Type>A</Event_Type><Reward_Type>R</Reward_Type><Event_Type>B</Event_Type>" +
+                             "<Event_Type>TBD</Event_Type><Event_Type></Event_Type>");
+
+        Assert.Equal("B", tags.Value("Event_Type")?.InnerText);
+        Assert.Equal(["B"], tags.Of("event_type").Select(n => n.InnerText));
+        Assert.Null(tags.Value("Branch"));
+    }
+
+    [Fact]
+    public void StoryEventTags_AList_KeepsEveryWrittenOccurrenceInDocumentOrder()
+    {
+        var tags = EventTags("<Prereq>P</Prereq><Event_Param1>X</Event_Param1><Reward_Param1>1</Reward_Param1>" +
+                             "<Event_Param1></Event_Param1><Reward_Param_List>L</Reward_Param_List>" +
+                             "<Event_Param1>Y</Event_Param1><Prereq>Q</Prereq><Reward_Param1>2</Reward_Param1>" +
+                             "<Reward_Param_List>M</Reward_Param_List>");
+
+        Assert.Equal(["X", "Y"], tags.Of("Event_Param1").Select(n => n.InnerText));
+        Assert.Equal(["L", "M"], tags.Of("Reward_Param_List").Select(n => n.InnerText));
+        Assert.Equal(["P", "Q"], tags.Of("Prereq").Select(n => n.InnerText));
+        Assert.Equal(["P", "X", "L", "Y", "Q", "2", "M"], tags.Counted.Select(n => n.InnerText));
+    }
+
+    [Theory]
+    [InlineData("Event_Param3", "Event_Param", 2)]
+    [InlineData("reward_param14", "Reward_Param", 13)]
+    [InlineData("Reward_Param_List", "Reward_Param", -1)]
+    [InlineData("Event_Param0", "Event_Param", -1)]
+    [InlineData("Event_Type", "Event_Param", -1)]
+    public void StoryEventTags_ParamPosition_IsTheSlotLessOne(string tagName, string prefix, int position)
+    {
+        Assert.Equal(position >= 0, StoryEventTags.TryParamPosition(tagName, prefix, out var read));
+        Assert.Equal(position, read);
+    }
+
     // ── SplitListWithOffsets ─────────────────────────────────────────────────
 
     [Fact]
@@ -259,13 +320,54 @@ public sealed class XmlUtilityTest
         Assert.Equal(viaOffset, whole);
     }
 
+    /// <summary>A comment before or after a value is no part of it, so the value's span leaves it out.</summary>
+    [Fact]
+    public void GetValuePosition_LeavesOutTheCommentsAroundTheValue()
+    {
+        foreach (var written in CommentedValues.Of("bar"))
+        {
+            var text = $"<Root>\r\n<Foo>{written}</Foo>\r\n</Root>";
+            XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+            var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+            Assert.Equal("bar", CommentedValues.TextAt(text, line, col, len));
+        }
+    }
+
+    /// <summary>The game joins the text around a comment, so the value runs from one side to the other.</summary>
+    [Fact]
+    public void GetValuePosition_ACommentInsideTheValue_IsSpanned()
+    {
+        const string text = "<Root>\n<Foo>1.<!-- joined -->5</Foo>\n</Root>";
+        XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+        var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+        Assert.Equal("1.<!-- joined -->5", CommentedValues.TextAt(text, line, col, len));
+    }
+
+    /// <summary>An element that says nothing has an empty span, where its content ends.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("<!-- nothing -->")]
+    public void GetValuePosition_NoValue_IsEmpty(string inner)
+    {
+        var text = $"<Root>\n<Foo>{inner}</Foo>\n</Root>";
+        XmlUtility.TryFindNode(XmlUtility.CreateHtmlDocument(text), 1, out var node);
+
+        var (line, col, len) = XmlUtility.GetValuePosition(node!, new LineOffsetIndex(text));
+
+        Assert.Equal((1, "<Foo>".Length + inner.Length, 0), (line, col, len));
+    }
+
     // ── FindEnclosingElement ──────────────────────────────────────────────────
 
     [Fact]
     public void FindEnclosingElement_CursorInsideLeafElement_ReturnsLeaf()
     {
         // line 0: <Root>
-        // line 1: <Child>hello</Child>   ← cursor line
+        // line 1: <Child>hello</Child>   <- cursor line
         // line 2: </Root>
         var doc = XmlUtility.CreateHtmlDocument("<Root>\n<Child>hello</Child>\n</Root>");
         var node = XmlUtility.FindEnclosingElement(doc, 1);
@@ -278,7 +380,7 @@ public sealed class XmlUtilityTest
     {
         // line 0: <Root>
         // line 1:   <A>1</A>
-        // line 2:   ← cursor (between siblings, inside Root)
+        // line 2:   <- cursor (between siblings, inside Root)
         // line 3:   <B>2</B>
         // line 4: </Root>
         var doc = XmlUtility.CreateHtmlDocument("<Root>\n  <A>1</A>\n  \n  <B>2</B>\n</Root>");
@@ -292,7 +394,7 @@ public sealed class XmlUtilityTest
     {
         // line 0: <Outer>
         // line 1:   <Inner>
-        // line 2:     ← cursor
+        // line 2:     <- cursor
         // line 3:   </Inner>
         // line 4: </Outer>
         var doc = XmlUtility.CreateHtmlDocument("<Outer>\n  <Inner>\n    \n  </Inner>\n</Outer>");
@@ -326,11 +428,11 @@ public sealed class XmlUtilityTest
         //
         // line 0: <GameObjectFiles>
         // line 1:   <SpaceUnit Name="Unit1">
-        // line 2:     <Tactical_Build_Prerequisites />     ← self-closing; used to steal result
+        // line 2:     <Tactical_Build_Prerequisites />     <- self-closing; used to steal result
         // line 3:     <Tactical_Production_Queue>X</...>
         // line 4:   </SpaceUnit>
         // line 5:   <SpaceUnit Name="Unit2">
-        // line 6:     ← cursor (inside Unit2 but before any child starts)
+        // line 6:     <- cursor (inside Unit2 but before any child starts)
         // line 7:     <Max_Speed>100.0</Max_Speed>
         // line 8:   </SpaceUnit>
         // line 9: </GameObjectFiles>
@@ -364,9 +466,9 @@ public sealed class XmlUtilityTest
         // ever being considered (same depth, strict > comparison).
         //
         // line 0: <Root>
-        // line 1:   <p>leaf0  ← synthetic EndNode(Line=0) → int.MaxValue → steals cursor
-        // line 2:   <p>leaf1  ← same
-        // line 3:   <div>     ← depth=1 sibling; loses because depth not > 1
+        // line 1:   <p>leaf0  <- synthetic EndNode(Line=0) -> int.MaxValue -> steals cursor
+        // line 2:   <p>leaf1  <- same
+        // line 3:   <div>     <- depth=1 sibling; loses because depth not > 1
         // line 4:     (cursor - should return div, not p)
         // line 5:   </div>
         // line 6: </Root>
@@ -565,7 +667,7 @@ public sealed class XmlUtilityTest
     {
         // "ab\ncd\nef" - offset 7 = 'e' on line 2 at col 0... wait let's count:
         // 0:'a' 1:'b' 2:'\n' 3:'c' 4:'d' 5:'\n' 6:'e' 7:'f'
-        // offset 6 = 'e' → line 2, col 0
+        // offset 6 = 'e' -> line 2, col 0
         var (line, col) = XmlUtility.OffsetToPosition("ab\ncd\nef", 6);
         Assert.Equal(2, line);
         Assert.Equal(0, col);
@@ -602,7 +704,7 @@ public sealed class XmlUtilityTest
     [Fact]
     public void PositionToOffset_SecondLine_SkipsFirstLineAndNewline()
     {
-        // "ab\ncd" - line 1, char 1 = 'd' → offset 4
+        // "ab\ncd" - line 1, char 1 = 'd' -> offset 4
         var offset = XmlUtility.PositionToOffset("ab\ncd", 1, 1);
         Assert.Equal(4, offset);
     }
@@ -610,7 +712,7 @@ public sealed class XmlUtilityTest
     [Fact]
     public void PositionToOffset_ThirdLine_SkipsTwoNewlines()
     {
-        // "ab\ncd\nef" - line 2, char 0 = 'e' → offset 6
+        // "ab\ncd\nef" - line 2, char 0 = 'e' -> offset 6
         var offset = XmlUtility.PositionToOffset("ab\ncd\nef", 2, 0);
         Assert.Equal(6, offset);
     }

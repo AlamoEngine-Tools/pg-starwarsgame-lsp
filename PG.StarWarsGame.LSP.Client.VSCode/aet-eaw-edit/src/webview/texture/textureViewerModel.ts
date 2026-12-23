@@ -174,8 +174,3 @@ export function texelReadout(
         hex(rgba[3]),
     );
 }
-
-/** A zoom in percent of the actual size. */
-export function zoomPercent(zoom: number): string {
-    return `${Math.round(zoom * 100)}%`;
-}

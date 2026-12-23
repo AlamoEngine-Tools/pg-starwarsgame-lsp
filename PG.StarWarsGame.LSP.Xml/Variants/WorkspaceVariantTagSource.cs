@@ -4,6 +4,7 @@
 using HtmlAgilityPack;
 using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.Util;
 
@@ -24,8 +25,8 @@ namespace PG.StarWarsGame.LSP.Xml.Variants;
 public sealed class WorkspaceVariantTagSource : IVariantTagSource, ICacheStatisticsSource
 {
     // Per-document tag maps keyed by canonical URI. Guarded by _gate.
-    private readonly Dictionary<string, CacheEntry> _cache = new(StringComparer.Ordinal);
-    private readonly object _gate = new();
+    private readonly Dictionary<string, CacheEntry> _cache = new(DocumentUris.Comparer);
+    private readonly Lock _gate = new();
     private readonly IGameIndexService _indexService;
     private readonly IXmlParseCache _parseCache;
 
@@ -172,8 +173,8 @@ public sealed class WorkspaceVariantTagSource : IVariantTagSource, ICacheStatist
 
         var end = node.EndNode;
         var searchFrom = end is not null && !ReferenceEquals(end, node) && end.StreamPosition >= start
-            ? end.StreamPosition // closing tag start → find its '>'
-            : start; // self-closing / leaf without separate end node → find the opening tag's '>'
+            ? end.StreamPosition // closing tag start -> find its '>'
+            : start; // self-closing / leaf without separate end node -> find the opening tag's '>'
 
         var gt = text.IndexOf('>', Math.Min(searchFrom, text.Length - 1));
         var endOffset = gt >= 0 ? gt + 1 : start + node.OuterHtml.Length;

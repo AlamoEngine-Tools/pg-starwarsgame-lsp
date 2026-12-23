@@ -20,6 +20,7 @@ import type {
     PreviewTile,
     TileLayout,
 } from "../protocol/modBrowser";
+import type { ModBrowserOpenLocation } from "../protocol/panels/modBrowser";
 import type { IconName } from "./shared/Icon";
 import type { SearchMode } from "./shared/searchPattern";
 
@@ -180,28 +181,166 @@ export interface RowGroup<T> {
 export interface RailBranch<T> {
     row: T;
     index: number;
-    children: RailBranch<T>[];
+    children: RailPart<T>[];
 }
 
-/** The rail's visible rows (#497), each with those beneath it: what keeps a row in view is its branch. */
+/** The room of rows of the rail that are not drawn, as tall as they are. */
+export interface RailGap {
+    gap: number;
+}
+
+export type RailPart<T> = RailBranch<T> | RailGap;
+
+/** A row of the rail as its styles draw it: its height, and the room they leave above it. */
+export interface RailSpan {
+    gap: number;
+    height: number;
+}
+
+/**
+ * The rail's visible rows (#497), each with those beneath it: what keeps a row in view is its branch.
+ * Only the rows at `drawn` are drawn - the rows in view, and the path above each - and the room of
+ * every other row is kept where that row would be, so a branch is as tall as all of its rows and pins
+ * its row for as long as when every row is drawn. `drawn` holds the path above each of its rows.
+ */
 export function branchesOf<T extends { depth: number }>(
     rows: readonly T[],
-): RailBranch<T>[] {
-    const tops: RailBranch<T>[] = [];
-    /** The branch each level is on, down to the last row. */
-    const path: RailBranch<T>[] = [];
+    drawn: readonly number[] = rows.map((_, index) => index),
+    spans: readonly RailSpan[] = [],
+): RailPart<T>[] {
+    const room = (from: number, to: number): number => {
+        let sum = 0;
+        for (let index = from; index < to; index++) {
+            sum += (spans[index]?.gap ?? 0) + (spans[index]?.height ?? 0);
+        }
+        return sum;
+    };
+    /** Where the rows beneath a row end: at the next row on its level or above. */
+    const endOf = (index: number): number => {
+        let end = index + 1;
+        while (end < rows.length && rows[end].depth > rows[index].depth) {
+            end++;
+        }
+        return end;
+    };
+    let next = 0;
+    /** The rows from `from` to `to` on one level, the drawn ones as branches and the rest as room. */
+    const level = (from: number, to: number, depth: number): RailPart<T>[] => {
+        const parts: RailPart<T>[] = [];
+        let at = from;
+        while (next < drawn.length && drawn[next] < to) {
+            const index = drawn[next];
+            if (rows[index].depth !== depth) {
+                // Below a row not drawn: never asked for, since `drawn` holds every row's path.
+                next++;
+                continue;
+            }
+            next++;
+            const gap = room(at, index);
+            if (gap > 0) {
+                parts.push({ gap });
+            }
+            const end = endOf(index);
+            parts.push({
+                row: rows[index],
+                index,
+                children: level(index + 1, end, depth + 1),
+            });
+            at = end;
+        }
+        const gap = room(at, to);
+        if (gap > 0) {
+            parts.push({ gap });
+        }
+        return parts;
+    };
+    return level(0, rows.length, 0);
+}
+
+/** The rows at `indices` and the path above each, each once and top to bottom: what the rail draws. */
+export function withPaths(
+    rows: readonly { depth: number }[],
+    indices: readonly number[],
+): number[] {
+    /** The row each row is beneath, -1 for one at the top. */
+    const parents: number[] = [];
+    const path: number[] = [];
     rows.forEach((row, index) => {
-        const branch: RailBranch<T> = { row, index, children: [] };
         path.length = row.depth;
-        (path[row.depth - 1]?.children ?? tops).push(branch);
-        path.push(branch);
+        parents.push(path[row.depth - 1] ?? -1);
+        path.push(index);
     });
-    return tops;
+    const drawn = new Set<number>();
+    for (const start of indices) {
+        // A row already drawn is drawn with its path.
+        for (let at = start; at >= 0 && !drawn.has(at); at = parents[at]) {
+            drawn.add(at);
+        }
+    }
+    return [...drawn].sort((a, b) => a - b);
+}
+
+/**
+ * Where each row of the rail stands among the rows beside it - those beneath the same row - and how
+ * many those are: what a reader hears of a tree that draws only some of its rows.
+ */
+export function railPlaces(
+    rows: readonly { depth: number }[],
+): { position: number; size: number }[] {
+    const places = rows.map(() => ({ position: 0, size: 0 }));
+    /** The rows beside each other on each level, down to the last row. */
+    const open: number[][] = [];
+    const close = (depth: number): void => {
+        for (const beside of open.splice(depth)) {
+            for (const index of beside ?? []) {
+                places[index].size = beside.length;
+            }
+        }
+    };
+    rows.forEach((row, index) => {
+        close(row.depth + 1);
+        const beside = (open[row.depth] ??= []);
+        beside.push(index);
+        places[index].position = beside.length;
+    });
+    close(0);
+    return places;
 }
 
 /** The heights of the rail's rows, as its styles set them: a list of an outline, and any other row. */
 const TOP_ROW_HEIGHT = 32;
 const ROW_HEIGHT = 24;
+/** The room the rail's styles leave above a list of an outline below another, and above Relations. */
+const SET_OFF = 8;
+/** The room the rail's styles leave above its first row and below its last. */
+export const RAIL_ROOM = 4;
+
+/**
+ * A row of the rail as its styles draw it: a list of an outline taller, and set off from the rows
+ * above it; the Relations fold set off from the dossier before it; any other row on its own.
+ */
+export function railSpan(
+    row: { top: boolean; fold: boolean },
+    index: number,
+): RailSpan {
+    return {
+        gap: (row.top && index > 0) || row.fold ? SET_OFF : 0,
+        height: row.top ? TOP_ROW_HEIGHT : ROW_HEIGHT,
+    };
+}
+
+/** How far below the top of what the rail scrolls each row's top edge is, below `padding` of room. */
+export function railStarts(
+    spans: readonly RailSpan[],
+    padding: number,
+): number[] {
+    let at = padding;
+    return spans.map((span) => {
+        const start = at + span.gap;
+        at = start + span.height;
+        return start;
+    });
+}
 
 /** How far below the rail's top edge an open row of a level is pinned: below the levels above it. */
 export function pinnedTop(depth: number): number {
@@ -558,6 +697,43 @@ export function pageLabel(page: string): string {
     }
 }
 
+/** An XML type's list and its entries, pictured as the type; a type not named here is a game object's. */
+const XML_TYPE_ICONS: Record<string, IconName> = {
+    BinkMovie: "binkMovie",
+    CommandBarComponent: "commandBarComponent",
+    DynamicTrackFX: "dynamicTrack",
+    Faction: "faction",
+    GameConstants: "gameConstants",
+    HardPoint: "hardpoint",
+    HeroClashType: "heroClash",
+    LightningTypeManager: "lightning",
+    LightSource: "lightSource",
+    MousePointerData: "mousePointer",
+    MusicEvent: "musicEvent",
+    RadarMap: "radarMap",
+    SFXEvent: "sfxEvent",
+    ShadowBlobMaterial: "shadowBlob",
+    SpeechEvent: "speech",
+    TargetingPrioritySet: "targetingPriority",
+    TerrainDecalFX: "terrainDecal",
+    TradeRoute: "tradeRoute",
+    TradeRouteLines: "tradeRouteLines",
+    WeatherPattern: "weather",
+};
+
+/** A scripts folder's list, by what its scripts do; a folder not named here holds plain scripts. */
+const SCRIPT_FOLDER_ICONS: Record<string, IconName> = {
+    GameObject: "script",
+    Library: "scriptLibrary",
+    Story: "storyScripts",
+    AI: "aiScripts",
+    Evaluators: "evaluatorScripts",
+    FreeStore: "freeStoreScripts",
+    Interventions: "interventionScripts",
+    Miscellaneous: "miscScripts",
+    Other: "otherScripts",
+};
+
 /** A list's and an entry's picture in the rail, by the type it holds or is. */
 export function pageIcon(page: string): IconName {
     switch (page) {
@@ -587,20 +763,24 @@ export function pageIcon(page: string): IconName {
             return "map";
         case CAMPAIGN_LIST:
             return "campaign";
-        case "xml:Faction":
-            return "flag";
         case TEXT_LIST:
         case CREDITS_LIST:
         case LOCALISATION_FILES:
             return "localisation";
         default:
             if (page.startsWith(SCRIPTS_PREFIX)) {
-                return "script";
+                return (
+                    SCRIPT_FOLDER_ICONS[page.slice(SCRIPTS_PREFIX.length)] ??
+                    "script"
+                );
             }
             if (page.startsWith(STORY_PREFIX)) {
                 return "campaign";
             }
-            return "gameObject";
+            return page.startsWith(XML_PREFIX)
+                ? (XML_TYPE_ICONS[page.slice(XML_PREFIX.length)] ??
+                      "gameObject")
+                : "gameObject";
     }
 }
 
@@ -614,12 +794,13 @@ export function relationIcon(relation: string): IconName {
         case "particles":
             return "effects";
         case "sfxEvents":
+            return "sfxEvent";
         case "samples":
             return "audio";
         case "speechEvents":
             return "speech";
         case "hardpoints":
-            return "target";
+            return "hardpoint";
         case "textures":
             return "texture";
         case "animations":
@@ -645,7 +826,7 @@ export function relationIcon(relation: string): IconName {
         case "battles":
             return "tactical";
         case "factions":
-            return "flag";
+            return "faction";
         case CAMPAIGNS_PAGE:
             return "campaign";
         case "map":
@@ -1506,6 +1687,18 @@ export function stackOrder(tiles: readonly PreviewTile[]): PreviewTile[] {
     return [...tiles].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
+/** The host's message that opens a file at a location: a problem at its own column, a definition at the start of its line. */
+export function openLocationMessage(
+    location: SymbolLocation,
+): ModBrowserOpenLocation {
+    return {
+        type: "openLocation",
+        uri: location.uri,
+        line: location.line,
+        column: location.column ?? 0,
+    };
+}
+
 /**
  * A preview tile's name, by its id in its page's layout (#347): what its panel is titled, what Add
  * tile lists and what a removed tile's placeholder names. A tile this build does not know - one an
@@ -1701,7 +1894,7 @@ export function actionReasonLabel(reason: string): string {
         case "copiesNoPreset":
             return l10n.t("Copies no preset");
         case "gameSamples":
-            return l10n.t("Samples not in the baseline");
+            return l10n.t("Only the event's name is known");
         case "noPreview":
             return l10n.t("No preview for this type");
         case "alreadyDat":

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SpaceUnit_Objects>
+	<!-- A reference from the library to a unit of the mod above it: Find All References on
+	     E2E_Reload_Target lists this line for as long as the mod builds on this library. -->
+	<GroundCompany Name="E2E_Reload_Library_Company">
+		<Company_Units>E2E_Reload_Target</Company_Units>
+	</GroundCompany>
+</SpaceUnit_Objects>

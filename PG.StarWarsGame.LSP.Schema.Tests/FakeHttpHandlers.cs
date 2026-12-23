@@ -18,7 +18,13 @@ internal sealed class FakeHttpMessageHandler : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        Requests.Add(request);
+        // The schema's files are fetched several at once, so two requests can arrive together: added
+        // without the lock, one of them was lost now and then and a count came out one short.
+        lock (Requests)
+        {
+            Requests.Add(request);
+        }
+
         return Task.FromResult(_respond(request));
     }
 }

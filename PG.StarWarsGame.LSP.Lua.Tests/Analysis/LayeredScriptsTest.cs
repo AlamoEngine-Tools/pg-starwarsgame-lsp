@@ -59,8 +59,7 @@ public sealed class LayeredScriptsTest
             setup.Script(setup.LeafRank, Script, ["PGStateMachine"])
         ]);
 
-        var tree = LuaRequireTree.Of(setup.ScriptUri(setup.LeafRank, Script), documents,
-            new FileHelper(setup.Disk()));
+        var tree = LuaRequireTree.Of(setup.ScriptUri(setup.LeafRank, Script), documents);
 
         Assert.Equal(
             new[]

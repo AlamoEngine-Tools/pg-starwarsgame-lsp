@@ -48,6 +48,20 @@ public sealed class StoryGraphDiagnosticsProducerTest
         Assert.Equal(DiagnosticLevel.Warning, dead.Severity);
     }
 
+    /// <summary>A file opened under another spelling of its path is the same file, with the same problems.</summary>
+    [Fact]
+    public void AThreadOpenedUnderAnotherSpelling_GetsItsDiagnostics()
+    {
+        var model = Model([
+            (UriA,
+                "<Event Name=\"Dead\"><Event_Type>STORY_GENERIC</Event_Type><Event_Param1>right_click</Event_Param1></Event>")
+        ]);
+
+        Assert.Equal(Produce(model).Select(d => d.Message),
+            Produce(model, "file:///ws/Data/XML/Story_A.xml").Select(d => d.Message));
+        Assert.NotEmpty(Produce(model));
+    }
+
     [Fact]
     public void DuplicateEventNames_ErrorOnEveryOccurrence()
     {

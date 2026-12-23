@@ -508,8 +508,6 @@ fabric.properties
 /eaw
 # ignore foc
 /foc
-# Local secrets - copy .env.sentry.example and fill in your DSN
-.env.sentry
 docs/
 *.py
 *.ps1
@@ -526,6 +524,8 @@ docs/
 *.md
 *.MD
 !/CONTRIBUTING.md
+# The project board's README, which scripts/board-sync.js sends to the board
+!/.github/board/README.md
 /dist
 .vscode-test/
 shader-sources/

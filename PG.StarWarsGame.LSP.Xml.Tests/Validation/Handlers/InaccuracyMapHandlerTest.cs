@@ -58,7 +58,7 @@ public sealed class InaccuracyMapHandlerTest
     [Fact]
     public void UnknownCategory_WithEnumValues_ReturnsErrorAtCategoryToken()
     {
-        // The vanilla data even ships this exact typo: <Fire_Inaccuracy_Distance> Bombe, 70.0 </…>
+        // The vanilla data even ships this exact typo: <Fire_Inaccuracy_Distance> Bombe, 70.0 </...>
         var ctx = CtxWithCategories("Air", "Bomber", "Fighter");
         var results = Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "Bombe, 70.0"), ctx).ToList();
 

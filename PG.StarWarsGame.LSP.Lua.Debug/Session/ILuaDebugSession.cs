@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.Lua.Debug.Session;
 ///     state. Every command is checked against that mirror first and refused with
 ///     <see cref="LuaDebugStateException" /> when the game would assert on it; only then does it
 ///     go on the wire. Requests that the game answers are correlated with their reply and time out
-///     after <see cref="RequestTimeout" />. Every live script instance is tracked by id from the
+///     when no reply comes in time. Every live script instance is tracked by id from the
 ///     script list and the added/removed notifications.
 /// </summary>
 public interface ILuaDebugSession : IAsyncDisposable
@@ -41,8 +41,6 @@ public interface ILuaDebugSession : IAsyncDisposable
 
     /// <summary>The named coroutine threads last reported per script id.</summary>
     IReadOnlyDictionary<int, IReadOnlyList<ThreadEntry>> ThreadsByScript { get; }
-
-    TimeSpan RequestTimeout { get; set; }
 
     /// <summary>A script stopped. Raised after the session's own state has been updated.</summary>
     event Action<ScriptSuspendedMessage>? Suspended;

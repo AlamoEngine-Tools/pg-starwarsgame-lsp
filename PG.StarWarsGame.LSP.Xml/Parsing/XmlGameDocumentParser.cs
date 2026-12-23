@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Collections.Immutable;
+using System.Text;
 using HtmlAgilityPack;
 using Microsoft.Extensions.Logging;
 using PG.StarWarsGame.LSP.Core.Schema;
@@ -26,7 +27,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     private const string HumanControlKeyword = "Human";
 
     // Registered file-types that are referenced as workspace files by workspaceFile tags (campaign
-    // *_Story_Name → StoryPlotManifest; manifest Active_Plot/Suspended_Plot → StoryParser). A doc
+    // *_Story_Name -> StoryPlotManifest; manifest Active_Plot/Suspended_Plot -> StoryParser). A doc
     // typed one of these is indexed as a navigable file-symbol so those references resolve to it.
     private static readonly string[] WorkspaceFileTypes =
         [StoryReferenceTypes.PlotManifestFileTypeName, StoryReferenceTypes.ThreadFileTypeName];
@@ -34,9 +35,11 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     // Fixed-meaning slot types per Campaign tuple ValueType, indexed by comma slot. A null entry
     // marks a slot that is not an object reference (the per-faction numeric value) and is left to
     // the shape handler; an absent index (slot beyond the array) is likewise not emitted.
-    private static readonly string?[] PerFactionPlanetSlotTypes = ["Faction", "GameObjectType"];
-    private static readonly string?[] PerFactionValueSlotTypes = ["Faction"];
-    private static readonly string?[] ForceDeploymentSlotTypes = ["Faction", "GameObjectType", "GameObjectType"];
+    private static readonly string?[] PerFactionPlanetSlotTypes = [GameTypeNames.Faction, GameTypeNames.GameObjectType];
+    private static readonly string?[] PerFactionValueSlotTypes = [GameTypeNames.Faction];
+
+    private static readonly string?[] ForceDeploymentSlotTypes =
+        [GameTypeNames.Faction, GameTypeNames.GameObjectType, GameTypeNames.GameObjectType];
 
     private static readonly string?[] FactionOnlySlotTypes = [FactionTypeName];
 
@@ -67,6 +70,25 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     public bool CanParse(string fileExtension)
     {
         return fileExtension.Equals(".xml", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    ///     The two things <see cref="ParseAsync" /> reads that a reload changes under an unchanged file:
+    ///     the types a registry gives it, which decide whether its objects are symbols at all, and its
+    ///     path below the XML roots, which a story file is indexed under. They are the inputs the
+    ///     snapshot's key names too (<c>CrossLayerInputFingerprint</c>). The types are taken in the
+    ///     order the registry gives them: the first that is an object type decides the parse, and a
+    ///     parse too many costs less than one too few.
+    /// </remarks>
+    public long ParseInputs(string documentUri)
+    {
+        var canonicalUri = _fileHelper.NormalizeUri(documentUri);
+        var inputs = new StringBuilder();
+        foreach (var type in _fileTypeRegistry.GetTypesForFile(canonicalUri))
+            inputs.Append(type).Append('|');
+        inputs.Append('\n').Append(_eaWXmlContext.TryGetXmlRelativePath(canonicalUri) ?? "\n");
+        return ContentHasher.Hash(inputs.ToString());
     }
 
     public ValueTask<DocumentIndex> ParseAsync(
@@ -280,12 +302,16 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
             .ToArray();
     }
 
+    /// <summary>
+    ///     The column of the name on the element's own line, which is the line a definition is recorded at;
+    ///     null for a name written on another one.
+    /// </summary>
     private static int? FindNameAttributeValueColumn(HtmlNode node, string nameTag, LineOffsetIndex lineIndex)
     {
-        var attr = node.Attributes.FirstOrDefault(a =>
-            a.Name.Equals(nameTag, StringComparison.OrdinalIgnoreCase));
-        if (attr is null) return null;
-        return lineIndex.GetPosition(attr.ValueStartIndex).Col;
+        return XmlUtility.FindAttributeValue(node, nameTag, lineIndex) is { } value &&
+               value.Line == XmlUtility.GetLine(node)
+            ? value.Column
+            : null;
     }
 
     private List<GameReference> CollectReferences(HtmlDocument doc, string documentUri, LineOffsetIndex lineIndex,
@@ -301,8 +327,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 var tagDef = _schema.GetTag(child.Name);
                 if (tagDef is null) continue;
 
-                if (tagDef.ReferenceKind == ReferenceKind.Enum &&
-                    tagDef.Enum?.Kind == EnumKind.DynamicXml)
+                if (tagDef is { ReferenceKind: ReferenceKind.Enum, Enum.Kind: EnumKind.DynamicXml })
                 {
                     if (HasChildElement(child)) continue;
                     CollectEnumReferences(child, tagDef.Enum.Name, lineIndex, documentUri, references);
@@ -444,7 +469,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (tagDef.SemanticType == TagSemanticType.VariantParent) continue;
                 // A reference value is leaf text. An element that itself contains child elements is an
                 // object definition whose tag name collides with a reference tag (e.g. the
-                // <Faction Name="X">…</Faction> container vs. a <Faction>X</Faction> reference) - using
+                // <Faction Name="X">...</Faction> container vs. a <Faction>X</Faction> reference) - using
                 // its InnerText would capture the whole object as one bogus reference.
                 if (HasChildElement(child)) continue;
 
@@ -840,9 +865,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 if (trimmed.Length == 0) continue;
 
                 // Tag-value cursor position
-                var tokenOffset = innerText.IndexOf(trimmed, StringComparison.Ordinal);
-                var absPos = child.InnerStartIndex + tokenOffset;
-                var (tagLine, tagColumn) = lineIndex.GetPosition(absPos);
+                var (tagLine, tagColumn, tagLength) = XmlUtility.GetValuePosition(child, lineIndex);
 
                 // Parent-name navigation target
                 var memberTypeName = tagDef.ObjectType?.TypeName;
@@ -862,7 +885,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
                 memberships.Add(new DocumentGroupMembership(
                     new GroupMembership(trimmed, memberTypeName,
                         new FileOrigin(documentUri, memberLine, memberColumn)),
-                    tagLine, tagColumn, trimmed.Length));
+                    tagLine, tagColumn, tagLength));
             }
         }
 
@@ -873,7 +896,7 @@ public sealed class XmlGameDocumentParser : IGameDocumentParser
     // that ancestor's name-attribute value. Used for owner-scoped ability symbols and
     // OwnerScopedReference tags. An ancestor qualifies when its element name is a registered
     // object type (whose NameTag then applies) OR when it simply carries a Name attribute - real
-    // game files use concrete element names (<SpaceUnit>, <SpecialStructure>, …) that are NOT
+    // game files use concrete element names (<SpaceUnit>, <SpecialStructure>, ...) that are NOT
     // schema object types (the schema models one umbrella GameObjectType), so without the
     // Name-attribute fallback every owner lookup fails and ability ids collide across objects.
     private string? FindEnclosingObjectId(HtmlNode node)

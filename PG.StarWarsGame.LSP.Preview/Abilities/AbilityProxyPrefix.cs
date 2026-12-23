@@ -46,9 +46,6 @@ public static class AbilityProxyPrefix
         ("PGW_", "INTERDICT") //          1 / 1,  e.g. Ev_interdictor:pgw_grav_well
     ];
 
-    /// <summary>Every ability type a proxy prefix can name.</summary>
-    public static IReadOnlyList<string> Abilities { get; } = [.. Table.Select(row => row.Ability)];
-
     /// <summary>
     ///     Matches a subject's particle proxies against the abilities it declares.
     /// </summary>

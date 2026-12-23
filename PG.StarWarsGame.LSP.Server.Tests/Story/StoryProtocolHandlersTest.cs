@@ -101,115 +101,12 @@ public sealed class StoryProtocolHandlersTest
     }
 
     [Fact]
-    public async Task GetStoryPlots_CarriesThePlayerFactionAndEachFactionsControl()
-    {
-        // Main_Campaign_Empire's shape: the Empire is played, the plot is the Rebel faction's and no
-        // AI drives it. A plot faction with no AI_Player_Control pair has no control at all.
-        var models = new StubModelService
-        {
-            Chain = new StoryCampaignChain("GC",
-            [
-                new StoryFactionManifest("Rebel", "M.xml"),
-                new StoryFactionManifest("Hutts", "M.xml")
-            ])
-            {
-                PlayerFaction = "Empire",
-                AiControl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-                    { ["rebel"] = "None", ["Empire"] = "ScriptableHuman" }
-            }
-        };
-
-        var result = await new GetStoryPlotsHandler(models, Index())
-            .Handle(new GetStoryPlotsParams(), CancellationToken.None);
-
-        var campaign = Assert.Single(result.Campaigns);
-        Assert.Equal("Empire", campaign.PlayerFaction);
-        Assert.Equal([("Rebel", "None"), ("Hutts", null)],
-            campaign.Factions.Select(f => (f.Faction, f.Control)));
-    }
-
-    [Fact]
-    public async Task GetStoryPlots_CarriesTheCampaignDefinitionLocation()
-    {
-        const string campUri = "file:///ws/data/xml/campaigns.xml";
-        var campaignSym = new GameSymbol("GC", GameSymbolKind.XmlObject, "Campaign",
-            new FileOrigin(campUri, 5, 4), null);
-        var index = GameIndex.Empty with
-        {
-            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("GC", [campaignSym])
-        };
-
-        var result = await new GetStoryPlotsHandler(Models(), new FakeGameIndexService { Current = index })
-            .Handle(new GetStoryPlotsParams(), CancellationToken.None);
-
-        var campaign = Assert.Single(result.Campaigns);
-        Assert.Equal(campUri, campaign.DefinitionUri);
-        Assert.Equal(5, campaign.DefinitionLine);
-    }
-
-    [Fact]
     public async Task GetStoryPlots_CampaignWithoutSet_HasNullSet()
     {
         var result = await new GetStoryPlotsHandler(Models(), Index())
             .Handle(new GetStoryPlotsParams(), CancellationToken.None);
 
         Assert.Null(Assert.Single(result.Campaigns).Set);
-    }
-
-    /// <summary>
-    ///     The GC campaign declared in <c>campaigns.xml</c> as a member of <c>Story_Set</c>, its
-    ///     <c>Campaign_Set</c> value written at line 7, column 18. <paramref name="campaignRank" /> is
-    ///     the layer of that file, <paramref name="otherRank" /> the layer of a second document.
-    /// </summary>
-    private static GameIndex IndexWithASet(int campaignRank, int otherRank)
-    {
-        const string campUri = "file:///ws/data/xml/campaigns.xml";
-        const string otherUri = "file:///ws/data/xml/other.xml";
-        var origin = new FileOrigin(campUri, 5, 4);
-        var campaignSym = new GameSymbol("GC", GameSymbolKind.XmlObject, "Campaign", origin, null);
-        var member = new GroupMembership("Story_Set", "Campaign", origin);
-        return GameIndex.Empty with
-        {
-            WorkspaceDefinitions = GameIndex.Empty.WorkspaceDefinitions.Add("GC", [campaignSym]),
-            WorkspaceGroupMemberships =
-            ImmutableDictionary.Create<string, ImmutableArray<GroupMembership>>(StringComparer.OrdinalIgnoreCase)
-                .Add("Story_Set", [member]),
-            Documents = GameIndex.Empty.Documents
-                .Add(campUri, new DocumentIndex(campUri, 1, [campaignSym], ImmutableArray<GameReference>.Empty,
-                    GroupMemberships: [new DocumentGroupMembership(member, 7, 18, "Story_Set".Length)],
-                    LayerRank: campaignRank))
-                .Add(otherUri, new DocumentIndex(otherUri, 1, ImmutableArray<GameSymbol>.Empty,
-                    ImmutableArray<GameReference>.Empty, LayerRank: otherRank))
-        };
-    }
-
-    [Fact]
-    public async Task GetStoryPlots_CarriesWhereTheCampaignsSetIsWritten()
-    {
-        var result = await new GetStoryPlotsHandler(Models(),
-                new FakeGameIndexService { Current = IndexWithASet(1, 1) })
-            .Handle(new GetStoryPlotsParams(), CancellationToken.None);
-
-        // The value's own position: what a rename of the set is asked at.
-        var campaign = Assert.Single(result.Campaigns);
-        Assert.Equal("Story_Set", campaign.Set);
-        Assert.Equal(7, campaign.SetLine);
-        Assert.Equal(18, campaign.SetColumn);
-    }
-
-    [Fact]
-    public async Task GetStoryPlots_ASetWrittenInADependency_IsNamedButCarriesNoPosition()
-    {
-        // The campaign's file belongs to the layer below the project's own: the set is still the
-        // campaign's set, and the project cannot rename it there.
-        var result = await new GetStoryPlotsHandler(Models(),
-                new FakeGameIndexService { Current = IndexWithASet(0, 1) })
-            .Handle(new GetStoryPlotsParams(), CancellationToken.None);
-
-        var campaign = Assert.Single(result.Campaigns);
-        Assert.Equal("Story_Set", campaign.Set);
-        Assert.Null(campaign.SetLine);
-        Assert.Null(campaign.SetColumn);
     }
 
     // ── aet/getStoryGraph ────────────────────────────────────────────────────
@@ -809,7 +706,7 @@ public sealed class StoryProtocolHandlersTest
 
     private sealed class StubModelService : IStoryModelService
     {
-        // Active thread: Start → (prereq) Next[Branch=Act1]; suspended thread: Later[Branch=Act2].
+        // Active thread: Start -> (prereq) Next[Branch=Act1]; suspended thread: Later[Branch=Act2].
         private static readonly StoryCampaignModel Model = BuildModel();
         public IReadOnlyList<string> Invalidated { get; init; } = [];
 

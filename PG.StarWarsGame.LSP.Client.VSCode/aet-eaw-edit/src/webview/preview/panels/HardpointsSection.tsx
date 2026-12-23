@@ -26,11 +26,14 @@ import { healthBar } from "../hardpointCards";
 import { reticleFor } from "../reticles";
 import { type HardpointGroup } from "../hardpointGroups";
 import { type SearchMode } from "../../shared/searchPattern";
+import { type Finding } from "../../shared/problemList";
 
 export interface HardpointsSectionProps {
     boneRows: Map<string, string>;
     combat: CombatLens;
     foldedGroups: ReadonlySet<string>;
+    /** The worst finding against each hardpoint, by its name in lower case: its name is squiggled. */
+    hardpointFindings: ReadonlyMap<string, Finding>;
     hardpointFilter: string;
     hardpointFilterError: string | undefined;
     hardpointFilterMode: SearchMode;
@@ -54,6 +57,7 @@ export function HardpointsSection({
     boneRows,
     combat,
     foldedGroups,
+    hardpointFindings,
     hardpointFilter,
     hardpointFilterError,
     hardpointFilterMode,
@@ -121,6 +125,9 @@ export function HardpointsSection({
                             {group.cards.map((card) => (
                                 <PartCard
                                     key={card.id}
+                                    finding={hardpointFindings.get(
+                                        card.id.toLowerCase(),
+                                    )}
                                     data={{
                                         card: card.id,
                                     }}

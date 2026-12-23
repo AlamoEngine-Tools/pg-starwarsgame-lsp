@@ -128,7 +128,7 @@ public sealed class AssetCatalogBuilder
         // A metafile overrides and never merges: a project's own mega texture REPLACES the game's, so the
         // game's icons - the baseline's bare names, which are .mtd entries - are not there to list. The
         // icon catalog draws by the same rule.
-        IEnumerable<string> shipped = ownMegaTexture ? baseline.Where(path => path.Contains('/')) : baseline;
+        var shipped = ownMegaTexture ? baseline.Where(path => path.Contains('/')) : baseline;
 
         if (_logger.IsEnabled(LogLevel.Information))
             _logger.LogInformation(

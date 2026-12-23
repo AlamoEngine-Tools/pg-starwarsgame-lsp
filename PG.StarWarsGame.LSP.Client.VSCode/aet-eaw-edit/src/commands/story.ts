@@ -24,7 +24,7 @@ export function register(
     context: vscode.ExtensionContext,
     deps: HostDeps,
 ): void {
-    const { commandProjectKey, gatewayFor, panelProject } = deps;
+    const { commandProjectKey, panelProject, runningProject } = deps;
 
     context.subscriptions.push(
         // Opens a story's page in the project's Mod Browser, beneath its campaign (#386): the graph
@@ -33,14 +33,11 @@ export function register(
         vscode.commands.registerCommand(
             "aet-eaw-edit.lsp.openStoryGraph",
             async (asked?: StoryRequest) => {
-                const projectKey = await commandProjectKey();
-                if (projectKey === null) {
+                const project = runningProject(await commandProjectKey());
+                if (!project) {
                     return;
                 }
-                const lsp = gatewayFor(projectKey);
-                if (!lsp.requireRunning()) {
-                    return;
-                }
+                const { projectKey, lsp } = project;
 
                 let target: StoryGraphTarget | undefined =
                     asked?.campaignName && asked.factionName
@@ -162,7 +159,11 @@ export function register(
                         entered.trim(),
                     );
                     if (!edit || edit.size === 0) {
-                        refuse(vscode.l10n.t("the server offered no rename"));
+                        refuse(
+                            vscode.l10n.t(
+                                "it cannot be renamed at its place in the file",
+                            ),
+                        );
                         return;
                     }
                     if (

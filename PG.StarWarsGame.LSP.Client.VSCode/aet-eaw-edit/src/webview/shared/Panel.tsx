@@ -7,6 +7,8 @@
 
 import { createContext, ReactNode, useContext } from "react";
 
+import { PartBoundary } from "./PartBoundary";
+
 /**
  * Controls given to a panel from around it (#347): the arrange mode puts a grip before a tile's name,
  * its size and hide controls after its count, and a resize corner over its body. Given rather than
@@ -28,6 +30,7 @@ export function Panel({
     foot,
     className,
     style,
+    busy,
     children,
 }: {
     title: string;
@@ -42,6 +45,8 @@ export function Panel({
     className?: string;
     /** For a panel a grid places. */
     style?: React.CSSProperties;
+    /** Its content is still being asked for. */
+    busy?: boolean;
     children: ReactNode;
 }): React.JSX.Element {
     const chrome = useContext(PanelChrome);
@@ -50,6 +55,7 @@ export function Panel({
             className={className === undefined ? "panel" : `panel ${className}`}
             style={chrome?.overlay ? { ...style, position: "relative" } : style}
             aria-label={title}
+            aria-busy={busy === true ? true : undefined}
         >
             <div className="dock-section-title">
                 {chrome?.start}
@@ -68,7 +74,8 @@ export function Panel({
             </div>
             <PanelChrome.Provider value={null}>
                 <div className={flush ? "panel-body flush" : "panel-body"}>
-                    {children}
+                    {/* A tile that fails says so in its body; the page and the other tiles stay. */}
+                    <PartBoundary part={title}>{children}</PartBoundary>
                 </div>
             </PanelChrome.Provider>
             {foot !== undefined && <div className="panel-foot">{foot}</div>}

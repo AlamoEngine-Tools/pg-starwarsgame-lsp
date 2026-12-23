@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { problemLook, problemTag, problemWhere } from "./problemLook";
+import { problemLook } from "./problemLook";
 
 describe("problemLook", () => {
     it("keeps the three severities the server sends apart", () => {
@@ -38,74 +38,5 @@ describe("problemLook", () => {
         for (const severity of ["", "critical", "hint", "nonsense"]) {
             assert.equal(problemLook(severity).tone, "warning", severity);
         }
-    });
-});
-
-describe("problemWhere", () => {
-    it("says nothing when the sentence already names the hardpoint", () => {
-        // Every shipped hardpoint problem writes the id into its own message, so a badge beside it
-        // reads "HP_Tartan_Cruiser_00  Hardpoint 'HP_Tartan_Cruiser_00' names no Attachment_Bone"
-        // - the id twice before the reader reaches a single word of the finding.
-        assert.equal(
-            problemWhere(
-                "HP_Tartan_Cruiser_00",
-                "Hardpoint 'HP_Tartan_Cruiser_00' names no Attachment_Bone, so it sits at the " +
-                    "hull's origin.",
-            ),
-            null,
-        );
-    });
-
-    it("names the hardpoint when the sentence does not", () => {
-        assert.equal(
-            problemWhere(
-                "HP_Lft_MDC",
-                "The reticle catalog has no entry for this type.",
-            ),
-            "HP_Lft_MDC",
-        );
-    });
-
-    it("says nothing for a problem that belongs to no hardpoint", () => {
-        // Which is most of them - the unbound ability effects among them.
-        assert.equal(problemWhere(null, "anything"), null);
-        assert.equal(problemWhere(undefined, "anything"), null);
-        assert.equal(problemWhere("   ", "anything"), null);
-    });
-
-    it("matches the id however either side is cased", () => {
-        assert.equal(
-            problemWhere("hp_lft_mdc", "Hardpoint 'HP_Lft_MDC' is adrift."),
-            null,
-        );
-    });
-});
-
-describe("problemTag", () => {
-    it("shows the id a reader can act on", () => {
-        const tag = problemTag("aetswg-014-0007");
-
-        assert.equal(tag.text, "aetswg-014-0007");
-        assert.match(tag.title, /suppress|search|diagnostic/i);
-    });
-
-    // The client-side findings are a different kind of thing: they describe what the viewport could
-    // resolve at one instant, have no file and no position, and are legitimately transient. They
-    // cannot be diagnostics, so the row says what they are instead of leaving a blank where the id
-    // goes and letting the reader wonder which ones are missing theirs.
-    it("marks a finding with no id as render-time", () => {
-        const tag = problemTag(undefined);
-
-        assert.equal(tag.text, "render-time");
-        assert.match(tag.title, /viewport|render/i);
-    });
-
-    it("treats a null id the same as an absent one", () => {
-        assert.equal(problemTag(null).text, "render-time");
-    });
-
-    // A server that predates the ids sends the field as an empty string rather than omitting it.
-    it("treats an empty id as absent rather than showing a blank chip", () => {
-        assert.equal(problemTag("   ").text, "render-time");
     });
 });

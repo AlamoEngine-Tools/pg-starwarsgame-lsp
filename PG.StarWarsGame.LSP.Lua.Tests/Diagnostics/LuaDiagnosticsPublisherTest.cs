@@ -830,6 +830,30 @@ public sealed class LuaDiagnosticsPublisherTest
             d => d.Severity == DiagnosticSeverity.Error);
     }
 
+    // A global a file assigns is as much its definition as a function: a table of constants, a class.
+    [Theory]
+    [InlineData("Names = { \"a\" }", false)]
+    [InlineData("function Init()\n  Names = {}\nend", false)]
+    [InlineData("local Names = {}\nNames = nil", true)]
+    [InlineData("Other = Names", true)]
+    public void OnIndexChanged_RequiredFileAssignsAGlobal_IsUsedByAScriptNamingIt(string library, bool unused)
+    {
+        const string libUri = "file:///data/scripts/library/names.lua";
+        var (_, published, indexService, workspaceHost) = Build();
+        workspaceHost.With(LuaUri, "require(\"names\")\nlocal first = Names[1]");
+        workspaceHost.With(libUri, library);
+        indexService.Raise(new GameIndex(
+            BaselineIndex.Empty,
+            ImmutableDictionary<string, DocumentIndex>.Empty
+                .Add(LuaUri, new DocumentIndex(LuaUri, 1, [], [], ["names"]))
+                .Add(libUri, new DocumentIndex(libUri, 1, [], [])),
+            ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty,
+            ImmutableDictionary<string, ImmutableArray<GameReference>>.Empty));
+
+        var codes = Codes(published.Single(p => p.Uri.ToString() == LuaUri));
+        Assert.Equal(unused, codes.Contains(DiagnosticIds.LuaUnusedRequire.ToString()));
+    }
+
     // ── global-scope analysis (L-6) ──────────────────────────────────────────
 
     [Fact]

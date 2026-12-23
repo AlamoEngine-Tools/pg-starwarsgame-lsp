@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<HardPoints>
+<!-- Names as its collision mesh the hull, which the model file marks visible. -->
+<HardPoint Name="HP_Prv_Marks">
+<Type>HARD_POINT_WEAPON_LASER</Type>
+<Is_Targetable>Yes</Is_Targetable>
+<Is_Destroyable>Yes</Is_Destroyable>
+<Health>100.0</Health>
+<Collision_Mesh>Corvette</Collision_Mesh>
+</HardPoint>
+</HardPoints>

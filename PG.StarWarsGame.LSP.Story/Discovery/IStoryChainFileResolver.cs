@@ -21,7 +21,7 @@ public interface IStoryChainFileResolver
     StoryChainFile? ReadFile(string xmlRelativePath);
 
     /// <summary>
-    ///     Whether the file is known to the shipped baseline even though no readable copy exists —
+    ///     Whether the file is known to the shipped baseline even though no readable copy exists -
     ///     used both to accept references into baseline-only files without a diagnostic and to
     ///     downgrade problems inside vanilla-shipped files from error to warning.
     /// </summary>

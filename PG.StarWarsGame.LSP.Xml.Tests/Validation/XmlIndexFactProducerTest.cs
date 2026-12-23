@@ -299,7 +299,7 @@ public sealed class XmlIndexFactProducerTest
     public void EnginePlaceholderReference_ProducesNoReferenceFact(string placeholder)
     {
         // The game accepts "null"/"Default"/"None" as a valid "no object" value in any reference
-        // position (e.g. <Land_Damage_SFX>null,SFX_A,…) - flagging them as unresolved or
+        // position (e.g. <Land_Damage_SFX>null,SFX_A,...) - flagging them as unresolved or
         // type-mismatched is always a false positive.
         var reference = new GameReference(placeholder, GameSymbolKind.XmlObject, "SFXEvent",
             "file:///a.xml", 3, 0, placeholder.Length);

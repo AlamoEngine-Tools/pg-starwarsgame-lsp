@@ -25,19 +25,19 @@ public sealed record LuaAnalyzerOptions
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>How long initialize may take before the start counts as failed.</summary>
-    public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan StartTimeout { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>The first restart delay after a crash; each crash in a row doubles it.</summary>
     public TimeSpan RestartDelay { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>The longest restart delay.</summary>
-    public TimeSpan MaxRestartDelay { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan MaxRestartDelay { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>A process that ran this long before dying resets the doubling.</summary>
-    public TimeSpan StableAfter { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan StableAfter { get; } = TimeSpan.FromMinutes(1);
 
     /// <summary>Crashes in a row after which the analyzer stays off for the session.</summary>
-    public int MaxConsecutiveCrashes { get; init; } = 6;
+    public int MaxConsecutiveCrashes { get; } = 6;
 
     /// <summary>Extra environment for the process.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();

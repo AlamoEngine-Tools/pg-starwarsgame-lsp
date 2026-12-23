@@ -2,9 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 // The localisation grid as a page of the Mod Browser (#384): a Localisation list's files, opened as
-// the table the standalone editor shows them as. The page asks the host to open its files, learns
-// which of the two editors they get, and gives that editor a channel of its own, so the grid and
-// the browser around it share one webview without hearing each other.
+// one table. The page asks the host to open its files, learns which of the two editors they get, and
+// gives that editor a channel of its own, so the grid and the browser around it share one webview
+// without hearing each other.
 
 import * as l10n from "@vscode/l10n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,7 +18,7 @@ import { CreditsEditor } from "../creditsEditorView";
 import { poster, transport, useHostMessages } from "../shared/vscodeApi";
 import { TranslationEditor } from "../translationEditorView";
 import { pageChannel } from "./pageChannel";
-import { LocChannelContext } from "./useLocPanel";
+import { LocChannelContext } from "./locChannel";
 
 const post = poster<ModBrowserToHost>();
 

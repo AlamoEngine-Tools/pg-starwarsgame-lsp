@@ -6,13 +6,13 @@ import * as vscode from "vscode";
 import { PanelProject } from "./panelProject";
 import type {
     SoundPlayerSound,
-    SoundPlayerSubject,
     SoundPlayerToHost,
     SoundPlayerToWebview,
     SoundRole,
 } from "./protocol/panels/soundPlayer";
 import { fetchSound } from "./soundFetch";
-import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import { RetargetingPanel } from "./retargetingPanel";
+import { PanelRegistry } from "./webviewPanelHost";
 
 /** The Mod Browser's list of sounds, which names each sound's entry. */
 const AUDIO_PAGE = "audio";
@@ -31,31 +31,19 @@ export type SoundSubjectKind = "file" | "sfxEvent";
  * One panel per project that retargets, as the texture viewer does: clicking through a mod's sounds plays
  * each in turn rather than leaving a trail of tabs, and showing another sound stops the one before.
  */
-export class SoundPlayerPanel extends WebviewPanelHost<
+export class SoundPlayerPanel extends RetargetingPanel<
     SoundPlayerToHost,
     SoundPlayerToWebview
 > {
     /** The open players, at most one per project - filed under the empty subject. */
     private static readonly _panels = new PanelRegistry<SoundPlayerPanel>();
 
-    private _ready = false;
-    private _pending: SoundPlayerSubject | null = null;
-    /** The sound shown, and its file for Reveal. */
-    private _name = "";
-    private _file: string | null = null;
-    /** Counts the sounds asked for, so an answer for one shown before is dropped. */
-    private _asked = 0;
-
     private constructor(extensionUri: vscode.Uri, project: PanelProject) {
         super(extensionUri, {
             project,
             viewType: "aetSoundPlayer",
             title: vscode.l10n.t("Sound player"),
-            column: vscode.ViewColumn.Active,
             script: "soundPlayer.js",
-            bodyStyle:
-                "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
-                "  #root { height: 100%; }",
         });
     }
 
@@ -86,37 +74,9 @@ export class SoundPlayerPanel extends WebviewPanelHost<
         SoundPlayerPanel._panels.disposeAll();
     }
 
-    protected async onMessage(msg: SoundPlayerToHost): Promise<void> {
-        switch (msg.type) {
-            case "ready":
-                this._ready = true;
-                if (this._pending !== null) {
-                    this.post(this._pending);
-                    this._pending = null;
-                }
-                return;
-            case "reveal":
-                if (this._file) {
-                    await vscode.commands.executeCommand(
-                        "revealFileInOS",
-                        vscode.Uri.file(this._file),
-                    );
-                }
-                return;
-            case "copyName":
-                if (this._name) {
-                    await vscode.env.clipboard.writeText(this._name);
-                }
-                return;
-            default:
-                return;
-        }
-    }
-
     /** The sound's entry - where it comes from and its file - and its bytes, sent together. */
     private async _load(path: string): Promise<void> {
-        const asked = ++this._asked;
-        this._file = null;
+        const current = this.begin();
         const gateway = this.project.gateway;
 
         const node = await gateway.request("aet/getSymbolNode", {
@@ -131,14 +91,14 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             outline: ASSETS_OUTLINE,
         });
         const sound = await fetchSound(gateway, soundPath);
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 
         const name = entry?.entry?.name ?? fileNameOf(soundPath);
-        this._name = name;
-        this._file = entry?.file ?? null;
-        this._send({
+        this.name = name;
+        this.file = entry?.file ?? null;
+        this.sendWhenReady({
             type: "subject",
             kind: "file",
             name,
@@ -148,7 +108,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             origin: entry?.entry?.origin ?? null,
             originName: entry?.entry?.originName ?? null,
             layers: outline.ok ? outline.value.layers : [],
-            revealReason: this._file ? null : (reveal?.reason ?? "notFound"),
+            revealReason: this.file ? null : (reveal?.reason ?? "notFound"),
             sounds: [
                 {
                     name,
@@ -167,8 +127,7 @@ export class SoundPlayerPanel extends WebviewPanelHost<
      * lists repeat it.
      */
     private async _loadEvent(name: string): Promise<void> {
-        const asked = ++this._asked;
-        this._file = null;
+        const current = this.begin();
         const gateway = this.project.gateway;
 
         const [event, node, outline] = await Promise.all([
@@ -230,17 +189,17 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             ),
             ...(played?.postSamples ?? []).map((s) => soundOf(s, "post")),
         ]);
-        if (asked !== this._asked) {
+        if (!current()) {
             return;
         }
 
         const eventName = entry?.entry?.name ?? name;
-        this._name = eventName;
+        this.name = eventName;
         // An event's file is the XML that defines it; one only the game defines has none to show.
-        this._file = entry?.location
+        this.file = entry?.location
             ? vscode.Uri.parse(entry.location.uri).fsPath
             : null;
-        this._send({
+        this.sendWhenReady({
             type: "subject",
             kind: "sfxEvent",
             name: eventName,
@@ -254,17 +213,9 @@ export class SoundPlayerPanel extends WebviewPanelHost<
             origin: entry?.entry?.origin ?? null,
             originName: entry?.entry?.originName ?? null,
             layers: outline.ok ? outline.value.layers : [],
-            revealReason: this._file ? null : "shipped",
+            revealReason: this.file ? null : "shipped",
             sounds,
         });
-    }
-
-    private _send(subject: SoundPlayerSubject): void {
-        if (this._ready) {
-            this.post(subject);
-        } else {
-            this._pending = subject;
-        }
     }
 }
 

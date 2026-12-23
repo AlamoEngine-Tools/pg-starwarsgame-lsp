@@ -5,14 +5,9 @@ using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
 using Loretta.CodeAnalysis.Text;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
-using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
-using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
@@ -142,16 +137,7 @@ internal static class LuaVersionSyntaxAnalyzer
 
     private static LspDiagnostic Diagnostic(Location location, string message)
     {
-        var span = location.GetLineSpan();
-        return new LspDiagnostic
-        {
-            Code = new LspDiagnosticCode(DiagnosticIds.LuaSyntaxNotInLua50.ToString()),
-            Severity = DiagnosticIds.LuaSyntaxNotInLua50.DeclaredLevel.ToLsp(),
-            Message = message,
-            Range = new LspRange(
-                new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
-                new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character)),
-            Source = AppProperties.LspServerId
-        };
+        // The analyzer's one finding, so its id is bound here.
+        return LuaDiagnostic.At(DiagnosticIds.LuaSyntaxNotInLua50, location, message);
     }
 }

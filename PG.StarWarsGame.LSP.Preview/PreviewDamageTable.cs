@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Preview;
@@ -86,7 +86,7 @@ public sealed class PreviewDamageTable
         {
             // A factor that is not a number is a broken row, not a zero. Dropping it leaves the pair
             // at its 1.0 default, which is what the engine would do with a value it cannot read.
-            if (!float.TryParse(row[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var factor))
+            if (EngineNumber.ReadFloat(row[2]) is not { } factor)
                 continue;
 
             if (row[0].Length == 0 || row[1].Length == 0)

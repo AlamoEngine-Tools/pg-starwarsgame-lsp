@@ -52,7 +52,7 @@ public sealed class WorkspaceSmokeTest : IClassFixture<LspServerFixture>
 
         // Depth-1 elements here have arbitrary names (e.g. HP_Star_Destroyer_Weapon_FL).
         // Hover only returns HardPoint type info if FileTypeRegistry maps this file via the
-        // hardpointdatafiles.xml metafile — proving the workspace scan populated the registry.
+        // hardpointdatafiles.xml metafile - proving the workspace scan populated the registry.
         var (line, col) = FindFirstChildElementPosition(lines);
         using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var result = await _fixture.Client.RequestHover(

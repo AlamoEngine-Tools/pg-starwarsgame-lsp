@@ -17,10 +17,6 @@ public static class EngineBoolean
     private static readonly HashSet<string> False =
         new(StringComparer.OrdinalIgnoreCase) { "false", "no", "0" };
 
-    /// <summary>Every accepted spelling, for validators reporting what a value should have been.</summary>
-    public static IReadOnlyCollection<string> AllValues { get; } =
-        [.. True.Concat(False)];
-
     /// <summary>True only for an affirmative spelling; null, blank and unrecognised read as false.</summary>
     public static bool IsTrue(string? value)
     {

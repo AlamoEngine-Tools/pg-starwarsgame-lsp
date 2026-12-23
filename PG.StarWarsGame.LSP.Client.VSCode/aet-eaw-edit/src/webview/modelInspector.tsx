@@ -16,6 +16,7 @@
 import "./shared/l10nSetup";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 
 import { InspectorBody } from "./inspector/InspectorBody";
@@ -195,6 +196,7 @@ function ModelInspector(): React.JSX.Element {
                 count: GEOMETRY_PAGE,
             });
         },
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- The sub-mesh by its three parts: a tree rebuild hands over a new object for the same one.
         [key?.modelReference, key?.meshIndex, key?.subMeshIndex],
     );
 
@@ -220,6 +222,7 @@ function ModelInspector(): React.JSX.Element {
         if (key !== null && selectedTable !== null && geometry === null) {
             requestGeometry(selectedTable, 0);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- Keyed on the sub-mesh, see above.
     }, [
         key?.modelReference,
         key?.meshIndex,
@@ -243,4 +246,8 @@ function ModelInspector(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<ModelInspector />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <ModelInspector />
+    </PartBoundary>,
+);

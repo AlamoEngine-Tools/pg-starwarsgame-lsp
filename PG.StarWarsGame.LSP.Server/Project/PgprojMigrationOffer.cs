@@ -36,8 +36,6 @@ public sealed class PgprojMigrationOffer(
     /// <summary>Projects already asked about, so a reload does not ask again.</summary>
     private readonly ConcurrentDictionary<string, byte> _asked = new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly IMessageCatalog _messages = messages;
-
     private readonly ConcurrentQueue<Pending> _pending = new();
 
     /// <summary>Asks about everything migrated since the last call. Never throws.</summary>
@@ -87,7 +85,7 @@ public sealed class PgprojMigrationOffer(
         fs.File.Copy(pending.Path, backup, true);
         await fs.File.WriteAllTextAsync(pending.Path, proposed, ct);
 
-        notifier.ShowInfo(_messages.Format("PgprojMigrationOffer_UpdatedPreviousFileAt", fileName,
+        notifier.ShowInfo(messages.Format("PgprojMigrationOffer_UpdatedPreviousFileAt", fileName,
             fs.Path.GetFileName(backup)));
     }
 

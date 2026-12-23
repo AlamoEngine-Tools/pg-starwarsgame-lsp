@@ -1,8 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
 using HtmlAgilityPack;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.CrossTagRules;
@@ -72,7 +72,7 @@ public sealed class DamageAbsorbRule : IXmlCrossTagRule
         var text = node.InnerText.Trim();
         if (text.Length == 0) return true;
 
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+        if (EngineNumber.ReadDouble(text) is not { } parsed)
             return false;
 
         value = parsed;

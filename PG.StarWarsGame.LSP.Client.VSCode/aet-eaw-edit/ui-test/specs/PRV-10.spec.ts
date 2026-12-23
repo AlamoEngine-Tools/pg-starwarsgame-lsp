@@ -8,20 +8,26 @@ import { emittersWhen, pause } from "./particles.js";
 import { inNewestWebview } from "./storyGraph.js";
 
 type Handle = {
-    setHeat(on: boolean): void;
-    setHeatDebug(on: boolean): void;
-    setPartHidden(id: string, hidden: boolean): void;
-    applyCameraPose(p: object, t: object): void;
-    canvasCoverage(): { lit: number; total: number };
-    subjectSphere: { center: { x: number; y: number; z: number }; radius: number };
-    treeItems(): { id: string; name: string }[];
-    applyRowOverrides(changes: { row: string; override: "shown" | "hidden" | null }[]): void;
+    environment: {
+        setHeat(on: boolean): void;
+        setHeatDebug(on: boolean): void;
+    };
+    assembly: { setPartHidden(id: string, hidden: boolean): void };
+    cameraRig: {
+        applyCameraPose(p: object, t: object): void;
+        canvasCoverage(): { lit: number; total: number };
+        subjectSphere: { center: { x: number; y: number; z: number }; radius: number };
+    };
+    rows: {
+        treeItems(): { id: string; name: string }[];
+        applyRowOverrides(changes: { row: string; override: "shown" | "hidden" | null }[]): void;
+    };
 };
 
 async function coverageAround(): Promise<{ shown: number; hidden: number }[]> {
     return browser.execute(() => {
         const v = (window as unknown as { aetDebugViewport: Handle }).aetDebugViewport;
-        const { center, radius } = v.subjectSphere;
+        const { center, radius } = v.cameraRig.subjectSphere;
         const out: { shown: number; hidden: number }[] = [];
         const d = radius * 1.6;
         const poses: [number, number, number][] = [];
@@ -31,12 +37,12 @@ async function coverageAround(): Promise<{ shown: number; hidden: number }[]> {
         }
         poses.push([0, d, 0.01], [0, -d, 0.01]);
         for (const [x, y, z] of poses) {
-            v.applyCameraPose({ x: center.x + x, y: center.y + y, z: center.z + z }, center);
-            v.setPartHidden("hull", false);
-            const shown = v.canvasCoverage().lit;
-            v.setPartHidden("hull", true);
-            const hidden = v.canvasCoverage().lit;
-            v.setPartHidden("hull", false);
+            v.cameraRig.applyCameraPose({ x: center.x + x, y: center.y + y, z: center.z + z }, center);
+            v.assembly.setPartHidden("hull", false);
+            const shown = v.cameraRig.canvasCoverage().lit;
+            v.assembly.setPartHidden("hull", true);
+            const hidden = v.cameraRig.canvasCoverage().lit;
+            v.assembly.setPartHidden("hull", false);
             out.push({ shown, hidden });
         }
         return out;
@@ -51,15 +57,14 @@ describe("PRV-10", () => {
     it("hides the haze behind the hull in the heat buffer", async () => {
         await openInPreview(model("Nv_sandspeeder.alo"));
         await inNewestWebview(async () => {
-            // The haze's proxy runs as the model opens, since a model file opened directly shows every
-            // effect it marks visible (#452); its eye in the model tree is set on as well, so the check
-            // does not hang on that rule.
+            // The haze's proxy runs as the model opens. Its eye in the model tree is set on as well, so the
+            // check does not hang on what a model shows as it opens, which PRV-113 tests.
             await browser.waitUntil(
                 async () =>
                     browser.execute(() => {
                         const v = (window as unknown as { aetDebugViewport: Handle }).aetDebugViewport;
-                        const row = v.treeItems().find((i) => /p_sandspeederheat/i.test(i.name));
-                        if (row !== undefined) v.applyRowOverrides([{ row: row.id, override: "shown" }]);
+                        const row = v.rows.treeItems().find((i) => /p_sandspeederheat/i.test(i.name));
+                        if (row !== undefined) v.rows.applyRowOverrides([{ row: row.id, override: "shown" }]);
                         return row !== undefined;
                     }),
                 { timeout: 120_000, timeoutMsg: "No p_sandspeederheat row in the model tree" },
@@ -67,8 +72,8 @@ describe("PRV-10", () => {
             await emittersWhen((e) => e.some((x) => x.live > 0), 120_000, "The haze never ran");
             await browser.execute(() => {
                 const v = (window as unknown as { aetDebugViewport: Handle }).aetDebugViewport;
-                v.setHeat(true);
-                v.setHeatDebug(true);
+                v.environment.setHeat(true);
+                v.environment.setHeatDebug(true);
             });
             await pause(2_000);
             const sides = await coverageAround();
@@ -78,7 +83,7 @@ describe("PRV-10", () => {
             for (const s of sides) expect(s.shown).toBeLessThanOrEqual(s.hidden * 1.05 + 50);
             // And from at least one side it hides a good part of it.
             expect(sides.some((s) => s.hidden > 200 && s.shown < s.hidden * 0.8)).toBe(true);
-            await browser.execute(() => (window as unknown as { aetDebugViewport: Handle }).aetDebugViewport.setHeatDebug(false));
+            await browser.execute(() => (window as unknown as { aetDebugViewport: Handle }).aetDebugViewport.environment.setHeatDebug(false));
         });
     });
 });

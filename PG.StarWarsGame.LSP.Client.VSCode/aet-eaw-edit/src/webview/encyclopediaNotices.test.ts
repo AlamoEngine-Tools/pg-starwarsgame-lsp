@@ -12,9 +12,7 @@ import { encyclopediaNotices, noticeSeverity } from "./encyclopediaNotices";
 import { writtenElsewhere } from "../shared/messageText";
 function style(fontName: string): EncyclopediaTextStyle {
     return {
-        component: "encyclopedia_text",
         fontName,
-        fontPointSize: 8,
         scale: 1,
         textColor: { r: 192, g: 192, b: 192, a: 255 },
         alignment: "left",
@@ -50,9 +48,6 @@ function makeEntry(
             offsetY: 2,
             iconScale: 0.75,
             abilityIconScale: 0.66,
-            backdropColor: { r: 21, g: 32, b: 73, a: 255 },
-            backdropTextureName: "E_BACKGROUND.TGA",
-            factionFrameTextureNames: [],
             header: style("Arial"),
             body: style("Arial"),
             rightText: style("Arial"),
@@ -132,7 +127,7 @@ describe("encyclopediaNotices", () => {
             );
             assert.match(
                 notices[0].message,
-                /^Substituted fonts: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
+                /^Fonts replaced: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
             );
         });
 
@@ -170,6 +165,7 @@ describe("encyclopediaNotices", () => {
 
             assert.ok(glyph, "expected a notice about the currency glyph");
             assert.equal(glyph.severity, "info");
+            assert.match(glyph.message, /as a coin/);
         });
 
         // With the coin cut from the atlas the card shows the right symbol, so there is nothing to

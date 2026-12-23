@@ -289,6 +289,24 @@ public sealed class XmlHoverHandlerTest
         Assert.Contains("[HoverUtility_NoDescription]", result!.Contents.MarkupContent!.Value);
     }
 
+    /// <summary>
+    ///     A tag the schema does not describe is said to be undocumented, as the Mod Browser says it. The
+    ///     hover asks the author for nothing: it once asked for a pull request to another repository.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ATagWithoutADescription_IsSaidToBeUndocumented()
+    {
+        var (handler, host, schema, _) = Build();
+        host.AddOrUpdate(TestUri.ToString(), "<Root>\n<Foo/>\n</Root>", 1);
+        schema.Add(MakeTag("Foo", descEn: null));
+
+        var result = await handler.HoverAsync(At(1, 2), CancellationToken.None);
+
+        var md = result!.Contents.MarkupContent!.Value;
+        Assert.Contains("_Not documented._", md);
+        Assert.DoesNotContain("github.com", md);
+    }
+
     [Fact]
     public async Task Handle_HoverRange_MatchesTagNameSpan()
     {

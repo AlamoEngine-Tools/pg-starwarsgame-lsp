@@ -42,7 +42,8 @@ internal static class XmlPublisherFixture
         ILspConfigurationProvider? configProvider = null,
         IStoryChainProblemStore? storyChainProblems = null,
         IVariantTagSource? variantTagSource = null,
-        IMessageCatalog? messages = null)
+        IMessageCatalog? messages = null,
+        IWorkspaceValidationProgress? progress = null)
     {
         var tagSource = variantTagSource ?? new FakeVariantTagSource();
         var textSource = new DocumentTextSource(workspaceHost, fileHelper, NullLogger<DocumentTextSource>.Instance);
@@ -70,7 +71,8 @@ internal static class XmlPublisherFixture
             new ListedAssets(indexService, new FakeIconNameIndex()),
             messages ?? TestCatalogues.English,
             new FakeAnimationTrackIndex(),
-            new FixedTargetGame(TargetGame.FOC));
+            new FixedTargetGame(TargetGame.FOC),
+            progress ?? new RecordingValidationProgress());
     }
 
     /// <summary>The nine producers the server registers, in its order, over the test's collaborators.</summary>

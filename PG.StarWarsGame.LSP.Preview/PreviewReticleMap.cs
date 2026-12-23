@@ -1,7 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Preview;
@@ -122,10 +122,6 @@ public sealed class PreviewReticleMap
         var values = RepeatedTagReader.Values(
             index, source, EncyclopediaTags.GameConstantsId, tagName);
 
-        return values.Count > 0 &&
-               float.TryParse(values[0], NumberStyles.Float,
-                   CultureInfo.InvariantCulture, out var value)
-            ? value
-            : null;
+        return values.Count > 0 ? EngineNumber.ReadFloat(values[0]) : null;
     }
 }

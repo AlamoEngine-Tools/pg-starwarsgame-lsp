@@ -20,7 +20,7 @@ namespace PG.StarWarsGame.LSP.Server.Commands;
 
 public sealed class NewModProjectCommandHandler : ExecuteCommandHandlerBase
 {
-    public const string CommandName = "aet-eaw-edit.lsp.newModProject";
+    private const string CommandName = "aet-eaw-edit.lsp.newModProject";
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 

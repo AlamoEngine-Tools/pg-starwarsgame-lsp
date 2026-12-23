@@ -34,9 +34,9 @@ public static class ProjectFileHasher
         foreach (var (path, hash) in entries.OrderBy(e => e.relativePath, StringComparer.Ordinal))
         {
             sha.AppendData(Encoding.UTF8.GetBytes(path));
-            sha.AppendData(Encoding.UTF8.GetBytes("\0"));
+            sha.AppendData("\0"u8);
             sha.AppendData(Encoding.UTF8.GetBytes(hash));
-            sha.AppendData(Encoding.UTF8.GetBytes("\n"));
+            sha.AppendData("\n"u8);
         }
 
         return Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();

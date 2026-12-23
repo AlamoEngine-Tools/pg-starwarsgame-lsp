@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { PreviewScene } from "../../protocol/modelPreview";
+import { useSubjectView } from "./subjectView";
 import {
     type CombatLens,
     type CombatLensInputs,
@@ -29,7 +30,9 @@ function sceneWith(fields: object): PreviewScene {
     } as unknown as PreviewScene;
 }
 
-function inputs(overrides: Partial<CombatLensInputs>): CombatLensInputs {
+function inputs(
+    overrides: Partial<CombatLensInputs>,
+): Omit<CombatLensInputs, "subject"> {
     return {
         abilityProxyIds: new Map(),
         activeAbilities: new Set(),
@@ -49,14 +52,15 @@ function inputs(overrides: Partial<CombatLensInputs>): CombatLensInputs {
         setTreeItems: noop,
         viewportRef: { current: null },
         ...overrides,
-    } as CombatLensInputs;
+    } as Omit<CombatLensInputs, "subject">;
 }
 
 /** What the lens holds on the first render, through a component that only calls it. */
-function firstRender(given: CombatLensInputs): CombatLens {
+function firstRender(given: Omit<CombatLensInputs, "subject">): CombatLens {
     let seen: CombatLens | undefined;
     const Probe = (): null => {
-        seen = useCombatLens(given);
+        const subject = useSubjectView();
+        seen = useCombatLens({ ...given, subject });
         return null;
     };
     renderToStaticMarkup(<Probe />);
@@ -137,7 +141,7 @@ describe("useCombatLens", () => {
                     open--;
                 }
             },
-            hasBreakoff: () => false,
+            destruction: { hasBreakoff: () => false },
         } as unknown as PreviewViewport;
         const lens = firstRender(
             inputs({

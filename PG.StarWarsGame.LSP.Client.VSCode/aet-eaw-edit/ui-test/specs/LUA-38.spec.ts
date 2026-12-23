@@ -1,54 +1,60 @@
-// LUA-38 (#557): a script requires a base library and a utility library that requires the base library
-// itself, and uses only the base library. The utility's require is the unused one: it is reported, faded,
-// and removable, and the base library's own require is not called redundant for it.
-import { browser, expect } from "@wdio/globals";
+// LUA-38 (#464): what the Lua rules say since each was checked against the game. A `require` finds a script as
+// the game does, a file whose table or value is used is no unused one, a file loaded under two spellings is
+// named, and moving a local inside its function is offered for a one-line declaration only.
+import { expect } from "@wdio/globals";
 import { serverReady } from "../protocol.js";
-import { applyQuickFix, diagnosticsWhen, quickFixes } from "./xmlEditor.js";
+import { diagnosticsWhen, findingLines, quickFixes } from "./xmlEditor.js";
 
-const script = "C:\\temp\\aet-test-lua38\\Data\\Scripts\\GameObject\\AetUnusedUtil.lua";
-const UNUSED_REQUIRE = "aetswg-006-0021";
-const REDUNDANT_REQUIRE = "aetswg-006-0009";
-const BASE_LINE = 1;
-const UTIL_LINE = 2;
-const HINT = 3;
-const UNNECESSARY = 1;
-const REMOVE = "Remove unused require";
+const story = "C:/temp/aet-test-lua38/Data/Scripts/Story/";
+const MOVE = "Move local inside function";
+const MARK = "Suppress with ---@upvalue-ok";
+
+/** The findings of a script's own lines; what the game does with a whole script's state stands on line 1. */
+async function findingsOf(file: string, sign: string): Promise<string[]> {
+    const all = await diagnosticsWhen(story + file, (d) => d.some((x) => x.code === sign));
+    return findingLines(all.filter((d) => !["aetswg-011-0016", "aetswg-011-0017"].includes(d.code)));
+}
+
+/** Our quick fixes at the use of a file-level local. */
+async function fixes(line: number, name: string): Promise<string[]> {
+    const offered = await quickFixes(story + "AetUpvalue.lua", line, name);
+    return offered.map((f) => f.title).filter((title) => [MOVE, MARK].includes(title));
+}
 
 describe("LUA-38", () => {
     before(async () => {
         await serverReady();
     });
 
-    it("reports the utility's require as unused, and the base library's as needed", async () => {
-        // Either finding on the requires is the sign that the script's requires have been checked.
-        const all = await diagnosticsWhen(
-            script,
-            (found) => found.some((d) => d.code === UNUSED_REQUIRE || d.code === REDUNDANT_REQUIRE),
-            120_000,
-            "The script's requires were never checked",
-        );
-        console.log("LUA-38 findings: " + JSON.stringify(all));
-
-        expect(all.filter((d) => d.code === REDUNDANT_REQUIRE)).toEqual([]);
-        const unused = all.filter((d) => d.code === UNUSED_REQUIRE);
-        expect(unused.map((d) => d.line)).toEqual([UTIL_LINE]);
-        expect(unused[0].message).toContain("AetUtil/AetUtil");
-        expect(unused[0].severity).toBe(HINT);
-        expect(unused[0].tags).toEqual([UNNECESSARY]);
-        // The script's pooled-state findings sit on line 1 too; no require finding does.
-        expect(all.filter((d) => d.line === BASE_LINE && d.code.startsWith("aetswg-006-"))).toEqual([]);
+    it("checks each require as the game loads it", async () => {
+        const twice = (line: number, name: string, other: string): string =>
+            `${line} aetswg-006-0023 require("${name}") runs 'AetLib.lua' a second time: It is also required as '${other}', and the game loads a file once per spelling.`;
+        // AetLib.lua assigns AetLibValue, which line 8 uses, and Custom/AetOutside.lua the value beside it.
+        expect(await findingsOf("AetRequire.lua", "aetswg-006-0022")).toEqual([
+            twice(1, "AetLib", "AETLIB"),
+            twice(2, "AETLIB", "AetLib"),
+            "3 aetswg-001-0028 Cannot find module 'AetOutside': No script of that name in the project, its dependencies or the game.",
+            '5 aetswg-006-0021 require("AetUnused") is unused: No global the script uses needs it.',
+            "7 aetswg-006-0022 Global 'AetLibFunction' overrides a symbol from a required file. Add ---@Override to suppress.",
+        ]);
     });
 
-    it("removes the unused require", async () => {
-        const fixes = await quickFixes(script, UTIL_LINE, "require");
-        expect(fixes.map((f) => f.title)).toContain(REMOVE);
+    it("offers to move a one-line local only", async () => {
+        const lost = (line: number, name: string, by: string): string =>
+            `${line} aetswg-011-0005 File-level local '${name}' is an upvalue of '${by}': A saved game does not store it, and after loading, '${by}' holds an invalid reference in its place.`;
+        expect(await findingsOf("AetUpvalue.lua", "aetswg-011-0005")).toEqual([
+            lost(8, "one_line", "Aet_First"),
+            lost(12, "several_lines", "Aet_Second"),
+        ]);
+        expect((await fixes(8, "one_line")).sort()).toEqual([MOVE, MARK].sort());
+        expect(await fixes(12, "several_lines")).toEqual([MARK]);
+    });
 
-        await applyQuickFix(script, UTIL_LINE, "require", REMOVE);
-
-        const text: string = await browser.executeWorkbench(async (vscode, target: string) => {
-            const document = await vscode.workspace.openTextDocument(vscode.Uri.file(target));
-            return document.getText();
-        }, script);
-        expect(text.split(/\r?\n/).slice(0, 2)).toEqual(['require("AetBase")', ""]);
+    it("reports syntax the game's Lua does not read and a loop that assigns its own variable", async () => {
+        expect(await findingsOf("AetLoop.lua", "aetswg-016-0007")).toEqual([
+            "3 aetswg-016-0007 Should not reassign to iter variable",
+            "5 aetswg-012-3011 'break' is the last statement of its block in Lua: Lua 5.0 does not parse a statement after it; 'do break end' leaves a loop early.",
+            "7 aetswg-012-3011 Labels are Lua 5.2: The game runs Lua 5.0 and does not load this script.",
+        ]);
     });
 });

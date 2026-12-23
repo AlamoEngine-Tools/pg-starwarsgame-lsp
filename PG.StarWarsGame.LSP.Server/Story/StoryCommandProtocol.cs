@@ -8,9 +8,21 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 namespace PG.StarWarsGame.LSP.Server.Story;
 
 /// <summary>
-///     The story editor's mutation envelope: one request, dispatched on <see cref="Kind" />.
-///     Fields are a flat union - each kind reads the subset it needs and the handler validates
-///     the rest. Kinds (Issue 7): node ops <c>createEvent</c>, <c>deleteEvent</c>,
+///     One story command on its own, for the campaign and faction it applies to.
+/// </summary>
+[Method("aet/executeStoryCommand", Direction.ClientToServer)]
+public sealed record ExecuteStoryCommandParams(string Campaign, string Faction, StoryCommandDto Command)
+    : IRequest<ExecuteStoryCommandResult>;
+
+/// <summary>One param-slot assignment; a null value removes the slot.</summary>
+public sealed record StoryParamValueEditDto(int Position, string? Value);
+
+public sealed record ExecuteStoryCommandResult(bool Success, string? Error = null);
+
+/// <summary>
+///     A story command, sent on its own in <see cref="ExecuteStoryCommandParams" /> or staged in a
+///     batch, dispatched on <see cref="Kind" />. Fields are a flat union - each kind reads the
+///     subset it needs and the executor validates the rest. Kinds: node ops <c>createEvent</c>, <c>deleteEvent</c>,
 ///     <c>setEventType</c>, <c>setRewardType</c>, <c>clearEventType</c>, <c>clearRewardType</c>
 ///     (type + its params + Event_Filter, atomically - the immutable-type UI rule),
 ///     <c>setParams</c>, <c>setPerpetual</c>, <c>setDialog</c>; edge ops <c>addPrereq</c>, <c>addPrereqGroup</c>,
@@ -20,10 +32,7 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 ///     <c>attachLuaScript</c>, <c>addPlotManifest</c>, <c>removePlotManifest</c>,
 ///     <c>createTacticalAttachment</c>.
 /// </summary>
-[Method("aet/executeStoryCommand", Direction.ClientToServer)]
-public sealed record ExecuteStoryCommandParams(
-    string Campaign,
-    string Faction,
+public sealed record StoryCommandDto(
     string Kind,
     string? ThreadUri = null,
     string? EventName = null,
@@ -43,44 +52,7 @@ public sealed record ExecuteStoryCommandParams(
     string? TargetFaction = null,
     // createEvent only: initial event/reward param slots written into the new block.
     IReadOnlyList<StoryParamValueEditDto>? EventParams = null,
-    IReadOnlyList<StoryParamValueEditDto>? RewardParams = null) : IRequest<ExecuteStoryCommandResult>;
-
-/// <summary>One param-slot assignment; a null value removes the slot.</summary>
-public sealed record StoryParamValueEditDto(int Position, string? Value);
-
-public sealed record ExecuteStoryCommandResult(bool Success, string? Error = null);
-
-/// <summary>
-///     One command in a staged edit-mode batch: the same flat union as
-///     <see cref="ExecuteStoryCommandParams" /> minus the campaign, which the batch supplies once.
-/// </summary>
-public sealed record StoryCommandDto(
-    string Kind,
-    string? ThreadUri = null,
-    string? EventName = null,
-    string? NewName = null,
-    string? EventType = null,
-    string? RewardType = null,
-    string? Value = null,
-    bool? Flag = null,
-    int? GroupIndex = null,
-    string? Token = null,
-    IReadOnlyList<string>? Tokens = null,
-    IReadOnlyList<StoryParamValueEditDto>? Params = null,
-    string? ParamKind = null,
-    string? File = null,
-    string? TargetFaction = null,
-    IReadOnlyList<StoryParamValueEditDto>? EventParams = null,
-    IReadOnlyList<StoryParamValueEditDto>? RewardParams = null)
-{
-    /// <summary>Rehydrates the full command envelope for the given campaign faction.</summary>
-    public ExecuteStoryCommandParams ToParams(string campaign, string faction)
-    {
-        return new ExecuteStoryCommandParams(campaign, faction, Kind, ThreadUri, EventName, NewName,
-            EventType, RewardType, Value, Flag, GroupIndex, Token, Tokens, Params, ParamKind,
-            File, TargetFaction, EventParams, RewardParams);
-    }
-}
+    IReadOnlyList<StoryParamValueEditDto>? RewardParams = null);
 
 // An edit-mode session's staged batch is checked and committed through the editors' one pair,
 // aet/validateEditBatch and aet/applyEditBatch (Editing/EditBatchProtocol.cs), which hands a batch

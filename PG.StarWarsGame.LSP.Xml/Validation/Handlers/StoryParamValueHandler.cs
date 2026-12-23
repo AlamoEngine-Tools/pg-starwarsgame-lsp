@@ -1,7 +1,6 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Globalization;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Schema;
@@ -21,11 +20,11 @@ public sealed class StoryParamValueHandler : XmlDiagnosticsHandler<StoryParamFac
         var msg = fact.Def.ValueType switch
         {
             XmlValueType.Int or XmlValueType.UInt =>
-                int.TryParse(fact.RawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)
+                EngineNumber.TryParseInt(fact.RawValue, out _)
                     ? null
                     : ctx.Messages.Format("StoryParamValue_IsNotAValidInteger", fact.RawValue),
             XmlValueType.Float =>
-                float.TryParse(fact.RawValue, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
+                EngineNumber.TryParseFloat(fact.RawValue, out _)
                     ? null
                     : ctx.Messages.Format("StoryParamValue_IsNotAValidNumber", fact.RawValue),
             XmlValueType.Boolean =>
@@ -54,7 +53,7 @@ public sealed class StoryParamValueHandler : XmlDiagnosticsHandler<StoryParamFac
         if (parts.Length != 3)
             return messages.Format("StoryParamValue_IsNotAValidD", value);
         foreach (var part in parts)
-            if (!float.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            if (!EngineNumber.TryParseFloat(part, out _))
                 return messages.Format("StoryParamValue_IsNotAValidNumber2", part, value);
         return null;
     }

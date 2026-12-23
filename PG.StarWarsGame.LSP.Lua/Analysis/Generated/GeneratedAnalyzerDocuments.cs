@@ -141,7 +141,7 @@ public sealed class GeneratedAnalyzerDocuments : ILuaAnalyzer
                 if (!MapLines(obj, MapOf(context), line, hits)) return false;
                 foreach (var property in obj.Properties().ToList())
                 {
-                    if (property.Name == "changes" && property.Value is JObject changes)
+                    if (property is { Name: "changes", Value: JObject changes })
                     {
                         foreach (var edited in changes.Properties())
                             if (!Walk(edited.Value, edited.Name, origin, line, hits))

@@ -25,6 +25,12 @@ function schemaEventTypes(): string[] | null {
 }
 
 describe("eventIcon", () => {
+    // A movie the story plays is a Bink movie, not a model's animation: the two have icons of their own.
+    it("pictures a movie event as a movie", () => {
+        assert.equal(eventIcon("STORY_MOVIE_DONE"), "binkMovie");
+        assert.equal(eventIcon("STORY_SPEECH_DONE"), "speech");
+    });
+
     it("gives an event type its own glyph", () => {
         assert.equal(eventIcon("STORY_ELAPSED"), "elapsed");
         assert.equal(eventIcon("STORY_FLAG"), "flag");

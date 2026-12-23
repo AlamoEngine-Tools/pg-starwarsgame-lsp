@@ -88,6 +88,17 @@ public sealed class HardpointAttachmentBoneRuleTest
         Assert.Equal("HP_Broken", fact.HardpointId);
     }
 
+    /// <summary>A later Is_Destroyable the game maps nothing from leaves the earlier Yes in force.</summary>
+    [Fact]
+    public void DestroyableHardpointRepeatingIsDestroyableAsTbd_EmitsFactNamingIt()
+    {
+        const string xml =
+            """<HardPoints><HardPoint Name="HP_Broken"><Is_Destroyable>Yes</Is_Destroyable><Is_Destroyable>TBD</Is_Destroyable></HardPoint></HardPoints>""";
+
+        var fact = Assert.Single(Produce(xml).OfType<HardpointMissingAttachmentBoneFact>());
+        Assert.Equal("HP_Broken", fact.HardpointId);
+    }
+
     [Theory]
     [InlineData("No")]
     [InlineData("no")]

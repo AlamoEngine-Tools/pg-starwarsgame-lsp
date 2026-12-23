@@ -26,9 +26,11 @@ import * as navigationCommands from "./commands/navigation";
 import * as previewCommands from "./commands/preview";
 import * as gameObjectsCommands from "./commands/gameObjects";
 import type { HostDeps } from "./commands/host";
+import { runningProject } from "./commandSteps";
 import { CreditsPreviewPanel } from "./creditsPreviewPanel";
 import { cfg, resolveFeatureFlags } from "./hostSettings";
 import type { ProjectClient } from "./projectClient";
+import { ownFileWatchers, releaseProject, runPhases } from "./projectLifecycle";
 import { createEditWorkspace } from "./editWorkspace";
 import {
     EFFECTIVE_SCHEME,
@@ -58,14 +60,28 @@ import { RestartCoordinator } from "./restartCoordinator";
 import { type Stores, createStores } from "./stores";
 import { logLine, setLogChannel, withoutHome } from "./log";
 import { directoriesNeedingOwnWatcher } from "./dependencyWatchers";
-import { LspGateway } from "./lsp/lspGateway";
+import { FileChangeBatch } from "./lsp/fileChangeBatch";
+import { LspGateway, serverNotRunning } from "./lsp/lspGateway";
 import { RouteChanges, RoutedLspGateway } from "./lsp/routedLspGateway";
 import { stopClient } from "./lsp/stopClient";
 import { discoverProjects } from "./projectDiscovery";
-import { isModFolder, projectOfferDue } from "./modLayout";
+import { PROJECT_VIEW_SCHEME, projectViewSelector } from "./projectView";
+import {
+    ProjectViewContentProvider,
+    inProject,
+    projectViewConverters,
+    viewProject,
+} from "./projectViewDocuments";
+import {
+    isModFolder,
+    offersProject,
+    projectFileMissing,
+    projectOfferDue,
+} from "./modLayout";
 import {
     type ClientSpec,
     type LoadingPhase,
+    type WorkspaceValidationProgress,
     clientSpecs,
     diagnosticCollectionNameFor,
     documentSelectorFor,
@@ -77,6 +93,8 @@ import {
     serverLogArgs,
     serverWorkDoneProgress,
     statusText,
+    validationFrom,
+    validationText,
 } from "./projectClientPlan";
 import { isInside, pathKey } from "./pathKey";
 import { onDiskSpelling } from "./onDiskSpelling";
@@ -112,6 +130,7 @@ import {
     outcomeOf,
     PgprojMigrationProposal,
     proposalMessage,
+    settleProposal,
 } from "./pgprojMigrationPrompt";
 import {
     PreviewCacheBuildProgress,
@@ -131,7 +150,11 @@ const REQUIRED_SERVER_VERSION = "0.5.2";
 /**
  * Forces every language-feature capability to be advertised STATICALLY (in the initialize response)
  * rather than via dynamic `registerCapability`.
- * 6
+ *
+ * Dynamic registrations arrive as one `client/registerCapability` batch, and the language client
+ * walks it in order and returns at the first registration that fails - one it has no feature for,
+ * or one whose feature throws - leaving every later one in the batch unregistered.
+ *
  * Reporting `dynamicRegistration = false` for each capability makes the server emit it in the static
  * initialize response instead. Static capabilities are wired up deterministically at connect time,
  * identically on every run, immune to the batch-abort. `executeCommand` is intentionally left dynamic
@@ -284,7 +307,7 @@ class EffectiveObjectContentProvider
 
         if (!outcome.ok) {
             return outcome.reason === "offline"
-                ? `<!-- ${l10n.t("EaWEdit: LSP server is not running.")} -->`
+                ? `<!-- ${serverNotRunning()} -->`
                 : `<!-- ${l10n.t("EaWEdit: Failed to resolve effective object '{0}' - {1}", objectId, outcome.message)} -->`;
         }
         if (!outcome.value.found) {
@@ -296,6 +319,12 @@ class EffectiveObjectContentProvider
 
 /** The running clients, in discovery order. */
 const clients = new Map<string, ProjectClient>();
+
+/**
+ * Every project of the window, as the last discovery found them. A project's views are named and
+ * selected among all of them, so it is set before any client of a discovery starts.
+ */
+let windowSpecs: readonly ClientSpec[] = [];
 
 /** The first project in discovery order. */
 function primaryClient(): ProjectClient | undefined {
@@ -326,6 +355,10 @@ function activeEditorProject(): ProjectClient | undefined {
         input instanceof vscode.TabInputText
             ? input.uri
             : undefined);
+    if (uri?.scheme === PROJECT_VIEW_SCHEME) {
+        const key = viewProject(uri);
+        return key === undefined ? undefined : clients.get(key);
+    }
     return uri?.scheme === "file" ? ownerOf(uri.fsPath) : undefined;
 }
 
@@ -455,6 +488,11 @@ function panelProject(key: string | undefined): PanelProject {
         name: clients.get(resolved)?.spec.name ?? "",
         gateway: resolved ? gatewayFor(resolved) : pendingProjectGateway,
         edits: editWorkspace,
+        show: (uri: vscode.Uri, options?: vscode.TextDocumentShowOptions) =>
+            vscode.window.showTextDocument(
+                inProject(windowSpecs, resolved, uri),
+                options,
+            ),
     };
     return { ...bound, stores: stores.project(resolved, bound.gateway) };
 }
@@ -530,6 +568,15 @@ function viewKey(project: ProjectClient): string {
     return clients.size <= 1 ? "" : project.spec.key;
 }
 let statusItem: vscode.StatusBarItem | undefined;
+
+/** The window's first folder while no project file was found in it: the offer and its command are for it. */
+let projectlessFolder: string | undefined;
+
+/**
+ * The mod folder the window stands on without a project file, unless it was declined for good: what
+ * the status bar says once the server is ready.
+ */
+let folderWithoutProject: string | undefined;
 
 /**
  * The globs the server reacts to on disk. Kept in one place because two watcher sets are built
@@ -622,9 +669,7 @@ function forwardFileChange(
     uri: vscode.Uri,
     type: 1 | 2 | 3,
 ): void {
-    void project.gateway.notify("workspace/didChangeWatchedFiles", {
-        changes: [{ uri: uri.toString(), type }],
-    });
+    project.fileChanges.add({ uri: uri.toString(), type });
 }
 
 /** A log line's prefix naming the project, when the window runs more than one. */
@@ -806,7 +851,7 @@ function validateConfiguration(extensionPath: string): boolean {
         notifyError(
             sentence(
                 vscode.l10n.t(
-                    'EaWEdit: Baseline type is "local" but no path is configured. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
+                    'EaWEdit: The data of the shipped games is set to be read from a file, but no file is set. Set "aet-eaw-edit.lsp.source.baseline.localPath".',
                 ),
             ),
         );
@@ -852,8 +897,15 @@ function startProjectClient(
         ),
         state: "starting",
         dependencyWatchers: [],
+        fileChanges: new FileChangeBatch((changes) => {
+            void project.gateway.sendNotification(
+                "workspace/didChangeWatchedFiles",
+                { changes },
+            );
+        }),
         owned: [],
     };
+    project.owned.push(project.fileChanges);
     clients.set(spec.key, project);
     const label = projectLabel(project);
 
@@ -940,20 +992,21 @@ function startProjectClient(
     // Keep this list in step with the server's registration options.
     //
     // With several projects each server hears only the changes under its own directories, through
-    // the shared workspace watchers (see forwardWorkspaceChange): a server re-indexes any changed
-    // file it is told about, so one told about another project's files would index them as its own.
+    // the shared workspace watchers (see forwardWorkspaceChange). A server indexes a changed document
+    // only below its own project's directories, whoever tells it; an asset, an archive or an enum
+    // source it is told about still makes it read its own catalogues again, whoever's file it was.
     const fileEvents = multi
         ? []
-        : WATCHED_GLOBS.map((glob) =>
+        : // The project owns them, so its stop disposes them on every path: the client disposes
+          // what it is given on a clean shutdown only, and tied to the extension's lifetime
+          // instead, every restart left the last start's watchers running.
+          ownFileWatchers(project, WATCHED_GLOBS, (glob) =>
               vscode.workspace.createFileSystemWatcher(glob),
           );
-    // The client disposes what it is given, but only on a clean shutdown; tying them to the
-    // extension's own lifetime means a failed start cannot leak OS watchers.
-    context.subscriptions.push(...fileEvents);
 
     // One project writes its protocol trace where it always did; several each get their own.
     const trace = multi
-        ? createTraceChannel(`EaWEdit LSP Trace (${spec.name})`)
+        ? createTraceChannel(`EaWEdit Trace (${spec.name})`)
         : traceChannel;
     if (multi && trace) {
         project.owned.push(trace);
@@ -972,7 +1025,12 @@ function startProjectClient(
         synchronize: multi ? {} : { fileEvents },
         // Story-dialog scripts open as plaintext; the server gates all work on the pgproj
         // storyDialog registry scope, so other .txt files stay untouched.
-        documentSelector: documentSelectorFor(spec),
+        // A project's own documents, and its views of files other projects of the window own.
+        documentSelector: [
+            ...documentSelectorFor(spec),
+            ...projectViewSelector(windowSpecs, spec.key),
+        ],
+        uriConverters: projectViewConverters(spec.key, () => windowSpecs),
         diagnosticCollectionName: diagnosticCollectionNameFor(CLIENT_ID, spec),
         outputChannel: serverChannel,
         traceOutputChannel: trace,
@@ -1015,8 +1073,8 @@ function startProjectClient(
                 cfg("lsp.source.baseline").get<string>("localPath") ||
                 undefined,
             // Off by default and deliberately so: on the base game the startup sweep is 18,281
-            // diagnostics and 21.8 MiB, and a mod is larger. It is the escape hatch for a start
-            // where didOpen never reaches the server, not a normal mode.
+            // diagnostics and 21.8 MiB, and a mod is larger. It is for the problems of every file,
+            // the ones nobody opened included, not a normal mode.
             diagnostics: {
                 workspaceOnStartup: cfg("diagnostics").get<boolean>(
                     "workspaceOnStartup",
@@ -1089,12 +1147,12 @@ function startProjectClient(
                     sentence(
                         serverVersion
                             ? vscode.l10n.t(
-                                  'EaWEdit: Server version {0} does not match the expected version {1}. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  'EaWEdit: The configured executable is version {0}, not the expected {1}. Clearing "aet-eaw-edit.lsp.executable" runs the bundled one.',
                                   serverVersion,
                                   REQUIRED_SERVER_VERSION,
                               )
                             : vscode.l10n.t(
-                                  'EaWEdit: The server did not report a version. Clear "aet-eaw-edit.lsp.executable" to use the bundled server.',
+                                  'EaWEdit: The configured executable reported no version. Clearing "aet-eaw-edit.lsp.executable" runs the bundled one.',
                               ),
                     ),
                 );
@@ -1115,7 +1173,7 @@ function startProjectClient(
             void notifyError(
                 sentence(
                     vscode.l10n.t(
-                        "EaWEdit: LSP server failed to start. Check the EaWEdit output channel for details.",
+                        'EaWEdit did not start. The output channel "EaWEdit" holds the details.',
                     ),
                 ),
                 vscode.l10n.t("Show Output"),
@@ -1170,21 +1228,21 @@ function startProjectClient(
             logLine(
                 `${label}Project migration declined - stopping the language server.`,
             );
-            project.state = "stopped";
-            project.gateway.markStopped();
+            const settled = settleProposal(
+                outcome,
+                () => stopProjectClient(project),
+                () => void notifyWarning(declinedMessage(proposal.fileName)),
+            );
             updateStatus();
-            void lspClient.stop().then(() => {
-                void notifyWarning(declinedMessage(proposal.fileName));
-            });
-            return { accepted: false };
+            return settled;
         },
     );
 
     lspClient.onNotification("$/workspaceScanComplete", async () => {
         logLine(`${label}Workspace scan complete.`);
         // Only now does the server know which projects the workspace resolved to, so this is the
-        // first moment the dependency directories can be asked for. The notification fires on
-        // startup only, which is why a .pgproj change rebuilds them separately.
+        // first moment the dependency directories can be asked for. The server sends it after its
+        // startup scan and again after each project reload.
         void refreshDependencyWatchers(project);
         // The index is open, but the Mod Browser draws from feeds the server builds on request: the
         // campaigns, the translations, its own lists. The bar used to show its check mark here while
@@ -1204,22 +1262,24 @@ function startProjectClient(
             ],
             ["assets", () => modBrowserProvider?.preload(viewKey(project))],
         ];
-        for (const [phase, load] of phases) {
-            project.state = "loading";
-            project.phase = phase;
-            // Now and then a phase shows a line from elsewhere in the galaxy instead of its own
-            // name: one draw as it starts, and a hit stands for the whole phase. Phases last
-            // seconds now, so a line shown for a moment and taken back was never read.
-            project.gag = pickGag(Math.random);
-            updateStatus();
-            try {
-                await load();
-            } catch (e) {
-                logLine(`${label}Loading ${phase} failed: ${e}`);
-            }
-        }
-        // A reload or a stop that happened meanwhile owns the state now.
-        if (project.state !== "loading") {
+        const finished = await runPhases(phases, {
+            // A stop or a restart during a phase owns the state now: the next phase does not set
+            // it back to loading.
+            stillCurrent: () =>
+                project.client === lspClient && project.state !== "stopped",
+            begin: (phase) => {
+                project.state = "loading";
+                project.phase = phase;
+                // Now and then a phase shows a line from elsewhere in the galaxy instead of its
+                // own name: one draw as it starts, and a hit stands for the whole phase. Phases
+                // last seconds now, so a line shown for a moment and taken back was never read.
+                project.gag = pickGag(Math.random);
+                updateStatus();
+            },
+            failed: (phase, e) =>
+                logLine(`${label}Loading ${phase} failed: ${e}`),
+        });
+        if (!finished || project.state !== "loading") {
             return;
         }
         project.phase = undefined;
@@ -1303,10 +1363,21 @@ function startProjectClient(
         "aet/previewCacheBuild",
         (progress: PreviewCacheBuildProgress) => cacheBuild.update(progress),
     );
+    // A validation of this project's whole workspace: the status item says how far it is for as
+    // long as the server says it runs.
+    lspClient.onNotification(
+        "aet/workspaceValidation",
+        (progress: WorkspaceValidationProgress) => {
+            project.validation = validationFrom(progress);
+            updateStatus();
+        },
+    );
     lspClient.onDidChangeState((event) => {
         // A server that stopped will send no "ended".
         if (event.newState === State.Stopped) {
             cacheBuild.end();
+            project.validation = undefined;
+            updateStatus();
         }
     });
 
@@ -1332,20 +1403,15 @@ async function stopProjectClient(project: ProjectClient): Promise<void> {
     project.client = undefined;
     project.process = undefined;
     project.state = "stopped";
-    for (const watcher of project.dependencyWatchers) {
-        watcher.dispose();
-    }
-    project.dependencyWatchers = [];
     try {
-        await stopClient(client, logLine, {
-            forceKill: () => killServer(child),
-        });
+        // What the project owns goes on every path, a stop that times out included.
+        await releaseProject(project, () =>
+            stopClient(client, logLine, {
+                forceKill: () => killServer(child),
+            }),
+        );
     } finally {
         project.gateway.markStopped();
-        for (const owned of project.owned) {
-            owned.dispose();
-        }
-        project.owned = [];
     }
 }
 
@@ -1373,28 +1439,58 @@ function updateStatus(): void {
         return;
     }
 
+    // A mod folder without a project file: said here once its server is ready, for as long as it
+    // lasts, and the item offers the file again - the offer's notification leaves the screen by
+    // itself. In every other state the item is where a bug report starts.
+    const noProjectFile =
+        folderWithoutProject !== undefined &&
+        running.length === 1 &&
+        running[0].state === "ready";
     statusItem.text = statusText(
         running.map((p) => ({
             name: p.spec.name,
             state: p.state,
             phase: p.phase,
             gag: p.gag,
+            validation: p.validation,
         })),
+        noProjectFile,
     );
+    statusItem.backgroundColor = noProjectFile
+        ? new vscode.ThemeColor("statusBarItem.warningBackground")
+        : undefined;
+    statusItem.command = noProjectFile
+        ? {
+              command: projectCommands.OFFER_PROJECT_FILE,
+              title: vscode.l10n.t("Offer a project file"),
+          }
+        : {
+              command: "aet-eaw-edit.copyBugReportInfo",
+              title: vscode.l10n.t("Copy bug report info"),
+          };
     if (running.length === 1) {
         const state = running[0].state;
         if (state === "indexing" || state === "loading") {
             statusItem.tooltip = vscode.l10n.t(
-                "The server is connected. Language features and the views become complete when loading finishes.",
+                "Loading. Completion, problems and the views are incomplete until it finishes.",
             );
         } else if (state === "ready") {
-            statusItem.tooltip = undefined;
+            statusItem.tooltip = noProjectFile
+                ? vscode.l10n.t(
+                      "Mod without a project file. Pressing the item offers to create one.",
+                  )
+                : undefined;
         }
     } else {
         statusItem.tooltip = running
             .map(
                 (p) =>
-                    `${p.spec.name} - ${phaseText({ state: p.state, phase: p.phase }) ?? p.state}`,
+                    `${p.spec.name} - ${
+                        phaseText({ state: p.state, phase: p.phase }) ??
+                        (p.state === "ready" && p.validation !== undefined
+                            ? validationText(p.validation)
+                            : p.state)
+                    }`,
             )
             .join("\n");
     }
@@ -1476,6 +1572,7 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     const running = new Map(
         [...clients].map(([key, project]) => [key, project.spec.signature]),
     );
+    windowSpecs = specs;
     const plan = planChanges(running, specs);
     for (const key of plan.stop) {
         const project = clients.get(key);
@@ -1499,10 +1596,30 @@ async function reconcileNow(context: vscode.ExtensionContext): Promise<void> {
     routeChanges.fire();
     WebviewPanelHost.setProjectCount(clients.size);
     modBrowserProvider?.projectsChanged();
-    updateStatus();
-    if (discovery.projects.length === 0 && folders.length > 0) {
-        void offerProjectFile(folders[0]);
+    projectlessFolder =
+        discovery.projects.length === 0 ? folders[0] : undefined;
+    noteProjectFileState();
+    if (projectlessFolder !== undefined) {
+        void offerProjectFile(projectlessFolder);
     }
+}
+
+/**
+ * Reads again whether the window stands on a mod folder without a project file - after a discovery,
+ * and after the offer was declined for good - and redraws the status bar.
+ */
+function noteProjectFileState(): void {
+    folderWithoutProject =
+        projectlessFolder !== undefined &&
+        projectFileMissing(
+            projectlessFolder,
+            subdirectories,
+            files,
+            stores.projectOfferDeclined.read(),
+        )
+            ? projectlessFolder
+            : undefined;
+    updateStatus();
 }
 
 /** Folders offered a project file this session, so a rediscovery does not ask again. */
@@ -1517,10 +1634,15 @@ function askedAboutProject(): string[] {
  * Offers a project file for a mod opened without one (#295), once: the server writes it from what
  * the folder holds and it opens, so what was guessed is in front of the reader. Its creation
  * restarts the servers like any new `.pgproj`.
+ *
+ * @param again Asked for from the status bar: the offer comes whatever was answered this session.
  */
-async function offerProjectFile(folder: string): Promise<void> {
+async function offerProjectFile(folder: string, again = false): Promise<void> {
     const key = pathKey(folder);
-    if (!projectOfferDue(folder, subdirectories, files, askedAboutProject())) {
+    const due = again
+        ? offersProject(folder, subdirectories, files)
+        : projectOfferDue(folder, subdirectories, files, askedAboutProject());
+    if (!due) {
         return;
     }
     projectOffered.add(key);
@@ -1537,16 +1659,22 @@ async function offerProjectFile(folder: string): Promise<void> {
         never,
     );
     if (choice === never) {
-        stores.projectOfferDeclined.save([
-            ...stores.projectOfferDeclined.read(),
-            key,
-        ]);
+        const declined = stores.projectOfferDeclined.read();
+        if (!declined.includes(key)) {
+            stores.projectOfferDeclined.save([...declined, key]);
+        }
+        // The folder is left without a project file on purpose: the status bar stops saying so.
+        noteProjectFileState();
         return;
     }
     if (choice !== create) {
         return;
     }
+    await createProjectFile(folder);
+}
 
+/** Writes a mod folder's project file from what the folder holds and opens it, or says why not. */
+async function createProjectFile(folder: string): Promise<void> {
     const outcome = await lsp.request("aet/adoptModProject", {
         directory: folder,
     } satisfies AdoptModProjectParams);
@@ -1575,6 +1703,27 @@ async function offerProjectFile(folder: string): Promise<void> {
     await vscode.window.showTextDocument(
         vscode.Uri.file(outcome.value.projectFile),
     );
+}
+
+/**
+ * The command Create Project File from Folder: the window's first folder gets its project file
+ * without being asked first. A folder that has one, the game's folder and a folder that is no mod are
+ * refused by the server, which says why.
+ */
+async function createProjectFileFromFolder(): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (folder === undefined) {
+        void notifyWarning(
+            sentence(
+                vscode.l10n.t(
+                    "EaWEdit: Project file not created - {0}",
+                    vscode.l10n.t("No folder is open"),
+                ),
+            ),
+        );
+        return;
+    }
+    await createProjectFile(folder);
 }
 
 /** The subdirectories of a directory, or undefined when it cannot be read. */
@@ -1686,6 +1835,7 @@ export async function activate(
 
     effectiveObjectProvider = new EffectiveObjectContentProvider();
     pgprojProposedProvider = new PgprojProposedContentProvider();
+    const projectViews = new ProjectViewContentProvider();
     context.subscriptions.push(
         vscode.workspace.registerTextDocumentContentProvider(
             EFFECTIVE_SCHEME,
@@ -1694,6 +1844,11 @@ export async function activate(
         vscode.workspace.registerTextDocumentContentProvider(
             PGPROJ_PROPOSED_SCHEME,
             pgprojProposedProvider,
+        ),
+        projectViews,
+        vscode.workspace.registerTextDocumentContentProvider(
+            PROJECT_VIEW_SCHEME,
+            projectViews,
         ),
     );
 
@@ -1718,7 +1873,7 @@ export async function activate(
     setLogChannel(log);
     context.subscriptions.push(log);
 
-    traceChannel = createTraceChannel("EaWEdit LSP Trace");
+    traceChannel = createTraceChannel("EaWEdit Trace");
     context.subscriptions.push(traceChannel);
 
     logLine("Extension activated.");
@@ -1841,6 +1996,7 @@ export async function activate(
         resolveProjectKey,
         commandProjectKey,
         locCommandProjectKey,
+        runningProject: (projectKey) => runningProject(projectKey, gatewayFor),
         ownerOf,
         folderProject,
         pickProject,
@@ -1848,6 +2004,11 @@ export async function activate(
         stopAllClients,
         restartServer,
         updateStatus,
+        offerProjectFileAgain: () =>
+            projectlessFolder === undefined
+                ? Promise.resolve()
+                : offerProjectFile(projectlessFolder, true),
+        createProjectFileFromFolder,
     };
     whatsNewCommands.register(context, deps);
     luaDebugCommands.register(context, deps);

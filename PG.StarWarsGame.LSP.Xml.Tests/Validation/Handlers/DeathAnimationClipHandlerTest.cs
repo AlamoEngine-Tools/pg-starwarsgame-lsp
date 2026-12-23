@@ -149,6 +149,17 @@ public sealed class DeathAnimationClipHandlerTest
         Assert.Contains("DIE takes on 'NI_Mandalorian.alo' - 1", d.Message);
     }
 
+    /// <summary>The game reads the index as a whole number, so <c>1.0</c> is take 1.</summary>
+    [Fact]
+    public void An_index_written_as_a_float_is_read_as_the_game_reads_it()
+    {
+        var ctx = Ctx(Mandalorian, MandalorianClips,
+            ("Land_Model_Name", "NI_Mandalorian.alo"), ("Specific_Death_Anim_Type", "DIE"),
+            ("Specific_Death_Anim_Index", "1.0"));
+
+        Assert.Single(Sut.Handle(Fact(), ctx));
+    }
+
     [Fact]
     public void An_index_within_the_takes_is_accepted()
     {

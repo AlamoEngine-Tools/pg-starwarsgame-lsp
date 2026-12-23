@@ -14,12 +14,6 @@ namespace PG.StarWarsGame.LSP.Core.Configuration;
 public record FeatureFlags
 {
     /// <summary>
-    ///     Edit mode in the story graph: the authoring endpoints that stage, preview, validate and
-    ///     write story changes.
-    /// </summary>
-    public bool StoryEditing { get; init; } = true;
-
-    /// <summary>
     ///     The story simulator: every <c>aet/storySim*</c> endpoint and the
     ///     <c>aet/storySimChanged</c> notification.
     /// </summary>

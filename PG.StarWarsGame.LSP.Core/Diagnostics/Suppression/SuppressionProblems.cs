@@ -98,8 +98,6 @@ public sealed record SuppressionScan(
     IReadOnlyList<SuppressionRange> Ranges,
     IReadOnlyList<SuppressionCommentProblem> Problems)
 {
-    public static readonly SuppressionScan Empty = new([], []);
-
     /// <summary>The problems as publishable diagnostics, ready to join the document's own.</summary>
     public IEnumerable<Diagnostic> ProblemDiagnostics(string[] lines, IMessageCatalog messages)
     {

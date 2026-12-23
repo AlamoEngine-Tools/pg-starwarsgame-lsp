@@ -15,7 +15,7 @@ describe("PRJ-11", () => {
         const warning = await findingOn(shared, 3, "aetswg-006-0012");
         expect(warning.message.startsWith("<Zzq_Not_A_Tag> is not a known SpaceUnit tag.")).toBe(true);
         expect(warning.source).toBe("aetswg (Alpha)");
-        expect(warning.related).toContain("Layer - Shared");
+        expect(warning.related).toContain("Dependency - Shared");
         const all = await findings(shared);
         expect(all.filter((f) => f.line === 3 && f.code === "aetswg-006-0012")).toHaveLength(1);
         expect(all.filter((f) => f.source === "aetswg (Beta)")).toEqual([]);

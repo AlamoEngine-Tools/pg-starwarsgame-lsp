@@ -6,7 +6,10 @@ using PG.StarWarsGame.LSP.Core.Messages;
 namespace PG.StarWarsGame.LSP.Core.Persistence;
 
 /// <summary>Whether a <c>.pgproj</c> can be loaded, and what to tell the user when it cannot.</summary>
-public sealed record PgprojFormatCheck(bool CanLoad, string? Message);
+/// <param name="CanLoad">Whether the file is one this build reads.</param>
+/// <param name="Message">What the reader is told when it is not.</param>
+/// <param name="Detail">Why, in English for the log, where the message leaves the file's own words out.</param>
+public sealed record PgprojFormatCheck(bool CanLoad, string? Message, string? Detail = null);
 
 /// <summary>
 ///     The format contract for the user's own project file.
@@ -50,8 +53,9 @@ public static class PgprojFormat
         // A file claiming to be some other document is not this one at an odd version; reading it
         // anyway would adopt whatever fields happened to match.
         if (declaredType is not null && !string.Equals(declaredType, TypeName, StringComparison.Ordinal))
-            return new PgprojFormatCheck(false,
-                messages.Format("PgprojFormat_ThisFileDeclaresItselfAs", declaredType, TypeName));
+            // l10n-exempt: the last argument is the detail, which the log gets
+            return new PgprojFormatCheck(false, messages.Format("PgprojFormat_NotAProjectFile"),
+                $"it declares itself as '{declaredType}', not '{TypeName}'");
 
         if (declaredVersion is null) return new PgprojFormatCheck(true, null);
 
@@ -60,8 +64,9 @@ public static class PgprojFormat
                 messages.Format("PgprojFormat_ThisProjectDeclaresUnreadableFormat", declaredVersion, Current));
 
         if (!string.Equals(declared.Namespace, Current.Namespace, StringComparison.Ordinal))
-            return new PgprojFormatCheck(false,
-                messages.Format("PgprojFormat_ThisProjectDeclaresVersionWhich", declared, Current.Namespace));
+            // l10n-exempt: the last argument is the detail, which the log gets
+            return new PgprojFormatCheck(false, messages.Format("PgprojFormat_NotAProjectFile"),
+                $"it declares the version '{declared}', which is no version of '{Current.Namespace}'");
 
         if (declared.CompareTo(Current) <= 0) return new PgprojFormatCheck(true, null);
 

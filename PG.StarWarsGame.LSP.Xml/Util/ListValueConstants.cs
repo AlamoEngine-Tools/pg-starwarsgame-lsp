@@ -7,11 +7,11 @@ namespace PG.StarWarsGame.LSP.Xml.Util;
 
 internal static class ListValueConstants
 {
-    public const char SeparatorSpace = ' ';
+    private const char SeparatorSpace = ' ';
 
-    public const char SeparatorPipe = '|';
+    private const char SeparatorPipe = '|';
 
-    public const char SeparatorComma = ',';
+    private const char SeparatorComma = ',';
 
     public static char[] GetListSeparators()
     {

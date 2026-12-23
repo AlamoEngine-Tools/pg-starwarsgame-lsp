@@ -25,21 +25,21 @@ namespace PG.StarWarsGame.LSP.Xml.Validation;
 /// </summary>
 public sealed class HardpointBoneModelResolver
 {
-    public const string HardpointElementName = "HardPoint";
+    private const string HardpointElementName = "HardPoint";
 
     private const string ModelToAttachTag = "Model_To_Attach";
     private const string IsTurretTag = "Is_Turret";
     private const string HardpointsTag = "HardPoints";
 
     /// <summary>Bones that live on the model of the object attaching the hardpoint.</summary>
-    public static readonly string[] ParentModelBoneTags =
+    private static readonly string[] ParentModelBoneTags =
         ["Attachment_Bone", "Collision_Mesh", "Damage_Decal", "Damage_Particles", "Engine_Particles"];
 
     /// <summary>Bones that live on the hardpoint's own attached model (turret pivot/elevation).</summary>
-    public static readonly string[] TurretModelBoneTags = ["Turret_Bone_Name", "Barrel_Bone_Name"];
+    private static readonly string[] TurretModelBoneTags = ["Turret_Bone_Name", "Barrel_Bone_Name"];
 
     /// <summary>Fire origin bones - on a turret they belong to the attached model, else the parent.</summary>
-    public static readonly string[] FireBoneTags = ["Fire_Bone_A", "Fire_Bone_B"];
+    private static readonly string[] FireBoneTags = ["Fire_Bone_A", "Fire_Bone_B"];
 
     // Collision_Mesh is the one parent-side tag that commonly lives on the attached weapon model rather
     // than the attaching hull: a cross-check of all 194 vanilla hardpoints found the mesh on the
@@ -143,7 +143,7 @@ public sealed class HardpointBoneModelResolver
     ///     <c>Model_To_Attach</c>; parent-side bones yield the union of every attaching object's tactical
     ///     models (cross-file, variant-resolved). Empty when nothing is in scope.
     /// </summary>
-    public IReadOnlyList<string> ResolveModelKeysForBone(
+    private IReadOnlyList<string> ResolveModelKeysForBone(
         HtmlNode hardpointNode, string hardpointId, string boneTagName)
     {
         if (TargetsTurretModel(boneTagName, IsTurret(hardpointNode)))

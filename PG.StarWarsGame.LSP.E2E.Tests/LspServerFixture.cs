@@ -11,6 +11,7 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Window;
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Server;
 
 namespace PG.StarWarsGame.LSP.E2E.Tests;
@@ -26,6 +27,7 @@ public class LspServerFixture : IAsyncLifetime
     private LanguageClient? _client;
 
     private Process? _process;
+    private int _scansCompleted;
     private TcpClient? _tcpClient;
 
     public LanguageClient Client => _client!;
@@ -43,6 +45,12 @@ public class LspServerFixture : IAsyncLifetime
     ///     <see cref="ScanStarted" /> when tests depend on the complete index.
     /// </summary>
     public Task ScanCompleted => _scanCompleteTcs.Task;
+
+    /// <summary>
+    ///     How often the server has sent <c>$/workspaceScanComplete</c>: once for the startup, and once
+    ///     more for every reload of the project.
+    /// </summary>
+    public int ScansCompleted => Volatile.Read(ref _scansCompleted);
 
     public virtual async ValueTask InitializeAsync()
     {
@@ -193,11 +201,6 @@ public class LspServerFixture : IAsyncLifetime
     }
 
     /// <summary>
-    ///     Returns a task that completes with the first <c>publishDiagnostics</c> notification
-    ///     for <paramref name="uri" />, or faults with <see cref="TaskCanceledException" />
-    ///     after <paramref name="timeout" />.
-    /// </summary>
-    /// <summary>
     ///     The diagnostics a document ENDS UP with: the last publish after they stop arriving for
     ///     <paramref name="quiet" />, or null if none arrived at all.
     /// </summary>
@@ -231,6 +234,11 @@ public class LspServerFixture : IAsyncLifetime
             uri, quiet, timeout, after);
     }
 
+    /// <summary>
+    ///     Returns a task that completes with the first <c>publishDiagnostics</c> notification
+    ///     for <paramref name="uri" />, or faults with <see cref="TaskCanceledException" />
+    ///     after <paramref name="timeout" />.
+    /// </summary>
     public Task<PublishDiagnosticsParams> WaitForDiagnosticsAsync(DocumentUri uri, TimeSpan timeout)
     {
         var tcs = new TaskCompletionSource<PublishDiagnosticsParams>(
@@ -274,7 +282,8 @@ public class LspServerFixture : IAsyncLifetime
         var assemblyDir = Path.GetDirectoryName(typeof(LspServerFixture).Assembly.Location)!;
         var serverDll = Path.Combine(assemblyDir, "PG.StarWarsGame.LSP.Server.dll");
 
-        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\"")
+        // Asked for, because a Release server writes no log file of its own accord and some tests read it.
+        var startInfo = new ProcessStartInfo("dotnet", $"\"{serverDll}\" --log-file-level=Debug")
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -339,6 +348,7 @@ public class LspServerFixture : IAsyncLifetime
         // The typed overload fails to deserialize absent params; use the parameterless one.
         options.OnNotification("$/workspaceScanComplete", () =>
         {
+            Interlocked.Increment(ref _scansCompleted);
             _scanStartedTcs.TrySetResult();
             _scanCompleteTcs.TrySetResult();
         });

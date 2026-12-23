@@ -25,7 +25,6 @@ public sealed class ReloadProjectCommandHandlerTest
     {
         public int ReloadCallCount { get; private set; }
 
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => null;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

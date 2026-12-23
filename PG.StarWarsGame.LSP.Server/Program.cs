@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Diagnostics;
+using System.IO.Abstractions;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
@@ -16,7 +17,7 @@ using Serilog;
 // The rule catalogue for the documentation site: standard output holds the JSON and nothing else.
 if (args.Contains(RuleCatalogue.Argument))
 {
-    using var output = Console.OpenStandardOutput();
+    await using var output = Console.OpenStandardOutput();
     RuleCatalogue.Write(output, ResxMessageCatalog.Server("en"));
     return;
 }
@@ -82,19 +83,19 @@ if (tcpPortArg is not null && int.TryParse(tcpPortArg["--tcp=".Length..], out va
     Console.Error.WriteLine(
         $"[LSP] PID {Environment.ProcessId} listening on TCP port {tcpPort} - connect your LSP client now");
 
-    // Accept one connection at a time; loop so multiple sequential test fixtures can reuse this server process.
-    while (true)
+    // One connection at a time, one after another, so several test fixtures in a row can use this
+    // server process. Runs until the process ends.
+    await TcpSessions.ServeAsync(listener, async (stream, gone) =>
     {
-        var tcpClient = await listener.AcceptTcpClientAsync();
-        Console.Error.WriteLine($"[LSP] Client connected from {tcpClient.Client.RemoteEndPoint}");
-        var stream = tcpClient.GetStream();
-        var server = await LanguageServer.From(options =>
+        // Disposed with its session: the next client gets a server of its own, and this one's
+        // services and the programs it started do not stay behind.
+        using var server = await LanguageServer.From(options =>
             ServerConfigurator.Apply(options
                 .WithInput(stream)
-                .WithOutput(stream), serverOptions, logLevel, fileLogLevel));
-        await server.WaitForExit;
-        Console.Error.WriteLine("[LSP] Client disconnected - waiting for next connection");
-    }
+                .WithOutput(stream), serverOptions, logLevel, fileLogLevel), gone);
+        await server.WaitForExit.WaitAsync(gone);
+    }, Console.Error.WriteLine);
+    return;
 }
 
 {
@@ -108,16 +109,8 @@ if (tcpPortArg is not null && int.TryParse(tcpPortArg["--tcp=".Length..], out va
 
 static ServerOptions LoadServerOptions()
 {
-    var settingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
-    if (!File.Exists(settingsPath))
-        return ServerOptions.Default;
-
-    try
-    {
-        return ServerOptions.FromJson(File.ReadAllText(settingsPath));
-    }
-    catch
-    {
-        return ServerOptions.Default;
-    }
+    // The warning goes where the other lines of the start go: the client shows the error stream in
+    // the project's output channel.
+    return ServerOptions.Load(new FileSystem(), Path.Combine(AppContext.BaseDirectory, "appsettings.json"),
+        warning => Console.Error.WriteLine(HomePath.AsTilde($"[LSP] {warning}")));
 }

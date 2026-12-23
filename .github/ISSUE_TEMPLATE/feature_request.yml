@@ -1,0 +1,23 @@
+name: Feature request
+description: Something the extension or the language server does not do yet
+type: Feature
+body:
+  - type: textarea
+    id: what-is-missing
+    attributes:
+      label: What is missing
+      description: >-
+        What a modder wants to do, what happens today, and the files or game objects involved.
+    validations:
+      required: true
+
+  - type: textarea
+    id: bug-report-info
+    attributes:
+      label: Bug report info (optional)
+      description: >-
+        Output of the command "EaWEdit: Copy Bug Report Info". It holds versions, sources and
+        counts - no paths and no project names.
+      render: markdown
+    validations:
+      required: false

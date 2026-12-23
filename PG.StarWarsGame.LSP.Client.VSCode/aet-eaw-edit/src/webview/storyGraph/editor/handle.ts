@@ -129,10 +129,6 @@ export interface EditorHandle {
      */
     eventLabels(): string[];
 
-    /** The current viewport centre in graph coordinates - where a toolbar-created node lands. */
-    viewportCentre(): { x: number; y: number };
-
-    /** Node rects + the current viewport rect, all in graph coordinates, for the dock minimap. */
     /**
      * What the minimap draws, in graph coordinates: each node as its far-view block (its fill and
      * reward line tokens, the line's top within the node), the thread regions when `showThreads`,
@@ -167,11 +163,6 @@ export interface EditorHandle {
     /** Zooms the canvas to `zoom`, keeping the middle of the view where it is - the dock foot's zoom. */
     zoomTo(zoom: number): void;
 
-    /** Whether the graph is in windowed/LOD mode (big graph): the LOD overview is drawn and only the
-     * visible window mounts into rete. The overview stays up at all zoom levels so edges (and off-
-     * window nodes) remain visible; real nodes overlay the window when zoomed in. */
-    isWindowed(): boolean;
-
     /** Paints the LOD overview (all nodes as coloured rects + all edges as lines) into a screen-space
      * canvas sized to the viewport, using the current pan/zoom transform. No-op clear when not
      * windowed (a small graph is fully mounted, so the real nodes are the view). */
@@ -184,16 +175,6 @@ export interface EditorHandle {
      * whether any flow exists, so the caller knows whether to keep animating.
      */
     drawFlowTo(canvas: HTMLCanvasElement, phase: number): boolean;
-
-    /** Bounding boxes (graph coords) of Event nodes grouped by thread or chapter - the swimlanes. */
-    getGroupBounds(by: "thread" | "chapter"): {
-        key: string;
-        title: string;
-        x: number;
-        y: number;
-        w: number;
-        h: number;
-    }[];
 
     /**
      * Paints what lies behind the nodes into a screen-space canvas, under the current pan and zoom:
@@ -217,7 +198,7 @@ export interface EditorHandle {
         kind: "and" | "or",
     ): void;
 
-    /** Discards an unattached staging junction (its own "×" button) - never sent to the server. */
+    /** Discards an unattached staging junction (its own Discard button) - never sent to the server. */
     discardStagingJunction(nodeId: string): void;
 
     /**

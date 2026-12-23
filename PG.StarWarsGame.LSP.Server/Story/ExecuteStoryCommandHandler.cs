@@ -4,11 +4,7 @@
 using Microsoft.Extensions.Logging;
 using OmniSharp.Extensions.JsonRpc;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
-using PG.StarWarsGame.LSP.Core.Configuration;
 using PG.StarWarsGame.LSP.Core.Messages;
-using PG.StarWarsGame.LSP.Core.Schema;
-using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Project;
 
@@ -18,33 +14,26 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 ///     Executes a single story editor mutation: validates against the campaign model via
 ///     <see cref="StoryCommandExecutor" />, then applies the resulting edits through
 ///     <c>workspace/applyEdit</c> (undo/redo and open-editor sync come free). Non-project layers
-///     are read-only — mutations there are rejected with the override-copy guidance. Batched
+///     are read-only - mutations there are rejected with the override-copy guidance. Batched
 ///     edit-mode saves go through <see cref="StoryEditBatchComposer" />, which composes many
 ///     commands over one <see cref="WorkingTextSet" /> into a single edit.
 /// </summary>
 public sealed class ExecuteStoryCommandHandler(
     IStoryModelService modelService,
-    IGameIndexService indexService,
     IDocumentTextSource textSource,
-    ISchemaProvider schema,
-    IFileHelper fileHelper,
     IModProjectReloadService reloadService,
+    StoryCommandExecutor executor,
     IWorkspaceEditApplier applier,
-    ILspConfigurationProvider config,
-    IStorySideNamesSource sides,
     ILogger<ExecuteStoryCommandHandler> logger,
     IMessageCatalog messages)
     : IJsonRpcRequestHandler<ExecuteStoryCommandParams, ExecuteStoryCommandResult>
 {
     public Task<ExecuteStoryCommandResult> Handle(ExecuteStoryCommandParams request, CancellationToken ct)
     {
-        if (StoryEditingFeature.Rejection(config, messages) is { } rejection)
-            return Task.FromResult(Error(rejection));
-
         // A referenced project is read-only. The client hides the affordances; this refuses
         // anything that reaches the boundary another way, before any edit is staged - the point
         // being that the refusal arrives instead of the work, not after it.
-        if (DependencyOwnership.Rejection(reloadService.LastWorkspaceConfig, request.ThreadUri)
+        if (DependencyOwnership.Rejection(reloadService.LastWorkspaceConfig, request.Command.ThreadUri)
             is { } notOurs)
             return Task.FromResult(Error(messages.Format(notOurs)));
 
@@ -53,14 +42,12 @@ public sealed class ExecuteStoryCommandHandler(
             return Task.FromResult(Error(
                 messages.Format("StoryHandlers_CampaignWasNotFound", request.Campaign)));
 
-        var executor = new StoryCommandExecutor(
-            modelService, indexService, textSource, schema, fileHelper, reloadService, logger,
-            messages, sides);
-        var (produced, error) = executor.Produce(request, model, new WorkingTextSet(textSource));
+        var (produced, error) = executor.Produce(request.Campaign, request.Command, model,
+            new WorkingTextSet(textSource));
         if (error is not null)
             return Task.FromResult(Error(error));
 
-        logger.LogDebug("Story command {Kind} -> applyEdit", request.Kind);
+        logger.LogDebug("Story command {Kind} -> applyEdit", request.Command.Kind);
         return Task.FromResult(ApplyDetached(
             StoryCommandExecutor.BuildWorkspaceEdit(produced!), produced!.Label));
     }
@@ -69,7 +56,7 @@ public sealed class ExecuteStoryCommandHandler(
     ///     Sends <c>workspace/applyEdit</c> without awaiting it inside this request. The client
     ///     applying the edit sends <c>textDocument/didChange</c> back BEFORE answering, and
     ///     OmniSharp (content-modified support is on by default) cancels every in-flight request
-    ///     with <c>ContentModified</c> when content changes — awaiting the round-trip here would
+    ///     with <c>ContentModified</c> when content changes - awaiting the round-trip here would
     ///     kill our own response with the client's "Content Modified" error. Rejections are rare
     ///     (the client auto-applies well-formed edits) and get logged instead of surfaced.
     /// </summary>

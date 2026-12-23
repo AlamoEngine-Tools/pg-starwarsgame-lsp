@@ -14,33 +14,28 @@ import "./shared/l10nSetup";
 import * as l10n from "@vscode/l10n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { PartBoundary } from "./shared/PartBoundary";
 import styled from "styled-components";
 
-import type {
-    TextureViewerSubject,
-    TextureViewerToHost,
-    TextureViewerToWebview,
-} from "../protocol/panels/textureViewer";
-import { actionReasonLabel, originLabel } from "./modBrowserModel";
+import type { TextureViewerSubject } from "../protocol/panels/textureViewer";
+import { originLabel } from "./modBrowserModel";
 import { Button, IconButton } from "./shared/Button";
 import { DockSection } from "./shared/DockSection";
-import {
-    dockBodyCss,
-    dockChromeCss,
-    dockHeaderCss,
-    dockOverviewCss,
-    rightDockCss,
-    stageRowCss,
-} from "./shared/dockChrome";
+import { stageRowCss } from "./shared/dockChrome";
 import { Field } from "./shared/Field";
 import { hoverGround, selectedGround } from "./shared/grounds";
 import { ModeSelector } from "./shared/ModeSelector";
 import { PageToolbar } from "./shared/PageToolbar";
 import { initPanelLayout } from "./shared/panelLayoutBridge";
 import { RightDock } from "./shared/RightDock";
-import { SeverityTag } from "./shared/SeverityTag";
 import { StageSlots } from "./shared/Stage";
-import { poster, useHostMessages, vscodeApi } from "./shared/vscodeApi";
+import {
+    SubjectActions,
+    subjectPageCss,
+    SubjectVerdict,
+    useSubject,
+} from "./shared/SubjectPage";
+import { vscodeApi } from "./shared/vscodeApi";
 import { ZoomSlider } from "./shared/ZoomSlider";
 import {
     DEFAULT_TEXTURE_VIEW,
@@ -60,8 +55,6 @@ import {
     texelAt,
     texelReadout,
 } from "./texture/textureViewerModel";
-
-const post = poster<TextureViewerToHost>();
 
 initPanelLayout(vscodeApi);
 
@@ -96,26 +89,9 @@ const GROUNDS = [
 ];
 
 const Shell = styled.div`
-    ${dockChromeCss}
-    ${rightDockCss}
-    ${dockHeaderCss}
-    ${dockBodyCss}
-    ${dockOverviewCss}
+    ${subjectPageCss}
     ${stageRowCss}
     ${textureCanvasCss}
-
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    font-family: var(--font-family-ui);
-    font-size: var(--font-size-12);
-
-    .body {
-        flex: 1;
-        display: flex;
-        min-height: 0;
-    }
 
     /* The stage: the picture on a dark ground, the readout along its top. */
     .texture-stage {
@@ -273,22 +249,17 @@ function App(): React.JSX.Element {
     const drag = useRef<{ x: number; y: number; pan: Point } | null>(null);
     const box = useBox(stageRef);
 
-    useHostMessages<TextureViewerToWebview>((msg) => {
-        if (msg.type === "subject") {
-            setShown({ subject: msg, reading: readingOf(msg) });
-            // The level, zoom and pan are the texture's; the rest is how the reader looks.
-            setView((v) => ({
-                ...v,
-                mip: 0,
-                zoom: null,
-                pan: { x: 0, y: 0 },
-            }));
-            setReadout(null);
-        }
+    useSubject<TextureViewerSubject>((subject) => {
+        setShown({ subject, reading: readingOf(subject) });
+        // The level, zoom and pan are the texture's; the rest is how the reader looks.
+        setView((v) => ({
+            ...v,
+            mip: 0,
+            zoom: null,
+            pan: { x: 0, y: 0 },
+        }));
+        setReadout(null);
     });
-    useEffect(() => {
-        post({ type: "ready" });
-    }, []);
 
     // A texture shown no more is let go of on the GPU.
     useEffect(() => {
@@ -358,46 +329,15 @@ function App(): React.JSX.Element {
 
     const name = shown?.subject.name ?? "";
     const failed = shown !== null && shown.reading.texture === null;
-    const revealReason = shown?.subject.revealReason ?? "notFound";
 
     return (
         <Shell className="texture-viewer">
             <PageToolbar
-                actions={
-                    <>
-                        <IconButton
-                            icon="reveal"
-                            title={l10n.t("Reveal in File Explorer")}
-                            disabled={
-                                shown === null || !!shown.subject.revealReason
-                            }
-                            disabledReason={l10n.t(
-                                "Reveal in File Explorer - {0}",
-                                actionReasonLabel(revealReason),
-                            )}
-                            onClick={() => post({ type: "reveal" })}
-                        />
-                        <IconButton
-                            icon="copy"
-                            title={l10n.t("Copy name")}
-                            disabled={shown === null}
-                            disabledReason={l10n.t("Loading...")}
-                            onClick={() => post({ type: "copyName" })}
-                        />
-                    </>
-                }
+                actions={<SubjectActions subject={shown?.subject ?? null} />}
                 verdict={
-                    <SeverityTag
-                        severity={failed ? "error" : "ok"}
-                        count={failed ? 1 : 0}
-                        title={shown?.reading.reason ?? ""}
-                        disabled
-                        disabledReason={
-                            failed
-                                ? (shown.reading.reason ?? "")
-                                : l10n.t("No problems")
-                        }
-                        onClick={() => undefined}
+                    <SubjectVerdict
+                        failed={failed}
+                        reason={shown?.reading.reason}
                     />
                 }
             />
@@ -635,4 +575,8 @@ function App(): React.JSX.Element {
     );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+    <PartBoundary part="page">
+        <App />
+    </PartBoundary>,
+);

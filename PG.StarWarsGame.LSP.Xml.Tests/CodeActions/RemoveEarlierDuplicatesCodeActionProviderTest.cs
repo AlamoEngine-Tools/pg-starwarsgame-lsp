@@ -79,7 +79,7 @@ public sealed class RemoveEarlierDuplicatesCodeActionProviderTest
     [Fact]
     public void Marker_on_earlier_occurrence_offers_the_same_fix()
     {
-        // Triggering the fix from an earlier (greyed-out) occurrence must keep the LAST one too —
+        // Triggering the fix from an earlier (greyed-out) occurrence must keep the LAST one too -
         // "keep last" semantics are independent of which diagnostic the user invoked it from.
         var action = Assert.Single(BuildProvider(Xml).Handle(MakeCtx(2, true)));
 

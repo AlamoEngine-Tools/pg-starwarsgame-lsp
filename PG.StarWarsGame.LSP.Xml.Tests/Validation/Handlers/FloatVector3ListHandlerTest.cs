@@ -45,6 +45,17 @@ public sealed class FloatVector3ListHandlerTest
         Assert.Empty(results);
     }
 
+    /// <summary>The message says what to write, and names no type of the schema.</summary>
+    [Theory]
+    [InlineData("", "'' is not valid for <Way_Points>. Expected groups of 3 numbers.")]
+    [InlineData("1.0 2.0", "'1.0 2.0' is not valid for <Way_Points>. Expected groups of 3 numbers.")]
+    [InlineData("abc def ghi", "'abc def ghi' is not valid for <Way_Points>. Expected numbers separated by spaces.")]
+    public void An_invalid_value_is_told_what_to_write(string value, string message)
+    {
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, value), XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(message, d.Message);
+    }
+
     [Fact]
     public void Non_float3_list_tag_returns_no_diagnostics()
     {

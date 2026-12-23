@@ -357,6 +357,50 @@ public sealed class LuaRenameHandlerTest
         Assert.Equal("Bar", defEdit.NewText);
     }
 
+    /// <summary>
+    ///     Lua keeps <c>foo</c> and <c>Foo</c> apart: renaming one leaves the other, though the index - built
+    ///     for XML, where case does not count - files both under one key.
+    /// </summary>
+    [Fact]
+    public void HandleRename_AGlobalBesideOneInAnotherCase_RenamesItAlone()
+    {
+        const string text = "function foo() end\nfunction Foo() end\nfoo()\nFoo()";
+        var lower = LuaGlobal("foo", LuaUri);
+        var upper = LuaGlobal("Foo", LuaUri);
+        var lowerCall = LuaGlobalRef("foo", LuaUri, 2, 0, 3);
+        var upperCall = LuaGlobalRef("Foo", LuaUri, 3, 0, 3);
+        var host = new FakeGameWorkspaceHost();
+        host.AddOrUpdate(LuaUri, text, 1);
+        var index = BuildIndex(
+            ImmutableDictionary<string, DocumentIndex>.Empty
+                .Add(LuaUri, new DocumentIndex(LuaUri, 1, [lower, upper], [lowerCall, upperCall])),
+            ImmutableDictionary.Create<string, ImmutableArray<GameSymbol>>(StringComparer.OrdinalIgnoreCase)
+                .Add("foo", [lower, upper]),
+            ImmutableDictionary.Create<string, ImmutableArray<GameReference>>(StringComparer.OrdinalIgnoreCase)
+                .Add("foo", [lowerCall, upperCall]));
+
+        var result = MakeHandler(host).HandleRename(LuaUri, RenameAt(2, 0, "bar"), index)!;
+
+        Assert.Equal("function bar() end\nfunction Foo() end\nbar()\nFoo()",
+            Applied(text, result.Changes![DocumentUri.From(LuaUri)]));
+    }
+
+    /// <summary>The text after the edits, applied from the last.</summary>
+    private static string Applied(string text, IEnumerable<TextEdit> edits)
+    {
+        var lines = text.Split('\n');
+        foreach (var edit in edits.OrderByDescending(e => e.Range.Start.Line)
+                     .ThenByDescending(e => e.Range.Start.Character))
+        {
+            var line = lines[edit.Range.Start.Line];
+            var before = line[..edit.Range.Start.Character];
+            var after = line[edit.Range.End.Character..];
+            lines[edit.Range.Start.Line] = before + edit.NewText + after;
+        }
+
+        return string.Join('\n', lines);
+    }
+
     // A Lua global lives in the script's own state (#249): the same name in another script - a game
     // script in a lower layer among them - is a different global, neither renamed nor in the way.
     [Fact]
@@ -765,7 +809,7 @@ public sealed class LuaRenameHandlerTest
 
         Assert.NotNull(result);
         Assert.NotNull(result.Range);
-        // Zero-length [0:9,0:9] extended by "Foo".Length = 3 → [0:9, 0:12]
+        // Zero-length [0:9,0:9] extended by "Foo".Length = 3 -> [0:9, 0:12]
         Assert.Equal(0, result.Range!.Start.Line);
         Assert.Equal(9, result.Range.Start.Character);
         Assert.Equal(12, result.Range.End.Character);
@@ -801,6 +845,30 @@ public sealed class LuaRenameHandlerTest
         Assert.Equal(0, result.Range!.Start.Line);
         Assert.Equal(7, result.Range.Start.Character);
         Assert.Equal(13, result.Range.End.Character);
+    }
+
+    /// <summary>
+    ///     A script names an XML object in any case, as the game finds it: a tagged argument written
+    ///     <c>probe_cruiser</c> is the object defined as <c>Probe_Cruiser</c>, and renaming from it is
+    ///     offered as renaming from the XML is. Only a Lua global is compared with its case.
+    /// </summary>
+    [Fact]
+    public void HandlePrepare_TaggedArgumentInAnotherCase_ReturnsItsRange()
+    {
+        var sym = XmlSymbolAt("Probe_Cruiser", XmlUri, 1);
+        var luaDoc = MakeDoc(LuaUri, r: LuaRef("probe_cruiser", LuaUri, 0, 7, 13));
+        var host = new FakeGameWorkspaceHost();
+        host.AddOrUpdate(LuaUri, "Spawn(\"probe_cruiser\")", 1);
+
+        var defs = ImmutableDictionary.Create<string, ImmutableArray<GameSymbol>>(StringComparer.OrdinalIgnoreCase)
+            .Add("Probe_Cruiser", [sym]);
+        var index = BuildIndex(ImmutableDictionary<string, DocumentIndex>.Empty.Add(LuaUri, luaDoc), defs);
+
+        var result = MakeHandler(host).HandlePrepare(LuaUri, 0, 10, index);
+
+        Assert.NotNull(result);
+        Assert.Equal(7, result.Range!.Start.Character);
+        Assert.Equal(20, result.Range.End.Character);
     }
 
     [Fact]

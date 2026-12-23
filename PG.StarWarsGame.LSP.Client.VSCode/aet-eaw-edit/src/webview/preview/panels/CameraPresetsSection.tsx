@@ -84,7 +84,7 @@ export function CameraPresetsSection({
             end={
                 <InfoBadge>
                     {l10n.t(
-                        "Kept in radii, not game units, so one preset frames a trooper and a Star Destroyer the same way. Copy as Lua works the distance out for the model on screen.",
+                        "Distances are relative to the model's size, so a preset fits a trooper and a Star Destroyer alike. Copy as Lua writes the distance for the model on screen.",
                     )}
                 </InfoBadge>
             }
@@ -138,9 +138,9 @@ export function CameraPresetsSection({
 
                                     const pose = poseFromPreset(
                                         saved,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.subjectSphere,
                                     );
-                                    viewport.applyCameraPose(
+                                    viewport.cameraRig.applyCameraPose(
                                         pose.position,
                                         pose.target,
                                     );
@@ -168,8 +168,8 @@ export function CameraPresetsSection({
                                     updatePreset(
                                         current,
                                         saved.id,
-                                        viewport.cameraPosition,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.cameraPosition,
+                                        viewport.cameraRig.subjectSphere,
                                     ),
                                 );
                             }}
@@ -193,7 +193,7 @@ export function CameraPresetsSection({
                                 void navigator.clipboard.writeText(
                                     luaFor(
                                         saved,
-                                        viewport.subjectSphere,
+                                        viewport.cameraRig.subjectSphere,
                                         sceneRef.current?.kind === "Object"
                                             ? sceneRef.current.subject
                                             : null,
@@ -228,8 +228,8 @@ export function CameraPresetsSection({
                             // row's pencil renames it in place.
                             const saved = presetFromPose(
                                 nextPresetName(cameraPresets),
-                                viewport.cameraPosition,
-                                viewport.subjectSphere,
+                                viewport.cameraRig.cameraPosition,
+                                viewport.cameraRig.subjectSphere,
                             );
 
                             setCameraPresets((current) => [...current, saved]);
@@ -248,7 +248,7 @@ export function CameraPresetsSection({
                                   "A model opened on its own has no object, type or category to bind to. Open it through a game object to bind a preset to a whole roster.",
                               )
                             : l10n.t(
-                                  "A bound preset is applied when the model opens, most specific rule first: This object beats its type, and its type beats a category. Moving the camera afterwards is always allowed.",
+                                  "Applied when the model opens. A preset for this object goes before one for its type, and that before one for its category.",
                               )}
                     </>
                 }

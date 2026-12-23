@@ -6,10 +6,15 @@ import { describe, it } from "node:test";
 
 import {
     appendShot,
+    blastShotLines,
     BY_HAND,
     damageLine,
     type DamageLogEntry,
+    handKillLine,
     LOG_LIMIT,
+    repairLine,
+    type Shot,
+    unitShotLines,
 } from "./damageLog";
 
 const entry = (over: Partial<DamageLogEntry> = {}): DamageLogEntry => ({
@@ -173,5 +178,151 @@ describe("a repair line", () => {
 
         assert.doesNotMatch(line, /Armor_Star_Destroyer/);
         assert.doesNotMatch(line, /shield/);
+    });
+});
+
+const shot: Shot = {
+    source: "Proton_Torpedo",
+    unit: "Star_Destroyer",
+    shieldArmor: "Shield_Capital",
+    hullArmor: "Armor_Star_Destroyer",
+};
+
+describe("unitShotLines", () => {
+    it("writes each pool the shot took from and the hull always, the working on the hull alone", () => {
+        const lines = unitShotLines(
+            shot,
+            { shield: 100, energy: 50, hull: 1000 },
+            { shield: 60, energy: 50, hull: 1000 },
+            ["Armour factor 0.5"],
+        );
+
+        assert.deepEqual(lines, [
+            {
+                source: "Proton_Torpedo",
+                amount: 40,
+                target: "Star_Destroyer",
+                armor: "Shield_Capital",
+                pool: "shield",
+                destroyed: false,
+                workings: undefined,
+            },
+            {
+                source: "Proton_Torpedo",
+                amount: 0,
+                target: "Star_Destroyer",
+                armor: "Armor_Star_Destroyer",
+                pool: "hull",
+                destroyed: false,
+                workings: ["Armour factor 0.5"],
+            },
+        ]);
+    });
+
+    it("marks the shot that empties the hull, and only that one", () => {
+        const [emptied] = unitShotLines(
+            shot,
+            { shield: 0, energy: 0, hull: 10 },
+            { shield: 0, energy: 0, hull: 0 },
+            [],
+        );
+        const [again] = unitShotLines(
+            shot,
+            { shield: 0, energy: 0, hull: 0 },
+            { shield: 0, energy: 0, hull: 0 },
+            [],
+        );
+
+        assert.equal(emptied.destroyed, true);
+        assert.equal(again.destroyed, false);
+    });
+});
+
+describe("blastShotLines", () => {
+    const blast = (shield: number) => ({
+        pools: { subject: "Star_Destroyer", shield, energy: 0, hull: 1000 },
+        hardpointHealth: { HP_A: 0, HP_B: 25 },
+        destroyed: new Set(["HP_A"]),
+        workings: ["Blast split two ways"],
+        perVictim: { HP_A: ["HP_A 50 -> 0"], HP_B: ["HP_B 40 -> 25"] },
+    });
+    const before = { shield: 100, energy: 0, hull: 1000 };
+    const health = { HP_A: 50, HP_B: 40 };
+    const victims = [{ id: "HP_A" }, { id: "HP_B" }];
+
+    it("says the shield first, then each victim nearest out with its own arithmetic", () => {
+        const lines = blastShotLines(shot, before, blast(70), victims, health);
+
+        assert.deepEqual(
+            lines.map((line) => [
+                line.target,
+                line.pool,
+                line.amount,
+                line.destroyed,
+                line.armor,
+                line.workings,
+            ]),
+            [
+                [
+                    "Star_Destroyer",
+                    "shield",
+                    30,
+                    false,
+                    "Shield_Capital",
+                    ["Blast split two ways"],
+                ],
+                [
+                    "HP_A",
+                    "hull",
+                    50,
+                    true,
+                    "Armor_Star_Destroyer",
+                    ["HP_A 50 -> 0"],
+                ],
+                [
+                    "HP_B",
+                    "hull",
+                    15,
+                    false,
+                    "Armor_Star_Destroyer",
+                    ["HP_B 40 -> 25"],
+                ],
+            ],
+        );
+    });
+
+    it("puts the division on the first victim when the shield took nothing", () => {
+        const lines = blastShotLines(shot, before, blast(100), victims, health);
+
+        assert.deepEqual(
+            lines.map((line) => line.workings),
+            [["Blast split two ways", "HP_A 50 -> 0"], ["HP_B 40 -> 25"]],
+        );
+    });
+});
+
+describe("repairLine and handKillLine", () => {
+    it("writes a repair to the hull, by hand, with no armour", () => {
+        assert.deepEqual(repairLine("HP_A", 325, ["Health 0 -> 325"]), {
+            kind: "repair",
+            source: BY_HAND,
+            amount: 325,
+            target: "HP_A",
+            armor: null,
+            pool: "hull",
+            destroyed: false,
+            workings: ["Health 0 -> 325"],
+        });
+    });
+
+    it("writes a hardpoint switched off by hand as infinite damage that destroyed it", () => {
+        assert.deepEqual(handKillLine("HP_A"), {
+            source: BY_HAND,
+            amount: Number.POSITIVE_INFINITY,
+            target: "HP_A",
+            armor: null,
+            pool: "hull",
+            destroyed: true,
+        });
     });
 });

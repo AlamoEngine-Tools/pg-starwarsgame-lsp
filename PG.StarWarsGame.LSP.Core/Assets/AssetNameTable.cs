@@ -163,7 +163,7 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
     public IEnumerable<string> ScriptsNamed(string name)
     {
         return LuaScriptLookup.Candidates(name)
-            .Where(candidate => Opens(candidate))
+            .Where(Opens)
             .Select(candidate => candidate.Path)
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
@@ -194,8 +194,8 @@ public sealed class AssetNameTable(IAssetFileIndex listing, IIconNameIndex? icon
         if (extensions.Count == 0)
             return true;
 
-        for (var i = 0; i < extensions.Count; i++)
-            if (path.EndsWith(extensions[i], StringComparison.OrdinalIgnoreCase))
+        foreach (var extension in extensions)
+            if (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                 return true;
 
         return false;

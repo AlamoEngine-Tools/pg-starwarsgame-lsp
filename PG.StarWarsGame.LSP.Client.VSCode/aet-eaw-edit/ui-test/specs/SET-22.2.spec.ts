@@ -10,6 +10,6 @@ describe("SET-22 after the reload", () => {
         await openFile(path.join(mod, "Data", "XML", "TestUnits.xml"));
         await notification((m) => m === projectOffer(mod));
         await browser.pause(5_000);
-        expect((await notifications()).filter((n) => n.message.startsWith("No .pgproj file was found"))).toEqual([]);
+        expect((await notifications()).filter((n) => n.message.startsWith("No project file (.pgproj) was found"))).toEqual([]);
     });
 });

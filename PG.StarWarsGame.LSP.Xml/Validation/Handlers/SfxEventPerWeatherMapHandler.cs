@@ -18,7 +18,7 @@ namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 public sealed class SfxEventPerWeatherMapHandler : SingleValueTypeHandlerBase
 {
     /// <summary>The weathers the game knows, in its order and spelling.</summary>
-    public static readonly IReadOnlyList<string> Weathers = ["CLEAR", "RAIN", "SNOW", "SANDSTORM", "ASH"];
+    private static readonly IReadOnlyList<string> Weathers = ["CLEAR", "RAIN", "SNOW", "SANDSTORM", "ASH"];
 
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.SfxEventPerWeatherMap;

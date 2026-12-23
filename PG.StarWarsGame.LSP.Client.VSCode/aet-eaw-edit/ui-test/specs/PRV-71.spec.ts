@@ -128,14 +128,14 @@ describe("PRV-71", () => {
                             window as unknown as {
                                 aetDebugViewport?: {
                                     parts: Map<string, unknown>;
-                                    animationNames: string[];
+                                    animation: { animationNames: string[] };
                                 };
                             }
                         ).aetDebugViewport;
                         return (
                             v !== undefined &&
                             v.parts.size > 0 &&
-                            v.animationNames.length > 0 &&
+                            v.animation.animationNames.length > 0 &&
                             document.querySelector(".load-cover") === null
                         );
                     }),

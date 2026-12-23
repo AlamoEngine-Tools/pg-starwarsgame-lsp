@@ -82,14 +82,11 @@ public sealed class DamageListFactProducer : IXmlFactProducer
     {
         var entries = new List<DamageListEntry>();
         foreach (var element in elements)
-        foreach (var node in element.ChildNodes)
+        foreach (var (token, offset) in Split(element.InnerText))
         {
-            if (node.NodeType != HtmlNodeType.Text) continue;
-            foreach (var (token, offset) in Split(node.InnerText))
-            {
-                var (line, column) = document.LineIndex.GetPosition(node.StreamPosition + offset);
-                entries.Add(new DamageListEntry(token, line, column));
-            }
+            var (line, column, _) =
+                XmlUtility.GetInnerOffsetValuePosition(element, offset, token.Length, document.LineIndex);
+            entries.Add(new DamageListEntry(token, line, column));
         }
 
         return entries;

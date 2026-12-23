@@ -122,11 +122,9 @@ export interface EncyclopediaOffsets {
     classY: number;
 }
 
-/** How one text row is drawn. `component` is the CommandBarComponent it came from. */
+/** How one text row is drawn. */
 export interface EncyclopediaTextStyle {
-    component: string;
     fontName: string;
-    fontPointSize: number;
     scale: number;
     textColor: EncyclopediaRgba;
     /**
@@ -148,7 +146,7 @@ export interface EncyclopediaTextStyle {
      *
      * The game derives this from the screen it runs on (height sets the pixel size, width converts
      * it to card units) and truncates to an integer twice on the way, so it is not a fixed multiple
-     * of `fontPointSize`. The server owns that arithmetic; the card just draws the number.
+     * of the font's point size. The server owns that arithmetic; the card just draws the number.
      */
     fontUnits: number;
 }
@@ -177,18 +175,6 @@ export interface EncyclopediaLayout {
      * asset puts the slot at `26 * 0.66 / 0.75`, about 23 units.
      */
     abilityIconScale: number;
-    backdropColor: EncyclopediaRgba;
-    /**
-     * `encyclopedia_back`'s `Blank_Texture_Name` - the atlas entry the backdrop is cut from. Data,
-     * not a constant: unlike `E_TOPBAR`, `E_LINE`, `E_AGAINST_FRAME` and `E_UNIT_AGAINST`, which
-     * appear in no shipped XML and really are engine-fixed, this one is named in the file.
-     */
-    backdropTextureName: string;
-    /**
-     * `encyclopedia_back`'s `Icon_Alternate_Texture_Name`, in list order - one faction frame per
-     * faction slot. The base game ships exactly two.
-     */
-    factionFrameTextureNames: string[];
     header: EncyclopediaTextStyle;
     body: EncyclopediaTextStyle;
     rightText: EncyclopediaTextStyle;

@@ -5,7 +5,7 @@ namespace PG.StarWarsGame.LSP.Core.Util;
 
 /// <summary>
 ///     The single content-hash function shared by the game index (unchanged-content fast path),
-///     the document text source, and the parse cache. FNV-1a 64-bit over the UTF-16 code units —
+///     the document text source, and the parse cache. FNV-1a 64-bit over the UTF-16 code units -
 ///     stable within a session, allocation-free, with ample collision resistance for
 ///     same-or-changed content gating. Not a persistence format: cache snapshots on disk use
 ///     <c>ProjectFileHasher</c> instead.

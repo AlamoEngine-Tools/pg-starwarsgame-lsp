@@ -78,14 +78,14 @@ public sealed class SymbolPreviews(
         if (Open(page, id) is not ({ } definition, { } entry)) return s_none;
 
         return TileLayouts.Compose(definition, savedLayouts?.Invoke(definition.Id),
-            tileId => Fill(definition, entry, tileId));
+            tileId => Fill(definition, entry, tileId, true));
     }
 
     /// <summary>One tile of an entry's page, filled and unplaced, whether its layout shows it or not.</summary>
     public PreviewTile? Tile(string page, string id, string tileId)
     {
         return Open(page, id) is ({ } definition, { } entry)
-            ? Fill(definition, entry, tileId) with { Id = tileId }
+            ? Fill(definition, entry, tileId, false) with { Id = tileId }
             : null;
     }
 
@@ -112,8 +112,9 @@ public sealed class SymbolPreviews(
     }
 
     // A tile by its id; an empty dedicated tile whose condition does not hold for the entry is out of
-    // scope.
-    private PreviewTile Fill(PreviewPage definition, Entry entry, string tileId)
+    // scope. A tile that costs more than the page around it is left pending for the page, when
+    // `leavePending`, and filled when it is asked for on its own.
+    private PreviewTile Fill(PreviewPage definition, Entry entry, string tileId, bool leavePending)
     {
         var tile = definition.Adapter switch
         {
@@ -122,7 +123,7 @@ public sealed class SymbolPreviews(
             "enum" => EnumTile(entry, tileId),
             "behaviour" => BehaviourTile(entry, tileId),
             _ => null
-        } ?? CommonTile(entry, tileId);
+        } ?? CommonTile(entry, tileId, leavePending);
 
         return tile.State == PreviewTileStates.Empty && entry.Subject is { } subject &&
                PreviewPages.TileConditions.TryGetValue(tileId, out var scope) &&
@@ -131,16 +132,19 @@ public sealed class SymbolPreviews(
             : tile;
     }
 
-    private PreviewTile CommonTile(Entry entry, string tileId)
+    private PreviewTile CommonTile(Entry entry, string tileId, bool leavePending)
     {
         return tileId switch
         {
             PreviewTiles.Identity => entry.Page == "models"
                 ? Header(entry) with { Facts = ModelFacts(entry) }
                 : Header(entry),
-            PreviewTiles.Problems => entry.Page.StartsWith("xml:", StringComparison.Ordinal)
-                ? XmlProblems(entry.Node.Location)
-                : AssetProblems(entry.Page, entry.Row.Id),
+            // A definition's problems are its whole file's diagnostics: seconds on a large file.
+            PreviewTiles.Problems => !entry.Page.StartsWith("xml:", StringComparison.Ordinal)
+                ? AssetProblems(entry.Page, entry.Row.Id)
+                : leavePending
+                    ? Tile(PreviewTiles.Problems) with { State = PreviewTileStates.Pending }
+                    : XmlProblems(entry.Node.Location),
             PreviewTiles.Encyclopedia => Encyclopedia(entry),
             PreviewTiles.References => Entries(entry, ReferencedBy),
             PreviewTiles.Relations => RelationGroups(entry),
@@ -360,7 +364,7 @@ public sealed class SymbolPreviews(
             .Where(d => d.Range.Start.Line >= location.Line && d.Range.Start.Line <= last)
             .Select(d => new PreviewEntry(d.Message.Text(), d.Code?.String)
             {
-                Location = new SymbolLocation(location.Uri, d.Range.Start.Line),
+                Location = location with { Line = d.Range.Start.Line, Column = d.Range.Start.Character },
                 Severity = d.Severity == DiagnosticSeverity.Error ? "error" : "warning"
             })
             .ToList();

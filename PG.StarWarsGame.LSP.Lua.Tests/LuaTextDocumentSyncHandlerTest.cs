@@ -193,7 +193,7 @@ public sealed class LuaTextDocumentSyncHandlerTest
         Assert.Empty(index.Removals);
         Assert.Single(index.Updates);
         Assert.Equal(DiskContent, index.Updates[0].Text);
-        Assert.Equal(0, index.Updates[0].Version); // Current is empty → falls back to 0
+        Assert.Equal(0, index.Updates[0].Version); // Current is empty -> falls back to 0
         Assert.Equal(0, index.BulkUpdates);
     }
 

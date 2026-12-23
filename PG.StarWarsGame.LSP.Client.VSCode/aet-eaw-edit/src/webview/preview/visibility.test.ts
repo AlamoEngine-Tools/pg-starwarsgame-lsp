@@ -6,7 +6,6 @@ import { describe, it } from "node:test";
 
 import {
     becauseText,
-    clearedForPlayback,
     deathClip,
     effectState,
     fileState,
@@ -14,10 +13,8 @@ import {
     restingClip,
     ruleState,
     type RowFacts,
-    type RowOverride,
     setRow,
     subtreeHiddenByReader,
-    toggleRow,
 } from "./visibility";
 
 /** A part every switch shows: the file draws it, no clip speaks, and both levels include it. */
@@ -286,58 +283,7 @@ describe("effectState", () => {
     });
 });
 
-describe("toggleRow", () => {
-    // `authored` is what the model does with the row. These cases are all about a row the model
-    // does NOT draw as asked, which is where the reader's word is a real statement and is stored -
-    // the agreeing case is `setRow`'s, below.
-    const changes = (rowEffective: boolean) =>
-        toggleRow("bone:3", ["bone:4", "mesh:x"], rowEffective, rowEffective);
-
-    it("hides the row and everything under it", () => {
-        assert.deepEqual(changes(true), [
-            { row: "bone:3", override: "hidden" },
-            { row: "bone:4", override: "hidden" },
-            { row: "mesh:x", override: "hidden" },
-        ]);
-    });
-
-    it("forces the row itself ON when showing it", () => {
-        // Not "clear": a shadow volume is gated off, and it is exactly the row worth ticking.
-        // Clearing would leave it invisible and the tick would appear to do nothing.
-        assert.equal(changes(false)[0].override, "shown");
-    });
-
-    it("CLEARS its descendants instead of forcing them on", () => {
-        // Switching a bone back on must not drag its collision hull into view with it.
-        assert.deepEqual(changes(false).slice(1), [
-            { row: "bone:4", override: null },
-            { row: "mesh:x", override: null },
-        ]);
-    });
-
-    it("handles a row with nothing under it", () => {
-        assert.deepEqual(toggleRow("mesh:x", [], true, true), [
-            { row: "mesh:x", override: "hidden" },
-        ]);
-    });
-
-    it("takes what the reader can SEE as the thing to flip", () => {
-        // The defect this replaces: a merged bone/mesh row reported the mesh's layer bit and wrote
-        // the bone's subtree, so the tick never changed and every further click hid it again.
-        const shown: RowOverride | null = toggleRow("r", [], false, false)[0]
-            .override;
-
-        assert.equal(shown, "shown");
-    });
-});
-
 describe("a clip playing", () => {
-    it("hands the model back to itself", () => {
-        // Every clip resets the pose each time it runs, and the visibilities are part of that pose.
-        // A mesh switched off by hand three minutes ago would answer "does my animation work" wrong.
-        assert.equal(clearedForPlayback().size, 0);
-    });
-
     it("still lets the effects master hide the effects", () => {
         // The one thing worth keeping switched off while watching a clip, because particles are
         // what obstructs the view of the thing being checked. A master is not a statement about the
@@ -446,16 +392,10 @@ describe("setRow, which says what it WANTS rather than what it sees", () => {
         });
     });
 
-    it("is what toggleRow does, read the other way round", () => {
-        // toggleRow takes what the reader can SEE and flips it. The two must not drift apart.
-        assert.deepEqual(
-            toggleRow("bone:3", ["bone:4"], true, false),
-            setRow("bone:3", ["bone:4"], false, false),
-        );
-        assert.deepEqual(
-            toggleRow("bone:3", ["bone:4"], false, true),
-            setRow("bone:3", ["bone:4"], true, true),
-        );
+    it("handles a row with nothing under it", () => {
+        assert.deepEqual(setRow("mesh:x", [], false, true), [
+            { row: "mesh:x", override: "hidden" },
+        ]);
     });
 });
 

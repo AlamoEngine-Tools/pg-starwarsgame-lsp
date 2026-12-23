@@ -3,6 +3,7 @@
 
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core.Schema;
+using PG.StarWarsGame.LSP.Core.Symbols;
 
 namespace PG.StarWarsGame.LSP.Xml.Completion.Strategies;
 
@@ -54,7 +55,7 @@ internal sealed class TupleValueCompletionStrategy : IXmlTagValueCompletionStrat
             },
             XmlValueType.UnitSpawnTable => ctx.TupleSlotIndex switch
             {
-                0 => ObjectReference(ctx, "GameObjectType"),
+                0 => ObjectReference(ctx, GameTypeNames.GameObjectType),
                 _ => []
             },
             XmlValueType.AbilityModMultiplier => ctx.TupleSlotIndex switch

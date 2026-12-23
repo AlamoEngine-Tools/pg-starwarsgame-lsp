@@ -30,14 +30,6 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         Assert.Empty(registry.Dispatch(fact, EmptyCtx));
     }
 
-    [Fact]
-    public void DispatchAll_EmptyFacts_ReturnsEmpty()
-    {
-        var registry = new XmlDiagnosticsHandlerRegistry([]);
-
-        Assert.Empty(registry.DispatchAll([], EmptyCtx));
-    }
-
     // ── routing ──────────────────────────────────────────────────────────────
 
     [Fact]
@@ -54,7 +46,8 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         ]);
         var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 5, FloatTag, "bad");
 
-        registry.Dispatch(fact, EmptyCtx);
+        // Read to the end: the results are made as they are read, so an unread answer calls nobody.
+        _ = registry.Dispatch(fact, EmptyCtx).ToList();
 
         Assert.False(called);
     }
@@ -92,59 +85,29 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
         Assert.Contains(results, r => r.Message == "h2");
     }
 
+    // ── a result gets its id once ────────────────────────────────────────────
+
     [Fact]
-    public void DispatchAll_MultipleFacts_AggregatesAllResults()
+    public void AResultOfAHandlerOnTheTypedBase_CarriesTheIdTheHandlerGaveIt()
     {
         var registry = new XmlDiagnosticsHandlerRegistry(
         [
-            new LambdaHandler<XmlTagValueFact>((f, _) =>
-                [new XmlDiagnosticResult($"warn:{f.RawValue}", Level: DiagnosticLevel.Warning)])
+            new LambdaHandler<XmlTagValueFact>((_, _) => [new XmlDiagnosticResult("m", Level: DiagnosticLevel.Error)])
         ]);
 
-        var facts = new XmlFact[]
-        {
-            new XmlTagValueFact("file:///test.xml", 0, 0, 1, FloatTag, "x"),
-            new XmlTagValueFact("file:///test.xml", 1, 0, 1, FloatTag, "y")
-        };
+        var result = Assert.Single(registry.Dispatch(ValueOf(XmlValueType.Float), EmptyCtx));
 
-        var results = registry.DispatchAll(facts, EmptyCtx).ToList();
-
-        Assert.Equal(2, results.Count);
-        Assert.Contains(results, r => r.Message == "warn:x");
-        Assert.Contains(results, r => r.Message == "warn:y");
+        Assert.Equal(FakeDiagnosticIds.Unlisted, result.Id);
     }
 
-    // ── dispatch ignores HandledValueType ─────────────────────────────────────
-
     [Fact]
-    public void Dispatch_KeysOnFactTypeOnly_IgnoresHandledValueType()
+    public void AResultOfAHandlerOfTheBareInterface_GetsItsIdFromTheRegistry()
     {
-        // Two handlers for the same fact type but with different HandledValueType overrides.
-        // Dispatch must invoke BOTH - it keys on FactType, never on HandledValueType.
-        var calledBoolean = false;
-        var calledFloat = false;
-        var registry = new XmlDiagnosticsHandlerRegistry(
-        [
-            new TypedLambdaHandler(XmlValueType.Boolean, (_, _) =>
-            {
-                calledBoolean = true;
-                return [];
-            }),
-            new TypedLambdaHandler(XmlValueType.Float, (_, _) =>
-            {
-                calledFloat = true;
-                return [];
-            })
-        ]);
+        var registry = new XmlDiagnosticsHandlerRegistry([new BareHandler()]);
 
-        // Fact value type matches neither handler's HandledValueType.
-        var rgbaTag = new XmlTagDefinition { Tag = "Color", ValueType = XmlValueType.RGBA };
-        var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3, rgbaTag, "x");
+        var result = Assert.Single(registry.Dispatch(ValueOf(XmlValueType.Float), EmptyCtx));
 
-        _ = registry.Dispatch(fact, EmptyCtx).ToList();
-
-        Assert.True(calledBoolean, "Boolean-typed handler should still be dispatched.");
-        Assert.True(calledFloat, "Float-typed handler should still be dispatched.");
+        Assert.Equal(FakeDiagnosticIds.Unlisted, result.Id);
     }
 
     // ── context forwarded ────────────────────────────────────────────────────
@@ -181,6 +144,100 @@ public sealed class XmlDiagnosticsHandlerRegistryTest
             ValueType = XmlValueType.Float,
             ValidationOverride = new TagValidationOverride { ValidationId = validationId, Mode = mode, Order = order }
         };
+    }
+
+    // ── a value goes to the handlers of its type ────────────────────────────
+    //
+    // Every value was offered to every handler that reads a tag's value: 85 calls for each of the
+    // 199,338 values in the expansion's XML (measured 2026-12-22), where a handful read its type.
+
+    private static XmlTagValueFact ValueOf(XmlValueType type)
+    {
+        return new XmlTagValueFact("file:///test.xml", 0, 0, 3, new XmlTagDefinition { Tag = "T", ValueType = type },
+            "1.0");
+    }
+
+    /// <summary>Three handlers that write their name when called: one for floats, one for any value, one for booleans.</summary>
+    private static XmlDiagnosticsHandlerRegistry FloatAnyBoolean(List<string> called)
+    {
+        return new XmlDiagnosticsHandlerRegistry(
+        [
+            new TypedLambdaHandler(XmlValueType.Float, (_, _) =>
+            {
+                called.Add("float");
+                return [];
+            }),
+            new LambdaHandler<XmlTagValueFact>((_, _) =>
+            {
+                called.Add("any");
+                return [];
+            }),
+            new TypedLambdaHandler(XmlValueType.Boolean, (_, _) =>
+            {
+                called.Add("boolean");
+                return [];
+            })
+        ]);
+    }
+
+    [Theory]
+    [InlineData(XmlValueType.Float, new[] { "float", "any" })]
+    [InlineData(XmlValueType.Boolean, new[] { "any", "boolean" })]
+    // No handler names this type: the value goes to those that name none.
+    [InlineData(XmlValueType.AudioParamInt, new[] { "any" })]
+    public void AValue_IsOfferedToTheHandlersOfItsTypeAndToThoseThatNameNone_InTheirOrder(XmlValueType type,
+        string[] expected)
+    {
+        var called = new List<string>();
+        var registry = FloatAnyBoolean(called);
+
+        _ = registry.Dispatch(ValueOf(type), EmptyCtx).ToList();
+
+        Assert.Equal(expected, called);
+        Assert.Equal(expected.Length, registry.HandlersFor(ValueOf(type)).Count());
+    }
+
+    [Fact]
+    public void AHandlerThatNamesSeveralTypes_IsOfferedAValueOfEach()
+    {
+        var registry = new XmlDiagnosticsHandlerRegistry(
+            [new SeveralTypesHandler(XmlValueType.Float, XmlValueType.Boolean)]);
+
+        Assert.Single(registry.HandlersFor(ValueOf(XmlValueType.Float)));
+        Assert.Single(registry.HandlersFor(ValueOf(XmlValueType.Boolean)));
+        Assert.Empty(registry.HandlersFor(ValueOf(XmlValueType.AudioParamInt)));
+    }
+
+    // A tag that asks for a handler by name gets it whatever the value's type, and beside it only the
+    // handlers of that type.
+    [Fact]
+    public void AValueWithANamedCheck_KeepsItsOrderOverTheHandlersOfItsType()
+    {
+        var called = new List<string>();
+        var registry = new XmlDiagnosticsHandlerRegistry(
+        [
+            new TypedLambdaHandler(XmlValueType.Boolean, (_, _) =>
+            {
+                called.Add("boolean");
+                return [];
+            }),
+            new TypedLambdaHandler(XmlValueType.Float, (_, _) =>
+            {
+                called.Add("float");
+                return [];
+            }),
+            new NamedLambdaHandler<XmlTagValueFact>("by-name", (_, _) =>
+            {
+                called.Add("named");
+                return [];
+            })
+        ]);
+        var fact = new XmlTagValueFact("file:///test.xml", 0, 0, 3,
+            TagWithOverride("by-name", ValidationOverrideMode.Additive, ValidationOverrideOrder.Prepend), "1.0");
+
+        _ = registry.Dispatch(fact, EmptyCtx).ToList();
+
+        Assert.Equal(["named", "float"], called);
     }
 
     [Fact]
@@ -340,6 +397,30 @@ file sealed class TypedLambdaHandler : XmlDiagnosticsHandler<XmlTagValueFact>
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
         return _fn(fact, ctx);
+    }
+}
+
+file sealed class SeveralTypesHandler(params XmlValueType[] types) : XmlDiagnosticsHandler<XmlTagValueFact>
+{
+    public override DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
+    public override IEnumerable<XmlValueType> HandledValueTypes => types;
+
+    protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
+    {
+        return [];
+    }
+}
+
+file sealed class BareHandler : IXmlDiagnosticsHandler
+{
+    public Type FactType => typeof(XmlTagValueFact);
+
+    public DiagnosticId? DefaultId => FakeDiagnosticIds.Unlisted;
+
+    public IEnumerable<XmlDiagnosticResult> Handle(XmlFact fact, DiagnosticsContext ctx)
+    {
+        return [new XmlDiagnosticResult("m", Level: DiagnosticLevel.Error)];
     }
 }
 

@@ -91,7 +91,8 @@ public sealed class StoryEditBatchSmokeTest : IClassFixture<LspServerFixture>
 
         Assert.False(result.Success);
         Assert.Null(result.Edit);
-        Assert.Contains("no-such-editor", result.Error);
+        // The editor's name is for the log: a batch from one nothing writes for is a fault of the tool.
+        Assert.Equal("The change could not be applied. Reload the file and try again.", result.Error);
     }
 
     /// <summary>An event of the campaign that sits in a thread file and has no branch yet.</summary>

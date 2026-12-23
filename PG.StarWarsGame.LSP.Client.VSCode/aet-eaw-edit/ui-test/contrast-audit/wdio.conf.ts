@@ -73,7 +73,6 @@ export const config: WebdriverIO.Config = {
                     "chat.disableAIFeatures": true,
                     "aet-eaw-edit.whatsNew.openAfterUpdate": false,
                     // Every mode of the story graph's dial, so each state of its dock can be reached.
-                    "aet-eaw-edit.experimental.storyEditing": true,
                     "aet-eaw-edit.experimental.storySimulator": true,
                     "aet-eaw-edit.lsp.schema.source": "local",
                     "aet-eaw-edit.lsp.schema.localPath": path.join(repo, "schema", "eaw"),

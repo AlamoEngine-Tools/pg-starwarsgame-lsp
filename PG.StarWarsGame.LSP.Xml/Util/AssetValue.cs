@@ -80,7 +80,7 @@ internal sealed record AssetValue(bool Slotted, IReadOnlyList<AssetName> Names)
 
     private static AssetName NameAt(ParsedXmlDocument parsed, HtmlNode node, string name, int offset, int length)
     {
-        var (line, column, _) = XmlUtility.GetInnerOffsetValuePosition(node, offset, length, parsed.LineIndex);
-        return new AssetName(name, line, column, length);
+        var (line, column, written) = XmlUtility.GetInnerOffsetValuePosition(node, offset, length, parsed.LineIndex);
+        return new AssetName(name, line, column, written);
     }
 }

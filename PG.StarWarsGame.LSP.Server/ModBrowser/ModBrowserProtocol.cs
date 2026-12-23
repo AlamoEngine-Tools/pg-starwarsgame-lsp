@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using MediatR;
+using Newtonsoft.Json;
 using OmniSharp.Extensions.JsonRpc;
 using PG.StarWarsGame.LSP.Server.Persistence;
 
@@ -21,6 +22,11 @@ public static class SymbolOutlines
 
     /// <summary>The campaigns, each a page of its factions (#383).</summary>
     public const string Story = "story";
+
+    /// <summary>
+    ///     The outlines in the order a sidebar lists them. One that is not named here stands after these.
+    /// </summary>
+    public static readonly IReadOnlyList<string> InOrder = [GameData, Story, Scripts, Assets, Localisation, Schema];
 }
 
 /// <summary>An outline's pages with their counts, and the project's layers.</summary>
@@ -123,7 +129,11 @@ public sealed record GetSymbolNodeResult(SymbolRow? Entry, IReadOnlyList<SymbolR
     /// <summary>Where the definition the game uses is; null for one no text file of the project defines.</summary>
     public SymbolLocation? Location { get; init; }
 
-    /// <summary>The object this one is a variant of, from <c>Variant_Of_Existing_Type</c>.</summary>
+    /// <summary>
+    ///     The object this one is a variant of, from <c>Variant_Of_Existing_Type</c>. Read by the preview's
+    ///     header, which sends it.
+    /// </summary>
+    [JsonIgnore]
     public string? VariantOf { get; init; }
 
     /// <summary>What can be done with the entry - the code lens set - each with why when it cannot.</summary>
@@ -170,6 +180,7 @@ public sealed record SymbolGrid(string Page, IReadOnlyList<string> Files, string
 /// <summary>A story, as <c>aet/getStoryGraph</c> is asked for it.</summary>
 /// <param name="Campaign">The campaign.</param>
 /// <param name="Faction">The faction whose story it is; a campaign's factions are never merged.</param>
+[PublicAPI]
 public sealed record SymbolStoryTarget(string Campaign, string Faction)
 {
     /// <summary>The battle the story is cut down to, by its scope key; null for the whole story.</summary>
@@ -181,7 +192,11 @@ public sealed record SymbolStoryTarget(string Campaign, string Faction)
 
 /// <param name="Uri">The defining document.</param>
 /// <param name="Line">The zero-based line the definition starts on.</param>
-public sealed record SymbolLocation(string Uri, int Line);
+public sealed record SymbolLocation(string Uri, int Line)
+{
+    /// <summary>The zero-based column a problem starts at; 0 for a definition, which its line names.</summary>
+    public int Column { get; init; }
+}
 
 /// <summary>A value in a document, zero-based: where a rename of it is asked.</summary>
 public sealed record SymbolSpot(string Uri, int Line, int Column);
@@ -204,6 +219,20 @@ public sealed record SymbolAction(string Action, string? Reason)
 /// <summary>Asks for an entry's preview: the tiles its type's adapter shows (#270).</summary>
 [Method("aet/getSymbolPreview", Direction.ClientToServer)]
 public sealed record GetSymbolPreviewParams(string Page, string Id) : IRequest<GetSymbolPreviewResult>;
+
+/// <summary>
+///     Asks for one tile of an entry's page, filled: one the page answered
+///     <see cref="PreviewTileStates.Pending" />, which costs more than the page around it.
+/// </summary>
+/// <param name="Page">The entry's page, as <see cref="GetSymbolPreviewParams.Page" />.</param>
+/// <param name="Id">The entry, as <see cref="GetSymbolPreviewParams.Id" />.</param>
+/// <param name="Tile">The tile's id in the page's layout: <c>problems</c>.</param>
+[Method("aet/getSymbolPreviewTile", Direction.ClientToServer)]
+public sealed record GetSymbolPreviewTileParams(string Page, string Id, string Tile)
+    : IRequest<GetSymbolPreviewTileResult>;
+
+/// <param name="Tile">The tile, filled and unplaced; null for an entry with no preview.</param>
+public sealed record GetSymbolPreviewTileResult(PreviewTile? Tile);
 
 /// <param name="Adapter">
 ///     Which adapter answered - <c>gameObject</c>, <c>xmlObject</c>; null when the entry's type has
@@ -321,6 +350,12 @@ public static class PreviewTileStates
     public const string Empty = "empty";
     public const string OutOfScope = "outOfScope";
 
+    /// <summary>
+    ///     A tile the page is answered without, because it costs more than the page around it: the client
+    ///     asks for it once the page is drawn (<see cref="GetSymbolPreviewTileParams" />).
+    /// </summary>
+    public const string Pending = "pending";
+
     /// <summary>A saved layout's tile whose kind the page no longer has: its cells, with a placeholder naming it.</summary>
     public const string Removed = "removed";
 }
@@ -337,11 +372,7 @@ public sealed record SetTileLayoutParams(string Page, TileLayout? Layout) : IReq
 /// <summary>The page's layout as it is drawn from now on, and how it stands to the page's catalogue.</summary>
 /// <param name="Layout">The layout the page is drawn with: the one kept, or the default after a reset.</param>
 /// <param name="NewTiles">The catalogue's tiles the layout does not hold.</param>
-/// <param name="RemovedTiles">The layout's tiles the catalogue no longer has.</param>
-public sealed record SetTileLayoutResult(
-    TileLayout Layout,
-    IReadOnlyList<string> NewTiles,
-    IReadOnlyList<string> RemovedTiles);
+public sealed record SetTileLayoutResult(TileLayout Layout, IReadOnlyList<string> NewTiles);
 
 /// <summary>One relation of the relations tile.</summary>
 /// <param name="Relation">The relation's key.</param>

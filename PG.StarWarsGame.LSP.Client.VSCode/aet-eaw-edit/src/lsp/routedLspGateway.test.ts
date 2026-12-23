@@ -8,10 +8,14 @@ import { LspGateway, serverNotRunning } from "./lspGateway";
 import { RouteChanges, RoutedLspGateway } from "./routedLspGateway";
 
 /** A gateway over a fake server that answers every request with its own name. */
-function serverNamed(name: string): LspGateway {
+function serverNamed(name: string, notified: string[] = []): LspGateway {
     return new LspGateway(() => ({
         sendRequest: <T>(method: string) =>
             Promise.resolve(`${name}:${method}` as T),
+        sendNotification: (method: string) => {
+            notified.push(`${name}:${method}`);
+            return Promise.resolve();
+        },
     }));
 }
 
@@ -33,6 +37,22 @@ describe("RoutedLspGateway", () => {
 
         assert.deepEqual(first, { ok: true, value: "alpha:aet/getStoryPlots" });
         assert.deepEqual(second, { ok: true, value: "beta:aet/getStoryPlots" });
+    });
+
+    // Every helper of the base class goes through the request path; a notification does not.
+    it("sends a notification to the server the route names", async () => {
+        const notified: string[] = [];
+        const routed = new RoutedLspGateway(() =>
+            serverNamed("alpha", notified),
+        );
+
+        const sent = await routed.sendNotification(
+            "workspace/didChangeWatchedFiles",
+            { changes: [] },
+        );
+
+        assert.equal(sent, true);
+        assert.deepEqual(notified, ["alpha:workspace/didChangeWatchedFiles"]);
     });
 
     it("is offline with no server to route to", async () => {

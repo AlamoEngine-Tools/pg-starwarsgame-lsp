@@ -95,8 +95,8 @@ public abstract class TagComparisonRuleBase : IXmlCrossTagRule
     {
         if (!EngineSwapsTheValues) return null;
 
-        var toLeft = ValueEditFactory.ReplaceValue(leftNode, lineIndex, rightNode.InnerHtml.Trim());
-        var toRight = ValueEditFactory.ReplaceValue(rightNode, lineIndex, leftNode.InnerHtml.Trim());
+        var toLeft = ValueEditFactory.ReplaceValue(leftNode, lineIndex, rightNode.InnerText.Trim());
+        var toRight = ValueEditFactory.ReplaceValue(rightNode, lineIndex, leftNode.InnerText.Trim());
 
         return toLeft is null || toRight is null ? null : [toLeft, toRight];
     }

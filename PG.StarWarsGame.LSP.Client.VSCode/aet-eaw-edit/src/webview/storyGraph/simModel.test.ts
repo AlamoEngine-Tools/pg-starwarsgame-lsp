@@ -446,7 +446,6 @@ describe("pickerCandidates", () => {
         tech: [],
         credits: [],
         era: null,
-        counters: [],
         objectives: [],
     };
 

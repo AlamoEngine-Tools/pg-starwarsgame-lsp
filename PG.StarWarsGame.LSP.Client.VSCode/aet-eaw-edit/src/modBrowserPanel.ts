@@ -24,9 +24,14 @@ import {
 import { StoryGraphPanel } from "./storyGraphPanel";
 import { fetchSound } from "./soundFetch";
 import { fetchTexture } from "./textureFetch";
+import { LatestRequests } from "./latestRequest";
 import { MAX_ROWS_SETTING, maxRowsFrom } from "./shared/modBrowserRows";
 import { logicalFiles } from "./shared/localisationSiblings";
-import { PanelRegistry, WebviewPanelHost } from "./webviewPanelHost";
+import {
+    FILLING_BODY_STYLE,
+    PanelRegistry,
+    WebviewPanelHost,
+} from "./webviewPanelHost";
 
 /**
  * The commands an entry's actions run, each with the entry's id - a model preview with its name -
@@ -91,6 +96,12 @@ export class ModBrowserPanel extends WebviewPanelHost<
      */
     private readonly _aim = new Map<string, string | undefined>();
 
+    /**
+     * The open each localisation page asked for last. A page's grid is made after a wait; one
+     * closed during it, or opened again, is not made, or its grid would never be let go.
+     */
+    private readonly _opens = new LatestRequests();
+
     /** The open localisation page that is a credits file's, which the crawl commands apply to. */
     private _creditsPage: string | null = null;
 
@@ -105,9 +116,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
             title: vscode.l10n.t("Mod Browser"),
             column: vscode.ViewColumn.Active,
             script: "modBrowser.js",
-            bodyStyle:
-                "  html, body { margin: 0; padding: 0; height: 100%; }\n" +
-                "  #root { height: 100%; }",
+            bodyStyle: FILLING_BODY_STYLE,
         });
         this._outline = outline;
 
@@ -126,6 +135,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
         // staged queue as it changed, offers to save what is left - one after the other.
         this.onDidDispose(() => {
             creditsCrawl.closed(this);
+            this._opens.cancelAll();
             void this._closeEveryLocalisation();
         });
 
@@ -211,6 +221,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
         }
         if (msg.type === "closeLocalisation" && typeof msg.page === "string") {
             this._aim.delete(msg.page);
+            this._opens.cancel(msg.page);
             await this._closeLocalisation(msg.page);
         }
         if (msg.type === "focusLocalisation" && typeof msg.page === "string") {
@@ -266,8 +277,13 @@ export class ModBrowserPanel extends WebviewPanelHost<
             typeof msg.uri === "string" &&
             typeof msg.line === "number"
         ) {
-            const position = new vscode.Position(msg.line, 0);
-            await vscode.window.showTextDocument(vscode.Uri.parse(msg.uri), {
+            const position = new vscode.Position(
+                msg.line,
+                typeof msg.column === "number" ? msg.column : 0,
+            );
+            // As this panel's project sees the file: a file another project owns opens as this
+            // project's view, checked by this project's server.
+            await this.project.show(vscode.Uri.parse(msg.uri), {
                 selection: new vscode.Range(position, position),
             });
         }
@@ -318,11 +334,6 @@ export class ModBrowserPanel extends WebviewPanelHost<
     }
 
     /**
-     * Opens a localisation page: a session over its files, and word to the page of which editor
-     * they get. Only files the project's server lists as localisation files are opened - the list
-     * comes from the webview.
-     */
-    /**
      * Opens the project's text file itself, with every language (#386): the one it has, or the one
      * picked where a dependency brings another.
      */
@@ -352,6 +363,11 @@ export class ModBrowserPanel extends WebviewPanelHost<
         ModBrowserPanel.show(this._extensionUri, this.project, to.outline, to);
     }
 
+    /**
+     * Opens a localisation page: a session over its files, and word to the page of which editor
+     * they get. Only files the project's server lists as localisation files are opened - the list
+     * comes from the webview.
+     */
     private async _openLocalisation(
         msg: ModBrowserOpenLocalisation,
     ): Promise<void> {
@@ -359,6 +375,7 @@ export class ModBrowserPanel extends WebviewPanelHost<
             return;
         }
         const page = msg.page;
+        const wanted = this._opens.begin(page);
         this._aim.set(
             page,
             typeof msg.language === "string" ? msg.language : undefined,
@@ -375,6 +392,9 @@ export class ModBrowserPanel extends WebviewPanelHost<
             {},
             { projects: [] },
         );
+        if (!wanted()) {
+            return;
+        }
         const known = listed.projects ?? [];
         const first = known.find((p) => samePath(p.filePath, files[0] ?? ""));
         if (

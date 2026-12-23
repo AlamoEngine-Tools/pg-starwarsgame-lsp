@@ -13,6 +13,10 @@
 
 import type { LaunchLayersResult } from "../luaDebug/launchLayers";
 import type {
+    ConvertibleFormat,
+    LocFormat,
+} from "../shared/localisationFormats";
+import type {
     ApplyEditBatchResult,
     EditBatchParams,
     ValidateEditBatchResult,
@@ -40,6 +44,8 @@ import type {
     GetSymbolPageParams,
     GetSymbolPageResult,
     GetSymbolPreviewResult,
+    GetSymbolPreviewTileParams,
+    GetSymbolPreviewTileResult,
     SetTileLayoutParams,
     SetTileLayoutResult,
 } from "./modBrowser";
@@ -194,11 +200,11 @@ interface NamedRequests {
         GetRootLocalisationConfigResult
     >;
     "aet/convertLocalisationFormat": Request<
-        { projectFilePath: string; targetFormat: string },
+        { projectFilePath: string; targetFormat: ConvertibleFormat },
         ConvertLocalisationFormatResult
     >;
     "aet/setLocalisationProjectFormat": Request<
-        { format: string },
+        { format: LocFormat },
         SetLocalisationProjectFormatResult
     >;
     "aet/exportLocalisationToDat": Request<
@@ -220,6 +226,10 @@ interface NamedRequests {
     "aet/getSymbolPreview": Request<
         { page: string; id: string },
         GetSymbolPreviewResult
+    >;
+    "aet/getSymbolPreviewTile": Request<
+        GetSymbolPreviewTileParams,
+        GetSymbolPreviewTileResult
     >;
     "aet/setTileLayout": Request<SetTileLayoutParams, SetTileLayoutResult>;
     "aet/getEncyclopediaEntry": Request<
@@ -294,19 +304,15 @@ interface NamedRequests {
         },
         unknown
     >;
-    /** The command's own fields travel beside the chain; its `kind` says which they are. */
+    /** One command beside the chain; its `kind` says which fields it carries. */
     "aet/executeStoryCommand": Request<
-        StoryChainParams & Record<string, unknown>,
+        StoryChainParams & { command: Record<string, unknown> },
         ExecuteStoryCommandResult
     >;
 
     // ── The language server protocol's own ───────────────────────────────────
     "workspace/executeCommand": Request<
         { command: string; arguments: readonly unknown[] },
-        unknown
-    >;
-    "workspace/didChangeWatchedFiles": Request<
-        { changes: readonly { uri: string; type: 1 | 2 | 3 }[] },
         unknown
     >;
 }
@@ -331,3 +337,24 @@ export type RequestResult<M extends RequestMethod> = RequestMap[M]["result"];
 export type ParamlessMethod = {
     [M in RequestMethod]: RequestParams<M> extends NoParams ? M : never;
 }[RequestMethod];
+
+/** One watched file's event as the protocol spells it: 1 created, 2 changed, 3 deleted. */
+export interface FileChange {
+    readonly uri: string;
+    readonly type: 1 | 2 | 3;
+}
+
+/**
+ * Every notification the client sends by hand, by its method, with its params. A notification has no
+ * answer, so the server is free to refuse a request for one of these methods.
+ */
+export interface NotificationMap {
+    // ── The language server protocol's own ───────────────────────────────────
+    "workspace/didChangeWatchedFiles": { changes: readonly FileChange[] };
+}
+
+export type NotificationMethod = keyof NotificationMap;
+
+/** What a notification carries. */
+export type NotificationParams<M extends NotificationMethod> =
+    NotificationMap[M];

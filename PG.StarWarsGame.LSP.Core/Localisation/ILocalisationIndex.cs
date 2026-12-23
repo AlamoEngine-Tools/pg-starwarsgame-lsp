@@ -4,7 +4,7 @@
 namespace PG.StarWarsGame.LSP.Core.Localisation;
 
 /// <summary>
-///     Merged (baseline ∪ workspace) localisation key set used for existence validation
+///     Merged (baseline + workspace) localisation key set used for existence validation
 ///     and completion of <see cref="Schema.ReferenceKind.LocalisationKey" /> references.
 /// </summary>
 public interface ILocalisationIndex

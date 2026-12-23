@@ -170,31 +170,6 @@ export class MaterialBinder {
         });
     }
 
-    /** Which distinct sub-mesh names take the team colour, for the dock to report. */
-    colorizedMeshes(): string[] {
-        const names = new Set<string>();
-
-        this.context.modelRoot.traverse((node) => {
-            if (!(node instanceof THREE.Mesh)) {
-                return;
-            }
-
-            const data = node.material as {
-                userData?: { spec?: { colorize?: boolean } };
-            };
-            const extras = node.userData.alamo as MaterialExtras | undefined;
-
-            if (
-                data.userData?.spec?.colorize === true &&
-                extras?.alamoMesh !== undefined
-            ) {
-                names.add(extras.alamoMesh);
-            }
-        });
-
-        return [...names].sort();
-    }
-
     /**
      * Draws with a translated effect instead of its archetype, wherever that effect is used.
      *
@@ -282,14 +257,14 @@ export class MaterialBinder {
                     shader === undefined
                         ? sentence(
                               l10n.t(
-                                  "A shader: Sampler '{0}' is still waiting for '{1}'.",
+                                  "Texture '{1}' of '{0}' has not loaded.",
                                   sampler,
                                   file,
                               ),
                           )
                         : sentence(
                               l10n.t(
-                                  "{0}: Sampler '{1}' is still waiting for '{2}'.",
+                                  "{0}: Texture '{2}' of '{1}' has not loaded.",
                                   shader,
                                   sampler,
                                   file,
@@ -302,13 +277,13 @@ export class MaterialBinder {
                     shader === undefined
                         ? sentence(
                               l10n.t(
-                                  "A shader: Sampler '{0}' has no texture on this sub-mesh.",
+                                  "No texture is set for '{0}' on this sub-mesh.",
                                   sampler,
                               ),
                           )
                         : sentence(
                               l10n.t(
-                                  "{0}: Sampler '{1}' has no texture on this sub-mesh.",
+                                  "{0}: No texture is set for '{1}' on this sub-mesh.",
                                   shader,
                                   sampler,
                               ),

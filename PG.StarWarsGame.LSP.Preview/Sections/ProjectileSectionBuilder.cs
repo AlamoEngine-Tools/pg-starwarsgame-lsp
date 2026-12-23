@@ -4,8 +4,6 @@
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -15,6 +13,19 @@ namespace PG.StarWarsGame.LSP.Preview.Sections;
 /// </summary>
 public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessageCatalog messages)
 {
+    /// <summary>
+    ///     The key the catalogue is derived under, kept on the index snapshot (#311), because
+    ///     finding it costs a parse of the whole workspace.
+    /// </summary>
+    /// <remarks>
+    ///     <c>TryGetTags</c> parses a document the first time anything asks about an object in it,
+    ///     so reading a behaviour off EVERY object pulls every XML file through the parser -
+    ///     measured at about 830ms on the eaw tree. Derived from the index instance, the cost is
+    ///     paid once rather than on every scene open. It should really move off the scene request
+    ///     altogether and onto one the panel makes when the attacker section first opens.
+    /// </remarks>
+    private const string ProjectileCatalogKey = "projectileCatalog";
+
     /// <summary>
     ///     Every projectile the tree defines, resolved.
     /// </summary>
@@ -31,19 +42,6 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
     ///         actually fires are already on the wire; the rest are fetched when one is picked.
     ///     </para>
     /// </remarks>
-    /// <summary>
-    ///     The key the catalogue is derived under, kept on the index snapshot (#311), because
-    ///     finding it costs a parse of the whole workspace.
-    /// </summary>
-    /// <remarks>
-    ///     <c>TryGetTags</c> parses a document the first time anything asks about an object in it,
-    ///     so reading a behaviour off EVERY object pulls every XML file through the parser -
-    ///     measured at about 830ms on the eaw tree. Derived from the index instance, the cost is
-    ///     paid once rather than on every scene open. It should really move off the scene request
-    ///     altogether and onto one the panel makes when the attacker section first opens.
-    /// </remarks>
-    private const string ProjectileCatalogKey = "projectileCatalog";
-
     public List<string> ProjectileCatalog(GameIndex index)
     {
         return index.Derived(ProjectileCatalogKey, BuildProjectileCatalog);
@@ -165,11 +163,7 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
                 model,
                 effective.FloatOf("Projectile_Width"),
                 effective.FloatOf("Projectile_Length"),
-                effective.ValueOf("Projectile_Texture_Slot"),
-                effective.ValueOf("Projectile_Laser_Color"),
                 effective.FloatOf("Max_Speed"),
-                effective.FloatOf("Projectile_Max_Flight_Distance"),
-                effective.FloatOf("Max_Rate_Of_Turn"),
                 effective.FloatOf("Projectile_Damage"),
                 effective.ValueOf("Damage_Type"),
                 effective.ValueOf("Projectile_Category"),
@@ -180,10 +174,7 @@ public sealed class ProjectileSectionBuilder(IVariantTagSource tagSource, IMessa
                 effective.FloatOf("Projectile_Blast_Area_Range"),
                 effective.IntOf("Projectile_Blast_Area_Max_Victims"),
                 effective.BoolOf("Projectile_Blast_Area_Dropoff"),
-                effective.IntOf("Projectile_Blast_Area_Dropoff_Tiers"),
-                effective.ValueOf("Projectile_Object_Detonation_Particle"),
-                effective.ValueOf("Projectile_Absorbed_By_Shields_Particle"),
-                effective.ValueOf("Projectile_SFXEvent_Detonate")));
+                effective.IntOf("Projectile_Blast_Area_Dropoff_Tiers")));
         }
 
         return projectiles;

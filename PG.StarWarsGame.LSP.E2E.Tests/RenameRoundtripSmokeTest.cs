@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.E2E.Tests;
 
 /// <summary>
 ///     Full rename-roundtrip smoke tests against the <c>eaw/</c> workspace.
-///     Each test renames Marauder_Missile_Cruiser → Rename_Test, verifies the WorkspaceEdit and
+///     Each test renames Marauder_Missile_Cruiser -> Rename_Test, verifies the WorkspaceEdit and
 ///     diagnostics, then renames back and verifies again.
 ///     <para>
 ///         If all four pass, the server is correct; any visible breakage in the VS Code extension
@@ -155,7 +155,7 @@ public sealed class RenameRoundtripSmokeTest : IClassFixture<EawLspServerFixture
             Assert.Equal(OriginalName.Length,
                 prepared.Range!.End.Character - prepared.Range.Start.Character);
 
-            // ── Rename → "Rename_Test" ─────────────────────────────────────────
+            // ── Rename -> "Rename_Test" ─────────────────────────────────────────
             using var cts2 = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var edit = await _fixture.Client.RequestRename(
                 new RenameParams
@@ -237,7 +237,7 @@ public sealed class RenameRoundtripSmokeTest : IClassFixture<EawLspServerFixture
             Assert.Equal(NewName.Length,
                 preparedBack.Range!.End.Character - preparedBack.Range.Start.Character);
 
-            // ── Rename back → "Marauder_Missile_Cruiser" ──────────────────────
+            // ── Rename back -> "Marauder_Missile_Cruiser" ──────────────────────
             using var cts4 = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var editBack = await _fixture.Client.RequestRename(
                 new RenameParams

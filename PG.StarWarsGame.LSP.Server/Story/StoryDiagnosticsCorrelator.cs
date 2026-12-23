@@ -56,7 +56,8 @@ internal static class StoryDiagnosticsCorrelator
                 diagnostic.Message.Text(),
                 storyEvent is not null ? nodeIdOf(storyEvent) : null,
                 side, position,
-                uri, line, column));
+                uri, line, column,
+                Code: diagnostic.Code?.String));
         }
     }
 

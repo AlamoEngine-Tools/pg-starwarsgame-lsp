@@ -168,6 +168,18 @@ describe("dockChromeCss", () => {
     it("lays a button out as a row, so it can carry a glyph beside its label", () => {
         assert.match(dockChromeCss, /\.btn\s*\{[^}]*display:\s*inline-flex/);
     });
+
+    /**
+     * Only the search plate gave its placeholder a colour. Every other field wore the browser's own
+     * grey, chosen for a light page: the contrast audit measured the problem filter's at 2.13:1 on
+     * the input of 12 themes.
+     */
+    it("writes every placeholder in the theme's placeholder colour", () => {
+        assert.match(
+            dockChromeCss,
+            /(^|[\s,}])::placeholder\s*\{\s*color:\s*var\(--colour-placeholder\);/m,
+        );
+    });
 });
 
 describe("stageChromeCss", () => {

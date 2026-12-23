@@ -116,7 +116,7 @@ describe("inspectPanel for a mesh", () => {
         const rows = rowsOf(inspectPanel(mesh()), "Mesh");
 
         assert.equal(rows.Name, "hull");
-        assert.equal(rows["Attached to bone"], "Root");
+        assert.equal(rows.Bone, "Root");
     });
 
     it("reports geometry counts", () => {
@@ -235,7 +235,7 @@ describe("inspectPanel for a mesh", () => {
         assert.match(rowsOf(hiddenInFile, "Mesh").Drawn, /hidden in the file/i);
     });
 
-    it("names the archetype for geometry the engine never shows", () => {
+    it("names what geometry the engine never shows is drawn as", () => {
         const panel = inspectPanel(
             mesh({
                 extras: {
@@ -245,7 +245,7 @@ describe("inspectPanel for a mesh", () => {
             }),
         );
 
-        assert.equal(rowsOf(panel, "Material").Archetype, "collision");
+        assert.equal(rowsOf(panel, "Material")["Drawn as"], "collision");
     });
 
     it("reports collidable from the file, not from the archetype", () => {
@@ -309,7 +309,7 @@ describe("inspectPanel for a particle system", () => {
 
         assert.equal(rows.Name, "p_hp_imperial_damage");
         assert.equal(rows.Emitters, "4");
-        assert.equal(rows["Attached to bone"], "HP_F-L_EmitDamage");
+        assert.equal(rows["Anchor bone"], "HP_F-L_EmitDamage");
     });
 });
 
@@ -366,7 +366,6 @@ const detail = (over: Partial<ModelDetail> = {}): ModelDetail => ({
             name: "hull",
             boneIndex: 3,
             visible: true,
-            collidable: true,
             alt: null,
             lod: null,
             boundsMin: [-1, -2, -3],

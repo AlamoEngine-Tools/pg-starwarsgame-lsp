@@ -43,7 +43,7 @@ internal readonly record struct AloChunk(uint Type, int BodyStart, int BodyLengt
 internal static class AloChunkStream
 {
     public const int HeaderSize = 8;
-    public const int MiniHeaderSize = 2;
+    private const int MiniHeaderSize = 2;
     private const uint ContainerBit = 0x80000000;
     private const uint SizeMask = 0x7FFFFFFF;
 
@@ -63,7 +63,9 @@ internal static class AloChunkStream
             var length = (int)(raw & SizeMask);
             var bodyStart = pos + HeaderSize;
 
-            if (bodyStart + length > end)
+            // Compared with what is left, never added to the start: a length near 2 GB added to it is
+            // past what an int holds, and the sum came out negative and passed.
+            if (length > end - bodyStart)
                 throw Malformed(
                     $"chunk 0x{type:X} at offset {pos} declares {length} body bytes but only " +
                     $"{end - bodyStart} remain before its parent ends");
@@ -90,7 +92,7 @@ internal static class AloChunkStream
             var length = buffer[pos + 1];
             var bodyStart = pos + MiniHeaderSize;
 
-            if (bodyStart + length > end)
+            if (length > end - bodyStart)
                 throw Malformed(
                     $"mini-chunk 0x{type:X} at offset {pos} declares {length} body bytes but only " +
                     $"{end - bodyStart} remain");

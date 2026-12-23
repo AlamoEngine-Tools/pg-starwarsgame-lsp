@@ -14,8 +14,6 @@ import type {
 } from "../protocol/modelPreview";
 import { translated } from "../testing/translated";
 import { gridFooterLabel } from "./loc/gridFooter";
-import { problemsTitle } from "./loc/LocProblemsBar";
-import { notesTitle } from "./encyclopediaNotices";
 import { playheadLabel } from "./preview/animationNames";
 import { poolRows } from "./preview/attacker";
 import { hardpointFacts } from "./preview/hardpointCards";
@@ -92,14 +90,7 @@ describe("texts with a count", () => {
         assert.equal(label("lod", 2, [0, 2]), "2 NEAR");
     });
 
-    it("counts problems and notes, with the errors or warnings among them", () => {
-        assert.equal(problemsTitle(3, 0), "Problems (3)");
-        assert.equal(problemsTitle(3, 3), "Problems (3)");
-        assert.equal(problemsTitle(3, 1), "Problems (3, 1 error)");
-        assert.equal(problemsTitle(3, 2), "Problems (3, 2 errors)");
-        assert.equal(notesTitle(2, 2), "Notes (2)");
-        assert.equal(notesTitle(3, 1), "Notes (3, 1 warning)");
-        assert.equal(notesTitle(3, 2), "Notes (3, 2 warnings)");
+    it("counts notes", () => {
         assert.equal(notesTooltip(1, false), "Read 1 note");
         assert.equal(notesTooltip(2, false), "Read 2 notes");
         assert.equal(notesTooltip(1, true), "Hide 1 note");

@@ -167,7 +167,7 @@ export function shieldRevealed(active: ReadonlySet<string>): boolean {
  * exists to fix.
  *
  * The answer is the same one a clip already gets: switching an ability TAKES ITS OWN ROWS BACK, the
- * way starting a clip takes the whole model back (`clearedForPlayback`). A clip may be global
+ * way starting a clip takes the whole model back (`clearRowOverrides`). A clip may be global
  * because it resets the pose; an ability may not, because it is one statement about a handful of
  * rows and the reader's word on everything else still stands.
  */
@@ -318,7 +318,7 @@ function detailOf(
     }
 
     // Said on the row because the ability declares nothing else: `TIE_Phantom`'s STEALTH is a type
-    // and an icon, so without this the row read "no effects, bones or clips" beside a key
+    // and an icon, so without this the row read "no effects, bones or animations" beside a key
     // that cloaks the ship.
     if (revealsStealth(ability.type)) {
         parts.push(l10n.t("hides the base mesh, shows the stealth mesh"));
@@ -354,7 +354,7 @@ function detailOf(
     }
 
     return parts.length === 0
-        ? l10n.t("no effects, bones or clips")
+        ? l10n.t("no effects, bones or animations")
         : parts.join(" - ");
 }
 
@@ -446,8 +446,8 @@ export function abilityFacts(row: AbilityRow): [string, string][] {
             l10n.t("Effects driven"),
             row.proxyCount === 0 ? null : String(row.proxyCount),
         ],
-        [l10n.t("Deploy clip"), row.deployClip],
-        [l10n.t("Undeploy clip"), row.undeployClip],
+        [l10n.t("Deploy animation"), row.deployClip],
+        [l10n.t("Undeploy animation"), row.undeployClip],
         // As the game writes them - `speed x0.8` - so a reader can match the line against the XML
         // without translating it first.
         [

@@ -135,7 +135,9 @@ public sealed class TranslationKeyInspectorTest
         var problem = Assert.Single(Inspect("TEXT_A", "text_a"));
 
         Assert.Equal(LocProblemSeverity.Warning, problem.Severity);
-        Assert.Contains("case", problem.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(
+            "'text_a' differs from 'TEXT_A' on row 1 only in case. The game treats them as two separate entries.",
+            problem.Message);
     }
 
     /// <summary>

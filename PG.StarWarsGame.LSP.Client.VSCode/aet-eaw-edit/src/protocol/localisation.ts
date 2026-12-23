@@ -42,7 +42,6 @@ export interface LocProjectInfo {
 
 export interface GetLocalisationProjectsResult {
     projects: LocProjectInfo[];
-    error?: string | null;
 }
 
 // ── aet/getLocalisationRows ──────────────────────────────────────────────────

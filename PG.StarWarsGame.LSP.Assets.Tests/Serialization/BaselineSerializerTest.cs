@@ -1,10 +1,12 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.IO.Compression;
 using MessagePack;
 using PG.StarWarsGame.LSP.Assets.Serialization;
+using PG.StarWarsGame.LSP.Core.Caching;
 using PG.StarWarsGame.LSP.Core.Symbols;
 
 // ReSharper disable SuggestVarOrType_Elsewhere
@@ -270,7 +272,6 @@ public sealed class BaselineSerializerTest
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty,
             TestDate, "abc123hash",
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 
         var result = Deserialize(BaselineSerializer.Serialize(baseline));
@@ -317,7 +318,6 @@ public sealed class BaselineSerializerTest
             ImmutableDictionary<string, ImmutableArray<string>>.Empty
                 .Add("DamageType", ["EXPLOSIVE", "ENERGY", "GRENADE"])
                 .Add("ArmorType", ["ARMOR_INFANTRY", "ARMOR_VEHICLE"]),
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
 
         var result = Deserialize(BaselineSerializer.Serialize(baseline));
@@ -339,35 +339,29 @@ public sealed class BaselineSerializerTest
         Assert.Empty(result.DynamicEnumValues);
     }
 
-    // ── HardcodedEnumValues ──────────────────────────────────────────────────
+    // ── The slot nothing reads ───────────────────────────────────────────────
 
+    // Baselines up to 5.2.0 carry the enum values the game has built in there.
     [Fact]
-    public void RoundTrip_HardcodedEnumValues()
+    public void Deserialize_TheUnreadSlotFilled_ReadsEverythingElse()
     {
-        var baseline = new BaselineIndex(
-            ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty,
-            TestDate, "hash",
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty
-                .Add("DamageType", ["EXPLOSIVE", "ENERGY"])
-                .Add("ArmorType", ["ARMOR_INFANTRY"]),
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty);
+        var written = Slots(BaselineSerializer.Serialize(Baseline(Symbol("UNIT_A", new UnknownOrigin("engine")))));
+        written[UnreadSlot] = new object[] { new object[] { "DamageType", new object[] { "EXPLOSIVE", "ENERGY" } } };
 
-        var result = Deserialize(BaselineSerializer.Serialize(baseline));
+        var result = Deserialize(Zipped(written));
 
-        Assert.Equal(2, result.HardcodedEnumValues.Count);
-        Assert.Collection(result.HardcodedEnumValues["DamageType"],
-            v => Assert.Equal("EXPLOSIVE", v),
-            v => Assert.Equal("ENERGY", v));
-        Assert.Collection(result.HardcodedEnumValues["ArmorType"],
-            v => Assert.Equal("ARMOR_INFANTRY", v));
+        Assert.Contains("UNIT_A", result.Symbols.Keys);
+        Assert.Equal("hash", result.SourceManifestHash);
     }
 
+    // Every server downloads the newest baseline of its format, and those up to 0.5.2 read the slot
+    // without asking whether it is there: left out, they refuse the whole file.
     [Fact]
-    public void RoundTrip_EmptyHardcodedEnumValues()
+    public void Serialize_WritesTheUnreadSlotAsAnEmptyList()
     {
-        var result = Deserialize(BaselineSerializer.Serialize(BaselineIndex.Empty));
-        Assert.Empty(result.HardcodedEnumValues);
+        var written = Slots(BaselineSerializer.Serialize(BaselineIndex.Empty));
+
+        Assert.Empty(Assert.IsType<object[]>(written[UnreadSlot]));
     }
 
     // ── FileTypeMap ──────────────────────────────────────────────────────────
@@ -378,7 +372,6 @@ public sealed class BaselineSerializerTest
         var baseline = new BaselineIndex(
             ImmutableDictionary<string, ImmutableArray<GameSymbol>>.Empty,
             TestDate, "hash",
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty
                 .Add("data/xml/hardpoints.xml", ["GameObjectType"])
@@ -627,6 +620,38 @@ public sealed class BaselineSerializerTest
         Assert.Null(result);
     }
 
+    // ── a baseline this server did not write ─────────────────────────────────
+    // A baseline comes from a path or an address a setting names, and a workspace may set the path.
+
+    [Fact]
+    public void Deserialize_ABaselineThatInflatesPastTheCap_IsRefused_AndOneWithinItIsRead()
+    {
+        var data = BaselineSerializer.Serialize(BaselineIndex.Empty);
+
+        Assert.NotNull(BaselineSerializer.Deserialize(data, 64 * 1024));
+        Assert.Throws<SnapshotTooLargeException>(() => BaselineSerializer.Deserialize(data, 4));
+    }
+
+    [Fact]
+    public void Deserialize_ABaselineThatDeclaresMoreThanTheCap_IsRefusedBeforeItIsInflated()
+    {
+        var data = BaselineSerializer.Serialize(BaselineIndex.Empty);
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(^4), BaselineSerializer.InflatedCap + 1u);
+
+        Assert.Throws<SnapshotTooLargeException>(() => BaselineSerializer.Deserialize(data));
+    }
+
+    [Fact]
+    public void SerializeOver_APreviousFileTooLargeToRead_IsANewBuild()
+    {
+        var previous = BaselineSerializer.Serialize(BaselineIndex.Empty);
+        BinaryPrimitives.WriteUInt32LittleEndian(previous.AsSpan(^4), BaselineSerializer.InflatedCap + 1u);
+
+        var written = BaselineSerializer.SerializeOver(BaselineIndex.Empty, previous);
+
+        Assert.NotNull(BaselineSerializer.Deserialize(written));
+    }
+
     // ── Reproducible output ──────────────────────────────────────────────────
 
     // Sets and maps enumerate in hash order, which .NET randomises per process: written that way, two
@@ -639,7 +664,7 @@ public sealed class BaselineSerializerTest
         var baseline = new BaselineIndex(
             names.Select(n => Symbol(n, new UnknownOrigin("engine")))
                 .ToImmutableDictionary(s => s.Id, s => ImmutableArray.Create(s)),
-            TestDate, "hash", map, map, map)
+            TestDate, "hash", map, map)
         {
             AssetFiles = names.ToImmutableHashSet(StringComparer.OrdinalIgnoreCase),
             ModelBones = map,
@@ -666,7 +691,7 @@ public sealed class BaselineSerializerTest
         Assert.Equal(sorted, dto.ModelParts.Select(p => p.Name));
         foreach (var entries in new[]
                  {
-                     dto.DynamicEnumValues, dto.HardcodedEnumValues, dto.FileTypeMap, dto.ModelBones,
+                     dto.DynamicEnumValues, dto.FileTypeMap, dto.ModelBones,
                      dto.ModelTextures, dto.ModelProxies, dto.RegistryLists
                  })
             Assert.Equal(sorted, entries.Select(e => e.Name));
@@ -710,6 +735,28 @@ public sealed class BaselineSerializerTest
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
+    private const int UnreadSlot = 4;
+
+    /// <summary>The file's top level as MessagePack holds it, one value per key.</summary>
+    private static object?[] Slots(byte[] data)
+    {
+        using var gz = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+        using var raw = new MemoryStream();
+        gz.CopyTo(raw);
+        return MessagePackSerializer.Deserialize<object?[]>(raw.ToArray());
+    }
+
+    private static byte[] Zipped(object?[] slots)
+    {
+        using var data = new MemoryStream();
+        using (var gz = new GZipStream(data, CompressionLevel.Optimal))
+        {
+            gz.Write(MessagePackSerializer.Serialize(slots));
+        }
+
+        return data.ToArray();
+    }
+
     private static SerializedBaseline RawDto(byte[] data)
     {
         using var gz = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
@@ -722,7 +769,6 @@ public sealed class BaselineSerializerTest
     {
         return new BaselineIndex(
             symbols.GroupBy(s => s.Id).ToImmutableDictionary(g => g.Key, g => g.ToImmutableArray()), TestDate, "hash",
-            ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty,
             ImmutableDictionary<string, ImmutableArray<string>>.Empty);
     }

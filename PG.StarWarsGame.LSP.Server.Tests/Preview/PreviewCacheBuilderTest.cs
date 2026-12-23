@@ -12,7 +12,6 @@ using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Server.Preview;
 using PG.StarWarsGame.LSP.Server.Tests.Assets;
-using PG.StarWarsGame.LSP.Testing;
 
 namespace PG.StarWarsGame.LSP.Server.Tests.Preview;
 
@@ -170,7 +169,89 @@ public sealed class PreviewCacheBuilderTest
         await Finished(builder);
 
         Assert.Single(rig.Cache.Calls);
-        Assert.Equal($"converter {PreviewModelCache.ConverterVersion}", rig.Files.File.ReadAllText(Marker).Trim());
+        Assert.Equal(PreviewCacheBuilder.MarkerText, rig.Files.File.ReadAllText(Marker).Trim());
+    }
+
+    /// <summary>
+    ///     The entries of a build made before an entry said what it was made from cannot be checked
+    ///     and are removed, so the marker of such a build stands for nothing.
+    /// </summary>
+    [Fact]
+    public async Task AMarkerOfABuildWhoseEntriesDoNotSayWhatTheyWereMadeFrom_IsNotThisBuild()
+    {
+        var rig = new Rig().With("A.alo");
+        rig.Files.AddFile(Marker, new MockFileData($"converter {PreviewModelCache.ConverterVersion}\n"));
+        var builder = rig.Build();
+
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+
+        Assert.Single(rig.Cache.Calls);
+        Assert.Equal(PreviewCacheBuilder.MarkerText, rig.Files.File.ReadAllText(Marker).Trim());
+    }
+
+    // ── what goes ────────────────────────────────────────────────────────────
+
+    /// <summary>What changed or went while no server ran is removed at the session's first start, a built project's too.</summary>
+    [Fact]
+    public async Task TheFirstStartOfASession_PrunesTheCache_OfABuiltProjectToo_AndOnce()
+    {
+        var rig = new Rig().With("A.alo");
+        rig.Files.AddFile(Marker, new MockFileData(PreviewCacheBuilder.MarkerText + "\n"));
+        var builder = rig.Build();
+
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+
+        Assert.Empty(rig.Cache.Calls);
+        Assert.Equal([0], rig.Cache.PrunedAfter);
+    }
+
+    /// <summary>Before the build, so a cache of another converter version is gone before it is made again.</summary>
+    [Fact]
+    public async Task ABuild_PrunesBeforeItConverts_AndAfterItsLastModel()
+    {
+        var rig = new Rig().With("A.alo", "B.alo");
+        var builder = rig.Build();
+
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+
+        Assert.Equal(2, rig.Cache.Calls.Count);
+        Assert.Equal([0, 2], rig.Cache.PrunedAfter);
+    }
+
+    /// <summary>A model saved is converted again, and the entry of what it was before is removed.</summary>
+    [Fact]
+    public async Task FilesChanged_PrunesOnceTheChangedModelsAreConvertedAgain()
+    {
+        var rig = new Rig().With("Hull.alo");
+        rig.Files.AddFile(Marker, new MockFileData(PreviewCacheBuilder.MarkerText + "\n"));
+        var builder = rig.Build();
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+
+        builder.FilesChanged([@"\mod\data\art\models\Hull.alo"]);
+        await Finished(builder);
+
+        Assert.Single(rig.Cache.Calls);
+        Assert.Equal([0, 1], rig.Cache.PrunedAfter);
+    }
+
+    [Fact]
+    public async Task APruneThatFails_DoesNotStopTheBuild()
+    {
+        var rig = new Rig().With("A.alo");
+        rig.Cache.PruneThrows = new IOException("The folder cannot be listed.");
+        var builder = rig.Build();
+
+        builder.StartUnlessBuilt();
+        await Finished(builder);
+
+        Assert.Single(rig.Cache.Calls);
+        Assert.True(rig.Files.File.Exists(Marker));
     }
 
     /// <summary>The cleared cache has no marker either, so the next first index builds again.</summary>
@@ -335,7 +416,7 @@ public sealed class PreviewCacheBuilderTest
     public async Task Prioritise_WithNoBuildUnderWay_DoesNothing()
     {
         var rig = new Rig().With("A.alo");
-        rig.Files.AddFile(Marker, new MockFileData($"converter {PreviewModelCache.ConverterVersion}\n"));
+        rig.Files.AddFile(Marker, new MockFileData(PreviewCacheBuilder.MarkerText + "\n"));
         var builder = rig.Build();
 
         builder.Prioritise([new PreviewBuildItem("A.alo", [])]);
@@ -376,7 +457,7 @@ public sealed class PreviewCacheBuilderTest
     public async Task Requeue_ConvertsTheNamedModelsInTheBackground_WithoutAFullBuild()
     {
         var rig = new Rig().With("A.alo", "B.alo");
-        rig.Files.AddFile(Marker, new MockFileData($"converter {PreviewModelCache.ConverterVersion}\n"));
+        rig.Files.AddFile(Marker, new MockFileData(PreviewCacheBuilder.MarkerText + "\n"));
         var builder = rig.Build();
 
         builder.Requeue([new PreviewBuildItem("B.alo", ["B_idle_00.ala"])]);
@@ -615,10 +696,25 @@ public sealed class PreviewCacheBuilderTest
         public PreviewModelConverter? LastConvert { get; private set; }
         public PreviewClipJudge? LastJudge { get; private set; }
 
+        /// <summary>For each prune, how many conversions had been asked for when it ran.</summary>
+        public List<int> PrunedAfter { get; } = [];
+
+        public Exception? PruneThrows { get; set; }
+
         public int Clear()
         {
             Cleared++;
             return 3;
+        }
+
+        public int Prune(CancellationToken ct = default)
+        {
+            lock (Calls)
+            {
+                PrunedAfter.Add(Calls.Count);
+            }
+
+            return PruneThrows is null ? 0 : throw PruneThrows;
         }
 
         public PreviewCachedModel? GetOrConvert(string modelPath, IReadOnlyList<(string Name, string Path)> clips,

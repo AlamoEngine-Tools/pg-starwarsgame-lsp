@@ -23,6 +23,7 @@ const file: LocFileActionsProps = {
     copyLanguageCount: () => 1,
     onFillFromBaseline: noop,
     baselineFillCount: () => 1,
+    emptyCellCount: () => 1,
     onConvertFormat: noop,
     onExportDat: noop,
 };

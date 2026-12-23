@@ -3,6 +3,7 @@
 
 using System.IO.Abstractions.TestingHelpers;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Persistence;
@@ -26,12 +27,18 @@ public sealed class SidecarStoreTest
 
     private static SidecarStore<TestDocument> StoreWith(
         MockFileSystem fs, MigrationInventory inventory, string? path = SidecarPath,
-        ICrossProcessLock? crossProcessLock = null)
+        ICrossProcessLock? crossProcessLock = null, ILogger? logger = null, Action<string>? tell = null)
     {
         return new SidecarStore<TestDocument>(
             "test-document.json", TypeName, inventory, new FixedLocator(path),
-            new FileHelper(fs), NullLogger.Instance, () => new TestDocument(), ResxMessageCatalog.Server("en"),
-            crossProcessLock);
+            new FileHelper(fs), logger ?? NullLogger.Instance, () => new TestDocument(),
+            ResxMessageCatalog.Server("en"), crossProcessLock, tell);
+    }
+
+    /// <summary>The one warning a store logged, with the detail its message leaves out.</summary>
+    private static string TheWarning(RecordingLogger<SidecarStoreTest> log)
+    {
+        return Assert.Single(log.Lines, line => line.Level == LogLevel.Warning).Message;
     }
 
     private static MigrationInventory Plain()
@@ -151,19 +158,21 @@ public sealed class SidecarStoreTest
     public void Load_NoEnvelopeAndNoMigrationFromZero_IsNotMigratedAtAll()
     {
         var fs = WithFile("""{ "title": "unidentified", "entries": [] }""");
-        var store = Store(fs, "aetswg-2.0.0", SidecarPath,
-            new InlineMigration("aetswg-2.0.0", document => document));
+        var log = new RecordingLogger<SidecarStoreTest>();
+        var store = StoreWith(fs, new MigrationInventory(
+            [new TypeRegistration(TypeName, TypeVersion.Of("aetswg", 2))],
+            [new InlineMigration("aetswg-2.0.0", document => document)]), logger: log);
 
         var loaded = store.Load();
 
-        Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
+        Assert.Equal(SidecarStatus.KeptUnreadable, loaded.Status);
         Assert.Equal(string.Empty, loaded.Value.Title);
-        // And it says what is actually wrong: the file carries no identity. Calling it "version
+        // And the log says what is actually wrong: the file carries no identity. Calling it "version
         // 0.0.0 with no migration from there" would describe it as a document at a version, which
         // is the reading this rule rejects.
-        Assert.NotNull(loaded.Message);
-        Assert.DoesNotContain("0.0.0", loaded.Message, StringComparison.Ordinal);
-        Assert.Contains("_typeVersion", loaded.Message, StringComparison.Ordinal);
+        var why = TheWarning(log);
+        Assert.DoesNotContain("0.0.0", why, StringComparison.Ordinal);
+        Assert.Contains("_typeVersion", why, StringComparison.Ordinal);
     }
 
     // ...and the file it declined to read is left exactly as it was.
@@ -320,13 +329,14 @@ public sealed class SidecarStoreTest
                                   "items": [ { "_type": "aetswg.TestItem", "_typeVersion": "aetswg-9.0.0", "text": "a" } ] }
                                 """;
         var fs = WithFile(original);
-        var store = StoreWith(fs, WithItems("aetswg-2.0.0"));
+        var log = new RecordingLogger<SidecarStoreTest>();
+        var store = StoreWith(fs, WithItems("aetswg-2.0.0"), logger: log);
 
         var loaded = store.Load();
         var saved = store.TrySave(new TestDocument { Title = "defaults" }, out _);
 
         Assert.Equal(SidecarStatus.RefusedNewer, loaded.Status);
-        Assert.Contains("9.0.0", loaded.Message);
+        Assert.Contains("9.0.0", TheWarning(log));
         Assert.False(saved);
         Assert.Equal(original, fs.File.ReadAllText(SidecarPath));
     }
@@ -339,12 +349,15 @@ public sealed class SidecarStoreTest
     public void Load_VersionAboveOurs_IsRefusedWithAMessage()
     {
         var fs = WithFile("""{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-2.0.0", "title": "future" }""");
+        var log = new RecordingLogger<SidecarStoreTest>();
 
-        var loaded = Store(fs, "aetswg-1.0.0").Load();
+        var loaded = StoreWith(fs, Plain(), logger: log).Load();
 
         Assert.Equal(SidecarStatus.RefusedNewer, loaded.Status);
-        Assert.NotNull(loaded.Message);
-        Assert.Contains("2.0.0", loaded.Message);
+        // The reader is told the one thing that helps, an update. Which version it is, is the log's.
+        Assert.Contains("newer version", loaded.Message);
+        Assert.DoesNotContain("2.0.0", loaded.Message);
+        Assert.Contains("2.0.0", TheWarning(log));
     }
 
     // Refuse-newer is only half a rule. Without the other half: read fails, caller falls back to
@@ -377,15 +390,16 @@ public sealed class SidecarStoreTest
     // ── damage and absence ───────────────────────────────────────────────────
 
     [Fact]
-    public void Load_CorruptFile_GivesDefaultsAndSaysSo()
+    public void Load_CorruptFile_GivesDefaultsAndSaysTheFileIsKept()
     {
         var fs = WithFile("{ not json at all");
 
         var loaded = Store(fs, "aetswg-1.0.0").Load();
 
-        Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
+        Assert.Equal(SidecarStatus.KeptUnreadable, loaded.Status);
         Assert.Equal(string.Empty, loaded.Value.Title);
-        Assert.NotNull(loaded.Message);
+        Assert.Contains("test-document.json", loaded.Message);
+        Assert.Contains("kept", loaded.Message);
     }
 
     // A file holding some OTHER document is not this document at an odd version; reading it as one
@@ -397,7 +411,7 @@ public sealed class SidecarStoreTest
 
         var loaded = Store(fs, "aetswg-1.0.0").Load();
 
-        Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
+        Assert.Equal(SidecarStatus.KeptUnreadable, loaded.Status);
         Assert.Equal(string.Empty, loaded.Value.Title);
     }
 
@@ -410,7 +424,7 @@ public sealed class SidecarStoreTest
 
         var loaded = Store(fs, "aetswg-1.0.0").Load();
 
-        Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
+        Assert.Equal(SidecarStatus.KeptUnreadable, loaded.Status);
         Assert.NotNull(loaded.Message);
     }
 
@@ -419,7 +433,7 @@ public sealed class SidecarStoreTest
     {
         var fs = WithFile("""{ "_type": "aetswg.TestDocument", "_typeVersion": "banana", "title": "x" }""");
 
-        Assert.Equal(SidecarStatus.Defaulted, Store(fs, "aetswg-1.0.0").Load().Status);
+        Assert.Equal(SidecarStatus.KeptUnreadable, Store(fs, "aetswg-1.0.0").Load().Status);
     }
 
     [Fact]
@@ -429,6 +443,293 @@ public sealed class SidecarStoreTest
 
         Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
         Assert.Null(loaded.Message);
+    }
+
+    // ── a file that cannot be read is kept ───────────────────────────────────
+    //
+    // These files hold a project's suppressions, settings and layouts, and some are shared through
+    // version control. A merge left a conflict marker in one, the next "suppress in project" read it
+    // as nothing and wrote defaults and the one new entry over it. A file that is there and cannot be
+    // read is kept as it is: every save is refused until it reads again.
+
+    public static TheoryData<string, string> FilesThatCannotBeRead => new()
+    {
+        {
+            "a merge conflict",
+            "<<<<<<< HEAD\n{ \"title\": \"mine\" }\n=======\n{ \"title\": \"theirs\" }\n>>>>>>> main\n"
+        },
+        { "another document", """{ "_type": "aetswg.SomethingElse", "_typeVersion": "aetswg-1.0.0", "title": "x" }""" },
+        { "a version that is none", """{ "_type": "aetswg.TestDocument", "_typeVersion": "banana", "title": "x" }""" },
+        {
+            "a version of someone else",
+            """{ "_type": "aetswg.TestDocument", "_typeVersion": "scout-1.0.0", "title": "x" }"""
+        },
+        { "no identity", """{ "title": "unidentified", "entries": [] }""" },
+        {
+            "another shape",
+            """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "entries": "not a list" }"""
+        },
+        {
+            "an item that cannot be brought forward",
+            """
+            { "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "title": "t",
+              "items": [ { "_type": "aetswg.TestItem", "_typeVersion": "banana", "text": "a" } ] }
+            """
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(FilesThatCannotBeRead))]
+    public void ASave_AfterAFileThatCannotBeRead_IsRefused_AndTheFileIsWhatItWas(string what, string original)
+    {
+        var fs = WithFile(original);
+        var store = StoreWith(fs, WithItems("aetswg-1.0.0"));
+        var loaded = store.Load();
+
+        var saved = store.TrySave(new TestDocument { Title = "the one change" }, out var error);
+
+        Assert.Equal(SidecarStatus.KeptUnreadable, loaded.Status);
+        Assert.False(saved, what);
+        Assert.Equal(loaded.Message, error);
+        Assert.Equal(original, fs.File.ReadAllText(SidecarPath));
+    }
+
+    [Theory]
+    [MemberData(nameof(FilesThatCannotBeRead))]
+    public void AnUpdate_OfAFileThatCannotBeRead_IsRefused_AndTheFileIsWhatItWas(string what, string original)
+    {
+        var fs = WithFile(original);
+        var store = StoreWith(fs, WithItems("aetswg-1.0.0"));
+
+        var saved = store.Update(d => d with { Title = "the one change" }, out var error);
+
+        Assert.False(saved, what);
+        Assert.NotNull(error);
+        Assert.Equal(original, fs.File.ReadAllText(SidecarPath));
+    }
+
+    // The store writes through a file of its own beside the target. Two servers that both wrote to
+    // "<name>.tmp" met there; a name per write cannot be taken by anyone else.
+    [Fact]
+    public void ASave_DoesNotShareItsTemporaryFile_AndLeavesNoneBehind()
+    {
+        var fs = new MockFileSystem();
+        fs.AddDirectory(SidecarPath + ".tmp");
+        var store = Store(fs, "aetswg-1.0.0");
+
+        Assert.True(store.TrySave(new TestDocument { Title = "one" }, out var error), error);
+
+        Assert.Equal("one", Store(fs, "aetswg-1.0.0").Load().Value.Title);
+        Assert.DoesNotContain(fs.AllFiles, file => file.EndsWith(".tmp", StringComparison.Ordinal));
+    }
+
+    // A save with no read before it reads first: what is on disk decides, not what this store has seen.
+    [Fact]
+    public void ASave_WithNoReadBeforeIt_StillKeepsAFileThatCannotBeRead()
+    {
+        const string original = "{ not json at all";
+        var fs = WithFile(original);
+
+        Assert.False(Store(fs, "aetswg-1.0.0").TrySave(new TestDocument { Title = "t" }, out var error));
+
+        Assert.NotNull(error);
+        Assert.Equal(original, fs.File.ReadAllText(SidecarPath));
+    }
+
+    // The reader is told that the file is kept and what follows from it. Which type or version the file
+    // declares is the format's own vocabulary and goes to the log.
+    [Theory]
+    [MemberData(nameof(FilesThatCannotBeRead))]
+    public void TheMessage_SaysTheFileIsKept_AndTheLogSaysWhy(string what, string original)
+    {
+        var log = new RecordingLogger<SidecarStoreTest>();
+
+        var loaded = StoreWith(WithFile(original), WithItems("aetswg-1.0.0"), logger: log).Load();
+
+        Assert.Equal(
+            "'test-document.json' cannot be read and is kept as it is. Defaults are in use, and nothing is saved to it until it is repaired.",
+            loaded.Message);
+        Assert.Contains("test-document.json", TheWarning(log));
+        Assert.NotEmpty(what);
+    }
+
+    [Fact]
+    public void AFileThatIsRepaired_IsReadAndWrittenAgain()
+    {
+        var fs = WithFile("{ not json at all");
+        var store = Store(fs, "aetswg-1.0.0");
+        Assert.False(store.Update(d => d with { Title = "lost" }, out _));
+
+        fs.File.WriteAllText(SidecarPath,
+            """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "title": "mine", "entries": ["a"] }""");
+
+        Assert.True(store.Update(d => d with { Entries = [.. d.Entries, "b"] }, out var error), error);
+        Assert.Equal(SidecarStatus.Loaded, store.Reload().Status);
+        var written = JsonNode.Parse(fs.File.ReadAllText(SidecarPath))!.AsObject();
+        Assert.Equal("mine", (string?)written["title"]);
+        Assert.Equal(["a", "b"], written["entries"]!.AsArray().Select(n => (string?)n));
+    }
+
+    // Only Update and Reload read the file again, and three of the stores load and save. After a damaged
+    // file was repaired they went on with the defaults and saved nothing until the server restarted.
+    [Fact]
+    public void AFileThatIsRepaired_IsLoadedAndSavedAgain()
+    {
+        var fs = WithFile("{ not json at all");
+        var store = Store(fs, "aetswg-1.0.0");
+        Assert.Equal(string.Empty, store.Load().Value.Title);
+
+        fs.File.WriteAllText(SidecarPath, Repaired);
+
+        var loaded = store.Load();
+        Assert.Equal(SidecarStatus.Loaded, loaded.Status);
+        Assert.Equal("mine", loaded.Value.Title);
+        Assert.True(store.TrySave(loaded.Value with { Entries = ["a", "b"] }, out var error), error);
+        Assert.Equal("mine", (string?)JsonNode.Parse(fs.File.ReadAllText(SidecarPath))!["title"]);
+    }
+
+    // What is saved here was made from the defaults, before anybody had read the repaired file.
+    [Fact]
+    public void ASaveMadeFromTheDefaults_DoesNotReplaceTheRepairedFile()
+    {
+        var fs = WithFile("{ not json at all");
+        var store = Store(fs, "aetswg-1.0.0");
+        var defaults = store.Load().Value;
+
+        fs.File.WriteAllText(SidecarPath, Repaired);
+
+        Assert.False(store.TrySave(defaults with { Title = "made from the defaults" }, out _));
+        Assert.Equal(Repaired, fs.File.ReadAllText(SidecarPath));
+    }
+
+    // A store is asked for every document that is published: a damaged file is read again when it
+    // changed, not each time. The value stays the session's own, with what was added to it since.
+    [Fact]
+    public void AFileThatStaysDamaged_IsReadOnceForEachChange_AndKeepsTheValueOfTheSession()
+    {
+        var fs = WithFile("{ not json at all");
+        var log = new RecordingLogger<SidecarStoreTest>();
+        var store = StoreWith(fs, Plain(), logger: log);
+        var value = store.Load().Value;
+
+        store.Load();
+        store.Load();
+        Assert.Single(log.Lines, line => line.Level == LogLevel.Warning);
+
+        fs.File.WriteAllText(SidecarPath, "{ still not json");
+        Assert.Same(value, store.Load().Value);
+        store.Load();
+        Assert.Equal(2, log.Lines.Count(line => line.Level == LogLevel.Warning));
+    }
+
+    private const string Repaired =
+        """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0", "title": "mine", "entries": ["a"] }""";
+
+    // An empty file holds nothing to keep. It is where the document will be written.
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \r\n")]
+    public void AnEmptyFile_HoldsNothing_AndIsWritten(string content)
+    {
+        var fs = WithFile(content);
+        var store = Store(fs, "aetswg-1.0.0");
+
+        var loaded = store.Load();
+
+        Assert.Equal(SidecarStatus.Defaulted, loaded.Status);
+        Assert.Null(loaded.Message);
+        Assert.True(store.TrySave(new TestDocument { Title = "first" }, out _));
+        Assert.Equal("first", Store(fs, "aetswg-1.0.0").Load().Value.Title);
+    }
+
+    // A store whose owner drops a refused save without a word tells the reader itself: once for a
+    // state, however often the file is read, and again when a repaired file stops reading once more.
+    [Fact]
+    public void TheReader_IsToldOnce_ForEachTimeTheFileStopsReading()
+    {
+        var fs = WithFile("{ not json at all");
+        var told = new List<string>();
+        var store = StoreWith(fs, Plain(), tell: told.Add);
+
+        store.Load();
+        store.Reload();
+        store.Update(d => d, out _);
+        store.TrySave(new TestDocument(), out _);
+        Assert.Contains("kept", Assert.Single(told));
+
+        fs.File.WriteAllText(SidecarPath, """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-1.0.0" }""");
+        store.Reload();
+        Assert.Single(told);
+
+        fs.File.WriteAllText(SidecarPath, """{ "_type": "aetswg.TestDocument", "_typeVersion": "aetswg-9.0.0" }""");
+        store.Reload();
+        Assert.Equal(2, told.Count);
+        Assert.Contains("newer version", told[1]);
+    }
+
+    [Fact]
+    public void AFileThatReads_TellsTheReaderNothing()
+    {
+        var told = new List<string>();
+        var store = StoreWith(new MockFileSystem(), Plain(), tell: told.Add);
+
+        store.Load();
+        store.TrySave(new TestDocument { Title = "t" }, out _);
+        store.Reload();
+
+        Assert.Empty(told);
+    }
+
+    // Every write of the file is under the lock the other processes hold: a save, as an update is.
+    [Fact]
+    public void ASave_WritesUnderTheCrossProcessLock()
+    {
+        var fs = new MockFileSystem();
+        var held = new RecordingLock(fs);
+        var store = StoreWith(fs, Plain(), crossProcessLock: held);
+
+        store.TrySave(new TestDocument { Title = "t" }, out _);
+
+        Assert.Contains(held.Holds, hold => hold == (SidecarPath, false, true));
+    }
+
+    // Two servers on one project write one file. Each write is whole and under the lock, so every
+    // save lands and the file that is left is one of them.
+    [Fact]
+    public async Task TwoStoresWritingOneFileAtOnce_LeaveAReadableFile()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "aetswg-sidecar-" + Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(folder, "test-document.json");
+        var fileHelper = new FileHelper(new System.IO.Abstractions.FileSystem());
+        var theLock = new OneAtATimeLock();
+        try
+        {
+            SidecarStore<TestDocument> NewStore()
+            {
+                return new SidecarStore<TestDocument>(
+                    "test-document.json", TypeName, Plain(), new FixedLocator(path), fileHelper,
+                    NullLogger.Instance, () => new TestDocument(), ResxMessageCatalog.Server("en"), theLock);
+            }
+
+            var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
+            await Task.WhenAll(Enumerable.Range(0, 2).Select(writer => Task.Run(() =>
+            {
+                var store = NewStore();
+                for (var i = 0; i < 100; i++)
+                    if (!store.TrySave(new TestDocument { Title = $"{writer}-{i}" }, out var error))
+                        failures.Add(error ?? "no reason given");
+            }, TestContext.Current.CancellationToken)));
+
+            Assert.Empty(failures);
+            var loaded = NewStore().Load();
+            Assert.Equal(SidecarStatus.Loaded, loaded.Status);
+            Assert.EndsWith("-99", loaded.Value.Title);
+            Assert.Equal(["test-document.json"], Directory.EnumerateFiles(folder).Select(Path.GetFileName));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
     }
 
     // ── several writers ──────────────────────────────────────────────────────
@@ -540,6 +841,26 @@ public sealed class SidecarStoreTest
         public string? TryLocate(string fileName)
         {
             return path;
+        }
+    }
+
+    /// <summary>Lets one holder in at a time, as the lock between processes does. Not taken twice by one holder.</summary>
+    private sealed class OneAtATimeLock : ICrossProcessLock
+    {
+        private readonly SemaphoreSlim _one = new(1, 1);
+
+        public IDisposable Acquire(string name)
+        {
+            _one.Wait();
+            return new Held(() => _one.Release());
+        }
+
+        private sealed class Held(Action onRelease) : IDisposable
+        {
+            public void Dispose()
+            {
+                onRelease();
+            }
         }
     }
 

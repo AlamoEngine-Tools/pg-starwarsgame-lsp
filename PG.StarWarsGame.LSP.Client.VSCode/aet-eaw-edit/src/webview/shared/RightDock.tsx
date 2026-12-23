@@ -18,7 +18,12 @@ import { ReactNode, useState } from "react";
 
 import { IconButton } from "./Button";
 import { useEdgeResize } from "./useEdgeResize";
-import { readPanelSize, writePanelSize } from "../../shared/panelLayout";
+import {
+    readPanelSize,
+    readPanelSwitch,
+    writePanelSize,
+    writePanelSwitch,
+} from "../../shared/panelLayout";
 
 export interface RightDockProps {
     /**
@@ -86,18 +91,18 @@ export function RightDock({
         },
     );
 
-    // A fold is kept with the dock's sizes, as a size of one: it follows the reader like the width
-    // does, and each editor's dock keeps its own.
+    // A fold is kept with the dock's sizes: it follows the reader like the width does, and each
+    // editor's dock keeps its own.
     const foldKey =
         memoKey === undefined ? undefined : `${memoKey}.headerFolded`;
     const [folded, setFolded] = useState(
-        foldKey !== undefined && readPanelSize(foldKey, 0) === 1,
+        foldKey !== undefined && readPanelSwitch(foldKey, false),
     );
     const toggleFold = (): void => {
         const next = !folded;
         setFolded(next);
         if (foldKey !== undefined) {
-            writePanelSize(foldKey, next ? 1 : 0);
+            writePanelSwitch(foldKey, next);
         }
     };
 

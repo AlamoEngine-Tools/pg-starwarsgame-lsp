@@ -50,6 +50,16 @@ public sealed class IntValueHandlerTest
         Assert.Equal(expectedFix, d.SuggestedFix);
     }
 
+    /// <summary>The fix is written as the game reads it, not in the machine's format: Swedish writes U+2212.</summary>
+    [Fact]
+    public void Truncated_fix_is_written_for_the_game_on_any_machine()
+    {
+        using var culture = MachineCulture.Use("sv-SE");
+        var d = Assert.Single(Sut.Handle(XmlHandlerTestFixtures.MakeFact(IntTag, "-2.9"),
+            XmlHandlerTestFixtures.EmptyCtx).ToList());
+        Assert.Equal("-2", d.SuggestedFix);
+    }
+
     [Fact]
     public void Non_int_tag_returns_no_diagnostics()
     {

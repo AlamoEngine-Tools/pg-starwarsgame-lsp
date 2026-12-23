@@ -47,6 +47,16 @@ public sealed class IntFloatTupleListHandlerTest
         Assert.Empty(results);
     }
 
+    /// <summary>The message says what to write, and names no type of the schema.</summary>
+    [Fact]
+    public void An_odd_number_of_values_is_told_what_to_write()
+    {
+        var d = Assert.Single(
+            Sut.Handle(XmlHandlerTestFixtures.MakeFact(Tag, "1 2 3"), XmlHandlerTestFixtures.EmptyCtx));
+        Assert.Equal(
+            "'1 2 3' is not valid for <Range_Table>. Expected pairs of a whole number and a number.", d.Message);
+    }
+
     [Fact]
     public void Wrong_type_returns_no_diagnostics()
     {

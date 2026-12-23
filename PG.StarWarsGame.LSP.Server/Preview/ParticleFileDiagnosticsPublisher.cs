@@ -15,7 +15,6 @@ using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Server.Assets;
 using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 namespace PG.StarWarsGame.LSP.Server.Preview;
@@ -45,7 +44,6 @@ public sealed class ParticleFileDiagnosticsPublisher : DiagnosticsPublisherBase
     private readonly IGameAssetResolver _assets;
     private readonly IMessageCatalog _messages;
     private readonly IFileHelper _fileHelper;
-    private readonly IGameIndexService _indexService;
     private readonly ILogger _logger;
     private HashSet<string> _published = [];
 
@@ -60,9 +58,8 @@ public sealed class ParticleFileDiagnosticsPublisher : DiagnosticsPublisherBase
         IProjectLayerMap layerMap,
         ServerOptions options,
         ILogger<ParticleFileDiagnosticsPublisher> logger)
-        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap)
+        : base(sink, indexService, workspaceHost, options, logger, globalSuppressions, layerMap, messages)
     {
-        _indexService = indexService;
         _assets = assets;
         _fileHelper = fileHelper;
         _messages = messages;

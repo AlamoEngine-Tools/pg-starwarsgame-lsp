@@ -3,11 +3,13 @@
 
 using MediatR;
 using Microsoft.Extensions.Logging;
+using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using OmniSharp.Extensions.LanguageServer.Protocol.Workspace;
 using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Assets;
+using PG.StarWarsGame.LSP.Server.Assets;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
@@ -34,7 +36,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
     ///         <c>synchronize.fileEvents</c>, and that copy is the one that actually creates the
     ///         watchers - this registration was never delivered, so for a long time nothing watched
     ///         anything and every on-disk reaction only ran at startup. Change one list, change the
-    ///         other.
+    ///         other: a test compares the two.
     ///     </para>
     ///     <para>
     ///         The asset globs are the catalog's own extension list. A loose texture or model is
@@ -58,6 +60,8 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
     private readonly IFileHelper _fileHelper;
     private readonly IMegArchiveSet _archives;
+    private readonly IReadOnlyList<IAssetFileCache> _fileCaches;
+    private readonly ParseableFiles _files;
     private readonly IGameIndexService _indexService;
     private readonly IWorkspaceIndexer _indexer;
     private readonly ILogger<GameDidChangeWatchedFilesHandler> _logger;
@@ -81,18 +85,22 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         IPreviewAssetFingerprints previewAssets,
         IPreviewCacheBuilder previewCache,
         IMegArchiveSet archives,
-        ILogger<GameDidChangeWatchedFilesHandler> logger)
+        IEnumerable<IAssetFileCache> fileCaches,
+        ILogger<GameDidChangeWatchedFilesHandler> logger,
+        ParseableFiles files)
     {
         _startupGate = startupGate;
         _previewAssets = previewAssets;
         _previewCache = previewCache;
         _archives = archives;
+        _fileCaches = [.. fileCaches];
         _walks = walks;
         _indexService = indexService;
         _workspaceHost = workspaceHost;
         _fileHelper = fileHelper;
         _indexer = indexer;
         _reloadService = reloadService;
+        _files = files;
         _schema = schema;
         _logger = logger;
     }
@@ -103,7 +111,8 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // nothing can be classified as being under a text root and every change was silently dropped -
         // the startup load covers most of that by reading the disk afterwards, but a change landing
         // between its enumeration and its completion was lost outright.
-        await _startupGate.RunOrBufferAsync(token => HandleChangesAsync(request, token), ct);
+        await _startupGate.RunOrBufferAsync(WorkspaceNames.DidChangeWatchedFiles,
+            token => HandleChangesAsync(request, token), ct);
         return Unit.Value;
     }
 
@@ -113,12 +122,16 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // reload) are batched: the loop only sets flags and each reaction runs at most once per
         // notification - a git checkout can deliver hundreds of changes in a single request.
         // Per-document updates/removals stay per-change inside one bulk scope.
-        var projectChanged = false;
+        var loadOrderChanged = false;
         var assetsChanged = false;
         var archivesChanged = false;
         var dynamicEnumsChanged = false;
         var localisationTextChanged = false;
         HashSet<string>? listedKeys = null;
+
+        // The project files reported. Whether one of them is a change is the reload service's to say: a
+        // command that writes the project file reloads itself, and its write is reported here afterwards.
+        List<string>? projectFiles = null;
 
         // Every model, clip, texture and archive reported, whatever happened to it. The preview
         // forgets what it knew of each BY PATH: a file copied over another keeps the source's write
@@ -131,20 +144,26 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         // per changed file.
         HashSet<string>? enumSourceFileNames = null;
 
+        // The folders the loaded project reads its documents from, for the scan's question below.
+        var loaded = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
+
         using (_indexService.BeginBulkUpdate())
         {
             foreach (var change in request.Changes)
             {
                 var uri = _fileHelper.NormalizeUri(change.Uri.ToString());
+                var path = _fileHelper.FileUriToPath(uri);
 
                 // A changed/created/deleted .pgproj re-derives the whole workspace configuration.
                 if (uri.EndsWith(".pgproj", StringComparison.OrdinalIgnoreCase))
                 {
-                    projectChanged = true;
+                    // An address that names no path cannot be compared with what was loaded.
+                    if (path is null)
+                        loadOrderChanged = true;
+                    else
+                        (projectFiles ??= []).Add(path);
                     continue;
                 }
-
-                var path = _fileHelper.FileUriToPath(uri);
 
                 // An archive is no document and holds assets: what it packs is catalogued again, the
                 // next read opens it again, and the preview treats it as a change to every model in it.
@@ -158,7 +177,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
 
                 // The change still goes on to be indexed or removed below; the reload runs once after.
                 if (path is not null && ChangesTheLoadOrder(path, change.Type, ref listedKeys))
-                    projectChanged = true;
+                    loadOrderChanged = true;
 
                 // A changed/created/deleted file under any project layer's text root (csv/properties/
                 // loc-xml) needs a scoped localisation reload, never document indexing - no
@@ -184,34 +203,39 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
                         continue;
                 }
 
+                // A dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml) re-scans the
+                // enum catalog so referencing tags re-validate against the new value set, a deleted one too:
+                // its values go with it.
+                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
+                var enumSource = path is not null && enumSourceFileNames.Contains(GamePaths.FileName(path));
+
                 if (change.Type == FileChangeType.Deleted)
                 {
                     _indexService.RemoveDocument(uri);
+                    if (enumSource) dynamicEnumsChanged = true;
                     continue;
                 }
 
                 if (path is null) continue;
 
-                // A changed dynamic-enum source file (e.g. gameconstants.xml, surfacefxtriggertype.xml)
-                // re-scans the enum catalog so referencing tags re-validate against the new value set —
-                // no IGameDocumentParser understands these files, so routing them through the generic
-                // path below is always a silent no-op.
-                enumSourceFileNames ??= BuildDynamicEnumSourceFileNames();
-                if (enumSourceFileNames.Contains(_fileHelper.FileSystem.Path.GetFileName(path)))
-                {
+                // And it goes on to be indexed: gameconstants.xml is a document of its own, whose values the
+                // index serves.
+                if (enumSource)
                     dynamicEnumsChanged = true;
-                    continue;
-                }
 
                 // Opened documents are kept in sync by didOpen/didChange - skip them.
                 if (_workspaceHost.TryGet(uri, out _)) continue;
+
+                // The scan's own question: a file a fresh start would not read does not enter the index
+                // because it was saved. Opening it in an editor still indexes it, through the open.
+                if (!_files.Takes(path, loaded.XmlDirectories, loaded.ScriptRoots)) continue;
 
                 if (!_fileHelper.FileSystem.File.Exists(path)) continue;
 
                 try
                 {
-                    var text = await _fileHelper.FileSystem.File.ReadAllTextAsync(path, ct);
-                    await _indexService.UpdateDocumentAsync(uri, text, 0, ct);
+                    await _indexService.UpdateFromDiskAsync(uri,
+                        token => _fileHelper.FileSystem.File.ReadAllTextAsync(path, token), ct);
                 }
                 catch (Exception ex)
                 {
@@ -226,31 +250,78 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (archivesChanged)
             _archives.Invalidate();
         if (changedAssets is not null)
+        {
             _previewAssets.Forget(changedAssets);
+            // What the checks read of a model or clip - its textures, a clip's bones - is cached by name.
+            foreach (var cache in _fileCaches)
+                cache.Forget(changedAssets);
+        }
 
         // Run after the bulk scope has closed so the reload's own indexing (and its project-cache
         // snapshots, which read Current after their inner scope) see the merged index rather than
         // still-deferred operations.
-        if (projectChanged)
+        //
+        // The full reload re-resolves the configuration and re-runs every catalog (assets, dynamic
+        // enums, model bones, localisation) - the scoped reloads below would be redundant work
+        // against the outdated configuration. A project file that holds what was loaded reloads
+        // nothing, and the scoped reloads then run as for any other notification.
+        if (await ReloadedAsync(loadOrderChanged, projectFiles, ct))
         {
-            // The full reload re-resolves the configuration and re-runs every catalog (assets,
-            // dynamic enums, model bones, localisation) - the scoped reloads below would be
-            // redundant work against the outdated configuration.
-            await _reloadService.ReloadAsync(ct);
-            ConvertChangedModels(changedAssets);
+            Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
             return;
         }
 
+        var config = _reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty;
         if (assetsChanged)
-            _indexer.ApplyAssetCatalog(_reloadService.LastWorkspaceConfig ?? WorkspaceConfiguration.Empty);
+            Attempt("apply the asset catalog", () => _indexer.ApplyAssetCatalog(config));
+
+        // The bones, parts, proxies and textures the checks read come from the model catalog, which only a
+        // full reload rebuilt: a changed model is read again on its own.
+        if (changedAssets is not null)
+            Attempt("read the changed models again", () => _indexer.RefreshModels(changedAssets, config));
 
         if (dynamicEnumsChanged)
-            _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []);
+            Attempt("apply the dynamic enum catalog",
+                () => _indexer.ApplyDynamicEnumCatalog(_reloadService.LastWorkspaceConfig?.XmlDirectories ?? []));
 
         if (localisationTextChanged)
             await _reloadService.ReloadLocalisationAsync(ct);
 
-        ConvertChangedModels(changedAssets);
+        Attempt("have the changed models converted again", () => ConvertChangedModels(changedAssets));
+    }
+
+    /// <summary>
+    ///     Runs the one reload a notification asks for, and says whether it ran. A change to the load
+    ///     order reloads whatever the project files hold; project files alone reload only when one of
+    ///     them no longer holds what was loaded.
+    /// </summary>
+    private async Task<bool> ReloadedAsync(bool loadOrderChanged, List<string>? projectFiles, CancellationToken ct)
+    {
+        if (loadOrderChanged)
+        {
+            await _reloadService.ReloadAsync(ct);
+            return true;
+        }
+
+        return projectFiles is not null &&
+               await _reloadService.ReloadIfProjectFilesChangedAsync(projectFiles, ct);
+    }
+
+    /// <summary>
+    ///     Runs one step of the replay under the guard the index update of a single file has: a step
+    ///     that fails is logged, and the steps after it still run. An unreadable model folder would
+    ///     otherwise leave the enum catalog, the texts and the preview's conversion as they were.
+    /// </summary>
+    private void Attempt(string step, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to {Step} after a watched-file change", step);
+        }
     }
 
     /// <summary>
@@ -263,7 +334,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             _previewCache.FilesChanged(changedAssets);
     }
 
-    // Matches by filename only, same as DynamicEnumCatalogBuilder.Apply's file search —
+    // Matches by filename only, same as DynamicEnumCatalogBuilder.Apply's file search -
     // the schema's SourceFile carries an optional "$Element" anchor that isn't part of the path.
     private HashSet<string> BuildDynamicEnumSourceFileNames()
     {
@@ -273,10 +344,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
             if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-            var filePath = anchorIdx >= 0 ? sourceFile[..anchorIdx] : sourceFile;
-            names.Add(_fileHelper.FileSystem.Path.GetFileName(filePath.Replace('/', '\\')));
+            names.Add(enumDef.SourceFileName!);
         }
 
         return names;
@@ -294,8 +362,7 @@ public sealed class GameDidChangeWatchedFilesHandler : DidChangeWatchedFilesHand
         if (string.IsNullOrEmpty(directory)) return false;
 
         var directoryUri = _fileHelper.PathToFileUri(directory).TrimEnd('/');
-        return textRoots.Any(root => string.Equals(
-            _fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri, StringComparison.Ordinal));
+        return textRoots.Any(root => DocumentUris.Same(_fileHelper.PathToFileUri(root).TrimEnd('/'), directoryUri));
     }
 
     // Whether a change moves which files the game loads or which copy it opens: an edited registry

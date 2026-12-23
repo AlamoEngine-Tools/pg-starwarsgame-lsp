@@ -38,6 +38,7 @@ function serverNamed(name: string): LspGateway {
     return new LspGateway(() => ({
         sendRequest: <T>(method: string) =>
             Promise.resolve(`${name}:${method}` as T),
+        sendNotification: () => Promise.resolve(),
     }));
 }
 

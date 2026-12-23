@@ -49,7 +49,7 @@ public sealed class XmlCodeActionProviderRegistrationTest
     [Fact]
     public void Registered_provider_count_is_locked()
     {
-        // 5 → 6: SuppressDiagnosticCodeActionProvider added - offers the four suppression scopes
+        // 5 -> 6: SuppressDiagnosticCodeActionProvider added - offers the four suppression scopes
         // from #66 on any diagnostic carrying an id.
         // 6 -> 7: EngineRepairCodeActionProvider added - applies the correction the ENGINE makes at
         // load, for the repairs that land on a different tag than the one reported (turning off a

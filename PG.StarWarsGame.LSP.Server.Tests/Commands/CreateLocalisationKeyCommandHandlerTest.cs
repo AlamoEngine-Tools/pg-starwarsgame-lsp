@@ -256,7 +256,6 @@ public sealed class CreateLocalisationKeyCommandHandlerTest
     private sealed class SpyReloadService2 : IModProjectReloadService
     {
         public bool WasReloaded { get; private set; }
-        public IReadOnlyList<string>? LastAssetRoots => null;
         public WorkspaceConfiguration? LastWorkspaceConfig => null;
         public IReadOnlyList<string>? LastWorkspaceRoots => null;
 

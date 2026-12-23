@@ -35,9 +35,9 @@ export function useParticleTransport(
         const step = particleStep(runRef.current, verb);
 
         if (step.viewport === "stop") {
-            viewportRef.current?.stopParticles();
+            viewportRef.current?.particles.stopParticles();
         } else if (step.viewport === "restart") {
-            viewportRef.current?.restartParticles();
+            viewportRef.current?.particles.restartParticles();
         }
 
         runRef.current = step.run;

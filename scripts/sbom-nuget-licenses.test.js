@@ -97,6 +97,21 @@ test('the cache folder is found by lower-case id and version', {skip}, () => {
     assert.equal(byName(r.doc, 'Mixed.Case').licenseDeclared, 'BSD-3-Clause');
 });
 
+// A licence asks that its copyright notice travels with its text. The package names the line in its
+// .nuspec; the notices inside the VSIX are written from this SBOM and take it from here.
+test('the copyright line of a package becomes its copyright text, and one without stays as it was', {skip}, () => {
+    const fx = fixture([{...entry('With.Line', '1.0.0'), copyrightText: 'NOASSERTION'}, {...entry('Without.Line', '1.0.0'), copyrightText: 'NOASSERTION'},
+        {...entry('No.License', '1.0.0'), copyrightText: 'NOASSERTION'}]);
+    cachePackage(fx, 'With.Line', '1.0.0', '<license type="expression">MIT</license>\n    <copyright>  Copyright (c) 2026 Some Author  </copyright>');
+    cachePackage(fx, 'Without.Line', '1.0.0', '<license type="expression">MIT</license>');
+    cachePackage(fx, 'No.License', '1.0.0', '<copyright>Some Author</copyright>');
+    const r = run(fx);
+    assert.equal(r.status, 0, r.out);
+    assert.equal(byName(r.doc, 'With.Line').copyrightText, 'Copyright (c) 2026 Some Author');
+    assert.equal(byName(r.doc, 'Without.Line').copyrightText, 'NOASSERTION');
+    assert.equal(byName(r.doc, 'No.License').copyrightText, 'Some Author');
+});
+
 test('a licence file becomes a LicenseRef carrying the file text', {skip}, () => {
     const fx = fixture([entry('File.Licensed', '4.5.6')]);
     cachePackage(fx, 'File.Licensed', '4.5.6', '<license type="file">docs/LICENSE.txt</license>', {

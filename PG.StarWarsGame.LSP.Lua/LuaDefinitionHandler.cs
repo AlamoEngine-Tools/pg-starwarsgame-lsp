@@ -103,8 +103,7 @@ public sealed class LuaDefinitionHandler : DefinitionHandlerBase
             return Task.FromResult<LocationOrLocationLinks?>(
                 new LocationOrLocationLinks(new LocationOrLocationLink(stateLink)));
 
-        var resolved = TryResolveRequireAtPosition(parsed.Tree.GetRoot(), line, character, index.Documents, _fileHelper,
-            uri);
+        var resolved = TryResolveRequireAtPosition(parsed.Tree.GetRoot(), line, character, index.Documents);
         if (resolved is null)
             return Task.FromResult<LocationOrLocationLinks?>(null);
 
@@ -177,9 +176,9 @@ public sealed class LuaDefinitionHandler : DefinitionHandlerBase
             .ToList();
     }
 
-    private static (string Target, LspRange Origin)? TryResolveRequireAtPosition(
-        SyntaxNode root, int line, int character,
-        IReadOnlyDictionary<string, DocumentIndex> documents, IFileHelper fileHelper, string callerUri)
+    private static (string Target, LspRange Origin)? TryResolveRequireAtPosition(SyntaxNode root, int line,
+        int character,
+        IReadOnlyDictionary<string, DocumentIndex> documents)
     {
         var found = LuaRequireCallLocator.TryFindAt(root, line, character);
         if (found is null)

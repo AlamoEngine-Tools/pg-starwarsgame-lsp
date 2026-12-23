@@ -15,14 +15,32 @@ import {
 } from "../protocol.js";
 import { closeAll, inNewestWebview } from "./storyGraph.js";
 
+/** Whether the extension's status item says how far the validation of the workspace is. */
+async function validationShown(): Promise<boolean> {
+    const texts: string[] = await browser.execute(() =>
+        Array.from(document.querySelectorAll(".statusbar-item")).map((item) => (item.textContent ?? "").trim()),
+    );
+    return texts.some((text) => /EaWEdit: Validating \d+ of \d+ files/.test(text));
+}
+
 describe("SET-15", () => {
     before(async () => {
         await serverReady();
     });
 
-    it("re-validates the workspace with no error", async () => {
+    // The command answers once the validation has started, so the status item is all that says it runs.
+    it("re-validates the workspace with no error, and shows that it runs", async () => {
         await browser.executeWorkbench((vscode) => vscode.commands.executeCommand("aet-eaw-edit.lsp.revalidateWorkspace"));
-        await browser.pause(3_000);
+        await browser.waitUntil(validationShown, {
+            timeout: 30_000,
+            interval: 100,
+            timeoutMsg: "The status bar never showed the validation of the workspace",
+        });
+        await browser.waitUntil(async () => !(await validationShown()), {
+            timeout: 240_000,
+            interval: 1000,
+            timeoutMsg: "The validation of the workspace stayed in the status bar",
+        });
         expect((await notifications()).filter((n) => n.type === "error")).toEqual([]);
     });
 
@@ -67,7 +85,7 @@ describe("SET-15", () => {
         await closeAll();
     });
 
-    it("starts the server again on Force LSP Startup", async () => {
+    it("starts the server again on Force Start", async () => {
         const starts = serverStarts();
         await command("aet-eaw-edit.lsp.debug.forceStartup");
         await browser.waitUntil(async () => serverStarts() > starts, { timeout: 60_000, timeoutMsg: "No restart" });
@@ -87,10 +105,10 @@ describe("SET-15", () => {
         await browser.waitUntil(
             async () => {
                 const seen = await statusHistory();
-                const indexing = seen.indexOf("EaWEdit LSP: Indexing symbols...");
-                return indexing >= 0 && seen.slice(indexing + 1).includes("EaWEdit LSP");
+                const reading = seen.indexOf("EaWEdit: Reading project files...");
+                return reading >= 0 && seen.slice(reading + 1).includes("EaWEdit");
             },
-            { timeout: 60_000, timeoutMsg: "The status did not go through Indexing symbols... and back" },
+            { timeout: 60_000, timeoutMsg: "The status did not go through Reading project files... and back" },
         );
         await serverReady();
     });

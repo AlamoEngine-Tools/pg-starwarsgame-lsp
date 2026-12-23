@@ -15,6 +15,8 @@
 import * as l10n from "@vscode/l10n";
 
 import type {
+    NotificationMethod,
+    NotificationParams,
     ParamlessMethod,
     RequestMethod,
     RequestParams,
@@ -33,7 +35,7 @@ export type LspFailure =
  * What a call produced.
  *
  * A result object rather than `T | undefined` because the callers genuinely act on the difference:
- * a graph panel with no server posts "LSP server is not running" into its webview, while one whose
+ * a graph panel with no server posts that EaWEdit is not running into its webview, while one whose
  * request failed posts the failure. Collapsing both to `undefined` is what let those two cases
  * drift apart in the first place.
  */
@@ -55,11 +57,20 @@ export interface LspMessageSink {
 /** The slice of `LanguageClient` this needs - so a test can supply a function. */
 export interface LspRequestSender {
     sendRequest<T>(method: string, params: unknown): Promise<T>;
+
+    sendNotification(method: string, params: unknown): Promise<void>;
 }
 
-/** What a request says while no server runs. Read per call, so it follows the catalogue. */
+/**
+ * What a request says while no server runs, with the command that starts one. Read per call, so it
+ * follows the catalogue.
+ */
 export function serverNotRunning(): MessageText {
-    return sentence(l10n.t("EaWEdit LSP: Server is not running."));
+    return sentence(
+        l10n.t(
+            'EaWEdit is not running. The command "EaWEdit: Restart" starts it.',
+        ),
+    );
 }
 
 /** A failed request or command as the reader is told it, with what it was doing when there is a context. */
@@ -267,6 +278,32 @@ export class LspGateway {
         ...params: ParamsOf<M>
     ): Promise<boolean> {
         return (await this.requestRaw(method, params[0] ?? {})).ok;
+    }
+
+    /**
+     * Sends a notification: a message the protocol defines no answer for. Never throws.
+     *
+     * Not {@link notify}, which is a request whose answer nobody reads. A file change sent that way
+     * arrived only as long as the server answered a request for a method the protocol defines as a
+     * notification.
+     *
+     * @returns whether it was handed to the connection.
+     */
+    async sendNotification<M extends NotificationMethod>(
+        method: M,
+        params: NotificationParams<M>,
+    ): Promise<boolean> {
+        const client = this._resolve();
+        if (client === undefined) {
+            return false;
+        }
+
+        try {
+            await client.sendNotification(method, params);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**

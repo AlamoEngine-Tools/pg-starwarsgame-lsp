@@ -6,6 +6,7 @@
 // answer.
 
 import type { LspGateway } from "./lsp/lspGateway";
+import { logLine } from "./log";
 import { transferPayload, type TransferPayload } from "./previewTransfer";
 
 export interface SoundBytes extends TransferPayload {
@@ -25,6 +26,7 @@ export async function fetchSound(
         ...(await transferPayload(
             have,
             result.ok ? result.value : { error: result.message },
+            logLine,
         )),
     };
 }

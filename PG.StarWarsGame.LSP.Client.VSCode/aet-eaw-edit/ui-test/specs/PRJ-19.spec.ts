@@ -32,7 +32,7 @@ describe("PRJ-19", () => {
         const finding = await findingOn(file, mod.afterLine, "aetswg-006-0012");
         expect(finding.message).toContain("<Zzq_Not_A_Tag> is not a known SpaceUnit tag.");
         expect(finding.source).toBe(`aetswg (${mod.leaf})`);
-        expect(finding.related).toContain(`Layer - ${mod.dependency}`);
+        expect(finding.related).toContain(`Dependency - ${mod.dependency}`);
         await revertAndClose(file);
     });
 

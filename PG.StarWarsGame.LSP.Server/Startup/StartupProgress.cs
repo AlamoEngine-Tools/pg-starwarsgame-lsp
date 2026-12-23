@@ -46,7 +46,8 @@ public sealed class StartupProgress : IStartupProgress
     public void Complete()
     {
         var observer = Observer();
-        observer?.OnNext(new WorkDoneProgressReport { Message = "Ready", Percentage = 100 });
+        observer?.OnNext(new WorkDoneProgressReport
+            { Message = _messages.Format("StartupProgress_Ready"), Percentage = 100 });
         observer?.Dispose();
     }
 
@@ -67,8 +68,8 @@ public sealed class StartupProgress : IStartupProgress
         var createTask = _workDone.Create(
             new WorkDoneProgressBegin
             {
-                Title = _messages.Format("StartupProgress_StarWarsLSPStarting"),
-                Message = "Initialising...",
+                Title = _messages.Format("StartupProgress_Title"),
+                Message = _messages.Format("StartupProgress_Initialising"),
                 Cancellable = false,
                 Percentage = 0
             },

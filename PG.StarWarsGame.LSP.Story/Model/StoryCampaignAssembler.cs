@@ -29,7 +29,7 @@ public sealed record StoryCampaignModel(
     public IReadOnlyList<string> LuaScripts { get; init; } = [];
 
     /// <summary>
-    ///     Tactical plot manifest file (chain-scanner-canonical) → document URIs of the threads
+    ///     Tactical plot manifest file (chain-scanner-canonical) -> document URIs of the threads
     ///     it includes. Drives <see cref="StoryGraphBuilder" />'s tactical-entry edges.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlySet<string>> TacticalManifestThreads { get; init; } =
@@ -59,7 +59,7 @@ public sealed record StoryCampaignModel(
 
 /// <summary>
 ///     Assembles one campaign faction's model from the chain scan associations: that faction's
-///     plot manifest → threads, recursing through tactical plot references. A thread is suspended
+///     plot manifest -> threads, recursing through tactical plot references. A thread is suspended
 ///     when no manifest in THAT faction's closure lists it as <c>Active_Plot</c>. Thread content
 ///     comes through the given reader (open-buffer-first in production), so unsaved edits flow into
 ///     the model.
@@ -127,10 +127,10 @@ public sealed class StoryCampaignAssembler(ISchemaProvider schema)
         var threadSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var activeFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var luaScripts = new List<string>();
-        // Manifest file (only those reached via a tactical reference) → the raw thread files it
+        // Manifest file (only those reached via a tactical reference) -> the raw thread files it
         // lists, resolved to document URIs once threads are read below.
         var tacticalManifestThreadFiles = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        // Manifest file (tactical only) → the scripts it attaches; the faction manifest never lists
+        // Manifest file (tactical only) -> the scripts it attaches; the faction manifest never lists
         // a battle's script, so the battle carries it.
         var tacticalManifestScripts = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
 
@@ -177,7 +177,7 @@ public sealed class StoryCampaignAssembler(ISchemaProvider schema)
         var tacticalManifestThreads = tacticalManifestThreadFiles.ToDictionary(
             kvp => kvp.Key,
             kvp => (IReadOnlySet<string>)new HashSet<string>(
-                kvp.Value.Select(f => uriByThreadFile.GetValueOrDefault(f)).Where(u => u is not null)!,
+                kvp.Value.Select(uriByThreadFile.GetValueOrDefault).Where(u => u is not null)!,
                 StringComparer.Ordinal),
             StringComparer.OrdinalIgnoreCase);
 

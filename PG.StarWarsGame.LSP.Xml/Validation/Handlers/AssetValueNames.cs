@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Schema;
-using PG.StarWarsGame.LSP.Core.Xml;
 using PG.StarWarsGame.LSP.Xml.Util;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
@@ -23,7 +22,7 @@ internal static class AssetValueNames
     private const string UnusedSlotMarker = "NOT_USED";
 
     /// <summary>Whether the tag's type lets its value hold several names.</summary>
-    public static bool IsListValued(XmlValueType valueType)
+    private static bool IsListValued(XmlValueType valueType)
     {
         return valueType is XmlValueType.NameReferenceList or XmlValueType.TypeReferenceList
             or XmlValueType.GameObjectTypeReferenceList;
@@ -98,7 +97,7 @@ internal static class AssetValueNames
         if (!IsListValued(fact.Tag.ValueType))
             return result;
 
-        var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+        var (line, column) = fact.PositionOf(offset);
         return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = length };
     }
 }

@@ -81,7 +81,7 @@ describe("PRJ-14", () => {
         }, gamma);
         await browser.pause(5_000);
         expect(linesSince(start).filter((l) => l.includes("Starting LSP server")).length).toBe(before);
-        expect(await lspStatus()).toBe("$(check) EaWEdit LSP: 2 projects ready");
+        expect(await lspStatus()).toBe("$(check) EaWEdit: 2 projects ready");
     });
 
     it("takes a project file and a restart setting arriving together one after the other", async () => {
@@ -108,7 +108,7 @@ describe("PRJ-14", () => {
         );
         await projectsReady(3);
         await browser.pause(10_000);
-        expect(await lspStatus()).toBe("$(check) EaWEdit LSP: 3 projects ready");
+        expect(await lspStatus()).toBe("$(check) EaWEdit: 3 projects ready");
 
         // No server started while the restart was still stopping the old ones: every start after
         // the restart line comes after the line that says the stop is over.

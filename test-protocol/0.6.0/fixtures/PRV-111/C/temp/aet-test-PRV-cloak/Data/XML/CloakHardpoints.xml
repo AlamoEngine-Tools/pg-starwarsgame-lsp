@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<HardPoints>
+<!-- A model of its own on the hull: a stealth hides it, a Force cloak leaves it drawn. -->
+<HardPoint Name="HP_Prv_Cloak_Gun">
+<Type>HARD_POINT_WEAPON_LASER</Type>
+<Is_Targetable>Yes</Is_Targetable>
+<Is_Destroyable>Yes</Is_Destroyable>
+<Health>100.0</Health>
+<Model_To_Attach>Prv_cloak_gun.alo</Model_To_Attach>
+<Attachment_Bone>HP_Lft_TB_Bone</Attachment_Bone>
+<Damage_Decal>HP_Lft_TB_Blast</Damage_Decal>
+</HardPoint>
+</HardPoints>

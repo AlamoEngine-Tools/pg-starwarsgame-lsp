@@ -57,6 +57,18 @@ public sealed class EaWXmlContextTest
         Assert.True(ctx.IsEaWXmlFile(uri));
     }
 
+    // \\server\share is file://server/share, with two slashes where a drive has three. Taken for no file
+    // at all, a project on a network share had none of its XML read.
+    [Fact]
+    public void IsEaWXmlFile_FileOnANetworkShare_ReturnsTrue()
+    {
+        var ctx = Build();
+        ctx.AddDirectory("//server/share/mod/data/xml");
+
+        Assert.True(ctx.IsEaWXmlFile("file://server/share/mod/data/xml/units/foo.xml"));
+        Assert.False(ctx.IsEaWXmlFile("file://other/share/mod/data/xml/units/foo.xml"));
+    }
+
     [Fact]
     public void IsEaWXmlFile_FileOutsideRegisteredDirectory_ReturnsFalse()
     {

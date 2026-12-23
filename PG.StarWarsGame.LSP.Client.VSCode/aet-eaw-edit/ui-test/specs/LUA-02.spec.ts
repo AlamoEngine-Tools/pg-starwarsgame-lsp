@@ -34,7 +34,7 @@ describe("LUA-02", () => {
         // Read as the Settings editor renders it: its markdown's code spans and paragraph break as plain text.
         const shown = (nls[description.slice(1, -1)] ?? description).replace(/`/g, "").replace(/\s+/g, " ");
         expect(shown).toBe(
-            "Path to an emmylua_ls executable to run instead of the Lua analyzer bundled with the extension. Empty, the bundled analyzer runs. A change restarts the server.",
+            "Path to an emmylua_ls executable to run instead of the Lua analyzer bundled with the extension. Empty, the bundled analyzer runs. A change restarts EaWEdit.",
         );
     });
 

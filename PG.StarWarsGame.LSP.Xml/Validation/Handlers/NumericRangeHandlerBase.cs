@@ -38,10 +38,9 @@ public abstract class NumericRangeHandlerBase : XmlDiagnosticsHandler<XmlTagValu
     protected virtual bool MaximumInclusive => true;
 
     /// <summary>
-    ///     The rule as a sentence fragment, phrased as the engine phrases it, completing
-    ///     "&lt;Tag&gt; ...".
+    ///     The catalogue key of what the value must be, phrased as the engine phrases it - "must be
+    ///     greater than zero".
     /// </summary>
-    /// <summary>The catalogue key of what the value must be - "must be greater than zero".</summary>
     protected abstract string ExpectationKey { get; }
 
     /// <summary>
@@ -49,7 +48,7 @@ public abstract class NumericRangeHandlerBase : XmlDiagnosticsHandler<XmlTagValu
     ///     here comes from a message the engine prints while refusing to load the value, so that is
     ///     the default.
     /// </summary>
-    protected virtual string ConsequenceKey => "NumericRangeHandlerBase_Consequence";
+    private const string ConsequenceKey = "NumericRangeHandlerBase_Consequence";
 
     /// <summary>What a value under <see cref="Minimum" /> costs the author.</summary>
     /// <remarks>

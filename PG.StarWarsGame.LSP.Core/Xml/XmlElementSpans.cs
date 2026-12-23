@@ -143,8 +143,8 @@ public sealed class XmlElementSpans
         return i - from;
     }
 
-    // Offset just past the '>' closing the tag at 'at', honouring quoted attribute values.
-    private static int TagEnd(string text, int at)
+    /// <summary>The offset just past the <c>&gt;</c> that closes the tag at <paramref name="at" />, honouring quoted attribute values.</summary>
+    public static int TagEnd(string text, int at)
     {
         var quote = '\0';
         for (var i = at + 1; i < text.Length; i++)

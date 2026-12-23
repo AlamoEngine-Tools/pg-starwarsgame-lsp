@@ -7,6 +7,7 @@ using PG.StarWarsGame.LSP.Assets.Projection;
 using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
+using PG.StarWarsGame.LSP.Core.Workspace;
 
 namespace PG.StarWarsGame.LSP.Server.Indexing;
 
@@ -39,8 +40,6 @@ public sealed class DynamicEnumCatalogBuilder
     /// </summary>
     public void Apply(IReadOnlyList<string> xmlRoots)
     {
-        var sep = _fileHelper.FileSystem.Path.DirectorySeparatorChar;
-
         // Filename-only search across every xml root, recursing into subdirectories. Collect the
         // wanted filenames up front and walk each root ONCE, instead of one recursive directory
         // walk per enum source file per root. Roots are iterated in reverse so the highest-rank
@@ -51,9 +50,8 @@ public sealed class DynamicEnumCatalogBuilder
         {
             if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
                 continue;
-            var anchorIdx = enumDef.SourceFile.IndexOf('$');
-            var filePath = anchorIdx >= 0 ? enumDef.SourceFile[..anchorIdx] : enumDef.SourceFile;
-            wantedFileNames.Add(_fileHelper.FileSystem.Path.GetFileName(filePath.Replace('/', sep)));
+
+            wantedFileNames.Add(enumDef.SourceFileName!);
         }
 
         var diskPathByFileName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -75,7 +73,7 @@ public sealed class DynamicEnumCatalogBuilder
         var resolvedFiles = new Dictionary<string, (string DiskPath, string Content)>(
             StringComparer.OrdinalIgnoreCase);
 
-        var (workspace, _) = DynamicEnumExtractor.Extract(_schema, FileReader);
+        var workspace = DynamicEnumExtractor.Extract(_schema, FileReader);
 
         // Build per-value file locations for both plain-file and $anchor format enums.
         var defsBuilder =
@@ -87,18 +85,14 @@ public sealed class DynamicEnumCatalogBuilder
             if (enumDef.Kind != EnumKind.DynamicXml || string.IsNullOrEmpty(enumDef.SourceFile))
                 continue;
 
-            var sourceFile = enumDef.SourceFile;
-            var anchorIdx = sourceFile.IndexOf('$');
-            var filePath = anchorIdx >= 0 ? sourceFile[..anchorIdx] : sourceFile;
-
-            if (!resolvedFiles.TryGetValue(filePath, out var resolved))
+            if (!resolvedFiles.TryGetValue(enumDef.SourcePath!, out var resolved))
                 continue;
 
             var fileUri = _fileHelper.PathToFileUri(resolved.DiskPath);
 
-            var locations = anchorIdx >= 0
+            var locations = enumDef.SourceAnchor is { } anchor
                 ? DynamicEnumExtractor.ParseElementTextWithLocations(
-                    resolved.Content, sourceFile[(anchorIdx + 1)..], fileUri)
+                    resolved.Content, anchor, fileUri)
                 : DynamicEnumExtractor.ParseEnumDefinitionFileWithLocations(
                     resolved.Content, fileUri);
 
@@ -120,15 +114,13 @@ public sealed class DynamicEnumCatalogBuilder
         _indexService.ApplyWorkspaceEnumValueDefinitions(defsBuilder.ToImmutable());
         return;
 
-        string? FileReader(string sourceFile)
+        // Handed the source's path, its anchor already cut off.
+        string? FileReader(string filePath)
         {
-            var filePath = sourceFile.Contains('$') ? sourceFile[..sourceFile.IndexOf('$')] : sourceFile;
-
             if (resolvedFiles.TryGetValue(filePath, out var cached))
                 return cached.Content;
 
-            var fileName = _fileHelper.FileSystem.Path.GetFileName(filePath.Replace('/', sep));
-            if (!diskPathByFileName.TryGetValue(fileName, out var match))
+            if (!diskPathByFileName.TryGetValue(GamePaths.FileName(filePath), out var match))
                 return null;
 
             try

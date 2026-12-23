@@ -41,7 +41,7 @@ public sealed class WorkspaceIndexerTest
                 new RegistryWalkStore(), NullLogger<MetafileRegistrar>.Instance),
             new DocumentIndexer(fh, svc, new NullProjectIndexCache(), new ParseableFiles(fh, [], ctx),
                 new IndexFingerprints(schema, new LuaApiSchemaProvider([]), registry, fh),
-                NullLogger<DocumentIndexer>.Instance),
+                NullLogger<DocumentIndexer>.Instance, new FakeGameWorkspaceHost()),
             new AssetCatalogBuilder(fh, svc, new FakeLspConfigurationProvider(), NoMegEntries.Instance,
                 NoMegaTextureNames.Instance,
                 new MegArchiveLoadOrder(fh), NullLogger<AssetCatalogBuilder>.Instance),

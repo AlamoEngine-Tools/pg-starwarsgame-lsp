@@ -19,6 +19,10 @@ import {
 const debugServer = path.join(repo, "PG.StarWarsGame.LSP.Server", "bin", "Debug", "net10.0", "PG.StarWarsGame.LSP.Server.exe");
 // The version the client expects is its own release's, bumped with it.
 const expected: string = readJson(path.join(client, "package.json")).version;
+// The warning of a version that differs. The Debug server's differs only between a bump of the one and of the
+// other, so the catalogue is asked for the text as well: a reworded one would else go unseen here.
+const DIFFERS =
+    'EaWEdit: The configured executable is version {0}, not the expected {1}. Clearing "aet-eaw-edit.lsp.executable" runs the bundled one.';
 
 describe("SET-20", () => {
     before(async () => {
@@ -27,10 +31,10 @@ describe("SET-20", () => {
 
     it("traces messages from the moment the setting changes", async () => {
         await setSettings({ "aet-eaw-edit.lsp.debug.trace.server": "messages" });
-        const before = (outputChannels().get("EaWEdit LSP Trace") ?? "").length;
+        const before = (outputChannels().get("EaWEdit Trace") ?? "").length;
         await openFile(path.join(eaw, "Data", "XML", "Spaceunitscorvettes.xml"));
         await browser.waitUntil(
-            async () => (outputChannels().get("EaWEdit LSP Trace") ?? "").slice(before).includes("textDocument/didOpen"),
+            async () => (outputChannels().get("EaWEdit Trace") ?? "").slice(before).includes("textDocument/didOpen"),
             { timeout: 30_000, timeoutMsg: "No didOpen in the trace" },
         );
     });
@@ -55,8 +59,9 @@ describe("SET-20", () => {
         await serverReady();
         const reported = (await logLine(/Server version reported: /)).split("Server version reported: ").at(-1)!.trim();
         await browser.pause(3_000);
-        const warned = (await notifications()).some((n) => n.message.startsWith(`EaWEdit: Server version ${reported} does not match`));
-        expect(warned).toBe(reported !== expected);
+        expect(Object.keys(readJson(path.join(client, "l10n", "bundle.l10n.json")))).toContain(DIFFERS);
+        const warning = DIFFERS.replace("{0}", reported).replace("{1}", expected);
+        expect((await notifications()).some((n) => n.message === warning)).toBe(reported !== expected);
     });
 
     after(async () => {

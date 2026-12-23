@@ -1,20 +1,23 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using JetBrains.Annotations;
+
 namespace PG.StarWarsGame.LSP.Core.Schema;
 
 /// <summary>Mirrors Petroglyph's internal XML value-type map.</summary>
+[PublicAPI]
 public enum XmlValueType
 {
     Boolean = 0,
 
-    /// <summary>Small integer audio parameter (Priority, Pitch, Pan values); valid range roughly 0–140.</summary>
+    /// <summary>Small integer audio parameter (Priority, Pitch, Pan values); valid range roughly 0-140.</summary>
     AudioParamInt = 2,
 
     /// <summary>Small integer audio parameter (play count, max concurrent instances; -1 = unlimited).</summary>
     SfxCount = 3,
 
-    /// <summary>Integer percentage 0–100 used for audio volume and probability fields.</summary>
+    /// <summary>Integer percentage 0-100 used for audio volume and probability fields.</summary>
     SfxPercentage = 4,
 
     /// <summary>Non-negative integer (tech levels, font sizes, frame counts).</summary>
@@ -52,7 +55,7 @@ public enum XmlValueType
     /// <summary>Space-separated list of 3D float vectors (e.g., Squadron_Offsets, Bombardment_Lighting_Color_List).</summary>
     FloatVector3List = 20,
 
-    /// <summary>UV texture channel index (expected range 0–3).</summary>
+    /// <summary>UV texture channel index (expected range 0-3).</summary>
     UvSlotIndex = 21,
 
     // Canonical spelling of the schema's type code; this enum is never renamed (CLAUDE.md).
@@ -210,7 +213,7 @@ public enum XmlValueType
 
     /// <summary>
     ///     Ability sub-object list (engine internal: AbilitySubObjectList). Contains heterogeneous named child elements
-    ///     whose tag name is the ability class (snake_case → PascalCase schema type, e.g. Lucky_Shot_Attack_Ability →
+    ///     whose tag name is the ability class (snake_case -> PascalCase schema type, e.g. Lucky_Shot_Attack_Ability ->
     ///     LuckyShotAttackAbility). Each child's Name attribute is indexed as a GameSymbol.
     /// </summary>
     AbilityDefinitionSubObjectList = 56,

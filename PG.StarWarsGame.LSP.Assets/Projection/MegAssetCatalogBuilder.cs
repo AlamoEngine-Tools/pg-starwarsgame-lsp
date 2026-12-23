@@ -106,7 +106,7 @@ public static class MegAssetCatalogBuilder
             if (ext.Equals(".mtd", StringComparison.OrdinalIgnoreCase))
             {
                 if (extractMtdIcons is not null)
-                    TryExtractMtdIcons(normalized, openEntry, extractMtdIcons, assetBuilder);
+                    TryExtractMtdIcons(normalized, openEntry, extractMtdIcons, assetBuilder, logger);
                 continue;
             }
 
@@ -122,10 +122,10 @@ public static class MegAssetCatalogBuilder
 
             if (!ext.Equals(".alo", StringComparison.OrdinalIgnoreCase)) continue;
 
-            TryExtractBones(normalized, openEntry, extractBones, bonesBuilder);
+            TryExtractBones(normalized, openEntry, extractBones, bonesBuilder, logger);
             if (extractTextures is not null)
                 TryExtractTextures(normalized, openEntry, extractTextures, texturesBuilder, particleBuilder,
-                    proxiesBuilder, partsBuilder);
+                    proxiesBuilder, partsBuilder, logger);
         }
 
         // Merge loose files on top (workspace loose files may extend the MEG catalog).
@@ -134,7 +134,7 @@ public static class MegAssetCatalogBuilder
             assetBuilder.Add(path);
 
         if (extractMtdIcons is not null)
-            AddLooseMtdIconNames(looseFileSystem, gameRootPath, extractMtdIcons, assetBuilder);
+            AddLooseMtdIconNames(looseFileSystem, gameRootPath, extractMtdIcons, assetBuilder, logger);
 
         return (assetBuilder.ToImmutable(),
             bonesBuilder.ToImmutableDictionary(
@@ -187,7 +187,8 @@ public static class MegAssetCatalogBuilder
         string normalizedMtdPath,
         Func<string, Stream?> openEntry,
         Func<Stream, IEnumerable<string>> extractIcons,
-        ImmutableHashSet<string>.Builder assetBuilder)
+        ImmutableHashSet<string>.Builder assetBuilder,
+        ILogger logger)
     {
         try
         {
@@ -195,9 +196,10 @@ public static class MegAssetCatalogBuilder
             if (stream is null) return;
             AddMtdIconNames(stream, extractIcons, assetBuilder);
         }
-        catch
+        catch (Exception ex)
         {
-            /* skip corrupt/unreadable MTD entries */
+            // A corrupt or unreadable entry must not end the build; the log says which one it was.
+            logger.LogDebug(ex, "Skipped the mega texture '{Path}': it could not be read", normalizedMtdPath);
         }
     }
 
@@ -206,7 +208,8 @@ public static class MegAssetCatalogBuilder
         IFileSystem looseFileSystem,
         string gameRootPath,
         Func<Stream, IEnumerable<string>> extractIcons,
-        ImmutableHashSet<string>.Builder assetBuilder)
+        ImmutableHashSet<string>.Builder assetBuilder,
+        ILogger logger)
     {
         var root = looseFileSystem.Path.GetFullPath(gameRootPath);
         if (!looseFileSystem.Directory.Exists(root)) return;
@@ -221,9 +224,10 @@ public static class MegAssetCatalogBuilder
                 using var stream = looseFileSystem.File.OpenRead(mtdFile);
                 AddMtdIconNames(stream, extractIcons, assetBuilder);
             }
-            catch
+            catch (Exception ex)
             {
-                /* skip corrupt/unreadable loose MTD files */
+                // A corrupt or unreadable loose file must not end the build either.
+                logger.LogDebug(ex, "Skipped the mega texture '{Path}': it could not be read", mtdFile);
             }
         }
     }
@@ -253,7 +257,8 @@ public static class MegAssetCatalogBuilder
         Dictionary<string, ImmutableArray<string>> texturesBuilder,
         ImmutableHashSet<string>.Builder particleBuilder,
         ImmutableDictionary<string, ImmutableArray<string>>.Builder proxiesBuilder,
-        ImmutableDictionary<string, ImmutableArray<ModelPart>>.Builder partsBuilder)
+        ImmutableDictionary<string, ImmutableArray<ModelPart>>.Builder partsBuilder,
+        ILogger logger)
     {
         try
         {
@@ -272,9 +277,11 @@ public static class MegAssetCatalogBuilder
             if (scan.Parts is { } parts) partsBuilder[key] = [.. parts];
             else partsBuilder.Remove(key);
         }
-        catch
+        catch (Exception ex)
         {
             // Corrupt or unsupported files must not abort the build.
+            logger.LogDebug(ex, "Skipped the textures and parts of model '{Path}': it could not be read",
+                normalizedPath);
         }
     }
 
@@ -282,7 +289,8 @@ public static class MegAssetCatalogBuilder
         string normalizedPath,
         Func<string, Stream?> openEntry,
         Func<Stream, IReadOnlyList<string>> extractBones,
-        Dictionary<string, ImmutableArray<string>> bonesBuilder)
+        Dictionary<string, ImmutableArray<string>> bonesBuilder,
+        ILogger logger)
     {
         try
         {
@@ -294,9 +302,10 @@ public static class MegAssetCatalogBuilder
                 // by name across the VFS. Later archives override earlier ones at the same filename.
                 bonesBuilder[ModelBoneKey.From(normalizedPath)] = [.. bones];
         }
-        catch
+        catch (Exception ex)
         {
-            // Silently skip models that fail to load - corrupt/unsupported files should not abort the build.
+            // Models that fail to load are skipped: a corrupt or unsupported file must not abort the build.
+            logger.LogDebug(ex, "Skipped the bones of model '{Path}': it could not be read", normalizedPath);
         }
     }
 }

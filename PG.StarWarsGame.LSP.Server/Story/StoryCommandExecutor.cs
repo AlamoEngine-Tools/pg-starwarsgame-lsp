@@ -43,26 +43,37 @@ internal sealed record StoryFileEdit(
 /// <summary>
 ///     Turns a story editor command envelope into text edits, validated against the campaign model,
 ///     without touching the workspace. Shared by <see cref="ExecuteStoryCommandHandler" /> (one
-///     command → one applyEdit) and the batch endpoints (many commands composed over an in-memory
+///     command -> one applyEdit) and the batch endpoints (many commands composed over an in-memory
 ///     <see cref="WorkingTextSet" /> before a single applyEdit or an in-memory validation run).
 ///     Reads document text through the working set, so a command in a batch sees the results of the
 ///     commands before it. The writer is deliberately dumb; existence checks, duplicate-name rules
 ///     and read-only layer guards live here.
 /// </summary>
-internal sealed class StoryCommandExecutor(
+public sealed class StoryCommandExecutor(
     IStoryModelService modelService,
     IGameIndexService indexService,
     IDocumentTextSource textSource,
     ISchemaProvider schema,
     IFileHelper fileHelper,
     IModProjectReloadService reloadService,
-    ILogger logger,
+    ILogger<StoryCommandExecutor> logger,
     IMessageCatalog messages,
-    IStorySideNamesSource? sides = null)
+    IStorySideNamesSource sides)
 {
     /// <summary>The skeleton for a newly created plot manifest file.</summary>
     private const string ManifestFileSkeleton =
         "<?xml version=\"1.0\" ?>\n<Story_Mode_Plots>\n</Story_Mode_Plots>\n";
+
+    /// <summary>
+    ///     The answer to a command the panel built wrongly: a field it needs is missing, or its kind is
+    ///     one nothing here handles. The author filled in a form, not a request, so this is a fault of
+    ///     the tool. The answer names no field, and the log has what was wrong.
+    /// </summary>
+    private string Malformed(string kind, string detail)
+    {
+        logger.LogWarning("Story command '{Kind}' could not be applied: {Detail}", kind, detail);
+        return messages.Format("StoryCommand_CouldNotBeApplied");
+    }
 
     /// <summary>
     ///     Produces the edits for one command against the given working set, or an error message.
@@ -72,22 +83,22 @@ internal sealed class StoryCommandExecutor(
     ///     working text, so it composes cleanly) instead of the symbol-index path, whose opaque
     ///     cross-file/Lua edit can't be folded into a batch.
     /// </summary>
-    public (StoryCommandEdit? Edit, string? Error) Produce(
-        ExecuteStoryCommandParams request, StoryCampaignModel model, WorkingTextSet texts,
+    internal (StoryCommandEdit? Edit, string? Error) Produce(
+        string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts,
         bool composable = false)
     {
         return request.Kind switch
         {
-            "renameEvent" => RenameEvent(request, model, texts, composable),
+            "renameEvent" => RenameEvent(campaign, request, model, texts, composable),
             "createEvent" or "deleteEvent" or "setEventType" or "setRewardType" or "clearEventType"
                 or "clearRewardType" or "setParams" or "setPerpetual" or "setDialog" or "setBranch"
                 or "addPrereq" or "addPrereqGroup" or "addPrereqAlternatives" or "removePrereq"
                 or "retargetControlEdge" or "createTacticalAttachment"
-                => ThreadOp(request, model, texts),
+                => ThreadOp(campaign, request, model, texts),
             "createThread" or "deleteThread" or "setThreadState" or "attachLuaScript"
                 => ManifestOp(request, texts),
-            "addPlotManifest" or "removePlotManifest" => CampaignOp(request, texts),
-            _ => (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind))
+            "addPlotManifest" or "removePlotManifest" => CampaignOp(campaign, request, texts),
+            _ => (null, Malformed(request.Kind, "unknown kind"))
         };
     }
 
@@ -97,12 +108,12 @@ internal sealed class StoryCommandExecutor(
     ///     the first command that fails (nothing further is applied), or (null, null) on full
     ///     success. Renames run in composable (model-only) mode - see <see cref="Produce" />.
     /// </summary>
-    public (int? FailedIndex, string? Error) Compose(
-        StoryCampaignModel model, IReadOnlyList<ExecuteStoryCommandParams> commands, WorkingTextSet texts)
+    internal (int? FailedIndex, string? Error) Compose(
+        StoryCampaignModel model, string campaign, IReadOnlyList<StoryCommandDto> commands, WorkingTextSet texts)
     {
         for (var i = 0; i < commands.Count; i++)
         {
-            var (produced, error) = Produce(commands[i], model, texts, true);
+            var (produced, error) = Produce(campaign, commands[i], model, texts, true);
             if (error is not null) return (i, error);
 
             foreach (var file in produced!.Files)
@@ -118,10 +129,10 @@ internal sealed class StoryCommandExecutor(
     // ── Thread-file operations ───────────────────────────────────────────────
 
     private (StoryCommandEdit?, string?) ThreadOp(
-        ExecuteStoryCommandParams request, StoryCampaignModel model, WorkingTextSet texts)
+        string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.ThreadUri))
-            return (null, messages.Format("StoryCommand_CommandNeedsThreadUri"));
+            return (null, Malformed(request.Kind, "no threadUri"));
 
         var uri = fileHelper.NormalizeUri(request.ThreadUri);
         if (ReadOnlyLayerObjection(uri) is { } objection)
@@ -140,15 +151,15 @@ internal sealed class StoryCommandExecutor(
         if (request.Kind is "createEvent" or "createTacticalAttachment")
         {
             if (string.IsNullOrWhiteSpace(request.NewName))
-                return (null, messages.Format("StoryCommand_NeedsNewName", request.Kind));
+                return (null, Malformed(request.Kind, "no newName"));
             if (model.Threads.SelectMany(t => t.Events).Any(e =>
                     string.Equals(e.Name, request.NewName, StringComparison.OrdinalIgnoreCase)))
                 return (null, messages.Format("StoryCommand_NameTakenCampaignWide", request.NewName,
-                    request.Campaign));
+                    campaign));
             if (request.Kind == "createTacticalAttachment")
             {
                 if (string.IsNullOrEmpty(request.File))
-                    return (null, messages.Format("StoryCommand_CreateTacticalAttachmentNeedsTacticalManifestFile"));
+                    return (null, Malformed(request.Kind, "no file (the tactical manifest)"));
                 var eventType = string.Equals(request.Value, "space", StringComparison.OrdinalIgnoreCase)
                     ? "STORY_SPACE_TACTICAL"
                     : "STORY_LAND_TACTICAL";
@@ -172,14 +183,14 @@ internal sealed class StoryCommandExecutor(
         }
         else
         {
-            var located = LocateEvent(thread, request.EventName);
+            var located = LocateEvent(thread, request.Kind, request.EventName);
             if (located.Error is not null) return (null, located.Error);
             var storyEvent = located.Event!;
 
             switch (request.Kind)
             {
                 case "deleteEvent":
-                    edits = StoryXmlWriter.DeleteEvent(text, storyEvent);
+                    edits = StoryXmlWriter.DeleteEvent(storyEvent);
                     label = messages.Format("StoryCommand_DeleteStoryEvent", storyEvent.Name);
                     break;
                 case "setEventType":
@@ -191,11 +202,11 @@ internal sealed class StoryCommandExecutor(
                     label = messages.Format("StoryCommand_SetRewardType", storyEvent.Name);
                     break;
                 case "clearEventType":
-                    edits = StoryXmlWriter.ClearTypeBlock(text, storyEvent, "Event");
+                    edits = StoryXmlWriter.ClearTypeBlock(storyEvent, "Event");
                     label = messages.Format("StoryCommand_RemoveTrigger", storyEvent.Name);
                     break;
                 case "clearRewardType":
-                    edits = StoryXmlWriter.ClearTypeBlock(text, storyEvent, "Reward");
+                    edits = StoryXmlWriter.ClearTypeBlock(storyEvent, "Reward");
                     label = messages.Format("StoryCommand_RemoveReward", storyEvent.Name);
                     break;
                 case "setBranch":
@@ -220,9 +231,9 @@ internal sealed class StoryCommandExecutor(
                         _ => null
                     };
                     if (prefix is null)
-                        return (null, messages.Format("StoryCommand_SetParamsNeedsParamKindEventReward"));
+                        return (null, Malformed(request.Kind, "paramKind is neither 'event' nor 'reward'"));
                     if (request.Params is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_SetParamsNeedsParams"));
+                        return (null, Malformed(request.Kind, "no params"));
                     edits = StoryXmlWriter.SetParams(text, storyEvent, prefix,
                         request.Params.Select(p => (p.Position, p.Value)).ToList());
                     label = messages.Format("StoryCommand_SetParams", storyEvent.Name);
@@ -231,33 +242,33 @@ internal sealed class StoryCommandExecutor(
                 case "retargetControlEdge":
                 {
                     if (request.GroupIndex is not { } slot || string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_RetargetControlEdgeNeedsGroupIndexRewardSlot"));
+                        return (null, Malformed(request.Kind, "no groupIndex (the reward slot) or no token"));
                     edits = StoryXmlWriter.SetParams(text, storyEvent, "Reward_Param", [(slot, request.Token)]);
                     label = messages.Format("StoryCommand_RetargetControlEdge", storyEvent.Name);
                     break;
                 }
                 case "addPrereq":
                     if (string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_AddPrereqNeedsToken"));
+                        return (null, Malformed(request.Kind, "no token"));
                     edits = StoryXmlWriter.AddPrereq(text, storyEvent, request.GroupIndex, request.Token!);
                     label = messages.Format("StoryCommand_AddPrereq", storyEvent.Name);
                     break;
                 case "addPrereqGroup":
                     if (request.Tokens is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_AddPrereqGroupNeedsTokens"));
+                        return (null, Malformed(request.Kind, "no tokens"));
                     edits = StoryXmlWriter.AddPrereqGroup(text, storyEvent, request.Tokens);
                     label = messages.Format("StoryCommand_AddPrereqGroup", storyEvent.Name);
                     break;
                 case "addPrereqAlternatives":
                     if (request.Tokens is not { Count: > 0 })
-                        return (null, messages.Format("StoryCommand_AddPrereqAlternativesNeedsTokens"));
+                        return (null, Malformed(request.Kind, "no tokens"));
                     edits = StoryXmlWriter.AddPrereqAlternatives(text, storyEvent, request.Tokens);
                     label = messages.Format("StoryCommand_AddPrereqAlternatives", storyEvent.Name);
                     break;
                 case "removePrereq":
                 {
                     if (string.IsNullOrEmpty(request.Token))
-                        return (null, messages.Format("StoryCommand_RemovePrereqNeedsToken"));
+                        return (null, Malformed(request.Kind, "no token"));
                     if (request.GroupIndex is { } group)
                     {
                         if (group < 0 || group >= storyEvent.PrereqGroups.Count)
@@ -275,12 +286,12 @@ internal sealed class StoryCommandExecutor(
                     }
 
                     // Without a group index (edge-removal gesture) the token goes from every line.
-                    edits = StoryXmlWriter.RemovePrereq(text, storyEvent, request.GroupIndex, request.Token!);
+                    edits = StoryXmlWriter.RemovePrereq(storyEvent, request.GroupIndex, request.Token!);
                     label = messages.Format("StoryCommand_RemovePrereqFrom", storyEvent.Name);
                     break;
                 }
                 default:
-                    return (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind));
+                    return (null, Malformed(request.Kind, "unknown kind"));
             }
         }
 
@@ -290,10 +301,10 @@ internal sealed class StoryCommandExecutor(
         return (new StoryCommandEdit([new StoryFileEdit(uri, edits)], label), null);
     }
 
-    private (StoryEvent? Event, string? Error) LocateEvent(StoryThread thread, string? eventName)
+    private (StoryEvent? Event, string? Error) LocateEvent(StoryThread thread, string kind, string? eventName)
     {
         if (string.IsNullOrEmpty(eventName))
-            return (null, messages.Format("StoryCommand_CommandNeedsEventName"));
+            return (null, Malformed(kind, "no eventName"));
         var matches = thread.Events
             .Where(e => string.Equals(e.Name, eventName, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -307,12 +318,12 @@ internal sealed class StoryCommandExecutor(
 
     // ── Plot manifest operations ─────────────────────────────────────────────
 
-    private (StoryCommandEdit?, string?) ManifestOp(ExecuteStoryCommandParams request, WorkingTextSet texts)
+    private (StoryCommandEdit?, string?) ManifestOp(StoryCommandDto request, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.File))
-            return (null, messages.Format("StoryCommand_CommandNeedsPlotManifestFile"));
+            return (null, Malformed(request.Kind, "no file (the plot manifest)"));
         if (string.IsNullOrEmpty(request.Value))
-            return (null, messages.Format("StoryCommand_CommandNeedsValueThreadFile"));
+            return (null, Malformed(request.Kind, "no value (a thread file or a script name)"));
 
         var manifest = ResolveXmlRelative(request.File!, texts);
         if (manifest is null)
@@ -346,7 +357,7 @@ internal sealed class StoryCommandExecutor(
             case "setThreadState":
             {
                 if (request.Flag is not { } suspended)
-                    return (null, messages.Format("StoryCommand_SetThreadStateNeedsFlagTrueSuspended"));
+                    return (null, Malformed(request.Kind, "no flag (true is suspended)"));
                 edits = StoryManifestWriter.RetagEntry(text, ["Active_Plot", "Suspended_Plot"],
                     request.Value!, suspended ? "Suspended_Plot" : "Active_Plot");
                 if (edits.Count == 0)
@@ -359,7 +370,7 @@ internal sealed class StoryCommandExecutor(
                 label = messages.Format("StoryCommand_AttachLuaScript", request.Value);
                 break;
             default:
-                return (null, messages.Format("StoryCommand_UnknownStoryCommand", request.Kind));
+                return (null, Malformed(request.Kind, "unknown kind"));
         }
 
         if (edits.Count == 0)
@@ -371,16 +382,16 @@ internal sealed class StoryCommandExecutor(
 
     // ── Campaign set operations ──────────────────────────────────────────────
 
-    private (StoryCommandEdit?, string?) CampaignOp(ExecuteStoryCommandParams request, WorkingTextSet texts)
+    private (StoryCommandEdit?, string?) CampaignOp(string campaign, StoryCommandDto request, WorkingTextSet texts)
     {
         if (string.IsNullOrEmpty(request.File))
-            return (null, messages.Format("StoryCommand_CommandNeedsPlotManifestFile"));
+            return (null, Malformed(request.Kind, "no file (the plot manifest)"));
 
         var chain = modelService.GetChainResult();
         var campaignChain = chain.Campaigns.FirstOrDefault(c =>
-            string.Equals(c.Name, request.Campaign, StringComparison.OrdinalIgnoreCase));
+            string.Equals(c.Name, campaign, StringComparison.OrdinalIgnoreCase));
         if (campaignChain is null || campaignChain.SourceFile.Length == 0)
-            return (null, messages.Format("StoryCommand_CampaignSetFileDeclaringCould", request.Campaign));
+            return (null, messages.Format("StoryCommand_CampaignSetFileDeclaringCould", campaign));
 
         var source = ResolveXmlRelative(campaignChain.SourceFile, texts);
         if (source is null)
@@ -395,12 +406,12 @@ internal sealed class StoryCommandExecutor(
         if (request.Kind == "addPlotManifest")
         {
             if (string.IsNullOrEmpty(request.TargetFaction))
-                return (null, messages.Format("StoryCommand_AddPlotManifestNeedsFaction"));
+                return (null, Malformed(request.Kind, "no targetFaction"));
             edits = StoryManifestWriter.AddCampaignStoryName(
-                text, request.Campaign, request.TargetFaction!, request.File!, sides?.Current);
+                text, campaign, request.TargetFaction!, request.File!, sides.Current);
             if (edits.Count == 0)
                 return (null,
-                    messages.Format("StoryCommand_CampaignWasNotFound", request.Campaign, campaignChain.SourceFile));
+                    messages.Format("StoryCommand_CampaignWasNotFound", campaign, campaignChain.SourceFile));
 
             var manifestPath = Path.Combine(Path.GetDirectoryName(path) ?? "", request.File!);
             var manifestUri = fileHelper.NormalizeUri(manifestPath);
@@ -411,9 +422,9 @@ internal sealed class StoryCommandExecutor(
         }
         else
         {
-            edits = StoryManifestWriter.RemoveCampaignStoryName(text, request.Campaign, request.File!);
+            edits = StoryManifestWriter.RemoveCampaignStoryName(text, campaign, request.File!);
             if (edits.Count == 0)
-                return (null, messages.Format("StoryCommand_NotAttachedCampaign", request.File, request.Campaign));
+                return (null, messages.Format("StoryCommand_NotAttachedCampaign", request.File, campaign));
             label = messages.Format("StoryCommand_DetachPlotManifest", request.File);
         }
 
@@ -424,26 +435,19 @@ internal sealed class StoryCommandExecutor(
     /// <summary>Resolves an xml-relative file against the workspace's xml roots, highest layer first.</summary>
     private (string Uri, string Path, string Text)? ResolveXmlRelative(string relativePath, WorkingTextSet texts)
     {
-        var roots = reloadService.LastWorkspaceConfig?.XmlDirectories ?? [];
-        foreach (var root in roots.Reverse())
-        {
-            var path = fileHelper.FindInWorkspace([root], relativePath);
-            if (path is null) continue;
-            var uri = fileHelper.NormalizeUri(path);
-            if (texts.GetText(uri) is { } text)
-                return (uri, path, text);
-        }
-
-        return null;
+        return LayeredXml.Read(fileHelper, reloadService.LastWorkspaceConfig?.XmlDirectories ?? [], relativePath,
+            (_, address) => texts.GetText(address)) is var (path, uri, text)
+            ? (uri, path, text)
+            : null;
     }
 
     // ── Rename delegation ────────────────────────────────────────────────────
 
     private (StoryCommandEdit?, string?) RenameEvent(
-        ExecuteStoryCommandParams request, StoryCampaignModel model, WorkingTextSet texts, bool composable)
+        string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts, bool composable)
     {
         if (string.IsNullOrEmpty(request.EventName) || string.IsNullOrWhiteSpace(request.NewName))
-            return (null, messages.Format("StoryCommand_RenameEventNeedsEventNameNewName"));
+            return (null, Malformed(request.Kind, "no eventName or no newName"));
 
         // In a batch (composable), always take the model-only path: it re-parses the working text so
         // its positions are correct after earlier commands, and it produces per-file XML edits that
@@ -456,14 +460,23 @@ internal sealed class StoryCommandExecutor(
         // created and isn't indexed yet, fall back to the campaign-scoped model rename.
         var index = indexService.Current;
         if (composable || !StoryRenameGuard.IsStorySymbol(request.EventName!, index))
-            return ModelRenameEvent(request, model, texts);
+            return ModelRenameEvent(campaign, request, model, texts);
 
-        if (StoryRenameGuard.Check(request.EventName!, request.NewName, index) is { } objection)
+        if (StoryRenameGuard.Check(request.EventName!, request.NewName, index, messages) is { } objection)
             return (null, objection);
 
         // A story event is one element indexed under two types: renamed in both.
-        var edit = XmlObjectRenameBuilder.Build(
-            request.EventName!, null, request.NewName!, index, schema, textSource, logger);
+        WorkspaceEdit? edit;
+        try
+        {
+            edit = XmlObjectRenameBuilder.Build(
+                request.EventName!, null, request.NewName!, index, schema, textSource, messages, logger);
+        }
+        catch (RenameRefusedException refused)
+        {
+            return (null, refused.Message);
+        }
+
         if (edit is null)
             return (null, messages.Format("StoryCommand_CannotBeRenamedNotOwned", request.EventName));
 
@@ -476,12 +489,12 @@ internal sealed class StoryCommandExecutor(
     ///     Renames a story event using only the campaign model (no symbol-index dependency): the
     ///     event's <c>Name</c> attribute plus every in-campaign reference - prereq tokens and
     ///     <c>StoryEventName</c> params (<c>TRIGGER_EVENT</c>, <c>RESET_EVENT</c>,
-    ///     <c>DISABLE_STORY_EVENT</c>, …). Story event names are campaign-scoped, so this is the
+    ///     <c>DISABLE_STORY_EVENT</c>, ...). Story event names are campaign-scoped, so this is the
     ///     correct breadth; Lua occurrences are only renamed by the symbol-based path (and there are
     ///     none tracked when symbol indexing is off).
     /// </summary>
     private (StoryCommandEdit?, string?) ModelRenameEvent(
-        ExecuteStoryCommandParams request, StoryCampaignModel model, WorkingTextSet texts)
+        string campaign, StoryCommandDto request, StoryCampaignModel model, WorkingTextSet texts)
     {
         var oldName = request.EventName!;
         var newName = request.NewName!.Trim();
@@ -509,13 +522,13 @@ internal sealed class StoryCommandExecutor(
         var definitionCount = allEvents.Count(e =>
             string.Equals(e.Name, oldName, StringComparison.OrdinalIgnoreCase));
         if (definitionCount == 0)
-            return (null, messages.Format("StoryCommand_EventWasNotFoundCampaign", oldName, request.Campaign));
+            return (null, messages.Format("StoryCommand_EventWasNotFoundCampaign", oldName, campaign));
         if (definitionCount > 1)
             return (null, messages.Format("StoryCommand_RenameAmbiguous", oldName, definitionCount,
-                request.Campaign));
+                campaign));
         if (!string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase)
             && allEvents.Any(e => string.Equals(e.Name, newName, StringComparison.OrdinalIgnoreCase)))
-            return (null, messages.Format("StoryCommand_AlreadyNamesEventCampaign", newName, request.Campaign));
+            return (null, messages.Format("StoryCommand_AlreadyNamesEventCampaign", newName, campaign));
 
         var definitionThread = threads.First(t =>
             t.Thread.Events.Any(e => string.Equals(e.Name, oldName, StringComparison.OrdinalIgnoreCase)));
@@ -595,7 +608,7 @@ internal sealed class StoryCommandExecutor(
     // ── Workspace-edit construction ──────────────────────────────────────────
 
     /// <summary>Builds the client-ready edit for one command in its native shape.</summary>
-    public static WorkspaceEdit BuildWorkspaceEdit(StoryCommandEdit produced)
+    internal static WorkspaceEdit BuildWorkspaceEdit(StoryCommandEdit produced)
     {
         if (produced.PrebuiltEdit is { } prebuilt) return prebuilt;
         return produced.UseChangesMap
@@ -607,7 +620,7 @@ internal sealed class StoryCommandExecutor(
     ///     documentChanges form: file creations (with skeleton) first - so a freshly created
     ///     thread/manifest exists before anything references it - then one text-edit change per file.
     /// </summary>
-    public static WorkspaceEdit BuildDocumentChangesEdit(IReadOnlyList<StoryFileEdit> files)
+    private static WorkspaceEdit BuildDocumentChangesEdit(IReadOnlyList<StoryFileEdit> files)
     {
         var changes = new List<WorkspaceEditDocumentChange>();
         foreach (var file in files)
@@ -639,10 +652,10 @@ internal sealed class StoryCommandExecutor(
     }
 
     /// <summary>
-    ///     `changes` map form (URI → edits) for renames: the versioned documentChanges identifier is
+    ///     `changes` map form (URI -> edits) for renames: the versioned documentChanges identifier is
     ///     rejected by the client for thread files that aren't open/tracked.
     /// </summary>
-    public static WorkspaceEdit BuildChangesMapEdit(IReadOnlyList<StoryFileEdit> files)
+    private static WorkspaceEdit BuildChangesMapEdit(IReadOnlyList<StoryFileEdit> files)
     {
         var changes = files.ToDictionary(
             f => DocumentUri.From(f.Uri),
@@ -663,7 +676,7 @@ internal sealed class StoryCommandExecutor(
     ///     Orders edits by start position and drops any that would overlap the previous one, so a
     ///     document never carries overlapping text edits (which the client rejects wholesale).
     /// </summary>
-    public static IEnumerable<StoryTextEdit> SortedNonOverlapping(IEnumerable<StoryTextEdit> edits)
+    internal static IEnumerable<StoryTextEdit> SortedNonOverlapping(IEnumerable<StoryTextEdit> edits)
     {
         var ordered = edits
             .Where(e => e.Range.StartLine >= 0) // guard against unresolved (None) ranges

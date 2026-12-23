@@ -7,8 +7,9 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Server;
 namespace PG.StarWarsGame.LSP.Server.Startup;
 
 /// <summary>
-///     Fires the one-shot client signals emitted when the startup pipeline finishes and the gate is
-///     open: the <c>$/workspaceScanComplete</c> notification plus codeLens and inlayHint refreshes.
+///     Fires the client signals sent when the startup pipeline finishes and the gate is open, and
+///     again after each project reload: the <c>$/workspaceScanComplete</c> notification plus codeLens
+///     and inlayHint refreshes.
 ///     VS Code requests codeLens/inlayHint once, when a document opens - which falls inside the
 ///     startup buffering window while the index is still empty, so the results come back blank. The
 ///     refreshes tell the client to re-request them against the now-populated index.

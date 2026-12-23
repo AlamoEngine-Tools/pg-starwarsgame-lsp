@@ -30,8 +30,8 @@ interface Parts {
 /** The rows of the parts the test is about. Run inside the preview. */
 async function parts(): Promise<Parts> {
     const rows: Row[] = await browser.execute(() =>
-        (window as unknown as { aetDebugViewport: { treeItems(): Row[] } }).aetDebugViewport
-            .treeItems()
+        (window as unknown as { aetDebugViewport: { rows: { treeItems(): Row[] } } }).aetDebugViewport
+            .rows.treeItems()
             .map((r) => ({
                 id: r.id,
                 parentId: r.parentId,

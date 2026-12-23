@@ -119,8 +119,16 @@ export class TransferFrame {
     }
 }
 
-/** Why a transfer did not arrive, in words the preview shows. */
-export class PreviewTransferError extends Error {}
+/**
+ * A transfer that did not arrive. Its message is the one text the preview shows, whichever way the
+ * transfer failed: the reader's remedy is the same for all of them. `detail` says which way it was,
+ * for the log.
+ */
+export class PreviewTransferError extends Error {
+    constructor(readonly detail: string) {
+        super(l10n.t("A model or texture was not loaded. Reopen the preview."));
+    }
+}
 
 /**
  * Whether a reply says the copy the webview asked with still stands: it names the same version,
@@ -161,7 +169,8 @@ export interface TransferPayload {
  *
  * The reply names a transfer; the bytes come over the server's pipe, never off the disk here. A pipe
  * that drops is said like any other asset that did not load. Shared by every panel that shows a
- * model's or a texture's bytes, so each says the same thing about the same failure.
+ * model's or a texture's bytes, so each says the same thing about the same failure. Which way the
+ * pipe failed goes to `log`.
  */
 export async function transferPayload(
     have: string | undefined,
@@ -170,6 +179,7 @@ export async function transferPayload(
         version?: string | null;
         error?: string | null;
     },
+    log: (line: string) => void,
     collect: (transfer: PreviewTransfer) => Promise<Uint8Array> = (transfer) =>
         collectTransfer(transfer),
 ): Promise<TransferPayload> {
@@ -187,10 +197,12 @@ export async function transferPayload(
         try {
             data = await collect(transfer);
         } catch (failure) {
-            error =
-                failure instanceof PreviewTransferError
-                    ? failure.message
-                    : String(failure);
+            if (failure instanceof PreviewTransferError) {
+                log(`A preview transfer failed: ${failure.detail}.`);
+                error = failure.message;
+            } else {
+                error = String(failure);
+            }
         }
     }
 
@@ -200,10 +212,10 @@ export async function transferPayload(
 /**
  * Collects one transfer's bytes from the server's pipe.
  *
- * Rejects with a `PreviewTransferError` whose message is for the reader when the pipe cannot be
- * reached, closes before the payload is whole, sends nothing for `idleMs`, or the server no longer
- * has the transfer. A pipe that took the connection and never answered used to leave the part
- * loading for as long as the panel stayed open.
+ * Rejects with a `PreviewTransferError` when the pipe cannot be reached, closes before the payload
+ * is whole, sends nothing for `idleMs`, sends another length than announced, or the server no
+ * longer has the transfer. A pipe that took the connection and never answered used to leave the
+ * part loading for as long as the panel stayed open.
  */
 export function collectTransfer(
     transfer: PreviewTransfer,
@@ -215,33 +227,25 @@ export function collectTransfer(
         let settled = false;
         let socket: net.Socket;
 
-        const fail = (message: string): void => {
+        const fail = (detail: string): void => {
             if (settled) {
                 return;
             }
             settled = true;
             socket?.destroy();
-            reject(new PreviewTransferError(message));
+            reject(new PreviewTransferError(detail));
         };
 
         try {
             socket = connect(transfer.pipe);
         } catch {
-            fail(
-                l10n.t(
-                    "The preview's data channel could not be reached, so a model or texture was not loaded. Reopen the preview.",
-                ),
-            );
+            fail("the pipe could not be reached");
             return;
         }
 
         // Counted from now and again from every byte that arrives, the connection included.
         socket.setTimeout(idleMs, () => {
-            fail(
-                l10n.t(
-                    "The preview's data channel did not answer in time, so a model or texture was not loaded. Reopen the preview.",
-                ),
-            );
+            fail(`the pipe sent nothing for ${idleMs} ms`);
         });
 
         socket.on("connect", () => {
@@ -253,20 +257,14 @@ export function collectTransfer(
 
             if (frame.status !== null && frame.status !== TRANSFER_OK) {
                 fail(
-                    l10n.t(
-                        "The server no longer holds a model or texture it offered. Reopen the preview.",
-                    ),
+                    `the server no longer holds the transfer (status ${frame.status})`,
                 );
                 return;
             }
 
             if (frame.length !== null && frame.length !== transfer.length) {
                 fail(
-                    l10n.t(
-                        "The preview's data channel sent {0} bytes where {1} were announced. Reopen the preview.",
-                        frame.length,
-                        transfer.length,
-                    ),
+                    `the pipe sent ${frame.length} bytes where ${transfer.length} were announced`,
                 );
                 return;
             }
@@ -279,19 +277,11 @@ export function collectTransfer(
         });
 
         socket.on("error", () => {
-            fail(
-                l10n.t(
-                    "The preview's data channel could not be reached, so a model or texture was not loaded. Reopen the preview.",
-                ),
-            );
+            fail("the pipe could not be reached");
         });
 
         socket.on("close", () => {
-            fail(
-                l10n.t(
-                    "The preview's data channel closed before a model or texture had arrived. Reopen the preview.",
-                ),
-            );
+            fail("the pipe closed before the payload was whole");
         });
     });
 }

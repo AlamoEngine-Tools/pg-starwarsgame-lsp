@@ -12,6 +12,8 @@ namespace PG.StarWarsGame.LSP.Lua.Debug.PgNet;
 public sealed class BitReader
 {
     private readonly ReadOnlyMemory<byte> _data;
+
+    // ReSharper disable once ReplaceWithFieldKeyword - the range's end, not what the property returns.
     private readonly int _end;
     private int _position;
 
@@ -71,7 +73,7 @@ public sealed class BitReader
         return unchecked((int)ReadBits(32));
     }
 
-    public byte[] ReadBytes(int count)
+    private byte[] ReadBytes(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         var result = new byte[count];

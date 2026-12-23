@@ -52,7 +52,7 @@ describe("PRV-53", () => {
                         return (
                             v !== undefined &&
                             v.parts.size > 0 &&
-                            (v.animationNames as string[]).some((n) => /takeoff/i.test(n)) &&
+                            (v.animation.animationNames as string[]).some((n) => /takeoff/i.test(n)) &&
                             v.particles.particleSystems.size >= 2
                         );
                     }),
@@ -128,10 +128,10 @@ describe("PRV-53", () => {
                     samples.push(frame);
                 };
 
-                const name = (v.animationNames as string[]).find((n) => /takeoff/i.test(n));
-                v.setAnimationLoop(false);
-                v.setPaused(false);
-                v.play(name);
+                const name = (v.animation.animationNames as string[]).find((n) => /takeoff/i.test(n));
+                v.animation.setAnimationLoop(false);
+                v.animation.setPaused(false);
+                v.animation.play(name);
             }, FRAMES);
 
             await browser.waitUntil(

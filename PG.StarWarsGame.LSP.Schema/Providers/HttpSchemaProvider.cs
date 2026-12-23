@@ -1,10 +1,8 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Schema.Cache;
 using PG.StarWarsGame.LSP.Schema.Versioning;
 using PG.StarWarsGame.LSP.Schema.Yaml;
@@ -14,45 +12,42 @@ namespace PG.StarWarsGame.LSP.Schema.Providers;
 /// <summary>
 ///     Loads the schema from a remote HTTP source (e.g. raw GitHub).
 ///     Fetches _index.json first, then each listed YAML file.
-///     Downloaded files are persisted to a local cache; the cache is validated by a SHA-256
-///     checksum of the manifest plus all downloaded YAML file contents. For a release tag the
-///     cache is labelled with the tag, and a cache already holding it loads with no request.
+///     A download whose bytes do not hash to the manifest's <c>baselineHash</c> is refused. Downloaded
+///     files are kept in the source's cache folder, byte for byte, and hashed again on every load. A
+///     release's folder is labelled with its tag, and a folder already holding it loads with no request.
 /// </summary>
 public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSchemaProvider
 {
-    private static readonly JsonSerializerOptions ManifestJsonOptions = new() { PropertyNameCaseInsensitive = true };
+    /// <summary>
+    ///     How many schema files are fetched at once when the cache holds none: about 180 of them,
+    ///     which one after another each waited for the one before it.
+    /// </summary>
+    private const int FetchesAtOnce = 8;
+
     private readonly string _baseUrl;
     private readonly SchemaHttpCache _cache;
-    private readonly Dictionary<string, string> _etags = new();
     private readonly HttpClient _http;
     private readonly ILogger<HttpSchemaProvider> _logger;
-
-    private readonly Dictionary<string, IReadOnlyList<RawTagDefinition>> _rawTagFallbacks =
-        new(StringComparer.OrdinalIgnoreCase);
 
     private readonly TaskCompletionSource _readyTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private readonly string? _releaseTag;
-
-    private IReadOnlyList<RawEnumDefinition> _rawEnumFallbacks = [];
-
     /// <param name="http">The client the schema files are fetched with.</param>
     /// <param name="baseUrl">The URL the schema files are fetched under.</param>
-    /// <param name="cache">The on-disk cache the fetched files are kept in.</param>
-    /// <param name="logger">Where the provider logs.</param>
-    /// <param name="releaseTag">
-    ///     The schema release <paramref name="baseUrl" /> points into, or null for a branch or an
-    ///     explicit URL. A cache already holding this tag loads with no request at all.
+    /// <param name="cache">
+    ///     The on-disk cache of this source, from <see cref="SchemaCacheStore.For" />. Its
+    ///     <see cref="SchemaHttpCache.Tag" /> is the release <paramref name="baseUrl" /> points into, or
+    ///     null for a branch or an explicit URL; a cache already holding its tag loads with no request at
+    ///     all.
     /// </param>
+    /// <param name="logger">Where the provider logs.</param>
     public HttpSchemaProvider(HttpClient http, string baseUrl, SchemaHttpCache cache,
-        ILogger<HttpSchemaProvider> logger, string? releaseTag = null)
+        ILogger<HttpSchemaProvider> logger)
     {
         _http = http;
         _baseUrl = baseUrl.TrimEnd('/') + '/';
         _cache = cache;
         _logger = logger;
-        _releaseTag = releaseTag;
     }
 
     /// <summary>Completes when the schema has loaded, from the cache or from the network.</summary>
@@ -76,18 +71,18 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
 
             _logger.LogInformation("Fetching schema manifest from {BaseUrl}", _baseUrl);
             var indexJson = await _http.GetStringAsync(_baseUrl + "_index.json", ct);
-            var manifest = ParseManifest(indexJson);
-            if (manifest is null) return;
+            if (ReadManifest(indexJson) is not { } manifest)
+                return;
 
             // Gate on the manifest alone, before a single YAML file is fetched: an unusable schema
             // costs one request instead of ~180, and nothing partially-loaded can reach the index.
             if (!PassesGate(manifest))
                 return;
 
-            if (_cache.TryLoad(indexJson, manifest, out var cached))
+            if (_cache.TryLoad(manifest, _logger, out var cached))
             {
                 _logger.LogInformation("Schema loaded from local cache");
-                _cache.RecordRelease(indexJson, _releaseTag);
+                _cache.RecordRelease(indexJson);
                 LastLoadFromCache = true;
                 Publish(cached);
                 _readyTcs.TrySetResult();
@@ -95,7 +90,7 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
             }
 
             LastLoadFromCache = false;
-            await BuildIndexAsync(manifest, indexJson, ct);
+            await FetchAndBuildAsync(manifest, indexJson, ct);
         }
         catch
         {
@@ -107,209 +102,131 @@ public sealed class HttpSchemaProvider : SchemaIndexProviderBase, IVersionedSche
     }
 
     /// <summary>
-    ///     Loads the release named by the tag straight from disk when the cache holds that tag. The
-    ///     gate still runs on the cached manifest. False means the network path has to run.
+    ///     Loads a release straight from disk when its cache folder holds it whole. The gate still runs
+    ///     on the cached manifest. False means the network path has to run: for a source that is no
+    ///     release, a folder that is not whole, or a cached manifest that can no longer be read.
     /// </summary>
     private bool TryLoadCachedRelease()
     {
-        if (_releaseTag is null || !string.Equals(_cache.CachedTag, _releaseTag, StringComparison.Ordinal))
+        if (_cache.Tag is null || !string.Equals(_cache.CachedTag, _cache.Tag, StringComparison.Ordinal))
             return false;
-        if (!_cache.TryLoadIndexJson(out var indexJson) || ParseManifest(indexJson) is not { } manifest)
+        if (!_cache.TryLoadIndexJson(out var indexJson))
+            return false;
+
+        SchemaManifest? manifest;
+        try
+        {
+            manifest = SchemaManifest.Parse(indexJson);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Cached schema manifest of {Tag} refused; fetching the release again", _cache.Tag);
+            return false;
+        }
+
+        if (manifest is null)
             return false;
 
         if (!PassesGate(manifest))
             return true;
 
-        if (!_cache.TryLoad(indexJson, manifest, out var cached))
+        if (!_cache.TryLoad(manifest, _logger, out var cached))
             return false;
 
-        _logger.LogInformation("Schema release {Tag} loaded from local cache", _releaseTag);
+        _logger.LogInformation("Schema release {Tag} loaded from local cache", _cache.Tag);
         LastLoadFromCache = true;
         Publish(cached);
         _readyTcs.TrySetResult();
         return true;
     }
 
-    private static SchemaManifest? ParseManifest(string indexJson)
+    /// <summary>
+    ///     Reads the fetched manifest. One that is no manifest, or that lists a file its folder cannot
+    ///     hold, is refused as unreadable: nothing it names is fetched, and null is returned.
+    /// </summary>
+    private SchemaManifest? ReadManifest(string indexJson)
     {
-        return JsonSerializer.Deserialize<SchemaManifest>(indexJson, ManifestJsonOptions);
+        try
+        {
+            if (SchemaManifest.Parse(indexJson) is { } manifest)
+                return manifest;
+            _logger.LogError("Schema manifest at {BaseUrl} is empty", _baseUrl);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Schema manifest at {BaseUrl} refused", _baseUrl);
+        }
+
+        Refuse(SchemaVersionCompatibility.ManifestUnreadable, null);
+        return null;
     }
 
     /// <summary>Runs the version gate; on a refusal releases <see cref="ReadyAsync" /> and returns false.</summary>
     private bool PassesGate(SchemaManifest manifest)
     {
         LastVersionCheck = SchemaVersionGate.Check(manifest.SchemaVersion);
-        if (!LastVersionCheck.CanLoad)
-        {
-            _logger.LogError("Schema rejected: {Message}", LastVersionCheck.Message);
-            _readyTcs.TrySetResult();
-            return false;
-        }
+        LastVersionCheck.WriteTo(_logger);
+        if (LastVersionCheck.CanLoad) return true;
 
-        if (LastVersionCheck.Message.Length > 0)
-            _logger.LogWarning("{Message}", LastVersionCheck.Message);
-        return true;
+        _readyTcs.TrySetResult();
+        return false;
     }
 
-    private async Task BuildIndexAsync(SchemaManifest manifest, string indexJson, CancellationToken ct)
+    /// <summary>Records why nothing is loaded, writes it to the log and releases <see cref="ReadyAsync" />.</summary>
+    private void Refuse(SchemaVersionCompatibility why, string? declaredVersion)
+    {
+        LastVersionCheck = new SchemaVersionCheck(why, declaredVersion, SchemaVersionGate.SupportedRange);
+        LastVersionCheck.WriteTo(_logger);
+        _readyTcs.TrySetResult();
+    }
+
+    /// <summary>
+    ///     Fetches every listed file as bytes, checks them against the manifest's hash, builds the index
+    ///     from them and keeps them in the cache. The files are fetched <see cref="FetchesAtOnce" /> at a
+    ///     time and kept in <see cref="SchemaManifest.ListedFiles" /> order, the order the hash covers.
+    /// </summary>
+    private async Task FetchAndBuildAsync(SchemaManifest manifest, string indexJson, CancellationToken ct)
     {
         _logger.LogDebug(
             "Building schema index: {TagFileCount} tag files, {TypeFileCount} type files, {EnumFileCount} enum files",
             manifest.Tags.Count, manifest.Types.Count, manifest.Enums.Count);
 
-        var tagsByType = new List<(string, IReadOnlyList<RawTagDefinition>)>();
-        var types = new List<GameObjectTypeDefinition>();
-        var enums = new List<RawEnumDefinition>();
-        var metafiles = new List<MetafileDefinition>();
-        var scannedDirectories = new List<ScannedDirectoryDefinition>();
-        var kinds = new List<ObjectKindDefinition>();
-        var fetchedFiles = new List<(string relativePath, string content)>();
+        var paths = manifest.ListedFiles().ToList();
+        var contents = new byte[paths.Count][];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, paths.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = FetchesAtOnce, CancellationToken = ct },
+            async (i, token) => contents[i] = await _http.GetByteArrayAsync(_baseUrl + paths[i], token));
 
-        foreach (var path in manifest.Tags)
+        // Files that do not hash to what their manifest declares are another state of the source than
+        // the manifest, or a download that was cut short. Either way they are not the schema the
+        // manifest describes, so nothing of them is loaded or kept.
+        var downloaded = SchemaContent.Hash(contents);
+        if (manifest.BaselineHash is { } declared
+            && !string.Equals(declared, downloaded, StringComparison.OrdinalIgnoreCase))
         {
-            var typeName = Path.GetFileNameWithoutExtension(path);
-            var (parsed, raw) = await FetchYamlAsync(path, yaml => YamlSchemaParser.ParseTagFile(yaml), ct);
-            if (parsed is null)
-            {
-                _rawTagFallbacks.TryGetValue(typeName, out var fallback);
-                if (fallback is null || fallback.Count == 0)
-                    _logger.LogWarning(
-                        "304 Not Modified for '{Path}' but no prior schema in memory - treating as empty", path);
-                tagsByType.Add((typeName, fallback ?? []));
-            }
-            else
-            {
-                tagsByType.Add((typeName, parsed));
-            }
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
+            _logger.LogError(
+                "Schema files from {BaseUrl} do not match the manifest's hash: declared {Declared}, downloaded {Downloaded}",
+                _baseUrl, declared, downloaded);
+            Refuse(SchemaVersionCompatibility.ContentMismatch, manifest.SchemaVersion);
+            return;
         }
 
-        foreach (var path in manifest.Types)
+        var fetchedFiles = new List<(string relativePath, byte[] content)>(paths.Count);
+        var byPath = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        for (var i = 0; i < paths.Count; i++)
         {
-            var (parsed, raw) = await FetchYamlAsync(path, YamlSchemaParser.ParseTypeFile, ct);
-            if (parsed is null)
-            {
-                var fallback = Current.AllObjectTypes;
-                if (fallback.Count == 0)
-                    _logger.LogWarning(
-                        "304 Not Modified for '{Path}' but no prior schema in memory - treating as empty", path);
-                types.AddRange(fallback);
-            }
-            else
-            {
-                types.AddRange(parsed);
-            }
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
+            fetchedFiles.Add((paths[i], contents[i]));
+            byPath[paths[i]] = contents[i];
         }
 
-        foreach (var path in manifest.Kinds)
-        {
-            var (parsed, raw) = await FetchYamlAsync(path, YamlSchemaParser.ParseKindFile, ct);
-            if (parsed is null)
-                kinds.AddRange(Current.AllKinds);
-            else
-                kinds.AddRange(parsed);
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
-        }
-
-        foreach (var path in manifest.Enums)
-        {
-            var (parsed, raw) = await FetchYamlAsync<RawEnumDefinition>(
-                path, yaml => [YamlSchemaParser.ParseEnumFile(yaml)], ct);
-            if (parsed is null)
-            {
-                if (_rawEnumFallbacks.Count == 0)
-                    _logger.LogWarning(
-                        "304 Not Modified for '{Path}' but no prior schema in memory - treating as empty", path);
-                enums.AddRange(_rawEnumFallbacks);
-            }
-            else
-            {
-                enums.AddRange(parsed);
-            }
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
-        }
-
-        foreach (var path in manifest.Meta)
-        {
-            var (parsed, raw) = await FetchYamlAsync<MetafileDefinition>(
-                path, yaml => [.. YamlSchemaParser.ParseMetafileFile(yaml)], ct);
-            if (parsed is null)
-                metafiles.AddRange(Current.AllMetafiles);
-            else
-                metafiles.AddRange(parsed);
-
-            // The scanned directories live in the same file, so they come from the copy just
-            // fetched rather than a second request; a fetch that failed keeps what is already held,
-            // the same way the metafiles above do.
-            if (raw is not null)
-            {
-                scannedDirectories.AddRange(YamlSchemaParser.ParseScannedDirectories(raw));
-                fetchedFiles.Add((path, raw));
-            }
-            else
-            {
-                scannedDirectories.AddRange(Current.AllScannedDirectories);
-            }
-        }
-
-        // Last, after the metafiles: the order the files are fetched in is the order the cache hashes
-        // them in when the manifest carries no baselineHash, and the manifest's order puts them last.
-        var referenceTypes = new List<ReferenceTypeDefinition>();
-        foreach (var path in manifest.References)
-        {
-            var (parsed, raw) = await FetchYamlAsync(path, YamlSchemaParser.ParseReferenceTypeFile, ct);
-            if (parsed is null)
-                referenceTypes.AddRange(Current.AllReferenceTypes);
-            else
-                referenceTypes.AddRange(parsed);
-
-            if (raw is not null)
-                fetchedFiles.Add((path, raw));
-        }
-
-        _rawTagFallbacks.Clear();
-        foreach (var (tn, tags) in tagsByType)
-            _rawTagFallbacks[tn] = tags;
-        _rawEnumFallbacks = [.. enums];
-
-        Publish(new SchemaIndex(tagsByType, types, enums, metafiles, kinds, scannedDirectories,
-            referenceTypes));
+        Publish(SchemaBuilder.Build(manifest, path => SchemaContent.Text(byPath[path]), _logger));
         _readyTcs.TrySetResult();
 
-        _cache.Update(indexJson, fetchedFiles, manifest.BaselineHash, _releaseTag);
+        _cache.Update(indexJson, fetchedFiles);
 
         _logger.LogInformation(
             "Schema index built: {TagCount} tags, {TypeCount} types, {KindCount} kinds, {EnumCount} enums",
             Current.AllTags.Count, Current.AllObjectTypes.Count, Current.AllKinds.Count, Current.AllEnums.Count);
-    }
-
-    // Returns (parsed, rawYaml). rawYaml is null on 304 (ETag hit); parsed is null on 304 too.
-    private async Task<(List<T>? parsed, string? raw)> FetchYamlAsync<T>(
-        string relativePath, Func<string, List<T>> parse, CancellationToken ct)
-    {
-        var url = _baseUrl + relativePath;
-        var request = new HttpRequestMessage(HttpMethod.Get, url);
-        if (_etags.TryGetValue(url, out var etag))
-            request.Headers.TryAddWithoutValidation("If-None-Match", etag);
-
-        var response = await _http.SendAsync(request, ct);
-        if (response.StatusCode == HttpStatusCode.NotModified)
-            return (null, null);
-
-        response.EnsureSuccessStatusCode();
-        if (response.Headers.ETag?.Tag is { } newEtag)
-            _etags[url] = newEtag;
-
-        var yaml = await response.Content.ReadAsStringAsync(ct);
-        return (parse(yaml), yaml);
     }
 }

@@ -297,27 +297,6 @@ public sealed class LuaGameDocumentParser : IGameDocumentParser
 
     private static ImmutableArray<string> CollectRequireArgs(SyntaxNode root)
     {
-        var builder = ImmutableArray.CreateBuilder<string>();
-        foreach (var call in root.DescendantNodes().OfType<FunctionCallExpressionSyntax>())
-        {
-            if (call.Expression is not IdentifierNameSyntax { Name: "require" }) continue;
-            var arg = ExtractRequireStringArg(call);
-            if (arg is null) continue;
-            builder.Add(arg);
-        }
-
-        return builder.ToImmutable();
-    }
-
-    private static string? ExtractRequireStringArg(FunctionCallExpressionSyntax call)
-    {
-        if (call.Argument is StringFunctionArgumentSyntax strArg)
-            return strArg.Expression.Token.ValueText;
-
-        if (call.Argument is ExpressionListFunctionArgumentSyntax exprList &&
-            exprList.Expressions.FirstOrDefault() is LiteralExpressionSyntax lit)
-            return lit.Token.ValueText;
-
-        return null;
+        return [.. LuaRequireCalls.In(root).Select(require => require.Module)];
     }
 }

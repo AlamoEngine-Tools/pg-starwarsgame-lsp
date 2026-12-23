@@ -13,7 +13,7 @@ namespace PG.StarWarsGame.LSP.Lua.Debug.PgNet;
 public sealed class BitWriter
 {
     /// <summary>The length prefix is one byte and 255 is reserved by the wire format.</summary>
-    public const int MaxStringBytes = 254;
+    private const int MaxStringBytes = 254;
 
     private readonly List<byte> _bytes = [];
 

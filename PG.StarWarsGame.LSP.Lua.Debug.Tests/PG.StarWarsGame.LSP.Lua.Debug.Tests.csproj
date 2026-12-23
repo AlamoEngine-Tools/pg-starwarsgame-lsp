@@ -7,7 +7,7 @@
         <IsTestable>true</IsTestable>
         <!-- VSTHRD003: session tests start a request, drive the fake clock, then await that request;
              the fake game awaits its own receive loop on dispose - both by design -->
-        <NoWarn>VSTHRD003</NoWarn>
+        <NoWarn>$(NoWarn);VSTHRD003</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

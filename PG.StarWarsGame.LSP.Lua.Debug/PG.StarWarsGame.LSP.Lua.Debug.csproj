@@ -5,7 +5,7 @@
         <!-- VSTHRD003: the session awaits its own receive-loop task on disconnect, by design -->
         <!-- VSTHRD103: the state machine is driven synchronously under a lock; its async entry
              actions are not used, so the blocking Fire is the right call -->
-        <NoWarn>VSTHRD003;VSTHRD103</NoWarn>
+        <NoWarn>$(NoWarn);VSTHRD003;VSTHRD103</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -21,8 +21,8 @@
     <ItemGroup>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Core\PG.StarWarsGame.LSP.Core.csproj"/>
         <ProjectReference Include="..\PG.StarWarsGame.LSP.Lua\PG.StarWarsGame.LSP.Lua.csproj"/>
-        <!-- The datagram CRC-32 comes from PG.Commons' hashing service, the same copy the server
-             already reaches through the localisation baseline. -->
+        <!-- PG.Commons' services, for the container a standalone adapter builds (LuaDebugAdapterHost).
+             The datagram CRC-32 does not come from it: the codec computes it. -->
         <ProjectReference Include="..\..\PetroglyphTools\PG.Commons\PG.Commons\PG.Commons.csproj"/>
     </ItemGroup>
 

@@ -2,16 +2,13 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Lua.Analysis;
 
 internal static class LuaTransitiveRequireResolver
 {
-    public static IReadOnlySet<string> GetTransitiveDependencies(
-        IReadOnlySet<string> directRequiredUris,
-        IReadOnlyDictionary<string, DocumentIndex> allDocuments,
-        IFileHelper fileHelper)
+    public static IReadOnlySet<string> GetTransitiveDependencies(IReadOnlySet<string> directRequiredUris,
+        IReadOnlyDictionary<string, DocumentIndex> allDocuments)
     {
         var visited = new HashSet<string>(directRequiredUris, StringComparer.OrdinalIgnoreCase);
         var queue = new Queue<string>(directRequiredUris);

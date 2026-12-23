@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.Globalization;
+using PG.StarWarsGame.LSP.Core.Schema;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
-using PG.StarWarsGame.LSP.Preview;
-using PG.StarWarsGame.LSP.Xml.Validation;
 
 namespace PG.StarWarsGame.LSP.Preview.Sections;
 
@@ -49,9 +48,6 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             hardpointId,
             effective.ValueOf("Type") ?? hardpointId,
             bones,
-            effective.BoolOf("Randomize_Between_Fire_Bones")
-                ? PreviewFirePointMode.RandomAlongLine
-                : PreviewFirePointMode.CycleBones,
             // Fires_Forward lives on GameObjectType, never on a hardpoint.
             false,
             effective.ValueOf("Fire_Projectile_Type"),
@@ -67,8 +63,7 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             effective.FloatOf("Fire_Min_Recharge_Seconds") ??
             effective.FloatOf("Fire_Max_Recharge_Seconds"),
             FireModes(effective),
-            PreviewFireArcs.Turret(effective),
-            effective.ValueOf("Fire_SFXEvent"));
+            PreviewFireArcs.Turret(effective));
     }
 
     /// <summary>
@@ -109,9 +104,6 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             null,
             messages.Format("PreviewScene_Muzzle"),
             bones,
-            // Randomize_Between_Fire_Bones is a HardPoint parameter and is not on GameObjectType at
-            // all, so this case has no other branch.
-            PreviewFirePointMode.CycleBones,
             effective.BoolOf("Fires_Forward"),
             // A list, but only 2 of 95 shipped objects name more than one.
             PreviewTagReader.FirstToken(effective.ValueOf("Projectile_Types")),
@@ -127,7 +119,6 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             effective.FloatOf("Projectile_Fire_Recharge_Seconds"),
             [],
             turret,
-            null,
             PreviewFireArcs.UnitArcYawDegrees(effective, true),
             PreviewFireArcs.UnitArcPitchDegrees(effective, true));
     }
@@ -213,8 +204,7 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
             // than a zero - dropping it leaves the weapon with one fewer category, which is what the
             // engine would do with a value it cannot read.
             if (row[0].Length == 0
-                || !float.TryParse(row[1], NumberStyles.Float, CultureInfo.InvariantCulture,
-                    out var distance))
+                || EngineNumber.ReadFloat(row[1]) is not { } distance)
                 continue;
 
             rows.Add(new PreviewInaccuracy(row[0], distance));
@@ -226,6 +216,6 @@ public sealed class WeaponSectionBuilder(IVariantTagSource tagSource, IMessageCa
     /// <summary>The <c>Fire_When_*</c> gates this hardpoint sets.</summary>
     private static List<string> FireModes(EffectiveObject effective)
     {
-        return [.. FireModeTags.Where(tag => effective.BoolOf(tag))];
+        return [.. FireModeTags.Where(effective.BoolOf)];
     }
 }

@@ -26,13 +26,20 @@ function sink(): LspMessageSink & { warnings: string[]; errors: string[] } {
     };
 }
 
+/** The notification path of a double whose test is about requests. */
+const silent = () => Promise.resolve();
+
 function answering(value: unknown): LspRequestSender {
-    return { sendRequest: <T>() => Promise.resolve(value as T) };
+    return {
+        sendRequest: <T>() => Promise.resolve(value as T),
+        sendNotification: silent,
+    };
 }
 
 function rejecting(reason: string): LspRequestSender {
     return {
         sendRequest: <T>() => Promise.reject(new Error(reason)) as Promise<T>,
+        sendNotification: () => Promise.reject(new Error(reason)),
     };
 }
 
@@ -93,6 +100,7 @@ describe("LspGateway.request", () => {
                 sent.push(params);
                 return Promise.resolve(null as T);
             },
+            sendNotification: silent,
         }));
 
         await gateway.request("aet/getLanguages");
@@ -107,6 +115,7 @@ describe("LspGateway.request", () => {
                 sent.push({ method, params });
                 return Promise.resolve(null as T);
             },
+            sendNotification: silent,
         }));
 
         await gateway.request("aet/getLocalisationRows", {
@@ -134,6 +143,7 @@ describe("LspGateway.requestRaw", () => {
                 sent.push(method);
                 return Promise.resolve(7 as T);
             },
+            sendNotification: silent,
         }));
         const method: string = "aet/getSymbolPage";
 
@@ -253,6 +263,7 @@ describe("LspGateway.executeCommand", () => {
                 sent.push({ method, params });
                 return Promise.resolve(null as T);
             },
+            sendNotification: silent,
         }));
 
         assert.equal(
@@ -310,6 +321,60 @@ describe("LspGateway.notify", () => {
         assert.equal(
             await gateway.notify("aet/setWorkspaceSettings", {}),
             true,
+        );
+    });
+});
+
+// A file change went out as a request whose answer was dropped. The protocol defines it as a
+// notification, and it arrived only as long as the server answered a request for one.
+describe("LspGateway.sendNotification", () => {
+    const changes = [{ uri: "file:///mod/a.xml", type: 2 as const }];
+
+    it("sends through the client's notification path, never as a request", async () => {
+        const requests: string[] = [];
+        const notifications: unknown[] = [];
+        const gateway = new LspGateway(() => ({
+            sendRequest: <T>(method: string) => {
+                requests.push(method);
+                return Promise.resolve(null as T);
+            },
+            sendNotification: (method: string, params: unknown) => {
+                notifications.push({ method, params });
+                return Promise.resolve();
+            },
+        }));
+
+        const sent = await gateway.sendNotification(
+            "workspace/didChangeWatchedFiles",
+            { changes },
+        );
+
+        assert.equal(sent, true);
+        assert.deepEqual(requests, []);
+        assert.deepEqual(notifications, [
+            { method: "workspace/didChangeWatchedFiles", params: { changes } },
+        ]);
+    });
+
+    it("says it sent nothing when there is no client", async () => {
+        const gateway = new LspGateway(() => undefined);
+
+        assert.equal(
+            await gateway.sendNotification("workspace/didChangeWatchedFiles", {
+                changes,
+            }),
+            false,
+        );
+    });
+
+    it("turns a send that failed into false rather than throwing", async () => {
+        const gateway = new LspGateway(() => rejecting("socket closed"));
+
+        assert.equal(
+            await gateway.sendNotification("workspace/didChangeWatchedFiles", {
+                changes,
+            }),
+            false,
         );
     });
 });

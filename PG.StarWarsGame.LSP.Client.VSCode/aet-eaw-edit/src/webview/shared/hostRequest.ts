@@ -7,6 +7,10 @@
 // the story graph's guarded its one method with a timeout of its own. One requester now does it for
 // every page: an id per request, the response matched on it, and null when the host answers nothing
 // or does not answer in time - so a dropped reply is an empty answer, never a page that hangs.
+//
+// The asks for bytes - a picture, a sound - travel as messages of their own, because bytes do not
+// ride the relayed JSON requests. They go through the same asker all the same: built by hand, they
+// were the last asks of a page that could wait for ever.
 
 import type { HostRequest, HostResponse } from "../../protocol/panels/common";
 import type {
@@ -52,11 +56,24 @@ function isResponse(message: unknown): message is HostResponse {
     );
 }
 
-/** A requester over one transport, with its own id sequence. */
-export function createRequester(
+/**
+ * How one kind of ask travels: the message posted for a key under an id, and the id and the answer a
+ * message from the host carries - undefined for a message that answers no ask of this kind.
+ */
+export interface AskShape<K, A> {
+    post(key: K, id: number): unknown;
+    answer(message: unknown): { id: number; value: A } | undefined;
+}
+
+/** One ask; null when the host answered nothing or did not answer in time. */
+export type Asker<K, A> = (key: K, timeoutMs?: number) => Promise<A | null>;
+
+/** An asker over one transport, with its own id sequence. */
+export function createAsker<K, A>(
     transport: Transport,
+    shape: AskShape<K, A>,
     options: RequesterOptions = {},
-): Requester {
+): Asker<K, A> {
     const setTimer =
         options.setTimer ??
         ((fn: () => void, ms: number): unknown => setTimeout(fn, ms));
@@ -64,26 +81,26 @@ export function createRequester(
         options.clearTimer ??
         ((handle: unknown): void =>
             clearTimeout(handle as ReturnType<typeof setTimeout>));
-    const waiting = new Map<number, (result: unknown) => void>();
+    const waiting = new Map<number, (answer: A | null) => void>();
     let next = 1;
 
     transport.listen((message) => {
-        if (!isResponse(message)) {
+        const answered = shape.answer(message);
+        if (answered === undefined) {
             return;
         }
-        // Only an answer to a request this requester made has someone waiting for it.
-        const answer = waiting.get(message.id);
+        // Only an answer to an ask this asker made has someone waiting for it.
+        const answer = waiting.get(answered.id);
         if (answer !== undefined) {
-            waiting.delete(message.id);
-            answer(message.result ?? null);
+            waiting.delete(answered.id);
+            answer(answered.value);
         }
     });
 
-    return <M extends RequestMethod>(
-        method: M,
-        params?: PageRequestParams<M>,
+    return (
+        key: K,
         timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS,
-    ): Promise<RequestResult<M> | null> =>
+    ): Promise<A | null> =>
         new Promise((resolve) => {
             const id = next++;
             const timer = setTimer(() => {
@@ -91,16 +108,40 @@ export function createRequester(
                     resolve(null);
                 }
             }, timeoutMs);
-            waiting.set(id, (result) => {
+            waiting.set(id, (answer) => {
                 clearTimer(timer);
-                resolve(result as RequestResult<M> | null);
+                resolve(answer);
             });
-            const request: HostRequest = {
+            transport.post(shape.post(key, id));
+        });
+}
+
+/** A requester over one transport, with its own id sequence. */
+export function createRequester(
+    transport: Transport,
+    options: RequesterOptions = {},
+): Requester {
+    const ask = createAsker<Omit<HostRequest, "type" | "id">, unknown>(
+        transport,
+        {
+            post: ({ method, params }, id): HostRequest => ({
                 type: "request",
                 id,
                 method,
                 params,
-            };
-            transport.post(request);
-        });
+            }),
+            answer: (message) =>
+                isResponse(message)
+                    ? { id: message.id, value: message.result ?? null }
+                    : undefined,
+        },
+        options,
+    );
+
+    return <M extends RequestMethod>(
+        method: M,
+        params?: PageRequestParams<M>,
+        timeoutMs?: number,
+    ): Promise<RequestResult<M> | null> =>
+        ask({ method, params }, timeoutMs) as Promise<RequestResult<M> | null>;
 }

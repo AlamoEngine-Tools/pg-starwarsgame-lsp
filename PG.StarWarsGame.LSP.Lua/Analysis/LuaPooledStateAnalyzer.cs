@@ -4,15 +4,12 @@
 using Loretta.CodeAnalysis;
 using Loretta.CodeAnalysis.Lua;
 using Loretta.CodeAnalysis.Lua.Syntax;
-using PG.StarWarsGame.LSP.Core;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Messages;
 using PG.StarWarsGame.LSP.Core.Symbols;
 using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Lua.Parsing;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
-using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspPosition = OmniSharp.Extensions.LanguageServer.Protocol.Models.Position;
 using LspRange = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
@@ -49,7 +46,7 @@ public sealed record LuaPooledState(
     public static LuaPooledState For(string scriptUri, SyntaxNode script,
         IReadOnlyDictionary<string, DocumentIndex> documents, ILuaParseCache parseCache, IFileHelper fileHelper)
     {
-        var libraries = LuaScriptClosure.RequiredBy(scriptUri, documents, fileHelper)
+        var libraries = LuaScriptClosure.RequiredBy(scriptUri, documents)
             .Select(uri => parseCache.GetOrParse(uri)?.Tree.GetRoot())
             .OfType<SyntaxNode>()
             .ToList();
@@ -152,6 +149,16 @@ internal static class LuaGlobalWrites
                         i < assignment.EqualsValues.Values.Count ? assignment.EqualsValues.Values[i] : null);
     }
 
+    /// <summary>The globals a file assigns, at file level or in a function.</summary>
+    public static IEnumerable<string> AssignedIn(SyntaxTree tree)
+    {
+        var script = new Script([tree]);
+        return tree.GetRoot().DescendantNodes().OfType<AssignmentStatementSyntax>()
+            .SelectMany(assignment => assignment.Variables).OfType<IdentifierNameSyntax>()
+            .Where(name => script.GetVariable(name) is { Kind: VariableKind.Global })
+            .Select(name => name.Name);
+    }
+
     /// <summary>The parameters and locals declared anywhere in a function, nested functions included.</summary>
     public static IReadOnlySet<string> Locals(SyntaxNode function)
     {
@@ -226,13 +233,13 @@ internal static class LuaPooledStateAnalyzer
         if (!state.Pooled || state.RequiredByOthers || !LuaFileClassifier.IsInstanceScriptUri(documentUri))
             return diagnostics;
 
-        if (!state.HasFlushG && state.RequiresResolved)
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptWithoutFlushG,
+        if (state is { HasFlushG: false, RequiresResolved: true })
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaPooledScriptWithoutFlushG,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_NoFlushG")));
 
-        if (!state.ResetsEvents && state.RequiresResolved)
-            diagnostics.Add(Diagnostic(DiagnosticIds.LuaPooledScriptEventsNotReset,
+        if (state is { ResetsEvents: false, RequiresResolved: true })
+            diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaPooledScriptEventsNotReset,
                 new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)),
                 messages.Format("LuaPooledState_EventsNotReset")));
 
@@ -313,8 +320,8 @@ internal static class LuaPooledStateAnalyzer
                 var where = name is "Definitions" or "Base_Definitions"
                     ? name
                     : messages.Format("LuaPooledState_RunsAtDefinitionTime", name);
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaHostGlobalInDefinitions,
-                    RangeOf(read.GetLocation()),
+                diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaHostGlobalInDefinitions,
+                    read.GetLocation(),
                     messages.Format("LuaPooledState_HostGlobalTooEarly", read.Name, where)));
             }
         }
@@ -350,8 +357,8 @@ internal static class LuaPooledStateAnalyzer
                 // A value always overwritten before it is read carries nothing over.
                 if (!bodies.Any(b => LuaGlobalWrites.ReadsFirst(b, name.Name))) continue;
                 reported.Add(name.Name);
-                diagnostics.Add(Diagnostic(DiagnosticIds.LuaGlobalBleedsBetweenInstances,
-                    RangeOf(name.GetLocation()),
+                diagnostics.Add(LuaDiagnostic.At(DiagnosticIds.LuaGlobalBleedsBetweenInstances,
+                    name.GetLocation(),
                     messages.Format("LuaPooledState_BleedsBetweenInstances", name.Name)));
             }
         }
@@ -378,26 +385,6 @@ internal static class LuaPooledStateAnalyzer
             ParenthesizedExpressionSyntax parenthesized => Scalar(parenthesized.Expression),
             BinaryExpressionSyntax or UnaryExpressionSyntax or AnonymousFunctionExpressionSyntax => true,
             _ => false
-        };
-    }
-
-    private static LspRange RangeOf(Location location)
-    {
-        var span = location.GetLineSpan();
-        return new LspRange(new LspPosition(span.StartLinePosition.Line, span.StartLinePosition.Character),
-            new LspPosition(span.EndLinePosition.Line, span.EndLinePosition.Character));
-    }
-
-    private static LspDiagnostic Diagnostic(DiagnosticId id, LspRange range,
-        string message)
-    {
-        return new LspDiagnostic
-        {
-            Code = new LspDiagnosticCode(id.ToString()),
-            Severity = id.DeclaredLevel.ToLsp(),
-            Message = message,
-            Range = range,
-            Source = AppProperties.LspServerId
         };
     }
 }

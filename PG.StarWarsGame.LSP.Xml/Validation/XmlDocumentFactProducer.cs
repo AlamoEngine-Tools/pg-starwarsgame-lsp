@@ -197,7 +197,7 @@ public sealed class XmlDocumentFactProducer(
 
         return declarations
             .Where(d => d.Notes.Count > 0)
-            .Select(d => string.Join('', d.Notes.Select(Fingerprint)))
+            .Select(d => string.Join('\u001f', d.Notes.Select(Fingerprint)))
             .Distinct(StringComparer.Ordinal)
             .Count() > 1;
     }
@@ -207,23 +207,12 @@ public sealed class XmlDocumentFactProducer(
     // order really are different content, and this says so.
     private static string Fingerprint(SchemaNote note)
     {
-        var text = string.Join('', note.Text
+        var text = string.Join('\u001e', note.Text
             .OrderBy(t => t.Key, StringComparer.Ordinal)
-            .Select(t => t.Key + '' + t.Value));
-        return $"{note.Kind}{note.Value}{text}";
+            .Select(t => t.Key + '\u001e' + t.Value));
+        return $"{note.Kind}\u001e{note.Value}\u001e{text}";
     }
 
-    /// <summary>
-    ///     Flags object elements that carry no usable name.
-    /// </summary>
-    /// <remarks>
-    ///     Deliberately mirrors <c>XmlGameDocumentParser.CollectSymbolsFromRegistry</c>: the first
-    ///     registered type that the schema resolves, the first element of the document as the
-    ///     container, and every ELEMENT child of it as an object. Walking a different shape here
-    ///     would report objects the parser never tried to index, or miss the ones it dropped. Only
-    ///     element children are considered, which is what keeps the 44 vanilla files whose
-    ///     <c>Name=""</c> sits inside a comment block silent.
-    /// </remarks>
     /// <summary>
     ///     Reports a file nothing registers, anchored on its root element.
     ///     <para>
@@ -254,10 +243,21 @@ public sealed class XmlDocumentFactProducer(
             documentUri, XmlUtility.GetLine(rootNode), rootNode.LinePosition + 1, rootNode.Name.Length, fileName));
     }
 
+    /// <summary>
+    ///     Flags object elements that carry no usable name.
+    /// </summary>
+    /// <remarks>
+    ///     Deliberately mirrors <c>XmlGameDocumentParser.CollectSymbolsFromRegistry</c>: the first
+    ///     registered type that the schema resolves, the first element of the document as the
+    ///     container, and every ELEMENT child of it as an object. Walking a different shape here
+    ///     would report objects the parser never tried to index, or miss the ones it dropped. Only
+    ///     element children are considered, which is what keeps the 44 vanilla files whose
+    ///     <c>Name=""</c> sits inside a comment block silent.
+    /// </remarks>
     private void CollectUnnamedObjects(HtmlDocument doc, List<XmlFact> facts, string documentUri)
     {
         var typeDef = fileTypeRegistry.GetTypesForFile(fileHelper.NormalizeUri(documentUri))
-            .Select(t => schema.GetObjectType(t))
+            .Select(schema.GetObjectType)
             .FirstOrDefault(t => t?.NameTag is not null);
         if (typeDef?.NameTag is null) return;
 
@@ -427,7 +427,7 @@ public sealed class XmlDocumentFactProducer(
             var tagDef = ResolveTag(name, context);
 
             // AbilityDefinitionSubObjectList: each child element name IS the ability schema type (PascalCase).
-            // GuiActivatedAbilityDefinitionSubObjectList: all children are the same ability type (Unit_Ability → UnitAbility).
+            // GuiActivatedAbilityDefinitionSubObjectList: all children are the same ability type (Unit_Ability -> UnitAbility).
             if (tagDef?.ValueType is XmlValueType.AbilityDefinitionSubObjectList
                 or XmlValueType.GuiActivatedAbilityDefinitionSubObjectList)
             {
@@ -454,7 +454,7 @@ public sealed class XmlDocumentFactProducer(
             // fallback means the tag resolves on any element, so the unknown-tag rule never sees
             // this - it needs asking separately.
             if (isObjectLevel && tagDef.SemanticType == TagSemanticType.VariantParent &&
-                !state.VariantSupported && state.OwnerTypeName is { } ownerType)
+                state is { VariantSupported: false, OwnerTypeName: { } ownerType })
             {
                 var authored = XmlUtility.GetOriginalTagName(child, text);
                 facts.Add(new VariantTagNotSupportedFact(documentUri, XmlUtility.GetLine(child),
@@ -497,31 +497,22 @@ public sealed class XmlDocumentFactProducer(
                 // Only the occurrence the engine reads: reporting a bad enum on a line the game
                 // never looks at would be a complaint about dead text, and those lines are already
                 // greyed out as Unnecessary.
-                if (isEffective)
+                if (isEffective && XmlTagValueFact.Of(documentUri, child, tagDef, lineIndex,
+                        context?.ObjectTypeName) is { } effective)
                 {
-                    var duplicateValue = child.InnerText.Trim();
-                    if (!string.IsNullOrEmpty(duplicateValue))
-                    {
-                        var (dupLine, dupCol, dupLen) = XmlUtility.GetValuePosition(child, lineIndex);
-                        facts.Add(new XmlTagValueFact(
-                            documentUri, dupLine, dupCol, dupLen, tagDef, duplicateValue,
-                            context?.ObjectTypeName));
-                        AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
-                    }
+                    facts.Add(effective);
+                    AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
                 }
 
                 WalkNodes(child, state, context, false, false);
                 continue;
             }
 
-            var rawValue = child.InnerText.Trim();
-            if (!string.IsNullOrEmpty(rawValue))
+            // The element's own owning type, not the document's - a tag name alone does not identify a
+            // rule, and the engine's repair for it can differ per owner.
+            if (XmlTagValueFact.Of(documentUri, child, tagDef, lineIndex, context?.ObjectTypeName) is { } value)
             {
-                var (valLine, valCol, valLen) = XmlUtility.GetValuePosition(child, lineIndex);
-                // The element's own owning type, not the document's - a tag name alone does not
-                // identify a rule, and the engine's repair for it can differ per owner.
-                facts.Add(new XmlTagValueFact(documentUri, valLine, valCol, valLen, tagDef, rawValue,
-                    context?.ObjectTypeName));
+                facts.Add(value);
                 AddTupleSlotFacts(child, tagDef, documentUri, lineIndex, facts);
 
                 // The database mapper strcpy's this into a fixed stack buffer - but only for the
@@ -532,13 +523,13 @@ public sealed class XmlDocumentFactProducer(
                 //
                 // Measured in BYTES: the engine tests std::string::size() and then copies bytes, so
                 // a character count is the wrong ruler as soon as the text leaves ASCII.
-                var valueBytes = EngineTextLimits.ByteCount(rawValue);
+                var valueBytes = EngineTextLimits.ByteCount(value.RawValue);
                 if (EngineTextLimits.ValueIsCopiedToBuffer(tagDef.ValueType) &&
                     valueBytes >= EngineTextLimits.TagValue * EngineTextLimits.WarnAtFraction)
-                    facts.Add(new EngineTextLimitFact(documentUri, valLine, valCol, valLen,
+                    facts.Add(new EngineTextLimitFact(documentUri, value.Line, value.Column, value.Length,
                         "EngineTextLimit_Tag", XmlUtility.GetOriginalTagName(child, text),
-                        EngineTextLimits.CharactersToRemove(rawValue, EngineTextLimits.TagValue),
-                        EngineTextLimits.CharactersLeft(rawValue, EngineTextLimits.TagValue),
+                        EngineTextLimits.CharactersToRemove(value.RawValue, EngineTextLimits.TagValue),
+                        EngineTextLimits.CharactersLeft(value.RawValue, EngineTextLimits.TagValue),
                         valueBytes, EngineTextLimits.TagValue));
             }
 
@@ -598,11 +589,7 @@ public sealed class XmlDocumentFactProducer(
     /// </summary>
     private static HtmlNode EffectiveOccurrence(List<HtmlNode> group)
     {
-        for (var i = group.Count - 1; i >= 0; i--)
-            if (!XmlUtility.WritesNoValue(group[i]))
-                return group[i];
-
-        return group[^1];
+        return XmlUtility.LastWritten(group) ?? group[^1];
     }
 
     /// <summary>The valued occurrence an empty one fails to clear, or null when nothing before it has a value.</summary>

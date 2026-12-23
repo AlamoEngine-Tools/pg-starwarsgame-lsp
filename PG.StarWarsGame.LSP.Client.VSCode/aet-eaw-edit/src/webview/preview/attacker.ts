@@ -169,7 +169,8 @@ export function armorFactor(
 }
 
 /**
- * One hit, resolved against the target's current pools.
+ * One hit on the hull, resolved against the target's current pools, with the arithmetic the log shows
+ * under it.
  *
  * The rules, as the user gave them. Shields are in play ONLY when the target declares `SHIELDED`;
  * then the projectile's three switches decide entirely:
@@ -185,32 +186,6 @@ export function armorFactor(
  * reading it as a general rule is what makes a hitpoint-only bolt wrongly stop at a full shield.
  */
 export function resolveHit(
-    attacker: Attacker,
-    defence: PreviewTargetDefence | null | undefined,
-    pools: Pools,
-): Pools {
-    if (defence === null || defence === undefined) {
-        return { ...pools };
-    }
-
-    const hit = applyHit(
-        attacker,
-        defence,
-        pools.shield,
-        pools.energy,
-        pools.hull,
-    );
-
-    return {
-        ...pools,
-        shield: hit.shield,
-        energy: hit.energy,
-        hull: hit.hullLike,
-    };
-}
-
-/** The same hit, with the arithmetic the log shows under it. */
-export function resolveHitWithWorkings(
     attacker: Attacker,
     defence: PreviewTargetDefence | null | undefined,
     pools: Pools,
@@ -234,78 +209,6 @@ export function resolveHitWithWorkings(
             energy: hit.energy,
             hull: hit.hullLike,
         },
-        workings: hit.workings,
-    };
-}
-
-/**
- * The same hit, aimed at ONE HARDPOINT rather than at the hull.
- *
- * A hardpoint declares no armor and no shield of its own - measured: 0 of them do, and 145 declare
- * only `Health` - so it is hull geometry sitting behind the ship's shield. It therefore takes the
- * HULL's armor factor, and the shield stops a bolt aimed at it exactly as it stops one aimed at the
- * hull.
- *
- * A hardpoint with no `Health` at all is indestructible rather than already dead: 210 of foc's
- * hardpoints declare none, and reading that as zero would blow every one of them off on the first
- * shot.
- */
-export function fireAtHardpoint(
-    attacker: Attacker,
-    defence: PreviewTargetDefence | null | undefined,
-    pools: Pools,
-    hardpointHealth: number | null,
-): {
-    pools: Pools;
-    hardpointHealth: number | null;
-    destroyed: boolean;
-    workings: string[];
-} {
-    if (defence === null || defence === undefined || hardpointHealth === null) {
-        return {
-            pools: { ...pools },
-            hardpointHealth,
-            destroyed: false,
-            workings: [],
-        };
-    }
-
-    const hit = applyHit(
-        attacker,
-        defence,
-        pools.shield,
-        pools.energy,
-        hardpointHealth,
-    );
-
-    // A hit that lands on an ALREADY-DESTROYED hardpoint is thrown away: the engine finds the
-    // hardpoint by collision mesh, sees it at zero, and clears the flag that would otherwise let the
-    // hull take the shot instead. Neither pool receives it, which is why a ship whose surfaces are
-    // covered by dead hardpoints stops taking damage from those angles.
-    //
-    // What is NOT settled is where the shield sits relative to that decision - the discard is in the
-    // routing, and shields are handled elsewhere in the same function. So the shield and energy
-    // results stand and only the health pools are spared, which is the half that was measured.
-    if (hardpointHealth <= 0) {
-        return {
-            pools: { ...pools, shield: hit.shield, energy: hit.energy },
-            hardpointHealth,
-            destroyed: true,
-            workings: [
-                l10n.t(
-                    "Discarded - hardpoint already destroyed, hull not offered it",
-                ),
-            ],
-        };
-    }
-
-    return {
-        // The hull pool is untouched: the shot went into the hardpoint.
-        pools: { ...pools, shield: hit.shield, energy: hit.energy },
-        hardpointHealth: hit.hullLike,
-        // At EXACTLY its health, not a point later. `damage.ts` takes it from here - the model
-        // hides, the decal shows, the death explosion plays once and the breakoff prop drops.
-        destroyed: hit.hullLike <= 0,
         workings: hit.workings,
     };
 }
@@ -361,7 +264,7 @@ function applyHit(
                       defence.shieldArmorType,
                   )
                 : l10n.t(
-                      "Shield factor: {0} x {1} = {2} - {3} vs no shield armor",
+                      "Shield factor: {0} x {1} = {2} - {3} vs no shield armour",
                       round(attacker.damage),
                       round(shieldFactor),
                       round(scaled),
@@ -401,7 +304,7 @@ function applyHit(
                               defence.armorType,
                           )
                         : l10n.t(
-                              "Spare through the shield: {0} x {1} = {2} - vs no armor",
+                              "Spare through the shield: {0} x {1} = {2} - vs no armour",
                               round(spare),
                               round(hullFactor),
                               round(spare * hullFactor),
@@ -435,7 +338,7 @@ function applyHit(
         workings.push(
             defence.armorType
                 ? l10n.t(
-                      "Armor factor: {0} x {1} = {2} - {3} vs {4}",
+                      "Armour factor: {0} x {1} = {2} - {3} vs {4}",
                       round(attacker.damage),
                       round(hullFactor),
                       round(scaled),
@@ -443,7 +346,7 @@ function applyHit(
                       defence.armorType,
                   )
                 : l10n.t(
-                      "Armor factor: {0} x {1} = {2} - {3} vs no armor",
+                      "Armour factor: {0} x {1} = {2} - {3} vs no armour",
                       round(attacker.damage),
                       round(hullFactor),
                       round(scaled),
@@ -704,7 +607,7 @@ export function poolRows(
                 round(pools.energy),
                 round(defence.energyCapacity ?? 0),
             ),
-            title: l10n.t("Energy_Capacity - never scaled by an armor factor"),
+            title: l10n.t("Energy_Capacity - never scaled by an armour factor"),
             fraction: fractionOf(pools.energy, defence.energyCapacity ?? 0),
             colour: ENERGY_COLOUR,
         });
@@ -764,7 +667,12 @@ export interface BlastResult {
 }
 
 /**
- * One shot, resolved against every hardpoint it caught.
+ * One shot, resolved against every hardpoint it caught - the one aimed at, and any its blast reached.
+ *
+ * A hardpoint declares no armor and no shield of its own - measured: 0 of them do, and 145 declare
+ * only `Health` - so it is hull geometry sitting behind the ship's shield. It therefore takes the
+ * HULL's armor factor, and the shield stops a bolt aimed at it exactly as it stops one aimed at the
+ * hull. The hull pool is untouched: the shot went into the hardpoint.
  *
  * Sequential, nearest first, through the SHARED pools: it is one shot, but each victim is worked
  * out against the shield as it stands after the last, so a blast catching three hardpoints through a
@@ -777,7 +685,8 @@ export interface BlastResult {
  * hardpoint - that is the difference between a blast and a chain reaction.
  *
  * A hardpoint with no declared `Health` is untouched. 210 of foc's hardpoints declare none and are
- * indestructible rather than fragile.
+ * indestructible rather than fragile: reading that as zero would blow every one of them off on the
+ * first shot.
  */
 export function fireBlast(
     attacker: Attacker,
@@ -836,9 +745,14 @@ export function fireBlast(
             continue;
         }
 
-        // The share still came out of the blast - it was counted in the division - but a hardpoint
-        // that is already destroyed receives nothing and the hull is not offered it either. This is
-        // the discard case, reached through splash rather than through aim.
+        // A hit on an ALREADY-DESTROYED hardpoint is thrown away, aimed or splashed: the engine finds
+        // the hardpoint by collision mesh, sees it at zero, and clears the flag that would otherwise
+        // let the hull take the shot instead. Neither pool receives it, which is why a ship whose
+        // surfaces are covered by dead hardpoints stops taking damage from those angles. A blast's
+        // share still came out of the blast - it was counted in the division.
+        //
+        // What is NOT settled is where the shield sits relative to that decision: the discard is in
+        // the routing, and shields are handled elsewhere in the same function. Here it takes nothing.
         if (hit.wasted || current <= 0) {
             perVictim[hit.id] = [
                 l10n.t(
@@ -874,6 +788,8 @@ export function fireBlast(
                   ]
                 : resolved.workings;
 
+        // At EXACTLY its health, not a point later. `damage.ts` takes it from here - the model hides,
+        // the decal shows, the death explosion plays once and the breakoff prop drops.
         if (resolved.hullLike <= 0) {
             destroyed.add(hit.id);
         }

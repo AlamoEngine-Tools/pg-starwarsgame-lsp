@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No registry lists this file when the test starts. -->
+<SpaceUnit_Objects>
+	<SpaceUnit Name="E2E_Reload_Unlisted_Unit">
+		<Max_Speed>2</Max_Speed>
+	</SpaceUnit>
+</SpaceUnit_Objects>

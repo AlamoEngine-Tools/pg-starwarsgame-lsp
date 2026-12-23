@@ -1,6 +1,7 @@
 // Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
+using PG.StarWarsGame.LSP.Core.Util;
 using PG.StarWarsGame.LSP.Core.Workspace;
 using PG.StarWarsGame.LSP.Story.Writer;
 
@@ -16,15 +17,16 @@ namespace PG.StarWarsGame.LSP.Server.Story;
 /// </summary>
 internal sealed class WorkingTextSet(IDocumentTextSource textSource)
 {
-    private readonly Dictionary<string, string> _current = new(StringComparer.Ordinal);
+    // Keyed by document address: two spellings of one path are one document, as the game reads one file.
+    private readonly Dictionary<string, string> _current = new(DocumentUris.Comparer);
 
     // Buffer text the set was seeded from, keyed by canonical URI. A null value records "the file
     // did not exist when first touched" (a created file diffs against nothing).
-    private readonly Dictionary<string, string?> _original = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _original = new(DocumentUris.Comparer);
 
     // The version of the open document each seed was read from; absent for a seed read from the
     // saved file and for a file that did not exist.
-    private readonly Dictionary<string, int> _versions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _versions = new(DocumentUris.Comparer);
 
     /// <summary>
     ///     The document's current text - the buffer text on first touch, or the composed result of
@@ -53,7 +55,7 @@ internal sealed class WorkingTextSet(IDocumentTextSource textSource)
     /// <summary>Seeds a not-yet-existing file with its skeleton so later commands can read/parse it.</summary>
     public void CreateFile(string uri, string skeleton)
     {
-        if (!_original.ContainsKey(uri)) _original[uri] = null;
+        _original.TryAdd(uri, null);
         _current[uri] = skeleton;
     }
 

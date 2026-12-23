@@ -16,12 +16,7 @@ import { Field } from "../../shared/Field";
 import { ViewRow } from "../../shared/ViewRow";
 import { post } from "../previewPost";
 import { Icon } from "../../shared/Icon";
-import {
-    armorFactor,
-    attackerFromProjectile,
-    damageSwitches,
-    projectileChoices,
-} from "../attacker";
+import { armorFactor, damageSwitches, projectileChoices } from "../attacker";
 
 export interface AttackerSectionProps {
     combat: CombatLens;
@@ -64,7 +59,7 @@ export function AttackerSection({
             <Field
                 label={l10n.t("Damage type")}
                 valueTitle={l10n.t(
-                    "What the damage table says against this target's armor. A pair the table does not name is 1.0, which is over half of them.",
+                    "The damage table's factor for this damage type against the target's armour. A pair without an entry is 1.0.",
                 )}
                 value={
                     <>
@@ -186,9 +181,13 @@ export function AttackerSection({
             <ViewRow>
                 <label
                     className="field-label"
-                    title={l10n.t(
-                        "Projectile_Blast_Area_Dropoff - the blast weakens with distance instead of being flat",
-                    )}
+                    title={
+                        combat.attacker.blastRange <= 0
+                            ? l10n.t("Falls off - No blast area")
+                            : l10n.t(
+                                  "Projectile_Blast_Area_Dropoff - the blast weakens with distance instead of being flat",
+                              )
+                    }
                 >
                     <input
                         type="checkbox"
@@ -206,9 +205,15 @@ export function AttackerSection({
 
                 <label
                     className="field-label"
-                    title={l10n.t(
-                        "Projectile_Blast_Area_Dropoff_Tiers - how many bands it falls off in. Shipped values are 3, 4 or 5.",
-                    )}
+                    title={
+                        combat.attacker.blastRange <= 0
+                            ? l10n.t("Tiers - No blast area")
+                            : !combat.attacker.blastDropoff
+                              ? l10n.t("Tiers - The blast does not fall off")
+                              : l10n.t(
+                                    "Projectile_Blast_Area_Dropoff_Tiers - how many bands it falls off in. Shipped values are 3, 4 or 5.",
+                                )
+                    }
                 >
                     {l10n.t("Tiers")}
                     <input
@@ -251,6 +256,13 @@ export function AttackerSection({
                     value=""
                     size={6}
                     disabled={(scene.projectileCatalog?.length ?? 0) === 0}
+                    title={
+                        (scene.projectileCatalog?.length ?? 0) === 0
+                            ? l10n.t(
+                                  "Fill from a projectile - No projectiles listed",
+                              )
+                            : undefined
+                    }
                     onChange={(e) => {
                         const picked = e.target.value;
                         const bolt = scene.projectiles?.find(
@@ -258,14 +270,7 @@ export function AttackerSection({
                         );
 
                         if (bolt !== undefined) {
-                            // A COPY. Edits afterwards stick.
-                            combat.setAttacker(
-                                attackerFromProjectile(bolt, combat.attacker),
-                            );
-                            // Except the blast area, which has no field to edit
-                            // and is read off the bolt when the shot resolves.
-                            combat.setAttackerProjectile(bolt.id);
-                            combat.setProjectileNote(null);
+                            combat.fillAttackerFrom(bolt);
                         } else if (picked !== "") {
                             // Everything the subject does not fire is a NAME
                             // until it is fetched. It used to stop here and say

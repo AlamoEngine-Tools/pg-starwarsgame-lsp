@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Microsoft.Extensions.Logging;
+using PG.StarWarsGame.LSP.Core.Util;
 
 namespace PG.StarWarsGame.LSP.Core.Caching;
 
@@ -26,7 +27,7 @@ public sealed class ParsedDocumentCache<TArtifact> where TArtifact : class
 
     private readonly int _capacity;
     private readonly Dictionary<string, LinkedListNode<Entry>> _entries;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly ILogger _logger;
     private readonly LinkedList<Entry> _lru = [];
     private readonly string _name;
@@ -41,7 +42,7 @@ public sealed class ParsedDocumentCache<TArtifact> where TArtifact : class
         _capacity = capacity;
         _name = name ?? typeof(TArtifact).Name;
         _logger = logger;
-        _entries = new Dictionary<string, LinkedListNode<Entry>>(StringComparer.Ordinal);
+        _entries = new Dictionary<string, LinkedListNode<Entry>>(DocumentUris.Comparer);
     }
 
     public (long Hits, long Misses, long Evictions) Statistics

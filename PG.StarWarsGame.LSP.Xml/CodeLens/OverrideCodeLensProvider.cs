@@ -11,7 +11,7 @@ namespace PG.StarWarsGame.LSP.Xml.CodeLens;
 
 /// <summary>
 ///     Emits a lens on a workspace object that overrides a same-id object from a lower project layer
-///     (a dependency): "▽ overrides 'X' from &lt;project&gt;". Clicking opens the references peek at the
+///     (a dependency): "v Overrides 'X' from &lt;project&gt;". Clicking opens the references peek at the
 ///     shadowed (overridden) definition. Only the winning (highest-layer) definition gets the lens;
 ///     baseline overrides are intentionally ignored (every mod redefines shipped objects).
 /// </summary>

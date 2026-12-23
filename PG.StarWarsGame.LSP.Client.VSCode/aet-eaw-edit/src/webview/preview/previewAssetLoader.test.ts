@@ -76,20 +76,27 @@ function harness(options?: {
     };
 
     const viewport: AssetViewport = {
-        applyTranslatedEffect: (name) => seen.calls.push(`translated ${name}`),
-        translatedCoverage: () => ({ translated: 1, total: 2 }),
-        shaderTextureProblems: () => [],
-        applyShaderState: (name) => seen.calls.push(`state ${name}`),
-        setTexture: (name) => seen.calls.push(`texture ${name}`),
-        setParticleTexture: (name) =>
-            seen.calls.push(`particle texture ${name}`),
-        setParticleTextureMissing: (name) =>
-            seen.calls.push(`particle texture missing ${name}`),
-        releaseTexturesExcept: () => seen.calls.push("release"),
-        forgetTranslatedEffects: () => seen.calls.push("forget effects"),
-        setHeatStrength: (strength) => seen.heat.push(strength),
-        setBloomParameters: (parameters) => seen.bloom.push(parameters),
-        uploadTexture: () => seen.uploads++,
+        materials: {
+            applyTranslatedEffect: (name) =>
+                seen.calls.push(`translated ${name}`),
+            translatedCoverage: () => ({ translated: 1, total: 2 }),
+            shaderTextureProblems: () => [],
+            applyShaderState: (name) => seen.calls.push(`state ${name}`),
+            setTexture: (name) => seen.calls.push(`texture ${name}`),
+            forgetTranslatedEffects: () => seen.calls.push("forget effects"),
+        },
+        particles: {
+            setParticleTexture: (name) =>
+                seen.calls.push(`particle texture ${name}`),
+            setParticleTextureMissing: (name) =>
+                seen.calls.push(`particle texture missing ${name}`),
+        },
+        environment: {
+            setHeatStrength: (strength) => seen.heat.push(strength),
+            setBloomParameters: (parameters) => seen.bloom.push(parameters),
+        },
+        renderer: { initTexture: () => seen.uploads++ },
+        textures: { retain: () => seen.calls.push("release") },
     };
 
     const events: AssetLoaderEvents = {

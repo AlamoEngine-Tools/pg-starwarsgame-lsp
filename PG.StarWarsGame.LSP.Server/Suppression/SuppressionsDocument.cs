@@ -38,7 +38,7 @@ public static class SuppressionsDocument
     ///     Diagnostics a project starts with switched off. They are entries in the project's own file,
     ///     not a hidden list, so the author sees them and turns one on by deleting its line.
     /// </summary>
-    public static IReadOnlyList<SuppressionEntry> DefaultOff =>
+    private static IReadOnlyList<SuppressionEntry> DefaultOff =>
     [
         new()
         {

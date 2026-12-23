@@ -32,26 +32,14 @@ public sealed class PreviewProjectileTest
     [Fact]
     public void BuildForObject_InheritsThroughTheVariantChain()
     {
-        // The Red bolt declares only its model, texture slot and damage; speed, category, flight
-        // distance and every damage switch come from the Generic template it varies.
+        // The Red bolt declares only its model, texture slot and damage; speed, category and every
+        // damage switch come from the Generic template it varies.
         var projectile = Assert.Single(Build().Projectiles);
 
         Assert.Equal(11f, projectile.Speed);
-        Assert.Equal(500f, projectile.MaxFlightDistance);
-        Assert.Equal(0f, projectile.MaxRateOfTurn);
         Assert.True(projectile.DoesShieldDamage);
         Assert.False(projectile.DoesEnergyDamage);
         Assert.True(projectile.DoesHitpointDamage);
-    }
-
-    [Fact]
-    public void BuildForObject_CarriesTheImpactWiring()
-    {
-        var projectile = Assert.Single(Build().Projectiles);
-
-        Assert.Equal("Small_Damage_Space", projectile.DetonationParticles);
-        Assert.Equal("Projectile_Shield_Absorb_Small", projectile.ShieldAbsorbParticles);
-        Assert.Equal("SFX_Small_Damage_Detonation", projectile.DetonateSfxEvent);
     }
 
     [Fact]
@@ -64,7 +52,6 @@ public sealed class PreviewProjectileTest
         Assert.Equal(PreviewProjectileRender.CustomQuad, projectile.Render);
         Assert.Equal(1f, projectile.Width);
         Assert.Equal(6f, projectile.Length);
-        Assert.Equal("0,0", projectile.TextureSlot);
         Assert.NotNull(projectile.ModelFile);
     }
 

@@ -307,7 +307,7 @@ internal static class YamlSchemaParser
     {
         return raw switch
         {
-            string s when s.Length > 0 => [s],
+            string { Length: > 0 } s => [s],
             List<object> list => list.OfType<string>().ToList(),
             _ => []
         };
@@ -326,7 +326,7 @@ internal static class YamlSchemaParser
             if (!Enum.TryParse<MetafileType>(entry.MetaFileType, true, out var metafileType))
                 throw new InvalidOperationException(
                     $"Unknown metaFileType '{entry.MetaFileType}' on '{entry.Path}'. The schema " +
-                    "declares a metafile this version of aet-eaw-edit cannot classify, so it " +
+                    "declares a metafile this version of EaWEdit cannot classify, so it " +
                     "cannot register what the file holds - update the extension. Known types: " +
                     $"{string.Join(", ", Enum.GetNames<MetafileType>())}.");
 

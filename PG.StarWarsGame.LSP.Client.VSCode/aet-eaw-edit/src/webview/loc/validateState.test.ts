@@ -4,35 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { severityIconFor, validateTitle, worstSeverity } from "./validateState";
-
-describe("severityIconFor", () => {
-    it("shows a tick when the file checked out clean", () => {
-        assert.equal(severityIconFor("ok"), "check");
-    });
-
-    it("shows an error glyph when something is wrong", () => {
-        assert.equal(severityIconFor("error"), "error");
-    });
-
-    /**
-     * Only reachable after staging an edit: the file is checked as soon as it opens, so an
-     * untouched file is never in this state.
-     */
-    it("shows a question mark when the result no longer describes what is staged", () => {
-        assert.equal(severityIconFor("unvalidated"), "question");
-    });
-
-    // Warnings are not errors: keys differing only in case are two real entries the game reads,
-    // worth flagging without claiming the file is broken.
-    it("shows a warning glyph when the worst reported level is a warning", () => {
-        assert.equal(severityIconFor("warning"), "warning");
-    });
-
-    it("shows an info glyph when nothing worse than information was reported", () => {
-        assert.equal(severityIconFor("info"), "info");
-    });
-});
+import { checkVerdict, validateTitle, worstSeverity } from "./validateState";
 
 describe("worstSeverity", () => {
     // The tag reads out the highest level reported, the same rule the story graph editor's does:
@@ -127,5 +99,34 @@ describe("validateTitle", () => {
 
     it("never claims a verdict it does not have", () => {
         assert.doesNotMatch(validateTitle("unvalidated", 0, 0), /no problems/i);
+    });
+});
+
+// A check that failed came back as no problems with an error beside them, and the tag turned
+// green: a failed check read as a clean file.
+describe("checkVerdict", () => {
+    it("is a verdict of its own when the check failed, with the reason", () => {
+        assert.deepEqual(checkVerdict([], "The server did not answer"), {
+            validation: "failed",
+            failure: "The server did not answer",
+        });
+    });
+
+    it("is the worst level reported when the check ran", () => {
+        assert.deepEqual(checkVerdict([{ severity: "warning" }], null), {
+            validation: "warning",
+            failure: null,
+        });
+        assert.deepEqual(checkVerdict([], undefined), {
+            validation: "ok",
+            failure: null,
+        });
+    });
+
+    it("asks for the check again on the tag", () => {
+        assert.equal(
+            validateTitle("failed", 0, 0),
+            "Validate - not checked, the last check failed. Press to try again.",
+        );
     });
 });

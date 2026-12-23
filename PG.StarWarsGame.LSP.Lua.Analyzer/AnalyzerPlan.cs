@@ -22,7 +22,7 @@ public sealed record AnalyzerPlan(
     ///     plan maps and the entry points the engine calls, which no stub declares. require resolution
     ///     is ours too - the engine folds case and searches the layers, the analyzer does neither.
     /// </summary>
-    public static readonly IReadOnlyList<string> DisabledRules =
+    private static readonly IReadOnlyList<string> DisabledRules =
     [
         "undefined-global",
         "global-in-non-module",
@@ -35,7 +35,7 @@ public sealed record AnalyzerPlan(
     ///     on emmylua_ls 0.25.1: iter-variable-reassign reports only when listed here. None of the 635
     ///     EaW and FoC scripts assigns to a loop's control variable.
     /// </summary>
-    public static readonly IReadOnlyList<string> EnabledRules =
+    private static readonly IReadOnlyList<string> EnabledRules =
     [
         "iter-variable-reassign"
     ];

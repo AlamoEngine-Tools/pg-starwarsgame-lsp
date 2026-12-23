@@ -117,13 +117,10 @@ public sealed class GetPreviewSceneHandler(
         GetPreviewSceneParams request, CancellationToken cancellationToken)
     {
         var built = await BuildAsync(request, cancellationToken);
-        var result = built with
+        var result = new GetPreviewSceneResult(built.Scene with
         {
-            Scene = built.Scene with
-            {
-                Problems = PreviewProblem.Unsuppressed(built.Scene.Problems, suppressions.GetAll())
-            }
-        };
+            Problems = PreviewProblem.Unsuppressed(built.Scene.Problems, suppressions.GetAll())
+        });
 
         // The reader has just opened this subject, or changed it. While the background build of
         // the preview cache is still under way, everything the subject loads goes to the front of
@@ -190,8 +187,7 @@ public sealed class GetPreviewSceneHandler(
                     request.AnimationSet));
 
         return new GetPreviewSceneResult(PreviewScene.NotFound(
-            string.Empty, messages.Format("PreviewHandlers_NoObjectModelAnimationWas"),
-            assets.Tiers));
+            string.Empty, messages.Format("PreviewHandlers_NoObjectModelAnimationWas")));
     }
 
     /// <summary>

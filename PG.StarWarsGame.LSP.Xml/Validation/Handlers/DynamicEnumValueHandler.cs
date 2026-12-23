@@ -4,7 +4,6 @@
 using System.Text.RegularExpressions;
 using PG.StarWarsGame.LSP.Core.Diagnostics;
 using PG.StarWarsGame.LSP.Core.Schema;
-using PG.StarWarsGame.LSP.Core.Xml;
 
 namespace PG.StarWarsGame.LSP.Xml.Validation.Handlers;
 
@@ -26,7 +25,9 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
     /// <inheritdoc />
     public override DiagnosticId? DefaultId => DiagnosticIds.DynamicEnumValue;
 
-    public override XmlValueType? HandledValueType => XmlValueType.DynamicEnumValue;
+    // Every type it reads: a value of a type not named here never reaches this handler.
+    public override IEnumerable<XmlValueType> HandledValueTypes =>
+        [XmlValueType.DynamicEnumValue, .. EnumTokens.ValueTypes];
 
     protected override IEnumerable<XmlDiagnosticResult> Handle(XmlTagValueFact fact, DiagnosticsContext ctx)
     {
@@ -60,7 +61,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
             else
                 continue;
 
-            var (line, column) = XmlUtility.AdvancePosition(fact.Line, fact.Column, fact.RawValue, offset);
+            var (line, column) = fact.PositionOf(offset);
             yield return result with { OverrideLine = line, OverrideColumn = column, OverrideLength = token.Length };
         }
     }
@@ -109,7 +110,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
         if (enumDef is null)
             return [];
 
-        // SchemaFixed: known at compile time — unknown value is an Error.
+        // SchemaFixed: known at compile time - unknown value is an Error.
         if (enumDef.Kind == EnumKind.SchemaFixed)
         {
             var valid = GetValidValues(enumDef, ctx);
@@ -125,7 +126,7 @@ public sealed partial class DynamicEnumValueHandler : XmlDiagnosticsHandler<XmlT
                         ];
         }
 
-        // DynamicXml: defined in data files — unknown value is a Warning (baseline may be incomplete).
+        // DynamicXml: defined in data files - unknown value is a Warning (baseline may be incomplete).
         if (enumDef.Kind == EnumKind.DynamicXml)
         {
             var valid = GetValidValues(enumDef, ctx);

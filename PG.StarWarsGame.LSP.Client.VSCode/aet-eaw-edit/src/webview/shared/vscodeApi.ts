@@ -12,7 +12,7 @@
 // `window.acquireVsCodeApi` before the bundle loads - which is the fake transport the Mod Browser rig
 // has always used.
 
-import { isMessage, useChannelMessages } from "./channelMessages";
+import { useChannelMessages } from "./channelMessages";
 
 /** How a page talks to its host: what it posts, and what it hears back. */
 export interface Transport {
@@ -49,22 +49,4 @@ export function useHostMessages<T extends { type: string }>(
     handler: (message: T) => void,
 ): void {
     useChannelMessages(transport, handler);
-}
-
-/**
- * The one answer to a question a page posts outside a component: the first message `take` makes
- * something of. Listens from the call on, so the question is posted after it.
- */
-export function hostAnswer<T extends { type: string }, A>(
-    take: (message: T) => A | Promise<A> | undefined,
-): Promise<A> {
-    return new Promise((resolve) => {
-        const stop = transport.listen((message) => {
-            const answer = isMessage(message) ? take(message as T) : undefined;
-            if (answer !== undefined) {
-                stop();
-                resolve(answer);
-            }
-        });
-    });
 }

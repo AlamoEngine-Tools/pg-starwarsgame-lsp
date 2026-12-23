@@ -241,4 +241,98 @@ public sealed class ModelCatalogBuilderTest
         Assert.Contains(Root("leaf/leaf.pgproj"), cache.Saved);
         Assert.Equal(new BoneCatalogStats(1, 2), builder.LastBoneCatalog);
     }
+
+    // ── refresh after a change on disk ───────────────────────────────────────
+
+    private static readonly byte[] AModel = [0x00, 0x02, 0x00, 0x00];
+    private static readonly byte[] AParticleSystem = [0x00, 0x09, 0x00, 0x00];
+
+    private static string ModelsFolder => Path.Combine(Root("ws"), "Data", "Art", "Models");
+
+    /// <summary>One configuration for a test's full pass and its refreshes: another one would need a new pass.</summary>
+    private static readonly WorkspaceConfiguration Workspace = WorkspaceConfiguration.Empty with
+    {
+        AssetRoots = [Path.Combine(Root("ws"), "Data", "Art")]
+    };
+
+    /// <summary>
+    ///     A model written over on disk is read again, and only the files named are: the catalog changed for
+    ///     the frigate, while the corvette, changed on disk too, waits for its own notification.
+    /// </summary>
+    [Fact]
+    public void Refresh_ReadsTheChangedModelsAgain_AndOnlyThose()
+    {
+        var frigate = Path.Combine(ModelsFolder, "My_Frigate.alo");
+        var corvette = Path.Combine(ModelsFolder, "My_Corvette.alo");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData>
+        {
+            [frigate] = new(AModel),
+            [corvette] = new(AModel)
+        });
+        var svc = new FakeGameIndexService();
+        var builder = Build(fs, svc);
+        builder.Apply(Workspace);
+
+        fs.File.WriteAllBytes(frigate, AParticleSystem);
+        fs.File.WriteAllBytes(corvette, AParticleSystem);
+        builder.Refresh([frigate], Workspace);
+
+        Assert.Equal(["my_frigate.alo"], svc.Current.ParticleSystems.Order());
+    }
+
+    /// <summary>A deleted model gives way to what the full pass would find: here the baseline's entry.</summary>
+    [Fact]
+    public void Refresh_ADeletedModel_GivesWayToTheBaselines()
+    {
+        var frigate = Path.Combine(ModelsFolder, "My_Frigate.alo");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [frigate] = new(AModel) });
+        var svc = new FakeGameIndexService(GameIndex.Empty with
+        {
+            Baseline = BaselineIndex.Empty with
+            {
+                ParticleSystems = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "my_frigate.alo")
+            }
+        });
+        var builder = Build(fs, svc);
+        builder.Apply(Workspace);
+        Assert.Empty(svc.Current.ParticleSystems);
+
+        fs.File.Delete(frigate);
+        builder.Refresh([frigate], Workspace);
+
+        Assert.Equal(["my_frigate.alo"], svc.Current.ParticleSystems);
+    }
+
+    /// <summary>A model that is still being written - empty for now - keeps the entry it had.</summary>
+    [Fact]
+    public void Refresh_AModelStillBeingWritten_KeepsItsEntry()
+    {
+        var smoke = Path.Combine(ModelsFolder, "P_Smoke.alo");
+        var fs = new MockFileSystem(new Dictionary<string, MockFileData> { [smoke] = new(AParticleSystem) });
+        var svc = new FakeGameIndexService();
+        var builder = Build(fs, svc);
+        builder.Apply(Workspace);
+
+        fs.File.WriteAllBytes(smoke, []);
+        builder.Refresh([smoke], Workspace);
+
+        Assert.Equal(["p_smoke.alo"], svc.Current.ParticleSystems);
+    }
+
+    /// <summary>A model created since is added; a file that is no model is left out.</summary>
+    [Fact]
+    public void Refresh_ACreatedModel_IsAdded()
+    {
+        var fs = new MockFileSystem();
+        fs.AddDirectory(ModelsFolder);
+        var svc = new FakeGameIndexService();
+        var builder = Build(fs, svc);
+        builder.Apply(Workspace);
+
+        var smoke = Path.Combine(ModelsFolder, "P_Smoke.alo");
+        fs.File.WriteAllBytes(smoke, AParticleSystem);
+        builder.Refresh([smoke, Path.Combine(ModelsFolder, "Notes.txt")], Workspace);
+
+        Assert.Equal(["p_smoke.alo"], svc.Current.ParticleSystems);
+    }
 }

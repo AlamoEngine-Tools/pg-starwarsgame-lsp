@@ -1,15 +1,9 @@
 ﻿// Copyright (c) Alamo Engine Tools and contributors. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
-using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
-using PG.StarWarsGame.Files.DAT.Services;
 using PG.StarWarsGame.Localisation.Baseline;
 using PG.StarWarsGame.Localisation.Data;
-using PG.StarWarsGame.Localisation.IO.Csv;
-using PG.StarWarsGame.Localisation.IO.Dat;
-using PG.StarWarsGame.Localisation.IO.Properties;
-using PG.StarWarsGame.Localisation.IO.Xml;
 using PG.StarWarsGame.Localisation.Languages;
 using PG.StarWarsGame.Localisation.Services;
 using PG.StarWarsGame.LSP.Core.Configuration;
@@ -23,27 +17,19 @@ public sealed class LocalisationLoader : ILocalisationLoader
 {
     private readonly IBaselineTranslationProvider _baselineProvider;
     private readonly ILspConfigurationProvider _configProvider;
-    private readonly ICsvTranslationImporter _csvImporter;
-    private readonly IDatService _datFileService;
-    private readonly IDatTranslationImporter _datImporter;
     private readonly ITranslationDatabaseFactory _factory;
     private readonly IFileHelper _fileHelper;
+    private readonly ILocalisationFileImporter _importer;
     private readonly IGameIndexService _indexService;
     private readonly ILanguageService _langService;
     private readonly LocalisationLayerRegistry _layerRegistry;
     private readonly ILogger<LocalisationLoader> _logger;
-    private readonly IPropertiesTranslationImporter _nlsImporter;
     private readonly LocalisationProjectRegistry _registry;
-    private readonly IXmlTranslationImporter _xmlImporter;
 
     public LocalisationLoader(
         IBaselineTranslationProvider baselineProvider,
         ITranslationDatabaseFactory factory,
-        ICsvTranslationImporter csvImporter,
-        IXmlTranslationImporter xmlImporter,
-        IPropertiesTranslationImporter nlsImporter,
-        IDatTranslationImporter datImporter,
-        IDatService datFileService,
+        ILocalisationFileImporter importer,
         ILanguageService langService,
         ILspConfigurationProvider configProvider,
         IFileHelper fileHelper,
@@ -54,11 +40,7 @@ public sealed class LocalisationLoader : ILocalisationLoader
     {
         _baselineProvider = baselineProvider;
         _factory = factory;
-        _csvImporter = csvImporter;
-        _xmlImporter = xmlImporter;
-        _nlsImporter = nlsImporter;
-        _datImporter = datImporter;
-        _datFileService = datFileService;
+        _importer = importer;
         _langService = langService;
         _configProvider = configProvider;
         _fileHelper = fileHelper;
@@ -98,7 +80,9 @@ public sealed class LocalisationLoader : ILocalisationLoader
             foreach (var layer in textLayers)
             {
                 var layerType = layer.TextResourceType ?? locConfig.ResourceType;
-                var paths = EnumerateFromTextRoots(layer.TextRoots, layerType);
+                if (KnownFormat(layerType, layer.Name) is not { } format) continue;
+
+                var paths = EnumerateFromTextRoots(layer.TextRoots, format);
                 if (paths.Count == 0) continue;
 
                 var db = _factory.CreateKeyed([language]);
@@ -112,11 +96,11 @@ public sealed class LocalisationLoader : ILocalisationLoader
                     // accept a typo colliding with a credits line, and duplicate keys would make
                     // GetValue non-deterministic.
                     if (category == LocCategory.Text)
-                        await TryImportFileAsync(path, layerType, language, db, ct);
+                        await TryImportFileAsync(path, format, language, db, ct);
 
                     registryEntries.Add(new LocProjectInfo(
                         Path.GetFileName(path), path, layerType, layer.Name, layer.Rank, category,
-                        FileNameLanguageOf(path, layerType)));
+                        FileNameLanguageOf(path, format)));
                 }
 
                 layerDbs.Add(db);
@@ -129,12 +113,12 @@ public sealed class LocalisationLoader : ILocalisationLoader
             var resourceType = locConfig.ResourceType;
             var sourcePaths = locConfig.SourcePaths;
 
-            if (sourcePaths.Count > 0)
+            if (sourcePaths.Count > 0 && KnownFormat(resourceType, "workspace") is { } format)
             {
                 var db = _factory.CreateKeyed([language]);
                 foreach (var path in sourcePaths)
                 {
-                    await TryImportFileAsync(path, resourceType, language, db, ct);
+                    await TryImportFileAsync(path, format, language, db, ct);
                     registryEntries.Add(
                         new LocProjectInfo(Path.GetFileName(path), path, resourceType, "workspace", 0));
                 }
@@ -171,6 +155,20 @@ public sealed class LocalisationLoader : ILocalisationLoader
     }
 
     /// <summary>
+    ///     The format a layer declares, or null for a name that is no format. Nothing of such a layer
+    ///     is listed or read: guessing a format would list files under a format nothing reads.
+    /// </summary>
+    private LocalisationFormat? KnownFormat(string declared, string layerName)
+    {
+        var format = LocalisationFormat.FromId(declared);
+        if (format is null)
+            _logger.LogWarning(
+                "Localisation of '{Layer}' declares the format '{Format}', which is none of {Known}; its text files are not read",
+                layerName, declared, string.Join(", ", LocalisationFormat.All));
+        return format;
+    }
+
+    /// <summary>
     ///     The language a file's name declares, for the formats that declare one there.
     ///     <para>
     ///         Null for the multi-language formats, and also null when a single-language file does not
@@ -178,10 +176,9 @@ public sealed class LocalisationLoader : ILocalisationLoader
     ///         the file never claimed, which is the invisible-language problem in a new place.
     ///     </para>
     /// </summary>
-    private string? FileNameLanguageOf(string path, string resourceType)
+    private string? FileNameLanguageOf(string path, LocalisationFormat format)
     {
-        if (!LocalisationFileNameLanguageResolver.CarriesLanguageInFileName(
-                ResourceTypeToExtension(resourceType)))
+        if (!format.CarriesLanguageInFileName)
             return null;
 
         return LocalisationFileNameLanguageResolver.TryResolve(path, _langService, out var language)
@@ -189,9 +186,8 @@ public sealed class LocalisationLoader : ILocalisationLoader
             : null;
     }
 
-    private IReadOnlyList<string> EnumerateFromTextRoots(IReadOnlyList<string> textRoots, string resourceType)
+    private IReadOnlyList<string> EnumerateFromTextRoots(IReadOnlyList<string> textRoots, LocalisationFormat format)
     {
-        var ext = ResourceTypeToExtension(resourceType);
         var results = new List<string>();
         foreach (var dir in textRoots)
         {
@@ -204,21 +200,22 @@ public sealed class LocalisationLoader : ILocalisationLoader
             results.AddRange(_fileHelper.FileSystem.Directory
                 .EnumerateFiles(dir, "*", SearchOption.TopDirectoryOnly)
                 .Where(p => string.Equals(
-                    _fileHelper.FileSystem.Path.GetExtension(p), ext, StringComparison.OrdinalIgnoreCase)));
+                    _fileHelper.FileSystem.Path.GetExtension(p), format.Extension,
+                    StringComparison.OrdinalIgnoreCase)));
         }
 
         return results;
     }
 
     private async Task TryImportFileAsync(
-        string path, string resourceType, IAlamoLanguageDefinition language,
+        string path, LocalisationFormat format, IAlamoLanguageDefinition language,
         IKeyedTranslationDatabase db, CancellationToken ct)
     {
         // A single-language file (.dat, .properties) names its language in its file name and holds
         // nothing else. One that holds a different language than the index resolves contributes
         // nothing, so it is skipped rather than imported as though its text were the index language -
         // which is how German strings used to end up served as English translations.
-        if (LocalisationFileNameLanguageResolver.CarriesLanguageInFileName(ResourceTypeToExtension(resourceType)))
+        if (format.CarriesLanguageInFileName)
         {
             var fileLanguage = LocalisationFileNameLanguageResolver.Resolve(
                 path, _langService, language, out var resolvedFromFileName);
@@ -227,8 +224,7 @@ public sealed class LocalisationLoader : ILocalisationLoader
                 _logger.LogWarning(
                     "{Path} does not say which language it holds; assuming {Language}. Rename it to " +
                     "'..._{LanguageSuffix}{Extension}' to make it explicit.",
-                    path, language.LanguageIdentifier, language.LanguageIdentifier,
-                    ResourceTypeToExtension(resourceType));
+                    path, language.LanguageIdentifier, language.LanguageIdentifier, format.Extension);
 
             if (!fileLanguage.Equals(language))
             {
@@ -239,76 +235,13 @@ public sealed class LocalisationLoader : ILocalisationLoader
             }
         }
 
-        // DAT is binary - it never goes through the text-read path below.
-        if (string.Equals(resourceType, "dat", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                using var datFile = _datFileService.LoadFile(path);
-                _datImporter.Import(datFile.Content, language, db);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to import DAT localisation file {Path}", path);
-            }
-
-            return;
-        }
-
-        string content;
         try
         {
-            content = await _fileHelper.FileSystem.File.ReadAllTextAsync(path, ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not read localisation file {Path}", path);
-            return;
-        }
-
-        try
-        {
-            switch (resourceType.ToLowerInvariant())
-            {
-                case "csv":
-                    using (var reader = new StringReader(content))
-                    {
-                        _csvImporter.Import(reader, db);
-                    }
-
-                    break;
-                case "xml":
-                    var xdoc = XDocument.Parse(content);
-                    _xmlImporter.Import(xdoc, db);
-                    break;
-                case "nls":
-                    using (var reader = new StringReader(content))
-                    {
-                        _nlsImporter.Import(reader, language, db);
-                    }
-
-                    break;
-                default:
-                    _logger.LogWarning("Unknown localisation ResourceType '{Type}'; skipping {Path}",
-                        resourceType, path);
-                    break;
-            }
+            await _importer.ImportAsync(path, format, db, ct);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to import localisation file {Path}", path);
         }
-    }
-
-    private static string ResourceTypeToExtension(string resourceType)
-    {
-        return resourceType.ToLowerInvariant() switch
-        {
-            "csv" => ".csv",
-            "xml" => ".xml",
-            "nls" => ".properties",
-            "dat" => ".dat",
-            _ => ".csv"
-        };
     }
 }
