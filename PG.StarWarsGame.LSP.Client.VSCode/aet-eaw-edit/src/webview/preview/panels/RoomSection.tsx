@@ -44,13 +44,7 @@ export function RoomSection({
         >
             <Field
                 label={l10n.t("Backdrop")}
-                info={
-                    <>
-                        {l10n.t(
-                            "Never lit and never in the depth buffer, so a backdrop cannot be mistaken for part of the model",
-                        )}
-                    </>
-                }
+                info={<>{l10n.t("Not affected by the lights")}</>}
             >
                 <ModeSelector
                     label={l10n.t("Backdrop")}
@@ -60,17 +54,14 @@ export function RoomSection({
                             {
                                 id: "flat",
                                 label: l10n.t("Flat"),
-                                title: l10n.t("A plain, neutral field"),
                             },
                             {
                                 id: "starfield",
                                 label: l10n.t("Stars"),
-                                title: l10n.t("A starfield"),
                             },
                             {
                                 id: "sky",
                                 label: l10n.t("Sky"),
-                                title: l10n.t("A sky with a horizon"),
                             },
                         ] satisfies ChoiceOption<BackgroundKind>[]
                     }
@@ -84,7 +75,7 @@ export function RoomSection({
                 info={
                     <>
                         {l10n.t(
-                            "Zero is the middle of the track - the plane the model itself stands on. The ends are one model radius either way, so the control means the same thing on a trooper and on a Star Destroyer. The grid moves with it: It is the ruler for the ground, not for the origin.",
+                            "0 is the plane the model stands on. The track runs at least one model radius up and down, and the grid moves with the ground.",
                         )}
                     </>
                 }

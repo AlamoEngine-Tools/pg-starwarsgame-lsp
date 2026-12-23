@@ -820,6 +820,8 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
 - **Third-party notices named two components** - the notices inside the package covered the Lua analyzer
   and the icon sets alone. They name every bundled library with its licence, and the licence and notices
   of the .NET runtime ship as files of their own
+- **Heat distortion, Debug** - the description in the model preview said an all-black picture means no
+  distortion. The picture is mid grey there, and the description says so
 
 ### Diagnostic IDs
 

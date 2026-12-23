@@ -77,7 +77,7 @@ describe("PRV-07", () => {
             });
             const game = await browser.$(position("Game"));
             expect(await game.getAttribute("title")).toBe(
-                "The engine's stencil shadows, which need no sources. For its effect shaders as well, set the .fx sources up.",
+                "The game's own shadows. Its shaders need the .fx sources.",
             );
             await pick("Default");
             // The choice reaches the host as a message after the render; a tab switched to within
