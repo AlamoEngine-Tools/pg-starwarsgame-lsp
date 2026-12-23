@@ -7,6 +7,8 @@ export interface Diagnostic {
     line: number;
     message: string;
     severity: number;
+    /** VS Code's diagnostic tags: 1 is Unnecessary, which fades the range. */
+    tags: number[];
 }
 
 /** The diagnostics VS Code holds for a file, opening it first. */
@@ -19,6 +21,7 @@ export async function diagnostics(file: string): Promise<Diagnostic[]> {
             line: d.range.start.line + 1,
             message: d.message as string,
             severity: d.severity as number,
+            tags: (d.tags ?? []) as number[],
         }));
     }, file);
 }

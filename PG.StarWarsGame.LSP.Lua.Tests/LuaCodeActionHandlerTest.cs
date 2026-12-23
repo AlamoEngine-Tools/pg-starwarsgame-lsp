@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using System.IO.Abstractions.TestingHelpers;
+using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using PG.StarWarsGame.LSP.Core;
@@ -526,6 +527,101 @@ public sealed class LuaCodeActionHandlerTest
         var result = await MakeSut(fileHelper: fileHelper).Handle(request, CancellationToken.None);
 
         Assert.Contains(result!, a => a.CodeAction?.Title.Contains("inside") == true);
+    }
+
+    // ── unused require quick-fix (#557) ──────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_UnusedRequire_RemovesTheLine()
+    {
+        var diag = new Diagnostic
+        {
+            Code = new DiagnosticCode(DiagnosticIds.LuaUnusedRequire.ToString()),
+            Range = new LspRange(new Position(3, 0), new Position(3, 14)),
+            Severity = DiagnosticSeverity.Hint,
+            Message = "require(\"x\") is unused.",
+            Source = AppProperties.LspServerId
+        };
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var action = result!.Single().CodeAction!;
+        Assert.Equal("Remove unused require", action.Title);
+        Assert.True(action.IsPreferred);
+        var edit = action.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new LspRange(new Position(3, 0), new Position(4, 0)), edit.Range);
+        Assert.Equal("", edit.NewText);
+    }
+
+    // ── missing require quick-fix (#556) ─────────────────────────────────────
+
+    private static Diagnostic NotRequiredDiag(int line, int character, string prefix, params string[] names)
+    {
+        return new Diagnostic
+        {
+            Code = new DiagnosticCode(DiagnosticIds.LuaGlobalNotRequired.ToString()),
+            Range = new LspRange(new Position(7, 4), new Position(7, 11)),
+            Severity = DiagnosticSeverity.Warning,
+            Message = "Global 'AetUtil' is defined in 'aetutil' which is not required.",
+            Source = AppProperties.LspServerId,
+            Data = new JObject
+            {
+                ["addRequire"] = new JObject
+                {
+                    ["line"] = line, ["character"] = character, ["prefix"] = prefix,
+                    ["names"] = new JArray(names.Cast<object>().ToArray())
+                }
+            }
+        };
+    }
+
+    [Fact]
+    public async Task Handle_NotRequired_AddsTheRequire()
+    {
+        var diag = NotRequiredDiag(2, 0, "", "util/aetutil");
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var action = result!.Single().CodeAction!;
+        Assert.Equal("Add require(\"util/aetutil\")", action.Title);
+        Assert.True(action.IsPreferred);
+        var edit = action.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new LspRange(new Position(2, 0), new Position(2, 0)), edit.Range);
+        Assert.Equal("require(\"util/aetutil\")\n", edit.NewText);
+    }
+
+    [Fact]
+    public async Task Handle_NotRequired_AfterTheLastLine_StartsANewLine()
+    {
+        var diag = NotRequiredDiag(4, 18, "\n", "util/aetutil");
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        var edit = result!.Single().CodeAction!.Edit!.Changes![DocumentUri.From("file:///s.lua")].Single();
+        Assert.Equal(new LspRange(new Position(4, 18), new Position(4, 18)), edit.Range);
+        Assert.Equal("\nrequire(\"util/aetutil\")", edit.NewText);
+    }
+
+    [Fact]
+    public async Task Handle_NotRequired_DefinedInTwoFiles_OffersBothAndPrefersNeither()
+    {
+        var diag = NotRequiredDiag(0, 0, "", "util/aetutil", "other/aetutil");
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        Assert.Equal(["Add require(\"util/aetutil\")", "Add require(\"other/aetutil\")"],
+            result!.Select(a => a.CodeAction!.Title));
+        Assert.All(result!, a => Assert.False(a.CodeAction!.IsPreferred));
+    }
+
+    [Fact]
+    public async Task Handle_NotRequired_WithoutData_OffersNoAdd()
+    {
+        var diag = NotRequiredDiag(0, 0, "", "x") with { Data = null };
+
+        var result = await MakeSut().Handle(ParamsWithDiagnostics("file:///s.lua", diag), CancellationToken.None);
+
+        Assert.Empty(result!);
     }
 
     // ── fakes ────────────────────────────────────────────────────────────────

@@ -343,6 +343,10 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   `.aetswg/local/view.state.json`, which the generated `.aetswg/.gitignore` excludes. Values stored by an
   earlier version are carried over on the first start
   ([#505](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/505))
+- **Add a missing `require`** - a global used from a library the script does not require offers Add require,
+  which writes the `require` after the script's last one. The name is the spelling the project's scripts
+  already require the file by, since the game loads a file once per spelling
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Fixes
 
@@ -825,6 +829,16 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   of the .NET runtime ship as files of their own
 - **Heat distortion, Debug** - the description in the model preview said an all-black picture means no
   distortion. The picture is mid grey there, and the description says so
+- **Unused `require` of a library** - a script that requires a library and the files that library requires
+  itself, and uses only those files, got no finding on the library, and its own `require` of those files was
+  called redundant instead. A used global counts for the `require` that reaches its file in the fewest steps,
+  so the library is reported as unused and the other `require` stays. An unused `require` is faded, and
+  Remove unused require deletes it
+  ([#557](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/557))
+- **A library's tables and variables** - a name a file assigns at its top level, such as a library's table,
+  was not a global of that file, and using one without its `require` got no finding. A loop variable, or a
+  global the script assigns itself, is the script's own and never a library's
+  ([#556](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/556))
 
 ### Diagnostic IDs
 

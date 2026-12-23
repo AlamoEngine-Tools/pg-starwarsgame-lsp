@@ -34,7 +34,7 @@ describe("LUA-38", () => {
             twice(1, "AetLib", "AETLIB"),
             twice(2, "AETLIB", "AetLib"),
             "3 aetswg-001-0028 Cannot find module 'AetOutside': No script of that name in the project, its dependencies or the game.",
-            '5 aetswg-006-0021 require("AetUnused") is unused: This script uses nothing the file defines.',
+            '5 aetswg-006-0021 require("AetUnused") is unused: No global the script uses needs it.',
             "7 aetswg-006-0022 Global 'AetLibFunction' overrides a symbol from a required file. Add ---@Override to suppress.",
         ]);
     });

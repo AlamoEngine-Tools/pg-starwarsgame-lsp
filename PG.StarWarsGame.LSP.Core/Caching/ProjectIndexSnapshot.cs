@@ -44,7 +44,8 @@ public sealed class ProjectIndexSnapshot
     // 11 = 0.6.0: a game-object symbol carries the preset it copies (GameSymbol.PresetId, #499) and
     // its own affiliation (GameSymbol.Affiliation, #286) and unit lists (GameSymbol.MemberLists,
     // #347). A 0.5.x snapshot has none of them, so every cached object would show no faction, and
-    // no fighter its squadron's page, until its file changed.
+    // no fighter its squadron's page, until its file changed. Also in 11: a Lua file's top-level
+    // global assignments are symbols (#556); a 0.5.x snapshot would hide every library table.
     public const int CurrentSchemaVersion = 11;
 
     [Key(0)] public int SchemaVersion { get; set; }

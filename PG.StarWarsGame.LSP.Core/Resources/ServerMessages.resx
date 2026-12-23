@@ -1140,6 +1140,9 @@
   <data name="LuaAnalyzerRename_RenameRefusedEditsWhichNot" xml:space="preserve">
     <value>Rename refused: It edits {0}, which is not one of this project's scripts.</value>
   </data>
+  <data name="LuaCodeAction_AddRequire" xml:space="preserve">
+    <value>Add require("{0}")</value>
+  </data>
   <data name="LuaCodeAction_FunctionTarget" xml:space="preserve">
     <value>function</value>
   </data>
@@ -1151,6 +1154,9 @@
   </data>
   <data name="LuaCodeAction_RemoveRedundantRequire" xml:space="preserve">
     <value>Remove redundant require</value>
+  </data>
+  <data name="LuaCodeAction_RemoveUnusedRequire" xml:space="preserve">
+    <value>Remove unused require</value>
   </data>
   <data name="LuaCodeAction_SuppressUpvalueOk" xml:space="preserve">
     <value>Suppress with ---@upvalue-ok</value>
@@ -1294,7 +1300,7 @@
     <value>require("{0}") runs '{1}' a second time: It is also required as '{2}', and the game loads a file once per spelling.</value>
   </data>
   <data name="LuaGlobalScope_UnusedRequire" xml:space="preserve">
-    <value>require("{0}") is unused: This script uses nothing the file defines.</value>
+    <value>require("{0}") is unused: No global the script uses needs it.</value>
   </data>
   <data name="LuaHover_CalledByGame" xml:space="preserve">
     <value>Called by the game</value>

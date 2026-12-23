@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for details.
 
 using Loretta.CodeAnalysis.Lua.Syntax;
+using Newtonsoft.Json.Linq;
 using OmniSharp.Extensions.LanguageServer.Protocol;
 using OmniSharp.Extensions.LanguageServer.Protocol.Client.Capabilities;
 using OmniSharp.Extensions.LanguageServer.Protocol.Document;
@@ -77,6 +78,12 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         else if (id == DiagnosticIds.LuaDuplicateRequire)
             yield return BuildDeleteLineAction(docUri, d,
                 _messages.Format("LuaCodeAction_RemoveDuplicateRequire"));
+        else if (id == DiagnosticIds.LuaUnusedRequire)
+            yield return BuildDeleteLineAction(docUri, d,
+                _messages.Format("LuaCodeAction_RemoveUnusedRequire"));
+        else if (id == DiagnosticIds.LuaGlobalNotRequired)
+            foreach (var a in BuildAddRequireActions(docUri, d))
+                yield return a;
         else if (id == DiagnosticIds.LuaEngineUpvalue)
             foreach (var a in BuildUpvalueActions(docUri, d, allDiagnostics))
                 yield return a;
@@ -230,6 +237,43 @@ public sealed class LuaCodeActionHandler : CodeActionHandlerBase
         return tree.GetRoot().DescendantNodes().OfType<LocalVariableDeclarationStatementSyntax>()
             .Select(s => s.GetLocation().GetLineSpan())
             .Any(span => span.StartLinePosition.Line == line && span.EndLinePosition.Line == line);
+    }
+
+    /// <summary>
+    ///     One action per file defining the global, each adding the <c>require</c> the analyzer put in
+    ///     the diagnostic's data. None is preferred when the global is defined in more than one file.
+    /// </summary>
+    private IEnumerable<CodeAction> BuildAddRequireActions(DocumentUri docUri, Diagnostic d)
+    {
+        if (d.Data?["addRequire"] is not JObject add || add["names"] is not JArray names) yield break;
+        var at = new Position((int)add["line"]!, (int)add["character"]!);
+        var prefix = (string?)add["prefix"] ?? "";
+
+        foreach (var name in names.Select(n => (string?)n).OfType<string>())
+        {
+            var require = $"require(\"{name}\")";
+            yield return new CodeAction
+            {
+                Title = _messages.Format("LuaCodeAction_AddRequire", name),
+                Kind = CodeActionKind.QuickFix,
+                Diagnostics = new Container<Diagnostic>(d),
+                IsPreferred = names.Count == 1,
+                Edit = new WorkspaceEdit
+                {
+                    Changes = new Dictionary<DocumentUri, IEnumerable<TextEdit>>
+                    {
+                        [docUri] =
+                        [
+                            new TextEdit
+                            {
+                                Range = new LspRange(at, at),
+                                NewText = prefix.Length == 0 ? require + "\n" : prefix + require
+                            }
+                        ]
+                    }
+                }
+            };
+        }
     }
 
     private static CodeAction BuildDeleteLineAction(DocumentUri docUri, Diagnostic d, string title)
