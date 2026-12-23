@@ -38,7 +38,7 @@
     <PropertyGroup>
         <Version>0.5.2</Version>
         <Authors>Alamo Engine Tools and Contributors</Authors>
-        <Copyright>Copyright Â© 2026 Alamo Engine Tools and contributors. All rights reserved.</Copyright>
+        <Copyright>Copyright (c) 2026 Alamo Engine Tools and contributors. All rights reserved.</Copyright>
         <Company>Alamo Engine Tools</Company>
     </PropertyGroup>
 

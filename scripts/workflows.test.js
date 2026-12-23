@@ -110,3 +110,18 @@ test('every action is named by a commit, with its release in a comment', () => {
     assert.ok(seen > 0, 'no action found - did the form of a uses line change?');
     assert.deepEqual(offenders, [], 'expected "uses: owner/name@<40 hex digits> # v1.2.3"');
 });
+
+// The package check takes the two SBOMs as it likes for a package built by hand; a workflow has both,
+// and a call without them would leave the notices of a released package unchecked.
+test('every workflow call of the package check passes both SBOMs', () => {
+    const offenders = [];
+    let calls = 0;
+    for (const {file, lines} of workflows())
+        for (const {text, index} of commands(lines)) {
+            if (!/check-vsix\.ps1/.test(text)) continue;
+            calls++;
+            if (!/-ServerSbom\s+\S+/.test(text) || !/-ExtensionSbom\s+\S+/.test(text)) offenders.push(at(file, index));
+        }
+    assert.equal(calls, 2, 'expected the package check in the test and in the release workflow');
+    assert.deepEqual(offenders, []);
+});

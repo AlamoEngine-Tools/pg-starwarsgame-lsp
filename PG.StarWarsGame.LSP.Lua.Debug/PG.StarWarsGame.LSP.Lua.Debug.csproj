@@ -5,7 +5,7 @@
         <!-- VSTHRD003: the session awaits its own receive-loop task on disconnect, by design -->
         <!-- VSTHRD103: the state machine is driven synchronously under a lock; its async entry
              actions are not used, so the blocking Fire is the right call -->
-        <NoWarn>VSTHRD003;VSTHRD103</NoWarn>
+        <NoWarn>$(NoWarn);VSTHRD003;VSTHRD103</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

@@ -44,7 +44,7 @@ const EVERY_COMPONENT = [
 ];
 
 /** A package with the given notices, or without a file `leaveOut` names, and the two SBOMs beside it. */
-function fixture(notices, leaveOut = null) {
+function fixture(notices, leaveOut = null, more = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'checkvsix-'));
     const files = {
         'extension/server/PG.StarWarsGame.LSP.Server.exe': 'server',
@@ -52,6 +52,8 @@ function fixture(notices, leaveOut = null) {
         'extension/server/dotnet/LICENSE.TXT': 'The MIT License (MIT)',
         'extension/server/dotnet/THIRD-PARTY-NOTICES.TXT': 'notices of the runtime',
         'extension/ThirdPartyNotices.txt': notices,
+        'extension/out/extension.js': 'bundle',
+        ...more,
     };
     for (const [rel, text] of Object.entries(files)) {
         if (rel === leaveOut) continue;
@@ -71,7 +73,11 @@ function fixture(notices, leaveOut = null) {
 }
 
 function run(fx) {
-    const args = ['-NoProfile', '-NonInteractive', '-File', SCRIPT, fx.vsix, '-ServerSbom', fx.server, '-ExtensionSbom', fx.extension];
+    return runWith(fx, ['-ServerSbom', fx.server, '-ExtensionSbom', fx.extension]);
+}
+
+function runWith(fx, more) {
+    const args = ['-NoProfile', '-NonInteractive', '-File', SCRIPT, fx.vsix, ...more];
     const result = spawnSync(PWSH, args, {encoding: 'utf8', timeout: 60000});
     fs.rmSync(fx.root, {recursive: true, force: true});
     return {status: result.status, output: `${result.stdout}\n${result.stderr}`};
@@ -86,6 +92,22 @@ test('the server itself and an entry that is no package are not asked for', {ski
     const notices = EVERY_COMPONENT.join('\r\n');
     assert.doesNotMatch(notices, /PG\.StarWarsGame\.LSP\.Server|sbom-extension|bin\/Release/);
     assert.equal(run(fixture(notices)).status, 0);
+});
+
+// A package built by hand has no SBOM. It is still held to everything else, and the output says
+// what was left out; the workflows pass both, which scripts/workflows.test.js holds them to.
+test('without the SBOMs the notices are not checked, the output says so, and one alone is refused', {skip}, () => {
+    const unchecked = runWith(fixture('Written by hand'), []);
+    assert.equal(unchecked.status, 0, unchecked.output);
+    assert.match(unchecked.output, /notices were NOT checked/);
+
+    const fx = fixture('Written by hand');
+    const half = runWith(fx, ['-ServerSbom', fx.server]);
+    assert.notEqual(half.status, 0);
+    assert.match(half.output, /both -ServerSbom and -ExtensionSbom/);
+
+    const held = runWith(fixture('Written by hand', null, {'extension/scripts/x.js': 'x'}), []);
+    assert.notEqual(held.status, 0);
 });
 
 test('a package whose notices leave a component of the extension out fails, and says which', {skip}, () => {
@@ -126,4 +148,31 @@ test('a package without the notices of the .NET runtime the server carries fails
     const result = run(fixture(EVERY_COMPONENT.join('\n'), 'extension/server/dotnet/THIRD-PARTY-NOTICES.TXT'));
     assert.notEqual(result.status, 0);
     assert.match(result.output, /dotnet\/THIRD-PARTY-NOTICES\.TXT/);
+});
+
+// MEASURED on a package built from a working tree: 447 files and 42.7 MB under scripts/, the lint
+// scripts, the rigs and what the rigs had built, and 68 files in out/ that an old compile had left
+// beside the bundle. None of it is read by an installed extension.
+for (const [what, file, said] of [
+    ['the development scripts', 'extension/scripts/catalogue-texts.js', 'extension/scripts/ (1 files)'],
+    ['the sources', 'extension/src/extension.ts', 'extension/src/ (1 files)'],
+    ['the UI tests', 'extension/ui-test/specs/SET-01.spec.ts', 'extension/ui-test/ (1 files)'],
+    ['installed packages', 'extension/node_modules/react/index.js', 'extension/node_modules/ (1 files)'],
+    ['a downloaded editor', 'extension/.vscode-test/vscode/Code.exe', 'extension/.vscode-test/ (1 files)'],
+    ['the compiled unit tests', 'extension/out/test-unit/a.test.js', 'extension/out/ (1 files the bundle does not write)'],
+    ['what an old compile left beside the bundle', 'extension/out/bugReport.js', 'extension/out/ (1 files the bundle does not write)'],
+])
+    test(`a package that holds ${what} fails, and says where`, {skip}, () => {
+        const result = run(fixture(EVERY_COMPONENT.join('\n'), null, {[file]: 'x'}));
+        assert.notEqual(result.status, 0);
+        assert.ok(result.output.includes(said), result.output);
+    });
+
+test('what the bundle writes into out/ is let through: the host, the webviews and the icon font', {skip}, () => {
+    const result = run(fixture(EVERY_COMPONENT.join('\n'), null, {
+        'extension/out/webview/preview.js': 'x',
+        'extension/out/webview/preview.css': 'x',
+        'extension/out/codicons/codicon.ttf': 'x',
+    }));
+    assert.equal(result.status, 0, result.output);
 });

@@ -15,7 +15,7 @@ const {HEADING, components, generate} = require('./third-party-notices.js');
 function entry(kind, name, version, licence = 'MIT', more = {}) {
     const refs = kind === null
         ? []
-        : [{referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl', referenceLocator: `pkg:${kind}/${name.replace('@', '%40')}@${version}`}];
+        : [{referenceCategory: 'PACKAGE-MANAGER', referenceType: 'purl', referenceLocator: `pkg:${kind}/${name.replaceAll('@', '%40')}@${version}`}];
     return {name, versionInfo: version, licenseDeclared: licence, copyrightText: 'NOASSERTION', externalRefs: refs, ...more};
 }
 
