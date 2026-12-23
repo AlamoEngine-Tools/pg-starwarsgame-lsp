@@ -20,7 +20,7 @@ describe("validateNewKey", () => {
     });
 
     it("rejects an empty key", () => {
-        assert.notEqual(validateNewKey("", EXISTING), null);
+        assert.equal(validateNewKey("", EXISTING), "A key is required.");
     });
 
     it("rejects a key that is only whitespace", () => {

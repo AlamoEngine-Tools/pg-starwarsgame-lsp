@@ -127,7 +127,7 @@ describe("encyclopediaNotices", () => {
             );
             assert.match(
                 notices[0].message,
-                /^Substituted fonts: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
+                /^Fonts replaced: EmpireAtWar-\w+, EmpireAtWar-\w+\. /,
             );
         });
 
@@ -165,6 +165,7 @@ describe("encyclopediaNotices", () => {
 
             assert.ok(glyph, "expected a notice about the currency glyph");
             assert.equal(glyph.severity, "info");
+            assert.match(glyph.message, /as a coin/);
         });
 
         // With the coin cut from the atlas the card shows the right symbol, so there is nothing to

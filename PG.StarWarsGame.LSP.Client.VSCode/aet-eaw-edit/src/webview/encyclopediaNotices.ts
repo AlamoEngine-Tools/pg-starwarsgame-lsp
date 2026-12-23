@@ -129,7 +129,7 @@ export function encyclopediaNotices(
             severity: "info",
             message: sentence(
                 l10n.t(
-                    "This object draws an individual name instead of showing its class. The game picks one and remembers which are used; the preview just picks, and keeps its pick while this panel is open. Names come from {0}.",
+                    "The game gives each unit of this type an individual name from {0}. One of them is shown.",
                     ships.sourcePath,
                 ),
             ),
@@ -158,7 +158,7 @@ export function encyclopediaNotices(
             severity: "info",
             message: sentence(
                 l10n.t(
-                    "Substituted fonts: {0}. The game's own are inside its executable under a commercial licence and cannot be redistributed. Glyph widths in the affected rows are approximate.",
+                    "Fonts replaced: {0}. The game's own fonts cannot be included, so text widths are approximate.",
                     fonts.join(", "),
                 ),
             ),
@@ -184,7 +184,7 @@ export function encyclopediaNotices(
             severity: "info",
             message: sentence(
                 l10n.t(
-                    'The cost reads "$" because the game writes a literal dollar sign there and draws it with a font whose dollar glyph is the credits symbol. In game it is a coin.',
+                    'The game draws the "$" of the cost as a coin. The font that does so cannot be included.',
                 ),
             ),
         });

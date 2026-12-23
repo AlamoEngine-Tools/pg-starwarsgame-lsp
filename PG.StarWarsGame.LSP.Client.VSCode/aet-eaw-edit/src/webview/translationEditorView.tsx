@@ -810,7 +810,7 @@ function AddTranslationDialog(props: {
                         it is still there when the language list has been scrolled past it. */}
                     <p className="modal-footnote">
                         <Icon name="note" />
-                        {l10n.t("Languages left empty stay empty.")}
+                        {l10n.t("Translations are optional.")}
                     </p>
                     <Button onClick={props.onCancel}>{l10n.t("Cancel")}</Button>
                     <Button

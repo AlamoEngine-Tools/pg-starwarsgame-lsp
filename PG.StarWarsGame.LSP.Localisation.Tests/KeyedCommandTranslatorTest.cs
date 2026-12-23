@@ -225,6 +225,7 @@ public sealed class KeyedCommandTranslatorTest
             TestCatalogues.English);
 
         Assert.False(result.Success);
+        Assert.Equal("A key is required.", result.Error);
     }
 
     [Fact]

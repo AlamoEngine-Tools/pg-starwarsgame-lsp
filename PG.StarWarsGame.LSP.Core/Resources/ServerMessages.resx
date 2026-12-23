@@ -1084,7 +1084,7 @@
     <value>'{0}' is already in this file. Only one row per key is ever read.</value>
   </data>
   <data name="LocKeyed_BlankKey" xml:space="preserve">
-    <value>A key is required - it is how the game refers to this text.</value>
+    <value>A key is required.</value>
   </data>
   <data name="LocKeyed_KeyOnTwoRows" xml:space="preserve">
     <value>'{0}' is on both row {1} and row {2}. Only one of them would ever be read - remove one before editing it.</value>

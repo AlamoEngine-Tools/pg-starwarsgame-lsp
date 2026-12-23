@@ -66,9 +66,7 @@ export function validateNewKey(
     const candidate = normaliseKey(key);
 
     if (candidate.length === 0) {
-        return l10n.t(
-            "A key is required - it is how the game refers to this text.",
-        );
+        return l10n.t("A key is required.");
     }
 
     // Compared on the folded form, and case-sensitively - which is what the engine does. A

@@ -473,7 +473,7 @@ export function LocFileActions(props: LocFileActionsProps): React.JSX.Element {
                     {fromLanguage && (
                         <p className="modal-note">
                             {l10n.t(
-                                "Most of a credits list is names, and a name is usually the same in every language. Only do this where that holds: A cell left empty is dropped from that language on export, which is how one file carries lists of different lengths - a dub recorded with a smaller cast, for instance - so filling those in would credit the wrong people.",
+                                "An empty cell is left out of that language on export. Filling it credits the same name there, which is wrong for a dub with its own cast.",
                             )}
                         </p>
                     )}
