@@ -64,13 +64,14 @@ Manual: [Model preview](https://aet-sweaw-modding.readthedocs.io/eaw-edit/model-
 
 ### Migration
 
-| Before                                     | Now                                                                                                                              |
-|--------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| The Localisation Editor view               | The Localisation outline of the Mod Browser                                                                                      |
-| The Campaign Editor view                   | The Story outline of the Mod Browser                                                                                             |
-| A compiled `.dat` edited in the grid       | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
-| `aetswg-*.log` files in the project folder | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
-| `aet-eaw-edit.experimental.storyEditing`   | Nothing; Edit mode needs no setting, and the entry can be removed                                                                |
+| Before                                                         | Now                                                                                                                              |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| The Localisation Editor view                                   | The Localisation outline of the Mod Browser                                                                                      |
+| The Campaign Editor view                                       | The Story outline of the Mod Browser                                                                                             |
+| A compiled `.dat` edited in the grid                           | The file converted to CSV or XML with Convert Localisation File to Another Format, the DAT built with Export Localisation to DAT |
+| `aetswg-*.log` files in the project folder                     | Logs under `~/.aetswg/logs/`; the old files can be deleted                                                                       |
+| `aet-eaw-edit.experimental.storyEditing`                       | Nothing; Edit mode needs no setting, and the entry can be removed                                                                |
+| A program or a download address set in a workspace or a folder | The same entry in the user settings; the eight settings are named under Breaking changes                                         |
 
 A suppression of a retired ID silences nothing and is reported by `aetswg-013-0003`:
 
@@ -370,7 +371,7 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   script directories the game searches, `Data/Scripts/Library` first, as `.lua` or `.lc`. A project script in
   another folder was found by its file name alone and is now reported as missing unless the `require` spells
   out its path. Go to Definition, hover, and completion follow the same rule, and completion offers the name
-  that loads each script, such as `eawx-std/ModContentLoader`
+  that loads each script, such as `my-library/Helpers`
   ([#464](https://github.com/AlamoEngine-Tools/pg-starwarsgame-lsp/issues/464))
 - **Quick fix splitting a multi-line declaration** - Move local inside function moved only the first line of a
   declaration, which broke a local table written over several lines. It is offered for a one-line declaration
@@ -799,7 +800,7 @@ A suppression of a retired ID silences nothing and is reported by `aetswg-013-00
   one takes about a third less memory
 - **A mod in a folder named with `#`** - below a folder whose name holds `#` or `%`, a file's problems
   were shown on no file and go to definition opened nothing. A file is found whatever its folders are
-  called, and the path of a project on a network share keeps its server
+  called, and the XML files of a project on a network share are read
 - **A settings file that could not be read was replaced** - a suppressions, settings or layout file left
   unreadable, by a merge conflict for one, was written over with defaults and the one new change at the
   next save. Such a file is kept as it is, nothing is saved to it until it is repaired, and a message
